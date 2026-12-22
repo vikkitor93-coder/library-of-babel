@@ -1,0 +1,392 @@
+// =====================================================================
+// input: phone joystick + swipe look + buttons; desktop pointer-lock mouse look + keys. Interact with the centre crosshair.
+// =====================================================================
+const input = { mx: 0, my: 0, joyId: null, joyX: 0, joyY: 0, lookId: null, lx: 0, ly: 0, keys: new Set(), runT: 0, mouseLook: false, gyro: false };
+const gl = $('gl');
+const lookK = () => 0.0038 * (T.sens || 1) / LENS.k;   // zoomed in, the same swipe moves the picture by the same number of pixels
+// ---------- zoom: looking through a glass (the button, Z, the mouse wheel, two fingers on the right half of the view) ----------
+// It is camera.zoom, so camera.fov stays the field of view of the settings. z: where it goes, k: where it is now (what you hold sinks out of the picture: heldPlace, carry.js)
+const LENS = { z: 1, k: 1, from: 1, t: 1, max: 8, held: 0, timer: 0, x: 0, y: 0, zz: 0 };
+function lensTo(z, now) { // now: at once, without gliding
+  z = Math.max(1, Math.min(LENS.max, z)); if (z < 1.08) z = 1; if (z === LENS.z && (!now || LENS.k === z)) return; LENS.z = z; LENS.from = LENS.k; LENS.t = now ? 1 : 0; if (now) lensSet(z);
+  $('zStep').textContent = z > 1 ? +z.toFixed(1) + 'x' : ''; $('bZoom').classList.toggle('on', z > 1); $('bZoom').setAttribute('aria-label', z > 1 ? 'Zoom in, now ' + $('zStep').textContent : 'Zoom in');
+}
+function lensSet(k) { LENS.k = k; if (camera && camera.zoom !== k) { camera.zoom = k; camera.updateProjectionMatrix(); } }
+function lensStep() { lensTo([2, 4, 8].find(v => v > LENS.z * 1.08) || 1); }                 // 1x, 2x, 4x, 8x, 1x
+function lensTick(dt) { if (LENS.t >= 1) return; LENS.t = Math.min(1, LENS.t + dt / 0.25); const u = LENS.t * LENS.t * (3 - 2 * LENS.t); lensSet(LENS.t < 1 ? LENS.from * Math.pow(LENS.z / LENS.from, u) : LENS.z); }
+gl.addEventListener('pointerdown', e => {
+  if (ed.on) return;
+  hideHint(); audioWake();
+  if (e.pointerType === 'mouse') { // desktop: one click starts mouse look (pointer lock); Esc leaves
+    if (!input.mouseLook) startMouseLook();
+    return;
+  }
+  gl.setPointerCapture && gl.setPointerCapture(e.pointerId);
+  const left = e.clientX < window.innerWidth * 0.45;
+  if (left && input.joyId == null) { input.joyId = e.pointerId; input.joyX = e.clientX; input.joyY = e.clientY; input.mx = input.my = 0; const j = $('joy'); j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; j.classList.remove('hidden'); $('knob').style.transform = ''; }
+  else if (input.lookId == null) { input.lookId = e.pointerId; input.lx = e.clientX; input.ly = e.clientY; }
+  else if (!left && input.pinchId == null) { input.pinchId = e.pointerId; input.px = e.clientX; input.py = e.clientY; input.pd = pinchD(); input.pz = 0; }   // a second finger on the looking side: pinch (one finger on each side is walking and looking)
+});
+const pinchD = () => Math.max(50, Math.hypot(input.px - input.lx, input.py - input.ly));
+gl.addEventListener('pointermove', e => {
+  if (ed.on) return;
+  if (e.pointerType === 'mouse') { if (input.mouseLook) look(e.movementX || 0, e.movementY || 0); return; }
+  if (e.pointerId === input.joyId) {
+    let dx = e.clientX - input.joyX, dy = e.clientY - input.joyY; const L = Math.hypot(dx, dy), R = 50; if (L > R) { dx *= R / L; dy *= R / L; }
+    input.mx = dx / R; input.my = dy / R; $('knob').style.transform = `translate(${dx}px,${dy}px)`;
+  } else if (input.pinchId != null && (e.pointerId === input.lookId || e.pointerId === input.pinchId)) {
+    if (e.pointerId === input.lookId) { input.lx = e.clientX; input.ly = e.clientY; } else { input.px = e.clientX; input.py = e.clientY; }
+    const d = pinchD(); if (!input.pz) { if (Math.abs(Math.log(d / input.pd)) < 0.12) return; input.pz = LENS.k; input.pd = d; } lensTo(input.pz * d / input.pd, true);   // two fingers that only rest there do nothing
+  } else if (e.pointerId === input.lookId) { look((e.clientX - input.lx) * 1.15, (e.clientY - input.ly) * 1.15); input.lx = e.clientX; input.ly = e.clientY; }
+});
+function look(dx, dy) { st.yaw -= dx * lookK(); st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy * lookK())); }
+function endPointer(e) {
+  if (ed.on) return;
+  if (e.pointerId === input.joyId) { input.joyId = null; input.mx = input.my = 0; $('joy').classList.add('hidden'); }
+  if (input.pinchId != null && (e.pointerId === input.lookId || e.pointerId === input.pinchId)) { // the finger that stays goes on looking
+    if (e.pointerId === input.lookId) { input.lookId = input.pinchId; input.lx = input.px; input.ly = input.py; } input.pinchId = null; if (LENS.z < 1.2) lensTo(1); return; }
+  if (e.pointerId === input.lookId) input.lookId = null;
+}
+gl.addEventListener('pointerup', endPointer); gl.addEventListener('pointercancel', endPointer);
+gl.addEventListener('wheel', e => { if (ed.on || sheetOpen()) return; e.preventDefault(); lensTo(LENS.z * (e.deltaY < 0 ? 1.25 : 0.8)); }, { passive: false });
+gl.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+function startMouseLook() {
+  input.mouseLook = true; $('cross').classList.add('on');
+  try { const p = gl.requestPointerLock && gl.requestPointerLock(); if (p && p.catch) p.catch(() => toast('Mouse look on (the frame blocked pointer lock). Move the mouse to look. Esc to stop.', 3500)); } catch (err) { }
+  toast('Mouse look on. Esc to stop.', 1800);
+}
+function stopMouseLook() { input.mouseLook = false; $('cross').classList.remove('on'); try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && input.mouseLook && input.lockedOnce) stopMouseLook(); if (document.pointerLockElement) input.lockedOnce = true; });
+window.addEventListener('keydown', e => {
+  if (e.target.matches && e.target.matches('input,textarea,select')) return;
+  const k = e.key.toLowerCase(); input.keys.add(k);
+  if (k === ' ' || k === 'arrowup' || k === 'arrowdown') e.preventDefault();
+  if (ed.on) return;
+  if (k === ' ' && !e.repeat) { if (canGrab()) grabRail(); else pl.jumpQ = true; }
+  if ((k === 'control' || k === 'c') && !e.repeat) setCrouch(!pl.crouch);
+  if (k === 'shift') pl.sprint = true;
+  if (k === 'e' && !e.repeat) { if (canGrab()) grabRail(); else interact(); }
+  if (k === 'q' && !e.repeat) dropHeld(false);
+  if (k === 't' && !e.repeat) dropHeld(true);
+  if (/^[1-9]$/.test(k) && !e.repeat) { if (navStack[navStack.length - 1] === 'actSheet') { const a = pendingActs && pendingActs[+k - 1]; if (a) { closeAll(); runAct(a); } } else if (!sheetOpen()) quickAct(+k - 1); }   // the numbers in the label and in the list
+  if (k === 'b' && !e.repeat && CARRY.list.length && !sheetOpen()) $('hBooks').click();
+  if (k === 'g' && !e.repeat) grabRail();
+  if (k === 'z' && !e.repeat && !e.ctrlKey && !e.metaKey && !sheetOpen()) lensStep();
+  if (k === 'r' && !e.repeat && pl.falling) wakeInBed();
+  if (k === 'f9' || (k === 'p' && devOn)) { capture(); e.preventDefault(); }
+  if (k === 'escape') { if (input.mouseLook) { stopMouseLook(); return; } if (navStack.length) { goBack(); return; } if (devOn) openSheet('dev'); }
+});
+window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); input.keys.delete(k); if (k === 'e') stopDrink(); if (k === 'shift' && !T.sprintToggle) pl.sprint = false; });
+let hintGone = false;
+setTimeout(() => hideHint(), 9000);
+function hideHint() { if (hintGone) return; hintGone = true; setTimeout(() => $('hint').style.opacity = 0, 2500); }
+// phone buttons
+$('bJump').addEventListener('pointerdown', e => { e.preventDefault(); audioWake(); if (canGrab()) grabRail(); else pl.jumpQ = true; });
+$('bCrouch').onclick = () => setCrouch(!pl.crouch);
+$('bSprint').onclick = () => { pl.sprint = !pl.sprint; $('bSprint').classList.toggle('on', pl.sprint); };
+// zoom: a tap is one step, holding it goes straight back to 1x
+$('bZoom').addEventListener('pointerdown', () => { hideHint(); LENS.held = false; clearTimeout(LENS.timer); LENS.timer = setTimeout(() => { LENS.held = true; lensTo(1); }, 480); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(n => $('bZoom').addEventListener(n, () => clearTimeout(LENS.timer))); $('bZoom').addEventListener('contextmenu', e => e.preventDefault());
+$('bZoom').onclick = () => { if (LENS.held) LENS.held = false; else lensStep(); };
+$('bUse').onclick = () => { interact(); if (drinking) stopDrink(); };   // the finger is already off the button
+$('bUse').addEventListener('pointerup', () => stopDrink()); $('bUse').addEventListener('pointerleave', () => stopDrink());
+$('bGrab').onclick = () => grabRail();
+$('bWake').onclick = () => wakeInBed();
+// optional gyro look (often blocked inside the app's frame)
+function setGyro(on) {
+  input.gyro = on; T.gyro = on; LS.set('tweaks', T); let got = false, last = null;
+  if (!on) { window.removeEventListener('deviceorientation', input.gyroFn || (() => {})); return; }
+  input.gyroFn = e => { if (e.alpha == null) return; got = true; if (last) { let da = e.alpha - last.a; if (da > 180) da -= 360; if (da < -180) da += 360; st.yaw += da * Math.PI / 180 / LENS.k; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch + (e.beta - last.b) * Math.PI / 180 / LENS.k)); } last = { a: e.alpha, b: e.beta }; };
+  try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) { }
+  window.addEventListener('deviceorientation', input.gyroFn);
+  setTimeout(() => { if (input.gyro && !got) toast('No motion data: this frame blocks the motion sensor. Swipe to look instead.', 4000); }, 1500);
+}
+
+// ---------- the centre crosshair: what you look at, and E / Use ----------
+let aim = null, aimT = 0;
+function centerHit() {
+  if (!scene3 || !lib) return null;
+  const pc = poseCamera();
+  camera.position.set(pc ? pc.x : st.x, pc ? pc.y : st.y + pl.eye, pc ? pc.z : st.z); camera.rotation.set(st.pitch, st.yaw, 0); camera.updateMatrixWorld();
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); raycaster.far = 4.5;
+  const targets = (overlay ? overlay.children : []).concat(npcPickables());
+  const hits = rayLib(raycaster).concat(raycaster.intersectObjects(targets, true)).sort((a, b) => a.distance - b.distance).filter(h => !h.object.isSprite && !(h.object.isInstancedMesh && h.object.userData.single && isHiddenInst(h.object, h.instanceId)));
+  const h = hits[0], bk = bookUnder(raycaster); raycaster.far = Infinity;
+  if (bk && (!h || bk.d < h.distance + 0.01)) return { item: bk.item, entry: bk.entry, surf: bk.surf, point: new THREE.Vector3(bk.surf.x, bk.surf.y, bk.surf.z), d: bk.d };   // a loose book: yours, or one that somebody left
+  if (!h) return null;
+  const point = h.point.clone().addScaledVector(fwd(), -0.12);
+  if (h.object.userData.item) return { item: h.object.userData.item, entry: overlayEntryOf(h.object), point, d: h.distance };
+  if (h.object.userData.npc) { const p = npcFromHit(h); return p ? { person: p, point, d: h.distance } : null; }
+  if (h.object.userData.cell) { const c = h.object.userData.cell, cell = lib.userData.cells[cellIndex(c.si, c.fi, c.side)], o = h.object.userData.obj; return cell ? { o, cell, point, d: h.distance, surf: surfOf(h, o) } : null; }
+  const cell = (h.object.userData.cells || lib.userData.cells)[h.instanceId]; if (!cell) return null;
+  const local = h.point.clone().applyMatrix4(cell.M.clone().invert());
+  let o = h.object.userData.obj;
+  if (!o && h.object.userData.items) { const it = h.object.userData.items.find(i => local.x >= i.box[0] - 0.03 && local.x <= i.box[3] + 0.03 && local.y >= i.box[1] - 0.03 && local.y <= i.box[4] + 0.03 && local.z >= i.box[2] - 0.03 && local.z <= i.box[5] + 0.03); o = it && it.o; }
+  if (!o) return { point, d: h.distance, surf: surfOf(h, null) };
+  const r = { o, cell, local, point, d: h.distance, surf: surfOf(h, o) };
+  if (o.type === 'shelves') { // the books or the shelf boards: work out which book. The spines stand behind the boards: follow the line of sight to them
+    const Mi = objMatrix(o, TPL).invert(), p = local.clone().applyMatrix4(Mi), e = eff(o, TPL), dir = fwd().transformDirection(cell.M.clone().invert()).transformDirection(Mi), back = (e.s[2] / 2 - SPINE_D - p.z) / dir.z; r.surf = null;
+    if (dir.z < -0.05 && back > 0) p.addScaledVector(dir, back);
+    const n = G.layout.shelves, pitch = o.params.pitch || 0.457;
+    r.slot = slotAt(p.x + e.s[0] / 2, e.s[0]);
+    r.shelf = Math.max(0, Math.min(n - 1, Math.floor((n * pitch / 2 - p.y) / pitch)));
+    r.books = true;
+    if (!edgeBookExists(cell.fi, cell.si, cell.side, r.shelf, r.slot)) r.empty = true;   // the last segment: past the last book
+  }
+  return r;
+}
+const SPINE_D = 0.074;   // how far behind the front of the shelf the spines stand (look.js, LK.SHELF)
+// a level place where a book or a plate stays where you put it (not the railing, a basin or a fountain), or null
+function surfOf(h, o) { if (!h.face || (o && ['lean', 'drink', 'sink', 'toilet', 'shower'].includes(o.inter))) return null; const n = h.face.normal; let y = n.y; if (!h.object.isInstancedMesh) y = n.clone().transformDirection(h.object.matrixWorld).y; return y > 0.6 ? { x: h.point.x, y: h.point.y, z: h.point.z } : null; }
+// the crosshair reaches 4.5 m: test only the instances of the cells around the player (own gallery), not all of them
+const _rm = typeof THREE !== 'undefined' ? new THREE.Mesh() : null, _rM = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
+function rayLib(rc) {
+  const out = [], side = sideOf(camera.position.z), tmp = [];
+  for (const m of lib.children) {
+    if (!m.isInstancedMesh) { if (!m.userData.far) rc.intersectObject(m, false, out); continue; }
+    const list = m.userData.cells || lib.userData.cells;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i]; if (c.side !== side || Math.abs(c.si) > 1 || Math.abs(c.fi) > 1) continue;
+      m.getMatrixAt(i, _rM); const e = _rM.elements; if (e[0] === 0 && e[1] === 0 && e[2] === 0) continue;   // hidden instance
+      _rm.geometry = m.geometry; _rm.material = m.material; _rm.matrixWorld.copy(_rM);
+      tmp.length = 0; _rm.raycast(rc, tmp); for (const h of tmp) { h.instanceId = i; h.object = m; out.push(h); }
+    }
+  }
+  return out;
+}
+function isHiddenInst(m, i) { return hiddenInst.some(x => x[0] === m && x[1] === i); }
+function overlayEntryOf(obj) { let x = obj; while (x && !x.userData.entry) x = x.parent; return x ? x.userData.entry : null; }
+const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => 'THE LIBRARY RULES: 1. No talking. 2. No running. 3. No books removed from shelves. 4. No writing. 5. No leaving your assigned area.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
+
+// =====================================================================
+// loop: fixed time step
+// =====================================================================
+const STEP = 1 / 60; let acc = 0, lastT = performance.now(), fpsN = 0, fpsT = 0, fps = 0, recT = 0;
+// Zoomed in, the eye glides between two steps of the game: at 8x one step (2.5 cm) is 4 pixels across the chasm, and a picture that comes with one or with three steps would tremble
+function lensEye(p) { const u = 1 - Math.min(1, acc / STEP), dx = LENS.x - st.x, dy = LENS.y - st.y, dz = LENS.zz - st.z; if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.5) { p.x += dx * u; p.y += dy * u; p.z += dz * u; } }
+function update(dt) {
+  LENS.x = st.x; LENS.y = st.y; LENS.zz = st.z;
+  if (!st.paused) st.time += dt * T.timeScale / 60;
+  checkDawn(); npcBooks(false);
+  if (sheetOpen() || ed.on) return;
+  let mx = input.mx, my = input.my;
+  const K = input.keys; if (K.has('w') || K.has('arrowup')) my = -1; if (K.has('s') || K.has('arrowdown')) my = 1; if (K.has('a')) mx = -1; if (K.has('d')) mx = 1;
+  if (K.has('arrowleft')) st.yaw += 1.8 * dt / LENS.k; if (K.has('arrowright')) st.yaw -= 1.8 * dt / LENS.k;
+  const mag = Math.min(1, Math.hypot(mx, my));
+  if (pl.sprint && mag > 0.3 && pl.ground) { input.runT += dt; if (input.runT > 4) { input.runT = -60; toast('Rule 2: No running.'); } } else if (input.runT > 0) input.runT = 0;
+  if (pose) { if (mag > 0.35) endPose(); else { stepItems(dt); npcTick(dt); return; } }
+  stepItems(dt); npcTick(dt);
+  if (st.fly) {
+    const sp = T.speed * 6 * dt, fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), rx = Math.cos(st.yaw), rz = -Math.sin(st.yaw);
+    st.x += (fx * -my + rx * mx) * sp; st.z += (fz * -my + rz * mx) * sp; st.y += Math.sin(st.pitch) * -my * sp;
+    if (K.has(' ')) st.y += sp; if (K.has('c') || K.has('control')) st.y -= sp;
+  } else physicsStep(dt, mag < 0.06 ? 0 : mx, mag < 0.06 ? 0 : my);
+  // recycle: the player stays in the anchor segment and floor; the anchor moves instead
+  // (at the end of a corridor there is no next segment to step into: the stairwell that sticks out there still belongs to the last one)
+  const next = d => st.fly || edgeAt(0, d) !== 0;
+  while (st.x >= G.segLen && next(1)) { st.x -= G.segLen; stepPlace(0, 1); }
+  while (st.x < 0 && next(-1)) { st.x += G.segLen; stepPlace(0, -1); }
+  const H = G.floorH; let n = 0;
+  while (st.y >= H - 0.4 && n++ < 50) { st.y -= H; stepFloor(1); }
+  while (st.y < -0.6 && n++ < 50) { st.y += H; stepFloor(-1); }
+  fallFlush(dt);
+}
+// Falling passes a floor every few frames. Moving the anchor is cheap for the library (it repeats) but re-placing the
+// people, glows and overlays and re-adding huge floor numbers is not, so during a fall the anchor only moves in
+// batches: in between, the people, glows and overlays are shifted to stay put in the world (no rebuild).
+const fallQ = { shift: 0, base: null, t: 0, off: 0 };
+function fallMeshes() { const a = []; /* people: npcRender adds fallQ.off to its own shift */ if (glow.mesh) a.push(glow.mesh, glow.pts); if (overlay) a.push(overlay); return a; }
+function setFallOffset(y) { fallQ.off = y; for (const m of fallMeshes()) { m.position.y = y; m.updateMatrix(); m.matrixWorldNeedsUpdate = true; } }
+function stepFloor(d) {
+  if (!pl.falling || st.fly || ed.on) { stepPlace(d, 0); return; }
+  if (!fallQ.shift) { fallQ.base = st.floor; fallQ.t = 0; }
+  fallQ.shift += d; setFallOffset(-fallQ.shift * G.floorH);
+}
+// before anything that needs to know the exact floor: let the anchor catch up with a fall
+function settleAnchor() { if (!fallQ.shift) return; const k = fallQ.shift; fallQ.shift = 0; fallQ.t = 0; setFallOffset(0); stepPlace(k, 0); }
+function fallFlush(dt) {
+  if (!fallQ.shift) return;
+  if (st.floor !== fallQ.base) { fallQ.shift = 0; setFallOffset(0); return; }   // a teleport or wake replaced the place
+  fallQ.t += dt;
+  // small floor numbers: catch up every 2 floors (people and glows of the floors ahead appear in time).
+  // huge floor numbers (up to a million digits): a catch-up re-reads the whole number many times (people, lamps,
+  // the HUD), a long stall on a phone, so it waits until the fall ends; meanwhile the floors ahead show no people
+  const huge = !BM.isSmall(st.floor);
+  if (pl.falling && ((huge && Math.abs(fallQ.shift) < 100000) || (Math.abs(fallQ.shift) < 2 && fallQ.t < 0.3))) { updateFallHud(); return; }
+  const k = fallQ.shift; fallQ.shift = 0; fallQ.t = 0; setFallOffset(0); stepPlace(k, 0);
+}
+function fallFloorText() { return BM.isSmall(st.floor) ? numShort(BM.S(BM.sNum(st.floor) + fallQ.shift)) : numShort(st.floor); }
+let fallHudLast = '';
+function updateFallHud() { if (!BM.isSmall(st.floor)) return; const t = fallFloorText(); if (t === fallHudLast) return; fallHudLast = t; const el = $('wLine'); if (el && el.firstElementChild) el.firstElementChild.textContent = t; }
+// the loop rests while the front page is up (front.js)
+let looping = false;
+function startLoop() { if (looping) return; looping = true; lastT = performance.now(); acc = 0; requestAnimationFrame(frame); }
+function frame(now) {
+  if (FP.on) { looping = false; return; }
+  requestAnimationFrame(frame);
+  let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25;
+  acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; }
+  fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); }
+  if (rec.on && now - recT > 250) { recT = now; rec.frames.push({ t: Math.round(now - rec.t0), x: +st.x.toFixed(2), y: +st.y.toFixed(2), z: +st.z.toFixed(2), yaw: +st.yaw.toFixed(3), pitch: +st.pitch.toFixed(3), df: st.recipe.df, ds: st.recipe.ds }); }
+  if (replay) replayStep(now);
+  if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
+  fallFx(dt); lensTick(dt); lkAutoTick(dt); safeTick(dt);
+  if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on) { aimT = now; aim = centerHit(); const l = aimLabel(aim); const el = $('aim'); el.textContent = l; el.classList.toggle('hidden', !l); $('cross').classList.toggle('hot', !!l); }
+  if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else render(); }
+}
+// Behind a half-open panel (shelf, note, kiosk) the view may use about a fifth of the graphics chip's time. At full rate a
+// heavy picture held up the panel itself: the first words on the spines came many seconds late. A fence tells when the
+// last picture was really finished; then it rests four times as long as that picture took (at least 66 ms).
+const behind = { at: 0, cost: 16, sync: null, gl: null };
+function renderBehind(now) {
+  const gl = renderer && renderer.getContext();
+  if (behind.gl !== gl) { behind.gl = gl; behind.sync = null; }   // a new graphics context: the old fence means nothing
+  if (behind.sync) {
+    const done = gl.getSyncParameter(behind.sync, gl.SYNC_STATUS) === gl.SIGNALED; if (!done && now - behind.at < 5000) return;
+    gl.deleteSync(behind.sync); behind.sync = null; behind.cost = Math.max(1, now - behind.at);
+  }
+  if (now - behind.at < Math.max(66, Math.min(3000, behind.cost * 5))) return;
+  behind.at = now; render(); if (gl && gl.fenceSync && !gl.isContextLost()) { behind.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+}
+// dev free camera: say when it is outside the library
+let edgeBadgeOn = false;
+function edgeBadge() {
+  const on = !!st.fly && edgeOutside(); if (on === edgeBadgeOn) return; edgeBadgeOn = on;
+  let b = $('outsideLib'); if (!b) { b = document.createElement('div'); b.id = 'outsideLib'; b.textContent = 'Outside the library'; b.className = 'enamel'; b.style.cssText = 'position:fixed;left:50%;top:84px;transform:translateX(-50%);color:#ffc9a8;padding:6px 14px;font-size:14px;z-index:30;pointer-events:none'; document.body.appendChild(b); }
+  b.classList.toggle('hidden', !on);
+}
+// falling: wind, speed lines, wider view; Grab near a railing; Wake in a bed (the novella's rule)
+let audio = null;
+function audioWake() {
+  if (audio || !T.sound) return;
+  try {
+    const A = new (window.AudioContext || window.webkitAudioContext)(), len = A.sampleRate * 2, buf = A.createBuffer(1, len, A.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = A.createBufferSource(); src.buffer = buf; src.loop = true; const f = A.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 0.6;
+    const g = A.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(A.destination); src.start(); audio = { A, g, f };
+  } catch (e) { audio = { failed: true }; }
+}
+// speed lines: faint vertical streaks in the world around you (one small draw call). The old full-screen CSS stripes
+// forced a full repaint every frame on phones and looked like vertical lines stuck on the screen.
+const streak = { mesh: null, n: 70, seed: [], t: 0 };
+if (window.BabelWorld) Object.assign(window.BabelWorld, { streak, fallQ: () => fallQ });
+function streaks(dt, k) {
+  if (!scene3) return;
+  if (!streak.mesh) {
+    const r = BM.mulberry(77); for (let i = 0; i < streak.n; i++) { const a = r() * Math.PI * 2, d = 1.5 + r() * 9; streak.seed.push([Math.cos(a) * d, Math.sin(a) * d, r() * 40]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(streak.n * 6), 3));
+    streak.mesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    streak.mesh.frustumCulled = false; streak.mesh.raycast = () => {}; scene.add(streak.mesh);
+  }
+  streak.mesh.visible = k > 0.01; if (!streak.mesh.visible) return;
+  const v = -pl.vy; streak.t += dt * v; const P = streak.mesh.geometry.attributes.position, len = Math.min(6, v * 0.09), cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  for (let i = 0; i < streak.n; i++) { const s = streak.seed[i], y = ((s[2] + streak.t) % 40 + 40) % 40 - 20; P.setXYZ(i * 2, cx + s[0], cy + y, cz + s[1]); P.setXYZ(i * 2 + 1, cx + s[0], cy + y - len, cz + s[1]); }
+  P.needsUpdate = true; streak.mesh.material.opacity = k * 0.5;
+}
+function fallFx(dt) {
+  const sp = pl.falling ? Math.min(1, -pl.vy / PH.TERM) : 0;
+  const w = $('wind'); if (w && w.style.display !== 'none') w.style.display = 'none';
+  streaks(dt, T.speedLines && pl.fallT > 1 ? Math.min(1, pl.fallT - 1) * sp * 0.3 : 0);
+  const fallUi = pl.falling && !sheetOpen();
+  $('bGrab').classList.toggle('hidden', !fallUi); $('bGrab').textContent = canGrab() ? 'Grab the railing (G)' : 'Too far to grab'; $('bGrab').disabled = !canGrab(); $('bWake').classList.toggle('hidden', !fallUi);
+  $('fallInfo').classList.toggle('hidden', !fallUi);
+  if (fallUi) $('fallInfo').textContent = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s';
+  if (camera) { const want = T.fov + sp * 18; if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
+  if (audio && audio.g) { audio.g.gain.value = sp * 0.35; audio.f.frequency.value = 300 + sp * 900; }
+}
+
+// =====================================================================
+// HUD and numbers
+// =====================================================================
+// readable numbers: plain with separators when short, else scientific with the exact digit count; tap for every digit
+function numParts(s) {
+  const i = BM.sInfo(s);
+  if (i.small || i.digits <= 15) { const v = i.small ? Number(i.str) : null; if (v != null) return { plain: true, text: v.toLocaleString('en-US').replace('-', '\u2212') }; }
+  const m = i.lead[0] + '.' + i.lead.slice(1, 6), e = BM.fmtInt(i.digits - 1);
+  return { plain: false, sign: i.neg ? '\u2212' : '', m, e, digits: i.digits, text: (i.neg ? '\u2212' : '') + m + ' \u00d7 10^' + e };
+}
+function numText(s) { const p = numParts(s); return p.plain ? p.text : '\u2248 ' + p.text + ' (' + BM.fmtInt(p.digits) + ' digits)'; }
+function numShort(s) { const p = numParts(s); return p.plain ? p.text : '\u2248' + p.sign + p.m + '\u00d710^' + p.e; }
+function numHTML(s, label, cls) { const p = numParts(s); const inner = p.plain ? esc(p.text) : `\u2248 ${p.sign}${p.m} \u00d7 10<sup>${p.e}</sup> <span class="small">(${BM.fmtInt(p.digits)} digits)</span>`; return `<button type="button" class="num-btn ${cls || ''}" data-full="${esc(label)}">${inner}</button>`; }
+const numRefs = new Map(); let numSeq = 0;
+function numLink(s, label) { const k = 'n' + (++numSeq); numRefs.set(k, { s, label }); if (numRefs.size > 400) numRefs.delete(numRefs.keys().next().value); return numHTML(s, k); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-full]'); if (!b) return; const r = numRefs.get(b.dataset.full); if (r) openFullNumber(r.s, r.label); });
+function fmtPlace(floor, seg) { return 'Floor ' + numShort(floor) + ' · Segment ' + numShort(seg); }
+function placeHTML(floor, seg) { return 'Floor ' + numLink(floor, 'Floor') + ' · Segment ' + numLink(seg, 'Segment'); }
+let lastHudKey = '';
+function updateHud(force) {
+  const side = sideOf(st.z);
+  const key = numShort(st.floor) + '|' + numShort(st.seg) + '|' + side;
+  if (force || key !== lastHudKey) { lastHudKey = key; $('wLine').innerHTML = hudPlace(st.floor, st.seg); $('wSide').textContent = sideName(side); }
+  $('wClock').textContent = clockStr(st.time); $('wDay').textContent = dayStr(st.time);
+  $('stairs').classList.toggle('hidden', !inStairwell() || !!pose || sheetOpen() || ed.on || st.fly);
+  if (devOn && devHud) {
+    const info = renderer ? renderer.info.render : { calls: 0, triangles: 0 };
+    const w = st.lastWhy;
+    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nlayout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
+      (w ? `book A: ${w.alen} digits, top [${w.ahi.join(',')}] low [${w.alo.join(',')}]\nr=${w.r} Q ${w.qlen}d floor code ${w.flen}d seg code ${w.slen}d` : 'book A: none open');
+  }
+}
+function stairsJump(dir) { // phone shortcut inside the stairwell: the same spot one floor up or down
+  const fade = $('fade'); fade.style.opacity = 1; recEvent('stairs', dir);
+  setTimeout(() => { stepPlace(dir, 0); st.y = Math.max(st.y, 0.02); pl.vy = 0; toast((dir > 0 ? 'Up to floor ' : 'Down to floor ') + numShort(st.floor), 1400); fade.style.opacity = 0; }, 220);
+}
+$('bUp').onclick = () => stairsJump(1); $('bDown').onclick = () => stairsJump(-1);
+
+// ---------- every digit of a huge number (virtual list: only the rows on screen are in the page) ----------
+const fullNum = { str: '', rowLen: 50, rowH: 20 };
+async function openFullNumber(s, label) {
+  openSheet('numSheet'); $('numTitle').textContent = label || 'Number';
+  const i = BM.sInfo(s); $('numInfo').textContent = BM.fmtInt(i.digits) + ' digits' + (i.neg ? ', negative' : '');
+  fullNum.str = ''; $('numRows').innerHTML = ''; $('numSpacer').style.height = '0px';
+  if (BM.isSmall(s)) { fullNum.str = String(BM.sNum(s)); drawFullNum(); return; }
+  const bar = $('numProg'); bar.classList.remove('hidden'); bar.value = 0; const t0 = performance.now();
+  try { const r = await call('decimal', { s: plain(s) }, m => { if (performance.now() - t0 > 300) bar.value = m.progress; }); fullNum.str = r.str; }
+  catch (e) { $('numInfo').textContent = 'Could not write out the digits: ' + e.message; }
+  bar.classList.add('hidden'); drawFullNum();
+}
+function drawFullNum() {
+  const box = $('numBox'), str = fullNum.str.replace('-', ''), rows = Math.ceil(str.length / fullNum.rowLen);
+  $('numSpacer').style.height = rows * fullNum.rowH + 'px';
+  const first = Math.max(0, Math.floor(box.scrollTop / fullNum.rowH) - 5), last = Math.min(rows, first + Math.ceil(box.clientHeight / fullNum.rowH) + 10);
+  let h = ''; for (let r = first; r < last; r++) { const seg = str.slice(r * fullNum.rowLen, (r + 1) * fullNum.rowLen).replace(/(.{10})/g, '$1 '); h += `<div style="top:${r * fullNum.rowH}px"><span>${BM.fmtInt(r * fullNum.rowLen + 1)}</span>${seg}</div>`; }
+  $('numRows').innerHTML = (fullNum.str[0] === '-' ? '<div style="top:-18px">\u2212 (negative)</div>' : '') + h;
+}
+$('numBox').addEventListener('scroll', () => requestAnimationFrame(drawFullNum));
+$('numJump').onchange = () => { const d = Math.max(1, +$('numJump').value || 1); $('numBox').scrollTop = Math.floor((d - 1) / fullNum.rowLen) * fullNum.rowH; drawFullNum(); };
+$('numCopy').onclick = () => copyText(fullNum.str, 'All ' + BM.fmtInt(fullNum.str.replace('-', '').length) + ' digits');
+
+// =====================================================================
+// panels with a back stack (Back button, Esc, and the phone/browser back gesture)
+// =====================================================================
+const navStack = [];
+function sheetOpen() { return !!document.querySelector('.sheet:not(.hidden)'); }
+function sheetCovers() { return !!document.querySelector('.sheet:not(.hidden):not(.half)'); }
+function openSheet(id) {
+  lensTo(1, true);   // a panel opens: back to the plain view
+  const top = navStack[navStack.length - 1];
+  if (top === id) { $(id).classList.remove('hidden'); return; }
+  if (top && !$(id).classList.contains('over')) $(top).classList.add('hidden');   // a small sheet lies over the panel that opened it
+  const i = navStack.indexOf(id); if (i >= 0) navStack.splice(i, 1);
+  navStack.push(id); $(id).classList.remove('hidden'); recEvent('open', id);
+  if (navStack.length === 1) { try { history.pushState({ babel: 1 }, ''); } catch (e) { } }
+  if (input.mouseLook) stopMouseLook();
+  updateHud(false); syncBack();
+}
+function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { if (RV.on) flowWhere(); st.book = null; saveSoon(); frontAfterRead(); } }
+function goBack() {
+  const id = navStack.pop(); if (!id) return false; hideSheet(id);
+  const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden');
+  updateHud(false); syncBack(); if (prev === 'map') requestAnimationFrame(drawMapAny); return true;
+}
+function closeSheet(id) { // close one panel (and everything above it)
+  const i = navStack.indexOf(id);
+  if (i < 0) { hideSheet(id); return; }
+  while (navStack.length > i) hideSheet(navStack.pop());
+  const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden'); updateHud(false); syncBack();
+}
+function closeAll() { while (navStack.length) hideSheet(navStack.pop()); updateHud(false); }
+function syncBack() { document.querySelectorAll('[data-back]').forEach(b => b.classList.toggle('hidden', navStack.length < 2)); }
+window.addEventListener('popstate', () => { if (navStack.length) { goBack(); if (navStack.length) { try { history.pushState({ babel: 1 }, ''); } catch (e) { } } } });
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeAll());
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => goBack());

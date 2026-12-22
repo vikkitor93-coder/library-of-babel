@@ -1,0 +1,467 @@
+// =====================================================================
+// the endless view. Only the player's own gallery nearby is real geometry; the facing gallery and everything further away is
+// ray-cast per pixel in one full-screen pass drawn behind it: railing plane, floor, ceiling, shelves (the same bookshelf
+// function as up close), the rest-area wall with rooms seen through its openings. Railing, ceiling and wall are pictures taken
+// at start-up from the real geometry in the real light, so an edit in the segment editor shows at every distance.
+// No fog, no fade, no draw distance: the lines run on into the vanishing point. Every floor and every column of light is
+// drawn by itself until they are about 3 pixels apart; only beyond that every 2nd, 4th, 8th .. is drawn, as one bigger floor, cross-faded along the way (facade).
+// =====================================================================
+const FAR = { mesh: null, mat: null, on: true, pics: null, U: null, rails: null, occ: null };
+const REAL = { SR: 1, FR: 1 };                     // real cells: own side, this many segments and floors each way
+function aabbLocal(o, t) { // object AABB in segment-local frame (side 0)
+  const M = objMatrix(o, t), b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], v = new THREE.Vector3();
+  partsFor(o, t, true).forEach(p => {
+    p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; if (p.repeat) { const r = p.repeat, e = r.x0 + (r.n - 1) * r.dx; bb.max.x += Math.max(r.x0, e); bb.min.x += Math.min(r.x0, e); }
+    for (let i = 0; i < 8; i++) { v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(M); b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.min(b[2], v.z); b[3] = Math.max(b[3], v.x); b[4] = Math.max(b[4], v.y); b[5] = Math.max(b[5], v.z); } p.geo.dispose();
+  });
+  return b;
+}
+// behind the gallery wall (rooms, stairwell): real only near the player
+function isInterior(o, t, bb) { bb = bb || aabbLocal(o, t); return bb[5] <= -(t.g.chasm / 2 + t.g.walkway) - 0.05; }
+// what the far view needs to know about the segment: openings, the rooms behind them, beds
+function farLayout(t) {
+  const g = t.g, R = g.chasm / 2, W = g.chasm / 2 + g.walkway, L = g.segLen;
+  const objs = t.objects.map(o => ({ o, b: aabbLocal(o, t) }));
+  const sh = SEGT.shelvesOf(t), se = eff(sh, t), shX0 = se.p[0] - se.s[0] / 2, shX1 = se.p[0] + se.s[0] / 2, shZ = -(se.p[2] + se.s[2] / 2);
+  const wallFace = objs.filter(x => x.o.solid && !isInterior(x.o, t, x.b) && x.b[2] < -W + 0.05 && x.b[5] > -W - 0.05 && x.o.fit !== 'segwalk');
+  const covered = (x, y) => wallFace.some(w => x > w.b[0] && x < w.b[3] && y > w.b[1] && y < w.b[4]);
+  const openings = []; let cur = null;
+  for (let x = 0.025; x < Math.min(L, shX0 > 0.5 ? shX0 : L); x += 0.05) {
+    const open = !covered(x, 1.0) && !(x > shX0 && x < shX1);
+    if (open && !cur) cur = { x0: x - 0.025, x1: x + 0.025 }; else if (open) cur.x1 = x + 0.025; else if (cur) { openings.push(cur); cur = null; }
+  }
+  if (cur) openings.push(cur);
+  const inner = objs.filter(x => x.b[2] < -W - 0.3 && x.b[5] <= -W + 0.05);
+  openings.forEach(op => {
+    let top = 2.2; for (let y = 1.0; y < g.floorH; y += 0.05) if (covered((op.x0 + op.x1) / 2, y)) { top = y; break; } op.top = top;
+    const cx = (op.x0 + op.x1) / 2, mine = inner.filter(x => x.b[0] < cx && x.b[3] > cx && x.o.solid && x.b[4] - x.b[1] < 0.35 && x.b[4] < 0.1);
+    let x0 = op.x0, x1 = op.x1, depth = 3, ceil = g.floorH - 0.3;
+    mine.forEach(f => { x0 = Math.min(x0, f.b[0]); x1 = Math.max(x1, f.b[3]); });
+    inner.filter(x => x.b[0] < cx && x.b[3] > cx && x.o.solid).forEach(f => depth = Math.max(depth, -W - f.b[2]));
+    inner.filter(x => x.b[0] < cx && x.b[3] > cx && x.b[4] - x.b[1] < 0.35 && x.b[1] > 2.0 && x.b[1] < 3.6).forEach(c => ceil = Math.min(ceil, c.b[1]));
+    const walls = inner.filter(x => x.o.solid && x.b[4] - x.b[1] > 1.5 && x.b[5] - x.b[2] > 2 && x.b[3] - x.b[0] < 0.4);
+    walls.forEach(w => { const wx = (w.b[0] + w.b[3]) / 2; if (wx < op.x0 + 0.01 && wx > x0 - 0.3) x0 = Math.max(x0, w.b[3]); if (wx > op.x1 - 0.01 && wx < x1 + 0.3) x1 = Math.min(x1, w.b[0]); });
+    const cross = inner.filter(x => x.o.solid && x.o.inter !== 'door' && x.b[0] < op.x1 + 0.6 && x.b[3] > op.x0 && x.b[5] - x.b[2] < 0.4 && x.b[4] > 1.5 && x.b[1] < 0.3); cross.forEach(p => { depth = Math.min(depth, -W - p.b[5]); });
+    Object.assign(op, { rx0: Math.min(x0, op.x0), rx1: Math.max(x1, op.x1), depth: Math.min(depth, 40), ceil: Math.max(op.top, ceil), stairs: inner.some(x => x.o.type === 'stairs' && x.b[0] < op.x1 + 1 && x.b[3] > op.x0 - 1.5) });
+  });
+  const beds = objs.filter(x => x.o.tag === 'bed' && x.o.solid && isInterior(x.o, t, x.b)).slice(0, 8).map(x => [x.b[0], x.b[3], -W - x.b[5], -W - x.b[2], x.b[4]]);
+  return { R, W, L, H: g.floorH, shX0, shX1, shZ, openings: openings.slice(0, 4), beds, wallFace, objs };
+}
+
+// ---------- pictures of the real geometry ----------
+// straight-on view of a piece of the segment. box: [x0, x1, a0, a1] across (a = y, or z for the ceiling); depth from zn to zf.
+// dir: 'wall' looks at the wall, 'back' looks out over the chasm, 'up' looks at the ceiling. Written as linear light, square-root coded.
+function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to the pieces and return a function that takes the picture again (clock, day sign)
+  const scn = farPicture.scn || (farPicture.scn = new THREE.Scene()), made = [];
+  for (const o of objs) {
+    const om = objMatrix(o, t), px = om.elements[12];
+    lkBaked(o, SEGT.matSrc(o, t), partsFor(o, t, true)).forEach(p => {
+      let geo = p.geo; if (p.books || p.mat.opacity < 0.5) { geo.dispose(); return; }   // clear glass would be written into the picture as solid: it hid the face of the clock
+      if (p.repeat) { const r = p.repeat, i0 = Math.max(0, Math.ceil((box[0] - 0.6 - px - r.x0) / r.dx)), i1 = Math.min(r.n - 1, Math.floor((box[1] + 0.6 - px - r.x0) / r.dx)); if (i1 < i0) { geo.dispose(); return; } geo = spread(geo, { x0: r.x0 + i0 * r.dx, dx: r.dx, n: i1 - i0 + 1, skip: r.skip && r.skip.map(i => i - i0) }); }
+      geo.applyMatrix4(om); const m = new THREE.Mesh(geo, p.mat); m.frustumCulled = false; made.push(m);
+    });
+  }
+  const w = box[1] - box[0], h = box[3] - box[2], cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.001, Math.abs(zf - zn));
+  if (dir === 'up') { cam.position.set(cx, zn, cy); cam.up.set(0, 0, -1); cam.lookAt(cx, zn + 1, cy); }   // image top = towards the wall
+  else { cam.position.set(cx, cy, zn); cam.lookAt(cx, cy, zn + (dir === 'back' ? 1 : -1)); }
+  cam.updateMatrixWorld(); const shoot = () => { made.forEach(m => scn.add(m)); const U = LK.U, was = { d: U.uDay.value.clone(), n: U.uNight.value.clone(), l: U.uLampC.value.map(v => v.clone()), z: U.uGS.value.z, nd: U.uNDyn.value, w: U.uGS.value.w };
+  U.uDay.value.set(1, 1, 1); U.uNight.value.set(0, 0, 0); U.uLampC.value.forEach(v => v.set(0, 0, 0)); U.uGS.value.z = 1; U.uGS.value.w = 1; U.uNDyn.value = 0;
+  const cc = renderer.getClearColor(new THREE.Color()).clone(), ca = renderer.getClearAlpha(), prt = renderer.getRenderTarget();
+  renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scn, cam); renderer.setRenderTarget(prt); renderer.setClearColor(cc, ca);
+  U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd;
+  made.forEach(m => scn.remove(m)); };
+  shoot(); if (keep) { if (keep.old) keep.old.forEach(m => m.geometry.dispose()); keep.old = made; return shoot; } made.forEach(m => m.geometry.dispose()); return null;
+}
+const farRT = (w, h) => new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: 8, stencilBuffer: false });
+const PIC = { rail: [4.92, 16, -0.47, 1.93], rest: [-0.2, 3.45, 0, 4.0], bay: [0, 3.048, 0, 4.0], ceil: [4.92, 3.2, 0, 0] };   // x from, width, y from, height
+function farPictures(t, lay) {
+  const g = t.g, H = g.floorH, R = lay.R, W = lay.W, P = FAR.pics || (FAR.pics = { rail: farRT(2048, 256), back: farRT(2048, 256), rest: farRT(512, 576), bay: farRT(512, 672), ceil: farRT(512, 512) });
+  PIC.rest[3] = PIC.bay[3] = H - 0.3; PIC.bay[0] = lay.shX0 + 3.048;
+  const has = (b, x0, x1, y0, y1, z0, z1) => b[3] > x0 && b[0] < x1 && b[4] > y0 && b[1] < y1 && b[5] > z0 && b[2] < z1, pick = (x0, x1, y0, y1, z0, z1) => lay.objs.filter(x => has(x.b, x0, x1, y0, y1, z0, z1) && x.o.inter !== 'mirror').map(x => x.o), along = o => o.fit === 'seg' || o.fit === 'segwalk';
+  const rr = PIC.rail, rb = [rr[0], rr[0] + rr[1], rr[2], rr[2] + rr[3]], railO = pick(rb[0], rb[1], rb[2], rb[3], -R - 0.3, -R + 0.5).filter(along);
+  farPicture(P.rail, railO, t, rb, -R + 0.6, -R - 0.28);
+  farPicture(P.back, railO.filter(o => o.fit !== 'segwalk'), t, rb, -R - 0.28, -R + 0.6, 'back');
+  const re = PIC.rest, eb = [re[0], re[0] + re[1], 0, H - 0.3]; FAR.restAgain = farPicture(P.rest, pick(eb[0], eb[1], 0.02, H - 0.3, -W - 0.06, -W + 1.1).filter(o => !along(o)), t, eb, -W + 1.1, -W - 0.05, 'wall', FAR.restKeep = FAR.restKeep || {}); FAR.restMin = Math.floor(st.time / 5);
+  const ba = PIC.bay, bb = [ba[0], ba[0] + ba[1], 0, H - 0.3]; farPicture(P.bay, pick(bb[0], bb[1], 0, H - 0.3, -lay.shZ - 0.05, -W + 1.1).filter(o => !along(o)), t, bb, -W + 1.1, -lay.shZ - 0.045);
+  const ce = PIC.ceil, cb = [ce[0], ce[0] + ce[1], -W, -R]; farPicture(P.ceil, pick(cb[0], cb[1], H - 0.7, H - 0.29, -W, -R + 0.05).filter(o => along(o) && o.fit !== 'segwalk').concat(t.objects.filter(o => o.fit === 'segwalk' && o.solid).map(o => Object.assign({}, o, { pos: [o.pos[0], o.pos[1] + H, o.pos[2]] }))), t, cb, H - 0.62, H + 0.05, 'up');
+}
+
+const FAR_LIB = `
+#define MARB ${LK.FINISH.marble.m.toFixed(4)}
+#define MARBN vec3(${new THREE.Color(LK.FINISH.marble.tint).multiplyScalar(LK.FINISH.marble.gain).toArray().map(v => (v * (v * (v * 0.305306011 + 0.682171111) + 0.012522878)).toFixed(4)).join(', ')})
+#define CARPM ${LK.FINISH.carpet.m.toFixed(4)}
+#define CARPTINT vec3(${new THREE.Color(LK.FINISH.carpet.tint).toArray().map(v => Math.pow(v, 2.2).toFixed(4)).join(', ')})
+
+uniform sampler2D tRail, tRest, tBay, tCeil, tMarble, tCarpet;
+uniform vec4 uPRest, uPBay, uPCeil;             // x from, 1/width, y from, 1/height
+uniform vec4 uRep;                              // player x, reach of the real pieces, own side, on
+uniform vec4 uReal;                             // real cells: segments, floors, own side
+uniform vec4 uRun;                              // carpet: from, to (from the railing plane)
+uniform vec4 uKio;                              // kiosk: x from, x to, height, from the railing plane (front); 0.7 deep
+uniform vec4 uSign, uLast;                      // day sign: x, y, half sizes; the last book: floor, segment, last index (w 0 = not in sight)
+vec3 gD, gDX, gDY;                              // ray and its change per pixel
+// Straight light: the rest areas stand exactly above each other, so their light must be a dead straight column. But from floor to floor another depth is
+// seen (the arches on the wall, the ceiling, only the slab edge), and at a slant 3 m of depth move the light far along the gallery: the column would bow.
+// So for everything seen across the chasm the light is looked up where the ray would meet the gallery wall. shx: how far this ray moves along per metre of depth
+// slt: 0 looking straight across .. 1 at a slant. There a lamp lights its column evenly from top to bottom and only as wide as the rest area, round its middle (farLamp), or the
+// brightest spot would wander along the slanted ledges and the column look like a rope. 2: the table, which stores the light in the middle of the column
+float shx, slt, lpH;                            // lpH: half a pixel, in metres along the gallery wall
+float colI(float x) { return 0.5 * (x / (1.0 + x * x) + atan(x)); }                                                     // the profile across a column of light, 1 / (1 + x x)^2, added up from its middle
+float colK(float d, float h) { h = max(h, 0.05); return (colI((d + h) / 1.9) - colI((d - h) / 1.9)) * 0.95 / h; }       // and averaged over a pixel: d metres from the middle, h half a pixel. The same in the exact part and in the table, so a column has one width from the floor to the vanishing point
+void slant(vec3 D) { float z = max(abs(D.z), 1e-6); shx = D.x / z; slt = smoothstep(0.7, 2.2, length(D.xy) / z); }                 // D: the ray in the frame of the gallery it meets
+float lpA(vec3 P) { if (slt > 1.5) return uLampP[0].x; float x = shx == 0.0 ? P.x : mod(P.x + shx * (uG.w + P.z), uG.x); return x > 0.5 * uG.x ? x - uG.x : x; }     // place along the gallery (rest area at 0 .. 3) where to look up lamp light
+vec3 farLamp(float A, vec3 lit, vec3 mid) { float s = min(slt, 1.0); return mix(lit, (0.4 * lkSoft(mid) + 0.36 * uLampC[0]) * (slt > 1.5 ? 1.0 : colK(A - mix(uLampP[0].x, 0.5 * uShelf.z, s), lpH)), s); }     // lit: true light at this place, mid: in the middle of the column
+void lim(inout vec2 a, inout vec2 b) { float la = length(a), lb = length(b), m = max(la, lb) * 0.13; if (la < m) a = la > 1e-9 ? a * (m / la) : vec2(m, 0.0); if (lb < m) b = lb > 1e-9 ? b * (m / lb) : vec2(0.0, m); }
+vec4 pic(sampler2D t, vec2 uv, vec2 a, vec2 b) { lim(a, b); vec4 c = texture2DGradEXT(t, uv, a, b); vec3 q = c.rgb / max(c.a, 0.004); return vec4(q * q * 2.0, c.a); }
+// a picture was taken in plain day light: relight it for now (day level, night, the hall lamp)
+vec3 relight(vec3 c, vec3 P, vec3 n) {
+  vec3 k = uDay + uNight * 0.75; float A = lpA(P), d = abs(A - uLampP[0].x);
+  if (d < uLampP[0].w) { vec3 lit = vec3(0.0), mid = lit; if (slt < 0.99) lit = lkSoft(lampAt(vec3(A, P.yz), n, uLampP[0], uLampC[0], 0.35) * 1.5 + uLampC[0] * 0.05 * exp(-d * 0.35)); if (slt > 0.01) mid = lampAt(vec3(uLampP[0].x, P.yz), n, uLampP[0], uLampC[0], 0.35) * 1.5; k += farLamp(A, lit, mid); }
+  return c * k;
+}
+// light in a gallery across the chasm: like giGallery, but the lamps' part is looked up at the wall (lpA); the daylight and the contact shadows stay in their true place
+vec3 patchLamp(float A, float v, vec3 n, vec3 P, bool flat1) {
+  float pa = (A - uGR.x) * uGR.y, pb = 0.0; vec3 la = vec3(0.0);
+  if (flat1 && pa > 0.0 && pa < 1.0) { vec4 pr = texture2D(tGR, vec2(pa, v)); pb = smoothstep(0.0, 0.07, min(pa, 1.0 - pa)); pr *= pr * uGS.x; la = pb * (pr.g * uLampC[0] + pr.b * uLampC[1] + pr.a * uLampC[2]); }
+  if (pb < 1.0 && abs(A - uLampP[0].x) < uLampP[0].w) la += (lampAt(vec3(A, P.yz), n, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(A - uLampP[0].x) * 0.35)) * (1.0 - pb);
+  return la;
+}
+vec3 giFar(vec3 n, vec3 P) {
+  if (shx == 0.0 && slt == 0.0) return giGallery(n, P);
+  float X = P.x > 0.5 * uG.x ? P.x - uG.x : P.x, W = -P.z, A = lpA(P); if (X > -0.19 && X < uShelf.z + 0.16 && abs(n.y) < 0.6) W = min(W, uShelf.x - 0.08);
+  vec3 e = giRaw(n, W, P.y, 0.0), lit = vec3(0.0), mid = lit; float pu = (X - uGR.x) * uGR.y, v = clamp((W - uG.z) / (uG.w - uG.z), 0.0157, 0.9843) * 0.5 + (n.y > 0.0 ? 0.0 : 0.5);
+  bool flat1 = uGR.z > 0.5 && abs(n.y) > 0.6 && W > uG.z && (n.y > 0.0 ? abs(P.y) < 0.1 : P.y > 3.6 || P.y < -0.25);
+  if (flat1 && uGS.w > 0.01 && pu > 0.0 && pu < 1.0) e *= texture2D(tGR, vec2(pu, v)).r * 1.992;
+  if (abs(A - uLampP[0].x) < 14.0) { if (slt < 0.99) lit = lkSoft(patchLamp(A, v, n, P, flat1)); if (slt > 0.01) mid = patchLamp(uLampP[0].x, v, n, P, flat1); lit = farLamp(A, lit, mid); }
+  return lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e))) + lit;
+}
+vec4 railPic(float xl, float y, vec2 gx, vec2 gy, float back) {
+  vec2 s = vec2(uPRail.y, uPRail.w), uv = (vec2(xl, y) - uPRail.xz) * s; uv.y = clamp(uv.y, 0.004, 0.996);
+  if (back > 0.5) return pic(tBack, vec2(1.0 - uv.x, uv.y), vec2(-gx.x, gx.y) * s, vec2(-gy.x, gy.y) * s);
+  return pic(tRail, uv, gx * s, gy * s); }
+`;
+const FAR_VS = `varying vec2 vNdc; void main() { vNdc = position.xy; gl_Position = vec4(position.xy, 0.999999, 1.0); }`;
+// The facade table: what one floor of the facing gallery looks like for every height at which a ray comes in (128) and every slope up or
+// down (128), averaged along the gallery, once for shelves and once for rest areas. It is drawn by the very same shader as the picture, then
+// blurred in six widths (1/32 floor .. 1 floor). Where floors get small on screen the picture reads it with the width of a pixel.
+const FTAB = { P: 128, S: 128, L: 6 };
+const FAR_FS = `
+varying vec2 vNdc;
+uniform mat3 uRot; uniform vec2 uTan, uRes;
+uniform vec4 uOpen[4]; uniform vec4 uRoom[4]; uniform int uNOpen; uniform vec4 uBed[8]; uniform float uBedTop; uniform int uNBed;
+uniform vec3 cRoomWall, cRoomFloor, cRoomCeil, cBed, cBlanket;
+uniform vec4 uFli, uPil; uniform float uFliH;      // the first flight of the stairs: x from, to, depth from, to, and its rise; the two pilasters: right edge of the left one, left and right edge of the right one, on
+uniform vec4 uBnd;                               // the library's edges: x low / high, y low / high
+uniform sampler2D tFac;
+uniform float uOn;
+uniform sampler2D tKio;                          // the lettering of the kiosk
+uniform vec4 uTab;                               // x: 1 = drawing the table, y: rays per pixel, z: filter width, w: pixels per CSS pixel (lines stay equally far apart on the screen at every quality)
+uniform vec4 uEdge;                              // start of the slabs of the outer walls (x, y), so they stay with the library
+#define FARSHELF
+${LK.GLSL}${LK.ENV}${FAR_LIB}${LK.SHELF.replace(/giGallery\(/g, 'giFar(')}
+#define NOSE 0.235
+#define FRZ 0.07
+uniform vec4 uOct;                               // running number of the player's floor (x) and segment (y): never jumps while walking, climbing or falling
+vec3 o, acc, dimK; float T, gL, glow, part, tB, bk, mir; float soft; bool inTab, over;   // over: this ray has crossed the chasm; soft: how much wider than a pixel the picture is blurred (the reflection in the ground)
+void put(vec3 c, float a) { acc += T * a * lkTone(c); T *= 1.0 - a; }
+void grads(float t, float da, float dxa, float dya, out vec3 gx, out vec3 gy) { gx = t * (gDX - gD * (dxa / da)); gy = t * (gDY - gD * (dya / da)); }
+float cover(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
+vec3 farFloor(vec3 P, vec3 D, vec3 gx, vec3 gy) {
+  float r = -P.z - uG.z, f = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; vec2 a = gx.xz / MARB, b = gy.xz / MARB; lim(a, b);
+  vec3 c = toLin(texture2DGradEXT(tMarble, P.xz / MARB, a, b).rgb) * MARBN; float kr = cover(r, f, uRun.x, uRun.y), pol = 1.0 - kr;
+  if (kr > 0.001) { float s = 1.0 / CARPM; a = gx.xz * s; b = gy.xz * s; lim(a, b); c = mix(c, toLin(texture2DGradEXT(tCarpet, P.xz * s, a, b).rgb) * CARPTINT, kr); }
+  vec3 E = giFar(vec3(0.0, 1.0, 0.0), P); if (over) D.x = 0.0; vec3 V = -normalize(D), R = reflect(-V, vec3(0.0, 1.0, 0.0)); float g = 1.0 - clamp(V.y, 0.0, 1.0), F = 0.10 + 0.72 * g * g * g * g; c *= mix(vec3(1.0), 0.80 * mix(vec3(1.0), c * 1.18, 0.65) * (1.0 - 0.8 * F), pol);
+  c = lkDusk(c, E); return c * E + pol * F * (uQ > 1.5 ? lkEnv(P, R, 0.16) : uDay * stripGloss(P, R, 0.2) + E * 0.4);
+}
+vec3 farCeil(vec3 P, vec3 gx, vec3 gy) { // P on the ceiling
+  vec2 s = vec2(uPCeil.y, uPCeil.w), uv = vec2((P.x - uPCeil.x) * s.x, clamp(-P.z - uG.z, 0.02, uShelf.x - uG.z - 0.3) * s.y); vec4 c = pic(tCeil, uv, vec2(gx.x, -gx.z) * s, vec2(gy.x, -gy.z) * s);
+  float f = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4, k = cover(-P.z, f, uStrip.x - uStrip.z, uStrip.x + uStrip.z); if (!inTab) glow = max(glow, k * uGS.w * T);
+  return relight(c.rgb, P, vec3(0.0, -1.0, 0.0)) * dimK + uDay * k * 9.0;
+}
+// a room seen through an opening: a lit box with beds or stairs in it
+vec3 farRoom(int i, vec3 P, vec3 D, float f) { // f: half a pixel in metres
+  vec4 rm = uRoom[0]; if (i == 1) rm = uRoom[1]; else if (i == 2) rm = uRoom[2]; else if (i == 3) rm = uRoom[3];
+  float dw = max(-D.z, 1e-4), tu = D.x > 1e-6 ? (rm.y - P.x) / D.x : D.x < -1e-6 ? (rm.x - P.x) / D.x : 1e9, ty = D.y > 1e-6 ? (rm.w - P.y) / D.y : D.y < -1e-6 ? -P.y / D.y : 1e9, tw = rm.z / dw, tb = 1e9; vec3 n, c, bn = vec3(0.0, 1.0, 0.0); float bl = 0.0;
+  if (i > 0) { float ys = P.y > uBedTop ? (D.y < -1e-6 ? (uBedTop - P.y) / D.y : 1e9) : 0.0, dx = abs(D.x) < 1e-6 ? 1e-6 : D.x;   // the beds: boxes that stand 0.28 m above the floor
+    for (int k = 0; k < 8; k++) { if (k >= uNBed) break; vec4 e = uBed[k]; float x0 = ((dx > 0.0 ? e.x : e.y) - P.x) / dx, x1 = ((dx > 0.0 ? e.y : e.x) - P.x) / dx, z0 = e.z / dw, q = max(max(x0, z0), ys), y = P.y + D.y * q;
+      if (q < tb && q < min(x1, e.w / dw) && y > 0.28 && y < uBedTop + 1e-3) { tb = q; bl = (P.x + D.x * q - e.x) / max(e.y - e.x, 1e-3); bn = ys >= max(x0, z0) ? vec3(0.0, 1.0, 0.0) : z0 > x0 ? vec3(0.0, 0.0, 1.0) : vec3(dx > 0.0 ? -1.0 : 1.0, 0.0, 0.0); } } }
+  float t = max(0.0, min(min(tu, ty), min(tw, tb))); vec3 Q = P + D * t; bool st = false; float sh = 1.0, ra = 0.0;
+  if (f < 0.018 && uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y) { // the stairs, only where a pixel is finer than 3.6 cm (zoomed in; across the chasm at 1x it is 5 cm on a small phone, and nobody would see them): a slope with the front of each step (18 cm) and its top; from beside it, its side
+    float k = uFliH / (uFli.w - uFli.z), e = dw * k - D.y, q = e > 1e-5 ? (P.y + uFli.z * k) / e : -1.0, a = D.x < -1e-6 ? (uFli.y - P.x) / D.x : -1.0, d = dw * q, x = P.x + D.x * q, da = dw * a, ya = P.y + D.y * a;
+    if (a > 0.0 && a < t && da > uFli.z && da < uFli.w && ya > 0.0 && ya < (da - uFli.z) * k) { t = a; st = true; n = vec3(1.0, 0.0, 0.0); sh = 0.8; }
+    else if (q > 0.0 && q < t && d > uFli.z && d < uFli.w && x > uFli.x && x < uFli.y) { t = q; st = true; float N = floor(uFliH / 0.18 + 0.5), u = fract((d - uFli.z) / (uFli.w - uFli.z) * N), r = 1.0 / (1.0 + 1.5 * max(-D.y / dw, 0.0)), w = f * N / uFliH; n = u < r ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); sh = mix(1.0, 0.45, clamp((0.10 - min(u, 1.0 - u)) / max(2.0 * w, 0.04) + 0.5, 0.0, 1.0) * min(1.0, 0.2 / max(2.0 * w, 1e-3))); }
+    a = abs(D.x) > 1e-5 ? (uFli.y + 0.025 - P.x) / D.x : -1.0; d = dw * a; if (a > 0.0 && a < t + 1e-3 && d > uFli.z - 0.05 && d < uFli.w) { float hh = P.y + D.y * a, y = hh - max(d - uFli.z, 0.0) * k; vec3 b = vec3(abs(y - 1.0) - 0.03, abs(y - 0.25) - 0.011, y > 0.25 && y < 1.0 ? abs(mod(d - uFli.z, 0.127) - 0.0635) - 0.0075 : 1.0); float g = min(b.x, b.y); ra = max(clamp(0.5 - g / (2.0 * f), 0.0, 1.0) * min(1.0, 0.045 / f), clamp(0.5 - b.z / (2.0 * f), 0.0, 1.0) * min(1.0, 0.0075 / f)); if (d < uFli.z + 0.03 && hh > 0.0 && hh < 1.1) ra = 1.0; }
+    Q = P + D * t; if (st) Q += n * 0.1;
+  }
+  if (st) c = vec3(0.74) * sh; else if (tb <= t) { n = bn; Q += n * (n.y > 0.5 ? 0.0 : 0.18); c = bl < 0.62 ? cBlanket : cBed; } else if (ty <= t) { n = vec3(0.0, D.y < 0.0 ? 1.0 : -1.0, 0.0); c = D.y < 0.0 ? (uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y ? vec3(0.70) : cRoomFloor) : cRoomCeil; } else if (tu <= t) { n = vec3(D.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); c = cRoomWall; } else { n = vec3(0.0, 0.0, 1.0); c = cRoomWall; }
+  Q.x = clamp(Q.x, rm.x + 0.35, rm.y - 0.35); if (n.y > 0.5) Q.y += 0.12;   // the light volume is coarse: right at a wall half of its cell lies in the dark inside of the wall
+  return mix(c, vec3(0.159, 0.061, 0.047), ra) * roomLight(giRoom(n, Q), isBath(Q));
+}
+// what sticks out of the railing plane, seen steeply: from above the floor edge and the pipe of the handrail, from below their undersides
+void relief(float yy, float xl, float m, float f, vec2 gx, vec2 gy, float near) { // near 0 .. 1: next to you the true brightness, further off these edges a little darker, so the lines stay crisp
+  float H = uG.y, M = abs(m), R = uG.z; vec3 cm = vec3(0.75);
+  if (m < 0.0) {
+    float d = yy > 0.0 ? H - yy : -yy, c = NOSE * M >= H ? 1.0 : cover(d, f, 0.0, NOSE * M) + cover(d, f, H, H + NOSE * M);
+    if (c > 0.003) { put(cm * giFar(vec3(0.0, 1.0, 0.0), vec3(xl, 0.03, -(R - min(d / max(M, 1e-4), NOSE)))) * mix(0.44, 0.8, near) * dimK, min(c, 1.0)); if (T < 0.02) return; }
+  } else {
+    float a = -0.06 + FRZ * M, b = -0.06 + NOSE * M, c = b - a >= H ? 1.0 : cover(yy, f, a, b) + cover(yy + H, f, a, b);
+    if (c > 0.003) { put(cm * giFar(vec3(0.0, -1.0, 0.0), vec3(xl, -0.12, -(R - 0.2))) * mix(0.52, mix(1.3, 1.08, uGS.w), near) * dimK, min(c, 1.0)); if (T < 0.02) return; }
+  }
+  float yf = yy - FRZ * m; if (yf > 3.0) yf -= H;                          // the front of the floor edge stands a little before the railing
+  if (yf < 0.0 && yf > uPRail.z) { vec4 c = railPic(xl, yf, gx, gy, 0.0); put(relight(c.rgb, vec3(xl, yf, -R), vec3(0.0, 0.0, 1.0)) * dimK, c.a); if (T < 0.02) return; }
+  if (m < 0.0) {
+    float c = cover(yy, f, 1.065 - 0.035 * M, 1.065 + 0.035 * M); if (c > 0.003) { vec3 E = giFar(vec3(0.0, 1.0, 0.0), vec3(xl, 1.1, -R - 0.02)); put((vec3(0.159, 0.061, 0.047) * E + vec3(0.02) * uDay) * dimK, c); }
+    c = cover(yy, f, 0.98 - 0.07 * M, 0.98 + 0.07 * M); if (c > 0.003) put(cm * giFar(vec3(0.0, 1.0, 0.0), vec3(xl, 0.98, -R)) * dimK, c);
+  } else { float c = cover(yy, f, 0.95 - 0.07 * M, 0.95 + 0.07 * M); if (c > 0.003) put(cm * giFar(vec3(0.0, -1.0, 0.0), vec3(xl, 0.9, -R - 0.05)) * 0.8 * dimK, c); }
+}
+// Lines at every scale. Every floor is drawn by itself, finer and finer, down to lines FINE pixels apart: the finest a screen can show without weaving patterns.
+// Only beyond that, round the axis of the view, 2^j floors become one bigger floor with the same profile, so the picture never melts into a flat tone.
+// The same for the rest areas (FINEX): every column of light stands by itself until they are closer than that. Groups are counted by the running number of
+// floor and segment, so they stand still in the library while you move, and one size melts into the next.
+// (Groups began at 10 and 14 pixels before: thick pleats round the axis, and most columns missing. The user did not like it, 2026-12-22.)
+#define FINE (3.4 * (0.4 + 0.6 * uTab.w))
+#define FINEX (3.2 * (0.4 + 0.6 * uTab.w))
+float grp(float i, float u, float g) { return (mod(i + 0.5, g) - 0.5 + u) / g; }               // number i, place u in it -> place 0..1 in a group of g
+float pow2(float j) { return floor(exp2(j) + 0.5); }
+float zoneI(float x, float w) { float i = floor(x); return i * w + min(x - i, w); }
+float zoneS(float U, float xw, float p, float g) { float w = uShelf.z / uG.x, x = grp(U + floor(xw), fract(xw), g), h = 0.5 * p / g, z = 0.0;
+  if (uGS.w > 0.01) z = clamp((zoneI(x + h, w) - zoneI(x - h, w)) / (2.0 * h), 0.0, 1.0); return uGS.w > 0.99 ? z : mix(colK((fract(x - 0.5 * w + 0.5) - 0.5) * uG.x, min(h, 0.5) * uG.x), z, uGS.w); }    // how much of the pixel is rest area
+vec3 facRead(float ph, float row, float lv) { float l0 = floor(lv); vec3 q = mix(texture2DLodEXT(tFac, vec2(ph, (l0 * 256.0 + row) / 1536.0), 0.0).rgb, texture2DLodEXT(tFac, vec2(ph, (min(5.0, l0 + 1.0) * 256.0 + row) / 1536.0), 0.0).rgb, lv - l0); return q * q; }
+// k: towards the vanishing point the lines are drawn a little stronger, round their own average, or they would melt together there
+vec3 facRow(float ph, float r, float n, float z, float k) { float lv = clamp(log2(max(n * mix(uTab.z, 1.05, smoothstep(0.1, 0.28, n)), 1e-4)) + 5.0, 0.0, 5.0); vec3 c = vec3(0.0); if (z < 0.999) { c = facRead(ph, r, lv); if (k > 0.01) { vec3 a = texture2DLodEXT(tFac, vec2(ph, (1280.0 + r) / 1536.0), 0.0).rgb; c = max(c + k * (c - a * a), 0.0); } c *= 1.0 - z; } if (z > 0.001) c += facRead(ph, 128.0 + r, lv) * z; return c; }
+// yy, xl: place on floor k of segment si; m: slope of the ray; fy, fx: floors and segments in a pixel
+vec3 facade(float yy, float xl, float k, float si, float side, float m, float fy, float fx) {
+  m = clamp(m, -4.0, 4.0);                                                   // straight up and down only slab edges would be left: a flat dark wedge
+  float ax = min(1.0, gD.z * gD.z * soft * soft / max(6.25 * dot(vec2(gDX.z, gDY.z), vec2(gDX.z, gDY.z)), 1e-18));    // on the axis itself every pixel would be another size of group: from 2.5 pixels on they grow no more, and the last ones melt into their average
+  float r = clamp((m < 0.0 ? -1.0 : 1.0) * log(abs(m) + sqrt(m * m + 1.0)) / 4.78756 * 63.5 + 64.0, 0.5, 127.5), e = max(log2(max(fy * ax / soft * FINE, 1e-4)), 0.0), j = floor(e), w = smoothstep(0.0, 1.0, e - j), g = pow2(j);
+  // the rest area begins at x = n * L, on the right gallery going backwards: counted that way the columns stand in pairs
+  float U = side > 0.0 ? -(si + uOct.y + 1.0) : si + uOct.y, xw = (xl + shx * (uG.w - uG.z)) / uG.x, ex = max(log2(max(fx * ax / soft * FINEX, 1e-4)), 0.0), jx = floor(ex), wx = smoothstep(0.0, 1.0, ex - jx), gx = pow2(jx), z = zoneS(U, xw, fx, gx);
+  if (wx > 0.001) z = mix(z, zoneS(U, xw, fx, gx * 2.0), wx); z = min(1.0, z * mix(1.6, 1.0, max(uGS.w, smoothstep(0.02, 0.10, 1.0 / max(fx / soft * 200.0, 1e-3))))) * smoothstep(0.1, 0.6, ax);   // at night the farthest columns are a little brighter than their width would make them, or you would lose them
+  float i = k + uOct.x, u = yy / uG.y, q = smoothstep(0.5, 3.0, e) * 0.3; vec3 c = facRow(grp(i, u, g), r, fy / g, z, q); return w > 0.001 ? mix(c, facRow(grp(i, u, g * 2.0), r, 0.5 * fy / g, z, q), w) : c;
+}
+// the bottom, the end walls and the top of the library are plain on purpose. f: size of a pixel in metres
+float ln(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }    // a line, true to its width even when finer than a pixel
+// the bottom: marble slabs of 1.6 x 1.5 m with thin joints, every slab cut from another place of the block
+vec3 ground(vec3 p, vec3 gx, vec3 gy) {
+  float f = max(length(vec2(length(gx.xz), length(gy.xz))) * 0.7, 0.002); vec2 a = gx.xz / MARB, b = gy.xz / MARB, s = vec2(mod(p.x, uG.x) / uG.x * 40.0, p.z / uG.z * 10.0), i = floor(s), e = (0.5 - abs(fract(s) - 0.5)) * vec2(uG.x / 40.0, uG.z / 10.0); lim(a, b);
+  vec3 m = toLin(texture2DGradEXT(tMarble, p.xz / MARB + fract(vec2(dot(i, vec2(0.37, 0.73)), dot(i, vec2(0.59, 0.21)))), a, b).rgb); m = mix(m, vec3(0.80, 0.79, 0.73), 0.8 * smoothstep(0.012, 0.09, f));   // from high above only its white is left of the veins, or they look like rough plaster
+  return m * MARBN * 0.8 * (1.0 - 0.38 * max(ln(e.x, 0.003, f), ln(e.y, 0.003, f)));
+}
+// the walls that close the library, and its top: flat, pale, painted. Only the hair-thin joints of the large slabs, one floor high, give away how big it is
+vec3 plainWall(vec2 q, float f) {
+  vec2 s = q / vec2(6.1, 4.3), e = (0.5 - abs(fract(s) - 0.5)) * vec2(6.1, 4.3); float t = fract(dot(floor(s), vec2(0.37, 0.73))) - 0.5;
+  return vec3(0.80, 0.80, 0.795) * (1.0 + 0.02 * t * smoothstep(3.0, 1.0, f)) * (1.0 - 0.12 * max(ln(e.x, 0.005, f), ln(e.y, 0.005, f)));
+}
+// the kiosk behind the railing: a marble box with grey painted panels, 0.7 m deep. The ray is between t and te on the walkway; D: its direction in the frame of the left gallery
+bool kiosk(float t, float te, vec3 D, float side, float y0, bool away) {
+  float w0 = uG.z + uKio.w, ta = max(t, (side * (away ? w0 : w0 + 0.7) - o.z) / gD.z); vec3 q = o + gD * ta; float x = mod(q.x, uG.x), dz = max(abs(D.z), 1e-6); if (side > 0.0) x = uG.x - x; if (D.x > 0.0 ? x > uKio.y : x < uKio.x) x += D.x > 0.0 ? -uG.x : uG.x;   // the next one on the way
+  float gap = D.x > 0.0 ? uKio.x - x : x - uKio.y; if (gap * dz > 0.7 * abs(D.x)) return false;
+  float sx = gap > 0.0 ? gap / max(abs(D.x), 1e-6) : 0.0, h = q.y - y0 - uKio.z, sy = h > 0.0 ? (D.y < -1e-7 ? -h / D.y : 1e9) : 0.0, m = max(sx, sy), X = x + D.x * m, Y = q.y - y0 + D.y * m, Z = m * dz; if (Z > 0.7 || X < uKio.x - 1e-3 || X > uKio.y + 1e-3 || Y > uKio.z + 1e-3 || ta + m > te) return false;
+  bool top = sy > sx, end = !top && sx > 0.0; vec3 n = top ? vec3(0.0, 1.0, 0.0) : end ? vec3(D.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0) : vec3(0.0, 0.0, D.z < 0.0 ? 1.0 : -1.0); float e = end ? min(Z, 0.7 - Z) : min(X - uKio.x, uKio.y - X);
+  vec3 kc = top || e < 0.1 || Y > uKio.z - 0.22 ? vec3(0.75) : vec3(0.62, 0.635, 0.615); vec2 sg = vec2((X - 0.5 * (uKio.x + uKio.y)) / (uKio.y - uKio.x - 0.3), (Y - uKio.z + 0.1315) * 10.0);
+  if (!top && !end && abs(sg.x) < 0.5 && abs(sg.y) < 0.5 && ta * length(gDX) < 0.03) kc = toLin(texture2DLodEXT(tKio, vec2(away ? sg.x + 0.5 : 0.5 - sg.x, sg.y + 0.5), log2(max(ta * length(gDX) * 1024.0 / (uKio.y - uKio.x - 0.3), 1.0))).rgb);
+  put(kc * giFar(n, vec3(X, Y, -w0 - (away ? Z : 0.7 - Z))) * dimK, 1.0); return true;
+}
+void trace(float t0) {
+  acc = vec3(0.0); T = 1.0; mir = 0.0; glow = 0.0; part = 0.0; over = false; if (!inTab) shx = slt = 0.0; gL = length(gD); dimK = vec3(1.0); if (abs(gD.z) < 1e-6) gD.z = 1e-6;
+  // the nearest edge of the library along this ray
+  tB = 1e30; bk = 0.0;
+  if (!inTab && t0 <= 0.0) {
+    if (gD.x < 0.0 && uBnd.x > -1e29) { float t = (uBnd.x - o.x) / gD.x; if (t > 0.0 && t < tB) { tB = t; bk = 3.0; } }
+    if (gD.x > 0.0 && uBnd.y < 1e29) { float t = (uBnd.y - o.x) / gD.x; if (t > 0.0 && t < tB) { tB = t; bk = 3.0; } }
+    if (gD.y < 0.0 && uBnd.z > -1e29) { float t = (uBnd.z - o.y) / gD.y; if (t > 0.0 && t < tB) { tB = t; bk = 1.0; } }
+    if (gD.y > 0.0 && uBnd.w < 1e29) { float t = (uBnd.w - o.y) / gD.y; if (t > 0.0 && t < tB) { tB = t; bk = 2.0; } }
+  } else if (!inTab) { // the mirrored view in the ground: only the end walls can still be in the way
+    if (gD.x < 0.0 && uBnd.x > -1e29) { float t = (uBnd.x - o.x) / gD.x; if (t > t0 && t < tB) { tB = t; bk = 3.0; } }
+    if (gD.x > 0.0 && uBnd.y < 1e29) { float t = (uBnd.y - o.x) / gD.x; if (t > t0 && t < tB) { tB = t; bk = 3.0; } }
+  }
+  float zs = o.z + gD.z * t0, R = uG.z, W = uG.w, L = uG.x, H = uG.y, az = abs(zs), so = zs < 0.0 ? -1.0 : 1.0, s = gD.z > 0.0 ? 1.0 : -1.0, t = t0, own = uReal.z > 0.5 ? 1.0 : -1.0, m = gD.y / abs(gD.z); bool hitB = false;
+  int region = az < R ? 0 : 1;                    // 0 over the chasm, 1 in a gallery (or in a room behind it)
+  float side = region == 1 ? so : s;
+  if (az > W) { if (s == so) { put(cRoomWall * roomLight(giRoom(vec3(0.0, 0.0, 1.0), vec3(mod(o.x, L), 1.5, -W - 5.0)), 0.0), 1.0); return; } t = (so * W - o.z) / gD.z; }
+  for (int it = 0; it < 4; it++) {
+    if (region == 0) { // over the chasm to the next railing plane
+      side = s; float tr = (side * R - o.z) / gD.z; if (tr < t) break; if (tr > tB) { hitB = true; break; } t = tr; vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0; over = true; if (!inTab) slant(vec3(tn * gD.x, gD.yz)); dimK = inTab ? vec3(1.0) : lkDim(t * gL);
+      float k = floor((p.y - uPRail.z) / H), yy = p.y - k * H, si = floor(p.x / L), xl = p.x - si * L; if (side > 0.0) xl = L - xl;
+      vec3 gx, gy; grads(t, gD.z, gDX.z, gDY.z, gx, gy); float fy = length(vec2(gx.y, gy.y)), lod = 0.0; if (!inTab) { float a = mix(0.07, 0.028 / uTab.w, smoothstep(0.9, 2.2, m) * smoothstep(25.0, 45.0, t * gL)); lod = smoothstep(a, 1.85 * a, fy / soft / H); }    // looking up steeply the table takes over early (not next to you): the cross beams of the ceilings would line up in arcs
+      float px = length(vec2(gx.x, gy.x)) / L * (side * W - o.z) / (side * R - o.z); lpH = 0.5 * px * L; if (!inTab) lod = max(lod, smoothstep(0.7, 1.0, px / soft * 14.0 * uTab.w));    // rest areas closer than 14 pixels: the table at every height, so a column never ends halfway up
+      if (lod > 0.0) { vec3 q = facade(yy, xl, k, si, side, m, fy / H, px) * dimK; acc += T * lod * q; T *= 1.0 - lod; if (T < 0.02) return; }
+      bool real = !inTab && t0 <= 0.0 && side == own && abs(si) <= uReal.x && abs(k) <= uReal.y;
+      if (!real) {
+        vec2 a = vec2(tn * gx.x, gx.y), b = vec2(tn * gy.x, gy.y); float f = 0.5 * fy + 1e-4;
+        relief(yy, xl, m, f, a, b, inTab ? 0.0 : smoothstep(28.0, 12.0, t * gL)); if (T < 0.02) return;
+        if (yy >= 0.0 && yy < uPRail.z + 1.0 / uPRail.w) { vec4 c = railPic(xl, yy, a, b, 0.0); put(relight(c.rgb, vec3(xl, yy, -R), vec3(0.0, 0.0, 1.0)) * dimK, c.a); if (T < 0.02) return; }
+      }
+      region = 1; continue;
+    }
+    // inside a gallery, between a floor and the ceiling over it
+    vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0; vec3 D = vec3(tn * gD.x, gD.y, tn * gD.z);
+    float k = floor(p.y / H), y0 = k * H, yc = y0 + H - 0.36; bool away = s == side;
+    float ty = gD.y > 1e-7 ? (yc - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30, tz = away ? (side * uShelf.x - o.z) / gD.z : (side * R - o.z) / gD.z;
+    if (tz < t) tz = t; if (ty < t) ty = t;
+    if (min(ty, tz) > tB) { hitB = true; break; }
+    dimK = inTab ? vec3(1.0) : lkDim(min(ty, tz) * gL);
+    // the lamp of the rest area: a small bright globe
+    if (away && uLampP[0].w > 0.0) {
+      float tl = (side * -uLampP[0].z - o.z) / gD.z; if (tl > t && tl < min(ty, tz) + 0.2) { vec3 q = o + gD * tl; float xl = mod(q.x, L); if (side > 0.0) xl = L - xl; xl = lpA(vec3(xl, 0.0, uLampP[0].z)) + min(slt, 1.0) * (uLampP[0].x - 0.5 * uShelf.z); vec2 e = vec2(xl - uLampP[0].x, q.y - y0 - uLampP[0].y); float gx = max(length(vec2(gDX.x, gDY.x)) * tl, 1e-4);
+        if (abs(e.x) < 1.26 * max(0.15, gx * 0.75)) { vec2 g = vec2(gx, max(length(vec2(gDX.y, gDY.y)) * tl, 1e-4)), w0 = vec2(clamp(0.05 + 2.0 * g.y, 0.092, 0.15)), w = max(w0, g * 0.75);   // far from the lamp nothing of this is worked out
+        if (g.x < 0.02 && e.y > 0.06 && e.y < 0.32 && abs(e.x) < (e.y > 0.26 ? 0.055 : 0.014)) { put(vec3(0.30, 0.31, 0.31) * giFar(vec3(0.0, 0.0, 1.0), vec3(xl, q.y - y0, -uG.w + 0.6)) * dimK, 1.0); return; }
+        float kk = w0.x * w0.y / (w.x * w.y) * smoothstep(1.25, 0.8, length(e / w)); if (kk > 0.002) { put(uLampC[0] * 7.0 * max(kk, 0.15), min(1.0, kk * 3.0)); glow = max(glow, min(1.0, kk * 2.0) * min(1.0, lum(uLampC[0])) * 0.8); if (T < 0.02) return; } } }
+    }
+    if (uKio.z > 0.0 && kiosk(t, min(ty, tz), D, side, y0, away)) return;
+    if (ty < tz) {
+      vec3 q = o + gD * ty, gx, gy; grads(ty, gD.y, gDX.y, gDY.y, gx, gy); float si = floor(q.x / L), xl = q.x - si * L; if (side > 0.0) xl = L - xl; vec3 P = vec3(xl, q.y - y0, q.z * tn), a = vec3(tn * gx.x, gx.y, tn * gx.z), b = vec3(tn * gy.x, gy.y, tn * gy.z);
+      put(gD.y > 0.0 ? farCeil(P, a, b) : farFloor(P, D, a, b) * dimK, 1.0); return;
+    }
+    if (!away) { // out over the chasm through our own railing
+      t = tz; p = o + gD * t; float kk = floor((p.y - uPRail.z) / H), yy = p.y - kk * H, si = floor(p.x / L), xl = p.x - si * L; if (side > 0.0) xl = L - xl;
+      bool real = t0 <= 0.0 && side == own && abs(si) <= uReal.x && abs(kk) <= uReal.y;
+      if (yy < uPRail.z + 1.0 / uPRail.w && !real) { vec3 gx, gy; grads(t, gD.z, gDX.z, gDY.z, gx, gy); vec4 c = railPic(xl, yy, vec2(tn * gx.x, gx.y), vec2(tn * gy.x, gy.y), 1.0); put(relight(c.rgb, vec3(xl, yy, -R), vec3(0.0, 0.0, -1.0)) * dimK, c.a); if (T < 0.02) return; }
+      region = 0; continue;
+    }
+    // the wall: shelves, or the rest area with its openings
+    vec3 q = o + gD * tz; float si = floor(q.x / L), xl = q.x - si * L; if (side > 0.0) xl = L - xl; float tw = tz;
+    vec2 cell = vec2(uSeed.x + k + (side > 0.0 ? 4000.0 : 0.0), uSeed.y + si); vec3 gx, gy; float xp = xl > L * 0.5 ? xl - L : xl;
+    if (uPil.w > 0.5 && (xp < uPil.x ? xp > uPRest.x : xp > uPil.y && xp < uPil.z)) {
+      grads(tw, gD.z, gDX.z, gDY.z, gx, gy); vec3 P = vec3(xl, q.y - y0, q.z * tn); vec2 sc = vec2(uPRest.y, uPRest.w); vec4 c = pic(tRest, clamp((vec2(xp, P.y) - uPRest.xz) * sc, 0.002, 0.998), vec2(tn * gx.x, gx.y) * sc, vec2(tn * gy.x, gy.y) * sc); if (c.a > 0.5) { put(relight(c.rgb, P, vec3(0.0, 0.0, 1.0)) * dimK, 1.0); return; }
+    }
+    if (xl > uShelf.z && xl < uShelf.w) {
+      grads(tw, gD.z, gDX.z, gDY.z, gx, gy); vec3 P = vec3(xl, q.y - y0, q.z * tn), a = vec3(tn * gx.x, gx.y, tn * gx.z), b = vec3(tn * gy.x, gy.y, tn * gy.z);
+      vec2 sc = vec2(uPBay.y, uPBay.w); vec4 c = pic(tBay, vec2(P.x - uShelf.z, P.y - uPBay.z) * sc, a.xy * sc, b.xy * sc); vec3 col = vec3(0.0);
+      if (c.a < 0.98) {
+        vec3 P5 = P + D * (0.05 / max(-D.z, 1e-4)); if (D.z > -0.05) P5 = P; col = shelfShade(P5, D, a, b, cell, vec3(si, k + uSeed.z, side > 0.0 ? 1.0 : 0.0), 0.05);
+        if (!inTab && uLast.w > 0.5 && abs(k - uLast.x) < 0.5 && abs(si - uLast.y) < 0.5) { float sk = uShelf2.x - 1.0 - floor((P.y - uShelf.y) / uShelf2.y), idx = ((side > 0.0 ? uShelf2.x : 0.0) + sk) * floor((uShelf.w - uShelf.z) / uShelf2.z + 0.5) + (P.x - uShelf.z) / uShelf2.z; if (idx > uLast.z + 1.0) col = vec3(0.3, 0.28, 0.25) * giGallery(vec3(0.0, 0.0, 1.0), P) * 0.5; }   // past the last book: an empty shelf
+        part = T * (1.0 - c.a);
+      }
+      put(mix(col, relight(c.rgb, P, vec3(0.0, 0.0, 1.0)), c.a) * dimK, 1.0); return;
+    }
+    tw = (side * W - o.z) / gD.z; if (tw > tB) { hitB = true; break; } q = o + gD * tw; si = floor(q.x / L); xl = q.x - si * L; if (side > 0.0) xl = L - xl;
+    if (q.y > yc) { put(vec3(0.7) * giGallery(vec3(0.0, -1.0, 0.0), vec3(xl, H - 0.36, -W + 0.1)) * dimK, 1.0); return; } if (q.y < y0) { put(vec3(0.7) * giGallery(vec3(0.0, 1.0, 0.0), vec3(xl, 0.02, -W + 0.1)) * dimK, 1.0); return; }
+    grads(tw, gD.z, gDX.z, gDY.z, gx, gy); vec3 P = vec3(xl, q.y - y0, q.z * tn); vec2 sc = vec2(uPRest.y, uPRest.w); float xr = xl > L * 0.5 ? xl - L : xl;
+    if (xr < 0.16 || xr > uShelf.z - 0.14) { put(vec3(0.73) * giGallery(vec3(xr < 1.0 ? 1.0 : -1.0, 0.0, 0.0), vec3(xr < 1.0 ? 0.16 : uShelf.z - 0.14, P.y, -uShelf.x + 0.3)) * 0.8 * dimK, 1.0); return; }   // sides of the bookcases
+    vec4 c = pic(tRest, clamp((vec2(xr, P.y) - uPRest.xz) * sc, 0.002, 0.998), vec2(tn * gx.x, gx.y) * sc, vec2(tn * gy.x, gy.y) * sc);
+    vec3 wl = relight(c.rgb, P, vec3(0.0, 0.0, 1.0)) * dimK; vec2 sg = abs(vec2(xr, P.y) - uSign.xy); if (sg.x < uSign.z && sg.y < uSign.w) wl = mix(wl * 0.25, max(wl, c.rgb * 1.5), smoothstep(0.06, 0.34, c.g));
+    if (c.a < 0.98) { int op = 0; for (int i = 0; i < 4; i++) { if (i >= uNOpen) break; if (xr > uOpen[i].x - 0.15 && xr < uOpen[i].y + 0.15) op = i; } wl = mix(farRoom(op, P, D, 0.5 * length(vec2(gx.y, gy.y)) + 1e-4), wl, c.a); }
+    put(wl, 1.0); return;
+  }
+  if (hitB || (T > 0.02 && tB < 1e29)) { // the edge of the library
+    vec3 pB = o + gD * min(tB, 1e7), gx, gy; dimK = lkDim(tB * gL); float w = min(abs(pB.z), W - 0.1);
+    if (bk < 1.5) { // the ground, and seen at a low angle a soft mirror
+      grads(tB, gD.y, gDX.y, gDY.y, gx, gy); float F = 0.5 * pow(1.0 - clamp(abs(gD.y) / gL, 0.0, 1.0), 5.0); mir = T * F;
+      acc += T * (1.0 - F) * lkTone(ground(pB, gx, gy) * giGallery(vec3(0.0, 1.0, 0.0), vec3(20.0, 0.02, -w)) * dimK); T = 0.0;
+    } else { // an end wall or the top. The light falls in from the galleries on both sides
+      vec2 q, a, b; vec3 n; if (bk > 2.5) { grads(tB, gD.x, gDX.x, gDY.x, gx, gy); q = vec2(pB.z + R, pB.y + uEdge.y); a = gx.zy; b = gy.zy; n = vec3(gD.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); } else { grads(tB, gD.y, gDX.y, gDY.y, gx, gy); q = vec2(pB.x + uEdge.x, pB.z + R); a = gx.xz; b = gy.xz; n = vec3(0.0, -1.0, 0.0); }
+      float f = max(length(vec2(length(a), length(b))) * 0.7, 0.002); vec3 E = giGallery(n, vec3(20.0, mix(mod(pB.y, H), 1.9, smoothstep(0.4, 1.6, f)), -w)) * (bk > 2.5 ? 0.98 + 0.12 * exp(min(0.0, abs(pB.z) - R) / 4.0) : 1.7);
+      put(plainWall(q, f) * E * dimK, 1.0);
+    }
+  }
+}
+void main() {
+  if (uOn < 0.5) discard;
+  inTab = uTab.x > 0.5; vec3 sum = vec3(0.0); float sg = 0.0, sp = 0.0; vec2 px = gl_FragCoord.xy;
+  float N = max(1.0, uTab.y), zone = 0.0, m = 0.0, y = 0.0, f1 = 1.0; gD = vec3(0.0, 0.0, -1.0); gDX = vec3(0.0); gDY = vec3(0.0); shx = slt = lpH = 0.0; o = vec3(0.0); mir = 0.0; tB = 0.0;
+  if (inTab) { float r = px.y; if (r > 128.0) { zone = 1.0; r -= 128.0; } float q = exp((r - 64.0) / 63.5 * 4.78756); m = 0.5 * (q - 1.0 / q); y = px.x / 128.0 * uG.y; }
+  else { vec3 d = uRot * vec3(vNdc * uTan, -1.0); if (abs(d.z) < 6.0 * length(2.0 * uTan / uRes * vec2(uRot[0].z, uRot[1].z))) N = max(N, 4.0); }     // next to the axis the lines change within a pixel: more rays there
+  if (N > 1.5) f1 = N > 2.5 ? 0.62 : 0.78;
+  for (int j = 0; j < 16; j++) { // each ray, and after it what the polished ground mirrors, if it met that
+    float i = floor(float(j) * 0.5 + 0.1), k = 1.0, t0 = 0.0; if (i > N - 0.5) break; bool second = float(j) - i * 2.0 > 0.5; soft = 1.0;
+    if (second) { if (mir < 0.01) continue; k = mir; t0 = tB; o.y = 2.0 * uBnd.z - o.y; gD.y = -gD.y; gDX.y = -gDX.y; gDY.y = -gDY.y; soft = 3.0; gDX *= soft; gDY *= soft; }   // honed, not polished: a soft picture
+    else if (inTab) { o = vec3(zone > 0.5 ? (i + 0.5) / 8.0 * uShelf.z : 14.0 + 4.8 * i + 0.4 * i, y - m * 25.25, 25.25 - uG.z); gD = vec3(0.0, m, -1.0); gDX = vec3(0.4 / 25.25, 0.0, 0.0); gDY = vec3(0.0, uG.y / 128.0 / 25.25, 0.0); }
+    else { vec2 off = N < 1.5 ? vec2(0.0) : N < 2.5 ? (i < 0.5 ? vec2(0.25, 0.25) : vec2(-0.25)) : (i < 0.5 ? vec2(0.125, 0.375) : i < 1.5 ? vec2(-0.375, 0.125) : i < 2.5 ? vec2(-0.125, -0.375) : vec2(0.375, -0.125));
+      o = cameraPosition; gD = uRot * vec3((vNdc + off * 2.0 / uRes) * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0) * f1; gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0) * f1; }
+    if (inTab) slt = zone * 2.0; trace(t0); if (!inTab) acc /= max(1.0 - T, 0.05);   // the last hair of a pixel
+    sum += acc * k; sg += glow * k; if (second) mir = 0.0; else sp += part;
+  }
+  sum = clamp(sum / N, 0.0, 1.0); if (inTab) { gl_FragColor = vec4(sqrt(sum), sp / N); return; }
+  gl_FragColor = vec4(lkSrgb(sum), 1.0 - clamp(sg / N, 0.0, 1.0));
+}`;
+// the table blurred along the height of a floor: a tent of 1/32, 1/16 .. 1 floor half width
+const FTAB_FS = `uniform sampler2D t; void main() {
+  float row = floor(gl_FragCoord.y), l = floor(row / 256.0), r = row - l * 256.0, h = exp2(l + 2.0), n = min(32.0, h), st = h / n, lod = st > 2.5 ? 1.0 : 0.0, z0 = floor(r / 128.0) * 128.0, rr = lod > 0.5 ? clamp(r + 0.5, z0 + 1.0, z0 + 127.0) : r + 0.5; vec4 s = vec4(0.0); float w = 0.0;
+  for (int i = -32; i <= 32; i++) { float d = float(i); if (abs(d) > n - 0.5) continue; float k = 1.0 - abs(d) / n; vec4 c = texture2DLodEXT(t, vec2((gl_FragCoord.x + d * st) / 128.0, rr / 256.0), lod); s += vec4(c.rgb * c.rgb, c.a) * k; w += k; }
+  s /= max(w, 1e-4); gl_FragColor = vec4(sqrt(max(s.rgb, 0.0)), s.a); }`;
+// draw the table again when the light or the segment has changed
+function farTable() {
+  if (!FAR.mat || !FAR.pics) return; const U = LK.U, q = v => Math.round(v * 60), k = [FAR.ver, q(U.uDay.value.x), q(U.uDay.value.z), q(U.uNight.value.z * 8), q(U.uGS.value.y), U.uQ.value, U.uLampC.value.map(v => q(v.x + v.z)).join(), q(U.uDim.value.x)].join(), now = performance.now();
+  if (k === FAR.tkey || (FAR.tkey && FAR.tver === FAR.ver && now - FAR.tnow < 300)) return; FAR.tkey = k; FAR.tver = FAR.ver; FAR.tnow = now;
+  if (!FAR.t0) {
+    const o = { format: THREE.RGBAFormat, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false };
+    FAR.t0 = new THREE.WebGLRenderTarget(FTAB.P, FTAB.S * 2, Object.assign({ minFilter: THREE.LinearMipmapNearestFilter, generateMipmaps: true }, o)); FAR.t1 = new THREE.WebGLRenderTarget(FTAB.P, FTAB.S * 2 * FTAB.L, Object.assign({ minFilter: THREE.LinearFilter, generateMipmaps: false }, o));
+    FAR.tabMat = new THREE.ShaderMaterial({ uniforms: Object.assign({}, FAR.U, { uTab: { value: new THREE.Vector4(1, 8, 1, 1) }, tFac: { value: LKX.white }, uOn: { value: 1 } }), vertexShader: FAR_VS, fragmentShader: FAR_FS, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } });
+    FAR.blurMat = new THREE.ShaderMaterial({ uniforms: { t: { value: FAR.t0.texture } }, vertexShader: FAR_VS, fragmentShader: FTAB_FS, depthWrite: false, depthTest: false, extensions: { shaderTextureLOD: true } });
+    FAR.tq = new THREE.Mesh(FAR.mesh.geometry, FAR.tabMat); FAR.tq.frustumCulled = false; FAR.ts = new THREE.Scene(); FAR.ts.add(FAR.tq); FAR.tc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); FAR.U.tFac.value = FAR.t1.texture;
+  }
+  const rt = renderer.getRenderTarget(); FAR.tq.material = FAR.tabMat; renderer.setRenderTarget(FAR.t0); renderer.render(FAR.ts, FAR.tc); FAR.tq.material = FAR.blurMat; renderer.setRenderTarget(FAR.t1); renderer.render(FAR.ts, FAR.tc); renderer.setRenderTarget(rt);
+}
+// railing pictures as flat pieces: the real cells beyond the reach of the real balusters, and in front of people everywhere else
+const RAIL_VS = `varying vec3 vWp; varying vec2 vCell; uniform vec4 uG; void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vWp = w.xyz; vCell = vec2(floor((instanceMatrix[3].x + (instanceMatrix[0][0] < -0.5 ? -0.5 : 0.5)) / uG.x), floor((instanceMatrix[3].y + 0.31) / uG.y)); gl_Position = projectionMatrix * viewMatrix * w; }`;
+const RAIL_FS = `varying vec3 vWp; varying vec2 vCell;
+${LK.GLSL}${FAR_LIB}
+void main() {
+  float sg = vWp.z > 0.0 ? -1.0 : 1.0; vec3 P = vec3(vWp.x - vCell.x * uG.x, vWp.y - vCell.y * uG.y, vWp.z * sg); if (sg < 0.0) P.x = uG.x - P.x;
+  float own = (sg < 0.0 ? 1.0 : 0.0) == uRep.z ? 1.0 : 0.0, k = 1.0;
+  if (own > 0.5 && abs(vCell.y) < 1.5) { float r = vCell.y == 0.0 ? uRep.y : uRep.y * 0.8; k = smoothstep(r - 1.6, r - 0.4, abs(vWp.x - uRep.x)); if (k < 0.01) discard; }
+  float back = (cameraPosition.z - vWp.z) * sg < 0.0 ? 1.0 : 0.0; shx = slt = lpH = 0.0; if (back < 0.5) { vec3 D = vWp - cameraPosition; float x = D.x * (uG.w + cameraPosition.z * sg) / max(abs(D.z), 1e-3); lpH = 0.5 * length(vec2(dFdx(x), dFdy(x))); D.x *= sg; slant(D); } vec4 c = railPic(P.x, P.y, dFdx(P).xy, dFdy(P).xy, back); float a = c.a * k; if (a < 0.02) discard;
+  gl_FragColor = vec4(lkSrgb(lkTone(relight(c.rgb, P, vec3(0.0, 0.0, back > 0.5 ? -1.0 : 1.0)) * lkDim(length(cameraPosition - vWp)))), a);
+}`;
+function buildFar() {
+  if (!scene3) return; const t = TPL, g = t.g, lay = FAR.lay = farLayout(t), first = !FAR.mesh, V4 = () => new THREE.Vector4();
+  if (first) FAR.pics = null;
+  LK.U.tBack.value = LKX.black; farPictures(t, lay); LK.U.tBack.value = FAR.pics.back.texture; FAR.ver = (FAR.ver || 0) + 1;
+  const col = (id, d) => { const o = t.objects.find(x => x.id === id), s = o && SEGT.matSrc(o, t), F = s && LK.FINISH[s.tex]; return lkLinCol(s ? (F && s.color === '#ffffff' && (F.base || F.far) || s.color) : d, 1, new THREE.Vector3()); };
+  if (first) {
+    Object.assign(LK.U, { tRail: { value: FAR.pics.rail.texture }, tRest: { value: FAR.pics.rest.texture }, tBay: { value: FAR.pics.bay.texture }, tCeil: { value: FAR.pics.ceil.texture }, tMarble: { value: lkTexture('marble') }, tCarpet: { value: lkTexture('carpet') }, uPRest: { value: V4() }, uPBay: { value: V4() }, uPCeil: { value: V4() }, uReal: { value: new THREE.Vector4(REAL.SR, REAL.FR, 0, 1) }, uRun: { value: V4() }, uSign: { value: V4() }, uLast: { value: V4() }, uKio: { value: V4() } });
+    FAR.U = Object.assign({ uRot: { value: new THREE.Matrix3() }, uTan: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) }, uOpen: { value: [V4(), V4(), V4(), V4()] }, uRoom: { value: [V4(), V4(), V4(), V4()] }, uNOpen: { value: 0 }, uFli: { value: V4() }, uFliH: { value: 0 }, uPil: { value: V4() }, tKio: { value: TX.kiosk ? TX.kiosk.t : LKX.white }, uBed: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(V4) }, uNBed: { value: 0 }, uBedTop: { value: 0.6 },
+      cRoomWall: { value: new THREE.Vector3() }, cRoomFloor: { value: new THREE.Vector3() }, cRoomCeil: { value: new THREE.Vector3() }, cBed: { value: new THREE.Vector3() }, cBlanket: { value: new THREE.Vector3() }, uBnd: { value: new THREE.Vector4(-1e30, 1e30, -1e30, 1e30) }, tFac: { value: LKX.white }, uTab: { value: new THREE.Vector4(0, 1, 0.6, 1) }, uEdge: { value: new THREE.Vector4() }, uOct: { value: new THREE.Vector4() }, uOn: { value: 1 } }, LK.U);
+    FAR.mat = new THREE.ShaderMaterial({ uniforms: FAR.U, vertexShader: FAR_VS, fragmentShader: FAR_FS, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    FAR.mesh = new THREE.Mesh(geo, FAR.mat); FAR.mesh.frustumCulled = false; FAR.mesh.renderOrder = -10; FAR.mesh.raycast = () => { }; FAR.mesh.userData.far = true;
+    const v = new THREE.Vector2(), U = FAR.U;
+    FAR.mesh.onBeforeRender = (r, sc, cam) => {
+      U.uTab.value.y = LK.q.ns || 1; U.uTab.value.w = Math.max(1, r.getPixelRatio()); cam.updateMatrixWorld(); U.uRot.value.setFromMatrix4(cam.matrixWorld); U.uOn.value = cam.isPerspectiveCamera ? 1 : 0; const P = cam.projectionMatrix.elements; U.uTan.value.set(1 / P[0], 1 / P[5]);
+      const E = EDGE.far, LL = G.segLen, HH = G.floorH, ok = n => isFinite(n) && Math.abs(n) < 1e5;
+      U.uBnd.value.set(E && ok(E.sLo) ? E.sLo * LL : -1e30, E && ok(E.sHi) ? (E.sHi + 1) * LL : 1e30, E && ok(E.fLo) ? E.fLo * HH : -1e30, E && ok(E.fHi) ? (E.fHi + 1) * HH - 0.3 : 1e30);
+      const o16 = v => ((v % 65536) + 65536) % 65536; U.uOct.value.set(o16(EDGE.nF + edgeShift() + 21845), o16(EDGE.nS + 21845), 0, 0);   // + 0101..01: straight ahead, up and down the groups then never begin, but lie a third or two thirds in
+      const md = v => ((v % 4.3) + 4.3) % 4.3; U.uEdge.value.set(md((EDGE.oS || 0) * LL), md(((EDGE.oF || 0) + edgeShift()) * HH), 0, 0);
+      const rt = r.getRenderTarget(); if (rt) U.uRes.value.set(rt.width, rt.height); else { r.getDrawingBufferSize(v); U.uRes.value.copy(v); }
+    };
+    scene.add(FAR.mesh);
+  }
+  const U = FAR.U, set4 = (u, p) => u.value.set(p[0], 1 / p[1], p[2], 1 / p[3]);
+  set4(U.uPRail, PIC.rail); set4(U.uPRest, PIC.rest); set4(U.uPBay, [0, 3.048, 0, PIC.bay[3]]); set4(U.uPCeil, [PIC.ceil[0], PIC.ceil[1], 0, g.walkway]);
+  const R = lay.R, ru = t.objects.find(o => o.id === 'carpet'), re = ru && eff(ru, t); if (re) U.uRun.value.set(-re.p[2] - re.s[2] / 2 - R, -re.p[2] + re.s[2] / 2 - R, 0, 0); else U.uRun.value.set(-9, -8, 0, 0);
+  const sg = t.objects.find(o => o.tag === 'sign'), se = sg && eff(sg, t); if (se) U.uSign.value.set(se.p[0], se.p[1], se.s[0] / 2, se.s[1] / 2); else U.uSign.value.set(-99, 0, 0, 0);
+  const ki = t.objects.find(o => o.inter === 'kiosk' && o.anchor === 'rail'), ke = ki && eff(ki, t); if (ke) U.uKio.value.set(ke.p[0] - ke.s[0] / 2, ke.p[0] + ke.s[0] / 2, ke.p[1] + ke.s[1] / 2, -ke.p[2] - ke.s[2] / 2 - R); else U.uKio.value.set(0, 0, 0, 0);
+  const fl = lay.objs.filter(x => x.o.type === 'stairs' && isInterior(x.o, t, x.b)).sort((a, b) => a.b[1] - b.b[1])[0], pi = lay.objs.filter(x => x.o.type === 'pilaster' && x.b[5] < -R).sort((a, b) => a.b[0] - b.b[0]), W0 = R + g.walkway;
+  if (TX.kiosk) U.tKio.value = TX.kiosk.t;
+  if (fl) { U.uFli.value.set(fl.b[0], fl.b[3], -W0 - fl.b[5], -W0 - fl.b[2]); U.uFliH.value = fl.b[4]; } else U.uFli.value.set(0, 0, 0, 0);
+  if (pi.length > 1 && pi[0].b[0] >= PIC.rest[0] && pi[pi.length - 1].b[3] <= PIC.rest[0] + PIC.rest[1]) U.uPil.value.set(pi[0].b[3], pi[pi.length - 1].b[0], pi[pi.length - 1].b[3], 1); else U.uPil.value.set(0, 0, 0, 0);
+  U.uNOpen.value = lay.openings.length; U.uNBed.value = lay.beds.length; U.uBedTop.value = lay.beds.length ? lay.beds.reduce((a, b) => Math.max(a, b[4]), 0) + 0.04 : 0.6;
+  lay.openings.forEach((o, i) => { U.uOpen.value[i].set(o.x0, o.x1, o.top, 0); U.uRoom.value[i].set(o.rx0, o.rx1, o.depth, o.ceil); }); lay.beds.forEach((b, i) => U.uBed.value[i].set(b[0], b[1], b[2], b[3]));
+  U.cRoomWall.value.copy(col('bedWallR', '#efe8dc')); U.cRoomFloor.value.copy(col('bedFloor', '#d9cfbf')); U.cRoomCeil.value.copy(col('bedCeil', '#f6f2ea')); U.cBed.value.copy(col('bed1Sheet', '#fbfaf7')); U.cBlanket.value.copy(col('bed1Blanket', '#3E4C5E'));
+  // flat railing pieces for every cell (sorted far to near), and unseen solids that hide people behind walls and floors where the far pass draws the building.
+  // Order: the real building, the far pass in what is left of the picture, the unseen solids, and only then people and loose things (or they show through the walls)
+  lib.renderOrder = -30;
+  [FAR.rails, FAR.occ].forEach(m => { if (m) { scene.remove(m); m.geometry.dispose(); } });
+  const cells = lib.userData.cells.slice(), far = c => Math.hypot(c.si * g.segLen, c.fi * g.floorH, c.side === ROOM.side ? 0 : 30); cells.sort((a, b) => far(b) - far(a));
+  const pr = PIC.rail, rg = new THREE.PlaneGeometry(g.segLen, pr[3]); rg.translate(g.segLen / 2, pr[2] + pr[3] / 2, -R);
+  FAR.railMat = FAR.railMat || new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: RAIL_VS, fragmentShader: RAIL_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true } });
+  const im = (geo, mat, order) => { const m = new THREE.InstancedMesh(geo, mat, cells.length); cells.forEach((c, i) => m.setMatrixAt(i, c.M)); m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; m.renderOrder = order; m.raycast = () => { }; m.userData = { far: true, cells }; scene.add(m); return m; };
+  FAR.rails = im(rg, FAR.railMat, 30);
+  const solids = [boxG(g.segLen, 0.42, g.walkway + 0.2, g.segLen / 2, -0.2, -(R + g.walkway / 2)), boxG(lay.shX1 - lay.shX0 + 0.3, g.floorH - 0.3, 0.3, (lay.shX0 + lay.shX1) / 2, (g.floorH - 0.3) / 2, -lay.shZ - 0.24)];
+  lay.wallFace.forEach(w => { if (w.o.type !== 'shelves' && w.b[3] - w.b[0] < 6) solids.push(boxG(w.b[3] - w.b[0], w.b[4] - w.b[1], w.b[5] - w.b[2], (w.b[0] + w.b[3]) / 2, (w.b[1] + w.b[4]) / 2, (w.b[2] + w.b[5]) / 2)); });
+  if (ke) solids.push(boxG(ke.s[0], ke.s[1], ke.s[2], ke.p[0], ke.p[1], ke.p[2]));   // somebody behind the kiosk stands behind it
+  FAR.occMat = FAR.occMat || new THREE.MeshBasicMaterial({ colorWrite: false }); FAR.occ = im(merge(solids), FAR.occMat, -8); FAR.key = '';
+  FAR.mesh.visible = FAR.on;
+}
+// take the pictures again (light or graphics memory changed)
+function farRefresh() { if (!FAR.lay || SAFE.on) return; LK.U.tBack.value = LKX.black; farPictures(TPL, FAR.lay); LK.U.tBack.value = FAR.pics.back.texture; FAR.ver = (FAR.ver || 0) + 1; }
+// unseen solids and flat railings only for cells that exist and are not real; called when the cells around the player change
+function farTick() {
+  // the clocks and day signs across the chasm go on too: once every five game minutes (five seconds)
+  const m5 = Math.floor(st.time / 5); if (FAR.restAgain && !SAFE.on && m5 !== FAR.restMin && performance.now() - (FAR.restT || 0) > 4000) { FAR.restMin = m5; FAR.restT = performance.now(); LK.U.tBack.value = LKX.black; FAR.restAgain(); LK.U.tBack.value = FAR.pics.back.texture; }
+  if (!FAR.occ) return; const key = EDGE.key + '|' + ROOM.side + ROOM.out; LK.U.uReal.value.set(ROOM.out ? -1 : REAL.SR, REAL.FR, ROOM.side, 1); if (key === FAR.key) return; FAR.key = key;
+  for (const m of [FAR.occ, FAR.rails]) { m.userData.cells.forEach((c, i) => { const gone = EDGE.gR && edgeAt(c.fi, c.si) === 0; m.setMatrixAt(i, gone || (m === FAR.occ && realCell(c)) ? ZM0 : c.M); }); m.instanceMatrix.needsUpdate = true; }
+  let on = false; if (EDGE.info && EDGE.gR) for (const c of lib.userData.cells) if (edgeAt(c.fi, c.si) === 2) { LK.U.uLast.value.set(c.fi, c.si, EDGE.info.rmax, 1); on = true; break; } if (!on) LK.U.uLast.value.w = 0;
+}
+if (window.BabelWorld) window.BabelWorld.far = FAR;

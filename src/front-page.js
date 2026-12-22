@@ -1,0 +1,86 @@
+// The front page, first part: the shelf, the slips and the card. It runs before three.js has been asked for (FRONT.md), so it stands in the first moments and can be looked at while the
+// library is built. What needs the library (reading, walking there, own texts, place codes) is in front.js, inside the app: it takes over with FP.act; a tap that comes earlier waits in FP.wait.
+const FP = (function () {
+  const $ = id => document.getElementById(id), root = $('loading'), qs = new URLSearchParams(location.search), KEY = 'babel.look2.';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const get = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  // sel: the chosen book of each shelf. at: where he stopped, by 'id|lang'. lang: the language he chose. own: his texts (the texts themselves: front.js). finds: books he put here himself. life: his answers
+  const fp = { on: false, up: false, ready: false, act: null, wait: null, wantIn: false, sel: Object.assign({ A: '', B: '' }, get('front', {})), at: get('read', {}), lang: get('lang', {}), own: get('own', []), finds: get('finds', []), life: get('life', null), get, put, esc, pages: new Map(), mem: [], ownText: null };
+  // ---------- what stands on the shelves ----------
+  const LIFEBOOK = { id: 'life', slip: 'Your Life', kind: 'life', fill: 'blank', seed: 7, ed: [{ lang: 'en', name: 'English', title: 'Your Life', by: '', year: '', note: 'Answer a few questions and read the book about you. It stood on its shelf before you were born.' }] };
+  const NEWBOOK = { id: 'new', slip: 'Your own', kind: 'new', ed: [{ lang: '', title: 'Your own', note: 'Bring any text you like: a story, a letter, a whole novel. The library has it as a book, and it gets a place on this shelf. It stays on this phone.' }] };
+  fp.rows = { A: { head: 'Worth reading', sub: 'Somebody found these, and left a slip in each.' }, B: { head: 'Curiosities', sub: 'Odd ones. They had to be here somewhere.' } };
+  fp.items = row => row === 'A'
+    ? FRONT_BOOKS.map(b => Object.assign({ kind: 'book' }, b)).concat(FRONT_BOOKS.some(b => b.id === 'life') ? [] : [LIFEBOOK], fp.own.map(o => ({ id: o.id, slip: o.title, kind: 'own', fill: 'blank', seed: 1, ed: [{ lang: '', title: o.title, by: o.by || '', year: '', note: 'Your own text. It is only on this phone.', words: o.words }] })), [NEWBOOK])
+    : FRONT_CURIOS.map(c => ({ id: c.id, slip: c.slip, kind: 'curio', make: c.make, code: c.code, ed: [{ lang: 'en', title: c.title, note: c.note }] })).concat(fp.finds.map(f => ({ id: f.id, slip: f.name, kind: 'find', find: f, ed: [{ lang: '', title: f.name, note: f.note || '' }] })));
+  fp.item = id => fp.items('A').find(b => b.id === id) || fp.items('B').find(b => b.id === id) || null;
+  fp.ed = (b, lang) => b.ed.find(e => e.lang === (lang != null ? lang : fp.lang[b.id])) || b.ed[0];
+  const kept = (b, e) => fp.at[b.id + '|' + e.lang];
+  // ---------- the text of a book of the shelf: its source set as the 410 pages. The last few are kept ----------
+  fp.source = async (b, e) => b.kind === 'life' ? LIFE.compose(fp.life || {}) : b.kind === 'own' ? fp.ownText(b.id) : frontUnpack(e.z);
+  // what stands on the title page, and that page as it is printed (ftTitle: front-type.js)
+  fp.meta = (b, e) => Object.assign({ id: b.id, fill: b.fill, seed: b.seed }, e, b.kind === 'life' && fp.life ? { title: lifeTitle(), by: '' } : {});
+  fp.titlePage = (b, e) => { const a = ftTitle(fp.meta(b, e)); let s = ''; for (let l = 0; l < FT.LINES; l++) s += (a[l] || '').padEnd(FT.COLS); return s; };
+  fp.book = (id, lang) => {
+    const b = fp.item(id); if (!b || !/^(book|life|own)$/.test(b.kind)) return Promise.reject(new Error('This book is no longer on the front page.'));
+    const e = fp.ed(b, lang), key = id + '|' + e.lang; let m = fp.mem.find(x => x.key === key);
+    if (!m) { m = { key, p: (async () => { const src = await fp.source(b, e), meta = fp.meta(b, e), s = frontSet(src, meta); fp.pages.set(key, [s.first, s.last, s.words]); return Object.assign({ key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: meta.title, by: e.by, src }, s); })() }; m.p.catch(() => { fp.mem = fp.mem.filter(x => x !== m); }); }
+    fp.mem = [m].concat(fp.mem.filter(x => x !== m)).slice(0, 3); return m.p;
+  };
+  fp.forget = id => { fp.mem = fp.mem.filter(x => x.key.split('|')[0] !== id); for (const k of [...fp.pages.keys()]) if (k.split('|')[0] === id) fp.pages.delete(k); };
+  const lifeTitle = () => typeof LIFE.title === 'function' ? LIFE.title(fp.life) : 'The Life of ' + (String(fp.life.name || '').trim() || 'Somebody'); fp.lifeTitle = lifeTitle;
+  // ---------- drawing ----------
+  const mins = w => { const m = Math.max(1, Math.round(w / 230)); return m === 1 ? '1 minute' : m < 90 ? m + ' minutes' : 'About ' + Math.round(m / 60) + ' hours'; }, num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  function shelf(row) {
+    const L = fp.items(row), box = $('fp' + row); if (!L.some(b => b.id === fp.sel[row])) fp.sel[row] = L.length ? L[0].id : '';
+    box.innerHTML = `<h2 id="fph${row}">${esc(fp.rows[row].head)}</h2><p>${esc(fp.rows[row].sub)}</p><div class="fs-w"><div class="fs-x"><div class="fs-r" role="group" aria-labelledby="fph${row}">` + L.map(b => { const e = fp.ed(b), a = kept(b, e); return `<button type="button" class="fb${b.id === fp.sel[row] ? ' on' : ''}${a && a.p > 0 ? ' begun' : ''}${b.kind === 'new' ? ' none' : ''}" data-id="${esc(b.id)}" aria-pressed="${b.id === fp.sel[row]}"><span class="pull"><span class="slip"${e.lang ? ` lang="${esc(e.lang)}"` : ''}><span>${esc(slipText(b.slip || e.title))}</span></span><i class="vol"></i></span></button>`; }).join('') + `</div></div></div><div class="fc" aria-live="polite"></div>`;
+    box.querySelectorAll('.slip>span').forEach(fit); card(row);
+  }
+  // the longest word has to fit on the slip: a little smaller, down to three quarters; a word that is longer still is divided
+  const fit = s => { const box = s.parentNode; box.style.fontSize = ''; const w = box.clientWidth - 5; if (w < 20) return; const L = s.textContent.split(/[\s\u00ad]+/).filter(x => x.length > 9); if (!L.length) return; const c = fit.c || (fit.c = document.createElement('canvas').getContext('2d')), px = parseFloat(getComputedStyle(s).fontSize); c.font = '600 ' + px + 'px Slip,cursive'; const m = Math.max(0, ...L.map(x => c.measureText(x).width).filter(x => x < w / 0.75)); if (m > w) box.style.fontSize = (px * w / m).toFixed(1) + 'px'; };
+  // a slip is narrow: long words may break, a long name is cut
+  const slipText = t => { t = String(t).trim(); return t.length > 44 ? t.slice(0, 42).replace(/\s+\S*$/, '') + '\u2026' : t; };
+  function metaOf(b, e, pg) { // how long, which pages
+    if (b.fill === 'noise') return pg ? `Pages ${pg[0] + 1} to ${pg[1] + 1} of 410, in an order you choose` : 'You choose the order of the pages'; const w = pg ? pg[2] : e.words;
+    return [w ? mins(w) : '', pg ? (pg[0] === pg[1] ? 'page ' + (pg[0] + 1) : `pages ${pg[0] + 1} to ${pg[1] + 1}`) + ' of 410' : ''].filter(Boolean).join(', ');
+  }
+  function card(row) {
+    const b = fp.item(fp.sel[row]), box = $('fp' + row).querySelector('.fc'); if (!b) { box.innerHTML = ''; return; } const e = fp.ed(b), key = b.id + '|' + e.lang, a = kept(b, e), life = b.kind === 'life' && !fp.life, pg = fp.pages.get(key), real = /^(book|life|own)$/.test(b.kind) && !life;
+    const by = [e.by, e.year].filter(Boolean).join(', ');
+    const act = (what, cls, text) => `<button type="button" class="${cls}" data-do="${what}">${text}</button>`;
+    const go = b.kind === 'new' ? act('paste', 'rd', 'Paste a text') + act('file', 'wk2', 'Choose a file') : life ? act('life', 'rd', 'Answer the questions') : act('read', 'rd', a && a.end ? 'Read again' : a && a.p > 0 ? 'Go on, page ' + (a.p + 1) : 'Read') + act('walk', 'wk', 'Walk to it');
+    const more = (a && a.p > 0 && !a.end ? act('start', 'ln', 'From the start') : '') + (b.kind === 'life' && fp.life ? act('life', 'ln', 'Change my answers') : '') + (b.kind === 'own' || b.kind === 'find' ? act('rename', 'ln', 'Rename') + act('remove', 'ln', b.kind === 'own' ? 'Remove' : 'Take it off') : '');
+    const note = b.kind === 'life' && fp.life ? LIFE.care(fp.life) ? 'A page for you.' : 'The book about you, as far as it goes. It stood on its shelf before you were born.' : e.note;
+    box.innerHTML = `<h3${e.lang && e.lang !== 'en' ? ` lang="${esc(e.lang)}"` : ''}>${esc(b.kind === 'life' && fp.life ? lifeTitle() : e.title)}</h3>` + (by || b.ed.length > 1 ? `<p class="by"><span>${esc(by)}</span>${b.ed.length > 1 ? `<span class="lang" role="group" aria-label="Language">${b.ed.map(x => `<button type="button" data-lang="${esc(x.lang)}" class="${x === e ? 'on' : ''}" aria-pressed="${x === e}">${esc(x.name || x.lang)}</button>`).join('')}</span>` : ''}</p>` : '')
+      + (note ? `<p class="note"${e.lang && e.lang !== 'en' ? ` lang="${esc(e.lang)}"` : ''}>${esc(note)}</p>` : '') + `<div class="go">${go}</div>` + (real ? `<p class="meta">${esc(metaOf(b, e, pg))}</p>` : '') + (e.fact ? `<p class="fact">${esc(e.fact)}</p>` : '') + (more ? `<div class="more">${more}</div>` : '');
+    if (real && !pg) { const m = box.querySelector('.meta'); fp.book(b.id, e.lang).then(() => { if (m.isConnected) m.textContent = metaOf(b, e, fp.pages.get(key)); }).catch(() => {}); }   // the pages are known a moment later: only that line changes
+  }
+  fp.pick = (row, id, still) => {
+    fp.sel[row] = id; put('front', fp.sel); const box = $('fp' + row); let on = null; box.querySelectorAll('.fb').forEach(x => { const y = x.dataset.id === id; x.classList.toggle('on', y); x.setAttribute('aria-pressed', y); if (y) on = x; }); card(row);
+    if (on && !still) { const s = box.querySelector('.fs-x'), l = on.offsetLeft, r = l + on.offsetWidth, m = 30; if (l - m < s.scrollLeft) s.scrollTo({ left: l - m, behavior: 'smooth' }); else if (r + m > s.scrollLeft + s.clientWidth) s.scrollTo({ left: r + m - s.clientWidth, behavior: 'smooth' }); }
+  };
+  fp.draw = row => { for (const r of row ? [row] : ['A', 'B']) { const old = $('fp' + r).querySelector('.fs-x'), x = old ? old.scrollLeft : null; shelf(r); const s = $('fp' + r).querySelector('.fs-x'), on = s.querySelector('.on'); if (x != null) s.scrollLeft = x; if (on && (on.offsetLeft < s.scrollLeft || on.offsetLeft + on.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2; $('fp' + r).classList.toggle('hidden', !fp.items(r).length); } };
+  fp.card = card;
+  fp.do = (what, id, from) => { if (fp.act) return fp.act(what, id); fp.wait = [what, id]; if (from) { from.classList.add('busy'); from.textContent = 'One moment\u2026'; } };
+  // ---------- the button at the bottom: progress while the library is built, then the way in ----------
+  fp.say = m => { const t = $('loadMsg'); if (t) t.textContent = m; if (!fp.ready) $('fpInT').textContent = fp.wantIn ? 'Going in, one moment\u2026' : m; };
+  fp.setIn = (text, small) => { $('fpInT').textContent = text; $('fpInS').innerHTML = small || ''; };
+  // whole pixels, so that the books of the row and the marked ones meet without a seam; at least four slips fit side by side
+  const size = () => { const w = Math.min($('fpRows') && $('fpRows').clientWidth || root.clientWidth || innerWidth, 470); root.style.setProperty('--w', Math.max(26, Math.min(35, Math.floor(w * 0.0765))) + 'px'); }; addEventListener('resize', size);
+  // ---------- show, hide ----------
+  fp.show = () => { fp.on = true; root.classList.remove('hidden', 'gone'); root.classList.add('front'); $('fp').classList.remove('hidden'); $('fpBar').classList.remove('hidden'); size(); fp.draw(); const up = () => root.classList.add('up'); if (fp.up) up(); else requestAnimationFrame(() => requestAnimationFrame(() => { fp.up = true; if (fp.on) up(); })); };
+  fp.skip = () => { fp.on = false; root.classList.remove('front', 'up'); $('fp').classList.add('hidden'); $('fpBar').classList.add('hidden'); };
+  if (document.fonts && document.fonts.load) document.fonts.load('600 17px Slip').then(() => { if (fp.on) document.querySelectorAll('#fpRows .slip>span').forEach(fit); }).catch(() => {});
+  $('fpRows').innerHTML = '<section class="fs" id="fpA"></section><section class="fs" id="fpB"></section>';
+  $('fpRows').addEventListener('click', e => {
+    const b = e.target.closest('button'), row = b && b.closest('#fpB') ? 'B' : 'A'; if (!b) return;
+    if (b.classList.contains('fb')) fp.pick(row, b.dataset.id); else if (b.dataset.lang != null) { fp.lang[fp.sel[row]] = b.dataset.lang; put('lang', fp.lang); fp.draw(row); } else if (b.dataset.do) fp.do(b.dataset.do, fp.sel[row], b);
+  });
+  $('fpIn').onclick = () => { if (fp.ready && fp.act) fp.act('in'); else { fp.wantIn = true; fp.say('Going in, one moment\u2026'); } };
+  $('fpMap').onclick = () => fp.do('map'); $('fpFind').onclick = () => fp.do('find');
+  // a page that was updated while he plays goes straight back to where he was; the news may come a moment later (app.js, boot)
+  const hot = window.claude && window.claude.hot, d = hot && hot.data, want = qs.get('front') === '1' || !qs.get('seed');
+  if (want && !(d && d.recipe && !(d.front && d.front.up))) { if (hot && hot.ready && !d) { fp.late = setTimeout(() => { fp.late = 0; fp.show(); }, 700); fp.on = true; } else fp.show(); }
+  return fp;
+})();
+Object.assign(window, { FP, FT, FRONT_BOOKS, FRONT_CURIOS, LIFE, frontUnpack, frontSet, frontFlow, frontFold, frontPlain });

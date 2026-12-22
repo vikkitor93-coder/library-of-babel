@@ -1,0 +1,126 @@
+// =====================================================================
+// the safety net: whatever a phone's graphics driver thinks of the full look, the library stays visible.
+// After the first picture every shader is checked. If one did not compile, if a render target cannot be made or the driver reports an
+// error, everything switches to a second, very simple set of shaders: no loops, no screen derivatives, one image per surface, no finishing
+// pass. By hand: Picture quality "Safe", or ?safe=1. ?break=1 breaks the full shaders on purpose, to test exactly this.
+// =====================================================================
+const SAFE = { on: false, why: '', seen: 0, t: 0, n: 0, told: false, brk: /[?&]break=1/.test(location.search), lost: 0 };
+LK.safe = SAFE;
+const SAFE_HEAD = `
+uniform vec4 uG, uShelf, uGS; uniform vec3 uDay, uNight; uniform vec3 uLampC[4];
+// light for a surface facing n at height y: bright floors, softer walls, darker ceilings; blue at night, warm near the lamps (x = 2.3 m)
+vec3 safeLight(vec3 n, vec3 P) {
+  float h = clamp(P.y / uG.y, 0.0, 1.0), l = 0.74 + 0.24 * n.y - 0.12 * h * (1.0 - abs(n.y)); bool room = P.z < -uG.w - 0.05;
+  vec3 day = clamp(uDay, 0.0, 1.2), lamp = room ? (P.x > 1.5 ? uLampC[2] : uLampC[1]) * 0.8 : uLampC[0] * 0.7 * clamp(1.0 - abs(P.x - 2.3) * 0.12, 0.0, 1.0);
+  return sqrt(clamp(day * l * (room ? 0.35 : 1.0) + uNight * 2.0 * l + lamp * 0.8, 0.0, 1.0)); }
+`;
+const SAFE_FS = `
+uniform vec3 diffuse, emissive; uniform float opacity;
+varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec4 vGi; varying float vOcc;
+#if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
+varying vec3 vCol;
+#endif
+#ifdef USE_MAP
+uniform sampler2D map;
+#endif
+#ifdef USE_ENVMAP
+uniform samplerCube envMap; uniform float flipEnvMap;
+#endif
+uniform sampler2D tFin; uniform vec4 uFin, uFin2;
+${SAFE_HEAD}
+void main() {
+  vec4 c = vec4(diffuse, opacity); float ln = max(length(vWn), 1e-4); vec3 n = vWn / ln;
+  #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
+    c.rgb *= vCol;
+  #endif
+  #ifdef USE_MAP
+    c *= texture2D(map, vTuv);
+  #endif
+  #ifdef ALPHATEST
+    if (c.a < ALPHATEST) discard;
+  #endif
+  #ifdef USE_ENVMAP
+    vec3 v = vWp - cameraPosition; v = v - 2.0 * dot(v, n) * n; gl_FragColor = vec4(textureCube(envMap, vec3(flipEnvMap * v.x, v.yz)).rgb, 1.0); return;
+  #endif
+  float sg = vWp.z > 0.0 ? -1.0 : 1.0; vec3 P = vec3(vWp.x - vCell.x * uG.x, vWp.y - vCell.y * uG.y, vWp.z * sg); if (sg < 0.0) P.x = uG.x - P.x; n.xz *= sg;
+  vec3 a = abs(n); vec2 uv = a.y > 0.7 ? P.xz : a.z > a.x ? P.xy : P.zy, tu = uFin.x < 0.0 ? vec2(vTuv.y, P.x * -uFin.x) : uv * uFin.x; vec3 tx = texture2D(tFin, tu).rgb;
+  if (abs(uFin.x) > 0.0001) c.rgb *= tx;
+  vec3 em = emissive * min(1.0, uFin2.z * 0.4) * (uFin2.y > 0.5 ? clamp(uGS.w, 0.0, 1.0) : 1.0);
+  gl_FragColor = vec4(clamp(c.rgb * safeLight(n, P) * (1.0 - 0.5 * clamp(vOcc, 0.0, 1.0)) + em, 0.0, 1.0), c.a);
+}`;
+const SAFE_SHELF_FS = `
+varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec4 vGi; varying float vOcc;
+uniform vec4 uShelf2;
+${SAFE_HEAD}
+void main() {
+  float sg = vWp.z > 0.0 ? -1.0 : 1.0; vec3 P = vec3(vWp.x - vCell.x * uG.x, vWp.y - vCell.y * uG.y, vWp.z * sg); if (sg < 0.0) P.x = uG.x - P.x;
+  float f = fract((P.y - uShelf.y) / uShelf2.y), u = abs(fract((P.x - uShelf.z) / uShelf2.z) - 0.5) * 2.0;      // white books, a grey line between them, the dark over them, the boards
+  vec3 c = vec3(0.93) * (1.0 - 0.45 * smoothstep(0.80, 1.0, u)); if (f > 0.705) c = vec3(0.30); if (f < 0.04 || f > 0.96) c = vec3(0.88);
+  gl_FragColor = vec4(clamp(c * safeLight(vec3(0.0, 0.0, 1.0), P), 0.0, 1.0), 1.0);
+}`;
+// everything further off: floors, shelves and lit ceilings as plain bands, each with its true share of a pixel
+const SAFE_FAR_FS = `
+varying vec2 vNdc; uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec4 uRun;
+${SAFE_HEAD}
+float share(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
+void main() {
+  if (uOn < 0.5) discard;
+  vec3 o = cameraPosition, d = uRot * vec3(vNdc * uTan, -1.0); float px = 2.0 * uTan.y / max(uRes.y, 1.0), H = uG.y, R = uG.z, W = uG.w, dz = abs(d.z) < 1e-5 ? 1e-5 : d.z, s = dz > 0.0 ? 1.0 : -1.0, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0;
+  vec3 c = vec3(0.0), marble = vec3(0.90), carpet = vec3(0.40), book = vec3(0.86), gap = vec3(0.32); bool inside = az > R && az < W; float t = 0.0; vec3 up = vec3(0.0, 1.0, 0.0), P0 = vec3(20.0, 0.0, -R - 1.0);
+  if (inside) { // along our own gallery first
+    float tz = s == so ? (so * W - o.z) / dz : (so * R - o.z) / dz, k = floor(o.y / H), dy = abs(d.y) < 1e-5 ? 1e-5 : d.y, ty = dy > 0.0 ? (k * H + 3.94 - o.y) / dy : (k * H - o.y) / dy;
+    if (ty < tz) { float w = abs(o.z + dz * ty) - R; vec3 q = dy > 0.0 ? (abs(w - 0.5) < 0.05 ? vec3(1.2) : marble * 0.8) : (w > uRun.x && w < uRun.y ? carpet : marble); gl_FragColor = vec4(clamp(q * safeLight(dy > 0.0 ? -up : up, vec3(20.0, dy > 0.0 ? 3.9 : 0.0, -R - w)), 0.0, 1.0), 1.0); return; }
+    if (s == so) { float y = o.y + d.y * tz - k * H, f = fract((y - 0.05) / 0.457); vec3 q = f > 0.74 ? gap : book; gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, y, -W)), 0.0, 1.0), 1.0); return; }
+    t = tz;
+  }
+  float tr = (s * R - o.z) / dz, y = o.y + d.y * tr, yy = y - floor((y + 0.47) / H) * H, f = max(0.5 * px * tr * (1.0 + abs(d.y / dz)), 0.004), wide = clamp(f / H * 2.0, 0.0, 1.0);
+  float m = d.y / abs(dz), back = clamp(yy + m * 2.4, 0.0, 3.9);   // height at which this ray meets the shelves behind the railing
+  vec3 books = mix(book, gap, 0.24 + (share(fract((back - 0.05) / 0.457), max(f / 0.457, 0.02), 0.74, 0.96) - 0.24) * (1.0 - smoothstep(0.3, 0.7, 2.0 * f / 0.457))), ceil = marble * 0.88, floo = mix(marble, carpet, clamp((uRun.y - uRun.x) / (W - R), 0.0, 1.0));
+  vec3 q = yy + m * 2.4 > 3.9 ? ceil : yy + m * 2.4 < 0.0 ? floo : books; float ent = share(yy, f, -0.47, 0.0) + share(yy, f, 3.83, 4.3), rail = share(yy, f, 0.0, 1.1) * 0.62;
+  q = mix(q, marble * 0.92, clamp(ent + rail, 0.0, 1.0)); q = mix(q, m > 0.0 ? marble * 0.82 : mix(marble, floo, 0.4) * 0.92, wide);
+  gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, 1.5, -R)) * 1.06, 0.0, 1.0), 1.0);
+}`;
+// which shaders are in use; LK.matVer makes every material of ours look for its shader again
+function safeApply() {
+  LK.matVer++; if (lkShelfMat) { lkShelfMat.fragmentShader = SAFE.on ? SAFE_SHELF_FS : LK_SHELF_FS + safeBreak(); lkShelfMat.needsUpdate = true; }
+  if (FAR.mat) { FAR.mat.fragmentShader = SAFE.on ? SAFE_FAR_FS : FAR_FS; FAR.mat.needsUpdate = true; }
+  if (FAR.rails) FAR.rails.visible = !SAFE.on; if (typeof EDGE !== 'undefined') EDGE.key = ''; if (typeof REP !== 'undefined') REP.key = '';
+}
+const safeBreak = () => SAFE.brk && !SAFE.on ? '\n this line is broken on purpose (?break=1);' : '';
+// into the error log (Dev tools), without the red bar
+function safeLog(m) { try { errLog.push({ t: new Date().toISOString(), msg: 'Picture: ' + String(m).slice(0, 1500) }); while (errLog.length > 50) errLog.shift(); LS.set('err', errLog); } catch (e) { } }
+function goSafe(why, quiet) {
+  if (SAFE.on) return; (renderer && renderer.info.programs || []).forEach(p => { p.safeOld = true; }); SAFE.on = true; SAFE.why = why; LK.q = Object.assign({}, LK.q, { post: false, uq: 0, ns: 1 }); safeApply();
+  if (!quiet) { safeLog(why); if (!SAFE.told) { SAFE.told = true; setTimeout(() => toast('Your phone could not run the full look, using the simple one', 6000), 400); } }
+}
+function leaveSafe() { if (!SAFE.on) return; SAFE.on = false; SAFE.seen = 0; SAFE.n = 0; safeApply(); if (typeof buildFar === 'function' && FAR.mesh) { FAR.key = ''; farRefresh(); } }
+// looks at every shader that has been built since the last look, and asks the driver for errors. Returns the first problem or ''
+function safeLook(all) {
+  if (!renderer) return ''; const gl = renderer.getContext(), ps = renderer.info.programs || []; if (gl.isContextLost && gl.isContextLost()) return ''; let bad = '';
+  if (all || ps.length !== SAFE.seen) { SAFE.seen = ps.length; for (const p of ps) { if (p.safeOk || (SAFE.on && p.safeOld)) continue; const d = p.diagnostics, fail = (d && d.runnable === false) || gl.getProgramParameter(p.program, gl.LINK_STATUS) === false; if (fail) { const l = d ? [d.programLog, d.fragmentShader && d.fragmentShader.log, d.vertexShader && d.vertexShader.log].filter(Boolean).join(' | ') : gl.getProgramInfoLog(p.program); if (!bad) bad = 'shader ' + p.name + ': ' + (l || 'no message from the driver'); } else p.safeOk = true; } }
+  if (all) { let e, n = 0; while ((e = gl.getError()) && n++ < 6) if (!bad && e !== gl.CONTEXT_LOST_WEBGL) bad = 'driver error 0x' + e.toString(16); }
+  return bad;
+}
+// before the first step: build all shaders behind the loading picture, draw once, check, and fall back if need be
+LK.warm = async say => {
+  if (!scene3) return; const gl = renderer.getContext(), wait = () => new Promise(r => setTimeout(r, 30)), t0 = performance.now();
+  SAFE.lim = { tex: gl.getParameter(gl.MAX_TEXTURE_SIZE), units: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), vary: gl.getParameter(gl.MAX_VARYING_VECTORS), samples: renderer.capabilities.isWebGL2 ? gl.getParameter(gl.MAX_SAMPLES) : 0 };
+  if (/[?&]safe=1/.test(location.search) || LK.quality === 'Safe') goSafe('asked for', true); else if (!renderer.capabilities.isWebGL2) goSafe('no WebGL 2'); else if (SAFE.lim.units < 16 || SAFE.lim.tex < 4096) goSafe('small limits: ' + JSON.stringify(SAFE.lim));
+  const pr = T.pr; T.pr = 0.3; resize();                                   // small pictures: this is about the shaders, not the pixels
+  for (let go = 0; go < 2; go++) {
+    if (say) say('Lighting the lamps…'); await wait(); while (gl.getError()) if (gl.isContextLost()) break;
+    try { render(); if (say) say('Filling the shelves…'); await wait(); render(); const b = new Uint8Array(4); renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); } catch (e) { goSafe('drawing failed: ' + e.message); continue; }
+    const bad = safeLook(true); if (!bad) break; if (SAFE.on) { safeLog('the simple look has a problem too: ' + bad); break; } goSafe(bad);
+  }
+  T.pr = pr; resize(); LK.warmMs = Math.round(performance.now() - t0); LK.auto.last = 0;
+};
+// while playing: a new shader (a person, the editor, a book in hand) is checked when it turns up
+function safeTick(dt) { if (!scene3 || (SAFE.t += dt) < 1) return; SAFE.t = 0; SAFE.n++; const bad = safeLook(SAFE.n < 4); if (bad && !SAFE.on) goSafe(bad); }
+// the phone took the picture away (memory, other apps): three.js builds everything again, we refill the pictures taken at start-up
+function safeContext(cv) {
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); SAFE.lost++; SAFE.n = 99;      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
+    safeLog('the phone took the graphics memory away (' + SAFE.lost + ')'); clearTimeout(SAFE.lt); SAFE.lt = setTimeout(() => toast('The picture is gone for the moment. If it does not come back, open the page again.', 6000), 5000); }, false);
+  cv.addEventListener('webglcontextrestored', () => { clearTimeout(SAFE.lt); setTimeout(() => { try {
+    POST.w = 0; SAFE.seen = 0; renderer.info.programs.forEach(p => { p.safeOk = false; }); if (FAR.t0) { FAR.tkey = ''; } if (LK.quality === 'Auto') { LK.auto.i = Math.max(0, LK.auto.i - 2); lkApplyQ(LKA[LK.auto.i]); }
+    if (LKGAP.t) LKGAP.t.needsUpdate = true; farRefresh(); if (SAFE.lost > 2) goSafe('graphics memory lost ' + SAFE.lost + ' times'); const gl = renderer.getContext(); let n = 0; while (gl.getError() && n++ < 20); } catch (err) { goSafe('after the picture was lost: ' + err.message); } }, 60); }, false);
+}

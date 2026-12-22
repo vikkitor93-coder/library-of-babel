@@ -1,0 +1,49 @@
+--- a/src/look.js	2026-12-22 02:21:48.848858687 +0000
++++ b/src/look.js	2026-12-22 02:21:48.848911729 +0000
+@@ -135,6 +135,7 @@
+ // ---------- shared uniforms (one object, used by every material and by the far pass) ----------
+ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
+   tGA: { value: LKX.white }, tGB: { value: LKX.white },
++  tGR: { value: LKX.white }, uGR: { value: new THREE.Vector4(-6, 1 / 16.64, 0, 0) },   // floor and ceiling round the rest area (ART_GI.R): first x, 1 / length, on or off
+   uG: { value: new THREE.Vector4(64.01, 4.3, 15.25, 18.3) },          // segment length, floor height, railing w, wall w
+   uStrip: { value: new THREE.Vector4(15.75, 3.96, 0.07, 14) },        // light strip: w, y, half width, brightness
+   uGS: { value: new THREE.Vector4(6, 1, 0, 1) },                      // light scale, exposure, capture mode, day level
+@@ -149,7 +150,7 @@
+ 
+ // ---------- GLSL shared by all materials and the far pass ----------
+ LK.GLSL = `
+-uniform sampler2D tGA, tGB, tNoise;
++uniform sampler2D tGA, tGB, tNoise, tGR; uniform vec4 uGR;
+ uniform vec4 uG, uStrip, uGS, uShelf;
+ uniform vec3 uDay, uNight;
+ uniform vec3 uLampC[4]; uniform vec4 uLampP[4];
+@@ -176,11 +177,16 @@
+   return lc * max(0.0, (dot(n, d) / r + wrap) / (1.0 + wrap)) * k * k / r2;
+ }
+ vec3 giGallery(vec3 n, vec3 P) {
+-  float wq = -P.z; if (P.x < 2.88 && P.x > 0.2) wq = min(wq, uShelf.x - 0.42);
+-  vec3 e = giRaw(n, wq, P.y, 0.0), o = e * uDay; float a = lum(e);
++  vec3 e = giRaw(n, -P.z, P.y, 0.0); vec4 pr = vec4(0.0); float X = P.x > 0.5 * uG.x ? P.x - uG.x : P.x, pu = (X - uGR.x) * uGR.y, pb = 0.0;
++  // walkway floor and ceiling round the rest area: baked shadows of the kiosk, the pool of the hall lamp, light falling out of the doorways
++  if (uGR.z > 0.5 && abs(n.y) > 0.6 && pu > 0.0 && pu < 1.0 && -P.z > uG.z && (n.y > 0.0 ? abs(P.y) < 0.1 : P.y > 3.6 || P.y < -0.25)) {
++    pr = texture2D(tGR, vec2(pu, clamp((-P.z - uG.z) / (uG.w - uG.z), 0.0157, 0.9843) * 0.5 + (n.y > 0.0 ? 0.0 : 0.5)));
++    pb = smoothstep(0.0, 0.07, min(pu, 1.0 - pu)); e *= pr.r * 1.992; pr *= pr * uGS.x;
++  }
++  vec3 o = e * uDay; float a = lum(e);
+   o += uNight * (0.45 + 0.55 * min(1.5, a));
+-  if (P.x < uLampP[0].x + uLampP[0].w && P.x > uLampP[0].x - uLampP[0].w) { o += lampAt(P, n, uLampP[0], uLampC[0], 0.25) * 1.6; o += uLampC[0] * 0.05 * exp(-abs(P.x - uLampP[0].x) * 0.35) * step(uG.z - 1.0, -P.z); }
+-  return o;
++  if (abs(X - uLampP[0].x) < uLampP[0].w) o += (lampAt(vec3(X, P.yz), n, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * step(uG.z - 1.0, -P.z)) * (1.0 - pb);
++  return o + pb * (pr.g * uLampC[0] + pr.b * uLampC[1] + pr.a * uLampC[2]);
+ }
+ vec3 giRoom(vec3 n, vec3 P) { // rooms behind the wall: a coarse 3D grid
+   vec3 g = clamp((vec3(P.x, P.y, -P.z) - vec3(-1.1, 0.0, 18.3)) / vec3(6.2, 4.3, 14.8), 0.0, 1.0);
+@@ -367,6 +373,8 @@
+     const s = std[o.id], d = D.find(x => x.id === o.id), same = s != null && d && d.pos.join() === o.pos.join() && d.light.range === o.light.range;
+     LK.lamps.push({ o, slot: same ? s : -1, dyn: same ? -1 : nd < 4 ? nd++ : -1, k: same && d ? o.light.intensity / Math.max(0.01, d.light.intensity) : 1 });
+   });
++  const R = typeof ART_GI !== 'undefined' && ART_GI.R; if (R && !LKG.patch) LKG.patch = lkData(b64u8(R.data), R.n[0], R.n[1] * 2); if (R) LK.U.tGR.value = LKG.patch;
++  LK.U.uGR.value.z = R && lkStdSizes(t.g) && R.of.every((id, i) => { const o = t.objects.find(x => x.id === id); return o && BAKE.hash(o, SEGT.matSrc(o, t)) === R.h[i]; }) ? 1 : 0;
+   LK.U.uNDyn.value = nd; for (const l of LK.lamps) { const e = eff(l.o, t).p, v = l.slot >= 0 ? LK.U.uLampP.value[l.slot] : l.dyn >= 0 ? LK.U.uDynP.value[l.dyn] : null; if (v) v.set(e[0], e[1], e[2], l.o.light.range || 8); }
+ }
+ LK.DAY = { strip: '#FFFCF6', stripK: 1.0, lamp: '#FFF6EA', lampN: '#FFDDAA', nightA: '#5F7FC4', nightK: 0.05, expDay: 1.0, expNight: 1.5 };

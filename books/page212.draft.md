@@ -1,0 +1,12 @@
+# Turn to Page 212: how it is built (working paper, not part of the page; full of spoilers)
+
+The text is `books/page212.txt`. After every change: `node test/front-tales.js -v` (checks every link, reachability, lengths, the riddle; prints the shortest way to every ending), then `node tools/front-books.js`.
+
+**Idea.** You wake up with one red sock in a world that is all white, and the other foot is cold. You want the other sock. The narrator ("I") is the book itself; it says so on page 212.
+**What is behind it.** At night everybody walks in their sleep and tidies up: whatever nobody is holding goes back to its place. You carry your own other sock to its place every night: number 163, sewn into the hem in your own clumsy stitches.
+**The number.** 163 stands on page 3, 303, 71 and 254; somebody knocks it into the railing on 247 (one, six, three). On 292 the book asks for it and names no page. 163 leads to the best ending (388).
+**The almost page.** 303 is page 3 with one word wrong: the sock is on the RIGHT foot. Page 97 asks on which foot it is: left -> 120, right -> 341, where you are the one on the other side who waves a little too early. If page 3 is changed, 303 has to be changed too (the test checks it).
+**People.** Amadou (cook; his grandmother's soup comes out perfect, hers was burnt), Ottilie (gives books stars; looks all day for the one good book and tidies it away herself at night), Bruno (under bed seven, hide and seek for six years) and Teodor (has to count to a hundred, somebody always says good morning), the nineteen of the quiet floor (Perpetua, Harald, Robert), the queue that is a ring, Lindqvist (falls and reads), Signe (goalkeeper, cannot find her bed), the other one across the chasm.
+**Endings.** 388 Lost Property (best), 352 Supper, 266 You Are It, 288 The Best Hiding Place, 321 Five Stars, 364 The One Who Knows, 345 The Untidy Week, 404 Almost, 333 The Red Thread, 299 The Sixth Rule, 376 Falling On, 315 Even.
+**Only by leafing.** 213 (page 212 asks you not to look at it), 99 (a man who lives on a page nobody is sent to, and hears Teodor count up to his door), 221 (the book practising page 212), 410 (for those who read the last page first), 9, 148, 340 (plum, gravy, soon: the words that Ottilie and you find in the story really stand on those pages of this book).
+**Rules of the house.** Dying does not exist here; falling is how people travel, bored and unhurt (page 75 says: never in a building with a ground floor). The choices always say "turn to page N".
