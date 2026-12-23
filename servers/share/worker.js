@@ -1,0 +1,812 @@
+// Library of Babel share store and painting wall (Cloudflare Worker "babel-share").
+// KV namespace "babel_shares", bound to this Worker under the variable name SHARES.
+// Secret OWNER_KEY (16 characters or more) opens the owner's page at /owner.
+//
+//   POST /s      body = raw bytes, answer {"id":"XXXXXXX"}
+//   GET  /s/<id> the same bytes back
+//   GET  /       status text, says whether the setup is complete
+//
+//   POST /g                hand in a painting (waits until the owner approves it)
+//   GET  /g?page=n         approved paintings, pinned first, then newest, 12 a page
+//   GET  /g/preview/<id>   small grey picture of an approved painting
+//   POST /g/report/<id>    report a painting; 3 visitors hide it
+//   GET  /owner            the owner's page (and /owner/... calls, which need the key)
+//
+// What the protections below can NOT stop:
+// - The origin check only binds web browsers. A script can send any Origin
+//   header it likes, so anyone who knows the address can save data.
+// - The per-visitor limit lives in the memory of one running instance. It is
+//   reset when the instance restarts, is not shared between instances or
+//   locations, and does not stop someone who uses many addresses.
+// - So a determined sender can use up the day's free writes, or slowly fill the
+//   1 GB of storage. Nothing here expires or deletes saved shares.
+// - The 3 byte header check only rejects accidents. It does not prove that the
+//   rest of the data is a real share.
+// - "3 different visitors" means 3 different addresses. One person with several
+//   connections can hide a painting, until the owner approves it again.
+// - KV has no locking and may show old values for about a minute. Owner changes
+//   made at the same moment from two places can lose one of them on the wall;
+//   the owner page says so and can rebuild the wall from the saved paintings.
+// - Painting titles and names are only filtered for links. The approval queue is
+//   what keeps other unwanted content off the wall.
+// - When the Workers daily request limit is used up, Cloudflare answers with its
+//   own error page before this code runs.
+
+const ALLOWED_ORIGINS = ["https://vikkitor93-coder.github.io"];
+const ALLOW_LOCALHOST = false; // true also accepts http://localhost:<port>, for tests only
+
+const MAX_BYTES = 1300000;
+const SAVES_PER_HOUR = 30;
+const HOUR_MS = 3600000;
+const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+const ID_MIN = 7;
+const ID_MAX = 32;
+
+// Best effort, per running instance only.
+const visitors = new Map(); // salted hash of the address -> { start, count }
+const recent = new Map(); // id -> { hash, bytes }, the last few saves
+const RECENT_MAX = 4;
+let salt = null;
+
+// Paintings. KV keys (a ":" or lower case never occurs in a share id):
+//   g:<id>   one record per painting, the source of truth (value and metadata)
+//   gp:<id>  its preview: width, height (2 bytes each), then 4 bits a pixel
+//   gr:<id>  who reported it
+//   gw       the wall: the records of the approved paintings, in display order
+// The waiting queue is not stored: the owner page lists the g: keys.
+const PER_PAGE = 12;
+const WALL_MAX = 1000;
+const PAINTINGS_PER_DAY = 5;
+const REPORTS_PER_DAY = 20;
+const REPORTS_TO_HIDE = 3;
+const PREVIEW_SIDE = 320;
+const PREVIEW_MAX = 40960;
+const SUBMIT_MAX = 70000;
+const DAY_MS = 24 * HOUR_MS;
+const SETTLE_MS = 120000; // older than this, KV shows the same everywhere
+let wallCopy = null; // { wall, read }: the newest wall this instance has seen
+let wallTurn = Promise.resolve();
+const written = new Map(); // id -> record this instance wrote last
+
+export default {
+  async fetch(request, env) {
+    const path = new URL(request.url).pathname;
+    const method = request.method;
+    const origin = request.headers.get("Origin");
+
+    if (method === "OPTIONS") return preflight(request, origin);
+
+    const saving = path === "/s" || path === "/s/";
+    const report = path.startsWith("/g/report/");
+    const submit = method === "POST" && (path === "/g" || path === "/g/");
+    if (saving || report || submit) {
+      if (method !== "POST") return json(405, { error: "method" }, { Allow: "POST, OPTIONS" });
+      if (!originAllowed(origin)) return json(403, { error: "origin" }, { Vary: "Origin" });
+      const cors = { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
+      try {
+        if (saving) return await save(request, env, cors);
+        if (submit) return await handIn(request, env, cors);
+        return await reportPainting(path.slice(10), request, env, cors);
+      } catch (err) {
+        return storeError(err, cors);
+      }
+    }
+
+    if (path === "/owner" || path.startsWith("/owner/")) {
+      try {
+        return await owner(path, request, env);
+      } catch (err) {
+        return storeError(err, {});
+      }
+    }
+
+    const cors = { "Access-Control-Allow-Origin": "*" };
+    if (method !== "GET" && method !== "HEAD") {
+      return json(405, { error: "method" }, { ...cors, Allow: "GET, HEAD, OPTIONS" });
+    }
+
+    if (path === "/") {
+      const state = hasStore(env)
+        ? "SHARES binding: present"
+        : "SHARES binding: MISSING (add a KV namespace binding named SHARES)";
+      const key = ownerKey(env)
+        ? "OWNER_KEY: present"
+        : "OWNER_KEY: MISSING or shorter than 16 characters (paintings cannot be approved)";
+      return new Response("Library of Babel share store: ok\n" + state + "\n" + key + "\n", {
+        headers: {
+          ...cors,
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    if (path.startsWith("/s/")) {
+      try {
+        return await load(path.slice(3), env, cors);
+      } catch (err) {
+        return storeError(err, cors);
+      }
+    }
+
+    if (path === "/g" || path === "/g/" || path.startsWith("/g/preview/")) {
+      try {
+        if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+        if (path.startsWith("/g/preview/")) return await publicPreview(path.slice(11), env, cors);
+        return await wallPage(new URL(request.url).searchParams.get("page"), env, cors);
+      } catch (err) {
+        return storeError(err, cors);
+      }
+    }
+
+    return json(404, { error: "not_found" }, cors);
+  },
+};
+
+async function save(request, env, cors) {
+  if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+
+  if (!(await underLimit(request))) {
+    return json(429, { error: "slow_down" }, { ...cors, "Retry-After": "3600" });
+  }
+
+  const declared = Number(request.headers.get("Content-Length") || 0);
+  if (declared > MAX_BYTES) return json(413, { error: "too_big" }, cors);
+
+  const bytes = await readLimited(request.body, MAX_BYTES);
+  if (bytes === null) return json(413, { error: "too_big" }, cors);
+  // "B", "L", version 1
+  if (bytes.length < 3 || bytes[0] !== 0x42 || bytes[1] !== 0x4c || bytes[2] !== 1) {
+    return json(400, { error: "bad_data" }, cors);
+  }
+
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const hash = hex(digest);
+  const chars = idChars(digest);
+
+  for (let length = ID_MIN; length <= ID_MAX; length++) {
+    const id = chars.slice(0, length);
+    const found = await lookup(env, id);
+    if (found === hash) return json(200, { id }, cors); // already saved, no write
+    if (found !== null) continue; // other content has this id, try a longer one
+
+    await env.SHARES.put(id, bytes, { metadata: { h: hash } });
+    remember(id, hash, bytes);
+    return json(200, { id }, cors);
+  }
+  return json(500, { error: "no_id" }, cors);
+}
+
+// Hash of the content saved under id, "" if unknown content, null if free.
+async function lookup(env, id) {
+  const cached = recent.get(id);
+  if (cached) return cached.hash;
+  const { value, metadata } = await env.SHARES.getWithMetadata(id, { type: "stream" });
+  if (value === null) return null;
+  await value.cancel();
+  return (metadata && metadata.h) || "";
+}
+
+async function load(rawId, env, cors) {
+  const id = rawId.toUpperCase();
+  const valid = id.length >= ID_MIN && id.length <= ID_MAX && [...id].every((c) => ALPHABET.includes(c));
+  if (!valid) return json(404, { error: "not_found" }, cors);
+  if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+
+  const cached = recent.get(id);
+  const body = cached ? cached.bytes : await env.SHARES.get(id, { type: "stream" });
+  if (body === null) return json(404, { error: "not_found" }, cors);
+
+  return new Response(body, {
+    headers: {
+      ...cors,
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": 'attachment; filename="share-' + id + '.bin"',
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+function hasStore(env) {
+  return !!env.SHARES && typeof env.SHARES.getWithMetadata === "function";
+}
+
+function originAllowed(origin) {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  return ALLOW_LOCALHOST && /^http:\/\/localhost(:\d{1,5})?$/.test(origin);
+}
+
+function preflight(request, origin) {
+  const wanted = request.headers.get("Access-Control-Request-Method");
+  const headers = {
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin, Access-Control-Request-Method",
+  };
+  if (originAllowed(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Methods"] = "GET, HEAD, POST, OPTIONS";
+  } else if (wanted === "GET" || wanted === "HEAD") {
+    headers["Access-Control-Allow-Origin"] = "*";
+    headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS";
+  } else {
+    return new Response(null, { status: 403, headers: { Vary: headers.Vary } });
+  }
+  return new Response(null, { status: 204, headers });
+}
+
+function address(request) {
+  return request.headers.get("CF-Connecting-IP") || "unknown";
+}
+
+async function sha(text) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
+}
+
+// Counts one use and says whether the visitor is still within max per window.
+async function underLimit(request, kind = "save", max = SAVES_PER_HOUR, windowMs = HOUR_MS) {
+  if (!salt) salt = crypto.randomUUID(); // random values are not allowed at top level
+  const key = kind + (await sha(salt + address(request)));
+
+  const now = Date.now();
+  if (visitors.size > 5000) {
+    for (const [k, v] of visitors) if (now >= v.until) visitors.delete(k);
+    if (visitors.size > 5000) visitors.clear();
+  }
+  let entry = visitors.get(key);
+  if (!entry || now >= entry.until) {
+    entry = { until: now + windowMs, count: 0 };
+    visitors.set(key, entry);
+  }
+  entry.count++;
+  return entry.count <= max;
+}
+
+// Reads the whole body, or returns null as soon as it passes the limit.
+async function readLimited(stream, limit) {
+  if (!stream) return new Uint8Array(0);
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return out;
+}
+
+// The hash written in the id alphabet, most significant character first, so that
+// every longer id starts with the shorter one.
+function idChars(digest) {
+  const base = BigInt(ALPHABET.length);
+  const mask = (1n << 256n) - 1n;
+  let x = BigInt("0x" + hex(digest));
+  let out = "";
+  for (let i = 0; i < ID_MAX; i++) {
+    x *= base;
+    out += ALPHABET[Number(x >> 256n)];
+    x &= mask;
+  }
+  return out;
+}
+
+function remember(id, hash, bytes) {
+  recent.set(id, { hash, bytes });
+  if (recent.size > RECENT_MAX) recent.delete(recent.keys().next().value);
+}
+
+function hex(bytes) {
+  let s = "";
+  for (const b of bytes) s += b.toString(16).padStart(2, "0");
+  return s;
+}
+
+// The free plan refuses KV operations once a daily limit (or the storage limit)
+// is used up. That is reported as "full"; anything else as "busy", retry later.
+function storeError(err, cors) {
+  const message = String((err && err.message) || err);
+  if (/limit exceeded|exceeded.*limit|quota/i.test(message)) return json(429, { error: "full" }, cors);
+  return json(503, { error: "busy" }, { ...cors, "Retry-After": "5" });
+}
+
+// ---------- paintings ----------
+
+const PAINTING_ID = /^[2-9A-HJKMNP-Z]{10}$/;
+const CODE_CHARS = /^[2-9A-HJKMNP-Z]+$/;
+
+async function handIn(request, env, cors) {
+  if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+  if (Number(request.headers.get("Content-Length") || 0) > SUBMIT_MAX) return json(413, { error: "too_big" }, cors);
+  const raw = await readLimited(request.body, SUBMIT_MAX);
+  if (raw === null) return json(413, { error: "too_big" }, cors);
+  let body;
+  try {
+    body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
+  } catch (e) {
+    return json(400, { error: "bad_data" }, cors);
+  }
+  const fields = ["code", "title", "painter", "across", "down", "width", "height", "preview"];
+  if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).every((k) => fields.includes(k))) {
+    return json(400, { error: "bad_data" }, cors);
+  }
+  const bad = (field) => json(400, { error: "bad_field", field }, cors);
+
+  const code = cleanCode(body.code);
+  if (code === null) return bad("code");
+  const title = cleanText(body.title, 40);
+  if (!title) return bad("title");
+  const painter = body.painter === undefined ? "" : cleanText(body.painter, 16);
+  if (painter === null) return bad("painter");
+  const { across, down, width, height } = body;
+  const whole = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
+  if (!whole(across, 400)) return bad("across");
+  if (!whole(down, 400) || across * down > 400) return bad("down");
+  if (!whole(width, PREVIEW_SIDE)) return bad("width");
+  if (!whole(height, PREVIEW_SIDE)) return bad("height");
+  const size = Math.ceil((width * height) / 2);
+  const b64 = body.preview;
+  if (size > PREVIEW_MAX || typeof b64 !== "string" || b64.length !== 4 * Math.ceil(size / 3) || !/^[A-Za-z0-9+/]*={0,2}$/.test(b64)) {
+    return bad("preview");
+  }
+  const pixels = atob(b64);
+  if (pixels.length !== size) return bad("preview");
+
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code + " " + across + "x" + down)));
+  const id = idChars(digest).slice(0, 10);
+  const old = await getRecord(env, id);
+  // The same painting is one entry. A removed one may be handed in again.
+  if (old && old.state !== "removed") return json(200, { id, status: old.state }, cors);
+
+  if (!(await underLimit(request, "paint", PAINTINGS_PER_DAY, DAY_MS))) {
+    return json(429, { error: "slow_down" }, { ...cors, "Retry-After": "86400" });
+  }
+
+  const picture = new Uint8Array(4 + size);
+  new DataView(picture.buffer).setUint16(0, width);
+  new DataView(picture.buffer).setUint16(2, height);
+  for (let i = 0; i < size; i++) picture[4 + i] = pixels.charCodeAt(i);
+  await env.SHARES.put("gp:" + id, picture);
+  const now = Date.now();
+  await putRecord(env, { id, state: "waiting", code, title, painter, across, down, at: now, shown: 0, pin: 0, kept: 0, u: now });
+  return json(200, { id, status: "waiting" }, cors);
+}
+
+// A place code, or "~storeid" with an optional "~code", as after the # of a link.
+function cleanCode(value) {
+  if (typeof value !== "string" || value.length > 300) return null;
+  const clean = value.replace(/[\s\-_.\u2010-\u2015\u2212]+/g, "").toUpperCase();
+  if (clean[0] !== "~") return clean.length >= 3 && clean.length <= 200 && CODE_CHARS.test(clean) ? clean : null;
+  const [, id, extra, more] = clean.split("~");
+  if (more !== undefined || !/^[2-9A-HJKMNP-Z]{7,32}$/.test(id)) return null;
+  if (extra === undefined || extra === "") return "~" + id;
+  return extra.length <= 160 && CODE_CHARS.test(extra) ? "~" + id + "~" + extra : null;
+}
+
+// Plain one-line text, at most max characters. null: not text, too long, or a link.
+function cleanText(value, max) {
+  if (typeof value !== "string" || value.length > max * 4) return null;
+  const text = value
+    .normalize("NFKC")
+    .replace(/\s+/g, " ")
+    .replace(/[\p{C}\u115f\u1160\u3164\uffa0]/gu, "")
+    .replace(/(\p{M}{2})\p{M}+/gu, "$1")
+    .trim();
+  if ([...text].length > max) return null;
+  if (/:\/\/|www\.|https?:|mailto:|@|[\p{L}\p{N}-]\.\p{L}{2,}|\d{1,3}(\.\d{1,3}){3}/iu.test(text)) return null;
+  return text;
+}
+
+async function getRecord(env, id) {
+  const stored = await env.SHARES.get("g:" + id, { type: "json" });
+  const mine = written.get(id);
+  return mine && (!stored || mine.u > stored.u) ? mine : stored;
+}
+
+async function putRecord(env, record) {
+  await patient(() => env.SHARES.put("g:" + record.id, JSON.stringify(record), { metadata: record }));
+  written.set(record.id, record);
+  if (written.size > 200) written.delete(written.keys().next().value);
+}
+
+// KV takes one write a second per key: wait and try again.
+async function patient(write) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await write();
+    } catch (err) {
+      if (tries >= 2 || !/429|too many/i.test(String(err && err.message))) throw err;
+      await new Promise((done) => setTimeout(done, 1100));
+    }
+  }
+}
+
+// maxAge: how old this instance's own copy may be without reading KV again.
+async function readWall(env, maxAge = 0) {
+  const now = Date.now();
+  if (wallCopy && now - wallCopy.read < maxAge) return wallCopy.wall;
+  const stored = (await env.SHARES.get("gw", { type: "json" })) || { v: 0, list: [] };
+  const wall = wallCopy && wallCopy.wall.v > stored.v ? wallCopy.wall : stored;
+  wallCopy = { wall, read: now };
+  return wall;
+}
+
+// One change to the wall at a time within this instance. change(list) returns the
+// new list, or null to write nothing.
+function changeWall(env, change) {
+  const run = wallTurn.then(async () => {
+    const wall = await readWall(env);
+    const list = change(wall.list);
+    if (!list) return;
+    list.sort((a, b) => b.pin - a.pin || b.shown - a.shown);
+    const next = { v: Math.max(Date.now(), wall.v + 1), list };
+    await patient(() => env.SHARES.put("gw", JSON.stringify(next)));
+    wallCopy = { wall: next, read: Date.now() };
+  });
+  wallTurn = run.catch(() => {});
+  return run;
+}
+
+const without = (list, id) => list.filter((p) => p.id !== id);
+
+function publicFields(p) {
+  return {
+    id: p.id, code: p.code, title: p.title, painter: p.painter, across: p.across, down: p.down,
+    pinned: p.pin > 0, preview: "/g/preview/" + p.id + "?v=" + p.at,
+  };
+}
+
+async function wallPage(wanted, env, cors) {
+  const page = /^[1-9]\d{0,5}$/.test(wanted || "") ? Number(wanted) : 1;
+  const { list } = await readWall(env);
+  const paintings = list.slice((page - 1) * PER_PAGE, page * PER_PAGE).map(publicFields);
+  const body = { page, pages: Math.max(1, Math.ceil(list.length / PER_PAGE)), total: list.length, paintings };
+  const response = json(200, body, cors);
+  response.headers.set("Cache-Control", "public, max-age=60");
+  return response;
+}
+
+async function sendPreview(id, env, headers, cache) {
+  const body = await env.SHARES.get("gp:" + id, { type: "stream" });
+  if (body === null) return json(404, { error: "not_found" }, headers);
+  return new Response(body, {
+    headers: { ...headers, "Content-Type": "application/octet-stream", "Cache-Control": cache, "X-Content-Type-Options": "nosniff" },
+  });
+}
+
+async function publicPreview(id, env, cors) {
+  if (PAINTING_ID.test(id)) {
+    let found = (await readWall(env, 30000)).list.some((p) => p.id === id);
+    if (!found) found = (await readWall(env)).list.some((p) => p.id === id);
+    if (found) return sendPreview(id, env, cors, "public, max-age=86400");
+  }
+  return json(404, { error: "not_found" }, cors);
+}
+
+async function reportPainting(id, request, env, cors) {
+  if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+  if (!PAINTING_ID.test(id)) return json(404, { error: "not_found" }, cors);
+  if (!(await underLimit(request, "report", REPORTS_PER_DAY, DAY_MS))) {
+    return json(429, { error: "slow_down" }, { ...cors, "Retry-After": "86400" });
+  }
+  const painting = (await readWall(env)).list.find((p) => p.id === id);
+  if (!painting) return json(404, { error: "not_found" }, cors);
+  if (painting.kept) return json(200, { ok: true }, cors); // the owner already looked
+
+  // A keyed, shortened hash for this painting only: the address is not stored.
+  const who = (await sha((ownerKey(env) || "") + " " + id + " " + address(request))).slice(0, 16);
+  const reports = (await env.SHARES.get("gr:" + id, { type: "json" })) || [];
+  if (!reports.includes(who)) {
+    reports.push(who);
+    await patient(() => env.SHARES.put("gr:" + id, JSON.stringify(reports)));
+  }
+  if (reports.length >= REPORTS_TO_HIDE) {
+    const record = (await getRecord(env, id)) || painting;
+    await putRecord(env, { ...record, state: "hidden", pin: 0, u: Date.now() });
+    await changeWall(env, (list) => without(list, id));
+  }
+  return json(200, { ok: true }, cors);
+}
+
+// ---------- the owner ----------
+
+function ownerKey(env) {
+  return typeof env.OWNER_KEY === "string" && env.OWNER_KEY.length >= 16 ? env.OWNER_KEY : null;
+}
+
+// Both sides are hashed, then every character is compared, so the time taken does
+// not depend on how much of the key was right.
+async function sameKey(given, key) {
+  const [a, b] = await Promise.all([sha(given), sha(key)]);
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
+
+async function owner(path, request, env) {
+  const method = request.method;
+  if (path === "/owner" || path === "/owner/") {
+    if (method !== "GET") return json(405, { error: "method" }, { Allow: "GET" });
+    return ownerPage();
+  }
+  const key = ownerKey(env);
+  if (!key || !hasStore(env)) return json(500, { error: "setup" }, {});
+  const given = request.headers.get("Authorization") || "";
+  if (!(await sameKey(given, "Bearer " + key))) {
+    // Slows down guessing from one address; the right key is never held back.
+    const within = await underLimit(request, "key", 20, HOUR_MS);
+    return within ? json(401, { error: "key" }, {}) : json(429, { error: "slow_down" }, { "Retry-After": "3600" });
+  }
+
+  if (path === "/owner/list" && method === "GET") return ownerList(env);
+  if (path.startsWith("/owner/preview/") && method === "GET") {
+    const id = path.slice(15);
+    return PAINTING_ID.test(id) ? sendPreview(id, env, {}, "no-store") : json(404, { error: "not_found" }, {});
+  }
+  if (path === "/owner/rebuild" && method === "POST") return rebuild(env);
+  if (path === "/owner/act" && method === "POST") return act(request, env);
+  return json(404, { error: "not_found" }, {});
+}
+
+async function allRecords(env) {
+  const records = new Map();
+  let cursor;
+  do {
+    const page = await env.SHARES.list({ prefix: "g:", cursor });
+    for (const k of page.keys) if (k.metadata) records.set(k.metadata.id, k.metadata);
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  for (const [id, mine] of written) {
+    const listed = records.get(id);
+    if (!listed || mine.u > listed.u) records.set(id, mine);
+  }
+  return [...records.values()];
+}
+
+async function ownerList(env) {
+  const records = await allRecords(env);
+  const wall = await readWall(env);
+  const onWall = new Set(wall.list.map((p) => p.id));
+  const settled = Date.now() - SETTLE_MS;
+  const wrong = records.filter((r) => r.u < settled && wall.v < settled && (r.state === "shown") !== onWall.has(r.id)).length;
+  const byId = new Map(records.map((r) => [r.id, r]));
+  return json(200, {
+    waiting: records.filter((r) => r.state === "waiting").sort((a, b) => a.at - b.at),
+    reported: records.filter((r) => r.state === "hidden").sort((a, b) => a.u - b.u),
+    // The wall as visitors see it, leaving out what this instance knows has changed.
+    shown: wall.list.filter((p) => !byId.has(p.id) || byId.get(p.id).state === "shown"),
+    wrong,
+  }, {});
+}
+
+async function rebuild(env) {
+  const wall = await readWall(env);
+  if (Date.now() - wall.v < SETTLE_MS) return json(409, { error: "wait" }, {});
+  const shown = (await allRecords(env)).filter((r) => r.state === "shown");
+  await changeWall(env, () => shown);
+  return json(200, { ok: true, total: shown.length }, {});
+}
+
+async function act(request, env) {
+  const raw = await readLimited(request.body, 1000);
+  let body = null;
+  try {
+    body = JSON.parse(new TextDecoder().decode(raw));
+  } catch (e) {}
+  const { action, id } = body || {};
+  if (!["approve", "refuse", "remove", "pin", "unpin"].includes(action) || !PAINTING_ID.test(id)) {
+    return json(400, { error: "bad_data" }, {});
+  }
+  const wall = await readWall(env);
+  const stored = await getRecord(env, id);
+  const onWall = wall.list.find((p) => p.id === id);
+  // The wall can be newer than a record read from another location.
+  const record = onWall && (!stored || onWall.u > stored.u) ? onWall : stored;
+  if (!record) return json(404, { error: "not_found" }, {});
+  if (record.state === "refused" || record.state === "removed") return json(409, { error: "gone" }, {});
+
+  const now = Date.now();
+  let next;
+  if (action === "approve") {
+    if (!onWall && wall.list.length >= WALL_MAX) return json(409, { error: "wall_full" }, {});
+    const kept = record.state === "hidden" ? 1 : record.kept;
+    next = { ...record, state: "shown", shown: record.shown || now, kept, u: now };
+  } else if (action === "pin" || action === "unpin") {
+    if (record.state !== "shown") return json(409, { error: "not_shown" }, {});
+    next = { ...record, pin: action === "pin" ? now : 0, u: now };
+  } else {
+    next = { ...record, state: action === "refuse" ? "refused" : "removed", pin: 0, shown: 0, kept: 0, u: now };
+  }
+
+  await putRecord(env, next);
+  if (next.state === "shown") {
+    await changeWall(env, (list) => [...without(list, id), next]);
+    if (record.state === "hidden") await env.SHARES.delete("gr:" + id);
+  } else {
+    await changeWall(env, (list) => (list.some((p) => p.id === id) ? without(list, id) : null));
+    await env.SHARES.delete("gp:" + id);
+    await env.SHARES.delete("gr:" + id);
+  }
+  return json(200, { ok: true, painting: next }, {});
+}
+
+function ownerPage() {
+  const nonce = crypto.randomUUID().replaceAll("-", "");
+  return new Response(OWNER_HTML.replaceAll("NONCE", nonce), {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Security-Policy":
+        "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; connect-src 'self'; " +
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+// Everything typed by visitors is put on this page with textContent only.
+const OWNER_HTML = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painting wall: owner</title>
+<style nonce="NONCE">
+body{margin:0;padding:12px;background:#15120e;color:#eee6d6;font:16px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto}
+h1{font-size:20px;margin:0 0 12px}h2{font-size:17px;margin:22px 0 8px}
+input,button{font:inherit;box-sizing:border-box;min-height:48px;border-radius:8px;border:1px solid #8a7a5c}
+input{width:100%;padding:8px 12px;background:#221d16;color:inherit;margin-bottom:8px}
+button{padding:8px 12px;background:#33291c;color:inherit}button:disabled{opacity:.5}
+#open,#refresh,#rebuild{width:100%;margin-bottom:8px}
+.card{border:1px solid #4a3f2e;border-radius:10px;padding:10px;margin-bottom:12px}
+canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#000}
+.title{font-weight:600;margin-top:8px;overflow-wrap:anywhere}
+.info{color:#b7ab93;font-size:14px;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;margin-top:8px}.row button{flex:1;min-width:0}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Painting wall</h1>
+<div id="login">
+<input id="key" type="password" autocomplete="off" placeholder="Owner key" aria-label="Owner key">
+<button id="open" type="button">Open</button>
+</div>
+<p id="say" role="status"></p>
+<div id="panel" hidden>
+<button id="refresh" type="button">Refresh</button>
+<button id="rebuild" type="button" hidden>Rebuild the wall</button>
+<h2 id="hw"></h2><div id="waiting"></div>
+<h2 id="hr"></h2><div id="reported"></div>
+<h2 id="hs"></h2><div id="shown"></div>
+</div>
+</main>
+<script nonce="NONCE">
+(function () {
+  "use strict";
+  var key = "", busy = false, pictures = new Map();
+  var $ = function (id) { return document.getElementById(id); };
+  var WHY = { key: "Wrong key.", setup: "The Worker is not set up: check SHARES and OWNER_KEY.", slow_down: "Too many wrong keys. Wait an hour.",
+    full: "The free daily limit is used up.", busy: "The store is busy. Try again.", wait: "Wait two minutes after the last change, then rebuild.",
+    gone: "That painting was already refused or removed.", wall_full: "The wall is full. Remove something first." };
+
+  function call(path, body) {
+    var options = { headers: { Authorization: "Bearer " + key }, cache: "no-store" };
+    if (body !== undefined) { options.method = "POST"; options.body = JSON.stringify(body); }
+    return fetch(path, options).then(function (r) {
+      if (r.ok) return r;
+      return r.json().catch(function () { return {}; }).then(function (e) { throw new Error(WHY[e.error] || "Failed (" + r.status + ")."); });
+    }, function () { throw new Error("No connection."); });
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function say(text) { $("say").textContent = text; }
+
+  function paint(canvas, id) {
+    if (!pictures.has(id)) pictures.set(id, call("/owner/preview/" + id).then(function (r) { return r.arrayBuffer(); }));
+    pictures.get(id).then(function (buffer) {
+      var u = new Uint8Array(buffer), w = u[0] * 256 + u[1], h = u[2] * 256 + u[3];
+      canvas.width = w; canvas.height = h;
+      var c = canvas.getContext("2d"), image = c.createImageData(w, h);
+      for (var i = 0; i < w * h; i++) {
+        var v = (i % 2 ? u[4 + (i >> 1)] & 15 : u[4 + (i >> 1)] >> 4) * 17;
+        image.data.set([v, v, v, 255], i * 4);
+      }
+      c.putImageData(image, 0, 0);
+      canvas.dataset.drawn = "1";
+    }).catch(function () { pictures.delete(id); });
+  }
+
+  function button(label, action, p, sure) {
+    var b = el("button", "", label), armed = false;
+    b.type = "button";
+    b.onclick = function () {
+      if (sure && !armed) {
+        armed = true; b.textContent = "Tap again";
+        setTimeout(function () { armed = false; b.textContent = label; }, 3000);
+        return;
+      }
+      run(function () { return call("/owner/act", { action: action, id: p.id }); });
+    };
+    return b;
+  }
+
+  function card(p, kind) {
+    var box = el("div", "card"), canvas = el("canvas"), row = el("div", "row");
+    box.dataset.id = p.id;
+    paint(canvas, p.id);
+    box.append(canvas, el("div", "title", p.title),
+      el("div", "info", (p.painter || "no name") + ", " + p.across + " x " + p.down + " pages" + (p.pin ? ", pinned" : "")),
+      el("div", "info", p.code));
+    if (kind !== "shown") row.append(button("Approve", "approve", p), button("Refuse", "refuse", p, true));
+    if (kind === "shown") row.append(p.pin ? button("Unpin", "unpin", p) : button("Pin", "pin", p));
+    if (kind !== "waiting") row.append(button("Remove", "remove", p, true));
+    box.append(row);
+    return box;
+  }
+
+  function load() {
+    return call("/owner/list").then(function (r) { return r.json(); }).then(function (data) {
+      [["waiting", "hw", "Waiting"], ["reported", "hr", "Reported and hidden"], ["shown", "hs", "On the wall"]].forEach(function (s) {
+        var list = data[s[0]];
+        $(s[1]).textContent = s[2] + " (" + list.length + ")";
+        $(s[0]).replaceChildren.apply($(s[0]), list.map(function (p) { return card(p, s[0]); }));
+      });
+      $("rebuild").hidden = !data.wrong;
+      say(data.wrong ? "The wall does not match the saved paintings (" + data.wrong + "). Rebuild it." : "");
+      $("login").hidden = true;
+      $("panel").hidden = false;
+    });
+  }
+
+  // One request at a time, so two changes never write the wall together.
+  function run(first) {
+    if (busy) return;
+    busy = true;
+    document.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    say("Working...");
+    (first ? first().then(load) : load()).catch(function (e) { say(e.message); }).then(function () {
+      busy = false;
+      document.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
+    });
+  }
+
+  $("open").onclick = function () {
+    key = $("key").value.trim();
+    if (!/^[ -~]+$/.test(key)) { say(WHY.key); return; }
+    $("key").value = "";
+    run();
+  };
+  $("key").onkeydown = function (e) { if (e.key === "Enter") $("open").click(); };
+  $("refresh").onclick = function () { run(); };
+  $("rebuild").onclick = function () { run(function () { return call("/owner/rebuild", {}); }); };
+})();
+</script></body></html>`;
+
+function json(status, body, headers) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...headers,
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
