@@ -140,6 +140,7 @@ const SPINE_D = 0.074;   // how far behind the front of the shelf the spines sta
 function surfOf(h, o) { if (!h.face || (o && ['lean', 'drink', 'sink', 'toilet', 'shower'].includes(o.inter))) return null; const n = h.face.normal; let y = n.y; if (!h.object.isInstancedMesh) y = n.clone().transformDirection(h.object.matrixWorld).y; return y > 0.6 ? { x: h.point.x, y: h.point.y, z: h.point.z } : null; }
 // the crosshair reaches 4.5 m: test only the instances of the cells around the player (own gallery), not all of them
 const _rm = typeof THREE !== 'undefined' ? new THREE.Mesh() : null, _rM = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
+const _rR = _rM && new THREE.Ray(), _rI = _rM && new THREE.Matrix4(), _rB = _rM && new THREE.Box3(), _rP = _rM && new THREE.Vector3();
 function rayLib(rc) {
   const out = [], side = sideOf(camera.position.z), tmp = [];
   for (const m of lib.children) {
@@ -148,8 +149,10 @@ function rayLib(rc) {
     for (let i = 0; i < list.length; i++) {
       const c = list[i]; if (c.side !== side || Math.abs(c.si) > 1 || Math.abs(c.fi) > 1) continue;
       m.getMatrixAt(i, _rM); const e = _rM.elements; if (e[0] === 0 && e[1] === 0 && e[2] === 0) continue;   // hidden instance
-      _rm.geometry = m.geometry; _rm.material = m.material; _rm.matrixWorld.copy(_rM);
-      tmp.length = 0; _rm.raycast(rc, tmp); for (const h of tmp) { h.instanceId = i; h.object = m; out.push(h); }
+      _rm.geometry = m.geometry; _rm.material = m.material; _rm.matrixWorld.copy(_rM); tmp.length = 0;
+      const its = m.userData.items, g = m.geometry; if (its && its[0].n && !g.index) { // a batch of many things: only the triangles of those whose box the ray meets
+        _rR.copy(rc.ray).applyMatrix4(_rI.copy(_rM).invert()); let at = 0; for (const t of its) { const b = t.box; _rB.min.set(b[0] - 0.01, b[1] - 0.01, b[2] - 0.01); _rB.max.set(b[3] + 0.01, b[4] + 0.01, b[5] + 0.01); const p = _rR.intersectBox(_rB, _rP); if (p && p.distanceTo(_rR.origin) < rc.far + 0.02 || _rB.containsPoint(_rR.origin)) { g.setDrawRange(at, t.n); _rm.raycast(rc, tmp); } at += t.n; } g.setDrawRange(0, Infinity);
+      } else _rm.raycast(rc, tmp); for (const h of tmp) { h.instanceId = i; h.object = m; out.push(h); }
     }
   }
   return out;

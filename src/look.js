@@ -704,6 +704,8 @@ function postInit() {
   POST.down = postMat('uniform sampler2D t; uniform vec2 px; vec3 f(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; return c * c; } void main() { gl_FragColor = vec4(sqrt(0.5 * f(vec2(0.0)) + 0.125 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0)))), 1.0); }', { t: { value: null }, px: { value: V2() } });
   // step up: soften and add the wider glow
   POST.up = postMat('uniform sampler2D t, t2; uniform vec2 px; uniform float k; vec3 f(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; return c * c; } void main() { vec3 a = 0.25 * f(vec2(0.0)) + 0.125 * (f(vec2(1.0, 0.0)) + f(vec2(-1.0, 0.0)) + f(vec2(0.0, 1.0)) + f(vec2(0.0, -1.0))) + 0.0625 * (f(vec2(1.0, 1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, -1.0))); vec3 b = texture2D(t2, vUv).rgb; gl_FragColor = vec4(sqrt(mix(b * b, a, k)), 1.0); }', { t: { value: null }, t2: { value: null }, px: { value: V2() }, k: { value: 0.55 } });
+  POST.copy = postMat('uniform sampler2D t; void main() { gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }', { t: { value: null } });
+  POST.put = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { t: { value: null }, d: { value: null } }, depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'precision highp float; precision highp sampler2D; uniform sampler2D t, d; out vec4 o; void main() { ivec2 p = ivec2(gl_FragCoord.xy); o = texelFetch(t, p, 0); gl_FragDepth = texelFetch(d, p, 0).r; }' });
   POST.out = postMat(`uniform sampler2D t, tb; uniform float kb, asp, vg;
     float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
     void main() {
@@ -713,14 +715,16 @@ function postInit() {
       gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
     }`, { t: { value: null }, tb: { value: null }, kb: { value: 1 }, asp: { value: 1 }, vg: { value: 0.62 } });
 }
+POST.made = 0;
 function postSize(w, h, ms) {
-  if (POST.w === w && POST.h === h && POST.ms === ms && POST.rt) return true; POST.w = w; POST.h = h; POST.ms = ms;
+  if (POST.w === w && POST.h === h && POST.ms === ms && POST.rt) return true; POST.w = w; POST.h = h; POST.ms = ms; POST.made++;
   if (POST.rt) POST.rt.dispose(); POST.b.forEach(r => r.dispose()); if (POST.t) POST.t.forEach(r => r.dispose());
   const o = { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: false };
   const od = Object.assign({}, o, { stencilBuffer: true });   // with a stencil the depth buffer has 24 bits; without, three r128 makes it 16 bits and trims a few mm proud flicker beyond 3 m
   const gl = renderer.getContext(), whole = rt => { while (gl.getError()) if (gl.isContextLost()) return true; renderer.setRenderTarget(rt); const s = gl.checkFramebufferStatus(gl.FRAMEBUFFER), e = gl.getError(); return gl.isContextLost() || (s === gl.FRAMEBUFFER_COMPLETE && !e); };
   if (ms > 0 && renderer.capabilities.isWebGL2) { ms = Math.min(ms, gl.getParameter(gl.MAX_SAMPLES) || 0); POST.rt = new THREE.WebGLMultisampleRenderTarget(w, h, od); POST.rt.samples = ms; if (!whole(POST.rt)) { safeLog('no edge smoothing (' + w + ' x ' + h + ', ' + ms + ' samples)'); POST.rt.dispose(); POST.rt = new THREE.WebGLRenderTarget(w, h, od); } } else POST.rt = new THREE.WebGLRenderTarget(w, h, od);
   if (!whole(POST.rt)) { goSafe('no picture memory for ' + w + ' x ' + h); return false; }
+  if (POST.rt.isWebGLMultisampleRenderTarget) POST.rt.depthBuffer = POST.rt.stencilBuffer = false;   // made with a depth buffer, but only the colours have to be taken out of it after each picture
   POST.rt.texture.generateMipmaps = false; const f = Object.assign({ depthBuffer: false }, o), mk = d => { const r = new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / d)), Math.max(2, Math.round(h / d)), f); r.texture.generateMipmaps = false; return r; };
   POST.b = [4, 8, 16, 32].map(mk); POST.t = [4, 8, 16].map(mk); return true;
 }
@@ -728,22 +732,72 @@ function postPass(mat, src, dst, src2) { const u = mat.uniforms; u.t.value = src
 const lkSizeV = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
 function lkRender(scn, cam) {
   const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(null); renderer.render(scn, cam); return; } renderer.getDrawingBufferSize(lkSizeV); renderer.setClearColor(0x000000, 1);
-  if (!Q.post) { renderer.setRenderTarget(null); renderer.render(scn, cam); return; }
   if (!POST.scn) postInit(); if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
-  renderer.setRenderTarget(POST.rt); renderer.render(scn, cam); const calls = renderer.info.render.calls, tris = renderer.info.render.triangles, B = POST.b, S = POST.t, ac = renderer.autoClear; renderer.autoClear = false;
+  const kind = stillDraw(scn, cam); if (kind === 'skip') { LK.stats = Object.assign({}, LK.stats, { kind, calls: 0, tris: 0 }); return; }
+  const calls = STILL.calls, tris = STILL.tris, B = POST.b, S = POST.t, ac = renderer.autoClear; renderer.autoClear = false;
+  if (!Q.post) { postPass(POST.copy, POST.rt, null); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
   postPass(POST.down0, POST.rt, B[0]); postPass(POST.down, B[0], B[1]); postPass(POST.down, B[1], B[2]); postPass(POST.down, B[2], B[3]);
   postPass(POST.up, B[3], S[2], B[2]); postPass(POST.up, S[2], S[1], B[1]); postPass(POST.up, S[1], S[0], B[0]);
   const u = POST.out.uniforms; u.tb.value = S[0].texture; u.kb.value = LK.bloom; u.asp.value = lkSizeV.x / lkSizeV.y; u.vg.value = LK.vig; postPass(POST.out, POST.rt, null);
-  renderer.autoClear = ac; LK.stats = { calls, tris };
+  renderer.autoClear = ac; LK.stats = { calls, tris, kind };
 }
+// ---------- do not draw again what has not changed ----------
+// While the camera, the light and the building stay as they are, the building (its triangles and the endless view: nearly all of the work) is drawn
+// once and kept with its depth. Every later picture is that one, plus what can move: people, railings in front of them, clocks, dust, things in the hand.
+// Nothing at all moving in sight: no drawing. The first picture after a stop is made exactly like one in motion, so stopping never shows.
+const STILL = LK.still = { on: true, key: new Float64Array(0), n: 0, kept: false, rt: null, calls: 0, tris: 0, dyn: '' };
+const stillOwn = new Set(['uPT', 'uPRef', 'uPFade', 'uTab', 'uRes', 'uRot', 'uTan', 'uOn']);   // these belong to the people, or follow from the camera
+function stillKey(scn, cam) { // true: all numbers behind the building's picture are those of the picture before
+  let k = STILL.key, n = 0, same = true; const put = v => { if (n >= k.length) { const q = new Float64Array(n * 2 + 64); q.set(k); k = STILL.key = q; same = false; } if (k[n] !== v) { k[n] = v; same = false; } n++; };
+  const val = v => { if (v == null) put(-1); else if (typeof v === 'number') put(v); else if (typeof v === 'boolean') put(v ? 1 : 0); else if (v.isTexture) { put(v.id); put(v.version); } else if (v.elements) v.elements.forEach(put); else if (Array.isArray(v)) v.forEach(val); else if (v.x != null) { put(v.x); put(v.y); if (v.z != null) put(v.z); if (v.w != null) put(v.w); } };
+  cam.updateMatrixWorld(); cam.matrixWorld.elements.forEach(put); cam.projectionMatrix.elements.forEach(put); put(lkSizeV.x); put(lkSizeV.y); put(POST.made); put(LK.q.ns || 1); put(LK.q.uq); put(LK.matVer); put(FAR.shots); put(MATC.size); put(lib.id);
+  const U = FAR.U || LK.U; for (const q in U) if (!stillOwn.has(q)) val(U[q].value);
+  for (const m of lib.children) { put(m.visible ? m.count : 0); if (m.isInstancedMesh) put(m.instanceMatrix.version); }
+  if (FAR.occ) put(FAR.occ.instanceMatrix.version); put(FAR.mesh && FAR.mesh.visible ? 1 : 0); if (n !== STILL.n) { STILL.n = n; same = false; } return same;
+}
+const stillPart = m => !(m.isMesh && (m.material.transparent || (m.material.map && (m.material.map === (TX.clock && TX.clock.t) || m.material.map === (TX.daysign && TX.daysign.t)))));   // part of the kept picture? Not glass, not the clocks
+function stillMoves(scn) { // everything else in the scene as a short text: which things are shown, where, how many, how bright. People and dust move by themselves: with them it never repeats
+  let k = '', go = false; const look = m => { if (!m.visible || go) return; if (m.isMesh || m.isPoints || m.isLine || m.isSprite) {
+      if (m.isInstancedMesh && !m.count) return; if (m === DUST.m || m.isSkinnedMesh) { go = true; return; } const e = m.matrixWorld.elements, p = m.geometry && m.geometry.attributes.position; k += m.id + ',' + (m.count || 0) + ',' + (m.instanceMatrix ? m.instanceMatrix.version : 0) + ',' + (p ? p.version || 0 : 0) + ',' + (m.material.opacity || 0) + ',' + (e[0] + e[5] * 3 + e[6] * 5 + e[12] * 7 + e[13] * 11 + e[14] * 13) + ';'; }
+    for (const c of m.children) look(c); };
+  for (const m of scn.children) { if (m === lib || m === FAR.mesh || m === FAR.occ || (NPC.parts && m.material === NPC.parts[0].material)) continue; if (m === NPC.group) { if (m.visible) for (const q of m.children) if (q.visible && q.count !== 0) go = true; } else look(m); if (go) break; }
+  for (const q of ['clock', 'daysign']) if (TX[q]) k += TX[q].t.version + '|'; return go ? 'go' + (STILL.tick = (STILL.tick || 0) + 1) : k;
+}
+const stillSee = (l, on) => { for (const m of l) m.visible = on; };
+function stillInfo() { STILL.calls += renderer.info.render.calls; STILL.tris += renderer.info.render.triangles; }
+function stillDraw(scn, cam) {
+  STILL.calls = STILL.tris = 0; const mirror = typeof mirrorR !== 'undefined' && mirrorR && mirrorR.visible, same = scn === scene && lib && stillKey(scn, cam), ok = STILL.on && same && !mirror && renderer.capabilities.isWebGL2;
+  if (!ok) { STILL.kept = false; STILL.dyn = ''; cullIn(mirror || scn !== scene ? null : cam); renderer.setRenderTarget(POST.rt); renderer.render(scn, cam); cullOut(); stillInfo(); postDone(); return 'full'; }
+  const dyn = stillMoves(scn); if (STILL.kept && dyn === STILL.dyn) return 'skip'; STILL.dyn = dyn;
+  const others = scn.children.filter(m => m.visible && m !== lib && m !== FAR.mesh && m !== FAR.occ), soft = lib.children.filter(m => m.visible && !stillPart(m)), hard = lib.children.filter(m => m.visible && stillPart(m)), back = [FAR.mesh, FAR.occ].filter(m => m && m.visible); let kind = 'kept';
+  cullIn(cam); const ac = renderer.autoClear;
+  if (!STILL.kept) {
+    kind = 'keep'; stillSee(others, false); stillSee(soft, false); renderer.setRenderTarget(POST.rt); renderer.render(scn, cam); stillInfo(); stillSee(others, true); stillSee(soft, true); STILL.kept = stillStore(); if (!STILL.kept) { STILL.on = false; renderer.render(scn, cam); cullOut(); postDone(); return 'full'; }
+  }
+  renderer.autoClear = false; renderer.setRenderTarget(POST.rt); renderer.clear(true, true, true); const u = POST.put.uniforms; u.t.value = STILL.rt.texture; u.d.value = STILL.rt.depthTexture; POST.quad.material = POST.put; renderer.render(POST.scn, POST.cam);
+  stillSee(hard, false); stillSee(back, false); renderer.render(scn, cam); stillInfo(); stillSee(hard, true); stillSee(back, true); renderer.autoClear = ac; cullOut(); postDone(); return kind;
+}
+function stillStore() { // keep the picture that has just been drawn: colour and depth
+  const w = POST.rt.width, h = POST.rt.height, gl = renderer.getContext(); if (!STILL.rt || STILL.rt.width !== w || STILL.rt.height !== h) {
+    if (STILL.rt) { STILL.rt.depthTexture.dispose(); STILL.rt.dispose(); } const d = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type); d.format = THREE.DepthStencilFormat; STILL.rt = new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, stencilBuffer: true, depthTexture: d }); STILL.rt.texture.generateMipmaps = false; }
+  renderer.setRenderTarget(STILL.rt); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false; const p = renderer.properties, a = p.get(POST.rt), b = p.get(STILL.rt);
+  const S = renderer.state; S.bindFramebuffer(gl.READ_FRAMEBUFFER, a.__webglMultisampledFramebuffer || a.__webglFramebuffer); S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.__webglFramebuffer); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT, gl.NEAREST);
+  S.bindFramebuffer(gl.READ_FRAMEBUFFER, null); renderer.setRenderTarget(POST.rt); return true;
+}
+// the smoothed picture has been taken out: tell the chip not to write the raw samples and the depth to memory (on a phone's or tablet's tile renderer that is a large part of the traffic)
+function postDone() { const f = renderer.properties.get(POST.rt).__webglMultisampledFramebuffer; if (!f) return; const gl = renderer.getContext(), S = renderer.state; S.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_STENCIL_ATTACHMENT]); S.bindFramebuffer(gl.READ_FRAMEBUFFER, null); }
 LK.bloom = 1.0; LK.vig = 0.62;
 
 // ---------- quality ----------
 // pr: pixels per CSS pixel (capped by the phone's own), uq: shader detail 0..2, post: finishing pass, ms: edge smoothing samples, rep: reach of real balusters in metres
-const LKQ = { Low: { pr: 1, uq: 0, post: false, ms: 0, rep: 9 }, Medium: { pr: 1.25, uq: 1, post: true, ms: 4, rep: 13 }, High: { pr: 1.75, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, Ultra: { pr: 2.6, uq: 2, post: true, ms: 4, rep: 24, ns: 4 } };
-const LKA = [{ pr: 0.7, uq: 0, post: false, ms: 0, rep: 9 }, { pr: 0.85, uq: 0, post: true, ms: 2, rep: 9 }, { pr: 1, uq: 1, post: true, ms: 2, rep: 11 }, { pr: 1.2, uq: 1, post: true, ms: 4, rep: 13 }, { pr: 1.4, uq: 2, post: true, ms: 4, rep: 15 }, { pr: 1.6, uq: 2, post: true, ms: 4, rep: 17 }, { pr: 1.85, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, { pr: 2.2, uq: 2, post: true, ms: 4, rep: 20, ns: 2 }];
+const LKQ = { Low: { pr: 1, uq: 0, post: false, ms: 4, rep: 9 }, Medium: { pr: 1.25, uq: 1, post: true, ms: 4, rep: 13 }, High: { pr: 1.75, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, Ultra: { pr: 2.6, uq: 2, post: true, ms: 4, rep: 24, ns: 4 } };
+const LKA = [{ pr: 0.7, uq: 0, post: false, ms: 4, rep: 9 }, { pr: 0.85, uq: 0, post: true, ms: 2, rep: 9 }, { pr: 1, uq: 1, post: true, ms: 2, rep: 11 }, { pr: 1.2, uq: 1, post: true, ms: 4, rep: 13 }, { pr: 1.4, uq: 2, post: true, ms: 4, rep: 15 }, { pr: 1.6, uq: 2, post: true, ms: 4, rep: 17 }, { pr: 1.85, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, { pr: 2.2, uq: 2, post: true, ms: 4, rep: 20, ns: 2 }];
 LK.qualityNames = ['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Safe']; LK.quality = 'Auto'; LK.auto = { i: Math.max(0, Math.min(LKA.length - 1, LS.get('autoLevel', 2))), cap: LKA.length - 1, n: 0, sum: 0, good: 0, capT: 0, kept: 0, wait: 1.5, last: 0 }; LK.q = LKA[LK.auto.i];
-function lkApplyQ(q) { LK.q = q; LK.repR = q.rep; T.pr = window.__forcePR || Math.min(window.devicePixelRatio || 1, q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
+// The levels were made for a phone (360 x 644 = 0.23 million CSS pixels). A tablet has five times as many and got five times the work at every level.
+// So a screen larger than LK.AREA gets fewer pixels per CSS pixel: on a tablet each level draws 2.2 times the phone's pixels, not 5.3 times
+LK.AREA = 0.51e6;
+LK.prFor = pr => Math.min(window.devicePixelRatio || 1, pr * Math.min(1, Math.sqrt(LK.AREA / Math.max(1, window.innerWidth * window.innerHeight))));
+function lkApplyQ(q) { LK.q = q; LK.repR = q.rep; T.pr = window.__forcePR || LK.prFor(q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
 LK.setQuality = (name, quiet) => {
   const k = LK.qualityNames.find(n => n.toLowerCase() === String(name).toLowerCase()) || 'Auto'; LK.quality = k; if (!quiet) LS.set('quality', k); if (k === 'Safe') { lkApplyQ(LKQ.Medium); goSafe('asked for', true); return; } if (!quiet) leaveSafe();
   if (k === 'Auto') { Object.assign(LK.auto, { n: 0, sum: 0, good: 0, kept: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); } else lkApplyQ(LKQ[k]);
@@ -759,7 +813,7 @@ function lkAutoTick() {
   const ms = A.n > 5 ? (A.sum - A.m1 - A.m2) / (A.n - 2) * 1000 : A.sum / A.n * 1000; if (A.sum < (ms > 45 ? 0.7 : 1.0) || A.n < 6) return; A.n = A.sum = 0; A.ms = ms;   // without the two slowest frames: a hitch (a teleport, the map) is not a slow phone
   const go = i => { A.i = i; A.good = 0; A.kept = 0; A.wait = 0.35; lkApplyQ(LKA[i]); };
   if (ms > 28 && A.i > 0) { if (A.up) { A.cap = A.i - 1; A.capT = 120; A.fail = true; } A.up = false; go(Math.max(0, A.i - (ms > 90 ? 3 : ms > 48 ? 2 : 1))); }
-  else if (ms < 19.5 && ++A.good >= (A.fail ? 4 : 2)) { if (A.capT <= 0) A.cap = LKA.length - 1; if (A.i < A.cap && LKA[A.i].pr < (window.devicePixelRatio || 1)) { A.up = true; go(A.i + 1); } else { A.good = 0; A.up = false; } }
+  else if (ms < 19.5 && ++A.good >= (A.fail ? 4 : 2)) { if (A.capT <= 0) A.cap = LKA.length - 1; if (A.i < A.cap && LK.prFor(LKA[A.i].pr) < (window.devicePixelRatio || 1)) { A.up = true; go(A.i + 1); } else { A.good = 0; A.up = false; } }
   else if (ms >= 19.5) A.good = 0;
   if (++A.kept === 8) LS.set('autoLevel', A.i);
 }

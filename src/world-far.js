@@ -70,7 +70,7 @@ function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to t
   renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scn, cam); renderer.setRenderTarget(prt); renderer.setClearColor(cc, ca);
   U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd;
   made.forEach(m => scn.remove(m)); };
-  shoot(); if (keep) { if (keep.old) keep.old.forEach(m => m.geometry.dispose()); keep.old = made; return shoot; } made.forEach(m => m.geometry.dispose()); return null;
+  FAR.shots = (FAR.shots || 0) + 1; shoot(); if (keep) { if (keep.old) keep.old.forEach(m => m.geometry.dispose()); keep.old = made; return shoot; } made.forEach(m => m.geometry.dispose()); return null;
 }
 const farRT = (w, h) => new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: 8, stencilBuffer: false });
 const PIC = { rail: [4.92, 16, -0.47, 1.93], rest: [-0.2, 3.45, 0, 4.0], bay: [0, 3.048, 0, 4.0], ceil: [4.92, 3.2, 0, 0] };   // x from, width, y from, height
@@ -459,7 +459,7 @@ function farRefresh() { if (!FAR.lay || SAFE.on) return; LK.U.tBack.value = LKX.
 // unseen solids and flat railings only for cells that exist and are not real; called when the cells around the player change
 function farTick() {
   // the clocks and day signs across the chasm go on too: once every five game minutes (five seconds)
-  const m5 = Math.floor(st.time / 5); if (FAR.restAgain && !SAFE.on && m5 !== FAR.restMin && performance.now() - (FAR.restT || 0) > 4000) { FAR.restMin = m5; FAR.restT = performance.now(); LK.U.tBack.value = LKX.black; FAR.restAgain(); LK.U.tBack.value = FAR.pics.back.texture; }
+  const m5 = Math.floor(st.time / 5); if (FAR.restAgain && !SAFE.on && m5 !== FAR.restMin && performance.now() - (FAR.restT || 0) > 4000) { FAR.restMin = m5; FAR.restT = performance.now(); LK.U.tBack.value = LKX.black; FAR.shots++; FAR.restAgain(); LK.U.tBack.value = FAR.pics.back.texture; }
   if (!FAR.occ) return; const key = EDGE.key + '|' + ROOM.side + ROOM.out; LK.U.uReal.value.set(ROOM.out ? -1 : REAL.SR, REAL.FR, ROOM.side, 1); if (key === FAR.key) return; FAR.key = key;
   for (const m of [FAR.occ, FAR.rails]) { m.userData.cells.forEach((c, i) => { const gone = EDGE.gR && edgeAt(c.fi, c.si) === 0; m.setMatrixAt(i, gone || (m === FAR.occ && realCell(c)) ? ZM0 : c.M); }); m.instanceMatrix.needsUpdate = true; }
   let on = false; if (EDGE.info && EDGE.gR) for (const c of lib.userData.cells) if (edgeAt(c.fi, c.si) === 2) { LK.U.uLast.value.set(c.fi, c.si, EDGE.info.rmax, 1); on = true; break; } if (!on) LK.U.uLast.value.w = 0;

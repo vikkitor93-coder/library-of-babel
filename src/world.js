@@ -177,7 +177,7 @@ function buildLibrary() {
       p.geo.applyMatrix4(om);
       const key = p.key + (inside ? stairs ? '|st' : '|in' : '');
       let b = batches.get(key); if (!b) batches.set(key, b = { mat: p.mat, geos: [], items: [], inside, stairs });
-      b.geos.push(p.geo); b.items.push({ o, box: aabbOf(p.geo) });
+      b.geos.push(p.geo); b.items.push({ o, box: aabbOf(p.geo), n: triCount(p.geo) * 3 });
     });
   });
   const add = (geo, mat, ud, list) => {
@@ -207,9 +207,36 @@ function bakeMirror() {
     mirrorEnv = rt.texture; MATC.forEach(m => { if (m.userData.mirror) { m.envMap = mirrorEnv; m.needsUpdate = true; } });
   } catch (e) { logError('Mirror: ' + e.message); }
 }
+// ---------- only what the camera can see ----------
+// Every mesh holds one instance per cell around the player. Before a picture the instances outside the view are left out, and so are the rooms behind the
+// wall while no doorway to them is in view. Picking and hiding go on working with the full lists: they are swapped back right after the picture.
+const CULL = { on: true, list: [], f: null, b: null, n: 0 };
+function cullBox(m) { const u = m.userData; if (u.cbox) return u.cbox; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); return u.cbox = g.boundingBox.clone().expandByScalar(0.02); }
+function cullDoors(cam) { // can the rooms behind the wall be seen? In a room yes; from the gallery only through an opening
+  if (Math.abs(cam.position.z) > wallZ() - 0.3) return true; const lay = FAR.lay; if (!lay || !lay.openings.length) return true; const b = CULL.b, L = G.segLen, W = lay.W, s = ROOM.side < 0 ? 0 : ROOM.side;
+  for (const o of lay.openings) for (let fi = -1; fi <= 1; fi++) { const x0 = o.x0 - 0.2, x1 = o.x1 + 0.2, X0 = ROOM.seg * L + (s ? L - x1 : x0); b.min.set(X0, fi * G.floorH - 0.1, s ? W - 0.3 : -W - 0.6); b.max.set(X0 + x1 - x0, fi * G.floorH + o.top + 0.2, s ? W + 0.6 : -W + 0.3); if (CULL.f.intersectsBox(b)) return true; }
+  return false;
+}
+function cullIn(cam) {
+  CULL.list.length = 0; CULL.n = 0; if (!CULL.on || !cam || !lib || SAFE.on) return; if (!CULL.f) { CULL.f = new THREE.Frustum(); CULL.b = new THREE.Box3(); CULL.m = new THREE.Matrix4(); }
+  cam.updateMatrixWorld(); CULL.m.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix); CULL.f.setFromProjectionMatrix(CULL.m); const f = CULL.f, b = CULL.b, doors = cullDoors(cam), inside = Math.abs(cam.position.z) > wallZ();
+  for (const m of lib.children) {
+    const u = m.userData; if (!m.isInstancedMesh || !m.visible || !m.count || u.lastBooks || !(u.rep || u.cells)) continue; const inner = !!u.interior; m.renderOrder = inner === inside ? 0 : 1;   // what is nearer first, so what lies behind it costs nothing
+    const src = m.instanceMatrix, a = src.array, N = m.count, box = cullBox(m); let n = 0, sig = 0, d = u.draw; if (!d || d.a.array.length < a.length) { const q = new THREE.InstancedBufferAttribute(new Float32Array(a.length), 16); q.setUsage(THREE.DynamicDrawUsage); d = u.draw = { a: q, sig: NaN, ver: -1, src: null, n: 0 }; }
+    const ids = CULL.ids || (CULL.ids = new Uint16Array(8192));
+    if (!inner || doors) for (let i = 0; i < N; i++) {
+      const k = i * 16, s = a[k], c = a[k + 10]; if (s === 0 && a[k + 2] === 0) continue;                                                  // hidden
+      if (Math.abs(Math.abs(s) - 1) < 1e-6 && Math.abs(a[k + 5] - 1) < 1e-6) { const x = a[k + 12], y = a[k + 13], z = a[k + 14]; if (s > 0) { b.min.set(x + box.min.x, y + box.min.y, z + box.min.z); b.max.set(x + box.max.x, y + box.max.y, z + box.max.z); } else { b.min.set(x - box.max.x, y + box.min.y, z - box.max.z); b.max.set(x - box.min.x, y + box.max.y, z - box.min.z); } if (!f.intersectsBox(b)) continue; }
+      ids[n++] = i; sig = (sig * 31 + i + 1) % 4294967291;
+    }
+    if (d.sig !== sig || d.n !== n || d.ver !== src.version || d.src !== src) { const t = d.a.array; for (let j = 0; j < n; j++) { const k = ids[j] * 16; for (let e = 0; e < 16; e++) t[j * 16 + e] = a[k + e]; } d.sig = sig; d.n = n; d.ver = src.version; d.src = src; d.a.updateRange.offset = 0; d.a.updateRange.count = n * 16; d.a.version++; }
+    CULL.list.push(m, src, N, m.visible); CULL.n += n; m.instanceMatrix = d.a; m.count = n; if (!n) m.visible = false;
+  }
+}
+function cullOut() { const l = CULL.list; for (let i = 0; i < l.length; i += 4) { l[i].instanceMatrix = l[i + 1]; l[i].count = l[i + 2]; l[i].visible = l[i + 3]; } l.length = 0; }
 function init3D() {
   if (typeof THREE === 'undefined') { toast('3D could not load. Map, finder and books still work.', 5000); return false; }
-  renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+  renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
   renderer.setPixelRatio(T.pr); safeContext($('gl'));
   lkInit(renderer); LK.setQuality(LS.get('quality', 'Auto'), true); scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 900); camera.rotation.order = 'YXZ';

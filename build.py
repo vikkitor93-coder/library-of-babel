@@ -1,30 +1,72 @@
-# Joins src/ into one self-contained page.   python3 build.py [out.html]
-import pathlib, sys
-root = pathlib.Path(__file__).resolve().parent; src = root / 'src'
-out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'index.html'
-rd = lambda n: (src / n).read_text() if (src / n).exists() else ''
-app = rd('app.js')
-for tag, names in {
-  'WORLD': ['faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js'], 'EDITOR': ['editor.js'], 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
-  'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js'], 'PLAY': ['play.js'], 'BOOKS': ['books.js', 'front.js'], 'MAP': ['map.js']}.items():
-    app = app.replace('/*@' + tag + '*/', '\n'.join(rd(n) for n in names))
-# the front page stands before three.js has been asked for: its books and its shelf come first
-parts = {'FRONT': ('<script>', '(function () {\n' + '\n'.join(rd(n) for n in ['front-type.js', 'front-books.js', 'front-life.js', 'front-page.js']) + '\n})();\n'), 'MATH': ('<script id="mathsrc">', rd('math.js')), 'WORKER': ('<script type="text/plain" id="wsrc">', rd('worker.js')),
-  'SEGMENT': ('<script>', '\n'.join(rd(n) for n in ['geo.js', 'gallery-geo.js', 'props.js', 'tpl-gallery.js', 'tpl-rest.js', 'segment.js'])),
-  'APP': ('<script>', app)}
-html = rd('shell.html')
-art = rd('art-img.js') + '\n' + rd('art-gi.js')   # generated: textures (tools/textures.py) and baked light (bake/run.sh)
-if art.strip(): html = html.replace('<!--APP-->', '<script>\n' + art + '</script>\n<!--APP-->')
-html = html.replace('/*@FRONTCSS*/', rd('front.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
-for k, (tag, body) in parts.items():
-    assert '</script' not in body, k
-    html = html.replace('<!--' + k + '-->', tag + '\n' + body + '</script>')
-out.parent.mkdir(parents=True, exist_ok=True); out.write_text(html); print(out.name, round(len(html) / 1024), 'KB')
-# syntax check of every inline script (a mistake here would otherwise show up as a page that never loads)
-import subprocess, re, tempfile, os
-bad = 0
-for i, m in enumerate(re.finditer(r'<script(?![^>]*text/plain)(?![^>]*src=)[^>]*>(.*?)</script>', html, re.S)):
-    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f: f.write(m.group(1))
-    r = subprocess.run(['node', '--check', f.name], capture_output=True, text=True); os.unlink(f.name)
-    if r.returncode: bad = 1; print('SYNTAX ERROR in script', i, '\n' + '\n'.join(r.stderr.split('\n')[1:5]))
-sys.exit(bad)
+# Joins src/ into self-contained pages.
+#   python3 build.py [out.html]                                   the one-file page (Claude app, tests)
+#   python3 build.py --site [dir] [--repo owner/name] [--cdn]     the two pages for GitHub Pages: dir/index.html (public, built
+#                                                                 without any dev code) and dir/dev/index.html (the owner's)
+# Dev-only code stands between /*@dev*/ and /*@/dev*/ (HTML: <!--@dev--> and <!--@/dev-->); the public page leaves it out.
+import pathlib, sys, re, subprocess, tempfile, os, json, shutil
+root = pathlib.Path(__file__).resolve().parent; src = root / 'src'; vendor = root / 'vendor' / 'three'
+
+MARKS = [('/*@dev*/', '/*@/dev*/'), ('<!--@dev-->', '<!--@/dev-->')]
+# what must never turn up in the public page: a sign that a piece of dev code has lost its marks
+NOT_PUBLIC = ['@dev', '@/dev', 'api.github.com', 'babel.dev.', 'enterEditor', 'edSelfTests', 'selfTest', 'TransformControls', 'devbtn', 'devhud', 'id="dev"', 'id="edPanel"', 'NPCDev', 'BabelTests', 'setDev(', 'markLayer', 'publishSite']
+
+def strip(text, name):
+    for a, b in MARKS:
+        marks = re.findall(re.escape(a) + '|' + re.escape(b), text)
+        if marks != [a, b] * (len(marks) // 2): sys.exit('build: the dev marks in %s do not pair up' % name)
+        text = re.sub(re.escape(a) + '.*?' + re.escape(b), '', text, flags=re.S)
+    return text
+
+def build(kind, out, repo='', local_three=None):
+    def rd(n):
+        if not (src / n).exists(): return ''
+        t = (src / n).read_text()
+        return strip(t, n) if kind == 'site' else t
+    stubs = {'editor.js': 'const ed = { on: false }; function edRender() { }'} if kind == 'site' else {}
+    extra = ['publish.js'] if kind == 'dev' else []
+    app = rd('app.js')
+    for tag, names in {
+      'WORLD': ['faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js'], 'EDITOR': ['editor.js'] + extra, 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
+      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js'], 'PLAY': ['play.js'], 'BOOKS': ['books.js', 'front.js'], 'MAP': ['map.js']}.items():
+        app = app.replace('/*@' + tag + '*/', '\n'.join(stubs.get(n) or rd(n) for n in names))
+    # the front page stands before three.js has been asked for: its books and its shelf come first
+    parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo}) + rd('store.js')),
+      'FRONT': ('<script>', '(function () {\n' + '\n'.join(rd(n) for n in ['front-type.js', 'front-books.js', 'front-life.js', 'front-page.js']) + '\n})();\n'), 'MATH': ('<script id="mathsrc">', rd('math.js')), 'WORKER': ('<script type="text/plain" id="wsrc">', rd('worker.js')),
+      'SEGMENT': ('<script>', '\n'.join(rd(n) for n in ['geo.js', 'gallery-geo.js', 'props.js', 'tpl-gallery.js', 'tpl-rest.js', 'segment.js'])),
+      'APP': ('<script>', app)}
+    html = rd('shell.html')
+    if local_three is not None:   # the hosted pages carry their own three.js instead of asking two other sites for it
+        html, n = re.subn(r'<script src="https://(?:cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)/[^"]*/([\w.]+\.js)"></script>', lambda m: '<script src="%svendor/%s"></script>' % (local_three, m.group(1)), html)
+        if not n: sys.exit('build: the three.js tags were not found in shell.html')
+    if kind == 'dev': html = html.replace('<title>', '<meta name="robots" content="noindex">\n<title>DEV: ', 1)
+    art = rd('art-img.js') + '\n' + rd('art-gi.js')   # generated: textures (tools/textures.py) and baked light (bake/run.sh)
+    if art.strip(): html = html.replace('<!--APP-->', '<script>\n' + art + '</script>\n<!--APP-->')
+    html = html.replace('/*@FRONTCSS*/', rd('front.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
+    for k, (tag, body) in parts.items():
+        assert '</script' not in body, k
+        html = html.replace('<!--' + k + '-->', tag + '\n' + body + '</script>')
+    if kind == 'site':
+        left = [w for w in NOT_PUBLIC if w in html]
+        if left: sys.exit('build: dev code is still in the public page: ' + ', '.join(left))
+    out.parent.mkdir(parents=True, exist_ok=True); out.write_text(html); print(out.name if kind == 'app' else str(out), round(len(html) / 1024), 'KB')
+    # syntax check of every inline script (a mistake here would otherwise show up as a page that never loads)
+    bad = 0
+    for i, m in enumerate(re.finditer(r'<script(?![^>]*text/plain)(?![^>]*src=)[^>]*>(.*?)</script>', html, re.S)):
+        with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f: f.write(m.group(1))
+        r = subprocess.run(['node', '--check', f.name], capture_output=True, text=True); os.unlink(f.name)
+        if r.returncode: bad = 1; print('SYNTAX ERROR in script', i, '\n' + '\n'.join(r.stderr.split('\n')[1:5]))
+    return bad
+
+A = sys.argv[1:]
+def take(flag, default=None):
+    if flag not in A: return default
+    i = A.index(flag); v = A[i + 1]; del A[i:i + 2]; return v
+repo = take('--repo', ''); cdn = '--cdn' in A
+if cdn: A.remove('--cdn')
+if A[:1] == ['--site']:
+    d = pathlib.Path(A[1]).resolve() if len(A) > 1 else root / 'site'
+    bad = build('site', d / 'index.html', repo, None if cdn else '') | build('dev', d / 'dev' / 'index.html', repo, None if cdn else '../')
+    (d / '.nojekyll').write_text('')   # tells GitHub Pages to put the files online as they are: nothing is built there
+    if not cdn: shutil.copytree(vendor, d / 'vendor', dirs_exist_ok=True)
+    sys.exit(bad)
+sys.exit(build('app', pathlib.Path(A[0]) if A else root / 'index.html', repo))
