@@ -1,5 +1,6 @@
 // Library of Babel share store and painting wall (Cloudflare Worker "babel-share").
 // KV namespace "babel_shares", bound to this Worker under the variable name SHARES.
+// Built by Cloudflare Workers Builds from servers/share in this repository.
 // Secret OWNER_KEY (16 characters or more) opens the owner's page at /owner.
 //
 //   POST /s      body = raw bytes, answer {"id":"XXXXXXX"}
