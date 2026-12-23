@@ -704,6 +704,20 @@ function postInit() {
   POST.down = postMat('uniform sampler2D t; uniform vec2 px; vec3 f(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; return c * c; } void main() { gl_FragColor = vec4(sqrt(0.5 * f(vec2(0.0)) + 0.125 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0)))), 1.0); }', { t: { value: null }, px: { value: V2() } });
   // step up: soften and add the wider glow
   POST.up = postMat('uniform sampler2D t, t2; uniform vec2 px; uniform float k; vec3 f(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; return c * c; } void main() { vec3 a = 0.25 * f(vec2(0.0)) + 0.125 * (f(vec2(1.0, 0.0)) + f(vec2(-1.0, 0.0)) + f(vec2(0.0, 1.0)) + f(vec2(0.0, -1.0))) + 0.0625 * (f(vec2(1.0, 1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, -1.0))); vec3 b = texture2D(t2, vUv).rgb; gl_FragColor = vec4(sqrt(mix(b * b, a, k)), 1.0); }', { t: { value: null }, t2: { value: null }, px: { value: V2() }, k: { value: 0.55 } });
+  // the last pass on a large screen: the picture enlarged. Catmull-Rom in 5 reads, a little extra bite where there is detail, and never beyond the darkest and
+  // lightest of the four pixels around, so no halos
+  POST.fine = postMat(`uniform sampler2D t, tb; uniform vec2 px; uniform float kb, asp, vg;
+    float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+    void main() {
+      vec2 p = vUv / px - 0.5, i = floor(p), f = p - i, c0 = (i + 0.5) * px; const float A = 0.75;
+      vec2 f2 = f * f, f3 = f2 * f, w0 = -A * f3 + 2.0 * A * f2 - A * f, w1 = (2.0 - A) * f3 + (A - 3.0) * f2 + 1.0, w2 = (A - 2.0) * f3 + (3.0 - 2.0 * A) * f2 + A * f, w3 = A * f3 - A * f2, w12 = w1 + w2;
+      vec2 u0 = c0 - px, u12 = c0 + px * w2 / w12, u3 = c0 + 2.0 * px; vec4 k = vec4(w12.x * w0.y, w0.x * w12.y, w3.x * w12.y, w12.x * w3.y); float km = w12.x * w12.y;
+      vec3 m = texture2D(t, u12).rgb, c = (texture2D(t, vec2(u12.x, u0.y)).rgb * k.x + texture2D(t, vec2(u0.x, u12.y)).rgb * k.y + texture2D(t, vec2(u3.x, u12.y)).rgb * k.z + texture2D(t, vec2(u12.x, u3.y)).rgb * k.w + m * km) / (k.x + k.y + k.z + k.w + km);
+      vec3 a0 = texture2D(t, c0).rgb, a1 = texture2D(t, c0 + vec2(px.x, 0.0)).rgb, a2 = texture2D(t, c0 + vec2(0.0, px.y)).rgb, a3 = texture2D(t, c0 + px).rgb, lo = min(min(a0, a1), min(a2, a3)), hi = max(max(a0, a1), max(a2, a3));
+      c = clamp(c, lo, hi); vec3 l = c * c, b = texture2D(tb, vUv).rgb; b = b * b * 2.0 * kb; l = 1.0 - (1.0 - l) * (1.0 - min(b, 0.98));
+      vec2 q = (vUv - 0.5) * vec2(min(1.0, asp * 1.35), 1.0); float v = 1.0 - vg * smoothstep(0.12, 0.92, dot(q, q) * 2.6); c = sqrt(l * v);
+      gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+    }`, { t: { value: null }, tb: { value: null }, px: { value: V2() }, kb: { value: 1 }, asp: { value: 1 }, vg: { value: 0.62 } });
   POST.copy = postMat('uniform sampler2D t; void main() { gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }', { t: { value: null } });
   POST.put = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { t: { value: null }, d: { value: null } }, depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'precision highp float; precision highp sampler2D; uniform sampler2D t, d; out vec4 o; void main() { ivec2 p = ivec2(gl_FragCoord.xy); o = texelFetch(t, p, 0); gl_FragDepth = texelFetch(d, p, 0).r; }' });
   POST.out = postMat(`uniform sampler2D t, tb; uniform float kb, asp, vg;
@@ -715,9 +729,11 @@ function postInit() {
       gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
     }`, { t: { value: null }, tb: { value: null }, kb: { value: 1 }, asp: { value: 1 }, vg: { value: 0.62 } });
 }
-POST.made = 0;
+POST.made = POST.count = 0; const postFree = o => { if (o) { o.rt.dispose(); o.b.forEach(r => r.dispose()); o.t.forEach(r => r.dispose()); } };
+POST.other = null;   // the set of the other size: a large screen goes back and forth between two (stillFine)
 function postSize(w, h, ms) {
-  if (POST.w === w && POST.h === h && POST.ms === ms && POST.rt) return true; POST.w = w; POST.h = h; POST.ms = ms; POST.made++;
+  if (POST.w === w && POST.h === h && POST.ms === ms && POST.rt) return true;
+  if (LK.big()) { const o = POST.other, now = POST.rt && { w: POST.w, h: POST.h, ms: POST.ms, rt: POST.rt, b: POST.b, t: POST.t, id: POST.made }; if (o && o.w === w && o.h === h && o.ms === ms) { Object.assign(POST, { w, h, ms, rt: o.rt, b: o.b, t: o.t, made: o.id, other: now }); return true; } postFree(o); POST.other = now; POST.rt = null; POST.b = []; POST.t = null; } else { postFree(POST.other); POST.other = null; } POST.w = w; POST.h = h; POST.ms = ms; POST.made = ++POST.count;
   if (POST.rt) POST.rt.dispose(); POST.b.forEach(r => r.dispose()); if (POST.t) POST.t.forEach(r => r.dispose());
   const o = { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: false };
   const od = Object.assign({}, o, { stencilBuffer: true });   // with a stencil the depth buffer has 24 bits; without, three r128 makes it 16 bits and trims a few mm proud flicker beyond 3 m
@@ -731,14 +747,15 @@ function postSize(w, h, ms) {
 function postPass(mat, src, dst, src2) { const u = mat.uniforms; u.t.value = src.texture; if (u.px) u.px.value.set(1 / src.width, 1 / src.height); if (src2) u.t2.value = src2.texture; POST.quad.material = mat; renderer.setRenderTarget(dst); renderer.render(POST.scn, POST.cam); }
 const lkSizeV = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
 function lkRender(scn, cam) {
-  const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(null); renderer.render(scn, cam); return; } renderer.getDrawingBufferSize(lkSizeV); renderer.setClearColor(0x000000, 1);
+  const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(null); renderer.render(scn, cam); return; } lkSizeV.set(Math.max(2, Math.floor(window.innerWidth * T.pr)), Math.max(2, Math.floor(window.innerHeight * T.pr))); renderer.setClearColor(0x000000, 1); const fine = renderer.domElement.width > lkSizeV.x + 1;
   if (!POST.scn) postInit(); if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
+  stillFine(scn, cam); if (POST.w !== lkSizeV.x || POST.h !== lkSizeV.y) if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
   const kind = stillDraw(scn, cam); if (kind === 'skip') { LK.stats = Object.assign({}, LK.stats, { kind, calls: 0, tris: 0 }); return; }
   const calls = STILL.calls, tris = STILL.tris, B = POST.b, S = POST.t, ac = renderer.autoClear; renderer.autoClear = false;
-  if (!Q.post) { postPass(POST.copy, POST.rt, null); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
+  if (!Q.post) { if (fine) { const u = POST.fine.uniforms; u.tb.value = LKX.black; u.kb.value = 0; u.vg.value = 0; } postPass(fine ? POST.fine : POST.copy, POST.rt, null); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
   postPass(POST.down0, POST.rt, B[0]); postPass(POST.down, B[0], B[1]); postPass(POST.down, B[1], B[2]); postPass(POST.down, B[2], B[3]);
   postPass(POST.up, B[3], S[2], B[2]); postPass(POST.up, S[2], S[1], B[1]); postPass(POST.up, S[1], S[0], B[0]);
-  const u = POST.out.uniforms; u.tb.value = S[0].texture; u.kb.value = LK.bloom; u.asp.value = lkSizeV.x / lkSizeV.y; u.vg.value = LK.vig; postPass(POST.out, POST.rt, null);
+  const om = fine ? POST.fine : POST.out, u = om.uniforms; u.tb.value = S[0].texture; u.kb.value = LK.bloom; u.asp.value = lkSizeV.x / lkSizeV.y; u.vg.value = LK.vig; postPass(om, POST.rt, null);
   renderer.autoClear = ac; LK.stats = { calls, tris, kind };
 }
 // ---------- do not draw again what has not changed ----------
@@ -763,10 +780,18 @@ function stillMoves(scn) { // everything else in the scene as a short text: whic
   for (const m of scn.children) { if (m === lib || m === FAR.mesh || m === FAR.occ || (NPC.parts && m.material === NPC.parts[0].material)) continue; if (m === NPC.group) { if (m.visible) for (const q of m.children) if (q.visible && q.count !== 0) go = true; } else look(m); if (go) break; }
   for (const q of ['clock', 'daysign']) if (TX[q]) k += TX[q].t.version + '|'; return go ? 'go' + (STILL.tick = (STILL.tick || 0) + 1) : k;
 }
+STILL.size = () => POST.w;
 const stillSee = (l, on) => { for (const m of l) m.visible = on; };
 function stillInfo() { STILL.calls += renderer.info.render.calls; STILL.tris += renderer.info.render.triangles; }
+// A large screen in motion draws within its budget. Once it has stood still for a few pictures, the kept picture is made again at full sharpness (one slower picture, while nothing moves)
+function stillFine(scn, cam) {
+  STILL.same = scn === scene && lib ? stillKey(scn, cam) : false; const size = pr => { T.pr = pr; lkSizeV.set(Math.max(2, Math.floor(window.innerWidth * pr)), Math.max(2, Math.floor(window.innerHeight * pr))); };
+  if (STILL.hi && (!STILL.same || !STILL.on || !LK.big())) { STILL.hi = false; STILL.kept = false; size(LK.prFor(LK.q.pr)); stillKey(scn, cam); STILL.same = false; STILL.since = 0; return; }
+  if (!STILL.same) { STILL.since = 0; return; } if (STILL.hi || !STILL.kept || !LK.big() || !STILL.on || SAFE.on || window.__forcePR || SPEED.run || ++STILL.since < 10) return;
+  const full = Math.min(window.devicePixelRatio || 1, LK.q.pr); if (full < T.pr * 1.05) return; STILL.hi = true; size(full); STILL.kept = false; STILL.dyn = ''; if (postSize(lkSizeV.x, lkSizeV.y, LK.q.ms) !== false) stillKey(scn, cam); STILL.same = true;
+}
 function stillDraw(scn, cam) {
-  STILL.calls = STILL.tris = 0; const mirror = typeof mirrorR !== 'undefined' && mirrorR && mirrorR.visible, same = scn === scene && lib && stillKey(scn, cam), ok = STILL.on && same && !mirror && renderer.capabilities.isWebGL2;
+  STILL.calls = STILL.tris = 0; const mirror = typeof mirrorR !== 'undefined' && mirrorR && mirrorR.visible, same = STILL.same, ok = STILL.on && same && !mirror && renderer.capabilities.isWebGL2;
   if (!ok) { STILL.kept = false; STILL.dyn = ''; cullIn(mirror || scn !== scene ? null : cam); renderer.setRenderTarget(POST.rt); renderer.render(scn, cam); cullOut(); stillInfo(); postDone(); return 'full'; }
   const dyn = stillMoves(scn); if (STILL.kept && dyn === STILL.dyn) return 'skip'; STILL.dyn = dyn;
   const others = scn.children.filter(m => m.visible && m !== lib && m !== FAR.mesh && m !== FAR.occ), soft = lib.children.filter(m => m.visible && !stillPart(m)), hard = lib.children.filter(m => m.visible && stillPart(m)), back = [FAR.mesh, FAR.occ].filter(m => m && m.visible); let kind = 'kept';
@@ -792,12 +817,15 @@ LK.bloom = 1.0; LK.vig = 0.62;
 // pr: pixels per CSS pixel (capped by the phone's own), uq: shader detail 0..2, post: finishing pass, ms: edge smoothing samples, rep: reach of real balusters in metres
 const LKQ = { Low: { pr: 1, uq: 0, post: false, ms: 4, rep: 9 }, Medium: { pr: 1.25, uq: 1, post: true, ms: 4, rep: 13 }, High: { pr: 1.75, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, Ultra: { pr: 2.6, uq: 2, post: true, ms: 4, rep: 24, ns: 4 } };
 const LKA = [{ pr: 0.7, uq: 0, post: false, ms: 4, rep: 9 }, { pr: 0.85, uq: 0, post: true, ms: 2, rep: 9 }, { pr: 1, uq: 1, post: true, ms: 2, rep: 11 }, { pr: 1.2, uq: 1, post: true, ms: 4, rep: 13 }, { pr: 1.4, uq: 2, post: true, ms: 4, rep: 15 }, { pr: 1.6, uq: 2, post: true, ms: 4, rep: 17 }, { pr: 1.85, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, { pr: 2.2, uq: 2, post: true, ms: 4, rep: 20, ns: 2 }];
-LK.qualityNames = ['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Safe']; LK.quality = 'Auto'; LK.auto = { i: Math.max(0, Math.min(LKA.length - 1, LS.get('autoLevel', 2))), cap: LKA.length - 1, n: 0, sum: 0, good: 0, capT: 0, kept: 0, wait: 1.5, last: 0 }; LK.q = LKA[LK.auto.i];
+LK.qualityNames = ['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Safe']; LK.quality = 'Auto'; LK.auto = { i: Math.max(0, Math.min(LKA.length - 1, LS.get('autoLevel3', window.innerWidth * window.innerHeight > 0.51e6 ? 0 : 2))), cap: LKA.length - 1, n: 0, sum: 0, good: 0, capT: 0, kept: 0, wait: 1.5, last: 0 }; LK.q = LKA[LK.auto.i];
 // The levels were made for a phone (360 x 644 = 0.23 million CSS pixels). A tablet has five times as many and got five times the work at every level.
 // So a screen larger than LK.AREA gets fewer pixels per CSS pixel: on a tablet each level draws 2.2 times the phone's pixels, not 5.3 times
-LK.AREA = 0.51e6;
-LK.prFor = pr => Math.min(window.devicePixelRatio || 1, pr * Math.min(1, Math.sqrt(LK.AREA / Math.max(1, window.innerWidth * window.innerHeight))));
-function lkApplyQ(q) { LK.q = q; LK.repR = q.rep; T.pr = window.__forcePR || LK.prFor(q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
+LK.AREA = 0.51e6; LK.full = LS.get('fullSharp', false);   // full: the switch Full sharpness, no budget
+LK.big = () => !LK.full && window.innerWidth * window.innerHeight > LK.AREA;
+LK.prFor = pr => Math.min(window.devicePixelRatio || 1, pr * (LK.big() ? Math.sqrt(LK.AREA / (window.innerWidth * window.innerHeight)) : 1));
+LK.outFor = pr => LK.big() && !SAFE.on && LK.warmed ? Math.min(window.devicePixelRatio || 1, pr * 2.4) : pr;   // the canvas: on a large screen finer than the picture, which is then enlarged with crisp edges (POST.fine) instead of stretched by the browser
+LK.setFull = on => { LK.full = !!on; LS.set('fullSharp', LK.full); lkApplyQ(LK.q); };
+function lkApplyQ(q) { LK.q = q; if (LK.still) LK.still.hi = false; LK.repR = q.rep; T.pr = window.__forcePR || LK.prFor(q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
 LK.setQuality = (name, quiet) => {
   const k = LK.qualityNames.find(n => n.toLowerCase() === String(name).toLowerCase()) || 'Auto'; LK.quality = k; if (!quiet) LS.set('quality', k); if (k === 'Safe') { lkApplyQ(LKQ.Medium); goSafe('asked for', true); return; } if (!quiet) leaveSafe();
   if (k === 'Auto') { Object.assign(LK.auto, { n: 0, sum: 0, good: 0, kept: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); } else lkApplyQ(LKQ[k]);
@@ -808,6 +836,7 @@ LK.setQuality = (name, quiet) => {
 function lkAutoTick() {
   const A = LK.auto, now = performance.now(), dt = (now - (A.last || now)) / 1000; A.last = now;
   if (LK.quality !== 'Auto' || SAFE.on || document.hidden || dt > 1.2 || dt <= 0 || ed.on || sheetOpen()) { A.n = A.sum = 0; return; }   // with a panel open the view draws less often, so frame times say nothing about the phone
+  if (LK.stats && LK.stats.kind && LK.stats.kind !== 'full') return;       // a kept picture costs next to nothing: only pictures in motion say how fast the phone is
   if (A.wait > 0) { A.wait -= dt; return; }                                // the first frames after a change do not count
   if (A.n === 0) A.m1 = A.m2 = 0; A.n++; A.sum += dt; A.capT -= dt; if (dt > A.m1) { A.m2 = A.m1; A.m1 = dt; } else if (dt > A.m2) A.m2 = dt;
   const ms = A.n > 5 ? (A.sum - A.m1 - A.m2) / (A.n - 2) * 1000 : A.sum / A.n * 1000; if (A.sum < (ms > 45 ? 0.7 : 1.0) || A.n < 6) return; A.n = A.sum = 0; A.ms = ms;   // without the two slowest frames: a hitch (a teleport, the map) is not a slow phone
@@ -815,7 +844,7 @@ function lkAutoTick() {
   if (ms > 28 && A.i > 0) { if (A.up) { A.cap = A.i - 1; A.capT = 120; A.fail = true; } A.up = false; go(Math.max(0, A.i - (ms > 90 ? 3 : ms > 48 ? 2 : 1))); }
   else if (ms < 19.5 && ++A.good >= (A.fail ? 4 : 2)) { if (A.capT <= 0) A.cap = LKA.length - 1; if (A.i < A.cap && LK.prFor(LKA[A.i].pr) < (window.devicePixelRatio || 1)) { A.up = true; go(A.i + 1); } else { A.good = 0; A.up = false; } }
   else if (ms >= 19.5) A.good = 0;
-  if (++A.kept === 8) LS.set('autoLevel', A.i);
+  if (++A.kept === 8) LS.set('autoLevel3', A.i);
 }
 
 // ---------- dust in the light of the lamps ----------
@@ -838,7 +867,7 @@ function lkDust(now) {
     DUST.m = new THREE.Points(g, mat); DUST.m.frustumCulled = false; DUST.m.renderOrder = 60; DUST.m.raycast = () => { }; scene.add(DUST.m);
   }
   const u = DUST.m.material.uniforms, side = camera.position.z > 0 ? 1 : -1, az = Math.abs(camera.position.z); DUST.m.visible = az < wallZ() + 0.4; if (DUST.m.parent !== scene) scene.add(DUST.m);
-  u.uT.value = (now / 1000) % 3600; u.uSd.value = side; u.uFl.value = Math.floor((camera.position.y + 0.05) / G.floorH) * G.floorH; u.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+  u.uT.value = (now / 1000) % 3600; u.uSd.value = side; u.uFl.value = Math.floor((camera.position.y + 0.05) / G.floorH) * G.floorH; u.uPx.value = lkSizeV.y / (2 * Math.tan(camera.fov * Math.PI / 360));
 }
 
 // ---------- the tour: the spots worth seeing (the same ones as in the before/after pictures) ----------

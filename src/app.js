@@ -369,7 +369,7 @@ async function boot(hot) {
   FP.say('Building the galleries…');
   startWorker(); workerGo();
   await Promise.race([LK.ready, new Promise(r => setTimeout(r, 6000))]);
-  const tm = LK.times = { images: Math.round(performance.now()) }; init3D(); tm.world = Math.round(performance.now());
+  const tm = LK.times = { images: Math.round(performance.now()) }; LS.set('autoLevel', 1); FP.say('Building the galleries…'); await bootWorld(); tm.world = Math.round(performance.now());
   if (devOn) setDev(true);
   const saved = (hot && hot.recipe) ? hot : LS.get('state', null);
   try { if (saved) await applyState(saved, !FP.on); else teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, null); }
@@ -378,7 +378,7 @@ async function boot(hot) {
   if (!saved) { st.x = 9; st.z = -16.9; st.yaw = -Math.PI / 2 - 0.3; st.pitch = 0.08; }
   renderNotes(); tm.place = Math.round(performance.now());
   if (FP.on && saved && saved.book) FP.pend = saved.book;
-  await LK.warm(FP.say);
+  await LK.warm(FP.say); await bootDone();
   tm.ready = Math.round(performance.now()); updateHud(true);
   if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; $('loading').classList.add('hidden'); startLoop(); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (scene3) redrawAllTex(); });

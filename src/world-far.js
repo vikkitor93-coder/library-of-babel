@@ -74,15 +74,17 @@ function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to t
 }
 const farRT = (w, h) => new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: 8, stencilBuffer: false });
 const PIC = { rail: [4.92, 16, -0.47, 1.93], rest: [-0.2, 3.45, 0, 4.0], bay: [0, 3.048, 0, 4.0], ceil: [4.92, 3.2, 0, 0] };   // x from, width, y from, height
-function farPictures(t, lay) {
+const runAll = g => { let r; do r = g.next(); while (!r.done); return r.value; };   // building in steps: at the start with pauses in between (LK.boot3D), otherwise in one go
+function farPictures(t, lay) { runAll(farPicSteps(t, lay)); }
+function* farPicSteps(t, lay) {
   const g = t.g, H = g.floorH, R = lay.R, W = lay.W, P = FAR.pics || (FAR.pics = { rail: farRT(2048, 256), back: farRT(2048, 256), rest: farRT(512, 576), bay: farRT(512, 672), ceil: farRT(512, 512) });
   PIC.rest[3] = PIC.bay[3] = H - 0.3; PIC.bay[0] = lay.shX0 + 3.048;
   const has = (b, x0, x1, y0, y1, z0, z1) => b[3] > x0 && b[0] < x1 && b[4] > y0 && b[1] < y1 && b[5] > z0 && b[2] < z1, pick = (x0, x1, y0, y1, z0, z1) => lay.objs.filter(x => has(x.b, x0, x1, y0, y1, z0, z1) && x.o.inter !== 'mirror').map(x => x.o), along = o => o.fit === 'seg' || o.fit === 'segwalk';
   const rr = PIC.rail, rb = [rr[0], rr[0] + rr[1], rr[2], rr[2] + rr[3]], railO = pick(rb[0], rb[1], rb[2], rb[3], -R - 0.3, -R + 0.5).filter(along);
-  farPicture(P.rail, railO, t, rb, -R + 0.6, -R - 0.28);
-  farPicture(P.back, railO.filter(o => o.fit !== 'segwalk'), t, rb, -R - 0.28, -R + 0.6, 'back');
-  const re = PIC.rest, eb = [re[0], re[0] + re[1], 0, H - 0.3]; FAR.restAgain = farPicture(P.rest, pick(eb[0], eb[1], 0.02, H - 0.3, -W - 0.06, -W + 1.1).filter(o => !along(o)), t, eb, -W + 1.1, -W - 0.05, 'wall', FAR.restKeep = FAR.restKeep || {}); FAR.restMin = Math.floor(st.time / 5);
-  const ba = PIC.bay, bb = [ba[0], ba[0] + ba[1], 0, H - 0.3]; farPicture(P.bay, pick(bb[0], bb[1], 0, H - 0.3, -lay.shZ - 0.05, -W + 1.1).filter(o => !along(o)), t, bb, -W + 1.1, -lay.shZ - 0.045);
+  farPicture(P.rail, railO, t, rb, -R + 0.6, -R - 0.28); yield;
+  farPicture(P.back, railO.filter(o => o.fit !== 'segwalk'), t, rb, -R - 0.28, -R + 0.6, 'back'); yield;
+  const re = PIC.rest, eb = [re[0], re[0] + re[1], 0, H - 0.3]; FAR.restAgain = farPicture(P.rest, pick(eb[0], eb[1], 0.02, H - 0.3, -W - 0.06, -W + 1.1).filter(o => !along(o)), t, eb, -W + 1.1, -W - 0.05, 'wall', FAR.restKeep = FAR.restKeep || {}); FAR.restMin = Math.floor(st.time / 5); yield;
+  const ba = PIC.bay, bb = [ba[0], ba[0] + ba[1], 0, H - 0.3]; farPicture(P.bay, pick(bb[0], bb[1], 0, H - 0.3, -lay.shZ - 0.05, -W + 1.1).filter(o => !along(o)), t, bb, -W + 1.1, -lay.shZ - 0.045); yield;
   const ce = PIC.ceil, cb = [ce[0], ce[0] + ce[1], -W, -R]; farPicture(P.ceil, pick(cb[0], cb[1], H - 0.7, H - 0.29, -W, -R + 0.05).filter(o => along(o) && o.fit !== 'segwalk').concat(t.objects.filter(o => o.fit === 'segwalk' && o.solid).map(o => Object.assign({}, o, { pos: [o.pos[0], o.pos[1] + H, o.pos[2]] }))), t, cb, H - 0.62, H + 0.05, 'up');
 }
 
@@ -404,10 +406,11 @@ void main() {
   float back = (cameraPosition.z - vWp.z) * sg < 0.0 ? 1.0 : 0.0; shx = slt = lpH = 0.0; if (back < 0.5) { vec3 D = vWp - cameraPosition; float x = D.x * (uG.w + cameraPosition.z * sg) / max(abs(D.z), 1e-3); lpH = 0.5 * length(vec2(dFdx(x), dFdy(x))); D.x *= sg; slant(D); } vec4 c = railPic(P.x, P.y, dFdx(P).xy, dFdy(P).xy, back); float a = c.a * k; if (a < 0.02) discard;
   gl_FragColor = vec4(lkSrgb(lkTone(relight(c.rgb, P, vec3(0.0, 0.0, back > 0.5 ? -1.0 : 1.0)) * lkDim(length(cameraPosition - vWp)))), a);
 }`;
-function buildFar() {
+function buildFar() { runAll(farSteps()); }
+function* farSteps() {
   if (!scene3) return; const t = TPL, g = t.g, lay = FAR.lay = farLayout(t), first = !FAR.mesh, V4 = () => new THREE.Vector4();
   if (first) FAR.pics = null;
-  LK.U.tBack.value = LKX.black; farPictures(t, lay); LK.U.tBack.value = FAR.pics.back.texture; FAR.ver = (FAR.ver || 0) + 1;
+  yield; LK.U.tBack.value = LKX.black; yield* farPicSteps(t, lay); LK.U.tBack.value = FAR.pics.back.texture; yield; FAR.ver = (FAR.ver || 0) + 1;
   const col = (id, d) => { const o = t.objects.find(x => x.id === id), s = o && SEGT.matSrc(o, t), F = s && LK.FINISH[s.tex]; return lkLinCol(s ? (F && s.color === '#ffffff' && (F.base || F.far) || s.color) : d, 1, new THREE.Vector3()); };
   if (first) {
     Object.assign(LK.U, { tRail: { value: FAR.pics.rail.texture }, tRest: { value: FAR.pics.rest.texture }, tBay: { value: FAR.pics.bay.texture }, tCeil: { value: FAR.pics.ceil.texture }, tMarble: { value: lkTexture('marble') }, tCarpet: { value: lkTexture('carpet') }, uPRest: { value: V4() }, uPBay: { value: V4() }, uPCeil: { value: V4() }, uReal: { value: new THREE.Vector4(REAL.SR, REAL.FR, 0, 1) }, uRun: { value: V4() }, uSign: { value: V4() }, uLast: { value: V4() }, uKio: { value: V4() } });
@@ -418,7 +421,7 @@ function buildFar() {
     FAR.mesh = new THREE.Mesh(geo, FAR.mat); FAR.mesh.frustumCulled = false; FAR.mesh.renderOrder = -10; FAR.mesh.raycast = () => { }; FAR.mesh.userData.far = true;
     const v = new THREE.Vector2(), U = FAR.U;
     FAR.mesh.onBeforeRender = (r, sc, cam) => {
-      U.uTab.value.y = LK.q.ns || 1; U.uTab.value.w = Math.max(1, r.getPixelRatio()); cam.updateMatrixWorld(); U.uRot.value.setFromMatrix4(cam.matrixWorld); U.uOn.value = cam.isPerspectiveCamera ? 1 : 0; const P = cam.projectionMatrix.elements; U.uTan.value.set(1 / P[0], 1 / P[5]);
+      U.uTab.value.y = LK.q.ns || 1; U.uTab.value.w = Math.max(1, T.pr); cam.updateMatrixWorld(); U.uRot.value.setFromMatrix4(cam.matrixWorld); U.uOn.value = cam.isPerspectiveCamera ? 1 : 0; const P = cam.projectionMatrix.elements; U.uTan.value.set(1 / P[0], 1 / P[5]);
       const E = EDGE.far, LL = G.segLen, HH = G.floorH, ok = n => isFinite(n) && Math.abs(n) < 1e5;
       U.uBnd.value.set(E && ok(E.sLo) ? E.sLo * LL : -1e30, E && ok(E.sHi) ? (E.sHi + 1) * LL : 1e30, E && ok(E.fLo) ? E.fLo * HH : -1e30, E && ok(E.fHi) ? (E.fHi + 1) * HH - 0.3 : 1e30);
       const o16 = v => ((v % 65536) + 65536) % 65536; U.uOct.value.set(o16(EDGE.nF + edgeShift() + 21845), o16(EDGE.nS + 21845), 0, 0);   // + 0101..01: straight ahead, up and down the groups then never begin, but lie a third or two thirds in
@@ -446,7 +449,7 @@ function buildFar() {
   const cells = lib.userData.cells.slice(), far = c => Math.hypot(c.si * g.segLen, c.fi * g.floorH, c.side === ROOM.side ? 0 : 30); cells.sort((a, b) => far(b) - far(a));
   const pr = PIC.rail, rg = new THREE.PlaneGeometry(g.segLen, pr[3]); rg.translate(g.segLen / 2, pr[2] + pr[3] / 2, -R);
   FAR.railMat = FAR.railMat || new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: RAIL_VS, fragmentShader: RAIL_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true } });
-  const im = (geo, mat, order) => { const m = new THREE.InstancedMesh(geo, mat, cells.length); cells.forEach((c, i) => m.setMatrixAt(i, c.M)); m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; m.renderOrder = order; m.raycast = () => { }; m.userData = { far: true, cells }; scene.add(m); return m; };
+  yield; const im = (geo, mat, order) => { const m = new THREE.InstancedMesh(geo, mat, cells.length); cells.forEach((c, i) => m.setMatrixAt(i, c.M)); m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; m.renderOrder = order; m.raycast = () => { }; m.userData = { far: true, cells }; scene.add(m); return m; };
   FAR.rails = im(rg, FAR.railMat, 30);
   const solids = [boxG(g.segLen, 0.42, g.walkway + 0.2, g.segLen / 2, -0.2, -(R + g.walkway / 2)), boxG(lay.shX1 - lay.shX0 + 0.3, g.floorH - 0.3, 0.3, (lay.shX0 + lay.shX1) / 2, (g.floorH - 0.3) / 2, -lay.shZ - 0.24)];
   lay.wallFace.forEach(w => { if (w.o.type !== 'shelves' && w.b[3] - w.b[0] < 6) solids.push(boxG(w.b[3] - w.b[0], w.b[4] - w.b[1], w.b[5] - w.b[2], (w.b[0] + w.b[3]) / 2, (w.b[1] + w.b[4]) / 2, (w.b[2] + w.b[5]) / 2)); });

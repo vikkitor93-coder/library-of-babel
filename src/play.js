@@ -226,16 +226,17 @@ let looping = false;
 function startLoop() { if (looping) return; looping = true; lastT = performance.now(); acc = 0; requestAnimationFrame(frame); }
 function frame(now) {
   if (FP.on) { looping = false; return; }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now();
   let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25;
   acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; }
-  fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); }
+  fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   if (rec.on && now - recT > 250) { recT = now; rec.frames.push({ t: Math.round(now - rec.t0), x: +st.x.toFixed(2), y: +st.y.toFixed(2), z: +st.z.toFixed(2), yaw: +st.yaw.toFixed(3), pitch: +st.pitch.toFixed(3), df: st.recipe.df, ds: st.recipe.ds }); }
   if (replay) replayStep(now);
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
-  fallFx(dt); lensTick(dt); lkAutoTick(dt); safeTick(dt);
+  fallFx(dt); lensTick(dt); lkAutoTick(dt); startWatch(dt); safeTick(dt);
   if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on) { aimT = now; aim = centerHit(); const l = aimLabel(aim); const el = $('aim'); el.textContent = l; el.classList.toggle('hidden', !l); $('cross').classList.toggle('hot', !!l); }
   if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else render(); }
+  SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;
 }
 // Behind a half-open panel (shelf, note, kiosk) the view may use about a fifth of the graphics chip's time. At full rate a
 // heavy picture held up the panel itself: the first words on the spines came many seconds late. A fence tells when the

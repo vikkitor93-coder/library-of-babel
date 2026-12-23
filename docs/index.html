@@ -1525,7 +1525,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">You are here</div><div id="hereFull"></div>
       <div class="row"><button type="button" id="bmHere">Bookmark</button><button type="button" id="cpFloor">Copy floor</button><button type="button" id="cpSeg">Copy segment</button></div></div>
     <div class="card" id="lookCard"><div class="big">See the library</div><div id="tourBox"><p class="small" style="margin-top:0">Go to the best views.</p><div id="tourList" class="cols"></div></div>
-      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNote" style="margin:7px 0 0"></p></div>
+      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNote" style="margin:7px 0 0"></p><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button></div></div>
       <button type="button" id="bPhoto"><svg class="i"><use href="#i-photo"/></svg>Hide everything for a picture</button><p class="small" style="margin-top:6px">You can still walk and look. Tap once to bring the buttons back.</p></div>
     <div class="card"><div class="big">Bookmarks</div><div id="bmList"></div></div>
     <div class="card"><div class="big">Settings</div>
@@ -4538,6 +4538,20 @@ function postInit() {
   POST.down = postMat('uniform sampler2D t; uniform vec2 px; vec3 f(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; return c * c; } void main() { gl_FragColor = vec4(sqrt(0.5 * f(vec2(0.0)) + 0.125 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0)))), 1.0); }', { t: { value: null }, px: { value: V2() } });
   // step up: soften and add the wider glow
   POST.up = postMat('uniform sampler2D t, t2; uniform vec2 px; uniform float k; vec3 f(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; return c * c; } void main() { vec3 a = 0.25 * f(vec2(0.0)) + 0.125 * (f(vec2(1.0, 0.0)) + f(vec2(-1.0, 0.0)) + f(vec2(0.0, 1.0)) + f(vec2(0.0, -1.0))) + 0.0625 * (f(vec2(1.0, 1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, -1.0))); vec3 b = texture2D(t2, vUv).rgb; gl_FragColor = vec4(sqrt(mix(b * b, a, k)), 1.0); }', { t: { value: null }, t2: { value: null }, px: { value: V2() }, k: { value: 0.55 } });
+  // the last pass on a large screen: the picture enlarged. Catmull-Rom in 5 reads, a little extra bite where there is detail, and never beyond the darkest and
+  // lightest of the four pixels around, so no halos
+  POST.fine = postMat(`uniform sampler2D t, tb; uniform vec2 px; uniform float kb, asp, vg;
+    float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+    void main() {
+      vec2 p = vUv / px - 0.5, i = floor(p), f = p - i, c0 = (i + 0.5) * px; const float A = 0.75;
+      vec2 f2 = f * f, f3 = f2 * f, w0 = -A * f3 + 2.0 * A * f2 - A * f, w1 = (2.0 - A) * f3 + (A - 3.0) * f2 + 1.0, w2 = (A - 2.0) * f3 + (3.0 - 2.0 * A) * f2 + A * f, w3 = A * f3 - A * f2, w12 = w1 + w2;
+      vec2 u0 = c0 - px, u12 = c0 + px * w2 / w12, u3 = c0 + 2.0 * px; vec4 k = vec4(w12.x * w0.y, w0.x * w12.y, w3.x * w12.y, w12.x * w3.y); float km = w12.x * w12.y;
+      vec3 m = texture2D(t, u12).rgb, c = (texture2D(t, vec2(u12.x, u0.y)).rgb * k.x + texture2D(t, vec2(u0.x, u12.y)).rgb * k.y + texture2D(t, vec2(u3.x, u12.y)).rgb * k.z + texture2D(t, vec2(u12.x, u3.y)).rgb * k.w + m * km) / (k.x + k.y + k.z + k.w + km);
+      vec3 a0 = texture2D(t, c0).rgb, a1 = texture2D(t, c0 + vec2(px.x, 0.0)).rgb, a2 = texture2D(t, c0 + vec2(0.0, px.y)).rgb, a3 = texture2D(t, c0 + px).rgb, lo = min(min(a0, a1), min(a2, a3)), hi = max(max(a0, a1), max(a2, a3));
+      c = clamp(c, lo, hi); vec3 l = c * c, b = texture2D(tb, vUv).rgb; b = b * b * 2.0 * kb; l = 1.0 - (1.0 - l) * (1.0 - min(b, 0.98));
+      vec2 q = (vUv - 0.5) * vec2(min(1.0, asp * 1.35), 1.0); float v = 1.0 - vg * smoothstep(0.12, 0.92, dot(q, q) * 2.6); c = sqrt(l * v);
+      gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+    }`, { t: { value: null }, tb: { value: null }, px: { value: V2() }, kb: { value: 1 }, asp: { value: 1 }, vg: { value: 0.62 } });
   POST.copy = postMat('uniform sampler2D t; void main() { gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }', { t: { value: null } });
   POST.put = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { t: { value: null }, d: { value: null } }, depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'precision highp float; precision highp sampler2D; uniform sampler2D t, d; out vec4 o; void main() { ivec2 p = ivec2(gl_FragCoord.xy); o = texelFetch(t, p, 0); gl_FragDepth = texelFetch(d, p, 0).r; }' });
   POST.out = postMat(`uniform sampler2D t, tb; uniform float kb, asp, vg;
@@ -4549,9 +4563,11 @@ function postInit() {
       gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
     }`, { t: { value: null }, tb: { value: null }, kb: { value: 1 }, asp: { value: 1 }, vg: { value: 0.62 } });
 }
-POST.made = 0;
+POST.made = POST.count = 0; const postFree = o => { if (o) { o.rt.dispose(); o.b.forEach(r => r.dispose()); o.t.forEach(r => r.dispose()); } };
+POST.other = null;   // the set of the other size: a large screen goes back and forth between two (stillFine)
 function postSize(w, h, ms) {
-  if (POST.w === w && POST.h === h && POST.ms === ms && POST.rt) return true; POST.w = w; POST.h = h; POST.ms = ms; POST.made++;
+  if (POST.w === w && POST.h === h && POST.ms === ms && POST.rt) return true;
+  if (LK.big()) { const o = POST.other, now = POST.rt && { w: POST.w, h: POST.h, ms: POST.ms, rt: POST.rt, b: POST.b, t: POST.t, id: POST.made }; if (o && o.w === w && o.h === h && o.ms === ms) { Object.assign(POST, { w, h, ms, rt: o.rt, b: o.b, t: o.t, made: o.id, other: now }); return true; } postFree(o); POST.other = now; POST.rt = null; POST.b = []; POST.t = null; } else { postFree(POST.other); POST.other = null; } POST.w = w; POST.h = h; POST.ms = ms; POST.made = ++POST.count;
   if (POST.rt) POST.rt.dispose(); POST.b.forEach(r => r.dispose()); if (POST.t) POST.t.forEach(r => r.dispose());
   const o = { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: false };
   const od = Object.assign({}, o, { stencilBuffer: true });   // with a stencil the depth buffer has 24 bits; without, three r128 makes it 16 bits and trims a few mm proud flicker beyond 3 m
@@ -4565,14 +4581,15 @@ function postSize(w, h, ms) {
 function postPass(mat, src, dst, src2) { const u = mat.uniforms; u.t.value = src.texture; if (u.px) u.px.value.set(1 / src.width, 1 / src.height); if (src2) u.t2.value = src2.texture; POST.quad.material = mat; renderer.setRenderTarget(dst); renderer.render(POST.scn, POST.cam); }
 const lkSizeV = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
 function lkRender(scn, cam) {
-  const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(null); renderer.render(scn, cam); return; } renderer.getDrawingBufferSize(lkSizeV); renderer.setClearColor(0x000000, 1);
+  const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(null); renderer.render(scn, cam); return; } lkSizeV.set(Math.max(2, Math.floor(window.innerWidth * T.pr)), Math.max(2, Math.floor(window.innerHeight * T.pr))); renderer.setClearColor(0x000000, 1); const fine = renderer.domElement.width > lkSizeV.x + 1;
   if (!POST.scn) postInit(); if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
+  stillFine(scn, cam); if (POST.w !== lkSizeV.x || POST.h !== lkSizeV.y) if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
   const kind = stillDraw(scn, cam); if (kind === 'skip') { LK.stats = Object.assign({}, LK.stats, { kind, calls: 0, tris: 0 }); return; }
   const calls = STILL.calls, tris = STILL.tris, B = POST.b, S = POST.t, ac = renderer.autoClear; renderer.autoClear = false;
-  if (!Q.post) { postPass(POST.copy, POST.rt, null); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
+  if (!Q.post) { if (fine) { const u = POST.fine.uniforms; u.tb.value = LKX.black; u.kb.value = 0; u.vg.value = 0; } postPass(fine ? POST.fine : POST.copy, POST.rt, null); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
   postPass(POST.down0, POST.rt, B[0]); postPass(POST.down, B[0], B[1]); postPass(POST.down, B[1], B[2]); postPass(POST.down, B[2], B[3]);
   postPass(POST.up, B[3], S[2], B[2]); postPass(POST.up, S[2], S[1], B[1]); postPass(POST.up, S[1], S[0], B[0]);
-  const u = POST.out.uniforms; u.tb.value = S[0].texture; u.kb.value = LK.bloom; u.asp.value = lkSizeV.x / lkSizeV.y; u.vg.value = LK.vig; postPass(POST.out, POST.rt, null);
+  const om = fine ? POST.fine : POST.out, u = om.uniforms; u.tb.value = S[0].texture; u.kb.value = LK.bloom; u.asp.value = lkSizeV.x / lkSizeV.y; u.vg.value = LK.vig; postPass(om, POST.rt, null);
   renderer.autoClear = ac; LK.stats = { calls, tris, kind };
 }
 // ---------- do not draw again what has not changed ----------
@@ -4597,10 +4614,18 @@ function stillMoves(scn) { // everything else in the scene as a short text: whic
   for (const m of scn.children) { if (m === lib || m === FAR.mesh || m === FAR.occ || (NPC.parts && m.material === NPC.parts[0].material)) continue; if (m === NPC.group) { if (m.visible) for (const q of m.children) if (q.visible && q.count !== 0) go = true; } else look(m); if (go) break; }
   for (const q of ['clock', 'daysign']) if (TX[q]) k += TX[q].t.version + '|'; return go ? 'go' + (STILL.tick = (STILL.tick || 0) + 1) : k;
 }
+STILL.size = () => POST.w;
 const stillSee = (l, on) => { for (const m of l) m.visible = on; };
 function stillInfo() { STILL.calls += renderer.info.render.calls; STILL.tris += renderer.info.render.triangles; }
+// A large screen in motion draws within its budget. Once it has stood still for a few pictures, the kept picture is made again at full sharpness (one slower picture, while nothing moves)
+function stillFine(scn, cam) {
+  STILL.same = scn === scene && lib ? stillKey(scn, cam) : false; const size = pr => { T.pr = pr; lkSizeV.set(Math.max(2, Math.floor(window.innerWidth * pr)), Math.max(2, Math.floor(window.innerHeight * pr))); };
+  if (STILL.hi && (!STILL.same || !STILL.on || !LK.big())) { STILL.hi = false; STILL.kept = false; size(LK.prFor(LK.q.pr)); stillKey(scn, cam); STILL.same = false; STILL.since = 0; return; }
+  if (!STILL.same) { STILL.since = 0; return; } if (STILL.hi || !STILL.kept || !LK.big() || !STILL.on || SAFE.on || window.__forcePR || SPEED.run || ++STILL.since < 10) return;
+  const full = Math.min(window.devicePixelRatio || 1, LK.q.pr); if (full < T.pr * 1.05) return; STILL.hi = true; size(full); STILL.kept = false; STILL.dyn = ''; if (postSize(lkSizeV.x, lkSizeV.y, LK.q.ms) !== false) stillKey(scn, cam); STILL.same = true;
+}
 function stillDraw(scn, cam) {
-  STILL.calls = STILL.tris = 0; const mirror = typeof mirrorR !== 'undefined' && mirrorR && mirrorR.visible, same = scn === scene && lib && stillKey(scn, cam), ok = STILL.on && same && !mirror && renderer.capabilities.isWebGL2;
+  STILL.calls = STILL.tris = 0; const mirror = typeof mirrorR !== 'undefined' && mirrorR && mirrorR.visible, same = STILL.same, ok = STILL.on && same && !mirror && renderer.capabilities.isWebGL2;
   if (!ok) { STILL.kept = false; STILL.dyn = ''; cullIn(mirror || scn !== scene ? null : cam); renderer.setRenderTarget(POST.rt); renderer.render(scn, cam); cullOut(); stillInfo(); postDone(); return 'full'; }
   const dyn = stillMoves(scn); if (STILL.kept && dyn === STILL.dyn) return 'skip'; STILL.dyn = dyn;
   const others = scn.children.filter(m => m.visible && m !== lib && m !== FAR.mesh && m !== FAR.occ), soft = lib.children.filter(m => m.visible && !stillPart(m)), hard = lib.children.filter(m => m.visible && stillPart(m)), back = [FAR.mesh, FAR.occ].filter(m => m && m.visible); let kind = 'kept';
@@ -4626,12 +4651,15 @@ LK.bloom = 1.0; LK.vig = 0.62;
 // pr: pixels per CSS pixel (capped by the phone's own), uq: shader detail 0..2, post: finishing pass, ms: edge smoothing samples, rep: reach of real balusters in metres
 const LKQ = { Low: { pr: 1, uq: 0, post: false, ms: 4, rep: 9 }, Medium: { pr: 1.25, uq: 1, post: true, ms: 4, rep: 13 }, High: { pr: 1.75, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, Ultra: { pr: 2.6, uq: 2, post: true, ms: 4, rep: 24, ns: 4 } };
 const LKA = [{ pr: 0.7, uq: 0, post: false, ms: 4, rep: 9 }, { pr: 0.85, uq: 0, post: true, ms: 2, rep: 9 }, { pr: 1, uq: 1, post: true, ms: 2, rep: 11 }, { pr: 1.2, uq: 1, post: true, ms: 4, rep: 13 }, { pr: 1.4, uq: 2, post: true, ms: 4, rep: 15 }, { pr: 1.6, uq: 2, post: true, ms: 4, rep: 17 }, { pr: 1.85, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, { pr: 2.2, uq: 2, post: true, ms: 4, rep: 20, ns: 2 }];
-LK.qualityNames = ['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Safe']; LK.quality = 'Auto'; LK.auto = { i: Math.max(0, Math.min(LKA.length - 1, LS.get('autoLevel', 2))), cap: LKA.length - 1, n: 0, sum: 0, good: 0, capT: 0, kept: 0, wait: 1.5, last: 0 }; LK.q = LKA[LK.auto.i];
+LK.qualityNames = ['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Safe']; LK.quality = 'Auto'; LK.auto = { i: Math.max(0, Math.min(LKA.length - 1, LS.get('autoLevel3', window.innerWidth * window.innerHeight > 0.51e6 ? 0 : 2))), cap: LKA.length - 1, n: 0, sum: 0, good: 0, capT: 0, kept: 0, wait: 1.5, last: 0 }; LK.q = LKA[LK.auto.i];
 // The levels were made for a phone (360 x 644 = 0.23 million CSS pixels). A tablet has five times as many and got five times the work at every level.
 // So a screen larger than LK.AREA gets fewer pixels per CSS pixel: on a tablet each level draws 2.2 times the phone's pixels, not 5.3 times
-LK.AREA = 0.51e6;
-LK.prFor = pr => Math.min(window.devicePixelRatio || 1, pr * Math.min(1, Math.sqrt(LK.AREA / Math.max(1, window.innerWidth * window.innerHeight))));
-function lkApplyQ(q) { LK.q = q; LK.repR = q.rep; T.pr = window.__forcePR || LK.prFor(q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
+LK.AREA = 0.51e6; LK.full = LS.get('fullSharp', false);   // full: the switch Full sharpness, no budget
+LK.big = () => !LK.full && window.innerWidth * window.innerHeight > LK.AREA;
+LK.prFor = pr => Math.min(window.devicePixelRatio || 1, pr * (LK.big() ? Math.sqrt(LK.AREA / (window.innerWidth * window.innerHeight)) : 1));
+LK.outFor = pr => LK.big() && !SAFE.on && LK.warmed ? Math.min(window.devicePixelRatio || 1, pr * 2.4) : pr;   // the canvas: on a large screen finer than the picture, which is then enlarged with crisp edges (POST.fine) instead of stretched by the browser
+LK.setFull = on => { LK.full = !!on; LS.set('fullSharp', LK.full); lkApplyQ(LK.q); };
+function lkApplyQ(q) { LK.q = q; if (LK.still) LK.still.hi = false; LK.repR = q.rep; T.pr = window.__forcePR || LK.prFor(q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
 LK.setQuality = (name, quiet) => {
   const k = LK.qualityNames.find(n => n.toLowerCase() === String(name).toLowerCase()) || 'Auto'; LK.quality = k; if (!quiet) LS.set('quality', k); if (k === 'Safe') { lkApplyQ(LKQ.Medium); goSafe('asked for', true); return; } if (!quiet) leaveSafe();
   if (k === 'Auto') { Object.assign(LK.auto, { n: 0, sum: 0, good: 0, kept: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); } else lkApplyQ(LKQ[k]);
@@ -4642,6 +4670,7 @@ LK.setQuality = (name, quiet) => {
 function lkAutoTick() {
   const A = LK.auto, now = performance.now(), dt = (now - (A.last || now)) / 1000; A.last = now;
   if (LK.quality !== 'Auto' || SAFE.on || document.hidden || dt > 1.2 || dt <= 0 || ed.on || sheetOpen()) { A.n = A.sum = 0; return; }   // with a panel open the view draws less often, so frame times say nothing about the phone
+  if (LK.stats && LK.stats.kind && LK.stats.kind !== 'full') return;       // a kept picture costs next to nothing: only pictures in motion say how fast the phone is
   if (A.wait > 0) { A.wait -= dt; return; }                                // the first frames after a change do not count
   if (A.n === 0) A.m1 = A.m2 = 0; A.n++; A.sum += dt; A.capT -= dt; if (dt > A.m1) { A.m2 = A.m1; A.m1 = dt; } else if (dt > A.m2) A.m2 = dt;
   const ms = A.n > 5 ? (A.sum - A.m1 - A.m2) / (A.n - 2) * 1000 : A.sum / A.n * 1000; if (A.sum < (ms > 45 ? 0.7 : 1.0) || A.n < 6) return; A.n = A.sum = 0; A.ms = ms;   // without the two slowest frames: a hitch (a teleport, the map) is not a slow phone
@@ -4649,7 +4678,7 @@ function lkAutoTick() {
   if (ms > 28 && A.i > 0) { if (A.up) { A.cap = A.i - 1; A.capT = 120; A.fail = true; } A.up = false; go(Math.max(0, A.i - (ms > 90 ? 3 : ms > 48 ? 2 : 1))); }
   else if (ms < 19.5 && ++A.good >= (A.fail ? 4 : 2)) { if (A.capT <= 0) A.cap = LKA.length - 1; if (A.i < A.cap && LK.prFor(LKA[A.i].pr) < (window.devicePixelRatio || 1)) { A.up = true; go(A.i + 1); } else { A.good = 0; A.up = false; } }
   else if (ms >= 19.5) A.good = 0;
-  if (++A.kept === 8) LS.set('autoLevel', A.i);
+  if (++A.kept === 8) LS.set('autoLevel3', A.i);
 }
 
 // ---------- dust in the light of the lamps ----------
@@ -4672,7 +4701,7 @@ function lkDust(now) {
     DUST.m = new THREE.Points(g, mat); DUST.m.frustumCulled = false; DUST.m.renderOrder = 60; DUST.m.raycast = () => { }; scene.add(DUST.m);
   }
   const u = DUST.m.material.uniforms, side = camera.position.z > 0 ? 1 : -1, az = Math.abs(camera.position.z); DUST.m.visible = az < wallZ() + 0.4; if (DUST.m.parent !== scene) scene.add(DUST.m);
-  u.uT.value = (now / 1000) % 3600; u.uSd.value = side; u.uFl.value = Math.floor((camera.position.y + 0.05) / G.floorH) * G.floorH; u.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+  u.uT.value = (now / 1000) % 3600; u.uSd.value = side; u.uFl.value = Math.floor((camera.position.y + 0.05) / G.floorH) * G.floorH; u.uPx.value = lkSizeV.y / (2 * Math.tan(camera.fov * Math.PI / 360));
 }
 
 // ---------- the tour: the spots worth seeing (the same ones as in the before/after pictures) ----------
@@ -4851,16 +4880,17 @@ function repTick() {
   LK.U.uRep.value.set(st.x, ROOM.out ? 0 : rr, side, 1);
 }
 // build the whole visible library from the applied template: one instanced mesh per look (batched)
-function buildLibrary() {
-  if (!scene3) return;
+function buildLibrary() { runAll(libSteps()); }
+function* libSteps(first) {
+  if (!scene3) return; let nth = 0;
   disposeGroup(lib); lib = new THREE.Group(); ROOM.out = false; ROOM.side = -1; ROOM.seg = roomSeg(sideOf(st.z)); ROOM.side = sideOf(st.z); ROOM.near = roomNear(ROOM.side, ROOM.seg);
   const { SR, FR } = radii(); const cells = [];
   for (let si = -SR; si <= SR; si++) for (let fi = -FR; fi <= FR; fi++) for (let side = 0; side < 2; side++) cells.push({ si, fi, side, M: cellMatrix(si, fi, side) });
   const inner = innerCells(), real = []; for (let side = 0; side < 2; side++) for (let si = -REAL.SR; si <= REAL.SR; si++) for (let fi = -REAL.FR; fi <= REAL.FR; fi++) real.push({ si, fi, side, M: cellMatrix(si, fi, side) });
   lib.userData.cells = cells; lib.userData.inner = inner; lib.userData.real = real; roomSort(); let tris = 0, calls = 0;
   const batches = new Map(), singles = []; REP.list = []; REP.key = '';
-  TPL.objects.forEach(o => {
-    const om = objMatrix(o, TPL), inside = isInterior(o, TPL), stairs = o.tag === 'stairs';
+  for (const o of TPL.objects) {
+    if (++nth % 4 === 0) yield; const om = objMatrix(o, TPL), inside = isInterior(o, TPL), stairs = o.tag === 'stairs';
     lkBaked(o, SEGT.matSrc(o, TPL), partsFor(o, TPL, true)).forEach(p => {
       if (p.repeat) { REP.list.push({ geo: p.geo.applyMatrix4(om), mat: p.mat, repeat: p.repeat, o, px: om.elements[12] }); return; }
       if (p.books) { singles.push({ geo: p.geo, mat: lkShelfMaterial(), ud: { obj: o, books: true, om } }); return; }
@@ -4870,7 +4900,8 @@ function buildLibrary() {
       let b = batches.get(key); if (!b) batches.set(key, b = { mat: p.mat, geos: [], items: [], inside, stairs });
       b.geos.push(p.geo); b.items.push({ o, box: aabbOf(p.geo), n: triCount(p.geo) * 3 });
     });
-  });
+  }
+  yield;
   const add = (geo, mat, ud, list) => {
     const m = new THREE.InstancedMesh(geo, mat, list.length); m.frustumCulled = false; m.userData = ud; ud.cells = list;
     roomFill(m); lib.add(m); tris += triCount(geo) * m.count; calls++; return m;
@@ -4880,20 +4911,24 @@ function buildLibrary() {
   batches.forEach(b => { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs }, b.inside ? inner : real); b.geos.forEach(g => g.dispose()); });
   REP.list.forEach(q => { q.cap = Math.min(4000, q.repeat.n * 9); q.mesh = new THREE.InstancedMesh(q.geo, q.mat, q.cap); q.mesh.count = 0; q.mesh.frustumCulled = false; q.mesh.userData = { rep: true, obj: q.o, cells: [] }; q.mesh.raycast = () => { }; lib.add(q.mesh); calls++; tris += triCount(q.geo) * Math.min(q.cap, 60); });
   scene.add(lib); lib.userData.tris = tris; lib.userData.calls = calls; applySky(TPL, scene);
-  lkUniforms(TPL); buildFar();
+  lkUniforms(TPL); if (first) yield* first(); yield* farSteps(); yield;
   COL.boxes = solidBoxes(TPL); COL.doors = doorBoxes(TPL); COL.key = '';
   EDGE.key = ''; EDGE.lastBooks = null;
-  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); if (typeof npcRebuild === 'function') npcRebuild();
-  bakeMirror();
+  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); if (typeof npcRebuild === 'function') npcRebuild(); yield 'draw';
+  yield* mirrorSteps();
 }
 // the mirror reflects a snapshot of the bathroom (one small cube render per rebuild) until you are in the room (then it is live)
-function bakeMirror() {
+function bakeMirror() { runAll(mirrorSteps()); }
+function* mirrorSteps() {
   const mo = TPL.objects.find(o => o.params.mirror); if (!mo || !renderer) return;
   try {
     const rt = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cc = new THREE.CubeCamera(0.05, 40, rt); const p = new THREE.Vector3().setFromMatrixPosition(objMatrix(mo, TPL)); p.z += 1.6; p.y = 1.5; cc.position.copy(p);
-    const z = st.z, away = sideOf(z) !== 0; if (away) { st.z = -1; roomTick(); }
-    scene.add(cc); cc.update(renderer, scene); scene.remove(cc); if (away) { st.z = z; roomTick(); }
+    cc.updateMatrixWorld(true); rt.texture.generateMipmaps = false;
+    for (let i = 0; i < 6; i++) { // one side of the cube at a time
+      const z = st.z, away = sideOf(z) !== 0, was = renderer.getRenderTarget(); if (away) { st.z = -1; roomTick(); } if (i === 5) rt.texture.generateMipmaps = true;
+      renderer.setRenderTarget(rt, i); renderer.render(scene, cc.children[i]); renderer.setRenderTarget(was); if (away) { st.z = z; roomTick(); } yield;
+    }
     if (mirrorEnv && mirrorEnv !== rt.texture) mirrorEnv.dispose();
     mirrorEnv = rt.texture; MATC.forEach(m => { if (m.userData.mirror) { m.envMap = mirrorEnv; m.needsUpdate = true; } });
   } catch (e) { logError('Mirror: ' + e.message); }
@@ -4932,14 +4967,14 @@ function init3D() {
   lkInit(renderer); LK.setQuality(LS.get('quality', 'Auto'), true); scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 900); camera.rotation.order = 'YXZ';
   raycaster = new THREE.Raycaster();
-  scene3 = true; scene.add(camera); buildLibrary(); window.addEventListener('resize', resize); resize();
-  return true;
+  renderer.debug.checkShaderErrors = false;   // asking would make the page wait for the driver; safeLook (safe.js) asks when the shaders are done
+  scene.add(camera); return true;
 }
 // the editor's own scene: same materials, its draft's sizes and lamps (three.js lights are not used any more)
 function makeLights(t) { LK.lampTpl = null; return []; }
 function resize() {
-  if (!renderer) return; const w = window.innerWidth, h = window.innerHeight;
-  renderer.setPixelRatio(T.pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (!renderer) return; const w = window.innerWidth, h = window.innerHeight; if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
+  renderer.setPixelRatio(LK.outFor(T.pr)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   if (typeof ed !== 'undefined' && ed.cam) { ed.cam.aspect = w / h; ed.cam.updateProjectionMatrix(); }
 }
 function render() {
@@ -5046,15 +5081,17 @@ function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to t
 }
 const farRT = (w, h) => new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: 8, stencilBuffer: false });
 const PIC = { rail: [4.92, 16, -0.47, 1.93], rest: [-0.2, 3.45, 0, 4.0], bay: [0, 3.048, 0, 4.0], ceil: [4.92, 3.2, 0, 0] };   // x from, width, y from, height
-function farPictures(t, lay) {
+const runAll = g => { let r; do r = g.next(); while (!r.done); return r.value; };   // building in steps: at the start with pauses in between (LK.boot3D), otherwise in one go
+function farPictures(t, lay) { runAll(farPicSteps(t, lay)); }
+function* farPicSteps(t, lay) {
   const g = t.g, H = g.floorH, R = lay.R, W = lay.W, P = FAR.pics || (FAR.pics = { rail: farRT(2048, 256), back: farRT(2048, 256), rest: farRT(512, 576), bay: farRT(512, 672), ceil: farRT(512, 512) });
   PIC.rest[3] = PIC.bay[3] = H - 0.3; PIC.bay[0] = lay.shX0 + 3.048;
   const has = (b, x0, x1, y0, y1, z0, z1) => b[3] > x0 && b[0] < x1 && b[4] > y0 && b[1] < y1 && b[5] > z0 && b[2] < z1, pick = (x0, x1, y0, y1, z0, z1) => lay.objs.filter(x => has(x.b, x0, x1, y0, y1, z0, z1) && x.o.inter !== 'mirror').map(x => x.o), along = o => o.fit === 'seg' || o.fit === 'segwalk';
   const rr = PIC.rail, rb = [rr[0], rr[0] + rr[1], rr[2], rr[2] + rr[3]], railO = pick(rb[0], rb[1], rb[2], rb[3], -R - 0.3, -R + 0.5).filter(along);
-  farPicture(P.rail, railO, t, rb, -R + 0.6, -R - 0.28);
-  farPicture(P.back, railO.filter(o => o.fit !== 'segwalk'), t, rb, -R - 0.28, -R + 0.6, 'back');
-  const re = PIC.rest, eb = [re[0], re[0] + re[1], 0, H - 0.3]; FAR.restAgain = farPicture(P.rest, pick(eb[0], eb[1], 0.02, H - 0.3, -W - 0.06, -W + 1.1).filter(o => !along(o)), t, eb, -W + 1.1, -W - 0.05, 'wall', FAR.restKeep = FAR.restKeep || {}); FAR.restMin = Math.floor(st.time / 5);
-  const ba = PIC.bay, bb = [ba[0], ba[0] + ba[1], 0, H - 0.3]; farPicture(P.bay, pick(bb[0], bb[1], 0, H - 0.3, -lay.shZ - 0.05, -W + 1.1).filter(o => !along(o)), t, bb, -W + 1.1, -lay.shZ - 0.045);
+  farPicture(P.rail, railO, t, rb, -R + 0.6, -R - 0.28); yield;
+  farPicture(P.back, railO.filter(o => o.fit !== 'segwalk'), t, rb, -R - 0.28, -R + 0.6, 'back'); yield;
+  const re = PIC.rest, eb = [re[0], re[0] + re[1], 0, H - 0.3]; FAR.restAgain = farPicture(P.rest, pick(eb[0], eb[1], 0.02, H - 0.3, -W - 0.06, -W + 1.1).filter(o => !along(o)), t, eb, -W + 1.1, -W - 0.05, 'wall', FAR.restKeep = FAR.restKeep || {}); FAR.restMin = Math.floor(st.time / 5); yield;
+  const ba = PIC.bay, bb = [ba[0], ba[0] + ba[1], 0, H - 0.3]; farPicture(P.bay, pick(bb[0], bb[1], 0, H - 0.3, -lay.shZ - 0.05, -W + 1.1).filter(o => !along(o)), t, bb, -W + 1.1, -lay.shZ - 0.045); yield;
   const ce = PIC.ceil, cb = [ce[0], ce[0] + ce[1], -W, -R]; farPicture(P.ceil, pick(cb[0], cb[1], H - 0.7, H - 0.29, -W, -R + 0.05).filter(o => along(o) && o.fit !== 'segwalk').concat(t.objects.filter(o => o.fit === 'segwalk' && o.solid).map(o => Object.assign({}, o, { pos: [o.pos[0], o.pos[1] + H, o.pos[2]] }))), t, cb, H - 0.62, H + 0.05, 'up');
 }
 
@@ -5376,10 +5413,11 @@ void main() {
   float back = (cameraPosition.z - vWp.z) * sg < 0.0 ? 1.0 : 0.0; shx = slt = lpH = 0.0; if (back < 0.5) { vec3 D = vWp - cameraPosition; float x = D.x * (uG.w + cameraPosition.z * sg) / max(abs(D.z), 1e-3); lpH = 0.5 * length(vec2(dFdx(x), dFdy(x))); D.x *= sg; slant(D); } vec4 c = railPic(P.x, P.y, dFdx(P).xy, dFdy(P).xy, back); float a = c.a * k; if (a < 0.02) discard;
   gl_FragColor = vec4(lkSrgb(lkTone(relight(c.rgb, P, vec3(0.0, 0.0, back > 0.5 ? -1.0 : 1.0)) * lkDim(length(cameraPosition - vWp)))), a);
 }`;
-function buildFar() {
+function buildFar() { runAll(farSteps()); }
+function* farSteps() {
   if (!scene3) return; const t = TPL, g = t.g, lay = FAR.lay = farLayout(t), first = !FAR.mesh, V4 = () => new THREE.Vector4();
   if (first) FAR.pics = null;
-  LK.U.tBack.value = LKX.black; farPictures(t, lay); LK.U.tBack.value = FAR.pics.back.texture; FAR.ver = (FAR.ver || 0) + 1;
+  yield; LK.U.tBack.value = LKX.black; yield* farPicSteps(t, lay); LK.U.tBack.value = FAR.pics.back.texture; yield; FAR.ver = (FAR.ver || 0) + 1;
   const col = (id, d) => { const o = t.objects.find(x => x.id === id), s = o && SEGT.matSrc(o, t), F = s && LK.FINISH[s.tex]; return lkLinCol(s ? (F && s.color === '#ffffff' && (F.base || F.far) || s.color) : d, 1, new THREE.Vector3()); };
   if (first) {
     Object.assign(LK.U, { tRail: { value: FAR.pics.rail.texture }, tRest: { value: FAR.pics.rest.texture }, tBay: { value: FAR.pics.bay.texture }, tCeil: { value: FAR.pics.ceil.texture }, tMarble: { value: lkTexture('marble') }, tCarpet: { value: lkTexture('carpet') }, uPRest: { value: V4() }, uPBay: { value: V4() }, uPCeil: { value: V4() }, uReal: { value: new THREE.Vector4(REAL.SR, REAL.FR, 0, 1) }, uRun: { value: V4() }, uSign: { value: V4() }, uLast: { value: V4() }, uKio: { value: V4() } });
@@ -5390,7 +5428,7 @@ function buildFar() {
     FAR.mesh = new THREE.Mesh(geo, FAR.mat); FAR.mesh.frustumCulled = false; FAR.mesh.renderOrder = -10; FAR.mesh.raycast = () => { }; FAR.mesh.userData.far = true;
     const v = new THREE.Vector2(), U = FAR.U;
     FAR.mesh.onBeforeRender = (r, sc, cam) => {
-      U.uTab.value.y = LK.q.ns || 1; U.uTab.value.w = Math.max(1, r.getPixelRatio()); cam.updateMatrixWorld(); U.uRot.value.setFromMatrix4(cam.matrixWorld); U.uOn.value = cam.isPerspectiveCamera ? 1 : 0; const P = cam.projectionMatrix.elements; U.uTan.value.set(1 / P[0], 1 / P[5]);
+      U.uTab.value.y = LK.q.ns || 1; U.uTab.value.w = Math.max(1, T.pr); cam.updateMatrixWorld(); U.uRot.value.setFromMatrix4(cam.matrixWorld); U.uOn.value = cam.isPerspectiveCamera ? 1 : 0; const P = cam.projectionMatrix.elements; U.uTan.value.set(1 / P[0], 1 / P[5]);
       const E = EDGE.far, LL = G.segLen, HH = G.floorH, ok = n => isFinite(n) && Math.abs(n) < 1e5;
       U.uBnd.value.set(E && ok(E.sLo) ? E.sLo * LL : -1e30, E && ok(E.sHi) ? (E.sHi + 1) * LL : 1e30, E && ok(E.fLo) ? E.fLo * HH : -1e30, E && ok(E.fHi) ? (E.fHi + 1) * HH - 0.3 : 1e30);
       const o16 = v => ((v % 65536) + 65536) % 65536; U.uOct.value.set(o16(EDGE.nF + edgeShift() + 21845), o16(EDGE.nS + 21845), 0, 0);   // + 0101..01: straight ahead, up and down the groups then never begin, but lie a third or two thirds in
@@ -5418,7 +5456,7 @@ function buildFar() {
   const cells = lib.userData.cells.slice(), far = c => Math.hypot(c.si * g.segLen, c.fi * g.floorH, c.side === ROOM.side ? 0 : 30); cells.sort((a, b) => far(b) - far(a));
   const pr = PIC.rail, rg = new THREE.PlaneGeometry(g.segLen, pr[3]); rg.translate(g.segLen / 2, pr[2] + pr[3] / 2, -R);
   FAR.railMat = FAR.railMat || new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: RAIL_VS, fragmentShader: RAIL_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true } });
-  const im = (geo, mat, order) => { const m = new THREE.InstancedMesh(geo, mat, cells.length); cells.forEach((c, i) => m.setMatrixAt(i, c.M)); m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; m.renderOrder = order; m.raycast = () => { }; m.userData = { far: true, cells }; scene.add(m); return m; };
+  yield; const im = (geo, mat, order) => { const m = new THREE.InstancedMesh(geo, mat, cells.length); cells.forEach((c, i) => m.setMatrixAt(i, c.M)); m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; m.renderOrder = order; m.raycast = () => { }; m.userData = { far: true, cells }; scene.add(m); return m; };
   FAR.rails = im(rg, FAR.railMat, 30);
   const solids = [boxG(g.segLen, 0.42, g.walkway + 0.2, g.segLen / 2, -0.2, -(R + g.walkway / 2)), boxG(lay.shX1 - lay.shX0 + 0.3, g.floorH - 0.3, 0.3, (lay.shX0 + lay.shX1) / 2, (g.floorH - 0.3) / 2, -lay.shZ - 0.24)];
   lay.wallFace.forEach(w => { if (w.o.type !== 'shelves' && w.b[3] - w.b[0] < 6) solids.push(boxG(w.b[3] - w.b[0], w.b[4] - w.b[1], w.b[5] - w.b[2], (w.b[0] + w.b[3]) / 2, (w.b[1] + w.b[4]) / 2, (w.b[2] + w.b[5]) / 2)); });
@@ -5547,12 +5585,13 @@ LK.warm = async say => {
   SAFE.lim = { tex: gl.getParameter(gl.MAX_TEXTURE_SIZE), units: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), vary: gl.getParameter(gl.MAX_VARYING_VECTORS), samples: renderer.capabilities.isWebGL2 ? gl.getParameter(gl.MAX_SAMPLES) : 0 };
   if (/[?&]safe=1/.test(location.search) || LK.quality === 'Safe') goSafe('asked for', true); else if (!renderer.capabilities.isWebGL2) goSafe('no WebGL 2'); else if (SAFE.lim.units < 16 || SAFE.lim.tex < 4096) goSafe('small limits: ' + JSON.stringify(SAFE.lim));
   const pr = T.pr; T.pr = 0.3; resize();                                   // small pictures: this is about the shaders, not the pixels
+  if (!SAFE.on) await shadersFirst(warmList(), say);
   for (let go = 0; go < 2; go++) {
     if (say) say('Lighting the lamps…'); await wait(); while (gl.getError()) if (gl.isContextLost()) break;
-    try { render(); if (say) say('Filling the shelves…'); await wait(); render(); const b = new Uint8Array(4); renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); } catch (e) { goSafe('drawing failed: ' + e.message); continue; }
+    try { render(); if (say) say('Filling the shelves…'); await wait(); await chipDone(); render(); await chipDone(); } catch (e) { goSafe('drawing failed: ' + e.message); continue; }
     const bad = safeLook(true); if (!bad) break; if (SAFE.on) { safeLog('the simple look has a problem too: ' + bad); break; } goSafe(bad);
   }
-  T.pr = pr; resize(); LK.warmMs = Math.round(performance.now() - t0); LK.auto.last = 0;
+  T.pr = pr; LK.warmed = true; resize(); LK.warmMs = Math.round(performance.now() - t0); LK.auto.last = 0;
 };
 // while playing: a new shader (a person, the editor, a book in hand) is checked when it turns up
 function safeTick(dt) { if (!scene3 || (SAFE.t += dt) < 1) return; SAFE.t = 0; SAFE.n++; const bad = safeLook(SAFE.n < 4); if (bad && !SAFE.on) goSafe(bad); }
@@ -5561,9 +5600,119 @@ function safeContext(cv) {
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); SAFE.lost++; SAFE.n = 99;      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
     safeLog('the phone took the graphics memory away (' + SAFE.lost + ')'); clearTimeout(SAFE.lt); SAFE.lt = setTimeout(() => toast('The picture is gone for the moment. If it does not come back, open the page again.', 6000), 5000); }, false);
   cv.addEventListener('webglcontextrestored', () => { clearTimeout(SAFE.lt); setTimeout(() => { try {
-    POST.w = 0; SAFE.seen = 0; renderer.info.programs.forEach(p => { p.safeOk = false; }); if (FAR.t0) { FAR.tkey = ''; } if (LK.quality === 'Auto') { LK.auto.i = Math.max(0, LK.auto.i - 2); lkApplyQ(LKA[LK.auto.i]); }
+    POST.w = 0; POST.other = null; STILL.kept = false; SAFE.seen = 0; renderer.info.programs.forEach(p => { p.safeOk = false; }); if (FAR.t0) { FAR.tkey = ''; } if (LK.quality === 'Auto') { LK.auto.i = Math.max(0, LK.auto.i - 2); lkApplyQ(LKA[LK.auto.i]); }
     if (LKGAP.t) LKGAP.t.needsUpdate = true; farRefresh(); if (SAFE.lost > 2) goSafe('graphics memory lost ' + SAFE.lost + ' times'); const gl = renderer.getContext(); let n = 0; while (gl.getError() && n++ < 20); } catch (err) { goSafe('after the picture was lost: ' + err.message); } }, 60); }, false);
 }
+
+// ---------- a start that cannot freeze the page ----------
+// 1. The world is built in short steps with pauses, so the front page can be used meanwhile (bootWorld).
+// 2. Shaders are handed to the driver one after the other, and nobody waits for them on the page's own thread: we look now and then whether they are done (shadersFirst).
+// 3. A start that never got as far as a few pictures leaves a mark (LS 'starting'). The next one then begins with the lightest picture, the one after that with Safe.
+// 4. A fixed quality that is far too heavy for this device is given up by itself, whether at the start or later (startWatch).
+const START = { quick: false, chasmPr: 0, slow: 0, n: 0, note: '', left: 0, log: [] };
+const startPause = () => new Promise(r => { const c = new MessageChannel(); if (document.hidden) { setTimeout(r, 0); return; } let done = false; const go = () => { if (!done) { done = true; c.port1.onmessage = () => r(); c.port2.postMessage(0); } }; requestAnimationFrame(go); setTimeout(go, 100); });   // after the page has had a chance to draw
+{ // before anything of the 3D view exists
+  const mark = LS.get('starting', null), tries = mark && Date.now() - mark.at < 7 * 864e5 ? mark.n : 0; START.tries = tries; START.was = mark && mark.step;
+  if (tries >= 1) { START.note = 'The last start did not finish, so this one uses the lightest picture. You can change it under Menu, Picture quality.'; LS.set('autoLevel3', 0); if (LS.get('quality', 'Auto') !== 'Safe') LS.set('quality', tries >= 2 ? 'Safe' : 'Auto'); if (tries >= 2) START.note = 'The last two starts did not finish, so this one uses the simple look (Safe). You can change it under Menu, Picture quality.'; LK.auto.i = 0; }
+  LK.setLight = () => { LS.set('quality', 'Safe'); LS.set('starting', null); location.reload(); };
+}
+const startMark = step => { LS.set('starting', { n: START.tries + 1, at: Date.now(), step }); };
+// run steps: at most about 12 ms at a time, then a pause. Outside the steps the rest of the game sees no 3D view (scene3), as before it was built
+async function bootWorld() {
+  startMark('building'); if (!init3D()) return; const gen = libSteps(function* () { yield 'shaders'; }); let r, t = performance.now(), worst = 0;
+  do {
+    scene3 = true; const a = performance.now(); try { r = gen.next(); } finally { scene3 = null; } { const d = performance.now() - a; START.steps = (START.steps || 0) + 1; if (d > worst) { worst = d; START.worstAt = START.steps; } }
+    if (r.value === 'draw') { startMark('first use'); await drawEach(); t = 0; }
+    if (r.value === 'shaders') { startMark('shaders'); await shadersFirst(matList(), null); startMark('pictures'); t = 0; } if (performance.now() - t > 12) { await startPause(); t = performance.now(); }
+  } while (!r.done);
+  scene3 = true; START.worst = Math.round(worst); window.addEventListener('resize', resize); resize();
+}
+// ---------- shaders without waiting ----------
+const matList = () => { const g = new THREE.PlaneGeometry(1, 1), l = []; MATC.forEach(m => l.push(new THREE.Mesh(g, m))); return l.concat(lib.children); };      // the pictures of the far view draw single pieces, the library many at once: two programs each
+function warmList() { const l = []; scene.traverse(m => { if (m.material) l.push(m); }); return l; }
+async function shadersFirst(list, say) {
+  const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), real = gl.getProgramParameter, stop = {}, scn = new THREE.Scene(), t0 = performance.now(), seen = new Set(); let waiting = [], n = 0;
+  const old = renderer.info.programs.slice(); old.forEach(p => seen.add(p));
+  const done = p => !ext || real.call(gl, p.program, ext.COMPLETION_STATUS_KHR) || gl.isContextLost();
+  for (const o of list) for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
+    const m = Object.create(o); Object.defineProperties(m, { material: { value: mat }, children: { value: [] }, traverse: { value(f) { f(m); } }, traverseVisible: { value() { } } });
+    scn.traverse = f => f(m); scn.traverseVisible = () => { };
+    // three.js asks for the uniforms right after linking, and that waits for the driver. We stop it there; it asks again at the first picture
+    gl.getProgramParameter = function (p, k) { if (k === gl.ACTIVE_UNIFORMS && !(waiting.length === 0 && seen.has(p))) throw stop; return real.call(gl, p, k); };
+    try { renderer.compile(scn, camera); } catch (e) { if (e !== stop) { delete gl.getProgramParameter; throw e; } } finally { delete gl.getProgramParameter; }
+    for (const p of renderer.info.programs) if (!seen.has(p)) { seen.add(p); waiting.push(p); n++; }
+    if (!ext && waiting.length) { for (const p of waiting) { await startPause(); real.call(gl, p.program, gl.LINK_STATUS); } waiting = []; continue; }   // no way to look without waiting: then at least one at a time, with a breath in between
+    while (waiting.length >= 2) { await new Promise(r => setTimeout(r, 8)); waiting = waiting.filter(p => !done(p)); if (performance.now() - t0 > 90000) break; }
+  }
+  while (waiting.length && performance.now() - t0 < 90000) { await new Promise(r => setTimeout(r, 15)); waiting = waiting.filter(p => !done(p)); if (say && performance.now() - t0 > 4000) say('Preparing the light, ' + (n - waiting.length) + ' of ' + n + '…'); }
+  START.log.push([n, Math.round(performance.now() - t0), !!ext]);
+}
+// until the graphics chip has finished what it was given, without holding up the page
+async function chipDone(max) {
+  const gl = renderer.getContext(); if (!gl.fenceSync || gl.isContextLost()) return; const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); if (!s) return;
+  while (performance.now() - t < (max || 20000) && !gl.isContextLost()) { await new Promise(r => setTimeout(r, 4)); if (gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED) break; } gl.deleteSync(s);
+}
+// the first use of a shader makes many drivers finish it: so every one is used once by itself, on a tiny picture, with a pause after it
+async function drawEach() {
+  const rt = new THREE.WebGLRenderTarget(16, 16), all = [], used = new Set(); scene.traverse(m => { if ((m.isMesh || m.isPoints) && m.material && !Array.isArray(m.material)) all.push(m); }); const kids = scene.children.slice(), cam = new THREE.PerspectiveCamera(70, 1, 0.05, 900); cam.position.set(9, 1.6, -16.9); cam.rotation.set(0, -Math.PI / 2, 0); cam.updateMatrixWorld();
+  for (const m of all) { // same shader, same kind of object: once is enough
+    const p = renderer.properties.get(m.material).programs, k = p ? [...p.values()].map(q => q.id).join() + (m.isInstancedMesh ? 'i' : '') : m.material.uuid; if (used.has(k) || m === FAR.occ && used.has('occ') || (m.isInstancedMesh && !m.count)) continue; used.add(k);
+    const one = new THREE.Scene(), o = Object.create(m); Object.defineProperties(o, { parent: { value: null, writable: true }, visible: { value: true }, children: { value: [] }, count: { value: 1, writable: true } }); one.children.push(o); one.autoUpdate = false; const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); try { renderer.render(one, cam); } catch (e) { safeLog('first use: ' + e.message); } renderer.setRenderTarget(was); await chipDone(8000);
+  }
+  rt.dispose(); START.log.push(['first use', used.size]);
+}
+// ---------- when the library is ready, and when he goes in ----------
+async function bootDone() { if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
+  // how long does one small picture take here? Only a quick device gets the big picture on the front page
+  let ms = 0; if (!SAFE.on) { const pr = T.pr, q = LK.q; T.pr = Math.min(pr, 0.5); resize(); const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; T.pr = pr; resize(); }
+  LS.set('starting', null); START.tries = 0; START.ms = Math.round(ms); START.quick = !SAFE.on && ms < 60; START.chasmPr = Math.sqrt(0.75e6 / (innerWidth * innerHeight));
+}
+function startGoing() { startMark('first pictures'); START.left = 6; START.slow = 0; START.t = 0; }      // from the front page into the library
+function startWatch(dt) {
+  if (START.left > 0 && --START.left === 0) { LS.set('starting', null); START.tries = 0; if (START.note) { toast(START.note, 7000); START.note = ''; } }
+  if (LK.quality === 'Auto' || LK.quality === 'Safe' || SAFE.on || document.hidden || SPEED.run || sheetOpen() || ed.on || window.__noRender || window.__forcePR) { START.slow = 0; return; }
+  if (LK.stats && LK.stats.kind && LK.stats.kind !== 'full') return; START.slow = dt >= 0.2 ? START.slow + 1 : 0;
+  if (START.slow > 7) { const q = LK.quality; START.slow = 0; LK.auto.i = Math.max(0, Math.min(LK.auto.i, 1)); LK.setQuality('Auto'); toast(q + ' is too heavy for this device: fewer than 5 pictures a second. Now on Auto.', 6000); }
+}
+// a way out on the front page itself, if getting ready takes long
+setTimeout(() => { if (FP.ready || $('fpEasy')) return; const b = document.createElement('button'); b.id = 'fpEasy'; b.type = 'button'; b.textContent = 'Taking long? Start with the simplest picture'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:70;font:13px/1.2 Oswald,sans-serif;padding:9px 14px;border-radius:8px;background:#15120e;color:#f4eedf;border:1px solid #c9a063'; b.onclick = LK.setLight; document.body.appendChild(b); const i = setInterval(() => { if (FP.ready) { b.remove(); clearInterval(i); } }, 500); }, 12000);
+window.BabelStart = START;
+
+// ---------- how fast is it? A small readout, and a test whose result can be photographed ----------
+const SPEED = { on: LS.get('speedOn', false), run: false, js: 0, el: null };
+function speedMenu() { $('fullBox').classList.toggle('hidden', !(window.innerWidth * window.innerHeight > LK.AREA)); $('sFull').checked = LK.full; $('sSpeed').checked = SPEED.on; }
+$('sFull').onchange = () => LK.setFull($('sFull').checked);
+$('sSpeed').onchange = () => { SPEED.on = $('sSpeed').checked; LS.set('speedOn', SPEED.on); speedShow(); };
+const speedSize = () => { const e = renderer.domElement, w = POST.w || e.width, h = POST.h || e.height; return w + ' x ' + h + (e.width > w + 1 ? ', shown at ' + e.width + ' x ' + e.height : ''); };
+const speedQ = () => LK.quality + (LK.quality === 'Auto' ? ' ' + (LK.auto.i + 1) + '/' + LKA.length : '') + (LK.full ? ', full sharpness' : '');
+function speedShow() {
+  if (!SPEED.on) { if (SPEED.el) SPEED.el.style.display = 'none'; return; }
+  if (!SPEED.el) { SPEED.el = document.createElement('div'); SPEED.el.id = 'speedBox'; SPEED.el.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:40;background:rgba(10,10,12,.72);color:#f4eedf;font:12px/1.35 Oswald,sans-serif;padding:3px 7px;border-radius:5px;pointer-events:none;white-space:pre'; document.body.appendChild(SPEED.el); }
+  SPEED.el.style.display = ''; const S = LK.stats || {}; SPEED.el.textContent = Math.round(fps) + ' pictures a second, ' + (1000 / Math.max(fps, 0.1)).toFixed(1) + ' ms (own work ' + SPEED.js.toFixed(1) + ')\n' + speedQ() + ', ' + (POST.w ? speedSize() : '') + (S.kind === 'full' || !S.kind ? '' : ', still');
+}
+// Three things at every quality: standing, turning and walking, each for a moment, and how long the chip needs for one whole new picture
+async function speedTest(say) {
+  const gl = renderer.getContext(), px = new Uint8Array(4), next = () => new Promise(r => requestAnimationFrame(r)), keep = { q: LK.quality, x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch, p: st.paused, v: LK.view, w: LENS.k }, out = [];
+  if (pose || pl.falling || SAFE.on) return null; SPEED.run = true; lensTo(1, true); LK.view = null; const end = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  try {
+    const L = G.segLen, side = sideOf(st.z), z0 = (side ? 1 : -1) * (railZ() + 1.35);
+    for (const q of ['Low', 'Medium', 'High', 'Ultra']) {
+      if (say) say(q); LK.setQuality(q, true); Object.assign(st, { x: 9, z: z0, y: 0.03, yaw: side ? Math.PI / 2 - 0.3 : -Math.PI / 2 - 0.3, pitch: 0.05 }); for (let i = 0; i < 3; i++) { st.yaw += 1e-4; render(); } end(); await next();
+      const r = { q, size: POST.w + ' x ' + POST.h }; let t = performance.now(), n = 0; while (n < 4 || (performance.now() - t < 500 && n < 40)) { st.yaw += 1e-3; render(); end(); n++; } r.ms = (performance.now() - t) / n;
+      for (const [k, go] of [['stand', () => { }], ['turn', dt => { st.yaw += dt * 0.9; }], ['walk', dt => { st.x += (side ? -1 : 1) * dt * 1.5; if (st.x > L - 12 || st.x < 12) st.x = 14; }]]) { await next(); const t0 = await next(); let m = 0, last = t0, worst = 0, now = t0; while (now - t0 < 1300) { now = await next(); const d = now - last; last = now; worst = Math.max(worst, d); m++; go(d / 1000); render(); } r[k] = m / ((now - t0) / 1000); r[k + 'W'] = worst; }
+      out.push(r);
+    }
+  } finally { Object.assign(st, { x: keep.x, y: keep.y, z: keep.z, yaw: keep.yaw, pitch: keep.pitch, paused: keep.p }); LK.view = keep.v; LK.setQuality(keep.q, true); SPEED.run = false; lastT = performance.now(); acc = 0; }
+  return out;
+}
+$('bSpeed').onclick = async () => {
+  closeAll(); let b = $('speedOut'); if (b) b.remove(); b = document.createElement('div'); b.id = 'speedOut'; b.style.cssText = 'position:fixed;left:8px;right:8px;top:50%;transform:translateY(-50%);max-width:560px;margin:auto;z-index:60;background:#15120e;color:#f4eedf;border:1px solid #c9a063;border-radius:10px;padding:14px;font:14px/1.45 Oswald,sans-serif'; b.textContent = 'Speed test, about 25 seconds. Please do not touch the screen.'; document.body.appendChild(b);
+  let r = null, why = ''; try { r = await speedTest(q => { b.textContent = 'Speed test: ' + q + '. Please do not touch the screen.'; }); } catch (e) { why = e.message; }
+  if (!r) { b.textContent = why ? 'The test stopped: ' + why : 'Stand on the walkway in the normal look, then try again.'; setTimeout(() => b.remove(), 4000); return; } SPEED.last = r;
+  const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), chip = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).replace(/ANGLE \(|\)$/g, '').slice(0, 80), f = v => Math.round(v);
+  b.innerHTML = '<b>Speed test</b><br>' + esc(chip) + '<br>Screen ' + innerWidth + ' x ' + innerHeight + ' at ' + (+devicePixelRatio.toFixed(2)) + (LK.full ? ', full sharpness' : '') + '<table style="width:100%;border-spacing:0 4px;text-align:right"><tr><th style="text-align:left">Quality<th>One picture<th>Standing<th>Turning<th>Walking</tr>' + r.map(q => '<tr><td style="text-align:left">' + q.q + '<br><small>' + q.size + '</small><td>' + q.ms.toFixed(1) + ' ms<td>' + f(q.stand) + '<td>' + f(q.turn) + '<td>' + f(q.walk) + '</tr>').join('') + '</table><small>Pictures a second. The screen itself is the upper limit (60 or 120).</small><div class="row"><button type="button" id="speedX" style="color:#1c1712">Close</button></div>'; $('speedX').onclick = () => b.remove();
+};
+window.BabelSpeed = { test: speedTest, SPEED };
 
 
 // =====================================================================
@@ -6156,7 +6305,7 @@ function preRender() {
   const mo = TPL.objects.find(o => o.inter === 'mirror'), room = TPL.objects.find(o => o.id === 'bathFloor') || TPL.objects.find(o => o.tag === 'bath' && o.solid);
   const want = !!(mo && room && THREE.Reflector && inRoomOf(room, 0.1) && Math.abs(st.y) < 1.5);
   if (want && !mirrorR) { // sharp enough to see yourself; a cool, slightly dark silvering (0x7f7f7f = exactly as bright as the room)
-    const e = eff(mo, TPL), k = Math.min(1.5, renderer.getPixelRatio()); mirrorR = new THREE.Reflector(new THREE.PlaneGeometry(e.s[0], e.s[1]), { textureWidth: Math.round(420 * k), textureHeight: Math.round(900 * k), color: 0x7a7e7e, clipBias: 0.003 }); mirrorR.getRenderTarget().stencilBuffer = true; mirrorR.matrixAutoUpdate = false; scene.add(mirrorR);   // stencil: gives it 24-bit depth
+    const e = eff(mo, TPL), k = Math.min(1.5, T.pr); mirrorR = new THREE.Reflector(new THREE.PlaneGeometry(e.s[0], e.s[1]), { textureWidth: Math.round(420 * k), textureHeight: Math.round(900 * k), color: 0x7a7e7e, clipBias: 0.003 }); mirrorR.getRenderTarget().stencilBuffer = true; mirrorR.matrixAutoUpdate = false; scene.add(mirrorR);   // stencil: gives it 24-bit depth
     const draw = mirrorR.onBeforeRender; mirrorR.onBeforeRender = function (r, sc, cam) { // your own body is drawn in the mirror only; the endless view and the still mirror behind this one are not needed in there
       const far = typeof FAR !== 'undefined' && FAR.mesh, fv = far && far.visible, still = singlesOf(TPL.objects.find(o => o.inter === 'mirror')); if (body) body.visible = true; if (far) far.visible = false; still.forEach(m => m.visible = false); handScale(1); draw.call(this, r, sc, cam); handScale(HAND.K); if (body) body.visible = false; if (far) far.visible = fv; still.forEach(m => m.visible = true); };
   }
@@ -7933,16 +8082,17 @@ let looping = false;
 function startLoop() { if (looping) return; looping = true; lastT = performance.now(); acc = 0; requestAnimationFrame(frame); }
 function frame(now) {
   if (FP.on) { looping = false; return; }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now();
   let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25;
   acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; }
-  fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); }
+  fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   if (rec.on && now - recT > 250) { recT = now; rec.frames.push({ t: Math.round(now - rec.t0), x: +st.x.toFixed(2), y: +st.y.toFixed(2), z: +st.z.toFixed(2), yaw: +st.yaw.toFixed(3), pitch: +st.pitch.toFixed(3), df: st.recipe.df, ds: st.recipe.ds }); }
   if (replay) replayStep(now);
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
-  fallFx(dt); lensTick(dt); lkAutoTick(dt); safeTick(dt);
+  fallFx(dt); lensTick(dt); lkAutoTick(dt); startWatch(dt); safeTick(dt);
   if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on) { aimT = now; aim = centerHit(); const l = aimLabel(aim); const el = $('aim'); el.textContent = l; el.classList.toggle('hidden', !l); $('cross').classList.toggle('hot', !!l); }
   if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else render(); }
+  SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;
 }
 // Behind a half-open panel (shelf, note, kiosk) the view may use about a fifth of the graphics chip's time. At full rate a
 // heavy picture held up the panel itself: the first words on the spines came many seconds late. A fence tells when the
@@ -8404,7 +8554,7 @@ function renderLook() {
   $('qualNote').textContent = 'Auto changes the sharpness by itself so that it stays smooth.' + (q.includes('Safe') ? ' Safe is for phones that show a black or broken picture.' : '');
   $('qualSel').querySelectorAll('[data-qual]').forEach(b => b.onclick = () => { try { L.setQuality(b.dataset.qual); } catch (e) { logError('Picture quality: ' + e.message); } renderLook(); });
 }
-$('bMenu').addEventListener('click', renderLook);
+$('bMenu').addEventListener('click', renderLook); $('bMenu').addEventListener('click', speedMenu);
 // hide everything: you can still walk and look; a short tap (or any key) brings the buttons back
 function photoMode(on) { document.body.classList.toggle('photo', on); recEvent('photo', on); }
 $('bPhoto').onclick = () => { closeAll(); photoMode(true); };
@@ -8659,15 +8809,15 @@ function frontDone(saved) { // the library is ready: the bar at the bottom becom
 }
 // the drawing behind the title turns into the real thing: one picture of the chasm at night, where he is, drawn once. His own time and view are put back at once
 function chasmPicture() {
-  if (!FP.on || !scene3 || SAFE.on || pl.falling || window.__noRender || sheetOpen() || $('chasm') || document.hidden) return; const K = { t: st.time, y: st.yaw, p: st.pitch, v: LK.view, pr: T.pr }, c = document.createElement('canvas'), t0 = performance.now();
+  if (!START.quick || !FP.on || !scene3 || SAFE.on || pl.falling || window.__noRender || sheetOpen() || $('chasm') || document.hidden) return; const K = { t: st.time, y: st.yaw, p: st.pitch, v: LK.view, pr: T.pr }, c = document.createElement('canvas'), t0 = performance.now();
   try {
-    LK.view = { x: 20, z: 0, y: 3.62, x0: st.x, z0: st.z }; st.yaw = -Math.PI / 2; st.pitch = 0; st.time = Math.floor(st.time / 1440) * 1440 + 1410; LK.snapTime(); T.pr = Math.max(K.pr, Math.min(window.devicePixelRatio || 1, 1.75, window.__forcePR || 9)); resize(); render();
+    LK.view = { x: 20, z: 0, y: 3.62, x0: st.x, z0: st.z }; st.yaw = -Math.PI / 2; st.pitch = 0; st.time = Math.floor(st.time / 1440) * 1440 + 1410; LK.snapTime(); T.pr = Math.max(K.pr, Math.min(window.devicePixelRatio || 1, 1.75, window.__forcePR || 9)); if (START.chasmPr) T.pr = Math.min(T.pr, START.chasmPr); K.q = LK.q; LK.q = Object.assign({}, K.q, { ns: 1 }); LK.still.on = false; resize(); render();
     const q = renderer.domElement; c.width = q.width; c.height = q.height; c.getContext('2d').drawImage(q, 0, 0); c.id = 'chasm'; c.setAttribute('aria-hidden', 'true'); if (!safeLook(false)) { $('pic').appendChild(c); requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('real'))); }
   } catch (e) { safeLog('the picture for the front page: ' + e.message); }
-  st.time = K.t; st.yaw = K.y; st.pitch = K.p; LK.view = K.v; T.pr = K.pr; LK.snapTime(); resize(); NPC.dirty = true; FP.picMs = Math.round(performance.now() - t0);
+  st.time = K.t; st.yaw = K.y; st.pitch = K.p; LK.view = K.v; T.pr = K.pr; if (K.q) LK.q = K.q; LK.still.on = true; LK.snapTime(); resize(); NPC.dirty = true; FP.picMs = Math.round(performance.now() - t0);
 }
 function frontIn() { closeAll(); frontGone(); const p = FP.pend; FP.pend = null; if (p) bookBack(p); }   // back to where he was; the book he had open there opens again
-function frontGone() { if (!FP.on || !FP.ready) return; FP.on = false; FP.used = true; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on) $('loading').classList.add('gone'); }, 900); updateHud(true); startLoop(); }
+function frontGone() { if (!FP.on || !FP.ready) return; FP.on = false; FP.used = true; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop(); }
 function frontShow() { // from the menu, or on coming back
   closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); document.body.classList.add('infront'); FP.show(); $('fp').scrollTop = 0; $('loading').classList.add('still'); FP.setIn('Go back in', frontPlace()); saveSoon(); setTimeout(chasmPicture, 1200);
 }
@@ -9663,7 +9813,7 @@ async function boot(hot) {
   FP.say('Building the galleries…');
   startWorker(); workerGo();
   await Promise.race([LK.ready, new Promise(r => setTimeout(r, 6000))]);
-  const tm = LK.times = { images: Math.round(performance.now()) }; init3D(); tm.world = Math.round(performance.now());
+  const tm = LK.times = { images: Math.round(performance.now()) }; LS.set('autoLevel', 1); FP.say('Building the galleries…'); await bootWorld(); tm.world = Math.round(performance.now());
   if (devOn) setDev(true);
   const saved = (hot && hot.recipe) ? hot : LS.get('state', null);
   try { if (saved) await applyState(saved, !FP.on); else teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, null); }
@@ -9672,7 +9822,7 @@ async function boot(hot) {
   if (!saved) { st.x = 9; st.z = -16.9; st.yaw = -Math.PI / 2 - 0.3; st.pitch = 0.08; }
   renderNotes(); tm.place = Math.round(performance.now());
   if (FP.on && saved && saved.book) FP.pend = saved.book;
-  await LK.warm(FP.say);
+  await LK.warm(FP.say); await bootDone();
   tm.ready = Math.round(performance.now()); updateHud(true);
   if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; $('loading').classList.add('hidden'); startLoop(); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (scene3) redrawAllTex(); });

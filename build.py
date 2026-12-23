@@ -26,7 +26,7 @@ def build(kind, out, repo='', local_three=None):
     extra = ['publish.js'] if kind == 'dev' else []
     app = rd('app.js')
     for tag, names in {
-      'WORLD': ['faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js'], 'EDITOR': ['editor.js'] + extra, 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
+      'WORLD': ['faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'speed.js'], 'EDITOR': ['editor.js'] + extra, 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
       'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js'], 'PLAY': ['play.js'], 'BOOKS': ['books.js', 'front.js'], 'MAP': ['map.js']}.items():
         app = app.replace('/*@' + tag + '*/', '\n'.join(stubs.get(n) or rd(n) for n in names))
     # the front page stands before three.js has been asked for: its books and its shelf come first

@@ -301,7 +301,7 @@ function renderLook() {
   $('qualNote').textContent = 'Auto changes the sharpness by itself so that it stays smooth.' + (q.includes('Safe') ? ' Safe is for phones that show a black or broken picture.' : '');
   $('qualSel').querySelectorAll('[data-qual]').forEach(b => b.onclick = () => { try { L.setQuality(b.dataset.qual); } catch (e) { logError('Picture quality: ' + e.message); } renderLook(); });
 }
-$('bMenu').addEventListener('click', renderLook);
+$('bMenu').addEventListener('click', renderLook); $('bMenu').addEventListener('click', speedMenu);
 // hide everything: you can still walk and look; a short tap (or any key) brings the buttons back
 function photoMode(on) { document.body.classList.toggle('photo', on); recEvent('photo', on); }
 $('bPhoto').onclick = () => { closeAll(); photoMode(true); };

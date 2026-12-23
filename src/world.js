@@ -160,16 +160,17 @@ function repTick() {
   LK.U.uRep.value.set(st.x, ROOM.out ? 0 : rr, side, 1);
 }
 // build the whole visible library from the applied template: one instanced mesh per look (batched)
-function buildLibrary() {
-  if (!scene3) return;
+function buildLibrary() { runAll(libSteps()); }
+function* libSteps(first) {
+  if (!scene3) return; let nth = 0;
   disposeGroup(lib); lib = new THREE.Group(); ROOM.out = false; ROOM.side = -1; ROOM.seg = roomSeg(sideOf(st.z)); ROOM.side = sideOf(st.z); ROOM.near = roomNear(ROOM.side, ROOM.seg);
   const { SR, FR } = radii(); const cells = [];
   for (let si = -SR; si <= SR; si++) for (let fi = -FR; fi <= FR; fi++) for (let side = 0; side < 2; side++) cells.push({ si, fi, side, M: cellMatrix(si, fi, side) });
   const inner = innerCells(), real = []; for (let side = 0; side < 2; side++) for (let si = -REAL.SR; si <= REAL.SR; si++) for (let fi = -REAL.FR; fi <= REAL.FR; fi++) real.push({ si, fi, side, M: cellMatrix(si, fi, side) });
   lib.userData.cells = cells; lib.userData.inner = inner; lib.userData.real = real; roomSort(); let tris = 0, calls = 0;
   const batches = new Map(), singles = []; REP.list = []; REP.key = '';
-  TPL.objects.forEach(o => {
-    const om = objMatrix(o, TPL), inside = isInterior(o, TPL), stairs = o.tag === 'stairs';
+  for (const o of TPL.objects) {
+    if (++nth % 4 === 0) yield; const om = objMatrix(o, TPL), inside = isInterior(o, TPL), stairs = o.tag === 'stairs';
     lkBaked(o, SEGT.matSrc(o, TPL), partsFor(o, TPL, true)).forEach(p => {
       if (p.repeat) { REP.list.push({ geo: p.geo.applyMatrix4(om), mat: p.mat, repeat: p.repeat, o, px: om.elements[12] }); return; }
       if (p.books) { singles.push({ geo: p.geo, mat: lkShelfMaterial(), ud: { obj: o, books: true, om } }); return; }
@@ -179,7 +180,8 @@ function buildLibrary() {
       let b = batches.get(key); if (!b) batches.set(key, b = { mat: p.mat, geos: [], items: [], inside, stairs });
       b.geos.push(p.geo); b.items.push({ o, box: aabbOf(p.geo), n: triCount(p.geo) * 3 });
     });
-  });
+  }
+  yield;
   const add = (geo, mat, ud, list) => {
     const m = new THREE.InstancedMesh(geo, mat, list.length); m.frustumCulled = false; m.userData = ud; ud.cells = list;
     roomFill(m); lib.add(m); tris += triCount(geo) * m.count; calls++; return m;
@@ -189,20 +191,24 @@ function buildLibrary() {
   batches.forEach(b => { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs }, b.inside ? inner : real); b.geos.forEach(g => g.dispose()); });
   REP.list.forEach(q => { q.cap = Math.min(4000, q.repeat.n * 9); q.mesh = new THREE.InstancedMesh(q.geo, q.mat, q.cap); q.mesh.count = 0; q.mesh.frustumCulled = false; q.mesh.userData = { rep: true, obj: q.o, cells: [] }; q.mesh.raycast = () => { }; lib.add(q.mesh); calls++; tris += triCount(q.geo) * Math.min(q.cap, 60); });
   scene.add(lib); lib.userData.tris = tris; lib.userData.calls = calls; applySky(TPL, scene);
-  lkUniforms(TPL); buildFar();
+  lkUniforms(TPL); if (first) yield* first(); yield* farSteps(); yield;
   COL.boxes = solidBoxes(TPL); COL.doors = doorBoxes(TPL); COL.key = '';
   EDGE.key = ''; EDGE.lastBooks = null;
-  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); if (typeof npcRebuild === 'function') npcRebuild();
-  bakeMirror();
+  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); if (typeof npcRebuild === 'function') npcRebuild(); yield 'draw';
+  yield* mirrorSteps();
 }
 // the mirror reflects a snapshot of the bathroom (one small cube render per rebuild) until you are in the room (then it is live)
-function bakeMirror() {
+function bakeMirror() { runAll(mirrorSteps()); }
+function* mirrorSteps() {
   const mo = TPL.objects.find(o => o.params.mirror); if (!mo || !renderer) return;
   try {
     const rt = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cc = new THREE.CubeCamera(0.05, 40, rt); const p = new THREE.Vector3().setFromMatrixPosition(objMatrix(mo, TPL)); p.z += 1.6; p.y = 1.5; cc.position.copy(p);
-    const z = st.z, away = sideOf(z) !== 0; if (away) { st.z = -1; roomTick(); }
-    scene.add(cc); cc.update(renderer, scene); scene.remove(cc); if (away) { st.z = z; roomTick(); }
+    cc.updateMatrixWorld(true); rt.texture.generateMipmaps = false;
+    for (let i = 0; i < 6; i++) { // one side of the cube at a time
+      const z = st.z, away = sideOf(z) !== 0, was = renderer.getRenderTarget(); if (away) { st.z = -1; roomTick(); } if (i === 5) rt.texture.generateMipmaps = true;
+      renderer.setRenderTarget(rt, i); renderer.render(scene, cc.children[i]); renderer.setRenderTarget(was); if (away) { st.z = z; roomTick(); } yield;
+    }
     if (mirrorEnv && mirrorEnv !== rt.texture) mirrorEnv.dispose();
     mirrorEnv = rt.texture; MATC.forEach(m => { if (m.userData.mirror) { m.envMap = mirrorEnv; m.needsUpdate = true; } });
   } catch (e) { logError('Mirror: ' + e.message); }
@@ -241,14 +247,14 @@ function init3D() {
   lkInit(renderer); LK.setQuality(LS.get('quality', 'Auto'), true); scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 900); camera.rotation.order = 'YXZ';
   raycaster = new THREE.Raycaster();
-  scene3 = true; scene.add(camera); buildLibrary(); window.addEventListener('resize', resize); resize();
-  return true;
+  renderer.debug.checkShaderErrors = false;   // asking would make the page wait for the driver; safeLook (safe.js) asks when the shaders are done
+  scene.add(camera); return true;
 }
 // the editor's own scene: same materials, its draft's sizes and lamps (three.js lights are not used any more)
 function makeLights(t) { LK.lampTpl = null; return []; }
 function resize() {
-  if (!renderer) return; const w = window.innerWidth, h = window.innerHeight;
-  renderer.setPixelRatio(T.pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (!renderer) return; const w = window.innerWidth, h = window.innerHeight; if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
+  renderer.setPixelRatio(LK.outFor(T.pr)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   if (typeof ed !== 'undefined' && ed.cam) { ed.cam.aspect = w / h; ed.cam.updateProjectionMatrix(); }
 }
 function render() {
