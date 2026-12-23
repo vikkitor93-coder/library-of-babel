@@ -2,6 +2,8 @@
 // KV namespace "babel_shares", bound to this Worker under the variable name SHARES.
 // Built by Cloudflare Workers Builds from servers/share in this repository.
 // Secret OWNER_KEY (16 characters or more) opens the owner's page at /owner.
+// Optional, for the real numbers on that page: secret CF_ANALYTICS_TOKEN (a
+// read-only "Account Analytics" token) and text variable CF_ACCOUNT_ID.
 //
 //   POST /s      body = raw bytes, answer {"id":"XXXXXXX"}
 //   GET  /s/<id> the same bytes back
@@ -12,6 +14,7 @@
 //   GET  /g/preview/<id>   small grey picture of an approved painting
 //   POST /g/report/<id>    report a painting; 3 visitors hide it
 //   GET  /owner            the owner's page (and /owner/... calls, which need the key)
+//   GET  /owner/limits     today's use of the free limits (needs the key)
 //
 // What the protections below can NOT stop:
 // - The origin check only binds web browsers. A script can send any Origin
@@ -71,6 +74,8 @@ const written = new Map(); // id -> record this instance wrote last
 
 export default {
   async fetch(request, env) {
+    ownCounts().requests++;
+    env = counted(env);
     const path = new URL(request.url).pathname;
     const method = request.method;
     const origin = request.headers.get("Origin");
@@ -554,6 +559,7 @@ async function owner(path, request, env) {
   }
 
   if (path === "/owner/list" && method === "GET") return ownerList(env);
+  if (path === "/owner/limits" && method === "GET") return json(200, await limits(env), {});
   if (path.startsWith("/owner/preview/") && method === "GET") {
     const id = path.slice(15);
     return PAINTING_ID.test(id) ? sendPreview(id, env, {}, "no-store") : json(404, { error: "not_found" }, {});
@@ -645,6 +651,177 @@ async function act(request, env) {
   return json(200, { ok: true, painting: next }, {});
 }
 
+// ---------- free limits ----------
+
+// Cloudflare's free limits, checked in its documentation on 2026-12-23. The
+// daily ones start again at 00:00 UTC. They are for the whole account.
+// [id, words, limit, kind: "" a count, "s" GB-s, "b" bytes of storage]
+const LIMITS = [
+  ["requests", "Calls to the servers (both together)", 100000, ""],
+  ["kvRead", "Reads of long links and paintings", 100000, ""],
+  ["kvWrite", "Saves of long links and paintings", 1000, ""],
+  ["kvDelete", "Deletes (refused or removed paintings)", 1000, ""],
+  ["kvList", "Lists (only this owner page)", 1000, ""],
+  ["kvBytes", "Room used by long links and paintings", 1e9, "b"],
+  ["doRequests", "Live lobby requests", 100000, ""],
+  ["doDuration", "Live lobby running time", 13000, "s"],
+  ["doRowsRead", "Live lobby database reads", 5000000, ""],
+  ["doRowsWritten", "Live lobby database writes", 100000, ""],
+  ["doBytes", "Room used by the live lobby", 5e9, "b"],
+];
+const GRAPHQL = "https://api.cloudflare.com/client/v4/graphql";
+const CACHE_MS = 300000;
+const CACHE_FAILED_MS = 30000;
+let usage = null; // { day, key, at, until, read }: the last answer from Cloudflare
+
+// What this running instance has seen itself today. Best effort only.
+let own = null;
+function ownCounts() {
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  if (!own || own.day !== day) own = { day, since: now.getTime(), requests: 0, kvRead: 0, kvWrite: 0, kvDelete: 0, kvList: 0 };
+  return own;
+}
+
+// The same env, with the store's operations counted.
+function counted(env) {
+  const kv = env.SHARES;
+  if (!kv || typeof kv.getWithMetadata !== "function") return env;
+  const count = (method, kind) => (...args) => {
+    ownCounts()[kind]++;
+    return kv[method](...args);
+  };
+  return {
+    ...env,
+    SHARES: {
+      get: count("get", "kvRead"),
+      getWithMetadata: count("getWithMetadata", "kvRead"),
+      put: count("put", "kvWrite"),
+      delete: count("delete", "kvDelete"),
+      list: count("list", "kvList"),
+    },
+  };
+}
+
+// One part of the account's analytics. $from and $to are today's UTC date, or
+// the first and last moment of it.
+async function ask(token, account, type, variables, selection) {
+  const query = "query($account: string!, $from: " + type + "!, $to: " + type + "!) { viewer { accounts(filter: {accountTag: $account}) { rows: " + selection + " } } }";
+  let response;
+  try {
+    response = await fetch(GRAPHQL, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables: { account, ...variables } }),
+      redirect: "manual",
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (e) {
+    throw new Error("Cloudflare did not answer.");
+  }
+  if (response.status === 401 || response.status === 403) throw new Error("Cloudflare refused the token. Check CF_ANALYTICS_TOKEN.");
+  let body = null;
+  try {
+    body = await response.json();
+  } catch (e) {}
+  const wrong = body && body.errors && body.errors[0];
+  if (wrong) throw new Error("Cloudflare says: " + String(wrong.message).replaceAll(token, "(token)").slice(0, 160));
+  if (!response.ok) throw new Error("Cloudflare answered " + response.status + ".");
+  const found = body && body.data && body.data.viewer.accounts[0];
+  if (!found) throw new Error("No such account for this token. Check CF_ACCOUNT_ID.");
+  return found.rows;
+}
+
+const total = (rows, field) => rows.reduce((sum, r) => sum + (Number(r.sum[field]) || 0), 0);
+
+// Storage is a level, not a count: the newest day of each namespace, added up.
+function newest(rows, field) {
+  const latest = new Map();
+  for (const r of rows) {
+    const { namespaceId: space, date } = r.dimensions;
+    const seen = latest.get(space);
+    const value = Number(r.max[field]) || 0;
+    if (!seen || date > seen.date) latest.set(space, { date, value });
+    else if (date === seen.date) seen.value = Math.max(seen.value, value);
+  }
+  return [...latest.values()].reduce((sum, v) => sum + v.value, 0);
+}
+
+async function readAnalytics(token, account, day) {
+  const dates = { from: day, to: day };
+  const times = { from: day + "T00:00:00Z", to: day + "T23:59:59Z" };
+  const since = new Date(Date.parse(day) - 3 * DAY_MS).toISOString().slice(0, 10);
+  const span = { from: since, to: day };
+  const today = "filter: {date_geq: $from, date_leq: $to}, limit: 1000";
+  const parts = [
+    ["Calls to the servers", "Time", times,
+      "workersInvocationsAdaptive(filter: {datetime_geq: $from, datetime_leq: $to}, limit: 1000) { sum { requests } dimensions { scriptName } }",
+      (rows) => ({ requests: total(rows, "requests") })],
+    ["Store reads and saves", "Date", dates,
+      "kvOperationsAdaptiveGroups(" + today + ") { sum { requests } dimensions { actionType } }",
+      (rows) => {
+        const of = (action) => total(rows.filter((r) => r.dimensions.actionType === action), "requests");
+        return { kvRead: of("read"), kvWrite: of("write"), kvDelete: of("delete"), kvList: of("list") };
+      }],
+    ["Store room", "Date", span,
+      "kvStorageAdaptiveGroups(" + today + ") { max { byteCount } dimensions { namespaceId date } }",
+      (rows) => ({ kvBytes: newest(rows, "byteCount") })],
+    // Cloudflare charges 20 incoming WebSocket messages (type "hibernation") as
+    // one request, but its analytics count every message.
+    ["Live lobby requests", "Date", dates,
+      "durableObjectsInvocationsAdaptiveGroups(" + today + ") { sum { requests } dimensions { type } }",
+      (rows) => {
+        const messages = total(rows.filter((r) => /hibernat|websocket/i.test(r.dimensions.type)), "requests");
+        return { doRequests: total(rows, "requests") - messages + Math.ceil(messages / 20) };
+      }],
+    ["Live lobby running time", "Date", dates,
+      "durableObjectsPeriodicGroups(" + today + ") { sum { duration rowsRead rowsWritten } }",
+      (rows) => ({ doDuration: total(rows, "duration"), doRowsRead: total(rows, "rowsRead"), doRowsWritten: total(rows, "rowsWritten") })],
+    ["Live lobby room", "Date", span,
+      "durableObjectsSqlStorageGroups(" + today + ") { max { storedBytes } dimensions { namespaceId date } }",
+      (rows) => ({ doBytes: newest(rows, "storedBytes") })],
+  ];
+  const used = {};
+  const problems = [];
+  await Promise.all(parts.map(async ([name, type, variables, selection, sums]) => {
+    try {
+      Object.assign(used, sums(await ask(token, account, type, variables, selection)));
+    } catch (err) {
+      problems.push([name, err instanceof TypeError ? "Cloudflare's answer was not understood." : err.message]);
+    }
+  }));
+  return { used, problems };
+}
+
+async function limits(env) {
+  const now = Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
+  const resetAt = Date.parse(day) + DAY_MS;
+  const token = typeof env.CF_ANALYTICS_TOKEN === "string" ? env.CF_ANALYTICS_TOKEN.trim() : "";
+  const account = typeof env.CF_ACCOUNT_ID === "string" ? env.CF_ACCOUNT_ID.trim() : "";
+  const rows = (used) => LIMITS.filter(([id]) => id in used).map(([id, label, max, kind]) => ({ id, label, max, kind, used: used[id] }));
+  const partial = (note) => ({ source: "own", now, resetAt, since: ownCounts().since, note, rows: rows(ownCounts()), problems: [] });
+
+  if (!token && !account) {
+    return partial("For the real totals of the whole account, add the Secret CF_ANALYTICS_TOKEN and the Text variable CF_ACCOUNT_ID to babel-share (steps in SETUP.md).");
+  }
+  if (!/^[\x21-\x7e]+$/.test(token)) return partial("CF_ANALYTICS_TOKEN is missing or has a space or odd character in it. Add it to babel-share as a Secret.");
+  if (!/^[0-9a-f]{32}$/i.test(account)) return partial("CF_ACCOUNT_ID is missing or wrong: it is 32 letters and digits. Add it to babel-share as Text.");
+
+  const key = account + " " + token;
+  if (!usage || usage.day !== day || usage.key !== key || now >= usage.until) {
+    const entry = { day, key, at: now, until: now + CACHE_MS, read: readAnalytics(token, account, day) };
+    usage = entry;
+    entry.read.then((r) => { if (r.problems.length) entry.until = now + CACHE_FAILED_MS; });
+  }
+  const { at, read } = usage;
+  const { used, problems } = await read;
+  if (!Object.keys(used).length) {
+    return { ...partial("Cloudflare's numbers could not be read, so only this store's own counts are shown."), problems };
+  }
+  return { source: "cloudflare", now, at, resetAt, rows: rows(used), problems };
+}
+
 function ownerPage() {
   const nonce = crypto.randomUUID().replaceAll("-", "");
   return new Response(OWNER_HTML.replaceAll("NONCE", nonce), {
@@ -678,6 +855,15 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
 .title{font-weight:600;margin-top:8px;overflow-wrap:anywhere}
 .info{color:#b7ab93;font-size:14px;overflow-wrap:anywhere}
 .row{display:flex;gap:8px;margin-top:8px}.row button{flex:1;min-width:0}
+#limits{border:1px solid #4a3f2e;border-radius:10px;padding:10px;margin-bottom:12px}
+#limits h3{font-size:17px;margin:0 0 4px}
+.lim{margin-top:10px}.lim div:first-child{display:flex;gap:8px;justify-content:space-between;font-size:14px}
+.lim div:first-child span:first-child{min-width:0;overflow-wrap:anywhere}.lim div:first-child span:last-child{white-space:nowrap}
+.bar{height:10px;border-radius:5px;background:#2b251c;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;background:#7fa66a}
+.warn{color:#f0b040}.warn .bar i{background:#e0982a}
+.bad{color:#ff7b6b}.bad .bar i{background:#e0503f}
+#relimit{width:100%;margin-top:10px}
 [hidden]{display:none!important}
 </style></head><body><main>
 <h1>Painting wall</h1>
@@ -687,6 +873,15 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
 </div>
 <p id="say" role="status"></p>
 <div id="panel" hidden>
+<section id="limits">
+<h3>Free limits today</h3>
+<div class="info" id="reset"></div>
+<div class="info" id="source" role="status">Reading...</div>
+<div id="bars"></div>
+<div class="info" id="problems"></div>
+<p class="info">A daily limit that runs out stops only that part until midnight UTC (the calls limit stops both servers). Room used does not reset.</p>
+<button id="relimit" type="button">Refresh limits</button>
+</section>
 <button id="refresh" type="button">Refresh</button>
 <button id="rebuild" type="button" hidden>Rebuild the wall</button>
 <h2 id="hw"></h2><div id="waiting"></div>
@@ -771,20 +966,68 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
       });
       $("rebuild").hidden = !data.wrong;
       say(data.wrong ? "The wall does not match the saved paintings (" + data.wrong + "). Rebuild it." : "");
+      var first = $("panel").hidden;
       $("login").hidden = true;
       $("panel").hidden = false;
+      if (first) limits();
     });
   }
+
+  var resetAt = 0, skew = 0, reading = false;
+  function number(n) { return Math.round(n).toLocaleString("en-US"); }
+  function size(n) { if (n < 1e5) return +(n / 1e3).toFixed(0) + " KB"; return n >= 1e9 ? +(n / 1e9).toFixed(2) + " GB" : +(n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + " MB"; }
+  function countdown() {
+    if (!resetAt) return;
+    var left = resetAt - (Date.now() + skew);
+    if (left <= 0) { $("reset").textContent = "A new day has started. Refresh the limits."; return; }
+    var min = Math.ceil(left / 60000);
+    $("reset").textContent = "Resets at 00:00 UTC, in " + Math.floor(min / 60) + " h " + (min % 60) + " min.";
+  }
+  function bar(l, atLeast) {
+    var percent = l.used / l.max * 100, box = el("div", "lim" + (percent >= 90 ? " bad" : percent >= 70 ? " warn" : ""));
+    var used = l.kind === "b" ? size(l.used) : number(l.used);
+    var max = l.kind === "b" ? size(l.max) : number(l.max) + (l.kind === "s" ? " GB\\u2011s" : "");
+    var shown = percent > 0 && percent < 1 ? "<1%" : Math.floor(percent) + "%";
+    var head = el("div"), track = el("div", "bar"), fill = el("i");
+    head.append(el("span", "", l.label + ": " + (atLeast ? "at least " : "") + used + " of " + max), el("span", "", shown));
+    fill.style.width = Math.min(100, percent) + "%";
+    track.append(fill);
+    box.dataset.id = l.id;
+    box.append(head, track);
+    return box;
+  }
+  function limits() {
+    if (reading) return;
+    reading = true;
+    $("relimit").disabled = true;
+    $("source").textContent = "Reading...";
+    call("/owner/limits").then(function (r) { return r.json(); }).then(function (d) {
+      var mine = d.source === "own";
+      resetAt = d.resetAt;
+      skew = d.now - Date.now();
+      countdown();
+      $("source").textContent = mine
+        ? "PARTIAL: only what this running copy of the store has seen since " + new Date(d.since).toISOString().slice(11, 16) + " UTC. The true numbers are higher, and the live lobby is not counted. " + d.note
+        : "Cloudflare's own numbers for the whole account, read " + Math.max(0, Math.round((d.now - d.at) / 60000)) + " min ago (kept 5 minutes; they can lag a few minutes).";
+      $("bars").replaceChildren.apply($("bars"), d.rows.map(function (l) { return bar(l, mine); }));
+      $("problems").replaceChildren.apply($("problems"), d.problems.map(function (p) { return el("div", "warn", p[0] + ": not read. " + p[1]); }));
+    }).catch(function (e) { $("source").textContent = "Limits not read. " + e.message; }).then(function () {
+      reading = false;
+      $("relimit").disabled = false;
+    });
+  }
+  setInterval(countdown, 30000);
+  $("relimit").onclick = limits;
 
   // One request at a time, so two changes never write the wall together.
   function run(first) {
     if (busy) return;
     busy = true;
-    document.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    document.querySelectorAll("button:not(#relimit)").forEach(function (b) { b.disabled = true; });
     say("Working...");
     (first ? first().then(load) : load()).catch(function (e) { say(e.message); }).then(function () {
       busy = false;
-      document.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
+      document.querySelectorAll("button:not(#relimit)").forEach(function (b) { b.disabled = false; });
     });
   }
 
