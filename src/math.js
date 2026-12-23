@@ -9,8 +9,6 @@ var BM = (function () {
   const DEF = { shelves: 8, perShelf: 1600 }; const SIDES = 2;
   function per(L) { L = L || DEF; return L.shelves * L.perShelf * SIDES; }
   const H = N / 2, ROUNDS = 4;
-  const FMAX = (N - 1 + 1) >> 1;      // floor code digits: Q digits 0,2,4,... (656,000)
-  const SMAX = (N - 1) >> 1;          // segment code digits: Q digits 1,3,5,... (655,999)
   const KEY = [0x6c696272, 0x61727920, 0x6f662062, 0x6162656c]; // the library's fixed key
   const LOG10_95 = Math.log10(95);
 
@@ -92,11 +90,7 @@ var BM = (function () {
     let info;
     if (isSmall(s)) { const v = sNum(s); info = { small: true, str: String(v), digits: String(Math.abs(v)).length, neg: s.neg }; }
     else {
-      const d = s.d, k = 7, top = numOf(d.subarray(d.length - k));
-      const lg = Math.log10(top) + (d.length - k) * LOG10_95;
-      const digits = Math.floor(lg) + 1;
-      const lead = String(Math.floor(Math.pow(10, lg - Math.floor(lg) + 5))).slice(0, 6);
-      const tail = modSmall(d, 1e6);
+      const n = numInfo(s.d), x = n.str, lead = x ? x.slice(0, 6) : n.lead, tail = x ? Number(x.slice(-6)) : n.tail, digits = n.digits;
       info = { small: false, lead, tail, digits, neg: s.neg };
     }
     Object.defineProperty(s, '_info', { value: info, enumerable: false, writable: true });
@@ -127,36 +121,96 @@ var BM = (function () {
   }
 
   // ---------- address <-> coordinates ----------
-  const QMAX = {};
-  function qmax(P) { if (!QMAX[P]) { const x = new Uint8Array(N).fill(94); divSmall(x, N, P); QMAX[P] = x; } return QMAX[P]; }
-  // coords: {side, shelf, vol, floor:{neg,d}, seg:{neg,d}}  (all 0-based; vol = book slot on the shelf)
-  // A = Q * PER + r,  r = vol + perShelf * (shelf + shelves * side)
-  function addrToCoords(A, L) {
-    L = L || DEF; const P = per(L);
-    const x = A.slice(0, N);
-    const r = divSmall(x, N, P);
-    const qlen = tlen(x);
-    const fu = new Uint8Array((qlen + 1) >> 1), su = new Uint8Array(qlen >> 1);
-    for (let i = 0; i < qlen; i++) { if (i & 1) su[i >> 1] = x[i]; else fu[i >> 1] = x[i]; }
-    return {
-      vol: r % L.perShelf, shelf: Math.floor(r / L.perShelf) % L.shelves, side: Math.floor(r / (L.perShelf * L.shelves)),
-      floor: unzz(trim(fu)), seg: unzz(trim(su)), r: r, qlen: qlen
-    };
+  // The library is as tall as it is wide: floors x 4.3 m = segments x 64.01 m (to about one part in ten million).
+  // A = Q * PER + r,  r = vol + perShelf * (shelf + shelves * side),  Q = the number of the cell (one floor of one segment, both galleries).
+  // Q's lowest 2m digits are dealt out in turn (even places: floor code, odd ones: segment code), so everything near floor 0, segment 0 has
+  // small numbers. What stands above them, hi (7 or 8 digits), lies in rows of w0: hi = fh * w0 + sh. The rows that are not full any more
+  // (hi >= F0 * w0) are counted straight through, W = w0 * 95^m segments to a floor. So every floor has exactly W segments,
+  // and only the very last one (code FM) is shorter: it ends at segment code SM. Everything is digit work: no long division anywhere.
+  const SIZE = { floor: 4.3, book: 0.0381, rest: 3.05 };
+  const LAST = {};
+  function lastQ(P) { // the top digits (highest first) of Q's largest value (95^N - 1) / P, and how many digits it has
+    if (LAST[P]) return LAST[P]; const d = []; let r = 0, q = 0;
+    for (let i = N - 1; i >= 0 && d.length < 14; i--) { const c = r * 95 + 94, x = Math.floor(c / P); r = c - x * P; if (!d.length) { if (!x) continue; q = i + 1; } d.push(x); }
+    return LAST[P] = { q, d };
   }
-  function coordsToAddr(c, L) {
-    L = L || DEF; const P = per(L);
-    const fu = zz(c.floor), su = zz(c.seg);
-    if (fu.length > ((N + 1) >> 1) || su.length > (N >> 1)) return null;
-    const Q = new Uint8Array(N);
-    for (let j = 0; j < fu.length; j++) Q[2 * j] = fu[j];
-    for (let j = 0; j < su.length; j++) Q[2 * j + 1] = su[j];
-    const M = qmax(P);
-    for (let i = N - 1; i >= 0; i--) { if (Q[i] !== M[i]) { if (Q[i] > M[i]) return null; break; } }
-    const r = (c.side * L.shelves + c.shelf) * L.perShelf + c.vol;
-    const A = new Uint8Array(N); let carry = r;
-    for (let i = 0; i < N; i++) { const v = Q[i] * P + carry; A[i] = v % 95; carry = Math.floor(v / 95); }
-    if (carry !== 0) return null;
-    return A;
+  const SHAPE = {};
+  function shape(L) {
+    L = L || DEF; const key = L.shelves + 'x' + L.perShelf; if (SHAPE[key]) return SHAPE[key];
+    const P = per(L), { q, d } = lastQ(P), m = (q - 7) >> 1, seg = SIZE.rest + L.perShelf * SIZE.book;
+    let hi = 0; for (let i = 0; i < q - 2 * m; i++) hi = hi * 95 + d[i];
+    const w0 = Math.round(Math.sqrt(hi * SIZE.floor / seg)), F0 = Math.floor(hi / w0);
+    return SHAPE[key] = { P, q, m, hi, w0, F0, base: F0 * w0, seg, floor: SIZE.floor };
+  }
+  function topNum(d, m) { let v = 0; for (let i = d.length - 1; i >= m; i--) v = v * 95 + d[i]; return v; }
+  function withTop(d, m, top) { // the low m digits of d with the number `top` above them
+    const out = new Uint8Array(m + 9); out.set(d.length > m ? d.subarray(0, m) : d); for (let i = m; top > 0; i++) { out[i] = top % 95; top = Math.floor(top / 95); } return trim(out);
+  }
+  // cell number Q (digits) -> { fu, su }: the codes of floor and segment
+  function cellCodes(Q, L) {
+    const H = shape(L), m = H.m, hi = topNum(Q.length > H.q ? Q.subarray(0, H.q) : Q, 2 * m), fl = new Uint8Array(m), sl = new Uint8Array(m);
+    if (hi < H.base) {
+      for (let j = 0, i = 0, n = Math.min(Q.length, 2 * m); i < n; j++) { fl[j] = Q[i++]; if (i < n) sl[j] = Q[i++]; }
+      const sh = hi % H.w0; return { fu: withTop(fl, m, (hi - sh) / H.w0), su: withTop(sl, m, sh) };
+    }
+    const v = new Uint8Array(m + 9); v.set(Q.subarray(m, 2 * m)); let t = hi - H.base; for (let i = m; t > 0; i++) { v[i] = t % 95; t = Math.floor(t / 95); }
+    const sh = divSmall(v, v.length, H.w0); return { fu: withTop(v, m, H.F0 + topNum(v, m)), su: withTop(Q.subarray(0, m), m, sh) };
+  }
+  // the other way; null where the library has no such cell (the last few numbers of the last floor are told apart by the caller: A runs over)
+  function codesCell(fu, su, L) {
+    const H = shape(L), m = H.m; if (fu.length > m + 8 || su.length > m + 8) return null;
+    const fh = topNum(fu, m), sh = topNum(su, m), Q = new Uint8Array(N); if (sh >= H.w0 || fh > H.F0) return null; let hi;
+    if (fh < H.F0) {
+      for (let j = 0, n = Math.min(m, fu.length); j < n; j++) Q[2 * j] = fu[j]; for (let j = 0, n = Math.min(m, su.length); j < n; j++) Q[2 * j + 1] = su[j]; hi = fh * H.w0 + sh;
+    } else {
+      let c = sh; for (let j = 0; j < m; j++) { const v = (j < fu.length ? fu[j] : 0) * H.w0 + c; c = Math.floor(v / 95); Q[m + j] = v - c * 95; } Q.set(su.length > m ? su.subarray(0, m) : su); hi = H.base + c; if (hi > H.hi) return null;
+    }
+    for (let i = 2 * m; hi > 0; i++) { Q[i] = hi % 95; hi = Math.floor(hi / 95); } return Q;
+  }
+  // coords: {side, shelf, vol, floor:{neg,d}, seg:{neg,d}}  (all 0-based; vol = book slot on the shelf)
+  function slotParts(r, L) { return { vol: r % L.perShelf, shelf: Math.floor(r / L.perShelf) % L.shelves, side: Math.floor(r / (L.perShelf * L.shelves)) }; }
+  function rOf(c, L) { return (c.side * L.shelves + c.shelf) * L.perShelf + c.vol; }
+  function addrToCoords(A, L) {
+    L = L || DEF; const x = A.slice(0, N), r = divSmall(x, x.length, per(L)), k = cellCodes(x, L);
+    return Object.assign(slotParts(r, L), { floor: unzz(k.fu), seg: unzz(k.su), r, qlen: tlen(x) });
+  }
+  function joinAddr(Q, r, P) { const A = new Uint8Array(N); let carry = r; for (let i = 0; i < N; i++) { const v = Q[i] * P + carry; carry = Math.floor(v / 95); A[i] = v - carry * 95; } return carry !== 0 ? null : A; }
+  function coordsToAddr(c, L) { L = L || DEF; const Q = codesCell(zz(c.floor), zz(c.seg), L); return Q && joinAddr(Q, rOf(c, L), per(L)); }
+  // the library's last floor code and the last segment code on it (digits); every other floor goes up to segment code W - 1
+  function ends(L) {
+    const H = shape(L); if (H.ends) return H.ends; const x = new Uint8Array(N).fill(94); divSmall(x, N, H.P); const k = cellCodes(x, L), w = new Uint8Array(H.m); w.fill(94);
+    return H.ends = { FM: k.fu, SM: k.su, WM: withTop(w, H.m, H.w0 - 1) };
+  }
+
+  // The first arrangement (until 22 December 2026): all of Q's digits dealt out in turn, which made the library five times wider than tall.
+  // Kept only to find the books of places saved back then.
+  function addrToCoordsOld(A, L) {
+    L = L || DEF; const x = A.slice(0, N), r = divSmall(x, N, per(L)), qlen = tlen(x), fu = new Uint8Array((qlen + 1) >> 1), su = new Uint8Array(qlen >> 1);
+    for (let i = 0; i < qlen; i++) { if (i & 1) su[i >> 1] = x[i]; else fu[i >> 1] = x[i]; }
+    return Object.assign(slotParts(r, L), { floor: unzz(trim(fu)), seg: unzz(trim(su)), r });
+  }
+  function coordsToAddrOld(c, L) {
+    L = L || DEF; const fu = zz(c.floor), su = zz(c.seg), Q = new Uint8Array(N); if (fu.length > ((N + 1) >> 1) || su.length > (N >> 1)) return null;
+    for (let j = 0; j < fu.length; j++) Q[2 * j] = fu[j]; for (let j = 0; j < su.length; j++) Q[2 * j + 1] = su[j]; return joinAddr(Q, rOf(c, L), per(L));
+  }
+
+  // ---------- book numbers ----------
+  // A book's number is its address A + 1: 1 to 95^1,312,000. It belongs to the text alone, so it stays the same however the shelves are arranged.
+  // Short form: exact up to 60 digits, else the first six and the last six digits and how many there are.
+  const LOG95_40 = 19777236052888477663225945810324362911829n; // log10(95) x 10^40
+  function numInfo(d) { // of a digit array
+    const len = tlen(d); if (len <= 30) { let v = 0n; for (let i = len - 1; i >= 0; i--) v = v * 95n + BigInt(d[i]); return { str: String(v), digits: String(v).length }; }
+    const k = 8, E = 10n ** 40n, lg = BigInt(len - k) * LOG95_40, fr = Number(lg % E) / 1e40, w = Math.pow(10, fr) * numOf(d.subarray(len - k, len)), e = Math.floor(Math.log10(w));   // the top 8 digits are good to 15 places
+    let lead = Math.floor(w / Math.pow(10, e - 5)), n = Number(lg / E) + e + 1; if (lead >= 1000000) { lead = Math.floor(lead / 10); n++; } if (lead < 100000) { lead = Math.floor(w / Math.pow(10, e - 6)); n--; }
+    return { lead: String(lead), tail: modSmall(d.length > len ? d.subarray(0, len) : d, 1e6), digits: n };
+  }
+  // the first book of a cell, for numbering all its books at once: number = base + r + 1
+  function cellNumber(floor, seg, L) { L = L || DEF;
+    if (floor.d.length < 20 && seg.d.length < 20) { const a = zz(floor), b = zz(seg); let v = 0n; for (let i = 2 * Math.max(a.length, b.length) - 1; i >= 0; i--) v = v * 95n + BigInt(((i & 1) ? b : a)[i >> 1] || 0); const s = String(v * BigInt(per(L))); if (s.length < 55) return { str: s, digits: s.length }; }   // small: no long arrays, the page may ask
+    const Q = codesCell(zz(floor), zz(seg), L), A = Q && joinAddr(Q, 0, per(L)); return A && numInfo(A); }
+  function bookNumber(base, r) { // short form of base + r + 1
+    if (base.str) { const s = String(BigInt(base.str) + BigInt(r + 1)); return s.length <= 15 ? { text: fmtInt(s), full: s, digits: s.length } : { text: s.slice(0, 6) + '\u2026' + s.slice(-6), full: s, digits: s.length }; }
+    return { text: base.lead + '\u2026' + String((base.tail + r + 1) % 1e6).padStart(6, '0'), digits: base.digits };
   }
 
   // ---------- text ----------
@@ -255,8 +309,8 @@ var BM = (function () {
   function textOf(x, s, e) { let out = ''; for (let i = s; i < e; i++) out += String.fromCharCode(x[i] + 32); return out; }
 
   return {
-    PAGES, LINES, COLS, PAGE, N, DEF, SIDES, per, ROUNDS, LOG10_95, FMAX, SMAX,
-    scramble, unscramble, addrToCoords, coordsToAddr, qmax,
+    PAGES, LINES, COLS, PAGE, N, DEF, SIDES, per, ROUNDS, LOG10_95, SIZE, shape, ends, lastQ, cellCodes, codesCell,
+    scramble, unscramble, addrToCoords, coordsToAddr, addrToCoordsOld, coordsToAddrOld, rOf, topNum, numInfo, cellNumber, bookNumber,
     S, sNorm, sNum, sAdd, sEq, sDiff, sMod, sShort, sInfo, sDigits, isSmall, zz, unzz, fmtInt,
     trim, tlen, numOf, digitsOf, addU, subU, cmpU, divSmall, modSmall,
     mulberry, cleanText, layout, layoutPassage, buildBook, buildFromStr, splitVolumes, countContaining, avoidExact, correlation, textOf, hashRange

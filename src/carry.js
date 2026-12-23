@@ -284,13 +284,14 @@ function slotGlow(now) {
 const kg = n => (n * T.bookKg).toFixed(1) + ' kg';
 function bagDraw() { // the bar at the bottom: what is in your hand, how many books you carry
   const n = CARRY.list.length, h = held; $('heldBox').classList.toggle('hidden', !h); $('hBooks').classList.toggle('hidden', !n); $('hCount').textContent = n; $('hBooks').setAttribute('aria-label', 'Your books: ' + n);
-  if (h) $('heldName').textContent = h.kind === 'book' ? cap1(bookNo(h.book)) + ', shelf ' + (h.book.shelf + 1) : 'Holding: ' + heldName(h);
+  $('heldNum').classList.toggle('hidden', !(h && h.kind === 'book')); if (h && h.kind === 'book') $('heldNum').innerHTML = floorHTML(h.book) + '<br>No. ' + bookNumHTML(h.book, true);
+  if (h) $('heldText').textContent = h.kind === 'book' ? cap1(bookNo(h.book)) + ', shelf ' + (h.book.shelf + 1) : 'Holding: ' + heldName(h);
   $('hRead').classList.toggle('hidden', !(h && h.kind === 'book')); $('hEat').classList.toggle('hidden', !(h && h.kind === 'food')); if (h && h.kind === 'food') $('hEat').textContent = h.drink ? 'Drink it' : 'Eat it';
   if (navStack.includes('bag')) bagList();
 }
 function bagList() {
   const L = CARRY.list; $('bagSum').textContent = L.length + ' of ' + T.maxBooks + (T.maxBooks === 1 ? ' book, ' : ' books, ') + kg(L.length); $('bagAll').classList.toggle('hidden', L.length < 2);
-  $('bagList').innerHTML = L.map((b, i) => { const hand = held && held.book === b; return `<div class="card bk${hand ? ' hand' : ''}"><div class="bk-h"><b>${cap1(bookNo(b))}</b>${hand ? '<span class="sign">In your hand</span>' : ''}</div><div class="small">Shelf ${b.shelf + 1}, ${esc(sideName(b.side).toLowerCase())}<br>${shortPlace(b.floor, b.seg)}</div><p class="pk" id="bk${i}">${b.head == null ? '\u2026' : esc(b.head) || ' '}</p><div class="row"><button type="button" data-bk="read" data-i="${i}">Read</button><button type="button" data-bk="hold" data-i="${i}"${hand ? ' disabled' : ''}>Hold</button><button type="button" data-bk="down" data-i="${i}">Put down</button><button type="button" data-bk="go" data-i="${i}">Go to its place</button></div></div>`; }).join('') || '<p class="small">You carry no books. Take some from the shelves.</p>';
+  $('bagList').innerHTML = L.map((b, i) => { const hand = held && held.book === b; return `<div class="card bk${hand ? ' hand' : ''}"><div class="bk-h"><b>${cap1(bookNo(b))}</b>${hand ? '<span class="sign">In your hand</span>' : ''}</div><div class="small">Shelf ${b.shelf + 1}, ${esc(sideName(b.side).toLowerCase())}<br>${shortPlace(b.floor, b.seg)}<br>Book number ${bookNumHTML(b)}</div><p class="pk" id="bk${i}">${b.head == null ? '\u2026' : esc(b.head) || ' '}</p><div class="row"><button type="button" data-bk="read" data-i="${i}">Read</button><button type="button" data-bk="hold" data-i="${i}"${hand ? ' disabled' : ''}>Hold</button><button type="button" data-bk="down" data-i="${i}">Put down</button><button type="button" data-bk="go" data-i="${i}">Go to its place</button></div></div>`; }).join('') || '<p class="small">You carry no books. Take some from the shelves.</p>';
   heads();
 }
 $('bagList').onclick = e => {
@@ -339,14 +340,14 @@ function saveBooks() { clearTimeout(booksT); booksT = 0; if (!booksWait) LS.set(
 function booksState() {
   if (booksWait) return booksWait; const bases = [], r3 = v => Math.round(v * 1000) / 1000;
   const at = x => { if (x.r.b.big) x.r = savedPlace(x); let i = bases.findIndex(b => sameBase(b, x.r.b)); if (i < 0) i = bases.push(x.r.b) - 1; return [i, x.r.df || 0, x.r.ds || 0]; }, bk = b => [...at(b), b.side, b.shelf, b.vol].concat(b.head ? [b.head] : []);
-  const o = { v: 1, ls: layoutSig(), day: today(), cur: CARRY.cur, carry: CARRY.list.map(bk), loose: [], strays: [], gone: [], taken: [...NB.taken] };
+  const o = { v: 1, mv: 2, ls: layoutSig(), day: today(), cur: CARRY.cur, carry: CARRY.list.map(bk), loose: [], strays: [], gone: [], taken: [...NB.taken] };
   for (const e of CELLS.values()) { if (!e.r || e.r.b.big && !e.items.length && !e.strays.length && !e.out.some(g => g.gone)) continue;
     for (const it of e.items) if (it.kind === 'book' && o.loose.length < 150) o.loose.push([at(e), e.side, bk(it.book), it.p.map(r3), r3(it.ry || 0), it.up || 1]);
     for (const s of e.strays) o.strays.push([at(e), e.side, s.shelf, s.vol, bk(s.book)]); for (const g of e.out) if (g.gone) o.gone.push([...at(e), e.side, g.shelf, g.vol]); }
   o.bases = bases; return o;
 }
 async function restoreBooks(o) { // needs the saved place and time to be set already
-  if (!o || o.v !== 1 || !Array.isArray(o.bases)) return; const sig = o.ls === layoutSig(), L = G.layout, got = [], nums = new Map(); booksWait = o; let missing = 0;
+  if (!o || o.v !== 1 || !Array.isArray(o.bases)) return; const sig = o.ls === layoutSig(), L = G.layout, got = [], nums = new Map(); booksWait = o; let missing = 0; if (o.mv !== 2) try { o = await booksMovedOver(o); } catch (e) { logError('Could not bring your books over: ' + e.message); }
   const same = sig && o.day === today(), fits = b => b[4] < L.shelves && b[5] < L.perShelf;
   const place = async a => { // [start, floors, segments] -> { floor, seg, r }
     const b = o.bases[a[0]], R = st.recipe, num = (ax, s, k) => { const key = a[0] + '|' + ax + '|' + k; let v = nums.get(key); if (!v) nums.set(key, v = BM.sAdd(s, k)); return v; };
@@ -369,5 +370,7 @@ async function restoreBooks(o) { // needs the saved place and time to be set alr
 }
 function clearBooks() { CARRY.list = []; handThing = null; for (const e of CELLS.values()) { e.out = []; e.strays = []; e.gaps = []; e.items = e.items.filter(it => it.kind !== 'book'); } MOV.clear(); NB.taken.clear(); NB.slots.clear(); syncHeld(); booksChanged(); }
 window.addEventListener('pagehide', () => { if (booksT) saveBooks(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && booksT) saveBooks(); });
+/*@dev*/
 $('dBooks').onclick = () => { closeAll(); const s = sideOf(st.z), c = Math.max(0, Math.min(G.layout.perShelf - 1, slotAt((s ? G.segLen - st.x : st.x) - eff(SEGT.shelvesOf(TPL), TPL).p[0] + eff(SEGT.shelvesOf(TPL), TPL).s[0] / 2, eff(SEGT.shelvesOf(TPL), TPL).s[0]))); for (let i = 0; i < 200 && CARRY.list.length < T.maxBooks; i++) { const v = c + (i & 1 ? 1 : -1) * ((i + 1) >> 1) * 3, sh = i % G.layout.shelves; if (v >= 0 && v < G.layout.perShelf && edgeBookExists(0, 0, s, sh, v) && !slotState(0, 0, s, sh, v).gap) takeBook(bookAt(0, 0, s, sh, v)); } };   // dev: fill your arms
 window.BabelBooks = { GAPS, CARRY, LOOSE, HAND, SLOT, MOV, get NB() { return NB; }, slotState, slotOf, takeBook, putAtFeet, putOnShelf, putBookBack, goToPlace, booksState, saveBooks, restoreBooks, offsetOf, nearDiff, numNear, bagList, looseDraw, clearBooks, npcBooks: f => npcBooks(f), gapsBuild, armsFree, entryAt, get T() { return T; } };   // dev and tests
+/*@/dev*/

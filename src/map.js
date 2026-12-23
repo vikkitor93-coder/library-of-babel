@@ -8,6 +8,9 @@ const mapC = $('mapC');
 // map colours and lettering: marble cells with brass lines on dark stone, oxblood for you and what you pick
 const MC = { out: '#2b2824', edge: '#c9a063', edge2: '#6e5230', lib: '#efece5', cellA: '#f3f0ea', cellB: '#e4dfd5', gap: '#c9bfa9', door: '#3a2f22', stair: '#a8874f', note: '#5e503c', grid: 'rgba(120,86,40,.42)', gridTxt: '#4a3d2b', halo: 'rgba(243,240,234,.92)', you: '#8c1f23', sel: '#8c1f23', origin: '#231b13', find: '#c0661d', ink: '#231b13', lead: 'rgba(35,27,19,.5)', beyond: '#cbc1ab', f: (px, w) => (w || 400) + ' ' + px + 'px Oswald, "Arial Narrow", sans-serif' };
 const L10_2 = Math.log10(2);
+// up close every floor of a segment is a square cell, easy to tap; from a thousand segments a screen on the map is true to scale, and there the
+// library is as tall as it is wide. zF: the zoom of the floors, log10(floors per pixel); mp.z is that of the segments
+const zF = z => { const H = BM.shape(G.layout), t = Math.max(0, Math.min(1, z / 3)); return z + Math.log10(H.seg / H.floor) * t * t * (3 - 2 * t); }, zAx = key => key === 'F' ? zF(mp.z) : mp.z;
 const P10M = new Map();
 const P10B = new Map(), P10wait = new Set();
 function pow10(k, sync) { // 10^k as BigInt, cached in steps; huge powers come from the worker so the page never stalls (null until ready)
@@ -32,7 +35,10 @@ function bigSci(m, e) { // BigInt nearest to m * 10^e (null while a huge power o
 }
 // every Number -> BigInt goes through here: a non-finite number is a bug, reported instead of crashing the map
 function big(x) { if (!Number.isFinite(x)) { logError('Map: a position became ' + x + ' (zoom ' + mp.z + '); it was ignored.'); return 0n; } return BigInt(Math.trunc(x)); }
-async function powReady(e) { const k = Math.floor(e) - 15; if (k > 20000 && pow10(k) == null) { const base = k - (k % 1024); const r = await call('pow10', { k: base }); P10B.set(base, r.v); } }
+async function powReady(z) { for (const e of [z, zF(z)]) await powReady1(e); }
+// a finger is up to a few thousand pixels, or a part of one, from the middle: the powers a little above and below are fetched, too. Always one
+// breath (setTimeout) before whoever waits tries again: a chain of promises alone would keep the page from hearing the worker's answer
+async function powReady1(e) { for (const d of [-19, -15, -10]) { const k = Math.floor(e) + d, base = k - (k % 1024); if (k > 20000 && !P10B.has(base)) { const r = await call('pow10', { k: base }); P10B.set(base, r.v); } } await new Promise(r => setTimeout(r, 0)); }
 // pixels from the view centre to a big-integer position (on one axis)
 // bigLog is cached per holder (marker) and per centre version; when one number dwarfs the other the huge subtraction is skipped
 function lgHold(h, key, v) { const k = '_l' + key; let r = h[k]; if (r === undefined) r = h[k] = bigLog(v); return r; }
@@ -42,9 +48,9 @@ function dLog(v, c, h, key) {
     if (lc > 40 && lv < lc - 17) return { sg: c < 0n ? 1 : -1, lg: lc };
     if (lv > lc + 17) return { sg: v < 0n ? -1 : 1, lg: lv }; }
   const d = v - c; return d === 0n ? { sg: 0, lg: 0 } : { sg: d < 0n ? -1 : 1, lg: bigLog(d) }; }
-function pxFrom(D, o) { if (!D.sg) return -o / Math.pow(10, mp.z); if (D.lg - mp.z > 7) return D.sg * 1e7; return D.sg * Math.pow(10, D.lg - mp.z) - o / Math.pow(10, mp.z); }
-function mPx(m, key) { if (m._v !== mp.ver) { m._v = mp.ver; m._S = dLog(m.S, mp.cS, m, 'S'); m._F = dLog(m.F, mp.cF, m, 'F'); } return key === 'S' ? pxFrom(m._S, mp.oS) : pxFrom(m._F, mp.oF); }
-function cellAt(px, c, o) { const dc = px * Math.pow(10, mp.z) + o; if (Math.abs(dc) < 1e15) return c + big(Math.round(dc)); const d = bigSci(px, mp.z); return d == null ? null : c + d; }
+function pxFrom(D, o, z) { if (!D.sg) return -o / Math.pow(10, z); if (D.lg - z > 7) return D.sg * 1e7; return D.sg * Math.pow(10, D.lg - z) - o / Math.pow(10, z); }
+function mPx(m, key) { if (m._v !== mp.ver) { m._v = mp.ver; m._S = dLog(m.S, mp.cS, m, 'S'); m._F = dLog(m.F, mp.cF, m, 'F'); } return key === 'S' ? pxFrom(m._S, mp.oS, mp.z) : pxFrom(m._F, mp.oF, zF(mp.z)); }
+function cellAt(px, c, o, z) { const dc = px * Math.pow(10, z) + o; if (Math.abs(dc) < 1e15) return c + big(Math.round(dc)); const d = bigSci(px, z); return d == null ? null : c + d; }
 function clampB(v, r) { return v < r[0] ? r[0] : v > r[1] ? r[1] : v; }
 function bigText(v) { // readable label for a BigInt
   const neg = v < 0n, a = neg ? -v : v;
@@ -71,7 +77,7 @@ function setMapMode(m) {
   requestAnimationFrame(() => drawMapAny()); mp.mode = m; $('m2d').classList.toggle('on', m === '2d'); $('m3d').classList.toggle('on', m === '3d'); mapC.classList.toggle('hidden', m !== '2d'); $('map3').classList.toggle('hidden', m !== '3d'); if (m === '3d') map3Init(); drawMapAny(); }
 function drawMapAny() { if (mp.hush || $('map').classList.contains('hidden')) return; if (mp.mode === '3d') map3Draw(); else drawMap(mapC, mp.side, true); }
 function infoLine() {
-  const [sw, sh] = viewPx(), N = mp.z + Math.log10(sw), M = mp.z + Math.log10(sh);
+  const [sw, sh] = viewPx(), N = mp.z + Math.log10(sw), M = zF(mp.z) + Math.log10(sh);
   $('mapScale').innerHTML = mp.z < 0 ? `1 segment = ${Math.round(Math.pow(10, -mp.z))} px` : `1 screen \u2248 ${bigExp(N).replace(/^10\^(.*)$/, '10<sup>$1</sup>')} segments \u00d7 ${bigExp(M).replace(/^10\^(.*)$/, '10<sup>$1</sup>')} floors`;
   if (!mp.sel && !mp.hold) { if (mp._ct !== mp.ver) { mp._ct = mp.ver; mp._ctx = 'Centre: floor ' + bigText(mp.cF) + ', segment ' + bigText(mp.cS) + '. Tap to pick a place.'; } $('mapInfo').textContent = mp._ctx; }
   updateZoomBar();
@@ -110,8 +116,8 @@ function drawMap(cv, side, screen) {
   g.fillStyle = MC.out; g.fillRect(0, 0, W, Hh); let regionParts = []; const pts = [], used = []; // marker spots; label boxes already drawn (later labels move until clear)
   // the library (outside it: beyond the end)
   if (mp.bounds) {
-    // the library's real shape (wider in the middle floors, stepped at the very end), with a solid edge
-    const known = outlinePx(), bb = mp.bounds, ol = known || [[bPx(bb.s[0], mp.cS, mp.oS) - 0.5 / cpp, bPx(bb.s[1], mp.cS, mp.oS) + 0.5 / cpp, -bPx(bb.f[1], mp.cF, mp.oF) - 0.5 / cpp, -bPx(bb.f[0], mp.cF, mp.oF) + 0.5 / cpp]]; let x0, x1, y0, y1;
+    // the library's real shape (a square: as tall as it is wide), with a solid edge
+    const known = outlinePx(), bb = mp.bounds, zf = zF(z), hf = 0.5 / Math.pow(10, zf), ol = known || [[bPx(bb.s[0], mp.cS, mp.oS, z) - 0.5 / cpp, bPx(bb.s[1], mp.cS, mp.oS, z) + 0.5 / cpp, -bPx(bb.f[1], mp.cF, mp.oF, zf) - hf, -bPx(bb.f[0], mp.cF, mp.oF, zf) + hf]]; let x0, x1, y0, y1;
     { x0 = Infinity; x1 = -Infinity; y0 = Infinity; y1 = -Infinity; const R = ol.map(r => [Math.max(-10, cx + r[0]), Math.min(W + 10, cx + r[1]), Math.max(-10, cy + r[2]), Math.min(Hh + 10, cy + r[3])]).filter(r => r[1] > r[0] && r[3] > r[2]);
       g.strokeStyle = MC.edge2; g.lineWidth = 7; R.forEach(r => g.strokeRect(r[0], r[2], r[1] - r[0], r[3] - r[2])); g.strokeStyle = MC.edge; g.lineWidth = 4; R.forEach(r => g.strokeRect(r[0], r[2], r[1] - r[0], r[3] - r[2]));
       g.fillStyle = MC.lib; R.forEach(r => { g.fillRect(r[0] - 0.5, r[2] - 0.5, r[1] - r[0] + 1, r[3] - r[2] + 1); /* half a pixel over: no seam between two pieces */ x0 = Math.min(x0, r[0]); x1 = Math.max(x1, r[1]); y0 = Math.min(y0, r[2]); y1 = Math.max(y1, r[3]); });
@@ -131,10 +137,9 @@ function drawMap(cv, side, screen) {
     }
   }
   // grid lines at powers of ten, with labels
-  const k = Math.max(0, Math.ceil(z + Math.log10(90)));
-  const step = Math.pow(10, k - z); // pixels between lines
   g.strokeStyle = MC.grid; g.lineWidth = 1; g.fillStyle = MC.gridTxt; g.font = MC.f(12);
-  const lines = (axis, c, o, span) => { // grid labels for one axis: the big-number part comes from gridRes (a worker when the numbers are huge)
+  const lines = (axis, c, o, span) => { const z = zAx(axis), k = Math.max(0, Math.ceil(z + Math.log10(90))), step = Math.pow(10, k - z); // pixels between lines
+    // grid labels for one axis: the big-number part comes from gridRes (a worker when the numbers are huge)
     const out = [], R = gridRes(axis, c, k); if (!R) return out;
     const { small, qn, tail, neg, fr } = R; const off = -fr * step - (z < 300 ? o * Math.pow(10, -z) : 0); const n = Math.ceil(span / step) + 1;
     const lab = i => { if (small) { const q = qn + i; if (k === 0 || q === 0) return (q < 0 ? '\u2212' : '') + Math.abs(q).toLocaleString('en-US'); const e = k + Math.floor(Math.log10(Math.abs(q))); return k < 13 && Math.abs(q) * Math.pow(10, k) < 1e15 ? (q * Math.pow(10, k)).toLocaleString('en-US').replace('-', '\u2212') : (q < 0 ? '\u2212' : '') + (Math.abs(q) / Math.pow(10, e - k)).toFixed(2) + '\u00d710^' + BM.fmtInt(e); } const t = ((tail + (neg ? -i : i)) % 10000 + 10000) % 10000; return (neg ? '\u2212' : '') + '\u2026' + String(t).padStart(4, '0') + (k ? '\u00d710^' + BM.fmtInt(k) : ''); };
@@ -200,34 +205,33 @@ function holdTick(t) { if (!mp.hold) { holdRaf = 0; return; } const dt = Math.mi
 function holdStart(dir) { if (mp.hold) return; mp.hold = dir; mp.holdT = 0; holdLast = performance.now(); holdRaf = requestAnimationFrame(holdTick); }
 function holdStop() { if (!mp.hold) return; mp.hold = 0; mp.holdT = 0; drawMapAny(); infoLine(); }
 function shiftCenter(dxPx, dyPx) { // move the centre by a screen offset (pixels, y down)
-  const cpp = Math.pow(10, mp.z);
   let wait = false;
-  const apply = (c, o, d) => { const t = o + d * cpp; if (Math.abs(t) < 1e12) { const w = Math.trunc(t); return [c + big(w), t - w]; } const b = bigSci(d, mp.z); if (b == null) { wait = true; return [c, o]; } return [c + b, o]; };
-  const pS = apply(mp.cS, mp.oS, dxPx), pF = apply(mp.cF, mp.oF, -dyPx); if (wait) return false;
+  const apply = (c, o, d, z) => { const t = o + d * Math.pow(10, z); if (Math.abs(t) < 1e12) { const w = Math.trunc(t); return [c + big(w), t - w]; } const b = bigSci(d, z); if (b == null) { wait = true; return [c, o]; } return [c + b, o]; };
+  const pS = apply(mp.cS, mp.oS, dxPx, mp.z), pF = apply(mp.cF, mp.oF, -dyPx, zF(mp.z)); if (wait) return false;
   mp.ver++; [mp.cS, mp.oS] = pS; [mp.cF, mp.oF] = pF;
   if (mp.bounds) { mp.cS = clampB(mp.cS, mp.bounds.s); mp.cF = clampB(mp.cF, mp.bounds.f); }
   return true;
 }
-function mapZMax() { if (!mp.bounds) return 6; const b = mp.bounds; if (b._w === undefined) { b._w = bigLog(b.s[1] - b.s[0]); b._h = bigLog(b.f[1] - b.f[0]); } return Math.max(b._w - Math.log10(Math.max(200, mapC.clientWidth || 360)), b._h - Math.log10(Math.max(200, mapC.clientHeight || 400))) + 0.15; }
+function mapZMax() { if (!mp.bounds) return 6; const b = mp.bounds; if (b._w === undefined) { b._w = bigLog(b.s[1] - b.s[0]); const H = BM.shape(G.layout); b._h = bigLog(b.f[1] - b.f[0]) - Math.log10(H.seg / H.floor); } return Math.max(b._w - Math.log10(Math.max(200, mapC.clientWidth || 360)), b._h - Math.log10(Math.max(200, mapC.clientHeight || 400))) + 0.15; }
 // The library's shape comes from a worker of the map's own (so a teleport never waits for the map): pixel rectangles around
 // one view centre at one zoom. While a new answer is on its way the last one is moved and scaled to the view.
 const olm = { r: null, busy: false, w: null, id: 0, wait: new Map() };
-function mapCall(op, data) {
-  if (!olm.w) { olm.w = new Worker(URL.createObjectURL(new Blob([$('mathsrc').textContent + '\n' + $('wsrc').textContent], { type: 'text/javascript' }))); olm.w.onmessage = e => { const p = olm.wait.get(e.data.id); if (!p) return; olm.wait.delete(e.data.id); if (e.data.ok) p[0](e.data); else p[1](new Error(e.data.error || 'Map worker error')); }; olm.w.onerror = e => logError('Map worker: ' + (e.message || 'error')); }
-  const id = ++olm.id; return new Promise((res, rej) => { olm.wait.set(id, [res, rej]); olm.w.postMessage(Object.assign({ id, op, L: G.layout }, data)); });
+function mapCall(op, data, part) {
+  if (!olm.w) { olm.w = new Worker(URL.createObjectURL(new Blob([$('mathsrc').textContent + '\n' + $('wsrc').textContent], { type: 'text/javascript' }))); olm.w.onmessage = e => { const p = olm.wait.get(e.data.id); if (!p) return; if (e.data.partial) { p[2] && p[2](e.data); return; } olm.wait.delete(e.data.id); if (e.data.ok) p[0](e.data); else p[1](new Error(e.data.error || 'Map worker error')); }; olm.w.onerror = e => logError('Map worker: ' + (e.message || 'error')); }
+  const id = ++olm.id; return new Promise((res, rej) => { olm.wait.set(id, [res, rej, part]); olm.w.postMessage(Object.assign({ id, op, L: G.layout }, data)); });
 }
 const olKey = () => mp.ver + ':' + mp.z;
 // pixels from the view centre to a big position on one axis (a shift and one multiplication, however long the numbers are)
-function bPx(v, c, o) { const s = Math.max(0, Math.floor(mp.z / L10_2) - 60), n = Number(s ? (v - c) >> BigInt(s) : v - c) * Math.pow(10, s * L10_2 - mp.z); return Math.max(-1e30, Math.min(1e30, n)) - o * Math.pow(10, -mp.z); }
+function bPx(v, c, o, z) { const s = Math.max(0, Math.floor(z / L10_2) - 60), n = Number(s ? (v - c) >> BigInt(s) : v - c) * Math.pow(10, s * L10_2 - z); return Math.max(-1e30, Math.min(1e30, n)) - o * Math.pow(10, -z); }
 function outlinePx() { // [x0, x1, y0, y1] from the view centre, y down; null until the first answer
   const key = olKey(), r = olm.r;
   if ((!r || r.key !== key) && !olm.busy) {
-    olm.busy = true; const a = { key, F: mp.cF, S: mp.cS, z: mp.z };
-    mapCall('outline', { F: a.F, S: a.S, z: a.z }).then(x => { a.rects = x.rects; olm.r = a; olm.busy = false; drawMapAny(); }).catch(e => { olm.busy = false; logError('Map edges: ' + e.message); });
+    olm.busy = true; const a = { key, F: mp.cF, S: mp.cS, z: mp.z, zf: zF(mp.z) };
+    mapCall('outline', { F: a.F, S: a.S, z: a.z, zf: a.zf }).then(x => { a.rects = x.rects; olm.r = a; olm.busy = false; drawMapAny(); }).catch(e => { olm.busy = false; logError('Map edges: ' + e.message); });
   }
   if (!r) return null; const k2 = key + ':' + mp.oS + ':' + mp.oF; if (r.k2 === k2) return r.now;
-  const k = Math.pow(10, r.z - mp.z), dx = bPx(r.S, mp.cS, mp.oS), dy = -bPx(r.F, mp.cF, mp.oF); r.k2 = k2;
-  return r.now = Math.abs(r.z - mp.z) < 3.5 && Math.abs(dx) + Math.abs(dy) < 5e6 ? r.rects.map(q => [q[0] * k + dx, q[1] * k + dx, q[2] * k + dy, q[3] * k + dy]) : null; // too old to be moved: the plain outer rectangle is drawn meanwhile
+  const zf = zF(mp.z), k = Math.pow(10, r.z - mp.z), kf = Math.pow(10, r.zf - zf), dx = bPx(r.S, mp.cS, mp.oS, mp.z), dy = -bPx(r.F, mp.cF, mp.oF, zf); r.k2 = k2;
+  return r.now = Math.abs(r.z - mp.z) < 3.5 && Math.abs(dx) + Math.abs(dy) < 5e6 ? r.rects.map(q => [q[0] * k + dx, q[1] * k + dx, q[2] * kf + dy, q[3] * kf + dy]) : null; // too old to be moved: the plain outer rectangle is drawn meanwhile
 }
 // a tap on or near the drawn edge snaps to the exact edge: which way on each axis (0 = no snap)
 function edgeSnap(px, py) {
@@ -240,8 +244,8 @@ function edgeSnap(px, py) {
   return { S, F };
 }
 function pickAt(px, py, side) { // px, py: offset from the view centre in pixels
-  if (pow10(Math.floor(mp.z) - 15) === null) { powReady(mp.z).then(() => pickAt(px, py, side)); $('mapInfo').textContent = 'Working…'; return null; }
-  const S = clampB(cellAt(px, mp.cS, mp.oS), mp.bounds ? mp.bounds.s : [-(10n ** 9n), 10n ** 9n]), F = clampB(cellAt(-py, mp.cF, mp.oF), mp.bounds ? mp.bounds.f : [-(10n ** 9n), 10n ** 9n]);
+  const s0 = cellAt(px, mp.cS, mp.oS, mp.z), f0 = cellAt(-py, mp.cF, mp.oF, zF(mp.z)); if (s0 === null || f0 === null) { powReady(mp.z).then(() => pickAt(px, py, side)); $('mapInfo').textContent = 'Working…'; return null; }
+  const S = clampB(s0, mp.bounds ? mp.bounds.s : [-(10n ** 9n), 10n ** 9n]), F = clampB(f0, mp.bounds ? mp.bounds.f : [-(10n ** 9n), 10n ** 9n]);
   mp.sel = { F, S, side, snap: edgeSnap(px, py), out: !!mp.olDrawn && !mp.olDrawn.some(r => px >= r[0] && px <= r[1] && py >= r[2] && py <= r[3]) }; showPick(); drawMapAny(); return mp.sel;
 }
 function showPick() {
@@ -340,6 +344,7 @@ $('gGo').onclick = async () => {
   $('gMsg').textContent = 'Working…';
   try {
     const code = [$('gCode').value, $('gFloor').value, $('gSeg').value].find(v => /babel:/.test(v)); if (code) { await codeGo(code); $('gCode').value = ''; return; }   // a place code (front.js)
+    if (numWanted()) { await goBookNumber(numWanted(), (+$('gPage').value || 1) - 1); numTyped = null; $('gNum').value = ''; return; }
     const side = +$('gSide').value, shelf = (+$('gShelf').value || 0) - 1, vol = (+$('gVol').value || 0) - 1, page = (+$('gPage').value || 1) - 1, t = mp.tele;
     if (shelf >= G.layout.shelves || vol >= G.layout.perShelf) throw new Error('Shelf 1-' + G.layout.shelves + ', book 1-' + G.layout.perShelf);
     const clean = v => (v || '0').replace(/[\s,_]/g, '').replace('\u2212', '-'), fs = $('gFloor').value.trim(), ss = $('gSeg').value.trim(), pf = !!t && fs === t.fText, ps = !!t && ss === t.sText;
@@ -347,7 +352,7 @@ $('gGo').onclick = async () => {
     // each number is the picked one, exactly, unless its box was changed; long typed numbers are read in the worker
     const typed = v => withWork('Reading the numbers…', () => call('parse', { str: clean(v) }), 20000).then(r => BM.sNorm(r.s)), picked = v => withWork('Working out the place…', prog => call('frombig', { list: [v] }, m => prog(m.progress)), 20000).then(r => BM.sNorm(r.s[0]));
     if (pf && ps) await teleBig(t.F, t.S, side, shelf, vol, page, t.snap); else await teleAt(pf ? await picked(t.F) : await typed(fs), ps ? await picked(t.S) : await typed(ss), side, shelf, vol, page, null);
-  } catch (e) { $('gMsg').textContent = e.cancelled ? 'Cancelled.' : 'Could not teleport: ' + e.message; if (!e.cancelled && !/place code/.test(e.message)) logError('Teleport failed: ' + e.message); }
+  } catch (e) { $('gMsg').textContent = e.cancelled ? 'Cancelled.' : (/book number|fewer books|book is number/.test(e.message) ? '' : 'Could not teleport: ') + e.message; if (!e.cancelled && !/place code|book number|fewer books|book is number/.test(e.message)) logError('Teleport failed: ' + e.message); }
 };
 $('mRand').onclick = async () => { const sd = nextSeed(); let c; try { c = (await withWork('Choosing a place…', () => call('addr', { kind: 'rand', seed: sd }))).coords; } catch (e) { return; } c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg); closeAll(); teleport(c.floor, c.seg, c.side, { b: { k: 'r', sd }, df: 0, ds: 0 }, 800); toast('Somewhere at random: ' + fmtPlace(c.floor, c.seg)); };
 

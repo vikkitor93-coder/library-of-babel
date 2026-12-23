@@ -55,12 +55,47 @@ function parseDecimal(str) {
 
 
 // ---------- the library's edges ----------
-// A place (floor, segment) exists when Q <= Qmax, where Q interleaves the zigzag codes: floor code digits at even positions,
-// segment code digits at odd ones. Odd codes are negative numbers.
-function Mq() { return BM.qmax(BM.per(LAY)); }
+// The library is a rectangle: every floor has W segments, only the very last floor is shorter (math.js, "address <-> coordinates").
+// In codes (0, 1, 2, 3 ... = 0, -1, 1, -2 ...): segment code <= WM on every floor below code FM, and <= SM on floor code FM.
+// the furthest place along one axis in the direction of v's sign, no further than v, with the other number fixed; null if there is none
+function edgeOf(which, f, s) {
+  const E = BM.ends(LAY), onSeg = which !== 'floor', v = onSeg ? s : f, o = BM.zz(onSeg ? f : s); let u;
+  if (onSeg) { const c = BM.cmpU(o, E.FM); if (c > 0) return null; u = c === 0 ? E.SM : E.WM; } else { if (BM.cmpU(o, E.WM) > 0) return null; u = BM.cmpU(o, E.SM) <= 0 ? E.FM : BM.subU(E.FM, 1); }
+  const z = BM.zz(v); if (BM.cmpU(z, u) < 0) u = z;
+  const odd = u.reduce((x, d) => x + (d & 1), 0) & 1; // 95 is odd: parity of the code = parity of its digit sum. Odd codes are negative numbers
+  if (odd !== (v.neg ? 1 : 0)) { if (!u.length) return null; u = BM.subU(u, 1); }
+  return BM.unzz(u);
+}
+// a floor or segment as a share of the whole height or width: only for telling which of two places is nearer
+function share(v, ax) { const H = BM.shape(LAY); let x = BM.topNum(v.d, H.m); for (let i = 1; i <= 4; i++) x += (v.d[H.m - i] || 0) * Math.pow(95, -i); return (v.neg ? -x : x) / (ax ? H.w0 : H.F0); }
+// what the page needs to tell, in O(1), whether any cell within +-400,000 floors and segments of (f, s) exists:
+// how far the codes of f and s are from the last floor (rF), from the end of a full floor (rS) and from the end of the last floor (rL)
+let RMAX = null;
+function edgeInfo(f, s) {
+  const E = BM.ends(LAY), P = BM.per(LAY), rel = (a, b) => BM.sDiff({ neg: false, d: a }, { neg: false, d: b }), cf = BM.zz(f), cs = BM.zz(s);
+  if (RMAX == null || RMAX.P !== P) RMAX = { P, r: BM.modSmall(new Uint8Array(N).fill(94), P) };
+  const small = v => BM.isSmall(v) && Math.abs(BM.sNum(v)) < 200000 ? BM.sNum(v) : null;
+  return { rF: rel(cf, E.FM), rS: rel(cs, E.WM), rL: rel(cs, E.SM), sgF: f.neg ? -1 : 1, sgS: s.neg ? -1 : 1, fSmall: small(f), sSmall: small(s), rmax: RMAX.r, L: { shelves: LAY.shelves, perShelf: LAY.perShelf } };
+}
+// the library's shape on the map: one rectangle, and the last floor on top of it or under it. For a view (centre F, S; 10^z segments and
+// 10^zf floors per pixel) in pixels from the centre, [x0, x1, y0, y1], y down.
+let OL = null; const L2 = Math.log10(2);
+function spanOf(c) { return [-((c + 1n) / 2n), c / 2n]; } // codes 0..c are the places from .. to
+function outline(F, S, z, zf) {
+  const P = BM.per(LAY); if (!OL || OL.P !== P) { const E = BM.ends(LAY), B = d => toBig(d, 0, d.length), fm = B(E.FM); OL = { P, last: fm & 1n ? -((fm + 1n) / 2n) : fm / 2n, f: spanOf(fm - 1n), s: spanOf(B(E.WM)), sl: spanOf(B(E.SM)) }; }
+  const C = [2n * F, 2n * S], sh = [zf, z].map(z => BigInt(Math.max(0, Math.floor(z / L2) - 60))), k = [zf, z].map((z, ax) => Math.pow(10, (Number(sh[ax]) - 1) * L2 - z));
+  const px = (ax, v, half) => Math.max(-1e30, Math.min(1e30, Number((2n * v + half - C[ax]) >> sh[ax]) * k[ax]));   // in half places, so the border between two places is exact
+  const rect = (f, s) => [px(1, s[0], -1n), px(1, s[1], 1n), -px(0, f[1], 1n), -px(0, f[0], -1n)];
+  return [rect(OL.f, OL.s), rect([OL.last, OL.last], OL.sl)].filter(r => r[1] > -1e7 && r[0] < 1e7 && r[3] > -1e7 && r[2] < 1e7);
+}
+
+// ---------- places saved before 22 December 2026 ----------
+// Then all digits of the cell number were dealt out in turn, and the library was five times wider than tall, with a staircase at its end.
+// A quick teleport to an edge was kept as "the top right corner" and the like: these two find where that was.
+function oldQ() { const x = new Uint8Array(N).fill(94); BM.divSmall(x, N, BM.per(LAY)); return x; }
 // the largest code for one axis (0 floor, 1 segment) that is <= the code A and keeps Q <= Qmax with the other code O fixed; null if none
-function maxCode(ax, A, O) {
-  const M = Mq(), q = BM.tlen(M);
+function maxCodeOld(ax, A, O) {
+  const M = oldQ(), q = BM.tlen(M);
   const top = Math.max(q - 1, A.length ? 2 * (A.length - 1) + ax : 0, O.length ? 2 * (O.length - 1) + 1 - ax : 0);
   const out = new Uint8Array((top >> 1) + 2);
   const dig = (D, i) => (i >> 1) < D.length ? D[i >> 1] : 0;
@@ -80,68 +115,28 @@ function maxCode(ax, A, O) {
   }
   return BM.trim(out);
 }
-// the edge value of one number with the other fixed: the place furthest out in the direction of v's sign, no further than v
-function edgeOf(which, f, s) {
+function edgeOfOld(which, f, s) {
   const ax = which === 'floor' ? 0 : 1, v = ax ? s : f, o = ax ? f : s;
-  let u = maxCode(ax, BM.zz(v), BM.zz(o)); if (!u) return null;
+  let u = maxCodeOld(ax, BM.zz(v), BM.zz(o)); if (!u) return null;
   const odd = u.reduce((x, d) => x + (d & 1), 0) & 1; // 95 is odd: parity of the code = parity of its digit sum
   if (odd !== (v.neg ? 1 : 0)) { if (!u.length) return null; u = BM.subU(u, 1); }
   return BM.unzz(u);
 }
-// a floor or segment as a share of the largest one (-0.5 ... 0.5), good to about 14 digits: only for telling which of two places is nearer
-function share(v) { const K = (BM.tlen(Mq()) + 1) >> 1; let x = 0; for (let k = Math.max(0, K - 8); k < v.d.length; k++) x += v.d[k] * Math.pow(95, k - K); return v.neg ? -x : x; }
-// what the page needs to tell, in O(1), whether any cell within +-400,000 floors and segments of (f, s) exists:
-// the codes' last 3 digits, and how the rest compares with Qmax for each carry (-1, 0, +1) on either code
-let RMAX = null;
-function edgeInfo(f, s) {
-  const M = Mq(), q = BM.tlen(M), cf = BM.zz(f), cs = BM.zz(s);
-  const low = d => (d[0] || 0) + 95 * (d[1] || 0) + 9025 * (d[2] || 0);
-  const high = d => d.length > 3 ? BM.trim(d.slice(3)) : new Uint8Array(0);
-  const adj = (H, c) => c === 0 ? H : c > 0 ? BM.addU(H, 1) : (BM.tlen(H) ? BM.subU(H, 1) : null);
-  const cmpHigh = (HF, HS) => {
-    if (!HF || !HS) return null;
-    const top = Math.max(q - 1, HF.length ? 2 * (HF.length - 1) + 6 : 0, HS.length ? 2 * (HS.length - 1) + 7 : 0);
-    for (let i = top; i >= 6; i--) { const d = (i & 1) ? (((i - 7) >> 1) < HS.length ? HS[(i - 7) >> 1] : 0) : (((i - 6) >> 1) < HF.length ? HF[(i - 6) >> 1] : 0), mi = i < q ? M[i] : 0; if (d !== mi) return d < mi ? -1 : 1; }
-    return 0;
-  };
-  const hf = high(cf), hs = high(cs), hi = [];
-  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) hi.push(cmpHigh(adj(hf, a), adj(hs, b)));
-  let Mlow = 0; for (let i = 5; i >= 0; i--) Mlow = Mlow * 95 + (M[i] || 0);
-  if (RMAX == null || RMAX.P !== BM.per(LAY)) { const A = new Uint8Array(N).fill(94); RMAX = { P: BM.per(LAY), r: BM.modSmall(A, BM.per(LAY)) }; }
-  const small = v => BM.isSmall(v) && Math.abs(BM.sNum(v)) < 200000 ? BM.sNum(v) : null;
-  return { lf: low(cf), ls: low(cs), sgF: f.neg ? -1 : 1, sgS: s.neg ? -1 : 1, fSmall: small(f), sSmall: small(s), hi, Mlow, rmax: RMAX.r, L: { shelves: LAY.shelves, perShelf: LAY.perShelf } };
-}
-// the library's shape on the map. Every existing place lies in one of a chain of rectangles: compare Q with the last Q digit
-// by digit from the top; at each digit, everything with a smaller one is a rectangle that exists, and what ties goes on to
-// the next digit. Each is 95 times smaller in one direction, so the end of the library is a staircase of ever smaller steps
-// that closes in on the last segment (and, the codes being zigzag, its mirror images: +- floor, +- segment).
-// For a view (centre F, S; 10^z segments per pixel) only the steps between about 10^14 views and a tenth of a pixel matter.
-// Returns the rectangles in pixels from the centre, [x0, x1, y0, y1], y down; the last, tied one counts as existing.
-let OL = null; const L2 = Math.log10(2);
-function lg10(v) { if (v < 0n) v = -v; if (v === 0n) return 0; let n = 0; for (let k = 4194304; k >= 512; k /= 2) { const x = v >> BigInt(k); if (x > 0n) { v = x; n += k; } } return Math.log10(Number(v)) + n * L2; } // log10, to within 0.3
-function outline(F, S, z) {
-  const P = BM.per(LAY), M = Mq(), q = BM.tlen(M);
-  if (!OL || OL.P !== P) { const d = [new Uint8Array((q + 1) >> 1), new Uint8Array(q >> 1)]; for (let i = 0; i < q; i++) d[i & 1][i >> 1] = M[i]; OL = { P, d, c: d.map(x => toBig(x, 0, x.length)), win: null }; }
-  const abs = v => v < 0n ? -v : v, below = (i, ax) => (i + 2 - ax) >> 1;  // how many digits a number has at positions 0..i of Q
-  const dist = Math.max(lg10(abs(F) - OL.c[0] / 2n), lg10(abs(S) - OL.c[1] / 2n)), w = Math.max(z + 3.2, dist);
-  const i0 = Math.min(q - 1, Math.max(3, Math.ceil(2 * (w + 14) / BM.LOG10_95))), i1 = Math.min(i0, Math.max(0, Math.floor(2 * (z - 1) / BM.LOG10_95) - 1, dist > z + 5 ? Math.floor(2 * (dist - 6) / BM.LOG10_95) : 0));
-  let W = OL.win;
-  if (!W || W.i0 !== i0 || W.i1 > i1) { // the powers of 95 and the tied part of both codes for this range of digits (kept while panning)
-    const k1 = i1 >> 1, k0 = below(i0, 0), pow = new Map(); let p = 1n, b = 95n; for (let e = k1; e > 0; e = Math.floor(e / 2)) { if (e & 1) p *= b; if (e > 1) b *= b; }
-    for (let k = k1; k <= k0; k++) { pow.set(k, p); p *= 95n; }
-    W = OL.win = { i0, i1, pow, base: [0, 1].map(ax => OL.c[ax] - toBig(OL.d[ax], 0, Math.min(OL.d[ax].length, below(i0, ax)))) };
-  }
-  const sh = BigInt(Math.max(0, Math.floor(z / L2) - 60)), f = Math.pow(10, (Number(sh) - 1) * L2 - z), C2 = [2n * F, 2n * S];
-  // the border before code c, in pixels: codes 0, 1, 2, 3 are places 0, -1, 1, -2; worked out in half places, so it is exact
-  const px = (ax, c, neg) => { const e = BigInt.asUintN(1, c) === 0n ? 1n : 0n, v = Number(((neg ? -(c + e) : c - e) - C2[ax]) >> sh) * f; return Math.max(-1e30, Math.min(1e30, v)); };
-  const both = (ax, c0, c1) => [[px(ax, c0, false), px(ax, c1, false)], [px(ax, c1, true), px(ax, c0, true)]];
-  const A = W.base.slice(), out = [];
-  for (let i = i0; i >= i1; i--) {
-    const ax = i & 1, o = 1 - ax, B = W.pow.get(i >> 1), m = BigInt(M[i]), hi = A[ax] + (i === i1 ? m + 1n : m) * B;
-    if (hi > A[ax]) { const r = []; r[ax] = both(ax, A[ax], hi); r[o] = both(o, A[o], A[o] + (W.pow.get(below(i, o)) || 95n ** BigInt(below(i, o)))); for (const [f0, f1] of r[0]) for (const [s0, s1] of r[1]) if (s1 > -1e7 && s0 < 1e7 && -f0 > -1e7 && -f1 < 1e7) out.push([s0, s1, -f1, -f0]); }
-    A[ax] += m * B;
-  }
-  return out;
+// base = a place saved then (m.was: by its numbers; m.edge: as an edge) or a book that knows its place itself (its new numbers): where it is now, and
+// for each of m.steps ([floors, segments] walked from it) the steps that lead to the same books now, or the place itself where steps do not do
+function oldPlace(m) {
+  const at0 = (f, s) => ({ side: 0, shelf: 0, vol: 0, floor: f, seg: s }), outside = () => new Error('This place was never inside the library'); let was, now, A;
+  if (m.edge) { let f = BM.S(0), s = f; const huge = neg => ({ neg, d: new Uint8Array(N).fill(94) }), { row, col } = m.edge; if (row !== 'mid') f = edgeOfOld('floor', huge(row === 'bottom'), s); if (col !== 'mid') s = edgeOfOld('seg', f, huge(col === 'low')); was = at0(f, s); } else was = at0(BM.sNorm(m.f), BM.sNorm(m.s));
+  if (m.was || m.edge) { A = BM.coordsToAddrOld(was, LAY); if (!A) throw outside(); now = BM.addrToCoords(A, LAY); } else { A = BM.coordsToAddr(was, LAY); if (!A) throw outside(); now = was; was = BM.addrToCoordsOld(A, LAY); }
+  // nearly everywhere a step is still a step, up to its direction (the sign of a number hangs on its top digits); not near floor 0 or segment 0 of far places, nor in the last rows
+  const H = BM.shape(LAY), far = v => v.d.length > 12, room = v => { const m3 = v.d.subarray(6, 12); return !m3.every(x => x === 0) && !m3.every(x => x === 94); };
+  const plainSteps = far(was.floor) && far(was.seg) && far(now.floor) && far(now.seg) && room(was.floor) && room(was.seg) && room(now.floor) && room(now.seg) && BM.topNum(BM.zz(now.floor), H.m) < H.F0, ff = was.floor.neg === now.floor.neg ? 1 : -1, fs = was.seg.neg === now.seg.neg ? 1 : -1;
+  const steps = (m.steps || []).map(([df, ds]) => {
+    if (!df && !ds) return { df: 0, ds: 0 }; if (plainSteps && Math.abs(df) < 1e9 && Math.abs(ds) < 1e9) return { df: df * ff, ds: ds * fs };
+    const B = BM.coordsToAddrOld(at0(BM.sAdd(was.floor, df), BM.sAdd(was.seg, ds)), LAY); if (!B) return { gone: true };
+    const to = BM.addrToCoords(B, LAY), a = BM.sDiff(to.floor, now.floor), b = BM.sDiff(to.seg, now.seg); return Math.abs(a) < 1e9 && Math.abs(b) < 1e9 ? { df: a, ds: b } : { f: to.floor, s: to.seg };
+  });
+  return { f: now.floor, s: now.seg, steps, plain: plainSteps };
 }
 
 let LAY = BM.DEF; // current library layout (shelves, books per shelf)
@@ -232,7 +227,7 @@ self.onmessage = function (e) {
           else if (!m.snapS) c = [[edgeOf('floor', huge(m.snapF), sg), sg]];
           else { // a corner: follow the row to its end, then up or down; or the other way round; the one nearer to what was picked
             const s1 = edgeOf('seg', f0, huge(m.snapS)), f1 = s1 && edgeOf('floor', huge(m.snapF), s1), f2 = edgeOf('floor', huge(m.snapF), sg), s2 = f2 && edgeOf('seg', f2, huge(m.snapS)); c = [[f1, s1], [f2, s2]]; }
-          c = c.filter(p => has(p[0], p[1])); if (c.length > 1) { const far = p => Math.abs(share(p[0]) - share(f)) + Math.abs(share(p[1]) - share(sg)); if (far(c[1]) < far(c[0])) c.reverse(); }
+          c = c.filter(p => has(p[0], p[1])); if (c.length > 1) { const far = p => Math.abs(share(p[0], 0) - share(f, 0)) + Math.abs(share(p[1], 1) - share(sg, 1)); if (far(c[1]) < far(c[0])) c.reverse(); }
           if (c.length) { f = c[0][0]; sg = c[0][1]; }
         }
         if (!has(f, sg)) {
@@ -247,25 +242,42 @@ self.onmessage = function (e) {
       case 'edgePlace': { // exact places on the library's edges: rows top / middle / bottom floor, columns lowest / 0 / highest segment
         let f = BM.S(0), sg = BM.S(0);
         const huge = neg => ({ neg, d: new Uint8Array(N).fill(94) });
-        if (m.row === 'top' || m.row === 'bottom') f = edgeOf('floor', huge(m.row === 'bottom'), BM.S(0));
-        if (m.col === 'low' || m.col === 'high') sg = edgeOf('seg', f, huge(m.col === 'low'));
+        if (m.col === 'low' || m.col === 'high') sg = edgeOf('seg', f, huge(m.col === 'low'));   // first to the end of a full corridor, then up or down: a corner is a corner of the square, also where the last floor is shorter
+        if (m.row === 'top' || m.row === 'bottom') f = edgeOf('floor', huge(m.row === 'bottom'), sg);
         if (!f || !sg || !BM.coordsToAddr({ side: 0, shelf: 0, vol: 0, floor: f, seg: sg }, LAY)) throw new Error('no such edge place');
         post({ id, ok: true, f, s: sg, edge: edgeInfo(f, sg) }); return;
       }
-      case 'outline': post({ id, ok: true, rects: outline(m.F, m.S, m.z) }); return;
+      case 'outline': post({ id, ok: true, rects: outline(m.F, m.S, m.z, m.zf) }); return;
       case 'tobig': post({ id, ok: true, v: m.list.map(sToBig) }); return;
       case 'frombig': { fbDone = 0; fbTotal = m.list.reduce((a, v) => a + Math.max(1, (v < 0n ? -v : v).toString(16).length * 4 / 6.57 / 32), 0); fbProg = f => post({ id, ok: true, partial: true, progress: Math.min(0.99, f) }); const s = m.list.map(bigToS); fbProg = null; post({ id, ok: true, s }); return; }
       case 'bounds': { // the outer edges: the lowest and highest floor and segment anywhere (the shape itself: 'outline')
-        const all = new Uint8Array(N).fill(94), none = new Uint8Array(0), f = maxCode(0, all, none), g = maxCode(1, all, none), F = toBig(f, 0, f.length), S = toBig(g, 0, g.length);
-        post({ id, ok: true, f: [-(F + 1n) / 2n, F / 2n], s: [-(S + 1n) / 2n, S / 2n] }); return;
+        const E = BM.ends(LAY); post({ id, ok: true, f: spanOf(toBig(E.FM, 0, E.FM.length)), s: spanOf(toBig(E.WM, 0, E.WM.length)) }); return;
       }
+      case 'cellNumber': { const base = BM.cellNumber(BM.sNorm(m.f), BM.sNorm(m.s), LAY); if (!base) post({ id, ok: false, beyond: true, error: 'Beyond the end of the library' }); else post({ id, ok: true, base }); return; } // short numbers for all books of a segment
+      case 'number': { // every digit of a book's number: its address A + 1
+        if (!coordsOk(m.c)) throw new Error('Bad coordinates'); const A = BM.coordsToAddr(m.c, LAY); if (!A) { post({ id, ok: false, beyond: true, error: 'Beyond the end of the library' }); return; }
+        const n = { neg: false, d: BM.addU(BM.trim(A), 1) }, key = 'A' + sKey(n); let str = decCache.get(key);
+        if (!str) { str = bigToDec(sToBig(n), f => post({ id, ok: true, partial: true, progress: f })); decCache.set(key, str); if (decCache.size > 12) decCache.delete(decCache.keys().next().value); }
+        post({ id, ok: true, str }); return;
+      }
+      case 'byNumber': { // the book with a number, written in decimal digits
+        const str = String(m.str).replace(/[\s,._\u2019']/g, ''); if (!/^\d+$/.test(str)) throw new Error('A book number has only digits');
+        const top = 'The library has fewer books than that: the highest number has ' + BM.fmtInt(Math.floor(N * BM.LOG10_95) + 1) + ' digits'; if (str.replace(/^0+/, '').length > Math.floor(N * BM.LOG10_95) + 1) throw new Error(top);
+        fbDone = 0; fbTotal = Math.max(1, str.length / BM.LOG10_95 / 32); fbProg = f => post({ id, ok: true, partial: true, progress: Math.min(0.99, f) }); let n; try { n = parseDecimal(str); } finally { fbProg = null; }
+        if (!n.d.length) throw new Error('The first book is number 1'); const A = BM.subU(n.d, 1); if (A.length > N) throw new Error(top);
+        const x = new Uint8Array(N); x.set(A); const c = BM.addrToCoords(x, LAY); post({ id, ok: true, coords: pub(c), edge: edgeInfo(c.floor, c.seg) }); return;
+      }
+      case 'moved': post(Object.assign({ id, ok: true }, oldPlace(m))); return;   // where the books of an old place stand now
       case 'parse': { const s = parseDecimal(m.str); post({ id, ok: true, s }); return; }
+      /*@dev*/
       case 'selftest': post({ id, ok: true, report: selfTest(m.seed >>> 0, m.quick, m.layouts) }); return;
+      /*@/dev*/
       default: throw new Error('Unknown op ' + m.op);
     }
   } catch (err) { post({ id, ok: false, error: String(err && err.message || err) }); }
 };
 
+/*@dev*/
 function selfTest(seed, quick, layouts) {
   layouts = layouts && layouts.length ? layouts : [BM.DEF];
   const rnd = BM.mulberry(seed || 1);
@@ -304,6 +316,7 @@ function selfTest(seed, quick, layouts) {
   const end = BM.addrToCoords(new Uint8Array(N).fill(94), L);
   const past = Object.assign({}, end, { floor: BM.sAdd(end.floor, end.floor.neg ? -1 : 1) });
   ok('a floor past the last one is refused' + tag, BM.coordsToAddr(past, L) === null);
+  { const H = BM.shape(L); ok('as tall as wide' + tag, Math.abs(H.F0 * H.floor / (H.w0 * H.seg) - 1) < 3e-5, (H.F0 * H.floor / (H.w0 * H.seg)).toFixed(9)); }
   let nf = 0;
   for (let k = 0; k < (quick ? 8 : 16); k++) {
     const big = k % 2 === 0; const a = new Uint8Array(N);
@@ -361,4 +374,5 @@ function selfTest(seed, quick, layouts) {
   ok('huge floor number: decimal round trip and short form', BM.sEq(back, huge) && dec.replace('-', '').startsWith(info.lead) && dec.endsWith(String(info.tail).padStart(6, '0')) && dec.replace('-', '').length === info.digits, info.digits + ' digits');
   return { tests: out, passed: out.filter(t => t.pass).length, total: out.length, ms: Math.round(performance.now() - t0) };
 }
+/*@/dev*/
 })();

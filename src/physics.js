@@ -188,7 +188,7 @@ async function loadGlowList() {
   for (const b of bookmarks) {
     if (b.vol == null) continue;
     try {
-      if (!b._c) { const r = await resolveRecipe(b.r); Object.defineProperty(b, '_c', { value: { floor: r.floor, seg: r.seg }, enumerable: false, writable: true }); }
+      await bmPlace(b);
       out.push({ side: b.side, shelf: b.shelf, vol: b.vol, floor: b._c.floor, seg: b._c.seg, kind: 'bm', name: b.name });
     } catch (e) { }
   }

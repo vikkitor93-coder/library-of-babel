@@ -20,11 +20,12 @@ function baseTex(name, o) {
   TX[name] = { c, t, name }; return t;
 }
 let texMinute = -1;
-function updateDynamicTex() {
-  const m = Math.floor(st.time); if (m === texMinute) return; texMinute = m;
-  ['clock', 'daysign'].forEach(n => { const x = TX[n]; if (x) { drawTex(n, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; } });
+let texDay = -1;
+function updateDynamicTex(all) { // the clock once a minute, but only while one is in sight (all: before the far view takes its picture); the sign once a day
+  const m = Math.floor(st.time), d = Math.floor(st.time / 1440), go = n => { const x = TX[n]; if (x) { drawTex(n, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; } };
+  if (d !== texDay && TX.daysign) { texDay = d; go('daysign'); } if (m !== texMinute && (all || CULL.clock || !CULL.on || SAFE.on || (mirrorR && mirrorR.visible))) { texMinute = m; go('clock'); }
 }
-function redrawAllTex() { Object.values(TX).forEach(x => { drawTex(x.name, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; }); }
+function redrawAllTex() { texDay = texMinute = -1;  Object.values(TX).forEach(x => { drawTex(x.name, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; }); }
 // ---------- geometry ----------
 const { boxG, merge, uvScale, stepCount } = GEO;
 // effective size and segment-local position (gallery side 0) after anchor and fit
@@ -137,7 +138,7 @@ function meshCell(m, si, fi, side) { const u = m.userData, l = u.cells || lib.us
 const ZM0 = typeof THREE !== 'undefined' ? new THREE.Matrix4().makeScale(0, 0, 0) : null;
 function roomTick(out) { // the player changed sides (fell across, teleported) or came closer to the other rest area: move the real rooms over
   if (!lib) return; const s = sideOf(st.z), g = roomSeg(s), nr = roomNear(s, g); out = !!out; if (s === ROOM.side && g === ROOM.seg && nr === ROOM.near && out === ROOM.out) return; ROOM.out = out; ROOM.side = s; ROOM.seg = g; ROOM.near = nr; hiddenInst = [];
-  roomSort(); for (const m of lib.children) if (m.isInstancedMesh && !m.userData.rep && !m.userData.lastBooks) roomFill(m);
+  roomSort(); for (const m of lib.children) if (m.isInstancedMesh && !m.userData.rep) roomFill(m);
   EDGE.key = ''; if (typeof refreshOverlays === 'function') refreshOverlays();
 }
 // ---------- things that repeat along the corridor: real pieces near the player, a flat picture further away ----------
@@ -190,10 +191,11 @@ function* libSteps(first) {
   singles.forEach(sg => { const g = sg.geo.clone().applyMatrix4(sg.ud.om); sg.geo.dispose(); add(g, sg.mat, sg.ud, sg.ud.interior ? inner : real); });
   batches.forEach(b => { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs }, b.inside ? inner : real); b.geos.forEach(g => g.dispose()); });
   REP.list.forEach(q => { q.cap = Math.min(4000, q.repeat.n * 9); q.mesh = new THREE.InstancedMesh(q.geo, q.mat, q.cap); q.mesh.count = 0; q.mesh.frustumCulled = false; q.mesh.userData = { rep: true, obj: q.o, cells: [] }; q.mesh.raycast = () => { }; lib.add(q.mesh); calls++; tris += triCount(q.geo) * Math.min(q.cap, 60); });
+  lib.matrixAutoUpdate = false; lib.children.forEach(m => { m.matrixAutoUpdate = false; });   // nothing in it ever moves as a whole
   scene.add(lib); lib.userData.tris = tris; lib.userData.calls = calls; applySky(TPL, scene);
   lkUniforms(TPL); if (first) yield* first(); yield* farSteps(); yield;
   COL.boxes = solidBoxes(TPL); COL.doors = doorBoxes(TPL); COL.key = '';
-  EDGE.key = ''; EDGE.lastBooks = null;
+  EDGE.key = '';
   refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); if (typeof npcRebuild === 'function') npcRebuild(); yield 'draw';
   yield* mirrorSteps();
 }
@@ -216,7 +218,7 @@ function* mirrorSteps() {
 // ---------- only what the camera can see ----------
 // Every mesh holds one instance per cell around the player. Before a picture the instances outside the view are left out, and so are the rooms behind the
 // wall while no doorway to them is in view. Picking and hiding go on working with the full lists: they are swapped back right after the picture.
-const CULL = { on: true, list: [], f: null, b: null, n: 0 };
+const CULL = { on: true, list: [], f: null, b: null, n: 0, lean: [], twice: null, tick: 0 };
 function cullBox(m) { const u = m.userData; if (u.cbox) return u.cbox; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); return u.cbox = g.boundingBox.clone().expandByScalar(0.02); }
 function cullDoors(cam) { // can the rooms behind the wall be seen? In a room yes; from the gallery only through an opening
   if (Math.abs(cam.position.z) > wallZ() - 0.3) return true; const lay = FAR.lay; if (!lay || !lay.openings.length) return true; const b = CULL.b, L = G.segLen, W = lay.W, s = ROOM.side < 0 ? 0 : ROOM.side;
@@ -224,10 +226,11 @@ function cullDoors(cam) { // can the rooms behind the wall be seen? In a room ye
   return false;
 }
 function cullIn(cam) {
-  CULL.list.length = 0; CULL.n = 0; if (!CULL.on || !cam || !lib || SAFE.on) return; if (!CULL.f) { CULL.f = new THREE.Frustum(); CULL.b = new THREE.Box3(); CULL.m = new THREE.Matrix4(); }
+  CULL.list.length = 0; CULL.n = 0; CULL.clock = false; if (!CULL.on || !cam || !lib || SAFE.on) return; if (!CULL.f) { CULL.f = new THREE.Frustum(); CULL.b = new THREE.Box3(); CULL.m = new THREE.Matrix4(); }
   cam.updateMatrixWorld(); CULL.m.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix); CULL.f.setFromProjectionMatrix(CULL.m); const f = CULL.f, b = CULL.b, doors = cullDoors(cam), inside = Math.abs(cam.position.z) > wallZ();
-  for (const m of lib.children) {
-    const u = m.userData; if (!m.isInstancedMesh || !m.visible || !m.count || u.lastBooks || !(u.rep || u.cells)) continue; const inner = !!u.interior; m.renderOrder = inner === inside ? 0 : 1;   // what is nearer first, so what lies behind it costs nothing
+  if (CULL.tick++ % 120 === 0 || CULL.kids !== lib.children.length || CULL.lib !== lib) { CULL.kids = lib.children.length; CULL.lib = lib; leanShared(); }
+  for (const m of lib.children.concat(FAR.rails || [], FAR.occ || [])) {
+    const u = m.userData, far = m === FAR.rails || m === FAR.occ; if (!m.isInstancedMesh || !m.visible || !m.count || !(u.rep || u.cells)) continue; const inner = !!u.interior; if (!far) m.renderOrder = inner === inside ? 0 : 1;   // what is nearer first, so what lies behind it costs nothing
     const src = m.instanceMatrix, a = src.array, N = m.count, box = cullBox(m); let n = 0, sig = 0, d = u.draw; if (!d || d.a.array.length < a.length) { const q = new THREE.InstancedBufferAttribute(new Float32Array(a.length), 16); q.setUsage(THREE.DynamicDrawUsage); d = u.draw = { a: q, sig: NaN, ver: -1, src: null, n: 0 }; }
     const ids = CULL.ids || (CULL.ids = new Uint16Array(8192));
     if (!inner || doors) for (let i = 0; i < N; i++) {
@@ -236,10 +239,22 @@ function cullIn(cam) {
       ids[n++] = i; sig = (sig * 31 + i + 1) % 4294967291;
     }
     if (d.sig !== sig || d.n !== n || d.ver !== src.version || d.src !== src) { const t = d.a.array; for (let j = 0; j < n; j++) { const k = ids[j] * 16; for (let e = 0; e < 16; e++) t[j * 16 + e] = a[k + e]; } d.sig = sig; d.n = n; d.ver = src.version; d.src = src; d.a.updateRange.offset = 0; d.a.updateRange.count = n * 16; d.a.version++; }
+    if (n && TX.clock && m.material.map === TX.clock.t) CULL.clock = true;
     CULL.list.push(m, src, N, m.visible); CULL.n += n; m.instanceMatrix = d.a; m.count = n; if (!n) m.visible = false;
+    if (n) leanIn(m);
   }
+  if (NPC.group && NPC.group.visible) for (const m of NPC.group.children) if (m.isInstancedMesh && m.visible) leanIn(m);
 }
-function cullOut() { const l = CULL.list; for (let i = 0; i < l.length; i += 4) { l[i].instanceMatrix = l[i + 1]; l[i].count = l[i + 2]; l[i].visible = l[i + 3]; } l.length = 0; }
+function cullOut() { const l = CULL.list; for (let i = 0; i < l.length; i += 4) { const m = l[i]; m.instanceMatrix = l[i + 1]; m.count = l[i + 2]; m.visible = l[i + 3]; } l.length = 0; for (const m of CULL.lean) delete m.isInstancedMesh; CULL.lean.length = 0; }
+// three.js r128 describes the vertex data of every instanced mesh anew in each picture, because the list of places could be another one: about 15 calls to the
+// driver per mesh, the largest single part of our own work. We know which list was used last (it is noted when the mesh has really been drawn). If it is the
+// same, the mesh says 'yes' in a way three.js reads as instanced but not as changed: 1 instead of true.
+function leanNote(r, sc, cam, geo, mat) { geo.userData.last = { m: this.instanceMatrix, c: this.instanceColor, mat, v: mat.version }; }
+function leanIn(m) {
+  if (!Object.prototype.hasOwnProperty.call(m, 'onAfterRender')) { m.onAfterRender = leanNote; return; } const k = m.geometry.userData.last, t = m.material;
+  if (!k || CULL.plain || Array.isArray(t) || t.transparent || k.m !== m.instanceMatrix || k.c !== m.instanceColor || k.mat !== t || k.v !== t.version || CULL.twice.has(m.geometry) || renderer.properties.get(t).instancing !== true) return; m.isInstancedMesh = 1; CULL.lean.push(m);
+}
+function leanShared() { const seen = new Set(); CULL.twice = new Set(); scene.traverse(m => { if (!m.isInstancedMesh || NPC.parts && NPC.parts.includes(m)) return; if (seen.has(m.geometry)) CULL.twice.add(m.geometry); seen.add(m.geometry); }); }   // one shape in two meshes: always described anew
 function init3D() {
   if (typeof THREE === 'undefined') { toast('3D could not load. Map, finder and books still work.', 5000); return false; }
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
@@ -253,12 +268,12 @@ function init3D() {
 // the editor's own scene: same materials, its draft's sizes and lamps (three.js lights are not used any more)
 function makeLights(t) { LK.lampTpl = null; return []; }
 function resize() {
-  if (!renderer) return; const w = window.innerWidth, h = window.innerHeight; if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
+  LK.sized(); if (!renderer) return; const w = LK.vw(), h = LK.vh(); if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
   renderer.setPixelRatio(LK.outFor(T.pr)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   if (typeof ed !== 'undefined' && ed.cam) { ed.cam.aspect = w / h; ed.cam.updateProjectionMatrix(); }
 }
 function render() {
-  if (!scene3 || window.__noRender) return;
+  if (!scene3 || window.__noRender || START.hold3D) return;
   if (ed.on) { edRender(); return; }
   const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (LENS.k > 1 && !pc) lensEye(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
@@ -282,5 +297,7 @@ function bookPoint(side, shelf, slot, si, fi) {
   const v = new THREE.Vector3(-e.s[0] / 2 + slotU(slot, e.s[0]), H / 2 - (shelf + 1) * pitch + 0.0175 + GEO.BOOK.L / 2, e.s[2] / 2 - 0.03);
   return v.applyMatrix4(objMatrix(s, TPL)).applyMatrix4(cellMatrix(si, fi, side));
 }
+/*@dev*/
 // dev/test handle for the world renderer (perf counters, scene)
-window.BabelWorld = { REP, ROOM, get mats() { return MATC; }, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, get lib() { return lib; }, render, radii, buildLibrary };
+window.BabelWorld = { CULL, REP, ROOM, get mats() { return MATC; }, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, get lib() { return lib; }, render, radii, buildLibrary };
+/*@/dev*/

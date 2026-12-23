@@ -73,8 +73,8 @@ window.addEventListener('keydown', e => {
   if (k === 'g' && !e.repeat) grabRail();
   if (k === 'z' && !e.repeat && !e.ctrlKey && !e.metaKey && !sheetOpen()) lensStep();
   if (k === 'r' && !e.repeat && pl.falling) wakeInBed();
-  if (k === 'f9' || (k === 'p' && devOn)) { capture(); e.preventDefault(); }
-  if (k === 'escape') { if (input.mouseLook) { stopMouseLook(); return; } if (navStack.length) { goBack(); return; } if (devOn) openSheet('dev'); }
+  /*@dev*/ if (k === 'f9' || (k === 'p' && devOn)) { capture(); e.preventDefault(); } /*@/dev*/
+  if (k === 'escape') { if (input.mouseLook) { stopMouseLook(); return; } if (navStack.length) { goBack(); return; } /*@dev*/ if (devOn) openSheet('dev'); /*@/dev*/ }
 });
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); input.keys.delete(k); if (k === 'e') stopDrink(); if (k === 'shift' && !T.sprintToggle) pl.sprint = false; });
 let hintGone = false;
@@ -230,8 +230,10 @@ function frame(now) {
   let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25;
   acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; }
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
+  /*@dev*/
   if (rec.on && now - recT > 250) { recT = now; rec.frames.push({ t: Math.round(now - rec.t0), x: +st.x.toFixed(2), y: +st.y.toFixed(2), z: +st.z.toFixed(2), yaw: +st.yaw.toFixed(3), pitch: +st.pitch.toFixed(3), df: st.recipe.df, ds: st.recipe.ds }); }
   if (replay) replayStep(now);
+  /*@/dev*/
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
   fallFx(dt); lensTick(dt); lkAutoTick(dt); startWatch(dt); safeTick(dt);
   if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on) { aimT = now; aim = centerHit(); const l = aimLabel(aim); const el = $('aim'); el.textContent = l; el.classList.toggle('hidden', !l); $('cross').classList.toggle('hot', !!l); }
@@ -255,9 +257,11 @@ function renderBehind(now) {
 // dev free camera: say when it is outside the library
 let edgeBadgeOn = false;
 function edgeBadge() {
+  /*@dev*/
   const on = !!st.fly && edgeOutside(); if (on === edgeBadgeOn) return; edgeBadgeOn = on;
   let b = $('outsideLib'); if (!b) { b = document.createElement('div'); b.id = 'outsideLib'; b.textContent = 'Outside the library'; b.className = 'enamel'; b.style.cssText = 'position:fixed;left:50%;top:84px;transform:translateX(-50%);color:#ffc9a8;padding:6px 14px;font-size:14px;z-index:30;pointer-events:none'; document.body.appendChild(b); }
   b.classList.toggle('hidden', !on);
+  /*@/dev*/
 }
 // falling: wind, speed lines, wider view; Grab near a railing; Wake in a bed (the novella's rule)
 let audio = null;
@@ -324,12 +328,14 @@ function updateHud(force) {
   if (force || key !== lastHudKey) { lastHudKey = key; $('wLine').innerHTML = hudPlace(st.floor, st.seg); $('wSide').textContent = sideName(side); }
   $('wClock').textContent = clockStr(st.time); $('wDay').textContent = dayStr(st.time);
   $('stairs').classList.toggle('hidden', !inStairwell() || !!pose || sheetOpen() || ed.on || st.fly);
+  /*@dev*/
   if (devOn && devHud) {
     const info = renderer ? renderer.info.render : { calls: 0, triangles: 0 };
     const w = st.lastWhy;
     $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nlayout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
       (w ? `book A: ${w.alen} digits, top [${w.ahi.join(',')}] low [${w.alo.join(',')}]\nr=${w.r} Q ${w.qlen}d floor code ${w.flen}d seg code ${w.slen}d` : 'book A: none open');
   }
+  /*@/dev*/
 }
 function stairsJump(dir) { // phone shortcut inside the stairwell: the same spot one floor up or down
   const fade = $('fade'); fade.style.opacity = 1; recEvent('stairs', dir);
@@ -339,14 +345,17 @@ $('bUp').onclick = () => stairsJump(1); $('bDown').onclick = () => stairsJump(-1
 
 // ---------- every digit of a huge number (virtual list: only the rows on screen are in the page) ----------
 const fullNum = { str: '', rowLen: 50, rowH: 20 };
-async function openFullNumber(s, label) {
-  openSheet('numSheet'); $('numTitle').textContent = label || 'Number';
-  const i = BM.sInfo(s); $('numInfo').textContent = BM.fmtInt(i.digits) + ' digits' + (i.neg ? ', negative' : '');
-  fullNum.str = ''; $('numRows').innerHTML = ''; $('numSpacer').style.height = '0px';
-  if (BM.isSmall(s)) { fullNum.str = String(BM.sNum(s)); drawFullNum(); return; }
+function openFullNumber(s, label) {
+  const i = BM.sInfo(s); return openDigits(label || 'Number', BM.fmtInt(i.digits) + ' digits' + (i.neg ? ', negative' : ''), BM.isSmall(s) ? null : part => mapCall('decimal', { s: plain(s) }, m => part(m.progress)).then(r => r.str), String(label || 'number').toLowerCase(), BM.isSmall(s) ? String(BM.sNum(s)) : '');
+}
+let digitsJob = 0;
+async function openDigits(label, info, job, file, str) { // job(progress) -> the digits; it runs in a worker of its own, so books can still be opened meanwhile
+  openSheet('numSheet'); $('numTitle').textContent = label; $('numInfo').textContent = info; fullNum.file = file; const me = ++digitsJob;
+  fullNum.str = str || ''; $('numRows').innerHTML = ''; $('numSpacer').style.height = '0px'; $('numBox').scrollTop = 0; $('numSave').disabled = $('numCopy').disabled = !!job;
+  if (!job) { drawFullNum(); return; }
   const bar = $('numProg'); bar.classList.remove('hidden'); bar.value = 0; const t0 = performance.now();
-  try { const r = await call('decimal', { s: plain(s) }, m => { if (performance.now() - t0 > 300) bar.value = m.progress; }); fullNum.str = r.str; }
-  catch (e) { $('numInfo').textContent = 'Could not write out the digits: ' + e.message; }
+  try { const r = await job(f => { if (me === digitsJob && performance.now() - t0 > 300) bar.value = f; }); if (me !== digitsJob) return; fullNum.str = r; $('numSave').disabled = $('numCopy').disabled = false; $('numInfo').textContent = BM.fmtInt(r.replace('-', '').length) + ' digits' + (r[0] === '-' ? ', negative' : ''); }
+  catch (e) { if (me !== digitsJob) return; $('numInfo').textContent = 'Could not write out the digits: ' + e.message; }
   bar.classList.add('hidden'); drawFullNum();
 }
 function drawFullNum() {
@@ -358,6 +367,7 @@ function drawFullNum() {
 }
 $('numBox').addEventListener('scroll', () => requestAnimationFrame(drawFullNum));
 $('numJump').onchange = () => { const d = Math.max(1, +$('numJump').value || 1); $('numBox').scrollTop = Math.floor((d - 1) / fullNum.rowLen) * fullNum.rowH; drawFullNum(); };
+$('numSave').onclick = () => { const u = URL.createObjectURL(new Blob([fullNum.str], { type: 'text/plain' })), a = document.createElement('a'); a.href = u; a.download = 'babel-' + (fullNum.file || 'number') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast('Saving ' + a.download); };
 $('numCopy').onclick = () => copyText(fullNum.str, 'All ' + BM.fmtInt(fullNum.str.replace('-', '').length) + ' digits');
 
 // =====================================================================

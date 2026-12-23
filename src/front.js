@@ -8,17 +8,22 @@ function frontCoords(id, lang) {
   const it = FP.item(id); if (!it) return Promise.reject(new Error(/^own/.test(id) ? 'this text is no longer on this phone' : 'this book is no longer on the front page')); if (it.code || it.find) return refFor(it).then(refCoords);
   const lg = it.make ? '' : FP.ed(it, lang).lang, key = id + '|' + lg + '|' + layoutSig(); let p = WH.get(key);
   if (!p) {
-    p = (async () => { const str = it.make ? it.make() : (await FP.book(id, lg)).str; await workerUp; const t0 = performance.now(), q = await call('find', { text: str, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 }), c = q.coords; st.lastMs = performance.now() - t0; return { side: c.side, shelf: c.shelf, vol: c.vol, floor: BM.sNorm(c.floor), seg: BM.sNorm(c.seg), r: it.make ? { b: { k: 'c', id }, df: 0, ds: 0 } : frontRecipe(id, lg), why: q.why }; })();
+    const at = it.place;   // a book he put somewhere by hand (mybooks.js): it stands there, not where its text belongs
+    p = at ? (async () => { await workerUp; const q = await resolveRecipe(at.r); return { side: at.side, shelf: at.shelf, vol: at.vol, floor: q.floor, seg: q.seg, r: at.r, why: null }; })() : (async () => { const str = it.make ? it.make() : (await FP.book(id, lg)).str; await workerUp; const t0 = performance.now(), q = await call('find', { text: str, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 }), c = q.coords; st.lastMs = performance.now() - t0; return { side: c.side, shelf: c.shelf, vol: c.vol, floor: BM.sNorm(c.floor), seg: BM.sNorm(c.seg), r: it.make ? { b: { k: 'c', id }, df: 0, ds: 0 } : frontRecipe(id, lg), why: q.why }; })();
     p.catch(() => WH.delete(key)); WH.set(key, p); if (WH.size > 16) WH.delete(WH.keys().next().value);
   }
   return p;
 }
+// where a book stands, in words, and for a card of the front page that line with the book's number (numbers.js)
+const placeWords = c => 'floor ' + numShort(c.floor) + ', segment ' + numShort(c.seg) + ', ' + sideName(c.side).toLowerCase() + ', shelf ' + (c.shelf + 1) + ', book ' + BM.fmtInt(c.vol + 1);
+async function frontSpot(id, lang) { const c = await frontCoords(id, lang || undefined), n = await bookNum(c); return { line: 'It stands at ' + placeWords(c) + '.', num: n.text }; }
+async function frontNumber(id) { try { openBookNumber(await withWork('Finding its place\u2026', () => frontCoords(id), 20000)); } catch (e) { if (!e.cancelled) toast('Its number could not be worked out: ' + e.message, 4000); } }   // a tap on the number: all its digits
 function frontForget(id) { FP.forget(id); for (const k of [...WH.keys()]) if (k.split('|')[0] === id) WH.delete(k); }
 const strBytes = s => { const x = new Uint8Array(BM.N); for (let i = 0; i < BM.N; i++) x[i] = s.charCodeAt(i) - 32; return x; };
 // is this one of the books of the shelf? Their title page is nearly empty; then the whole text is compared
 async function frontKnow(content) {
   let n = 0; for (let i = 0; i < BM.PAGE; i++) if (!content[i]) n++; if (n < 2300) return null; const head = BM.textOf(content, 0, BM.PAGE);
-  for (const it of FP.items('A')) { if (it.kind === 'new' || it.kind === 'life' && !FP.life) continue; for (const e of it.ed) try { if (FP.titlePage(it, e) !== head) continue; const B = await FP.book(it.id, e.lang); let i = BM.PAGE; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } } return null;
+  for (const it of FP.all()) { if (!/^(book|life|own)$/.test(it.kind) || it.kind === 'life' && !FP.life) continue; for (const e of it.ed) try { if (FP.titlePage(it, e) !== head) continue; const B = await FP.book(it.id, e.lang); let i = BM.PAGE; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } } return null;
 }
 
 // ---------- the reading view: one column of real letters, drawn from the 410 pages; the page view stays one tap away ----------
@@ -141,23 +146,23 @@ const MDS = ['lines', 'unbroken', 'wrap'], FLS = ['random', 'page', 'blank'];
 // where a book is, as a recipe that can be kept: { r, side, shelf, vol, page } or, for a book of the front page, { w: [id, lang], page }
 function refOf(b) {
   const page = readerPage(b); if (b.fb && b.recipe && b.recipe.b.k === 'w') return { w: [b.recipe.b.id, b.recipe.b.lang], page }; const c = b.c; if (!c) return null; let r = b.recipe || c.r; if (!r) { const [df, ds] = offsetOf(c); r = isFinite(df) && isFinite(ds) ? recipeAt(df, ds) : placeRecipe(c.floor, c.seg); }
-  return { r, side: c.side, shelf: c.shelf, vol: c.vol, page };
+  return { r, mv: 2, side: c.side, shelf: c.shelf, vol: c.vol, page };
 }
 async function codeOf(ref) {
   let a; if (ref.w) { if (/^(own|life)/.test(ref.w[0])) throw new Error('This text is only on this phone, so a code would lead nowhere on another one.'); a = ['w', ref.w[0], ref.w[1], ref.page]; }
-  else { const b = ref.r.b, x = { o: () => [], n: () => [b.f, b.s], f: () => [b.t, b.st, MDS.indexOf(b.md), FLS.indexOf(b.fl), b.sd, b.v || 0], r: () => [b.sd], e: () => [], m: () => [], g: () => [b.row, b.col], w: () => [b.id, b.lang], c: () => [b.id] }[b.k]; if (!x || b.big) throw new Error('This place was picked by its numbers, which are far too long for a code. Copy the floor and the segment in the menu instead.'); a = [ref.page, ref.side, ref.shelf, ref.vol, ref.r.df || 0, ref.r.ds || 0, b.k, ...x()]; if (b.k === 'w' && /^(own|life)/.test(b.id)) throw new Error('This place hangs on a text that is only on this phone.'); if (layoutSig() !== '8x1600') a.push({ ls: layoutSig() }); }
+  else { const b = ref.r.b, x = { o: () => [], n: () => [b.f, b.s], f: () => [b.t, b.st, MDS.indexOf(b.md), FLS.indexOf(b.fl), b.sd, b.v || 0], r: () => [b.sd], e: () => [], m: () => [], g: () => [b.row, b.col], w: () => [b.id, b.lang], c: () => [b.id] }[b.k]; if (!x || b.big) throw new Error('This place was picked by its numbers, which are far too long for a code. Copy the floor and the segment in the menu instead.'); a = [ref.page, ref.side, ref.shelf, ref.vol, ref.r.df || 0, ref.r.ds || 0, b.k, ...x()]; if (b.k === 'w' && /^(own|life)/.test(b.id)) throw new Error('This place hangs on a text that is only on this phone.'); const tail = {}; if (layoutSig() !== '8x1600') tail.ls = layoutSig(); if (ref.mv === 2 && needsMove(ref.r)) tail.mv = 2; if (Object.keys(tail).length) a.push(tail); }
   const raw = new TextEncoder().encode(JSON.stringify(a)); let u = raw; try { const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); if (z.length < raw.length) u = z; } catch (e) { } return 'babel:' + (u.length > 60000 ? [...Array(Math.ceil(u.length / 30000)).keys()].map(i => b64u.put(u.subarray(i * 30000, i * 30000 + 30000))).join('') : b64u.put(u));
 }
 const codeIn = s => { const m = /babel:([A-Za-z0-9_-]{4,})/.exec(String(s).replace(/\s+/g, '')); return m ? m[1] : null; }, codes = new Map();
 function codeParse(txt) { const a = JSON.parse(txt); if (!Array.isArray(a)) throw 0; if (a[0] === 'w') return { w: [String(a[1]), String(a[2] || '')], page: a[3] | 0 };
-  const [page, side, shelf, vol, df, ds, k, ...x] = a, b = { k }, tail = x[x.length - 1], ls = tail && typeof tail === 'object' ? x.pop().ls : '8x1600'; if (k === 'n') { b.f = x[0]; b.s = x[1]; } else if (k === 'f') Object.assign(b, { t: x[0], st: x[1], md: MDS[x[2]], fl: FLS[x[3]], sd: x[4], v: x[5] }); else if (k === 'r') b.sd = x[0]; else if (k === 'g') { b.row = x[0]; b.col = x[1]; } else if (k === 'w') { b.id = x[0]; b.lang = x[1]; } else if (k === 'c') b.id = x[0]; else if (!/^[oem]$/.test(k)) throw 0; return { r: { b, df, ds }, side, shelf, vol, page, ls }; }
+  const [page, side, shelf, vol, df, ds, k, ...x] = a, b = { k }, tail = x[x.length - 1], end = tail && typeof tail === 'object' ? x.pop() : {}, ls = end.ls || '8x1600'; if (k === 'n') { b.f = x[0]; b.s = x[1]; } else if (k === 'f') Object.assign(b, { t: x[0], st: x[1], md: MDS[x[2]], fl: FLS[x[3]], sd: x[4], v: x[5] }); else if (k === 'r') b.sd = x[0]; else if (k === 'g') { b.row = x[0]; b.col = x[1]; } else if (k === 'w') { b.id = x[0]; b.lang = x[1]; } else if (k === 'c') b.id = x[0]; else if (!/^[oem]$/.test(k)) throw 0; return { r: { b, df, ds }, side, shelf, vol, page, ls, mv: end.mv }; }
 async function codeOpen(s) { // the packed list, or the plain one if it was too short to pack
   const c = codeIn(s), bad = new Error('That is not a place code. A code begins with babel: and has to be copied whole.'); if (!c) throw bad; let u; try { u = b64u.get(c); } catch (e) { throw bad; }
   for (const f of [async () => new TextDecoder().decode(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), async () => new TextDecoder().decode(u)]) try { return codeParse(await f()); } catch (e) { } throw bad;
 }
 const refFor = async it => { if (it.find) return it.find.ref; let p = codes.get(it.code); if (!p) codes.set(it.code, p = codeOpen(it.code)); return p; };
 async function refCoords(ref) { // the book a code or a find stands for
-  if (ref.w) return frontCoords(ref.w[0], ref.w[1]); await workerUp; const q = await resolveRecipe(ref.r); return { side: ref.side, shelf: ref.shelf, vol: ref.vol, floor: q.floor, seg: q.seg, r: ref.r };
+  if (ref.w) return frontCoords(ref.w[0], ref.w[1]); await workerUp; if (ref.mv !== 2) { const r = await recipeMoved(ref.r); if (ref.mv !== 2) { ref.r = r; ref.mv = 2; } } const q = await resolveRecipe(ref.r); return { side: ref.side, shelf: ref.shelf, vol: ref.vol, floor: q.floor, seg: q.seg, r: ref.r };
 }
 async function codeGo(s) { // "Type numbers" takes a code, too
   const ref = await codeOpen(s); if (ref.ls && ref.ls !== layoutSig()) toast('This code was made with other shelves. The book here is a different one.', 4000); const c = await withWork('Finding the book\u2026', () => refCoords(ref), 20000); closeAll(); glow.find = { side: c.side, shelf: c.shelf, vol: c.vol, floor: c.floor, seg: c.seg, kind: 'find' }; teleport(c.floor, c.seg, c.side, c.r, c.vol, true); await openBookAt(c, { page: ref.page || 0, recipe: ref.w ? null : ref.r });
@@ -167,7 +172,7 @@ async function codeGo(s) { // "Type numbers" takes a code, too
 $('rMoreB').onclick = () => { const b = st.book; if (!b) return; $('mWalk').classList.toggle('hidden', !FP.on); $('mPut').classList.toggle('hidden', !!b.fb); $('mToc').classList.toggle('hidden', !(b.fb && b.fb.toc.length > 2 && b.fb.fill !== 'noise')); $('mTextT').textContent = 'Copy page ' + (readerPage(b) + 1); openSheet('rMore'); };
 $('mCopy').onclick = async () => { const b = st.book; try { if (!b.c && !b.fb) await b.where; const s = await codeOf(refOf(b)); goBack(); if (await copyText(s, 'Place', () => ask({ head: 'Copy this code', text: 'Copying is blocked here. Hold a finger on the code, choose all of it and copy it.', value: s, yes: 'Done' }))) toast('Place copied: ' + s.length + ' letters. Whoever gets them can paste them under Map, Type numbers.', 4500); } catch (e) { toast(e.message || 'Its place is not known yet.', 5000); } };
 $('mPut').onclick = async () => { const b = st.book; let ref; try { if (!b.c) await b.where; ref = refOf(b); } catch (e) { } if (!ref) { toast('Its place is not known yet.'); return; } const first = b.name || b.fb && b.fb.title || (b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40)).replace(/\s+/g, ' ').trim() : '') || 'Book ' + BM.fmtInt(b.c.vol + 1);
-  goBack(); const name = await ask({ head: 'Put on the front page', text: 'It gets a slip among the curiosities, on this phone. What should the slip say?', value: first.slice(0, 40), yes: 'Put it there' }); if (!name) return; const f = { id: 'find' + Date.now().toString(36), name, ref, note: (b.runs.length || b.fb || b.name ? '' : 'You put it here. ') + 'It opens at page ' + (ref.page + 1) + '.', at: Date.now() }; FP.finds.push(f); if (!LS.set('finds', FP.finds)) toast('This phone does not keep it: it will be gone when the page is closed.', 5000); else toast('It is on the front page, among the curiosities.', 3500); FP.sel.B = f.id; if (FP.on) FP.draw('B'); };
+  goBack(); const name = await ask({ head: 'Put on the front page', text: 'It gets a slip among the curiosities, on this phone. What should the slip say?', value: first.slice(0, 40), yes: 'Put it there' }); if (!name) return; const f = { id: 'find' + Date.now().toString(36), name, ref, note: (b.runs.length || b.fb || b.name ? '' : 'You put it here. ') + 'It opens at page ' + (ref.page + 1) + '.', at: Date.now() }; MyB.addFind(f); };
 $('mWalk').onclick = () => { const b = st.book; if (!b) return; const n = b.name || (b.fb ? b.fb.title : ''); (b.c ? Promise.resolve(b.c) : withWork('Finding its place\u2026', () => b.where, 20000)).then(c => standBefore(Object.assign({}, c, { r: b.recipe || c.r }), n)).catch(e => { if (!e.cancelled) toast('Its place could not be found.'); }); };
 $('mText').onclick = () => { const b = st.book, p = readerPage(b); goBack(); copyText(BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE).match(/.{80}/g).join('\n'), 'Page ' + (p + 1)); };
 $('mToc').onclick = () => { const b = st.book; $('tocList').innerHTML = b.fb.toc.map(e => `<button type="button" data-p="${e.p}"><span>${esc(typo(e.t, '', b.fb.lang))}</span><b>${e.p + 1}</b></button>`).join(''); goBack(); openSheet('rToc'); };
@@ -178,41 +183,15 @@ let askDone = null;
 function ask(o) { return new Promise(res => { askDone = v => { askDone = null; res(v); }; $('askHead').textContent = o.head; $('askText').textContent = o.text || ''; $('askLab').classList.toggle('hidden', o.value == null); $('askIn').value = o.value || ''; $('askYes').textContent = o.yes; $('askNo').textContent = o.no || 'Cancel'; openSheet('askSheet'); if (o.value != null) setTimeout(() => { $('askIn').focus(); $('askIn').select(); }, 60); }); }
 $('askYes').onclick = () => { const v = $('askLab').classList.contains('hidden') ? true : $('askIn').value.replace(/\s+/g, ' ').trim(); if (!v) { $('askIn').focus(); return; } const d = askDone; askDone = null; goBack(); if (d) d(v); };
 $('askNo').onclick = () => goBack(); $('askIn').onkeydown = e => { if (e.key === 'Enter') $('askYes').click(); };
-['rMore', 'askSheet', 'rToc', 'ownSheet', 'lifeSheet'].forEach(id => { $(id).querySelector('[data-close]').onclick = () => goBack(); });   // these lie over something: closing them goes back to it
+['rMore', 'askSheet', 'rToc', 'lifeSheet'].forEach(id => { $(id).querySelector('[data-close]').onclick = () => goBack(); });   // these lie over something: closing them goes back to it
 new MutationObserver(() => { if ($('askSheet').classList.contains('hidden') && askDone) { const d = askDone; askDone = null; d(null); } }).observe($('askSheet'), { attributes: true, attributeFilter: ['class'] });
 
-// ---------- texts of his own: kept on this phone only (IndexedDB, else the small storage, else just until the page is closed) ----------
+// ---------- texts of his own: kept on this phone (IndexedDB, else the small storage, else just until the page is closed). Adding, editing, taking away: mybooks.js ----------
 const OWN = new Map();
 async function ownPut(id, src) { OWN.set(id, src); if (await IDB.put('own:' + id, src) && await IDB.get('own:' + id) === src) return true; return LS.set('own.' + id, src); }
 FP.ownText = async id => { let s = OWN.get(id); if (s == null) s = await IDB.get('own:' + id); if (s == null) s = LS.get('own.' + id, null); if (s == null) throw new Error('the text is no longer on this phone'); OWN.set(id, s); return s; };
 function ownDrop(id) { OWN.delete(id); IDB.del('own:' + id); try { localStorage.removeItem('babel.look2.own.' + id); } catch (e) { } }
-let ownRaw = null, ownTitled = false;
-function ownNew(file) { ownRaw = null; ownTitled = false; $('ownTitle').value = ''; $('ownText').value = ''; $('ownText').readOnly = false; $('ownFile').value = ''; $('ownMsg').textContent = ''; openSheet('ownSheet'); if (file) $('ownFile').click(); }
-const ownGuess = () => { if (ownTitled) return; try { $('ownTitle').value = frontPlain((ownRaw != null ? ownRaw : $('ownText').value).slice(0, 6000)).title.replace(/^Untitled$/, ''); } catch (e) { } };
-$('ownTitle').oninput = () => { ownTitled = !!$('ownTitle').value.trim(); }; $('ownText').oninput = () => { if (!$('ownText').readOnly) { ownRaw = null; ownGuess(); } };
-$('ownFile').onchange = async () => {
-  const f = $('ownFile').files[0]; if (!f) return; if (f.size > 20 * 1024 * 1024) { $('ownMsg').textContent = 'That file is over 20 MB. A book here holds about 1.3.'; return; }
-  try { const u = new Uint8Array(await f.arrayBuffer()); let t; if (u[0] === 0xff && u[1] === 0xfe || u[0] === 0xfe && u[1] === 0xff) t = new TextDecoder(u[0] === 0xff ? 'utf-16le' : 'utf-16be').decode(u); else try { t = new TextDecoder('utf-8', { fatal: true }).decode(u); } catch (e) { t = new TextDecoder('windows-1252').decode(u); }
-    ownRaw = t; $('ownText').value = t.length > 20000 ? t.slice(0, 20000) : t; $('ownText').readOnly = t.length > 20000; ownTitled = false; ownGuess(); if (!$('ownTitle').value) $('ownTitle').value = f.name.replace(/\.[^.]*$/, '').replace(/[_-]+/g, ' '); $('ownMsg').textContent = f.name + ': ' + BM.fmtInt(t.length) + ' letters.' + (t.length > 20000 ? ' The box shows the beginning.' : ''); }
-  catch (e) { $('ownMsg').textContent = 'This file could not be read.'; }
-};
-$('ownGo').onclick = async () => {
-  const raw = ownRaw != null ? ownRaw : $('ownText').value; if (!raw.trim()) { $('ownMsg').textContent = 'Paste a text first, or choose a file.'; return; } $('ownGo').disabled = true; $('ownMsg').textContent = 'Setting it as a book\u2026'; await new Promise(r => setTimeout(r, 30));
-  try {
-    const q = frontPlain(raw), title = $('ownTitle').value.replace(/\s+/g, ' ').trim() || q.title || 'Untitled', by = q.by || '', s = frontSet(q.src, { title, by, fill: 'blank', seed: 1 }), id = 'own' + Date.now().toString(36);
-    const kept = await ownPut(id, q.src); FP.own.push(Object.assign({ id, title, words: s.words, at: Date.now() }, by ? { by } : {})); const listed = LS.set('own', FP.own); FP.sel.A = id; goBack(); FP.draw('A'); FP.pick('A', id); showBook_('A');
-    toast(!kept || !listed ? 'This phone does not let the page keep texts, so it will be gone when you close the page.' : q.more ? 'It was longer than one book, so it stops after page 410.' : '\u201c' + title + '\u201d is on the shelf.', !kept || !listed || q.more ? 6000 : 3000);
-  } catch (e) { $('ownMsg').textContent = 'This text cannot be made into a book: ' + e.message; } $('ownGo').disabled = false;
-};
-const showBook_ = row => { const s = $('fp' + row).querySelector('.fs-x'), on = s.querySelector('.on'); if (on) s.scrollTo({ left: on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2, behavior: reduced() ? 'auto' : 'smooth' }); $('fp').scrollTo({ top: row === 'A' ? 0 : $('fpB').offsetTop, behavior: reduced() ? 'auto' : 'smooth' }); };
-async function frontRename(id) {
-  const o = FP.own.find(x => x.id === id), f = FP.finds.find(x => x.id === id), t = o || f; if (!t) return; const v = await ask({ head: 'Rename', text: o ? 'The title stands on the first page, so with a new one it is another book, in another place.' : '', value: o ? o.title : f.name, yes: 'Rename' }); if (!v) return;
-  if (o) { o.title = v; frontForget(id); LS.set('own', FP.own); FP.draw('A'); } else { f.name = v; LS.set('finds', FP.finds); FP.draw('B'); }
-}
-async function frontRemove(id) {
-  const o = FP.own.find(x => x.id === id), f = FP.finds.find(x => x.id === id); if (!o && !f) return; if (!await ask({ head: o ? 'Remove this text?' : 'Take it off the front page?', text: o ? '\u201c' + o.title + '\u201d will be deleted from this phone. This cannot be undone.' : '\u201c' + f.name + '\u201d stays where it is in the library. Only the slip goes.', yes: o ? 'Remove it' : 'Take it off', no: 'Keep it' })) return;
-  if (o) { FP.own = FP.own.filter(x => x !== o); LS.set('own', FP.own); ownDrop(id); frontForget(id); for (const k of Object.keys(FP.at)) if (k.startsWith(id + '|')) delete FP.at[k]; LS.set('read', FP.at); FP.draw('A'); } else { FP.finds = FP.finds.filter(x => x !== f); LS.set('finds', FP.finds); FP.draw('B'); }
-}
+FP.editText = (id, lang) => FP.ownText(id + ':' + lang);   // a book of the page whose text he changed
 
 // ---------- Your Life ----------
 function lifeOpen() {
@@ -231,11 +210,11 @@ function frontAct(what, id) {
   if (!FP.ready && /^(walk|map|find|in)$/.test(what)) { FP.wait = [what, id]; toast('One moment, the library is still being built.', 2500); if (what === 'in') FP.wantIn = true; return; }
   const it = FP.item(id), lang = it && FP.ed(it).lang;
   if (what === 'in') frontIn(); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
-  else if (what === 'paste') ownNew(false); else if (what === 'file') ownNew(true); else if (what === 'rename') frontRename(id); else if (what === 'remove') frontRemove(id); else if (what === 'life') lifeOpen();
+  else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else MyB.act(what, id);
 }
 function frontPlace() { const f = numParts(st.floor), s = numParts(st.seg), side = sideName(sideOf(st.z)); return f.plain && s.plain && (f.text + s.text).length < 16 ? 'Floor ' + esc(f.text) + ', segment ' + esc(s.text) + ', ' + side.toLowerCase() : side + ', floor ' + (f.plain ? esc(f.text) : f.sign + f.m.slice(0, 4) + '\u00d710<sup>' + f.e + '</sup>'); }
 function frontDone(saved) { // the library is ready: the bar at the bottom becomes the way in
-  FP.ready = true; FP.used = !!saved; $('loading').classList.add('still'); FP.setIn(saved ? 'Go back in' : 'Walk in', saved ? frontPlace() : ''); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else { if (w) frontAct(w[0], w[1]); setTimeout(chasmPicture, 700); }
+  FP.ready = true; FP.work = frontSpot; FP.spots(); FP.used = !!saved; $('loading').classList.add('still'); FP.setIn(saved ? 'Go back in' : 'Walk in', saved ? frontPlace() : ''); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else { if (w) frontAct(w[0], w[1]); if (scene3) setTimeout(chasmPicture, 700); }
 }
 // the drawing behind the title turns into the real thing: one picture of the chasm at night, where he is, drawn once. His own time and view are put back at once
 function chasmPicture() {
@@ -247,7 +226,10 @@ function chasmPicture() {
   st.time = K.t; st.yaw = K.y; st.pitch = K.p; LK.view = K.v; T.pr = K.pr; if (K.q) LK.q = K.q; LK.still.on = true; LK.snapTime(); resize(); NPC.dirty = true; FP.picMs = Math.round(performance.now() - t0);
 }
 function frontIn() { closeAll(); frontGone(); const p = FP.pend; FP.pend = null; if (p) bookBack(p); }   // back to where he was; the book he had open there opens again
-function frontGone() { if (!FP.on || !FP.ready) return; FP.on = false; FP.used = true; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop(); }
+function frontGone() {
+  if (!FP.on || !FP.ready) return; FP.used = true; if (!START.done) { FP.skip(); $('loading').classList.remove('gone', 'hidden', 'still', 'real'); updateHud(true); worldGo(); return; }     // the first time: the library is built now, behind the picture of the chasm
+  FP.on = false; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop();
+}
 function frontShow() { // from the menu, or on coming back
   closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); document.body.classList.add('infront'); FP.show(); $('fp').scrollTop = 0; $('loading').classList.add('still'); FP.setIn('Go back in', frontPlace()); saveSoon(); setTimeout(chasmPicture, 1200);
 }
@@ -255,13 +237,15 @@ $('bFront').onclick = () => frontShow();
 FP.act = frontAct; if (FP.on) document.body.classList.add('infront');
 // closing the reader on the front page: the card says where he stopped
 function frontAfterRead() { if (FP.on) requestAnimationFrame(() => { if (FP.on) FP.draw(); }); }
-if (FP.wait && /^(read|paste|file|life|start)$/.test(FP.wait[0])) { const w = FP.wait; FP.wait = null; setTimeout(() => { FP.draw(); frontAct(w[0], w[1]); }, 0); }
+if (FP.wait && /^(read|paste|file|life|start|save|edit|move|place|remove|number)$/.test(FP.wait[0])) { const w = FP.wait; FP.wait = null; setTimeout(() => { FP.draw(); frontAct(w[0], w[1]); }, 0); }
 // dev: opens every book of the front page once, at its place in the library, and compares: the book there = the text here; the letters of the pages = the source spelled out
 async function frontCheck(say) {
-  const out = []; for (const it of FP.items('A').concat(FP.items('B'))) { if (it.kind === 'new' || it.kind === 'life' && !FP.life) continue; for (const e of it.ed) { const name = e.title + (it.ed.length > 1 ? ' (' + e.name + ')' : ''); if (say) say(name); try {
+  const out = []; for (const it of FP.all()) { if (it.kind === 'life' && !FP.life || it.place || FP.hidden(it.id)) continue; for (const e of it.ed) { const name = e.title + (it.ed.length > 1 ? ' (' + e.name + ')' : ''); if (say) say(name); try {
     const c = await frontCoords(it.id, e.lang), q = await call('open', { c: { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) } }); let ok = true, info = ''; if (it.make || /^(book|life|own)$/.test(it.kind)) { const B = it.make ? { str: it.make() } : await FP.book(it.id, e.lang); let i = 0; while (i < BM.N && B.str.charCodeAt(i) - 32 === q.content[i]) i++; ok = i === BM.N; info = ok ? '' : 'differs from letter ' + (i + 1);
       if (ok && !it.make) { const F = frontFlow(B.str, B.first, B.last), G2 = frontFlow(B.str, B.first, B.last, B.src), w = x => x.blocks.map(b => frontFold(b.t)).join(' ').replace(/\s+/g, ' '); ok = w(F) === w(G2); info = ok ? 'pages ' + (B.first + 1) + ' to ' + (B.last + 1) : 'the reading view has other letters than the pages'; } }
     out.push({ name, pass: ok, info }); } catch (err) { out.push({ name, pass: false, info: err.message }); } } } return out;
 }
+/*@dev*/
 $('dFront').onclick = async () => { const o = $('testOut'); const r = await frontCheck(n => { o.textContent = 'Opening ' + n + '\u2026'; }); o.innerHTML = `<b>${r.filter(x => x.pass).length}/${r.length} books are right</b><br>` + r.map(x => (x.pass ? 'PASS ' : 'FAIL ') + esc(x.name) + (x.info ? ' (' + esc(x.info) + ')' : '')).join('<br>'); };
 window.BabelFront = { FP, RV, WH, frontCoords, frontRead, frontWalk, frontKnow, frontCheck, frontShow, frontIn, frontAct, codeOf, codeOpen, codeGo, refOf, followRef, flowPage, flowAt, flowWhere, typo, pageRefs, ask, standBefore, get prevPlace() { return prevPlace; } };   // dev and tests
+/*@/dev*/

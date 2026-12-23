@@ -1,6 +1,6 @@
 // ---------- how fast is it? A small readout, and a test whose result can be photographed ----------
 const SPEED = { on: LS.get('speedOn', false), run: false, js: 0, el: null };
-function speedMenu() { $('fullBox').classList.toggle('hidden', !(window.innerWidth * window.innerHeight > LK.AREA)); $('sFull').checked = LK.full; $('sSpeed').checked = SPEED.on; }
+function speedMenu() { $('fullBox').classList.toggle('hidden', !(window.innerWidth * window.innerHeight > LK.AREA)); $('sFull').checked = LK.full; $('sSpeed').checked = SPEED.on; let b = $('bFarTry'); if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'bFarTry'; b.textContent = 'Try the full view across the chasm (a slow device may stall for a while)'; b.onclick = () => { b.classList.add('hidden'); farTry(); }; $('bSpeed').after(b); } b.classList.toggle('hidden', !(typeof devOn !== 'undefined' && devOn && FAR.level < 2 && !FAR.asked && !SAFE.on && scene3)); }
 $('sFull').onchange = () => LK.setFull($('sFull').checked);
 $('sSpeed').onchange = () => { SPEED.on = $('sSpeed').checked; LS.set('speedOn', SPEED.on); speedShow(); };
 const speedSize = () => { const e = renderer.domElement, w = POST.w || e.width, h = POST.h || e.height; return w + ' x ' + h + (e.width > w + 1 ? ', shown at ' + e.width + ' x ' + e.height : ''); };

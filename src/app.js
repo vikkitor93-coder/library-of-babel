@@ -3,6 +3,7 @@
 'use strict';
 const VERSION = '1.0.0';
 const $ = id => document.getElementById(id);
+const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('babel.look2.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -25,8 +26,9 @@ let toastT = 0;
 function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, ms || 2200); }
 async function copyText(s, what, blocked) {
   let ok = false; try { await navigator.clipboard.writeText(s); ok = true; } catch (e) { ok = copyOld(s); }
-  if (ok) { toast((what || 'Text') + ' copied'); return true; } if (blocked) blocked(); else showOut(s, 'Copy was blocked. Select the text below and copy it.'); return false;
+  if (ok) { toast((what || 'Text') + ' copied'); return true; } if (blocked) blocked(); else showCopy(s); return false;
 }
+function showCopy(s) { openSheet('copySheet'); $('copyText').value = s; toast('Copy was blocked. Hold a finger on the text, choose all and copy.', 3500); }
 function copyOld(s) { // where the page may not use the clipboard directly (inside an app's frame) the old way often still works
   const t = document.createElement('textarea'), had = document.activeElement; t.value = s; t.readOnly = true; t.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;padding:0;border:0;min-height:0'; document.body.appendChild(t); let ok = false;
   try { t.select(); t.setSelectionRange(0, s.length); ok = document.execCommand('copy'); } catch (e) { } t.remove(); if (had && had.focus) try { had.focus({ preventScroll: true }); } catch (e) { } return ok;
@@ -34,7 +36,8 @@ function copyOld(s) { // where the page may not use the clipboard directly (insi
 
 // ---------- dev gate, seed, settings ----------
 const params = new URLSearchParams(location.search);
-let devOn = params.get('dev') === '1' || LS.get('dev', false);
+let devOn = false;
+/*@dev*/ devOn = BUILD.kind === 'dev' || params.get('dev') === '1' || LS.get('dev', false); /*@/dev*/
 let seed = Number(params.get('seed')) || LS.get('seed', 0) || ((Math.random() * 2 ** 31) >>> 0) || 1;
 LS.set('seed', seed);
 let uiRand = BM.mulberry(seed ^ 0x5eed);
@@ -44,7 +47,8 @@ if (T.segR > 16) T.segR = 4; if (T.floorR > 16) T.floorR = 6;
 
 // ---------- state ----------
 // the segment template in use (applied); G = its global settings. Sizes: see segment.js
-let TPL = (() => { try { const t = LS.get('tpl', null); if (t && !(t.v >= 3)) { const P = LS.get('presets', {}); P['My layout (before the bedroom update)'] = t; LS.set('presets', P); LS.set('tpl', null); setTimeout(() => toast('The segment layout was updated (new bedroom). Your old layout is saved as a preset.', 5000), 2500); return SEGT.clone(SEGT.DEFAULT); } return t ? SEGT.clean(t) : SEGT.clone(SEGT.DEFAULT); } catch (e) { return SEGT.clone(SEGT.DEFAULT); } })();
+let TPL = (() => { if (BUILD.kind !== 'app') return SEGT.clone(SEGT.DEFAULT);   // the hosted pages get their layout from the site (boot)
+  try { const t = LS.get('tpl', null); if (t && !(t.v >= 3)) { const P = LS.get('presets', {}); P['My layout (before the bedroom update)'] = t; LS.set('presets', P); LS.set('tpl', null); setTimeout(() => toast('The segment layout was updated (new bedroom). Your old layout is saved as a preset.', 5000), 2500); return SEGT.clone(SEGT.DEFAULT); } return t ? SEGT.clean(t) : SEGT.clone(SEGT.DEFAULT); } catch (e) { return SEGT.clone(SEGT.DEFAULT); } })();
 let G = TPL.g;
 const layoutSig = () => G.layout.shelves + 'x' + G.layout.perShelf;
 const st = {
@@ -92,7 +96,7 @@ const IDB = { db: null,
 function placeRecipe(f, s) {
   if (BM.isSmall(f) && BM.isSmall(s)) return { b: { k: 'n', f: String(BM.sNum(f)), s: String(BM.sNum(s)) }, df: 0, ds: 0 };
   const id = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
-  MEMP.set(id, { f, s }); IDB.put(id, { f: plain(f), s: plain(s) });
+  MEMP.set(id, { f, s }); IDB.put(id, { v: 2, f: plain(f), s: plain(s) });   // v 2: the arrangement of the library these numbers belong to
   return { b: { k: 'h', id }, df: 0, ds: 0 };
 }
 function call(op, data, part, transfer) {
@@ -104,7 +108,7 @@ const plain = s => ({ neg: s.neg, d: s.d });
 // ---------- places: recipes that rebuild a place (huge numbers are not stored) ----------
 async function resolveBase(b) {
   if (b.k === 'o') return { floor: BM.S(0), seg: BM.S(0) };
-  if (b.k === 'h') { let v = MEMP.get(b.id); if (!v) { const d = await IDB.get(b.id); if (d) v = { f: BM.sNorm({ neg: d.f.neg, d: new Uint8Array(d.f.d) }), s: BM.sNorm({ neg: d.s.neg, d: new Uint8Array(d.s.d) }) }; } if (!v) throw new Error('this place was not saved on this device'); MEMP.set(b.id, v); return { floor: v.f, seg: v.s }; }
+  if (b.k === 'h') { let v = MEMP.get(b.id); if (!v) { const d = await IDB.get(b.id); if (d && d.v !== 2) { const [q] = await recipesMoved(b, [[0, 0]]); v = MEMP.get(q.b.id); } else if (d) v = { f: BM.sNorm({ neg: d.f.neg, d: new Uint8Array(d.f.d) }), s: BM.sNorm({ neg: d.s.neg, d: new Uint8Array(d.s.d) }) }; } if (!v) throw new Error('this place was not saved on this device'); MEMP.set(b.id, v); return { floor: v.f, seg: v.s }; }
   if (b.k === 'n') {
     const f = await parseNum(b.f), s = await parseNum(b.s); return { floor: f, seg: s };
   }
@@ -140,7 +144,7 @@ function stepPlace(df, ds) {
 // ---------- persistence ----------
 let saveT = 0;
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 600); }
-function snapshotState(own) { return { ...(own ? {} : { books: booksState() }), v: VERSION, seed, recipe: st.recipe, pose: { x: +st.x.toFixed(3), y: +st.y.toFixed(3), z: +st.z.toFixed(3), yaw: +st.yaw.toFixed(4), pitch: +st.pitch.toFixed(4) }, time: Math.floor(st.time), fly: st.fly, ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
+function snapshotState(own) { return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: st.recipe, pose: { x: +st.x.toFixed(3), y: +st.y.toFixed(3), z: +st.z.toFixed(3), yaw: +st.yaw.toFixed(4), pitch: +st.pitch.toFixed(4) }, time: Math.floor(st.time), fly: st.fly, ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
 function elsewhere(c) { if (c.floor === st.floor && c.seg === st.seg) return undefined; const [df, ds] = offsetOf(c); return !df && !ds ? undefined : c.r || (isFinite(df) && isFinite(ds) ? recipeAt(df, ds) : undefined); }   // the place of a book that does not belong here
 function saveNow() { LS.set('state', snapshotState(true)); }   // the books you carry have their own entry (carry.js)
 window.addEventListener('pagehide', saveNow);
@@ -149,7 +153,7 @@ function bookRef(c) { return { side: c.side, shelf: c.shelf, vol: c.vol }; }
 async function applyState(s, openBook) {
   if (!s || !s.recipe) return;
   if (s.ls && s.ls !== layoutSig()) toast('Saved with another library layout. The books here are different now.', 4000);
-  const r = await resolveRecipe(s.recipe);
+  s = await stateMoved(s); const r = await resolveRecipe(s.recipe);
   setPlace(r.floor, r.seg, s.recipe);
   if (s.pose) Object.assign(st, s.pose);
   if (typeof ensureSafe === 'function') ensureSafe();
@@ -161,8 +165,8 @@ async function applyState(s, openBook) {
 async function bookBack(k) { try { const q = k.r ? await resolveRecipe(k.r) : { floor: st.floor, seg: st.seg }; openBookAt(Object.assign({}, k.c, { floor: q.floor, seg: q.seg }, k.r ? { r: k.r } : {}), { page: k.page || 0 }); } catch (e) { logError('Could not open your book again: ' + e.message); } }   // the book that was open
 
 // ---------- recorder ----------
-const rec = { on: false, t0: 0, frames: [], events: [] };
-function recEvent(type, data) { if (rec.on) rec.events.push({ t: Math.round(performance.now() - rec.t0), type, data }); }
+/*@dev*/ const rec = { on: false, t0: 0, frames: [], events: [] }; /*@/dev*/
+function recEvent(type, data) { /*@dev*/ if (rec.on) rec.events.push({ t: Math.round(performance.now() - rec.t0), type, data }); /*@/dev*/ }
 
 /*@WORLD*/
 
@@ -180,7 +184,7 @@ let bookmarks = LS.get('bm', []);
 function saveBookmarks() { if (!LS.set('bm', bookmarks)) toast('Could not save (storage is off).'); renderBookmarks(); loadGlowList(); }
 function addBookmark(name, extra, c, recipe) {
   const base = recipe || (c && c.r) || st.recipe;
-  const b = Object.assign({ name, r: base, side: c ? c.side : sideOf(st.z), at: new Date().toISOString(), where: fmtPlace(st.floor, st.seg) }, extra || {});
+  const b = Object.assign({ name, mv: 2, r: base, side: c ? c.side : sideOf(st.z), at: new Date().toISOString(), where: fmtPlace(st.floor, st.seg) }, extra || {});
   if (!recipe && c && !c.r && (!BM.sEq(c.floor, st.floor) || !BM.sEq(c.seg, st.seg))) { const df = BM.sDiff(c.floor, st.floor), ds = BM.sDiff(c.seg, st.seg); if (isFinite(df) && isFinite(ds)) b.r = { b: st.recipe.b, df: (st.recipe.df || 0) + df, ds: (st.recipe.ds || 0) + ds }; }
   if (c) { b.where = fmtPlace(c.floor, c.seg); Object.defineProperty(b, '_c', { value: { floor: c.floor, seg: c.seg }, enumerable: false, writable: true }); }
   bookmarks.push(b); saveBookmarks(); toast('Bookmarked. The book glows on its shelf.');
@@ -188,7 +192,7 @@ function addBookmark(name, extra, c, recipe) {
 }
 function bookmarkSet(name) {
   const f = lastFind; if (!f) return; const id = 's' + Date.now(), n = f.vols.length;
-  f.vols.forEach((v, k) => { const c = v.coords, b = Object.assign({ name: n > 1 ? name + ' (vol ' + (k + 1) + ' of ' + n + ')' : name, r: f.recipeFor(k), side: c.side, shelf: c.shelf, vol: c.vol, page: Math.floor(v.runs[0][0] / BM.PAGE), at: new Date().toISOString(), where: fmtPlace(c.floor, c.seg) }, n > 1 ? { set: id, setName: name, k, of: n } : {}); Object.defineProperty(b, '_c', { value: { floor: c.floor, seg: c.seg }, enumerable: false, writable: true }); bookmarks.push(b); });
+  f.vols.forEach((v, k) => { const c = v.coords, b = Object.assign({ mv: 2, name: n > 1 ? name + ' (vol ' + (k + 1) + ' of ' + n + ')' : name, r: f.recipeFor(k), side: c.side, shelf: c.shelf, vol: c.vol, page: Math.floor(v.runs[0][0] / BM.PAGE), at: new Date().toISOString(), where: fmtPlace(c.floor, c.seg) }, n > 1 ? { set: id, setName: name, k, of: n } : {}); Object.defineProperty(b, '_c', { value: { floor: c.floor, seg: c.seg }, enumerable: false, writable: true }); bookmarks.push(b); });
   saveBookmarks(); toast(n > 1 ? 'Bookmarked as a set: ' + name + ', ' + n + ' volumes.' : 'Bookmarked.');
 }
 function renderBookmarks() {
@@ -197,14 +201,17 @@ function renderBookmarks() {
   bookmarks.forEach((b, i) => {
     if (b.set) { if (seen.has(b.set)) return; seen.add(b.set); const all = bookmarks.map((x, j) => [x, j]).filter(([x]) => x.set === b.set);
       rows.push(`<div class="bm-row"><div><b>${esc(b.setName)}</b><br>A set of ${all.length} volumes</div><button type="button" class="ib" data-delset="${esc(b.set)}" aria-label="Delete set"><svg class="i"><use href="#i-close"/></svg></button></div>${all.map(([x, j]) => `<div class="bm-row sub"><div>Volume ${x.k + 1}: ${esc(x.where || '')}</div><button type="button" data-go="${j}">Go</button></div>`).join('')}`); return; }
-    rows.push(`<div class="bm-row"><div><b>${esc(b.name)}</b><br>${esc(b.where || '')} · ${esc(sideName(b.side))}${b.r && b.r.b && b.r.b.big ? ' · needs the text again after reload' : ''}</div><button type="button" data-go="${i}">Go</button><button type="button" class="ib" data-del="${i}" aria-label="Delete bookmark"><svg class="i"><use href="#i-close"/></svg></button></div>`);
+    rows.push(`<div class="bm-row"><div><b>${esc(b.name)}</b><br>${esc(b.where || '')} · ${esc(b.vol != null ? bookPos(b) : sideName(b.side))}${b.vol != null && b._c ? '<br>Book number ' + bookNumHTML(Object.assign({ side: b.side, shelf: b.shelf, vol: b.vol }, b._c)) : ''}${b.r && b.r.b && b.r.b.big ? ' · needs the text again after reload' : ''}</div><button type="button" data-go="${i}">Go</button><button type="button" class="ib" data-del="${i}" aria-label="Delete bookmark"><svg class="i"><use href="#i-close"/></svg></button></div>`);
   });
   el.innerHTML = rows.length ? rows.join('') : '<p class="small">None yet. Use Bookmark in a book or below.</p>';
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goBookmark(bookmarks[+b.dataset.go]));
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { bookmarks.splice(+b.dataset.del, 1); saveBookmarks(); });
   el.querySelectorAll('[data-delset]').forEach(b => b.onclick = () => { bookmarks = bookmarks.filter(x => x.set !== b.dataset.delset); saveBookmarks(); });
 }
-async function bmPlace(b) { if (b._c) return b._c; const r = await resolveRecipe(b.r); Object.defineProperty(b, '_c', { value: { floor: r.floor, seg: r.seg }, enumerable: false, writable: true }); return b._c; }
+async function bmPlace(b) {
+  if (b._c) return b._c; const old = b.mv !== 2, now = old ? await recipeMoved(b.r) : b.r, r = await resolveRecipe(now);
+  if (old) { b.r = now; b.mv = 2; b.where = fmtPlace(r.floor, r.seg); LS.set('bm', bookmarks); }   // the same book, at its place in the square library
+  Object.defineProperty(b, '_c', { value: { floor: r.floor, seg: r.seg }, enumerable: false, writable: true }); return b._c; }
 async function goBookmark(b) {
   let r; try { r = await withWork('Finding the bookmark…', () => bmPlace(b), 20000); } catch (e) { if (!e.cancelled) toast('Could not find this bookmark again: ' + e.message, 4000); return; }
   closeAll(); teleport(r.floor, r.seg, b.side, b.r, b.vol);
@@ -212,9 +219,9 @@ async function goBookmark(b) {
 }
 // where the library ends, in words, worked out for the layout in use
 function edgeFacts() {
-  const { q, d } = edgeTop(BM.per(G.layout)), b = edgeLastBook(), seg = (q - 1) & 1, more = Math.max(1, Math.round(100 / d[0])), part = Math.round((d[1] + d[2] / 95) / 95 * 100), share = part >= 45 && part <= 55 ? 'half' : part + '%';
-  return 'The library ends, because A cannot have more than 1,312,000 digits. ' + (seg ? 'Every corridor has a first and a last segment, and there is a lowest and a highest floor. The corridors are about ' + more + '% longer on the middle ' + share + ' of the floors.' : 'There is a lowest and a highest floor, and every corridor has a first and a last segment. The middle ' + share + ' of the segments have about ' + more + '% more floors.')
-    + ' The end is not a clean line but a staircase of ever smaller steps, down to a single segment. The very last book is book ' + BM.fmtInt(b.vol + 1) + ' on shelf ' + (b.shelf + 1) + ' of the ' + sideName(b.side).toLowerCase() + ' there; the shelves after it are empty, and stone closes off everything past that segment.';
+  const b = edgeLastBook();
+  return 'The library ends, because A cannot have more than 1,312,000 digits. It is as tall as it is wide: all its floors on top of each other are as high as one corridor is long. Every corridor has the same number of segments; only the very last floor stops earlier, where the books run out.'
+    + ' The very last book is book ' + BM.fmtInt(b.vol + 1) + ' on shelf ' + (b.shelf + 1) + ' of the ' + sideName(b.side).toLowerCase() + ' there. After it the last floor goes on, but its shelves are empty: the books ran out before the shelves did.';
 }
 $('bMenu').onclick = () => {
   $('hereFull').innerHTML = 'Floor ' + numLink(st.floor, 'Floor') + '<br>Segment ' + numLink(st.seg, 'Segment') + '<br>' + esc(sideName(sideOf(st.z))) + '. Tap a number to see every digit.';
@@ -227,13 +234,14 @@ $('bMenu').onclick = () => {
 async function copyBig(s, what) {
   if (BM.isSmall(s)) return copyText(String(BM.sNum(s)), what);
   toast('Writing out ' + BM.fmtInt(BM.sDigits(s)) + ' digits…', 4000);
-  const r = await call('decimal', { s: plain(s) }); copyText(r.str, what + ' (' + BM.fmtInt(r.str.replace('-', '').length) + ' digits)');
+  const r = await mapCall('decimal', { s: plain(s) }); copyText(r.str, what + ' (' + BM.fmtInt(r.str.replace('-', '').length) + ' digits)');
 }
 $('cpFloor').onclick = () => copyBig(st.floor, 'Floor');
 $('cpSeg').onclick = () => copyBig(st.seg, 'Segment');
 $('bmHere').onclick = () => addBookmark('Floor ' + numShort(st.floor) + ', seg ' + numShort(st.seg));
 $('bReset').onclick = () => { closeAll(); teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, null); };
 $('bFind').onclick = () => { openSheet('finder'); };
+$('copySheet').querySelector('[data-close]').onclick = () => goBack();
 // settings
 function setGlow(on, colr) { if (on != null) T.glowOn = on; if (colr) T.glowColor = colr; LS.set('tweaks', T); refreshGlows(); }
 $('sGlow').onchange = () => setGlow($('sGlow').checked); $('sGlowC').onchange = () => setGlow(null, $('sGlowC').value);
@@ -241,11 +249,30 @@ $('sLines').onchange = () => { T.speedLines = $('sLines').checked; LS.set('tweak
 $('sSound').onchange = () => { T.sound = $('sSound').checked; LS.set('tweaks', T); if (!T.sound && audio && audio.g) audio.g.gain.value = 0; };
 $('sGyro').onchange = () => setGyro($('sGyro').checked);
 $('sSens').oninput = () => { T.sens = +$('sSens').value; LS.set('tweaks', T); };
+/*@dev*/
 let menuTaps = 0; $('menuTitle').onclick = () => { if (++menuTaps >= 5) { menuTaps = 0; setDev(!devOn); } };
 $('bDevT').onclick = () => { if (!devOn) setDev(true); openSheet('dev'); };
+/*@/dev*/
 
+// ---------- for everyone: straight to the places of the rest area you are by (the quick teleports of map.js go further) ----------
+const PLACES = [   // x, metres past the wall face (minus) or short of it, yaw, pitch: left gallery; the right one is the same turned round
+  ['Bedroom', 2.2, -0.9, 0, -0.1], ['Bathroom', 3.4, -12.2, Math.PI / 2, 0], ['Stairs', 0.9, -0.6, 0, 0.05], ['Food kiosk', 2.3, 1.7, Math.PI, -0.35], ['Railing', 8, null, Math.PI, -0.2]];
+function goPlace(i) {
+  const [name, x, off, yaw, pitch] = PLACES[i], side = sideOf(st.z), m = side ? -1 : 1;
+  closeAll(); if (pose) setPose(null); teleport(st.floor, st.seg, side, st.recipe, null);
+  st.x = side ? G.segLen - x : x; st.z = m * (off == null ? -(railZ() + 0.4) : -(wallZ() - off)); st.yaw = yaw + (side ? Math.PI : 0); st.pitch = pitch; st.y = 0.03; ensureSafe(); recEvent('place', name); toast(name + '.');
+}
+(function placesUI() { // a row under "Quick teleport", in the menu and on the map's own sheet
+  for (const host of [$('qtMenu'), $('qtMap')]) {
+    if (!host) continue; const row = document.createElement('div'); row.className = 'cols places'; row.style.cssText = 'grid-template-columns:repeat(3,1fr);margin-top:9px';
+    row.innerHTML = PLACES.map((p, i) => `<button type="button" data-place="${i}" style="padding:2px">${p[0]}</button>`).join(''); host.after(row);
+    row.querySelectorAll('[data-place]').forEach(b => b.onclick = () => goPlace(+b.dataset.place));
+  }
+})();
+
+/*@dev*/
 // =====================================================================
-// dev tools (gate: ?dev=1, or tap the menu title 5 times). Strip this block for a release.
+// dev tools (gate: ?dev=1, or tap the menu title 5 times; always on in the dev page). The public page is built without this block.
 // =====================================================================
 let devHud = false, replay = null;
 function setDev(on) {
@@ -357,6 +384,7 @@ async function selfTests(quick) {
 }
 $('dTest').onclick = async () => { $('testOut').textContent = 'Running…'; const rep = await selfTests(false); $('testOut').innerHTML = `<b>${rep.passed}/${rep.total} passed</b> in ${rep.ms} ms<br>` + rep.tests.map(t => (t.pass ? 'PASS ' : 'FAIL ') + esc(t.name) + (t.info ? ' (' + esc(t.info) + ')' : '')).join('<br>'); };
 window.BabelTests = { lensTo, lensStep, LENS, zoomScene, get EDGE() { return EDGE; }, edgeAt, edgeStat, edgeBookExists, edgeShelfCount, edgeTick, edgeFacts, edgeDims, setPlace, slotXof: slotX, render, quickGo, quickBook, faceEdge, teleAt, get fallQ() { return fallQ; }, npcRender, get held() { return held; }, get pose() { return pose; }, actionsFor, CELLS, NPC, npcState, peopleAt, spots, route, serveFood, openKiosk, takeBook, checkDawn, refreshOverlays, doorOpenAt, cellIndex, inRoomOf, get mirrorR() { return mirrorR; }, setSpeed: v => { T.speed = v; }, COL, withWork, restartWorker, pickAtAsync: async (x, y, s) => { await powReady(mp.z); return pickAt(x, y, s); }, get pl() { return pl; }, sim: (n, mx, my, yaw) => { if (yaw != null) st.yaw = yaw; input.mx = mx || 0; input.my = my || 0; for (let i = 0; i < n; i++) update(1 / 60); input.mx = input.my = 0; }, jump: () => { pl.jumpQ = true; }, interact, centerHit, grabRail, wakeInBed, inStairwell, canGrab, numText, openFullNumber, goBack, get navStack() { return navStack; }, mp, pickAt, teleBig, toBigs, zoomAt, get glow() { return glow; }, get bookmarks() { return bookmarks; }, addBookmark, saveBookmarks, loadGlowList, bookPoint, setCrouch, wallZ, railZ, get G() { return G; }, eff, bmSlotsOn, run: selfTests, get ed() { return ed; }, enterEditor, exitEditor, edSelect, edApply, get TPL() { return TPL; }, SEGT, call, st, BM, teleport, openBookAt, runFind, goFound, scene: scene_, openMap, openShelf };
+/*@/dev*/
 
 /*@EDITOR*/
 
@@ -364,24 +392,24 @@ window.BabelTests = { lensTo, lensStep, LENS, zoomScene, get EDGE() { return EDG
 // boot
 // =====================================================================
 async function boot(hot) {
-  const again = !!(hot && hot.recipe) && !(hot.front && hot.front.up);   // the page was updated while he plays: straight back into the library, not to the front page
-  if (FP.late) { clearTimeout(FP.late); FP.late = 0; if (!again) FP.show(); } if (again && FP.on) { FP.skip(); document.body.classList.remove('infront'); }
-  FP.say('Building the galleries…');
+  const again = !!(hot && hot.recipe) && !(hot.front && hot.front.up) && !START.tries;   // the page was updated while he plays: straight back into the library, not to the front page
+  if (FP.late) { clearTimeout(FP.late); FP.late = 0; if (!again) FP.show(); } else if (!again && !FP.on && hot && hot.recipe && START.tries) { FP.show(); document.body.classList.add('infront'); } if (again && FP.on) { FP.skip(); document.body.classList.remove('infront'); }
+  if (BUILD.kind !== 'app') try { const t = BabelStore.layout.unpack(await BabelStore.get('layout')); if (t) { TPL = t; G = TPL.g; } } catch (e) { logError('The saved room layout could not be used: ' + e.message); }   // before anything is built from it
   startWorker(); workerGo();
-  await Promise.race([LK.ready, new Promise(r => setTimeout(r, 6000))]);
-  const tm = LK.times = { images: Math.round(performance.now()) }; LS.set('autoLevel', 1); FP.say('Building the galleries…'); await bootWorld(); tm.world = Math.round(performance.now());
-  if (devOn) setDev(true);
+  const tm = LK.times = {}; LS.set('autoLevel', 1);   // nothing of the 3D view is touched here: that begins when he goes in (worldGo, start.js)
+  /*@dev*/ if (devOn) setDev(true); /*@/dev*/
   const saved = (hot && hot.recipe) ? hot : LS.get('state', null);
+  if (saved && saved.mv !== 2 && !LS.get('before-square', null)) LS.set('before-square', { state: saved, books: LS.get('books', null), bm: LS.get('bm', []), finds: LS.get('finds', []) });   // what was saved before the library became square: kept once, untouched
   try { if (saved) await applyState(saved, !FP.on); else teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, null); }
   catch (e) { logError('Could not restore your place: ' + e.message); teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, null); }
   if (!saved || !saved.books) restoreBooks(LS.get('books', null)); syncHeld();
+  setTimeout(loadGlowList, 3000);   // the bookmarked books glow again; places saved in the old arrangement are brought over
   if (!saved) { st.x = 9; st.z = -16.9; st.yaw = -Math.PI / 2 - 0.3; st.pitch = 0.08; }
-  renderNotes(); tm.place = Math.round(performance.now());
+  /*@dev*/ renderNotes(); /*@/dev*/
+  tm.place = Math.round(performance.now());
   if (FP.on && saved && saved.book) FP.pend = saved.book;
-  await LK.warm(FP.say); await bootDone();
   tm.ready = Math.round(performance.now()); updateHud(true);
-  if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; $('loading').classList.add('hidden'); startLoop(); }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (scene3) redrawAllTex(); });
+  if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; worldGo(); }
   window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => snapshotState());
 }
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(d => boot(d)); else boot(window.claude && window.claude.hot && window.claude.hot.data || null);

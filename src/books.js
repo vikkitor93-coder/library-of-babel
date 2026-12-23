@@ -20,14 +20,14 @@ function shelfOdd(c) {
 const isOut = (c, vol) => !!(shelfOdd(c).get(vol) || {}).gap;
 function openShelf(c, slot) {
   shelfAt = c; openSheet('shelf'); peekDone.clear();
-  const per = G.layout.perShelf, n = G.layout.shelves, have = edgeShelfCount(c), marked = bmSlotsOn(c); // have: fewer than per only in the very last segment
+  const per = G.layout.perShelf, n = G.layout.shelves, have = edgeShelfCount(c), marked = bmSlotsOn(c); // have: fewer than per only in the very last segment, and none after it
   $('shTitle').textContent = 'Shelf ' + (c.shelf + 1) + ' of ' + n;
-  $('shWhere').innerHTML = shortPlace(c.floor, c.seg) + '<br>' + esc(sideName(c.side)) + ', ' + (have ? BM.fmtInt(have) + ' books. Each spine shows how its book begins.' : 'empty.') + (marked.size ? ' <b>' + marked.size + ' bookmarked.</b>' : '');
+  $('shWhere').innerHTML = shortPlace(c.floor, c.seg) + '<br>' + esc(sideName(c.side)) + ', ' + (have ? BM.fmtInt(have) + ' books. Each spine shows how its book begins.' : 'empty.') + (marked.size ? ' <b>' + marked.size + ' bookmarked.</b>' : '') + (have ? '<br>Numbers ' + bookNumHTML(Object.assign({}, c, { vol: 0 })) + ' to ' + bookNumHTML(Object.assign({}, c, { vol: have - 1 })) : '');
   $('shUp').disabled = c.shelf === 0; $('shDown').disabled = c.shelf === n - 1;
   const box = $('spines'), odd = shelfOdd(c), tip = v => 'Book ' + (v + 1) + (marked.has(v) ? ', bookmarked' : ''); hideTile.done = hideTile.done || (hideTile(), 1);
   box.innerHTML = Array.from({ length: have }, (_, v) => { const q = odd.get(v); return q && q.gap ? `<button type="button" data-v="${v}" class="gone" aria-label="${tip(v)}: out"><span class="vn">${v + 1}</span><span class="pk">out</span></button>`   // an empty place
     : q ? `<button type="button" data-v="${v}" class="stray" aria-label="Book ${q.stray.vol + 1} of shelf ${q.stray.shelf + 1}, in the place of book ${v + 1}"><span class="vn" data-sh="of shelf ${q.stray.shelf + 1}">${q.stray.vol + 1}</span><span class="pk" id="pk${v}"></span></button>`
-    : `<button type="button" data-v="${v}"${marked.has(v) ? ' class="bm"' : ''} aria-label="${tip(v)}"><span class="vn">${v + 1}</span><span class="pk" id="pk${v}"></span></button>`; }).join('') + (have < per ? `<p class="end">${have ? 'That was the last book of the library. The rest of this shelf is empty.' : 'This shelf is empty: the library ends before it.'}</p>` : '');
+    : `<button type="button" data-v="${v}"${marked.has(v) ? ' class="bm"' : ''} aria-label="${tip(v)}"><span class="vn">${v + 1}</span><span class="pk" id="pk${v}"></span></button>`; }).join('') + (have < per ? `<p class="end">${have ? 'That was the last book of the library. The rest of this shelf is empty.' : 'This shelf is empty: the last book of the library stands before it.'}</p>` : '');
   box.onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; const v = +b.dataset.v, q = shelfOdd(c).get(v) || {}; if (q.gap) toast(gapText(q, v), 3000); else openBookAt(q.stray || Object.assign({}, c, { vol: v }), { page: 0 }); };
   if (peekObs) peekObs.disconnect();
   const want = new Set();
@@ -70,7 +70,7 @@ function readerHead() { // title, place, volumes
   const b = st.book, c = b.c, vs = b.set, multi = vs && vs.vols.length > 1, no = c ? 'Book ' + BM.fmtInt(c.vol + 1) : '';
   $('rTitle').textContent = b.name || (b.fb ? b.fb.title : no); $('rBook').classList.toggle('slim', !!(b.fb || b.name));
   $('rHeadL').textContent = multi ? 'Volume ' + (vs.k + 1) + ' of ' + vs.vols.length : no; $('rHeadR').textContent = c ? 'Shelf ' + (c.shelf + 1) + ', ' + sideName(c.side).toLowerCase() : '';
-  $('rWhere').innerHTML = !c ? b.lost ? esc(b.lost) : 'Looking up its place\u2026' : shortPlace(c.floor, c.seg) + '<br><i class="cm">, </i>' + esc(sideName(c.side) + ', shelf ' + (c.shelf + 1) + (b.fb || b.name ? ', book ' + BM.fmtInt(c.vol + 1) : '')) + (b.runs.length > 1 ? ', passage found ' + b.runs.length + ' times' : '');
+  $('rWhere').innerHTML = !c ? b.lost ? esc(b.lost) : 'Looking up its place\u2026' : shortPlace(c.floor, c.seg) + '<br><i class="cm">, </i>' + esc(sideName(c.side) + ', shelf ' + (c.shelf + 1) + (b.fb || b.name ? ', book ' + BM.fmtInt(c.vol + 1) : '')) + (b.runs.length > 1 ? ', passage found ' + b.runs.length + ' times' : '') + '<br><i class="cm">, </i>Book number ' + bookNumHTML(c);
   $('rPrevVol').classList.toggle('hidden', !multi || vs.k === 0); $('rNextVol').classList.toggle('hidden', !multi || vs.k >= vs.vols.length - 1);
 }
 // every place the passage occurs in this book (usually once)
@@ -140,7 +140,7 @@ function showPage(p, turn) {
   $('book').classList.toggle('marked', bookMarked(b)); $('rBook').classList.toggle('on', bookMarked(b));
   const left = b.page / (BM.PAGES - 1); $('book').style.setProperty('--lpx', (1.5 + left * 6.5).toFixed(1) + 'px'); $('book').style.setProperty('--rpx', (8 - left * 6.5).toFixed(1) + 'px');
   $('rPrev').disabled = b.page === 0; $('rNext').disabled = b.page === BM.PAGES - 1;
-  fitPage(); if (go) go(); else $('page').scrollTop = 0; if (!$('why').classList.contains('hidden')) showWhy();
+  fitPage(); if (go) go(); else $('page').scrollTop = 0; /*@dev*/ if (!$('why').classList.contains('hidden')) showWhy(); /*@/dev*/
   if (b.fb) flowKeepPage(); trailShow(); saveSoon();
 }
 $('rPrev').onclick = () => showPage(st.book.page - 1, true); $('rNext').onclick = () => showPage(st.book.page + 1, true);
@@ -148,6 +148,7 @@ $('rPage').onchange = () => { const p = Math.max(0, Math.min(BM.PAGES - 1, (+$('
 $('rZoom').onclick = () => zoomAtPoint(!zoomed);
 $('rBook').onclick = async () => { const b = st.book; if (!b) return; if (!b.c) { try { await b.where; } catch (e) { } if (!b.c) { toast('Its place is not known, so it cannot be bookmarked.'); return; } }
   const p = readerPage(b); addBookmark((b.fb || b.name ? (b.name || b.fb.title) + ', p. ' : 'Book ' + (b.c.vol + 1) + ', p. ') + (p + 1), Object.assign(bookRef(b.c), { page: p }), b.c, b.recipe); b.marked = true; $('book').classList.add('marked'); $('rBook').classList.add('on'); };
+BabelVoice.control = BabelVoice.attach($('rBar'), BabelVoice.bookText, BabelVoice.bookOpts);   // Listen (voice.js)
 $('rNextVol').onclick = () => openVolume(st.book.set, st.book.set.k + 1, 0);
 $('rPrevVol').onclick = () => openVolume(st.book.set, st.book.set.k - 1, BM.PAGES - 1);
 window.addEventListener('resize', () => { if (st.book) { fitPage(); flowResize(); } });
@@ -159,6 +160,7 @@ if (window.FONTS_READY) FONTS_READY.then(() => { faceW = 0; if (st.book) fitPage
     if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
     if (!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) showPage(st.book.page + (dx < 0 ? 1 : -1), true); });
 })();
+/*@dev*/
 function showWhy() {
   const b = st.book, w = b && b.why; if (!w) return;
   const c = b.c, L = G.layout;
@@ -168,11 +170,14 @@ A = Q × ${BM.fmtInt(2 * L.shelves * L.perShelf)} + r, r = ${w.r}
   book    = r mod ${L.perShelf}  = ${w.r % L.perShelf}  -> Book ${w.r % L.perShelf + 1}
   shelf   = (r ÷ ${L.perShelf}) mod ${L.shelves} = ${Math.floor(w.r / L.perShelf) % L.shelves}  -> Shelf ${Math.floor(w.r / L.perShelf) % L.shelves + 1}
   gallery = r ÷ ${BM.fmtInt(L.shelves * L.perShelf)}  = ${Math.floor(w.r / (L.perShelf * L.shelves))}  -> ${sideName(Math.floor(w.r / (L.perShelf * L.shelves)))}
-Q has ${BM.fmtInt(w.qlen)} digits. Even digits -> floor code (${BM.fmtInt(w.flen)} digits), odd -> segment code (${BM.fmtInt(w.slen)} digits).
+Book number = A + 1
+Q has ${BM.fmtInt(w.qlen)} digits. Even digits -> floor code (${BM.fmtInt(w.flen)} digits), odd -> segment code (${BM.fmtInt(w.slen)} digits);
+the top digits lie in rows, so that the library is as tall as it is wide.
 Codes 0,1,2,3,4… mean 0,−1,1,−2,2…  -> floor ${numShort(c.floor)}, segment ${numShort(c.seg)}
 Text = 4 Feistel rounds over A. Page ${b.page + 1} starts at character ${BM.fmtInt(b.page * BM.PAGE)}.`;
 }
-$('rWhy').onclick = () => { if (navStack[navStack.length - 1] === 'rMore') goBack(); const w = $('why'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) showWhy(); fitPage(); };
+/*@/dev*/
+/*@dev*/ $('rWhy').onclick = () => { if (navStack[navStack.length - 1] === 'rMore') goBack(); const w = $('why'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) showWhy(); fitPage(); }; /*@/dev*/
 
 // =====================================================================
 // finder
@@ -209,7 +214,7 @@ async function runFind(copy) {
   $('fOut').innerHTML = `<div class="card"><div class="big">Found${many ? ': ' + r.vols.length + ' volumes' : ''}</div>
     ${cl.changed ? `<div class="small">${cl.changed} character(s) not in the library's 95 were changed to "?".</div>` : ''}
     ${many ? '<p class="small">The text is longer than one book, so it continues in the next volume, exactly where the last one stops. Each volume is a separate book with its own place.</p>' : ''}
-    ${r.vols.map((v, k) => `<div class="card vol"><b>${many ? 'Volume ' + (k + 1) + ' of ' + r.vols.length : 'The book'}</b><div>Floor ${numLink(v.coords.floor, 'Floor')}<br>Segment ${numLink(v.coords.seg, 'Segment')}</div><div>${esc(placeLine(v.coords).replace(/ · /g, ', '))}${k === 0 ? ', page ' + (p0 + 1) + ', line ' + (l0 + 1) : ', from page 1'}</div>
+    ${r.vols.map((v, k) => `<div class="card vol"><b>${many ? 'Volume ' + (k + 1) + ' of ' + r.vols.length : 'The book'}</b><div>Floor ${numLink(v.coords.floor, 'Floor')}<br>Segment ${numLink(v.coords.seg, 'Segment')}</div><div>${esc(placeLine(v.coords).replace(/ · /g, ', '))}${k === 0 ? ', page ' + (p0 + 1) + ', line ' + (l0 + 1) : ', from page 1'}<br>Book number ${bookNumHTML(v.coords)}</div>
       ${countHTML(v.count)}<button type="button" class="pri" data-go="${k}" style="width:100%;min-height:48px;font-size:17px;margin-top:4px">Go there</button></div>`).slice(0, 60).join('')}
     ${r.vols.length > 60 ? '<p class="small">Showing the first 60 volumes.</p>' : ''}
     <p class="small">Each book is counted once, even if the passage appears in it more than once. A book is treated as one continuous string of 1,312,000 characters; the passage includes the spaces its layout adds.</p>

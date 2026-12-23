@@ -109,7 +109,7 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 #hudbtns .i{width:22px;height:22px;color:var(--brass2)}
 #hudbtns button:active,#hudbtns button:hover:active{background:rgba(201,160,99,.3)}
 @media (max-width:389px){#where{padding-left:9px;padding-right:6px}#wSub{gap:5px;font-size:11px;letter-spacing:0}#wDay{padding-left:5px;letter-spacing:.01em}#wLine{gap:11px}#wLine .num-btn{font-size:18px}#wLine .num-btn::before{font-size:11px;margin-right:4px}#hud{gap:5px}#hudbtns button{width:44px}}
-#hud,#ctrl,.bar,#stairs,#backBox,#fallBox,#devbtn{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#hud,#ctrl,.bar,#stairs,#backBox,#fallBox/*@dev*/,#devbtn/*@/dev*/{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* aim: the dot, and what it points at */
 #cross{position:fixed;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:rgba(244,238,223,.92);box-shadow:0 0 0 1.5px rgba(18,17,16,.55);pointer-events:none;z-index:3;transition:box-shadow .12s}
 #cross.hot{background:var(--brass2);box-shadow:0 0 0 1.5px rgba(18,17,16,.75),0 0 0 6px rgba(18,17,16,.22),0 0 0 7.5px var(--brass2),0 0 0 8.5px rgba(18,17,16,.5)}
@@ -139,13 +139,14 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 .bar>span{padding:7px 12px;align-self:center;max-width:46vw;text-wrap:balance}
 .bar button{background:none;border:0;border-left:1px solid rgba(201,160,99,.4);border-radius:0;color:var(--brass2);font-size:15px;padding:2px 13px;white-space:nowrap;box-shadow:none}
 .bar>button:first-child{border-left:0}.bar #hBooks{display:flex;align-items:center;gap:7px;padding:2px 12px 2px 11px;font-size:17px;font-weight:500;color:var(--ivory)}#hBooks .i{width:23px;height:23px;color:var(--brass2)}#hBooks:not(.hidden)+span{border-left:1px solid rgba(201,160,99,.4);align-self:stretch;display:flex;align-items:center}
-#heldBox:not(.hidden)~#poseBox{bottom:calc(var(--sb) + 243px)}
+#heldBox #heldName{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:5px 9px;min-width:0;max-width:none;flex:0 1 auto}#heldNum{display:block;font-size:12px;line-height:1.3;color:var(--ivory2);white-space:nowrap}#heldNum sup{font-size:.75em;line-height:0}@media (max-width:389px){#heldBox button{padding:2px 9px}#heldNum{font-size:11.5px}}#heldNum.hidden{display:none}
+#heldBox:not(.hidden)~#poseBox{bottom:calc(var(--sb) + 262px)}
 .bar button:active,#stairs button:active{background:rgba(201,160,99,.3)}#backBox button:active{background:var(--brassd)}
 .bar:not(.hidden)~#hint,#stairs:not(.hidden)~#hint,#fallBox:has(button:not(.hidden))~#hint{display:none}
 #stairs{position:fixed;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 188px);z-index:5;display:flex;flex-direction:column}
 #stairs button,#backBox button{display:flex;align-items:center;gap:7px;color:var(--ivory);font-size:15px;padding:2px 14px 2px 9px}#stairs button{background:none;border:0;box-shadow:none}
 #stairs button+button{border-top:1px solid rgba(201,160,99,.4);border-radius:0}#stairs .i,#backBox .i{width:20px;height:20px;color:var(--brass2)}
-.bar:not(.hidden)~#stairs{bottom:calc(var(--sb) + 246px);flex-direction:row}.bar:not(.hidden)~#stairs button+button{border-top:0;border-left:1px solid rgba(201,160,99,.4)}
+.bar:not(.hidden)~#stairs{bottom:calc(var(--sb) + 262px);flex-direction:row}.bar:not(.hidden)~#stairs button+button{border-top:0;border-left:1px solid rgba(201,160,99,.4)}
 #backBox{position:fixed;left:calc(var(--sl) + 8px);top:calc(var(--st) + 80px);z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 body:has(#bReturn:not(.hidden)):not(:has(.sheet:not(.hidden))) #toast{top:calc(var(--st) + 184px)}
 #fallBox{position:fixed;left:50%;top:27%;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;gap:9px;align-items:center;width:max-content}
@@ -159,7 +160,7 @@ body:has(#bReturn:not(.hidden)):not(:has(.sheet:not(.hidden))) #toast{top:calc(v
 @media (hover:hover) and (pointer:fine){.bar{bottom:24px}#heldBox:not(.hidden)~#poseBox{bottom:78px}#hint{bottom:88px;max-width:520px}#stairs{bottom:24px}}
 body.editing #heldBox,body.editing #poseBox{display:none!important}
 /* "Hide everything": only the picture stays */
-body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.photo #aim,body.photo #hint,body.photo #toast,body.photo .bar,body.photo #stairs,body.photo #backBox,body.photo #fallBox,body.photo #joy,body.photo #devbtn,body.photo #devhud,body.photo #outsideLib{visibility:hidden!important}
+body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.photo #aim,body.photo #hint,body.photo #toast,body.photo .bar,body.photo #stairs,body.photo #backBox,body.photo #fallBox,body.photo #joy,/*@dev*/body.photo #devbtn,body.photo #devhud,/*@/dev*/body.photo #outsideLib{visibility:hidden!important}
 </style>
 <canvas id="gl" aria-label="The library, first-person view"></canvas>
 <div id="cross"></div><div id="aim" class="enamel hidden"></div><div id="wind"></div>
@@ -169,7 +170,7 @@ body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.
 </div>
 <div id="ctrl"><button id="bZoom" type="button" aria-label="Zoom in"><svg class="i"><use href="#i-zoom"/></svg><span id="zStep"></span></button><button id="bSprint" type="button" aria-label="Sprint"><svg class="i"><use href="#i-sprint"/></svg></button><button id="bCrouch" type="button" aria-label="Crouch"><svg class="i"><use href="#i-crouch"/></svg></button><button id="bJump" type="button" aria-label="Jump"><svg class="i"><use href="#i-jump"/></svg></button><button id="bUse" type="button"><svg class="i"><use href="#i-use"/></svg>Use</button></div>
 <div id="fallBox"><div id="fallInfo" class="enamel hidden"></div><button id="bGrab" type="button" class="enamel hidden">Grab the railing</button><button id="bWake" type="button" class="enamel hidden">Wake in a bed<kbd>R</kbd></button></div>
-<div id="heldBox" class="bar enamel hidden"><button type="button" id="hBooks" class="hidden" aria-label="Your books"><svg class="i"><use href="#i-books"/></svg><span id="hCount">0</span></button><span id="heldName"></span><button type="button" id="hRead" class="hidden">Read it</button><button type="button" id="hEat" class="hidden">Eat it</button><button type="button" id="hDrop">Drop<kbd>Q</kbd></button><button type="button" id="hThrow">Throw<kbd>T</kbd></button></div>
+<div id="heldBox" class="bar enamel hidden"><button type="button" id="hBooks" class="hidden" aria-label="Your books"><svg class="i"><use href="#i-books"/></svg><span id="hCount">0</span></button><span id="heldName"><span id="heldText"></span><small id="heldNum" class="hidden"></small></span><button type="button" id="hRead" class="hidden">Read it</button><button type="button" id="hEat" class="hidden">Eat it</button><button type="button" id="hDrop">Drop<kbd>Q</kbd></button><button type="button" id="hThrow">Throw<kbd>T</kbd></button></div>
 <div id="poseBox" class="bar enamel hidden"><span id="poseName"></span><button type="button" id="poseUp">Get up</button><button type="button" id="poseSleep">Sleep until dawn</button></div>
 <div id="stairs" class="enamel hidden"><button id="bUp" type="button"><svg class="i"><use href="#i-up"/></svg>Up a floor</button><button id="bDown" type="button"><svg class="i"><use href="#i-down"/></svg>Down a floor</button></div>
 <div id="sleeves" class="hidden"><i></i><i></i></div>
@@ -341,7 +342,8 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
   <button type="button" id="mPut"><b>Put on the front page</b><span>With a slip and a name, on this phone.</span></button>
   <button type="button" id="mCopy"><b>Copy place</b><span>A short code for this book and page, to send to somebody.</span></button>
   <button type="button" id="mText"><b id="mTextT">Copy this page</b><span>Its 40 lines, as they stand on the page.</span></button>
-  <button type="button" id="rWhy" class="devonly hidden"><b>Why is it here?</b><span>Dev tools: how the place comes out of the text.</span></button></div></section>
+<!--@dev-->
+  <button type="button" id="rWhy" class="devonly hidden"><b>Why is it here?</b><span>Dev tools: how the place comes out of the text.</span></button><!--@/dev--></div></section>
 <section id="rToc" class="sheet half over hidden" aria-label="Contents"><div class="sh-head"><h2>Contents</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body mo" id="tocList"></div></section>
 <section id="askSheet" class="sheet half over hidden" aria-label="Question"><div class="sh-head"><h2 id="askHead"></h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p class="small" id="askText" style="margin-top:0"></p><label class="f" id="askLab"><input id="askIn" maxlength="70" autocomplete="off" enterkeyhint="done" aria-labelledby="askHead"></label><div class="row two"><button type="button" class="pri" id="askYes"></button><button type="button" id="askNo"></button></div></div></section>
 <section id="ownSheet" class="sheet hidden" aria-label="Your own text"><div class="sh-head"><h2>Your own text</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><div class="card">
@@ -417,8 +419,9 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="row"><label>Gallery <select id="gSide"><option value="0">Left</option><option value="1">Right</option></select></label></div></div>
     <div class="card"><div class="big">Open a book there</div><p class="small">Leave empty to just stand there.</p>
     <div class="row"><label>Shelf, 1 to 8 <input id="gShelf" type="number" inputmode="numeric" min="1"></label><label>Book, 1 to 1,600 <input id="gVol" type="number" inputmode="numeric" min="1"></label><label>Page <input id="gPage" type="number" inputmode="numeric" min="1" max="410"></label></div></div>
+    <div class="card"><div class="big">Or go by book number</div><p class="small">Every book has a number, from 1 up. Type it, paste it, or open a saved one.</p><label class="f">Book number <input id="gNum" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="1 to 2.6 million digits"></label><label class="f">From a file <input type="file" id="gNumFile" accept=".txt,text/plain"></label></div>
     <div class="card"><label class="f">Or paste a place code <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="babel:…"></label></div>
-    <div class="row"><button type="button" class="pri" id="gGo" style="flex:1 1 100%;min-height:50px;font-size:18px">Teleport</button><span id="gMsg" class="small"></span></div>
+    <div class="row" id="gFoot" style="position:sticky;bottom:-12px;margin:0 -12px;padding:9px 12px 12px;background:#efe6d3;box-shadow:0 -1px 0 var(--line);z-index:1"><button type="button" class="pri" id="gGo" style="flex:1 1 100%;min-height:50px;font-size:18px">Teleport</button><span id="gMsg" class="small"></span></div>
   </div>
 </section>
 
@@ -451,7 +454,8 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
         <li>Each book: 410 pages × 40 lines × 80 characters = 1,312,000 characters, from the 95 printable ASCII symbols (space to ~). That makes 95<sup>1,312,000</sup> books, about 10<sup id="totExp">2,594,773</sup>. Each exists exactly once.</li>
         <li>A place is a number A with 1,312,000 base-95 digits. The text is a keyed, reversible scramble of A: 4 Feistel rounds. Each round hashes one half of the digits and adds a pseudo-random stream (seeded by that hash) to the other half, digit by digit, mod 95. Run the rounds backwards and any text gives back its A.</li>
         <li>A = Q × <span class="lPer">25,600</span> + r. From r: book = r mod <span class="lBooks">1,600</span>, shelf = (r ÷ <span class="lBooks">1,600</span>) mod <span class="lShelves">8</span>, gallery = r ÷ <span class="lSide">12,800</span> (0 left, 1 right).</li>
-        <li>Q's base-95 digits are dealt out in turn: digits 0, 2, 4… form the floor code, digits 1, 3, 5… the segment code. Codes 0, 1, 2, 3, 4… mean 0, −1, 1, −2, 2…</li>
+        <li>The book number is A + 1. It depends on the text only, so a book keeps its number whatever happens to the shelves.</li>
+        <li>Q's base-95 digits are dealt out in turn: digits 0, 2, 4… form the floor code, digits 1, 3, 5… the segment code. The top 8 digits are laid out in rows instead, so many to a floor that the library comes out as tall as it is wide. Codes 0, 1, 2, 3, 4… mean 0, −1, 1, −2, 2…</li>
         <li id="edgeFacts"></li>
         <li>So the next book on a shelf is A + 1, yet its text is completely different. Floor 0, segment 0 holds the smallest addresses. A typical text lives about 1.3 million digits away.</li>
       </ol></div></details>
@@ -465,6 +469,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
         <tr><td>Segment</td><td>210 ft (64.01 m); 12,800 books per side</td><td>derived</td></tr>
         <tr><td>Chasm</td><td>about 100 ft (30.5 m)</td><td>novella</td></tr>
         <tr><td>Floor to floor</td><td>14 ft (4.3 m)</td><td>chosen here: 12 ft of shelves plus slab</td></tr>
+        <tr><td>The whole library</td><td>as tall as it is wide: about 5.3 × 10<sup>1,297,369</sup> light years each way. A corridor has 7.84 × 10<sup>1,297,383</sup> segments, and there are 1.17 × 10<sup>1,297,385</sup> floors</td><td>novella: as deep as it is wide, light years with the same 1,297,369; the counts follow from the sizes here</td></tr>
         <tr><td>Walkway</td><td>10 ft (3.05 m)</td><td>chosen here; the book gives no width</td></tr>
         <tr><td>Bedroom</td><td>goes straight back from the opening; seven beds with metal frames (the railing's metal) along the right-hand wall, each with mattress, fitted sheet, pillow, blanket and a smock; a drinking fountain by the entrance; the bathroom at the far end with shower, sink, toilet and a full-length mirror opposite the sink</td><td>novella; sizes chosen here: bedroom 3.5 m wide × 10.4 m deep, bathroom 3.5 × 3.9 m, 2.8 m ceiling; toilet and door added</td></tr>
         <tr><td>People</td><td>2 to 4 per rest area, the same people each visit</td><td>novella (a few people per room); names, looks and day plans generated here</td></tr>
@@ -473,11 +478,13 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
         <tr><td>Bridges</td><td>none</td><td>the novella has none: the other gallery is reached by falling, or with Go to / the map</td></tr>
         <tr><td>Room, beds, fountain, carpet colour, marble look</td><td>sizes and colours chosen here</td><td>look from your picture</td></tr>
       </tbody></table>
-      <p class="small">The novella's text also says the breaks come about every 300 yards; this library uses the appendix numbers. The segment editor can change any of these.</p></div></details>
-    <div class="card"><div class="big">Workshop</div><div class="row"><button type="button" id="bEdit" class="pri">Edit the segment</button><button type="button" id="bDevT">Dev tools</button><button type="button" id="bReset">Back to the start</button></div><p class="small" id="seedLine"></p></div>
+      <p class="small">The novella's text also says the breaks come about every 300 yards; this library uses the appendix numbers.<!--@dev--> The segment editor can change any of these.<!--@/dev--></p></div></details>
+    <div class="card"><div class="big">Workshop</div><div class="row"><!--@dev--><button type="button" id="bEdit" class="pri">Edit the segment</button><button type="button" id="bDevT">Dev tools</button><!--@/dev--><button type="button" id="bReset">Back to the start</button></div><p class="small" id="seedLine"></p></div>
+    <!--LICENCES-->
   </div>
 </section>
 
+<!--@dev-->
 <!-- dev -->
 <style>
 #dev .sh-body button{font-size:15px;padding:2px 11px}
@@ -541,6 +548,7 @@ body.editing #hud,body.editing #ctrl,body.editing #backBox,body.editing #fallBox
   <div id="edCost" role="status"></div>
 </div>
 <section id="edPanel" class="hidden" aria-label="Segment editor"><div id="edBody"></div></section>
+<!--@/dev-->
 
 <!-- actions, reading, kiosk -->
 <style>
@@ -574,14 +582,15 @@ body.editing #hud,body.editing #ctrl,body.editing #backBox,body.editing #fallBox
 </style>
 <section id="numSheet" class="sheet hidden" aria-label="Full number">
   <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2 id="numTitle">Number</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
-  <div class="row" id="numTop"><span id="numInfo" class="small"></span><label style="flex:0 1 130px">Jump to digit <input id="numJump" type="number" inputmode="numeric" min="1"></label><button type="button" id="numCopy">Copy all</button></div>
+  <div class="row" id="numTop"><span id="numInfo" class="small"></span><label style="flex:0 1 130px">Jump to digit <input id="numJump" type="number" inputmode="numeric" min="1"></label><button type="button" id="numCopy">Copy all</button><button type="button" id="numSave">Save as file</button></div>
   <progress id="numProg" class="hidden" max="1" value="0"></progress>
   <div id="numBox"><div id="numSpacer"></div><div id="numRows"></div></div>
-  <p class="small">Every digit, 50 per row. Saving as a file and Share are blocked inside this page; Copy all works.</p>
+  <p class="small" id="numNote">Every digit, 50 per row. Inside the Claude app saving a file may be blocked; Copy all works there.</p>
 </section>
 
 <style>#work{position:fixed;inset:0;z-index:65;display:grid;place-items:center;background:rgba(12,11,10,.5)}#work .card{width:min(86vw,360px);margin:0;padding:18px;box-shadow:0 0 0 1px var(--brassd),0 0 0 3px var(--brass),0 14px 50px rgba(8,6,3,.6)}#workMsg{font:500 18px/1.3 var(--cond);margin-bottom:13px}#work .row{justify-content:flex-end;margin-top:15px}</style>
 <div id="work" class="hidden" role="alertdialog" aria-label="Working" aria-describedby="workMsg"><div class="card"><div id="workMsg">Working…</div><progress id="workProg" max="1"></progress><div class="row"><button type="button" id="workCancel">Cancel</button></div></div></div>
+<section id="copySheet" class="sheet half over hidden" aria-label="Copy"><div class="sh-head"><h2>Copy this</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><textarea id="copyText" rows="7" readonly aria-label="Text to copy"></textarea></div></section>
 <!-- toast + errors -->
 <style>
 #errbar{position:fixed;left:0;right:0;bottom:0;z-index:70;color:var(--ivory);background:linear-gradient(180deg,#7d2022,#551113);border-top:1px solid var(--brass);font:14px/1.4 var(--mono);padding:8px calc(var(--sr) + 10px) calc(var(--sb) + 8px) calc(var(--sl) + 14px);display:flex;gap:12px;align-items:center}

@@ -339,7 +339,7 @@ function npcBooks(force) {
   if (!NPC.parts) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = !!NPC.off || !!(NPC.demo && NPC.demo.only), sig = npcSig();
   if (!force && time >= NB.from && time < NB.next && K[0] === EDGE.ver && K[1] === sig && K[2] === all && K[3] === NPC.extra.size) return;
   NB.key = [EDGE.ver, sig, all, NPC.extra.size]; NB.from = time; NB.t = performance.now(); NB.late = false; const day = Math.floor((time - 360) / 1440), m = time - 360 - day * 1440, out = []; let next = 1440;
-  if (!all) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) { if (edgeStatA(fi, si) === 0) continue; for (let side = 0; side < 2; side++) for (const p of peopleAt(fi, si, side)) {
+  if (!all) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) { if (edgeStatA(fi, si) !== 1) continue; for (let side = 0; side < 2; side++) for (const p of peopleAt(fi, si, side)) {
     const plan = dayPlan(p, day); for (let k = 0; k < plan.length; k++) {
       const e = plan[k]; if (ACTS[e.act].toss == null) continue; if (e.tA > m) { next = Math.min(next, bookTimes(p, e).on); break; }
       const t = bookTimes(p, e), id = p.key + '|' + p.i + '|' + day + '|' + k; if (m < t.on) { next = Math.min(next, t.on); continue; } if (m >= t.off || NB.taken.has(id)) continue;
@@ -683,11 +683,11 @@ function npcReset(keep) {   // keep: the same place, filled afresh: those who we
   NPC.cur = { segRef: st.seg, floorRef: st.floor }; NPC.parts.forEach(m => { m.position.set(0, 0, 0); m.count = 0; }); NPC.group.position.set(0, 0, 0); npcNearReset();
   const { SR, FR } = radii(); NPC.built = { sr: SR, fr: FR, sig: npcSig(), demo: NPC.demo }; NPC.full = false;
 }
-function npcSync(time) { // which rest areas are drawn, after a step or a change
+function npcSync(time) { // which rest areas are drawn, after a step or a change. Nobody lives where the books have run out, and nobody next to the very last one
   const { SR, FR } = radii(), want = new Map(); let cnt = 0;
   const addRoom = (si, fi, side, ppl, key) => { if (cnt + ppl.length > NK.CAP) return; cnt += ppl.length; want.set(key, { si, fi, side, ppl }); };
   if (NPC.demo) { const f0 = NPC.demo.floor, df = f0 && BM.isSmall(f0) && BM.isSmall(st.floor) ? BM.sNum(f0) - BM.sNum(st.floor) : 0; addRoom(0, NPC.demo.fi + df, 0, [NPC.demo.p], 'demo'); }
-  if (!NPC.demo || !NPC.demo.only) for (const [si, fi] of roomOrder(SR, FR)) for (let side = 0; side < 2; side++) { if (edgeStatA(fi, si) === 0) continue; const ppl = peopleAt(fi, si, side); if (ppl.length) addRoom(si, fi, side, ppl, ppl[0].room.key); }
+  if (!NPC.demo || !NPC.demo.only) for (const [si, fi] of roomOrder(SR, FR)) for (let side = 0; side < 2; side++) { if (edgeStatA(fi, si) !== 1) continue; const ppl = peopleAt(fi, si, side); if (ppl.length) addRoom(si, fi, side, ppl, ppl[0].room.key); }
   let changedSlots = false;
   for (const [key, R] of NPC.rooms) { const w = want.get(key); if (w && w.ppl === R.ppl) { R.si = w.si; R.fi = w.fi; continue; }
     for (const e of R.list) { for (let k = 0; k < PARTS.length; k++) NPC.parts[k].setMatrixAt(e.idx, _Z); if (e.near2) npcNearDrop(e); NPC.bySlot[e.idx] = null; NPC.free.push(e.idx); } NPC.rooms.delete(key); changedSlots = true; }
@@ -732,6 +732,7 @@ function npcRender() {
   if (bath !== NPC.bathBusy) { NPC.bathBusy = bath; changed(); }
   NPC.ms = performance.now() - t0;
 }
+/*@dev*/
 // ---------- dev: pose viewer (shows one person doing one activity, at a chosen moment, next to the real objects) ----------
 const NPCDev = {
   acts: Object.keys(ACTS),
@@ -780,3 +781,4 @@ window.NPCDev = NPCDev;
   document.getElementById('dNpcShow').onclick = go; document.getElementById('dNpcU').oninput = () => { if (NPC.demo) go(); };
   document.getElementById('dNpcOff').onclick = () => NPCDev.clear();
 })();
+/*@/dev*/

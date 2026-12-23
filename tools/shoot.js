@@ -107,8 +107,10 @@ try { Object.assign(V, require('./views-props.js')); } catch (e) { }   // rest-a
   page.on('console', m => { if (m.type() === 'error' || /THREE|WebGL|shader/i.test(m.text()) && !/GPU stall/.test(m.text())) errors.push(m.text().slice(0, 1500)); }); page.on('pageerror', e => errors.push('pageerror ' + e.message));
   await page.route('**/*', route);
   if (PR) await page.addInitScript(pr => { window.__forcePR = +pr; }, PR); if (opt('q', null)) await page.addInitScript(q => { window.__quality = q; }, opt('q', null));   // --q low|medium|high|ultra|safe
+  await page.addInitScript(() => { window.__farMax = 1e9; window.__farView = true; });   // software drawing is slow: the full view all the same
   const t0 = Date.now();
   await page.goto('http://app.test/?seed=7&dev=1'); await page.waitForFunction(() => window.BabelTests && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 120000 });
+  await page.waitForFunction(() => !window.BabelStart || !('hold3D' in BabelStart) || BabelWorld.far.full || LOOK.safe.on, null, { timeout: 120000 }).catch(() => console.log('the full endless view did not come'));   // it follows a little later (start.js)
   console.log('loaded in', Date.now() - t0, 'ms');
   await page.evaluate(() => { const B = BabelTests; window.__noRender = true; ['hint', 'toast', 'devbtn', 'devhud'].forEach(i => { const e = document.getElementById(i); if (e) e.style.display = 'none'; }); if (window.LOOK && LOOK.setQuality) LOOK.setQuality(window.__quality || 'high', true); });
   if (!UI) await page.addStyleTag({ content: '#hud,#ctrl,#cross,#aim,#stairs,#fallBox,#backBox,#poseBox,#heldBox,#errbar,#toast,#hint{visibility:hidden!important}' });

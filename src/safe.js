@@ -6,7 +6,7 @@
 // =====================================================================
 const SAFE = { on: false, why: '', seen: 0, t: 0, n: 0, told: false, brk: /[?&]break=1/.test(location.search), lost: 0 };
 LK.safe = SAFE;
-const SAFE_HEAD = `
+const SAFE_HEAD = LK.EMPT + `
 uniform vec4 uG, uShelf, uGS; uniform vec3 uDay, uNight; uniform vec3 uLampC[4];
 // light for a surface facing n at height y: bright floors, softer walls, darker ceilings; blue at night, warm near the lamps (x = 2.3 m)
 vec3 safeLight(vec3 n, vec3 P) {
@@ -55,7 +55,9 @@ ${SAFE_HEAD}
 void main() {
   float sg = vWp.z > 0.0 ? -1.0 : 1.0; vec3 P = vec3(vWp.x - vCell.x * uG.x, vWp.y - vCell.y * uG.y, vWp.z * sg); if (sg < 0.0) P.x = uG.x - P.x;
   float f = fract((P.y - uShelf.y) / uShelf2.y), u = abs(fract((P.x - uShelf.z) / uShelf2.z) - 0.5) * 2.0;      // white books, a grey line between them, the dark over them, the boards
-  vec3 c = vec3(0.93) * (1.0 - 0.45 * smoothstep(0.80, 1.0, u)); if (f > 0.705) c = vec3(0.30); if (f < 0.04 || f > 0.96) c = vec3(0.88);
+  vec3 c = vec3(0.93) * (1.0 - 0.45 * smoothstep(0.80, 1.0, u)); if (f > 0.705) c = vec3(0.30);
+  if (uEmD.z > 0.5) { float per = floor((uShelf.w - uShelf.z) / uShelf2.z + 0.5); if ((P.x - uShelf.z) / uShelf2.z >= emBooks(vec3(vCell.x, vCell.y + uEmD.w, sg < 0.0 ? 1.0 : 0.0), floor((P.y - uShelf.y) / uShelf2.y), uShelf2.x, per)) c = vec3(0.66 - 0.16 * smoothstep(0.6, 0.96, f)); }     // after the last book: an empty shelf
+  if (f < 0.04 || f > 0.96) c = vec3(0.88);
   gl_FragColor = vec4(clamp(c * safeLight(vec3(0.0, 0.0, 1.0), P), 0.0, 1.0), 1.0);
 }`;
 // everything further off: floors, shelves and lit ceilings as plain bands, each with its true share of a pixel
@@ -70,11 +72,12 @@ void main() {
   if (inside) { // along our own gallery first
     float tz = s == so ? (so * W - o.z) / dz : (so * R - o.z) / dz, k = floor(o.y / H), dy = abs(d.y) < 1e-5 ? 1e-5 : d.y, ty = dy > 0.0 ? (k * H + 3.94 - o.y) / dy : (k * H - o.y) / dy;
     if (ty < tz) { float w = abs(o.z + dz * ty) - R; vec3 q = dy > 0.0 ? (abs(w - 0.5) < 0.05 ? vec3(1.2) : marble * 0.8) : (w > uRun.x && w < uRun.y ? carpet : marble); gl_FragColor = vec4(clamp(q * safeLight(dy > 0.0 ? -up : up, vec3(20.0, dy > 0.0 ? 3.9 : 0.0, -R - w)), 0.0, 1.0), 1.0); return; }
-    if (s == so) { float y = o.y + d.y * tz - k * H, f = fract((y - 0.05) / 0.457); vec3 q = f > 0.74 ? gap : book; gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, y, -W)), 0.0, 1.0), 1.0); return; }
+    if (s == so) { float y = o.y + d.y * tz - k * H, f = fract((y - 0.05) / 0.457); vec3 q = f > 0.74 ? gap : book; if (uEmD.z > 0.5 && emAt(vec2(floor((o.x + d.x * tz) / uG.x), k + uEmD.w)) > 0.5) q = vec3(0.62); gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, y, -W)), 0.0, 1.0), 1.0); return; }
     t = tz;
   }
   float tr = (s * R - o.z) / dz, y = o.y + d.y * tr, yy = y - floor((y + 0.47) / H) * H, f = max(0.5 * px * tr * (1.0 + abs(d.y / dz)), 0.004), wide = clamp(f / H * 2.0, 0.0, 1.0);
   float m = d.y / abs(dz), back = clamp(yy + m * 2.4, 0.0, 3.9);   // height at which this ray meets the shelves behind the railing
+  if (uEmD.z > 0.5) { float e = emShare(vec2((o.x + d.x * (s * W - o.z) / dz) / uG.x, (y + 0.47) / H + uEmD.w), vec2(max(0.5 * px * tr / uG.x, 1e-4), max(f / H, 1e-3))); book = mix(book, vec3(0.62), e); gap = mix(gap, vec3(0.50), e); }
   vec3 books = mix(book, gap, 0.24 + (share(fract((back - 0.05) / 0.457), max(f / 0.457, 0.02), 0.74, 0.96) - 0.24) * (1.0 - smoothstep(0.3, 0.7, 2.0 * f / 0.457))), ceil = marble * 0.88, floo = mix(marble, carpet, clamp((uRun.y - uRun.x) / (W - R), 0.0, 1.0));
   vec3 q = yy + m * 2.4 > 3.9 ? ceil : yy + m * 2.4 < 0.0 ? floo : books; float ent = share(yy, f, -0.47, 0.0) + share(yy, f, 3.83, 4.3), rail = share(yy, f, 0.0, 1.1) * 0.62;
   q = mix(q, marble * 0.92, clamp(ent + rail, 0.0, 1.0)); q = mix(q, m > 0.0 ? marble * 0.82 : mix(marble, floo, 0.4) * 0.92, wide);
@@ -83,7 +86,7 @@ void main() {
 // which shaders are in use; LK.matVer makes every material of ours look for its shader again
 function safeApply() {
   LK.matVer++; if (lkShelfMat) { lkShelfMat.fragmentShader = SAFE.on ? SAFE_SHELF_FS : LK_SHELF_FS + safeBreak(); lkShelfMat.needsUpdate = true; }
-  if (FAR.mat) { FAR.mat.fragmentShader = SAFE.on ? SAFE_FAR_FS : FAR_FS; FAR.mat.needsUpdate = true; }
+  if (FAR.mesh) { if (FAR.easy) { FAR.easy.fragmentShader = SAFE.on ? SAFE_FAR_FS : farSource(FAR_EASY_FS, {}); FAR.easy.needsUpdate = true; } FAR.mesh.material = SAFE.on || !FAR.level ? FAR.easy : FAR.level > 1 ? FAR.mat : FAR.lite; if (!SAFE.on) farFull(); }
   if (FAR.rails) FAR.rails.visible = !SAFE.on; if (typeof EDGE !== 'undefined') EDGE.key = ''; if (typeof REP !== 'undefined') REP.key = '';
 }
 const safeBreak = () => SAFE.brk && !SAFE.on ? '\n this line is broken on purpose (?break=1);' : '';
@@ -91,13 +94,14 @@ const safeBreak = () => SAFE.brk && !SAFE.on ? '\n this line is broken on purpos
 function safeLog(m) { try { errLog.push({ t: new Date().toISOString(), msg: 'Picture: ' + String(m).slice(0, 1500) }); while (errLog.length > 50) errLog.shift(); LS.set('err', errLog); } catch (e) { } }
 function goSafe(why, quiet) {
   if (SAFE.on) return; (renderer && renderer.info.programs || []).forEach(p => { p.safeOld = true; }); SAFE.on = true; SAFE.why = why; LK.q = Object.assign({}, LK.q, { post: false, uq: 0, ns: 1 }); safeApply();
-  if (!quiet) { safeLog(why); if (!SAFE.told) { SAFE.told = true; setTimeout(() => toast('Your phone could not run the full look, using the simple one', 6000), 400); } }
+  if (!quiet) { safeLog(why); if (!SAFE.told) { SAFE.told = true; setTimeout(() => toast('This device could not run the full look, using the simple one', 6000), 400); } }
 }
-function leaveSafe() { if (!SAFE.on) return; SAFE.on = false; SAFE.seen = 0; SAFE.n = 0; safeApply(); if (typeof buildFar === 'function' && FAR.mesh) { FAR.key = ''; farRefresh(); } }
+function leaveSafe() { if (!SAFE.on) return; SAFE.on = false; SAFE.seen = 0; SAFE.n = 0; safeApply(); if (FAR.mesh) { FAR.key = ''; if (LK.warmed) shadersAgain(farRefresh); else farRefresh(); } }
 // looks at every shader that has been built since the last look, and asks the driver for errors. Returns the first problem or ''
+const shaderDone = p => { const gl = renderer.getContext(), x = gl.getExtension('KHR_parallel_shader_compile'); return !x || gl.getProgramParameter(p.program, x.COMPLETION_STATUS_KHR); };   // asking whether it works would wait for the driver: only once it has finished
 function safeLook(all) {
   if (!renderer) return ''; const gl = renderer.getContext(), ps = renderer.info.programs || []; if (gl.isContextLost && gl.isContextLost()) return ''; let bad = '';
-  if (all || ps.length !== SAFE.seen) { SAFE.seen = ps.length; for (const p of ps) { if (p.safeOk || (SAFE.on && p.safeOld)) continue; const d = p.diagnostics, fail = (d && d.runnable === false) || gl.getProgramParameter(p.program, gl.LINK_STATUS) === false; if (fail) { const l = d ? [d.programLog, d.fragmentShader && d.fragmentShader.log, d.vertexShader && d.vertexShader.log].filter(Boolean).join(' | ') : gl.getProgramInfoLog(p.program); if (!bad) bad = 'shader ' + p.name + ': ' + (l || 'no message from the driver'); } else p.safeOk = true; } }
+  if (all || ps.length !== SAFE.seen) { SAFE.seen = ps.length; for (const p of ps) { if (p.safeOk || (SAFE.on && p.safeOld)) continue; if (!shaderDone(p)) { SAFE.seen = -1; continue; } const d = p.diagnostics, fail = (d && d.runnable === false) || gl.getProgramParameter(p.program, gl.LINK_STATUS) === false; if (fail) { const l = d ? [d.programLog, d.fragmentShader && d.fragmentShader.log, d.vertexShader && d.vertexShader.log].filter(Boolean).join(' | ') : gl.getProgramInfoLog(p.program); if (!bad) bad = 'shader ' + p.name + ': ' + (l || 'no message from the driver'); } else p.safeOk = true; } }
   if (all) { let e, n = 0; while ((e = gl.getError()) && n++ < 6) if (!bad && e !== gl.CONTEXT_LOST_WEBGL) bad = 'driver error 0x' + e.toString(16); }
   return bad;
 }
@@ -107,10 +111,11 @@ LK.warm = async say => {
   SAFE.lim = { tex: gl.getParameter(gl.MAX_TEXTURE_SIZE), units: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), vary: gl.getParameter(gl.MAX_VARYING_VECTORS), samples: renderer.capabilities.isWebGL2 ? gl.getParameter(gl.MAX_SAMPLES) : 0 };
   if (/[?&]safe=1/.test(location.search) || LK.quality === 'Safe') goSafe('asked for', true); else if (!renderer.capabilities.isWebGL2) goSafe('no WebGL 2'); else if (SAFE.lim.units < 16 || SAFE.lim.tex < 4096) goSafe('small limits: ' + JSON.stringify(SAFE.lim));
   const pr = T.pr; T.pr = 0.3; resize();                                   // small pictures: this is about the shaders, not the pixels
-  if (!SAFE.on) await shadersFirst(warmList(), say);
+  // no call that waits for the driver may follow a heavy picture, or the page stands still until that is done: so first all shaders, then the table of the far view alone
+  if (!SAFE.on) { await shadersFirst(warmList(), say); START.log.push(['programs', renderer.info.programs.length]); }
   for (let go = 0; go < 2; go++) {
     if (say) say('Lighting the lamps…'); await wait(); while (gl.getError()) if (gl.isContextLost()) break;
-    try { render(); if (say) say('Filling the shelves…'); await wait(); await chipDone(); render(); await chipDone(); } catch (e) { goSafe('drawing failed: ' + e.message); continue; }
+    try { render(); if (say) say('Filling the shelves…'); await wait(); START.log.push(['programs', renderer.info.programs.length]); await chipDone(60000); render(); await chipDone(60000); if (!SAFE.on && POST.rt && !STILL.whole && !stillStore()) STILL.on = false; renderer.setRenderTarget(null); } catch (e) { goSafe('drawing failed: ' + e.message); continue; }
     const bad = safeLook(true); if (!bad) break; if (SAFE.on) { safeLog('the simple look has a problem too: ' + bad); break; } goSafe(bad);
   }
   T.pr = pr; LK.warmed = true; resize(); LK.warmMs = Math.round(performance.now() - t0); LK.auto.last = 0;
@@ -122,6 +127,6 @@ function safeContext(cv) {
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); SAFE.lost++; SAFE.n = 99;      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
     safeLog('the phone took the graphics memory away (' + SAFE.lost + ')'); clearTimeout(SAFE.lt); SAFE.lt = setTimeout(() => toast('The picture is gone for the moment. If it does not come back, open the page again.', 6000), 5000); }, false);
   cv.addEventListener('webglcontextrestored', () => { clearTimeout(SAFE.lt); setTimeout(() => { try {
-    POST.w = 0; POST.other = null; STILL.kept = false; SAFE.seen = 0; renderer.info.programs.forEach(p => { p.safeOk = false; }); if (FAR.t0) { FAR.tkey = ''; } if (LK.quality === 'Auto') { LK.auto.i = Math.max(0, LK.auto.i - 2); lkApplyQ(LKA[LK.auto.i]); }
-    if (LKGAP.t) LKGAP.t.needsUpdate = true; farRefresh(); if (SAFE.lost > 2) goSafe('graphics memory lost ' + SAFE.lost + ' times'); const gl = renderer.getContext(); let n = 0; while (gl.getError() && n++ < 20); } catch (err) { goSafe('after the picture was lost: ' + err.message); } }, 60); }, false);
+    POST.w = 0; POST.okPx = 0; STILL.whole = false; POST.other = null; STILL.kept = false; SAFE.seen = 0; renderer.info.programs.forEach(p => { p.safeOk = false; }); if (FAR.t0) { FAR.tkey = ''; } if (LK.quality === 'Auto') { LK.auto.i = Math.max(0, LK.auto.i - 2); lkApplyQ(LKA[LK.auto.i]); }
+    if (LKGAP.t) LKGAP.t.needsUpdate = true; FAR.full = FAR.asked = false; FAR.level = 0; FAR.tkey = ''; if (FAR.mesh) FAR.mesh.material = FAR.easy; shadersAgain(() => { farRefresh(); farFull(); }); if (SAFE.lost > 2) goSafe('graphics memory lost ' + SAFE.lost + ' times'); const gl = renderer.getContext(); let n = 0; while (gl.getError() && n++ < 20); } catch (err) { goSafe('after the picture was lost: ' + err.message); } }, 60); }, false);
 }

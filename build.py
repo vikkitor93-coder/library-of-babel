@@ -1,10 +1,26 @@
 # Joins src/ into self-contained pages.
 #   python3 build.py [out.html]                                   the one-file page (Claude app, tests)
-#   python3 build.py --site [dir] [--repo owner/name] [--cdn]     the two pages for GitHub Pages: dir/index.html (public, built
-#                                                                 without any dev code) and dir/dev/index.html (the owner's)
+#   python3 build.py --site [dir] [--repo owner/name] [--cdn]     the two pages for GitHub Pages, by default into docs/:
+#                                                                 dir/index.html (public, built without any dev code),
+#                                                                 dir/dev/index.html (the owner's), three.js and the licences.
+#                                                                 Only files fit to be public are written there.
 # Dev-only code stands between /*@dev*/ and /*@/dev*/ (HTML: <!--@dev--> and <!--@/dev-->); the public page leaves it out.
 import pathlib, sys, re, subprocess, tempfile, os, json, shutil
 root = pathlib.Path(__file__).resolve().parent; src = root / 'src'; vendor = root / 'vendor' / 'three'
+
+VOICE_NOTICE = """
+
+The Listen button. It reads with the phone's own voice. None of what follows is inside the page: it is fetched from these places only when someone chooses to download a voice.
+
+  Kitten TTS nano 0.8 by KittenML, Apache 2.0, https://huggingface.co/KittenML/kitten-tts-nano-0.8-int8
+  phonemizer.js 1.2.1 by Xenova (the sounds of words for Kitten), stated Apache 2.0, https://github.com/xenova/phonemizer.js ; it has eSpeak NG (GPL 3.0 or later) inside
+  Piper voices, https://huggingface.co/rhasspy/piper-voices : Joe and Thorsten CC0, LJ public domain.
+  Salka (Icelandic), trained on Talromur (Reykjavik University), CC BY 4.0, https://repository.clarin.is/repository/xmlui/handle/20.500.12537/312
+  eSpeak NG (the sounds of words), GPL 3.0 or later, https://github.com/espeak-ng/espeak-ng , also built for browsers as @diffusionstudio/piper-wasm 1.0.0
+  ONNX Runtime Web 1.22.0 and 1.31.1, MIT, https://github.com/microsoft/onnxruntime
+"""
+def notices():   # what a public copy of the page has to say about the things in it that are other people's
+    return ('three.js r128 (3D engine), https://threejs.org\n\n' + (vendor / 'LICENSE').read_text().strip() + '\n\n\n' + (root / 'vendor' / 'fonts' / 'OFL.txt').read_text().strip() + '\n' + VOICE_NOTICE)
 
 MARKS = [('/*@dev*/', '/*@/dev*/'), ('<!--@dev-->', '<!--@/dev-->')]
 # what must never turn up in the public page: a sign that a piece of dev code has lost its marks
@@ -27,7 +43,7 @@ def build(kind, out, repo='', local_three=None):
     app = rd('app.js')
     for tag, names in {
       'WORLD': ['faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'speed.js'], 'EDITOR': ['editor.js'] + extra, 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
-      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js'], 'PLAY': ['play.js'], 'BOOKS': ['books.js', 'front.js'], 'MAP': ['map.js']}.items():
+      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js'], 'PLAY': ['play.js'], 'BOOKS': ['voice.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'numbers.js'], 'MAP': ['map.js']}.items():
         app = app.replace('/*@' + tag + '*/', '\n'.join(stubs.get(n) or rd(n) for n in names))
     # the front page stands before three.js has been asked for: its books and its shelf come first
     parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo}) + rd('store.js')),
@@ -35,9 +51,16 @@ def build(kind, out, repo='', local_three=None):
       'SEGMENT': ('<script>', '\n'.join(rd(n) for n in ['geo.js', 'gallery-geo.js', 'props.js', 'tpl-gallery.js', 'tpl-rest.js', 'segment.js'])),
       'APP': ('<script>', app)}
     html = rd('shell.html')
+    link = ''
+    if kind != 'app':   # the hosted pages carry the notices inside and link to them from the foot of the menu
+        link = '<p class="small" style="text-align:center"><a href="%slicences.txt" target="_blank" rel="noopener" style="color:inherit">Licences</a></p>' % ('../' if kind == 'dev' else '')
+        note = re.sub(r'(?m)^-+\n', '', notices()); assert '-->' not in note
+        html = html.replace('<!DOCTYPE html>', '<!DOCTYPE html>\n<!--\n' + note + '-->', 1); assert note in html
+    html = html.replace('<!--LICENCES-->', link)
     if local_three is not None:   # the hosted pages carry their own three.js instead of asking two other sites for it
         html, n = re.subn(r'<script src="https://(?:cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)/[^"]*/([\w.]+\.js)"></script>', lambda m: '<script src="%svendor/%s"></script>' % (local_three, m.group(1)), html)
         if not n: sys.exit('build: the three.js tags were not found in shell.html')
+    if kind == 'site': html = re.sub(r'<script src="[^"]*/TransformControls\.js"></script>\n', '', html)   # only the editor moves things about
     if kind == 'dev': html = html.replace('<title>', '<meta name="robots" content="noindex">\n<title>DEV: ', 1)
     art = rd('art-img.js') + '\n' + rd('art-gi.js')   # generated: textures (tools/textures.py) and baked light (bake/run.sh)
     if art.strip(): html = html.replace('<!--APP-->', '<script>\n' + art + '</script>\n<!--APP-->')
@@ -64,9 +87,10 @@ def take(flag, default=None):
 repo = take('--repo', ''); cdn = '--cdn' in A
 if cdn: A.remove('--cdn')
 if A[:1] == ['--site']:
-    d = pathlib.Path(A[1]).resolve() if len(A) > 1 else root / 'site'
+    d = pathlib.Path(A[1]).resolve() if len(A) > 1 else root / 'docs'
     bad = build('site', d / 'index.html', repo, None if cdn else '') | build('dev', d / 'dev' / 'index.html', repo, None if cdn else '../')
     (d / '.nojekyll').write_text('')   # tells GitHub Pages to put the files online as they are: nothing is built there
     if not cdn: shutil.copytree(vendor, d / 'vendor', dirs_exist_ok=True)
+    (d / 'licences.txt').write_text(notices())
     sys.exit(bad)
 sys.exit(build('app', pathlib.Path(A[0]) if A else root / 'index.html', repo))

@@ -208,6 +208,12 @@ function shelfActions(r, A) {
   A.push(['Browse shelf ' + (r.shelf + 1), () => openShelf({ side: c.side, shelf: r.shelf, floor: numNear(st.floor, c.fi), seg: numNear(st.seg, c.si) }, r.slot)]);
   if (b) { const n = bookNo(b) + (q.stray ? ' of shelf ' + (b.shelf + 1) : ''); A.push(['Take ' + n + ' with you', () => takeBook(q.stray ? bookAt(c.si, c.fi, c.side, r.shelf, r.slot) : b)], ['Read ' + n, () => openBookAt(b, { page: 0 })]); if (putBack) A.push(putBack); }
 }
+// on an empty shelf: where the last book is, as you would walk there
+function lastBookFrom(c) {
+  const b = edgeLastBook(), l = EDGE.em && EDGE.em.last, no = 'book ' + BM.fmtInt(b.vol + 1) + ' on shelf ' + (b.shelf + 1) + ' of the ' + sideName(b.side).toLowerCase(); if (!l) return 'No book here. The books of the library ran out before the shelves did.';
+  const df = l[0] - edgeShift() - c.fi, ds = l[1] - c.si, n = (v, w) => BM.fmtInt(Math.abs(v)) + ' ' + w + (Math.abs(v) === 1 ? '' : 's'), way = [df ? n(df, 'floor') + (df > 0 ? ' up' : ' down') : '', ds ? n(ds, 'segment') + (ds > 0 === (st.z < 0) ? ' to the right' : ' to the left') + ', facing the shelves' : ''].filter(Boolean);
+  return 'No book here. The last book of the library is ' + no + (way.length ? ', ' + way.join(' and ') + '.' : '.');
+}
 function aimActions(r, A) {
   if (!r) return;
   if (r.person) { A.push(['Greet ' + r.person.name, () => npcGreet(r.person)]); return; }
@@ -218,7 +224,7 @@ function aimActions(r, A) {
     if (it.kind === 'food') A.push([it.drink ? 'Drink it' : 'Eat it', () => { e.items.splice(e.items.indexOf(it), 1); MOV.delete(it); changed(); toast((it.drink ? 'You drink the ' : 'You eat the ') + it.name + '.'); }]);
     return;
   }
-  if (r.books && r.empty) { A.push(['no more books: the library ends here', () => { const b = edgeLastBook(); toast('No book here. The last book of the library is book ' + BM.fmtInt(b.vol + 1) + ' on shelf ' + (b.shelf + 1) + ' of the ' + sideName(b.side).toLowerCase() + '.', 4000); }]); return; }
+  if (r.books && r.empty) { A.push(['the books ran out before the shelves did', () => toast(lastBookFrom(r.cell), 5000)]); return; }
   if (r.books) { shelfActions(r, A); return; }
   const o = r.o; if (!o) return; const now = cellEntry(r.cell, false), s0 = objState(now, o) || {}, e = () => cellEntry(r.cell, true), s = () => objState(e(), o, true);   // s0: how it is; s(): the same, to change it
   switch (o.inter) {
@@ -286,9 +292,14 @@ function aimTitle(r) { // the first line of the label: what you aim at
   if (r.books) { if (r.empty) return 'Empty shelf'; const c = r.cell, q = slotState(c.si, c.fi, c.side, r.shelf, r.slot); return q.gap ? gapText(q, r.slot) : 'Shelf ' + (r.shelf + 1) + (q.stray ? ', place ' + BM.fmtInt(r.slot + 1) + ': a stray book' : ', book ' + BM.fmtInt(r.slot + 1)); }
   return r.o ? r.o.name : '';
 }
+function aimedBook(r) { // the book itself (its own place, also when it lies about or stands on a wrong shelf)
+  if (r.item && r.item.kind === 'book') { const b = r.item.left; return b ? bookAt(b.si, b.fi, b.side, b.shelf, b.vol) : r.item.book; }
+  if (r.books && !r.empty) { const c = r.cell, q = slotState(c.si, c.fi, c.side, r.shelf, r.slot); return q.gap ? null : q.stray || bookAt(c.si, c.fi, c.side, r.shelf, r.slot); } return null;
+}
+function aimNumber(r) { const b = aimedBook(r); return b ? numAimLine(b) + '\n' : ''; }
 // what stands under the crosshair: the thing, then what you can do with it (up to four lines). What is in your hand has its own buttons
 function aimLabel(r) {
   if (pose) return 'Get up'; if (!r) return '';
   const A = actionsFor(r).filter(a => a[2] !== 'hand'); if (!A.length) return ''; const key = hasKeys(), n = Math.min(4, A.length), own = !A[0][2];
-  return (own ? aimTitle(r) + '\n' : '') + A.slice(0, n).map((a, i) => (key ? (i + 1) + ' ' : '') + a[0]).join('\n') + (A.length > n ? ' +' + (A.length - n) : '');
+  return (own ? aimTitle(r) + '\n' + aimNumber(r) : '') + A.slice(0, n).map((a, i) => (key ? (i + 1) + ' ' : '') + a[0]).join('\n') + (A.length > n ? ' +' + (A.length - n) : '');
 }

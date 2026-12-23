@@ -75,6 +75,7 @@ window.BabelStore = (function () {
   }
 
   // ---------- what is on the site ----------
+  // Nothing there, no network, or a repository that is still private: all of these are quiet, and the page starts with what it has.
   const clone = v => v == null ? null : JSON.parse(JSON.stringify(v));
   const pubKey = name => 'pub.' + repo() + '.' + name;
   async function fetchJSON(url, headers) {
@@ -89,6 +90,8 @@ window.BabelStore = (function () {
     if (kind === 'dev') try { // the owner's page asks GitHub itself: the plain file address can be 5 minutes behind
       let tok = ''; try { tok = sessionStorage.getItem('babel.dev.token') || localStorage.getItem('babel.dev.token') || ''; } catch (e) { }
       got = await fetchJSON('https://api.github.com/repos/' + R + '/contents/' + name + '.json?ref=' + BRANCH, Object.assign({ Accept: 'application/vnd.github.raw+json' }, tok ? { Authorization: 'Bearer ' + tok } : {}));
+      // to somebody without the key a private repository looks exactly like an empty one: keep what this device saw
+      if (got.v === null && !tok && kept && kept.v != null) return kept.v;
     } catch (e) { }
     /*@/dev*/
     if (!got) try { // no headers of our own here: this address refuses them

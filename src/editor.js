@@ -3,7 +3,15 @@
 // =====================================================================
 const ed = { on: false, draft: null, sel: null, undo: [], redo: [], scene: null, cam: null, orbit: null, gizmo: null, grp: null, rep: null, lights: [], repeat: false, panel: 'inspect', mode: 'translate', lastKey: '', lastT: 0, advanced: false };
 const EDKEY = 'tpl.draft';
-function edSaveDraft() { clearTimeout(ed.saveT); ed.saveT = setTimeout(() => LS.set(EDKEY, ed.draft), 300); }
+const edSig = t => { const s = JSON.stringify(t); let h = 0; for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; return s.length + '.' + h; };
+function edSaveDraft() { clearTimeout(ed.saveT); ed.saveT = setTimeout(() => LS.set(EDKEY, BabelStore.kind === 'app' ? ed.draft : { on: edSig(TPL), d: ed.draft }), 300); }
+// the applied layout is kept: on this phone, or (in the hosted pages) as BabelStore's 'layout', which "Save to site" puts online
+function edKeep() {
+  if (BabelStore.kind === 'app') return LS.set('tpl', TPL);
+  const p = BabelStore.layout.pack(TPL), standard = !Object.keys(p.g).length && !Object.keys(p.set).length && !p.add.length && !p.del.length && p.name === SEGT.DEFAULT.name;
+  BabelStore.published('layout').then(pub => standard && pub == null ? BabelStore.discard('layout') : BabelStore.set('layout', p)).catch(e => logError('Layout not kept: ' + e.message));
+  return true;
+}
 function edPush(key) { // undo point; edits of the same field within 0.8 s count as one
   const now = performance.now(); if (key && key === ed.lastKey && now - ed.lastT < 800) { ed.lastT = now; return; }
   ed.lastKey = key || ''; ed.lastT = now; ed.undo.push(JSON.stringify(ed.draft)); if (ed.undo.length > 120) ed.undo.shift(); ed.redo.length = 0; edButtons();
@@ -13,11 +21,11 @@ function edRedo() { if (!ed.redo.length) return; ed.undo.push(JSON.stringify(ed.
 function edButtons() { $('eUndo').disabled = !ed.undo.length; $('eRedo').disabled = !ed.redo.length; }
 const edObj = id => ed.draft.objects.find(o => o.id === id);
 
-function enterEditor() {
+function enterEditor(at) {   // at (not needed): { id, hit } = open on this object, seen from where the player stands
   if (!scene3) { toast('The editor needs 3D, which did not load.'); return; }
   closeAll(); lensTo(1, true);
   ed.on = true; document.body.classList.add('editing');
-  try { const d = LS.get(EDKEY, null); ed.draft = d ? SEGT.clean(d) : SEGT.clone(TPL); } catch (e) { ed.draft = SEGT.clone(TPL); }
+  try { let d = LS.get(EDKEY, null); if (BabelStore.kind !== 'app') d = d && d.on === edSig(TPL) ? d.d : null; ed.draft = d ? SEGT.clean(d) : SEGT.clone(TPL); } catch (e) { ed.draft = SEGT.clone(TPL); }
   if (!ed.scene) {
     ed.scene = new THREE.Scene(); ed.cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.03, 800);
     ed.cam.position.set(-4, 4, -10);
@@ -31,14 +39,15 @@ function enterEditor() {
     }
   }
   ed.orbit && (ed.orbit.enabled = true);
-  edFocus(null);
-  edRebuild(); edShow('inspect'); edButtons();
+  ed.sel = null; const pick = at && at.id && edObj(at.id) ? at : null;
+  if (pick) ed.sel = pick.id; else edFocus(null);
+  edRebuild(); if (pick) edFromPlayer(pick.hit); edShow('inspect'); edButtons(); edLens();
   $('edTop').classList.remove('hidden'); $('edPanel').classList.remove('hidden');
   if (!THREE.TransformControls) toast('The move/rotate/scale gizmo did not load. Use the number fields.', 4000);
   recEvent('editor', 'enter');
 }
 function exitEditor() {
-  ed.on = false; document.body.classList.remove('editing'); if (ed.gizmo) ed.gizmo.detach();
+  ed.on = false; document.body.classList.remove('editing'); if (ed.gizmo) ed.gizmo.detach(); if (ed.cam) ed.cam.clearViewOffset();
   $('edTop').classList.add('hidden'); $('edPanel').classList.add('hidden'); updateHud(true); recEvent('editor', 'exit');
 }
 function edFocus(o) {
@@ -47,6 +56,24 @@ function edFocus(o) {
   else t.set(2.4, 1.6, -(ed.draft.g.chasm / 2 + ed.draft.g.walkway) + 1.2);
   ed.cam.position.set(t.x - 3.2, t.y + 2.2, t.z + 6.5);
   if (ed.orbit) { ed.orbit.target.copy(t); ed.orbit.update(); } else ed.cam.lookAt(t);
+}
+// the same eye and the same spot as in the library, so that what was under the dot is in front of him
+function edFromPlayer(hit) {
+  const M = new THREE.Matrix4().copy(hit.cell.M).invert(), eye = new THREE.Vector3(st.x, st.y + pl.eye, st.z).applyMatrix4(M), to = hit.point.clone().applyMatrix4(M);
+  ed.cam.position.copy(eye); if (ed.orbit) { ed.orbit.target.copy(to); ed.orbit.update(); } else ed.cam.lookAt(to);
+}
+// upright phone: the panel covers the lower part, so the middle of the view is moved up into what is left of the screen
+function edLens() { if (!ed.cam) return; if (innerHeight > innerWidth) ed.cam.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight * 0.1), innerWidth, innerHeight); else ed.cam.clearViewOffset(); }
+window.addEventListener('resize', () => { if (ed.on) edLens(); });
+// one step, as seen on the screen: left / right / away / nearer are the library's axis that is closest to that
+let edStep = 0.1;
+function edNudge(o, way) {
+  if (way === 'turn') { edPush(); o.rot[1] = r3((o.rot[1] + 15) % 360); edRebuild(true); edShow('inspect'); edSaveDraft(); return; }
+  const f = new THREE.Vector3(); ed.cam.getWorldDirection(f); const alongX = Math.abs(f.x) > Math.abs(f.z), ahead = alongX ? [Math.sign(f.x) || 1, 0, 0] : [0, 0, Math.sign(f.z) || -1], right = [-ahead[2], 0, ahead[0]];
+  const d = { left: right.map(v => -v), right, away: ahead, near: ahead.map(v => -v), up: [0, 1, 0], down: [0, -1, 0] }[way];
+  if (d[0] && (o.fit === 'seg' || o.fit === 'segwalk')) { toast('This piece runs the whole length: it cannot move along the corridor.'); return; }
+  if (d[2] && (o.fit === 'walk' || o.fit === 'segwalk')) { toast('This piece fills the walkway: it cannot move across it.'); return; }
+  edPush('nudge' + way); d.forEach((v, i) => { if (v) o.pos[i] = r3(o.pos[i] + v * edStep); }); edRebuild(true); edShow('inspect'); edSaveDraft();
 }
 function edRebuild(keepGizmo) {
   const d = ed.draft = SEGT.clean(ed.draft), scn = ed.scene;
@@ -135,6 +162,7 @@ function edInspectorHTML() {
   const isLight = o.type === 'light' || o.type === 'spot' || o.light.kind !== 'none';
   return `<div class="row" style="align-items:baseline"><b class="t">${esc(o.name)}</b><span class="small">${esc(o.type)}${lockS ? ', count locked' : ''}</span></div>
   <div class="row"><button type="button" id="eDup" ${lockS ? 'disabled' : ''}>Duplicate</button><button type="button" id="eDel" ${lockS ? 'disabled' : ''}>Delete</button><button type="button" id="eLook">Look at it</button></div>
+  <div class="cols nudge" role="group" aria-label="Move it" style="grid-template-columns:repeat(4,1fr)">${[['left', 'Left'], ['right', 'Right'], ['up', 'Up'], ['turn', 'Turn'], ['away', 'Farther'], ['near', 'Nearer'], ['down', 'Down']].map(b => `<button type="button" data-n="${b[0]}" style="padding:2px">${b[1]}</button>`).join('')}<select id="eStep" aria-label="How far one press moves it" style="padding-left:8px">${[0.01, 0.1, 0.5].map(v => `<option value="${v}"${v === edStep ? ' selected' : ''}>${v < 1 ? Math.round(v * 100) + ' cm' : v + ' m'}</option>`).join('')}</select></div>
   ${lockS ? `<p class="small">The book shelves are part of the address maths: ${G.layout.shelves} shelves × ${BM.fmtInt(G.layout.perShelf)} books per side. You can move, resize, recolour and restyle them. To change their count, see Settings, Advanced.</p>` : ''}
   <div class="row">${ftxt('f_name', 'Name', o.name)}${fsel('f_tag', 'Kind', o.tag, SEGT.TAGS.map(t => [t, t || 'nothing'])) }</div>
   <div class="row">${fsel('f_inter', 'What Use does', o.inter, SEGT.INTERS.map(t => [t, t ? INTER_LABEL[t] : 'nothing']))}<label>Solid (blocks walking)<select id="f_solid"><option value="0">no</option><option value="1"${o.solid ? ' selected' : ''}>yes</option></select></label></div>
@@ -167,6 +195,7 @@ function edSettingsHTML() {
   const g = ed.draft.g, L = g.layout;
   const n = (k, l, st) => fnum('g_' + k, l, g[k], st), c = (k, l) => fcol('g_' + k, l, g[k]);
   return `<div class="row">${n('floorH', 'Floor to floor m', 0.05)}${n('segLen', 'Segment length m', 0.1)}</div>
+  <p class="small">The library is exactly as tall as it is wide with 4.3 m and 64.01 m. Other sizes stretch or squash it.</p>
   <div class="row">${n('walkway', 'Walkway width m', 0.05)}${n('chasm', 'Chasm width m', 0.5)}</div>
   <div class="row"><label>Bookmarked books glow<select id="gl_on"><option value="1"${T.glowOn ? ' selected' : ''}>on</option><option value="0"${T.glowOn ? '' : ' selected'}>off</option></select></label>${fcol('gl_col', 'Glow colour', T.glowColor)}</div>
   <div class="row">${n('fogFar', 'Real pieces out to m', 5)}</div>
@@ -191,7 +220,8 @@ function edWire(name) {
     $('eDup').onclick = () => { edPush(); const c = SEGT.clone(o); c.id = newId(o.id.replace(/\d+$/, '')); c.name = o.name + ' copy'; c.pos[0] += 0.5; ed.draft.objects.push(c); ed.sel = c.id; edRebuild(); edSaveDraft(); };
     $('eDel').onclick = () => { edPush(); ed.draft.objects = ed.draft.objects.filter(x => x.id !== o.id); ed.sel = null; edRebuild(); edSaveDraft(); };
     $('eLook').onclick = () => edFocus(o);
-    B.querySelectorAll('input,select').forEach(el => el.addEventListener(el.type === 'color' || el.tagName === 'SELECT' ? 'change' : 'input', () => edField(o, el)));
+    B.querySelectorAll('[data-n]').forEach(b => b.onclick = () => edNudge(o, b.dataset.n)); $('eStep').onchange = () => { edStep = +$('eStep').value; };
+    B.querySelectorAll('input,select:not(#eStep)').forEach(el => el.addEventListener(el.type === 'color' || el.tagName === 'SELECT' ? 'change' : 'input', () => edField(o, el)));
   } else if (name === 'add') {
     B.querySelectorAll('[data-add]').forEach(b => b.onclick = () => edAdd(b.dataset.add));
     B.querySelectorAll('[data-stock]').forEach(b => b.onclick = () => edAdd(null, b.dataset.stock));
@@ -211,7 +241,7 @@ function edWire(name) {
     $('pExport').onclick = () => { const t = $('pText'); t.classList.remove('hidden'); t.value = JSON.stringify(ed.draft, null, 1); $('pCopy').classList.remove('hidden'); $('pLoadText').classList.add('hidden'); };
     $('pImport').onclick = () => { const t = $('pText'); t.classList.remove('hidden'); t.value = ''; t.placeholder = 'Paste a layout here'; $('pLoadText').classList.remove('hidden'); $('pCopy').classList.add('hidden'); };
     $('pCopy').onclick = () => copyText($('pText').value, 'Layout');
-    $('pLoadText').onclick = () => { try { const t = SEGT.clean(JSON.parse($('pText').value)); edPush(); ed.draft = t; ed.sel = null; edRebuild(); edSaveDraft(); toast('Imported. Press Apply to use it.'); } catch (e) { toast('Not a layout: ' + e.message, 3500); } };
+    $('pLoadText').onclick = () => { try { const t = BabelStore.layout.unpack(JSON.parse($('pText').value)); edPush(); ed.draft = t; ed.sel = null; edRebuild(); edSaveDraft(); toast('Imported. Press Apply to use it.'); } catch (e) { toast('Not a layout: ' + e.message, 3500); } };
   }
 }
 function edField(o, el) {
@@ -267,16 +297,16 @@ function edCost() {
   const c2 = $('edCost2'); if (c2) c2.textContent = txt; $('edCost').title = txt;
   return c;
 }
-function edApply() {
-  const d = SEGT.clean(ed.draft), layoutChanged = d.g.layout.shelves !== G.layout.shelves || d.g.layout.perShelf !== G.layout.perShelf;
-  TPL = d; G = TPL.g; if (!LS.set('tpl', TPL)) toast('Could not save the layout (storage is off or full)');
+function edApply(tpl, quiet) {
+  const d = SEGT.clean(tpl || ed.draft), layoutChanged = d.g.layout.shelves !== G.layout.shelves || d.g.layout.perShelf !== G.layout.perShelf;
+  TPL = d; G = TPL.g; if (!edKeep()) toast('Could not save the layout (storage is off or full)');
   setPlace(st.floor, st.seg, st.recipe); buildLibrary();
   st.z = Math.sign(st.z || -1) * Math.min(Math.max(Math.abs(st.z), railZ() + 0.4), wallZ() - 0.5);
-  toast(layoutChanged ? 'Applied. The layout changed: every book is now in a new place.' : 'Applied to every segment of the library.', 3500); recEvent('editor', 'apply');
+  if (!quiet) toast(layoutChanged ? 'Applied. The layout changed: every book is now in a new place.' : 'Applied to every segment of the library.', 3500); recEvent('editor', 'apply');
   return d;
 }
 $('eExit').onclick = exitEditor;
-$('eApply').onclick = () => { edApply(); exitEditor(); };
+$('eApply').onclick = () => { edApply(); LS.set(EDKEY, null); clearTimeout(ed.saveT); exitEditor(); };
 $('eUndo').onclick = edUndo; $('eRedo').onclick = edRedo;
 $('eAdd').onclick = () => edShow(ed.panel === 'add' ? 'inspect' : 'add');
 $('eList').onclick = () => edShow(ed.panel === 'list' ? 'inspect' : 'list');
@@ -285,7 +315,40 @@ $('ePre').onclick = () => edShow(ed.panel === 'presets' ? 'inspect' : 'presets')
 $('eRep').onclick = () => { ed.repeat = !ed.repeat; $('eRep').classList.toggle('on', ed.repeat); edRebuild(true); };
 $('eHide').onclick = () => { $('edPanel').classList.toggle('folded'); $('eHide').textContent = $('edPanel').classList.contains('folded') ? 'Show panel' : 'Hide panel'; };
 ['translate', 'rotate', 'scale'].forEach(m => $('eM_' + m).onclick = () => { ed.mode = m; ['translate', 'rotate', 'scale'].forEach(k => $('eM_' + k).classList.toggle('on', k === m)); if (ed.gizmo) ed.gizmo.setMode(m); });
-$('bEdit').onclick = enterEditor;
+$('bEdit').onclick = () => enterEditor();
+
+// ---------- in the library itself: what the dot is on can be edited or deleted on the spot ----------
+const RT = { on: LS.get('roomTools', BabelStore.kind === 'dev'), id: null, hit: null, undo: null, box: null };
+// put a changed room in place without moving him
+function edPut(tpl) { const at = { x: st.x, y: st.y, z: st.z }; edApply(tpl, true); Object.assign(st, at); ensureSafe(); }
+function rtDelete(id) {
+  const o = TPL.objects.find(x => x.id === id); if (!o || o.type === 'shelves') return;
+  RT.undo = SEGT.clone(TPL); const d = SEGT.clone(TPL); d.objects = d.objects.filter(x => x.id !== id); edPut(d); toast('Deleted \u201c' + o.name + '\u201d, everywhere in the library.', 3500); rtTick();
+}
+function rtOutline(o, cell) {
+  if (RT.box && (!o || !scene)) { RT.box.visible = false; return; } if (!o) return;
+  if (!RT.box) { RT.box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xffb000, depthTest: false })); RT.box.matrixAutoUpdate = false; RT.box.frustumCulled = false; RT.box.renderOrder = 999; scene.add(RT.box); }
+  const s = eff(o, TPL).s; RT.box.matrix.multiplyMatrices(cell.M, objMatrix(o, TPL)).scale(new THREE.Vector3(s[0], s[1], s[2])); RT.box.matrixWorldNeedsUpdate = true; RT.box.visible = true;
+}
+function rtTick() {
+  const show = devOn && scene3 && !ed.on && !FP.on && !sheetOpen() && !document.body.classList.contains('photo');
+  $('roomTools').classList.toggle('hidden', !show);
+  const r = show && RT.on && !pose ? aim : null, o = r && r.o && r.cell ? TPL.objects.find(x => x.id === r.o.id) : null;
+  RT.id = o ? o.id : null; RT.hit = o ? r : null; rtOutline(o, o && r.cell);
+  $('rtToggle').textContent = RT.on ? 'Room tools: on' : 'Room tools: off'; $('rtToggle').setAttribute('aria-pressed', RT.on);
+  $('rtObj').classList.toggle('hidden', !o); $('rtUndo').classList.toggle('hidden', !RT.undo || !show);
+  if (o) { $('rtName').textContent = o.name; $('rtDel').disabled = o.type === 'shelves'; }
+}
+(function rtUI() {
+  const box = document.createElement('div'); box.id = 'roomTools'; box.className = 'hidden'; box.style.cssText = 'display:flex;flex-direction:column;gap:6px;align-items:flex-start';
+  box.innerHTML = '<button type="button" id="rtToggle" class="enamel" style="color:var(--ivory)"></button><div id="rtObj" class="enamel hidden" style="display:flex;align-items:center;gap:2px;padding-left:10px;max-width:calc(100vw - 16px)"><span id="rtName" style="max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px"></span><button type="button" id="rtEdit" style="background:none;border:0;color:var(--brass2);box-shadow:none">Edit</button><button type="button" id="rtDel" style="background:none;border:0;color:#ffc9a8;box-shadow:none">Delete</button></div><button type="button" id="rtUndo" class="enamel hidden" style="color:var(--ivory)">Undo delete</button>';
+  $('backBox').appendChild(box);
+  $('rtToggle').onclick = () => { RT.on = !RT.on; LS.set('roomTools', RT.on); rtTick(); };
+  $('rtEdit').onclick = () => { if (RT.id) enterEditor({ id: RT.id, hit: RT.hit }); };
+  $('rtDel').onclick = () => { if (RT.id) rtDelete(RT.id); };
+  $('rtUndo').onclick = () => { const u = RT.undo; if (!u) return; RT.undo = null; edPut(u); toast('Put back.'); rtTick(); };
+  setInterval(rtTick, 200);
+})();
 
 // editor self-tests: edit, apply, export/import round trip, delete all and reset, undo, other layouts
 async function edSelfTests() {

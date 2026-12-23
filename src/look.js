@@ -6,6 +6,8 @@
 // Alpha of the picture = 1 - bloom, so blending stays safe and only lamps and strips glow.
 // =====================================================================
 const LK = window.LOOK = { FINISH: {}, U: {}, day: 1, exposure: 1 };
+// the window's size, kept: asking the browser for it in every picture made it lay out the whole page again each time (4 ms on a slow phone)
+{ let w = window.innerWidth, h = window.innerHeight; LK.sized = () => { w = window.innerWidth; h = window.innerHeight; }; window.addEventListener('resize', LK.sized); LK.vw = () => w; LK.vh = () => h; }
 
 // ---------- images: embedded ones (ART_IMG), or small stand-ins drawn here ----------
 LK.TEX = {};
@@ -145,13 +147,28 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   tBack: { value: LKX.black }, uPRail: { value: new THREE.Vector4(4.92, 1 / 16, -0.47, 1 / 1.93) },
   uDim: { value: new THREE.Vector4(1, 1, 1, 30) },                    // light across the chasm next to where you stand (night only), reached at this distance
   uQ: { value: 2 }, uRep: { value: new THREE.Vector4(0, 0, 0, 0) }, uSeed: { value: new THREE.Vector4() }, uShelf2: { value: new THREE.Vector4(8, 0.457, 0.0381, 80) },
+  uEmA: { value: new THREE.Vector4(0, 0, 1, 1) }, uEmD: { value: new THREE.Vector4() }, uLast: { value: new THREE.Vector4() },   // where the books end (edges.js, edgeUniforms)
   tLeather: { value: LKX.flat }, tGap: { value: LKX.black },          // leather grain; which places on the shelves near by are empty
   // people come and go softly (npc.js): where you stand (x, feet), [x: gone, 1 / fade length, y: gone, 1 / fade length], the clock for those who appear
   uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 }
 });
 
+// ---------- after the last book: galleries with empty shelves (edges.js, edgeEmpties) ----------
+// Everything here costs one comparison elsewhere: uEmD.z is 0 unless the last book is somewhere near.
+LK.EMPT = `
+uniform vec4 uEmA, uEmD, uLast;   // A: the first segment without books on the last floor, that floor, and which way segments and floors count, all from the anchor. D.z: 1 = near the last book, w: floors fallen since the anchor moved. last: floor, segment, number of the last book, 1 = known
+float emAt(vec2 c) { c = floor(c * uEmA.zw + 0.5); return step(uEmA.x, c.x) * step(uEmA.y, c.y); }                    // segment, floor from the anchor: 1 = a gallery without books
+float emShare(vec2 p, vec2 h) { // how much of a pixel looks at galleries without books. p: its middle in segments and floors, h: half its size
+  p = mix(1.0 - p, p, step(0.0, uEmA.zw)); vec2 e = clamp((p + h - uEmA.xy) / (2.0 * h), 0.0, 1.0); return e.x * e.y;
+}
+// how many books stand on shelf k (0 = the lowest) of a gallery. rel: segment and floor from the anchor, side; n: shelves, per: places on one
+float emBooks(vec3 rel, float k, float n, float per) {
+  if (uLast.w > 0.5 && abs(rel.y - uLast.x) < 0.5 && abs(rel.x - uLast.y) < 0.5) return clamp(uLast.z + 1.0 - (rel.z * n + n - 1.0 - k) * per, 0.0, per);
+  return emAt(rel.xy) > 0.5 ? 0.0 : per;
+}
+`;
 // ---------- GLSL shared by all materials and the far pass ----------
-LK.GLSL = `
+LK.GLSL = LK.EMPT + `
 uniform sampler2D tGA, tGB, tNoise, tGR; uniform vec4 uGR;
 uniform vec4 uG, uStrip, uGS, uShelf;
 uniform vec3 uDay, uNight;
@@ -175,7 +192,8 @@ vec3 lkFill(vec3 e) { return e + 0.17 / (1.0 + 2.5 * lum(e)); }              // 
 vec3 giRaw(vec3 n, float w, float y, float lod) {
   float cu = w < uG.z ? w / uG.z * 32.0 : 32.0 + (w - uG.z) / (uG.w - uG.z) * 64.0; cu = clamp(cu, 0.5, 95.5) / 96.0;
   float rv = clamp((y + 0.3) / uG.y * 64.0, 0.5, 63.5) / 320.0; vec3 n2 = n * n;
-  vec3 ey = texture2D(tGA, vec2(cu, rv + (n.y > 0.0 ? 0.0 : 0.2))).rgb, ew = texture2D(tGA, vec2(cu, rv + (n.z < 0.0 ? 0.4 : 0.6))).rgb, ex = texture2D(tGA, vec2(cu, rv + 0.8)).rgb;
+  vec3 ey = vec3(0.0), ew = ey, ex = ey;    // only the sides this surface faces: a wall, a floor or a shelf reads one, not three
+  if (n2.y > 2e-4) ey = texture2DLodEXT(tGA, vec2(cu, rv + (n.y > 0.0 ? 0.0 : 0.2)), 0.0).rgb; if (n2.z > 2e-4) ew = texture2DLodEXT(tGA, vec2(cu, rv + (n.z < 0.0 ? 0.4 : 0.6)), 0.0).rgb; if (n2.x > 2e-4) ex = texture2DLodEXT(tGA, vec2(cu, rv + 0.8), 0.0).rgb;
   vec3 e = (ey * ey * n2.y + ew * ew * n2.z + ex * ex * n2.x) * uGS.x; float l = lum(e); return mix(vec3(l), e, 0.15) * mix(vec3(0.985, 1.0, 1.02), vec3(1.0), smoothstep(0.15, 1.1, l)) * lkDeep(l);
 }
 vec3 lkSoft(vec3 e) { float l = max(lum(e) * uGS.y, 1e-4), q = max(l - 0.42, 0.0); return e * ((l - q + q / (1.0 + 2.0 * q)) / l); }
@@ -190,7 +208,7 @@ vec3 giGallery(vec3 n, vec3 P) {
   vec3 e = giRaw(n, W, P.y, 0.0); vec4 pr = vec4(0.0); float pu = (X - uGR.x) * uGR.y, pb = 0.0;
   // walkway floor and ceiling round the rest area: baked shadows of the kiosk, the pool of the hall lamp, light falling out of the doorways
   if (uGR.z > 0.5 && abs(n.y) > 0.6 && pu > 0.0 && pu < 1.0 && -P.z > uG.z && (n.y > 0.0 ? abs(P.y) < 0.1 : P.y > 3.6 || P.y < -0.25)) {
-    pr = texture2D(tGR, vec2(pu, clamp((-P.z - uG.z) / (uG.w - uG.z), 0.0157, 0.9843) * 0.5 + (n.y > 0.0 ? 0.0 : 0.5)));
+    pr = texture2DLodEXT(tGR, vec2(pu, clamp((-P.z - uG.z) / (uG.w - uG.z), 0.0157, 0.9843) * 0.5 + (n.y > 0.0 ? 0.0 : 0.5)), 0.0);
     pb = smoothstep(0.0, 0.07, min(pu, 1.0 - pu)); e *= pr.r * 1.992; pr *= pr * uGS.x;
   }
   vec3 o = lkFill(e) * uDay; float a = lum(e);
@@ -203,7 +221,7 @@ vec3 giRoom(vec3 n, vec3 P) { // rooms behind the wall: a coarse 3D grid
   float yf = clamp(g.y * 12.0 - 0.5, 0.0, 11.0), y0 = floor(yf), f = yf - y0, y1 = min(11.0, y0 + 1.0);
   vec2 q = vec2(clamp(g.x * 16.0, 0.5, 15.5) / 192.0, clamp(g.z * 40.0, 0.5, 39.5) / 240.0), sy = vec2(1.0 / 12.0, 0.0); vec3 n2 = n * n;
   vec2 dx = vec2(0.0, n.x > 0.0 ? 0.0 : 1.0 / 6.0), dy = vec2(0.0, n.y > 0.0 ? 2.0 / 6.0 : 3.0 / 6.0), dw = vec2(0.0, n.z < 0.0 ? 4.0 / 6.0 : 5.0 / 6.0);
-  vec3 a = mix(texture2D(tGB, q + dx + sy * y0).rgb, texture2D(tGB, q + dx + sy * y1).rgb, f), b = mix(texture2D(tGB, q + dy + sy * y0).rgb, texture2D(tGB, q + dy + sy * y1).rgb, f), c = mix(texture2D(tGB, q + dw + sy * y0).rgb, texture2D(tGB, q + dw + sy * y1).rgb, f);
+  vec3 a = vec3(0.0), b = a, c = a; if (n2.x > 2e-4) a = mix(texture2DLodEXT(tGB, q + dx + sy * y0, 0.0).rgb, texture2DLodEXT(tGB, q + dx + sy * y1, 0.0).rgb, f); if (n2.y > 2e-4) b = mix(texture2DLodEXT(tGB, q + dy + sy * y0, 0.0).rgb, texture2DLodEXT(tGB, q + dy + sy * y1, 0.0).rgb, f); if (n2.z > 2e-4) c = mix(texture2DLodEXT(tGB, q + dw + sy * y0, 0.0).rgb, texture2DLodEXT(tGB, q + dw + sy * y1, 0.0).rgb, f);
   return (a * a * n2.x + b * b * n2.y + c * c * n2.z) * uGS.x;
 }
 vec3 roomLight(vec3 g3, float bath) { return g3.r * uDay + uNight * (0.25 + min(1.0, g3.r)) + lkSoft(g3.g * uLampC[2] + g3.b * (bath > 0.5 ? uLampC[3] : mix(uLampC[1], uLampC[0], bath * 2.0))); }
@@ -212,7 +230,7 @@ vec3 dynLamps(vec3 P, vec3 n) { vec3 o = vec3(0.0); for (int i = 0; i < 4; i++) 
 // the light strip in a glossy surface: an endless line, so only the angle across the gallery matters
 float stripGloss(vec3 P, vec3 R, float rough) {
   vec2 d = vec2(uStrip.y - P.y, -uStrip.x - P.z); float r = length(d); vec2 l = d / max(r, 1e-3), q = R.yz; float ql = length(q) + 1e-4; q /= ql;
-  float c = dot(q, l); if (c <= 0.0 || P.y > uStrip.y) return 0.0;
+  float c = dot(q, l); if (c <= 0.0 || P.y > uStrip.y || uStrip.w * uDay.x <= 0.0) return 0.0;
   float s = abs(q.x * l.y - q.y * l.x), hw = uStrip.z * abs(l.x) / max(r, 0.05), a = rough * rough * 1.3 + 0.012 + hw;
   return hw / a * exp(-s * s / (a * a)) * uStrip.w;
 }
@@ -273,28 +291,31 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 LK.ENV = `
+float emR = 0.0;       // 1: the shelves of this gallery are empty (it shows in the polished floor)
 // what a polished surface in the gallery mirrors: the ceiling with its strip, the shelves, or the open chasm; softer when rough
 vec3 lkEnv(vec3 P, vec3 R, float rough) {
   float w = -P.z, yc = uG.y - 0.3;
   float ty = R.y > 1e-3 ? (yc - P.y) / R.y : R.y < -1e-3 ? -P.y / R.y : 1e4, tw = R.z < 0.0 ? (uShelf.x - w) / max(-R.z, 1e-3) : (w - uG.z) / max(R.z, 1e-3);
-  ty = max(ty, 0.0); tw = max(tw, 0.0); vec3 c, q;
-  if (ty < tw) { q = P + R * ty; c = R.y > 0.0 ? vec3(0.76) * giGallery(vec3(0.0, -1.0, 0.0), q) : vec3(0.30) * giGallery(vec3(0.0, 1.0, 0.0), q); }
+  ty = max(ty, 0.0); tw = max(tw, 0.0); vec3 c, q, n, at; vec4 r = vec4(0.0);      // c: the colour of what is mirrored, n and at: which way it faces and where. The light on it is worked out once, at the end
+  if (ty < tw) { at = P + R * ty; c = vec3(R.y > 0.0 ? 0.76 : 0.30); n = vec3(0.0, R.y > 0.0 ? -1.0 : 1.0, 0.0); }
   else {
     q = P + R * tw;
     if (R.z < 0.0) {
       vec3 b = vec3(0.68); float v = (q.y - uShelf.y) / 0.457, blur = rough * rough * tw * 1.5 + 0.01;      // the rows of white books, a dark line over each
       float f = fract(v), s = clamp(blur * 2.0, 0.03, 0.5); b *= mix(0.80, 0.35 + 0.65 * smoothstep(0.78, 0.78 - s, f), 1.0 - smoothstep(0.2, 0.6, blur));
-      vec3 g = giGallery(vec3(0.0, 0.0, 1.0), vec3(q.x, min(q.y, yc - 0.45), q.z));      // above the shelves stands the marble cornice (the light cells inside it are dark)
-      c = q.x > uShelf.z ? mix(b, vec3(0.74), smoothstep(yc - 0.3 - blur * 0.5, yc - 0.26 + blur * 0.5, q.y)) * g : vec3(0.7) * g;
+      b = mix(b, vec3(0.25), emR);
+      n = vec3(0.0, 0.0, 1.0); at = vec3(q.x, min(q.y, yc - 0.45), q.z);      // above the shelves stands the marble cornice (the light cells inside it are dark)
+      c = q.x > uShelf.z ? mix(b, vec3(0.74), smoothstep(yc - 0.3 - blur * 0.5, yc - 0.26 + blur * 0.5, q.y)) : vec3(0.7);
     } else { // out over the chasm, and in front of it the balustrade
-      c = 0.36 * giGallery(vec3(0.0, 0.0, -1.0), vec3(q.x, clamp(q.y, 0.3, yc), -uG.z * 0.6));
-      if (uQ > 0.5 && uGS.z < 0.5 && q.y < uPRail.z + 1.0 / max(uPRail.w, 1e-3)) { float bl = max(0.012, rough * rough * tw * 1.6 + 0.004 * tw); vec4 r = texture2DGradEXT(tBack, vec2(1.0 - (q.x - uPRail.x) * uPRail.y, clamp((q.y - uPRail.z) * uPRail.w, 0.004, 0.996)), vec2(bl * uPRail.y, 0.0), vec2(0.0, bl * uPRail.w)); vec3 rc = r.rgb / max(r.a, 0.01); c = mix(c, rc * rc * 2.0 * (uDay + uNight * 0.75), clamp(r.a, 0.0, 1.0)); }
+      c = vec3(0.36); n = vec3(0.0, 0.0, -1.0); at = vec3(q.x, clamp(q.y, 0.3, yc), -uG.z * 0.6);
+      if (uQ > 0.5 && uGS.z < 0.5 && q.y < uPRail.z + 1.0 / max(uPRail.w, 1e-3)) { float bl = max(0.012, rough * rough * tw * 1.6 + 0.004 * tw); r = texture2DGradEXT(tBack, vec2(1.0 - (q.x - uPRail.x) * uPRail.y, clamp((q.y - uPRail.z) * uPRail.w, 0.004, 0.996)), vec2(bl * uPRail.y, 0.0), vec2(0.0, bl * uPRail.w)); }
     }
   }
+  c *= giGallery(n, at); if (r.a > 0.0) { vec3 rc = r.rgb / max(r.a, 0.01); c = mix(c, rc * rc * 2.0 * (uDay + uNight * 0.75), clamp(r.a, 0.0, 1.0)); }
   return c + uDay * stripGloss(P, R, rough);
 }
 float ggx(float nh, float a) { float a2 = a * a, d = max(nh * nh * (a2 - 1.0) + 1.0, 1e-3); return a2 / (3.1416 * d * d); }
-vec3 lampGloss(vec3 P, vec3 n, vec3 V, float rough, vec4 lp, vec3 lc) { vec3 d = lp.xyz - P; float r2 = dot(d, d), r = sqrt(r2); vec3 l = d / max(r, 1e-3), hv = l + V; hv /= max(length(hv), 1e-3); float nl = max(dot(n, l), 0.0); return lc * min(24.0, ggx(clamp(dot(n, hv), 0.0, 1.0), max(0.06, rough * rough)) * 0.8) * nl / (r2 + 0.3) * step(r, lp.w); }
+vec3 lampGloss(vec3 P, vec3 n, vec3 V, float rough, vec4 lp, vec3 lc) { vec3 d = lp.xyz - P; float r2 = dot(d, d); if (r2 > lp.w * lp.w) return vec3(0.0); float r = sqrt(r2); vec3 l = d / max(r, 1e-3), hv = l + V; hv /= max(length(hv), 1e-3); float nl = max(dot(n, l), 0.0); return lc * min(24.0, ggx(clamp(dot(n, hv), 0.0, 1.0), max(0.06, rough * rough)) * 0.8) * nl / (r2 + 0.3) * step(r, lp.w); }
 `;
 const LK_FS = `
 uniform vec3 diffuse, emissive; uniform float roughness, metalness, opacity;
@@ -385,6 +406,7 @@ void main() {
     vec3 Rw = R; Rw.xz *= sg; gl_FragColor = vec4(textureCube(envMap, vec3(flipEnvMap * Rw.x, Rw.yz)).rgb * 0.93, 1.0); return;
   #endif
   if (metalness > 0.01 || roughness < 0.7) {
+    if (uEmD.z > 0.5) emR = emAt(vec2(vCell.x, vCell.y + uEmD.w));
     if (room) { int i = P.x < 1.5 ? 1 : isBath(P) > 0.5 ? 3 : 2; vec4 lp = i == 1 ? uLampP[1] : i == 3 ? uLampP[3] : uLampP[2]; vec3 lc = i == 1 ? uLampC[1] : i == 3 ? uLampC[3] : uLampC[2];
       env = roomLight(giRoom(R, P), isBath(P)) * 0.75; env += lampGloss(P, N, V, rough, lp, lc) / max(vec3(0.04), F) * F; }
     else if (uFin.w > 0.0 && uQ > 0.5 && P.z < -uG.z + 0.3) env = lkEnv(P, R, rough) * mix(1.0, uFin.w, 1.0 - metalness) + lampGloss(P, N, V, rough, uLampP[0], uLampC[0]);
@@ -468,8 +490,8 @@ function lkInit(r) { // called once with the renderer
   const an = Math.min(8, r.capabilities.getMaxAnisotropy()); Object.values(LK.TEX).forEach(t => { t.anisotropy = an; });
   r.outputEncoding = THREE.LinearEncoding; r.toneMapping = THREE.NoToneMapping;
 }
-LK.images = typeof THREE !== 'undefined' ? lkLoadImages() : Promise.resolve();
-LK.ready = Promise.all([LK.images, (document.fonts && document.fonts.ready) || 0]);
+// the pictures are unpacked only when he wants to go in: the front page has nothing to do with them
+LK.ready = new Promise(r => { LK.load = () => { LK.load = () => { }; LK.images = typeof THREE !== 'undefined' ? lkLoadImages() : Promise.resolve(); Promise.all([LK.images, (document.fonts && document.fonts.ready) || 0]).then(r); }; });
 
 // ---------- the bookshelves: every pixel looks into the shelf ----------
 // All books are the same: 34.5 cm tall, 25 cm deep, 3.6 cm thick, white calf over a rounded spine with four raised bands, gilt page edges.
@@ -499,7 +521,44 @@ float cav(float F) { return F / (1.0 - 0.66 * (1.0 - F)); }
 // books that are out: x = 0 if a book stands in place i, else 1 + empty places next to it on the left, y = the same on the right
 bool gapNear(vec3 rel) { return uSeed.w > 0.5 && abs(rel.x) < 1.5 && abs(rel.y) < 1.5; }
 float gapRow(vec3 rel, float k) { return (((rel.x + 1.0) * 3.0 + rel.y + 1.0) * 2.0 + rel.z) * uShelf2.x + uShelf2.x - 1.0 - k; }
-vec2 gapAt(float i, float row) { return floor(texture2D(tGap, (vec2(i, row) + 0.5) / vec2(floor((uShelf.w - uShelf.z) / uShelf2.z + 0.5), uShelf2.x * 18.0)).xw * 255.0 + 0.5); }
+vec2 gapAt(float i, float row) { return floor(texture2DLodEXT(tGap, (vec2(i, row) + 0.5) / vec2(floor((uShelf.w - uShelf.z) / uShelf2.z + 0.5), uShelf2.x * 18.0), 0.0).xw * 255.0 + 0.5); }
+// An empty compartment: a white box, 3 m wide, 42 cm high, 31 cm deep behind the place of the spines, wide open in front. So it is light everywhere; the board
+// above lays a soft shade on the top of the back. Near and far use the same function, so nothing changes on the way there.
+#define STONE vec3(0.785, 0.782, 0.772)
+#define EMK 0.70        // how much darker it is in there than on the open walls: grey enough to tell empty shelves from white books at a glance
+float emT = 0.0;       // the table of the far view: 1 = draw empty shelves, -1 = draw full ones, whatever the place
+// how light it is where a ray ends that passes the plane at depth d0 at height y over the board and x along the compartment. hx: half a pixel sideways
+float emptyIn(float y, float x, float su, float sv, float d0, float wb, float room, float slope, float kd, float hx) {
+  float zf = sv < -1e-5 ? d0 - y / sv : 1e3, zc = sv > 1e-5 ? d0 + (room - y) / sv : 1e3, z = min(min(zf, zc), BACK), yz = y + sv * (z - d0), am = mix(0.92, 0.70, kd), l;
+  if (z > BACK - 1e-4) { float o = max(room - yz, 0.0); l = cav(0.5 * (o / length(vec2(o, BACK)) + yz / length(vec2(yz, BACK)))) * am * (1.0 - 0.36 * exp(-o / 0.09)) + 0.34 * kd * smoothstep(-0.08, 0.08, o - BACK * slope); }      // the back
+  else { l = cav(0.5 - 0.5 * z / length(vec2(z, room))) * am; l = zf < zc ? l * 1.12 + 0.46 * kd * min(slope, 1.5) * smoothstep(-0.05, 0.05, room - z * slope) : l * 0.66; }                                                // the board below, the underside of the one above
+  float a = abs(su), xs = su > 0.0 ? wb - UPR - x : x - UPR, w = a * (z - d0), s = w < 1e-5 ? 0.0 : 2.0 * hx < wb ? clamp((min(xs + hx, w) - max(xs - hx, 0.0)) / (2.0 * hx), 0.0, 1.0) : min(w / (wb - 2.0 * UPR), 1.0);
+  if (s > 0.001) { float zs = clamp(d0 + xs / a, d0, z), ys = y + sv * (zs - d0); l = mix(l, cav(0.5 - 0.5 * zs / length(vec2(zs, 0.7 * room))) * am * (1.0 - 0.25 * exp(-max(room - ys, 0.0) / 0.09)) + 0.16 * kd, s); }                     // the side of the upright
+  return l * EMK;
+}
+#ifndef MARB
+uniform sampler2D tMarble;
+#define MARB ${LK.FINISH.marble.m.toFixed(4)}
+#define MARBN vec3(${new THREE.Color(LK.FINISH.marble.tint).multiplyScalar(LK.FINISH.marble.gain).toArray().map(v => (v * (v * (v * 0.305306011 + 0.682171111) + 0.012522878)).toFixed(4)).join(', ')})
+#endif
+// the veins of the marble in there and the thin dark line where two slabs meet, for eyes close enough to see them. xb: along the compartment, off: which piece of marble
+vec3 emptyVeins(float y, float xb, float su, float sv, float d0, float wb, float room, float fx, float fy, vec2 off) {
+  float g = 1.0 - smoothstep(0.012, 0.035, max(fx, fy)); if (g <= 0.0) return vec3(1.0);
+  float ym = clamp(y, 0.002, room - 0.002), zf = sv < -1e-5 ? d0 - ym / sv : 1e3, zc = sv > 1e-5 ? d0 + (room - ym) / sv : 1e3, zs = su > 1e-4 ? d0 + max(wb - UPR - xb, 0.0) / su : su < -1e-4 ? d0 + (UPR - xb) / su : 1e3, z = min(min(zf, zc), BACK); bool side = zs > d0 && zs < z; z = side ? zs : z;
+  float yz = ym + sv * (z - d0), xz = xb + su * (z - d0), fz = fy / max(abs(sv), 0.05); bool bk = z > BACK - 1e-3; vec2 p = side ? vec2(z, yz) : bk ? vec2(xz, yz) : vec2(xz, z), a = side ? vec2(fx / max(abs(su), 0.05), 0.0) : vec2(fx, 0.0), b = side || bk ? vec2(0.0, fy) : vec2(0.0, fz);
+  vec3 m = toLin(texture2DGradEXT(tMarble, (p + vec2(off.x * 0.71 + off.y * 1.13, off.x * 1.37)) / MARB, a / MARB, b / MARB).rgb) * MARBN;
+  float e = min(yz, room - yz); if (!bk) e = min(e, BACK - z);
+  return mix(vec3(1.0), m / 0.775, g) * (1.0 - 0.30 * g * exp(-max(e, 0.0) / (0.006 + fy)));
+}
+vec3 shelfEmpty(float y, float x, float su, float sv, float k, float d0, float fx, float fy, float slope, float kd) {
+  float pitch = uShelf2.y, room = pitch - 2.0 * BT, wb = uShelf2.z * uShelf2.w, f = max(0.5 * min(fy, pitch), 1e-4), wide = smoothstep(0.45, 1.0, fy / pitch), xb = x - floor(x / wb) * wb, l = 0.0;
+  float ya = mix(clamp(y - f, 0.0, room), 0.0, wide), yb = mix(clamp(y + f, 0.0, room), room, wide), cb = mix(1.0 - shCov(y, f, 0.0, room), 2.0 * BT / pitch, wide); vec3 c = STONE;      // cb: how much of the pixel is the edge of a board
+  if (cb < 0.999) {
+    for (int j = 0; j < 4; j++) l += 0.25 * emptyIn(mix(ya, yb, (float(j) + 0.5) * 0.25), xb, su, sv, d0, wb, room, slope, kd, 0.5 * fx);
+    c *= l * emptyVeins(y, xb, su, sv, d0, wb, room, fx, fy, vec2(k, floor(x / wb)));
+  }
+  return mix(c, STONE * 0.92, cb);
+}
 // a row of spines from further off, for a view S sideways: its mean brightness, how much darker the joints are, and where the darkest line falls (in books, from the middle of one). Fitted to the averages of the close-up
 vec3 rowTone(float S) { float a = (S - 5.2) / (S < 5.2 ? 2.3 : 3.2); return vec3(mix(0.830, 0.985, smoothstep(5.0, 26.0, S)) - 0.128 * exp(-a * a), 0.288 / (1.0 + 0.12 * S + 0.012 * S * S), max(0.5 - 0.104 * S * (1.0 + 0.1 * S), -0.265)); }
 // Across the chasm one book is about a pixel wide and the rows would turn into smooth slats. So they keep a faint upright rhythm: joints between groups of 2, 4 or 8
@@ -525,8 +584,8 @@ vec3 shelfFar(vec3 Ef, float slope, float kd, float y, float xc, float su, float
   float dn = max(-sv, 0.0), upw = max(sv, 0.0), gt = mix(0.08 + 0.38 * dn / (dn + 1.4), 0.18 + 0.30 * upw / (upw + 1.2), smoothstep(-0.25, -0.02, sv));      // over the books: from below the board above, straight on the back, from above the heads of the books
   vec3 gap = gt * mix(vec3(1.0, 0.985, 0.955), vec3(1.10, 1.0, 0.80), smoothstep(0.05, 0.5, dn));
   if (gapNear(rel)) {
-    float r = gapRow(rel, k), h = max(0.5, 0.5 * fu), a = 0.0; for (int j = -2; j <= 2; j++) { float i = floor(s) + float(j); if (i < 0.0 || i > uShelf2.w - 0.5) continue; if (gapAt(bay * uShelf2.w + i, r).x > 0.5) a += clamp(min(s + h, i + 1.0) - max(s - h, i), 0.0, 1.0); }
-    spine = mix(spine, vec3(0.05), min(1.0, a / (2.0 * h))); }
+    float r = gapRow(rel, k), h = max(0.5, 0.5 * fu), a = 0.0, wr = 0.0; for (int j = -2; j <= 2; j++) { float i = floor(s) + float(j); if (i < 0.0 || i > uShelf2.w - 0.5) continue; vec2 g = gapAt(bay * uShelf2.w + i, r); if (g.x > 0.5) { a += clamp(min(s + h, i + 1.0) - max(s - h, i), 0.0, 1.0); wr = max(wr, g.x + g.y - 1.0); } }
+    spine = mix(spine, vec3(mix(0.05, 0.26, smoothstep(3.0, 14.0, wr))), min(1.0, a / (2.0 * h))); }     // a single place is a dark slit, a wide hole is light inside
   return (cs * spine + cg * gap + cb * BOARD * 0.9) * Ef;
 }
 #ifndef FARSHELF
@@ -568,6 +627,7 @@ vec3 inside(float x, float y, float su, float sv, float d0, float bay, float q, 
   else if (zf < BACK) c = BOARD * mix(0.85, slope, kd) * (0.35 + 0.55 * smoothstep(0.0, 0.006, CREST + 0.001 - zf));                             // the board before the books
   else if (zc < BACK) { t = zc - 0.07; c = BOARD * (0.62 * cav(0.5 - 0.5 * t / sqrt(t * t + a * a)) + 0.09); }                                    // the underside of the board above
   else { t = y + sv * (BACK - d0); c = REAR * (0.36 + 0.10 * smoothstep(BH, room, t)); if (hole) c = REAR * mix(0.36, 0.05 + 0.8 * cav(0.5 * w / sqrt(w * w + 1.5 * (BACK - CREST) * (BACK - CREST))), smoothstep(BH, BH - 0.14, t)); }   // the back of the shelf
+  if (hole && w > 0.12) { float wb = uShelf2.z * uShelf2.w, ye = clamp(y, 0.0, room); c = mix(c, STONE * emptyVeins(ye, x, su, sv, d0, wb, room, fx, fy, vec2(uShelf2.x - 1.0 - mod(row, uShelf2.x), bay)) * emptyIn(ye, x, su, sv, d0, wb, room, slope, kd, 0.5 * fx), smoothstep(0.12, 0.5, w)); }       // many places in a row: light inside, like an empty compartment
   float i2 = su > 0.0 ? gi + run.y : gi - run.x;
   if (hole && abs(su) > 1e-5 && i2 > -0.5 && i2 < nb - 0.5) { // the cover of the next book, white leather with a groove along the spine; from in front it is a line finer than a pixel, so it counts with its share
     float s = su > 0.0 ? 1.0 : -1.0, xw = (su > 0.0 ? xr : xl) + jit(h22(vec2(bay * nb + i2, sr)), y + sv * (max(d0, CREST) - d0)), xb = xw - su * (CREST + BD - d0), f = 0.5 * fx, e0 = min(s * x + f, s * xw), ws = clamp((e0 - max(s * x - f, s * xb)) / max(e0 - s * x + f, 1e-6), 0.0, 1.0), zs = clamp(d0 + (xw - x) / su, max(d0, CREST), CREST + BD), yw = y + sv * (zs - d0);
@@ -585,13 +645,32 @@ vec3 inside(float x, float y, float su, float sv, float d0, float bay, float q, 
 // P: where the ray meets the plane at depth d0 (local frame), D: ray direction (local), gx/gy: change of P per pixel, cell: (floor, segment) seeds with the side mixed in,
 // rel: segment and floor from the player's, side (for the empty places)
 vec3 shelfShade(vec3 P, vec3 D, vec3 gx, vec3 gy, vec2 cell, vec3 rel, float d0) {
-  float n = uShelf2.x, pitch = uShelf2.y, nb = uShelf2.w, bayL = uShelf2.z * nb, q = (bayL - 2.0 * UPR) / nb, hw = 0.4765 * q, room = pitch - 2.0 * BT;
+  float n = uShelf2.x, pitch = uShelf2.y, nb = uShelf2.w, bayL = uShelf2.z * nb, eb = 0.0, q = (bayL - 2.0 * UPR) / nb, hw = 0.4765 * q, room = pitch - 2.0 * BT;
   float u = P.x - uShelf.z, v = P.y - uShelf.y, k = clamp(floor(v / pitch), 0.0, n - 1.0), y = clamp(v - k * pitch, 0.0, pitch) - BT;   // k: which shelf, from below; y: height over its board
   float dd = max(-D.z, 1e-3), su = D.x / dd, sv = D.y / dd;                // how far the ray moves along and up per metre into the shelf
   float fx = abs(gx.x) + abs(gy.x) + 1e-6, fy = abs(gx.y) + abs(gy.y) + 1e-6, fu = fx / q, fv = fy / pitch, xc = u + su * (CREST - d0);
-  vec3 Ef = giGallery(vec3(0.0, 0.0, 1.0), P); Ef = mix(Ef, vec3(lum(Ef)), 0.9 * clamp(uGS.w, 0.0, 1.0)) * (1.0 + 0.32 * clamp(uGS.w, 0.0, 1.0)); float slope = clamp((uStrip.y - P.y) / max(uShelf.x - uStrip.x, 0.1), 0.0, 3.0), kd = 0.52 * clamp(uGS.w, 0.0, 1.0);
 #ifdef FARSHELF
+  vec3 Ef = vec3(1.0);      // the far view puts the light on at one single place (lightOnce): every place where it is worked out costs the driver as much as the whole rest of the shelf
+#else
+  vec3 Ef = giGallery(vec3(0.0, 0.0, 1.0), P); Ef = mix(Ef, vec3(lum(Ef)), 0.9 * clamp(uGS.w, 0.0, 1.0)) * (1.0 + 0.32 * clamp(uGS.w, 0.0, 1.0));
+#endif
+  float slope = clamp((uStrip.y - P.y) / max(uShelf.x - uStrip.x, 0.1), 0.0, 3.0), kd = 0.52 * clamp(uGS.w, 0.0, 1.0);
+#ifndef FARLITE
+  if (uEmD.z > 0.5 || emT > 0.5) { // near the last book: does this pixel look at books, or into an empty compartment?
+    float per = floor((uShelf.w - uShelf.z) / uShelf2.z + 0.5), n1 = emT > 0.5 ? 0.0 : emT < -0.5 ? per : emBooks(rel, k, n, per), b1 = floor((n1 - 0.5) / nb);
+    eb = n1 < 0.5 ? 1.0 : n1 > per - 0.5 ? 0.0 : clamp((u - b1 * bayL - UPR - (n1 - b1 * nb) * q) / fx + 0.5, 0.0, 1.0);
+#ifndef FARSHELF
+    if (n1 > 0.5 && u < (b1 + 1.0) * bayL) eb = 0.0;       // the compartment with the last book in it: its empty places are in tGap
+#endif
+    if (eb > 0.999) return shelfEmpty(y, u, su, sv, k, d0, fx, fy, slope, kd) * Ef;
+  }
+#endif
+#ifdef FARSHELF
+#ifdef FARLITE
   return shelfFar(Ef, slope, kd, y, xc, su, sv, k, q, fu, fv, d0, cell, rel);
+#else
+  vec3 fc = shelfFar(Ef, slope, kd, y, xc, su, sv, k, q, fu, fv, d0, cell, rel); return eb > 0.001 ? mix(fc, shelfEmpty(y, u, su, sv, k, d0, fx, fy, slope, kd) * Ef, eb) : fc;
+#endif
 #else
   float near = 1.0 - smoothstep(0.10, 0.20, fv); vec3 far = vec3(0.0); if (near < 0.999) { far = shelfFar(Ef, slope, kd, y, xc, su, sv, k, q, fu, fv, d0, cell, rel); if (near < 0.001) return far; }
   float S = abs(su), sg = su < 0.0 ? -1.0 : 1.0, bay = floor(xc / bayL), s = clamp((xc - bay * bayL - UPR) / q, 0.0, nb - 0.001), i0 = floor(s), i1 = i0 + sg, e = (s - i0 - 0.5) * q * sg, R = 1.445 * hw, BC = R - sqrt(R * R - hw * hw), sr = k * 13.0 + cell.x * 1.37 + cell.y * 2.11; vec2 r0 = h22(vec2(bay * nb + i0, sr)), r1 = h22(vec2(bay * nb + i1, sr));   // small differences: how deep it stands, how it leans, its tone
@@ -652,7 +731,7 @@ void main() {
 }`;
 let lkShelfMat = null;
 function lkShelfMaterial() {
-  if (!lkShelfMat) lkShelfMat = new THREE.ShaderMaterial({ uniforms: Object.assign({ uFin2: { value: new THREE.Vector4(0, 0, 0, 6) } }, LK.U), vertexShader: LK_VS, fragmentShader: LK_SHELF_FS, extensions: { derivatives: true } });
+  if (!lkShelfMat) lkShelfMat = new THREE.ShaderMaterial({ uniforms: Object.assign({ uFin2: { value: new THREE.Vector4(0, 0, 0, 6) }, tMarble: { value: lkTexture('marble') } }, LK.U), vertexShader: LK_VS, fragmentShader: LK_SHELF_FS, extensions: { derivatives: true } });
   return lkShelfMat;
 }
 // low digits of the absolute floor and segment: the same shelf always holds the same-looking books
@@ -665,14 +744,14 @@ function lkSeeds() { const sh0 = typeof fallQ !== 'undefined' ? fallQ.shift || 0
 // many empty places there are next to it on the left (first number) and on the right (second); a hole ends at an upright.
 const LKGAP = { key: '', n: 0, t: null, rows: new Set() };
 function lkGaps() { // how many books are out near here
-  const g = LK.gaps || GAPS, per = G.layout.perShelf, sh = G.layout.shelves, h = sh * 18, last = []; if (EDGE.any) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) if (edgeAt(fi, si) === 2) last.push([si, fi]);   // the segment with the very last book
+  const g = LK.gaps || GAPS, per = G.layout.perShelf, sh = G.layout.shelves, h = sh * 18, last = []; if (EDGE.any) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) if (edgeAt(fi, si) === 2) last.push([si, fi]);   // the segment with the very last book: the rest of its compartment (the ones after it are the business of shelfEmpty)
   const key = g.ver + '/' + per + '/' + sh + '/' + last.join('|'); if (key === LKGAP.key) return LKGAP.n; LKGAP.key = key; LKGAP.n = 0;
   if (per > 4096 || per * h > 2e6) return 0; let t = LKGAP.t;
   if (!t || t.image.width !== per || t.image.height !== h) { if (t) t.dispose(); t = LKGAP.t = new THREE.DataTexture(new Uint8Array(per * h * 2), per, h, THREE.LuminanceAlphaFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.unpackAlignment = 1; LK.U.tGap.value = t; LKGAP.rows.clear(); t.needsUpdate = true; }
   const d = t.image.data, R = LKGAP.rows; if (R.size) t.needsUpdate = true; for (const r of R) d.fill(0, r * per * 2, (r + 1) * per * 2); R.clear();
   const at = (si, fi, side, shelf) => { const r = (((si + 1) * 3 + fi + 1) * 2 + side) * sh + shelf; R.add(r); return r * per; };
   for (const [si, fi, side, shelf, vol] of g.list) { if (Math.abs(si) > 1 || Math.abs(fi) > 1 || shelf < 0 || shelf >= sh || vol < 0 || vol >= per) continue; const o = at(si, fi, side, shelf); d[(o + vol) * 2] = 1; LKGAP.n++; }
-  for (const [si, fi] of last) for (let side = 0; side < 2; side++) for (let shelf = 0; shelf < sh; shelf++) { const n = edgeBooksOn(2, side, shelf); if (n >= per) continue; const o = at(si, fi, side, shelf); for (let i = n; i < per; i++) d[(o + i) * 2] = 1; LKGAP.n++; }
+  for (const [si, fi] of last) for (let side = 0; side < 2; side++) for (let shelf = 0; shelf < sh; shelf++) { const n = edgeBooksOn(2, side, shelf); if (n >= per || n % 80 === 0) continue; const o = at(si, fi, side, shelf); for (let i = n; i < Math.ceil(n / 80) * 80; i++) d[(o + i) * 2] = 1; LKGAP.n++; }
   if (R.size) t.needsUpdate = true;
   for (const r of R) for (let b = 0; b < per; b += 80) { // runs of empty places inside each bay
     const e = Math.min(per, b + 80), o = r * per; for (let i = b, run = 0; i < e; i++) { const k = (o + i) * 2; if (d[k]) d[k] = ++run; else run = 0; } for (let i = e - 1, run = 0; i >= b; i--) { const k = (o + i) * 2; if (d[k]) d[k + 1] = ++run; else run = 0; } }
@@ -737,17 +816,18 @@ function postSize(w, h, ms) {
   if (POST.rt) POST.rt.dispose(); POST.b.forEach(r => r.dispose()); if (POST.t) POST.t.forEach(r => r.dispose());
   const o = { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: false };
   const od = Object.assign({}, o, { stencilBuffer: true });   // with a stencil the depth buffer has 24 bits; without, three r128 makes it 16 bits and trims a few mm proud flicker beyond 3 m
-  const gl = renderer.getContext(), whole = rt => { while (gl.getError()) if (gl.isContextLost()) return true; renderer.setRenderTarget(rt); const s = gl.checkFramebufferStatus(gl.FRAMEBUFFER), e = gl.getError(); return gl.isContextLost() || (s === gl.FRAMEBUFFER_COMPLETE && !e); };
+  // asking the driver whether a target is whole waits for everything it still has to draw: only for the first one, for one much larger than any that worked, and for very large ones
+  const px = w * h * (1 + (ms || 0)), ask = !POST.okPx || px > 6 * POST.okPx || px > 1.2e7 && px > POST.okPx, gl = renderer.getContext(), whole = rt => { if (!ask) { renderer.setRenderTarget(rt); return true; } while (gl.getError()) if (gl.isContextLost()) return true; renderer.setRenderTarget(rt); const s = gl.checkFramebufferStatus(gl.FRAMEBUFFER), e = gl.getError(); return gl.isContextLost() || (s === gl.FRAMEBUFFER_COMPLETE && !e); };
   if (ms > 0 && renderer.capabilities.isWebGL2) { ms = Math.min(ms, gl.getParameter(gl.MAX_SAMPLES) || 0); POST.rt = new THREE.WebGLMultisampleRenderTarget(w, h, od); POST.rt.samples = ms; if (!whole(POST.rt)) { safeLog('no edge smoothing (' + w + ' x ' + h + ', ' + ms + ' samples)'); POST.rt.dispose(); POST.rt = new THREE.WebGLRenderTarget(w, h, od); } } else POST.rt = new THREE.WebGLRenderTarget(w, h, od);
   if (!whole(POST.rt)) { goSafe('no picture memory for ' + w + ' x ' + h); return false; }
   if (POST.rt.isWebGLMultisampleRenderTarget) POST.rt.depthBuffer = POST.rt.stencilBuffer = false;   // made with a depth buffer, but only the colours have to be taken out of it after each picture
-  POST.rt.texture.generateMipmaps = false; const f = Object.assign({ depthBuffer: false }, o), mk = d => { const r = new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / d)), Math.max(2, Math.round(h / d)), f); r.texture.generateMipmaps = false; return r; };
+  POST.okPx = Math.max(POST.okPx || 0, px); POST.rt.texture.generateMipmaps = false; const f = Object.assign({ depthBuffer: false }, o), mk = d => { const r = new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / d)), Math.max(2, Math.round(h / d)), f); r.texture.generateMipmaps = false; return r; };
   POST.b = [4, 8, 16, 32].map(mk); POST.t = [4, 8, 16].map(mk); return true;
 }
 function postPass(mat, src, dst, src2) { const u = mat.uniforms; u.t.value = src.texture; if (u.px) u.px.value.set(1 / src.width, 1 / src.height); if (src2) u.t2.value = src2.texture; POST.quad.material = mat; renderer.setRenderTarget(dst); renderer.render(POST.scn, POST.cam); }
 const lkSizeV = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
 function lkRender(scn, cam) {
-  const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(null); renderer.render(scn, cam); return; } lkSizeV.set(Math.max(2, Math.floor(window.innerWidth * T.pr)), Math.max(2, Math.floor(window.innerHeight * T.pr))); renderer.setClearColor(0x000000, 1); const fine = renderer.domElement.width > lkSizeV.x + 1;
+  const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(null); renderer.render(scn, cam); LK.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, kind: 'full' }; return; } lkSizeV.set(Math.max(2, Math.floor(LK.vw() * T.pr)), Math.max(2, Math.floor(LK.vh() * T.pr))); renderer.setClearColor(0x000000, 1); const fine = renderer.domElement.width > lkSizeV.x + 1;
   if (!POST.scn) postInit(); if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
   stillFine(scn, cam); if (POST.w !== lkSizeV.x || POST.h !== lkSizeV.y) if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
   const kind = stillDraw(scn, cam); if (kind === 'skip') { LK.stats = Object.assign({}, LK.stats, { kind, calls: 0, tris: 0 }); return; }
@@ -767,7 +847,8 @@ const stillOwn = new Set(['uPT', 'uPRef', 'uPFade', 'uTab', 'uRes', 'uRot', 'uTa
 function stillKey(scn, cam) { // true: all numbers behind the building's picture are those of the picture before
   let k = STILL.key, n = 0, same = true; const put = v => { if (n >= k.length) { const q = new Float64Array(n * 2 + 64); q.set(k); k = STILL.key = q; same = false; } if (k[n] !== v) { k[n] = v; same = false; } n++; };
   const val = v => { if (v == null) put(-1); else if (typeof v === 'number') put(v); else if (typeof v === 'boolean') put(v ? 1 : 0); else if (v.isTexture) { put(v.id); put(v.version); } else if (v.elements) v.elements.forEach(put); else if (Array.isArray(v)) v.forEach(val); else if (v.x != null) { put(v.x); put(v.y); if (v.z != null) put(v.z); if (v.w != null) put(v.w); } };
-  cam.updateMatrixWorld(); cam.matrixWorld.elements.forEach(put); cam.projectionMatrix.elements.forEach(put); put(lkSizeV.x); put(lkSizeV.y); put(POST.made); put(LK.q.ns || 1); put(LK.q.uq); put(LK.matVer); put(FAR.shots); put(MATC.size); put(lib.id);
+  cam.updateMatrixWorld(); cam.matrixWorld.elements.forEach(put); cam.projectionMatrix.elements.forEach(put); if (!same) return false;   // in motion the rest need not be looked at
+  put(lkSizeV.x); put(lkSizeV.y); put(POST.made); put(LK.q.ns || 1); put(LK.q.uq); put(LK.matVer); put(FAR.shots); put(FAR.mesh ? FAR.mesh.material.id : 0); put(MATC.size); put(lib.id);
   const U = FAR.U || LK.U; for (const q in U) if (!stillOwn.has(q)) val(U[q].value);
   for (const m of lib.children) { put(m.visible ? m.count : 0); if (m.isInstancedMesh) put(m.instanceMatrix.version); }
   if (FAR.occ) put(FAR.occ.instanceMatrix.version); put(FAR.mesh && FAR.mesh.visible ? 1 : 0); if (n !== STILL.n) { STILL.n = n; same = false; } return same;
@@ -785,10 +866,10 @@ const stillSee = (l, on) => { for (const m of l) m.visible = on; };
 function stillInfo() { STILL.calls += renderer.info.render.calls; STILL.tris += renderer.info.render.triangles; }
 // A large screen in motion draws within its budget. Once it has stood still for a few pictures, the kept picture is made again at full sharpness (one slower picture, while nothing moves)
 function stillFine(scn, cam) {
-  STILL.same = scn === scene && lib ? stillKey(scn, cam) : false; const size = pr => { T.pr = pr; lkSizeV.set(Math.max(2, Math.floor(window.innerWidth * pr)), Math.max(2, Math.floor(window.innerHeight * pr))); };
+  STILL.same = scn === scene && lib ? stillKey(scn, cam) : false; const size = pr => { T.pr = pr; lkSizeV.set(Math.max(2, Math.floor(LK.vw() * pr)), Math.max(2, Math.floor(LK.vh() * pr))); };
   if (STILL.hi && (!STILL.same || !STILL.on || !LK.big())) { STILL.hi = false; STILL.kept = false; size(LK.prFor(LK.q.pr)); stillKey(scn, cam); STILL.same = false; STILL.since = 0; return; }
   if (!STILL.same) { STILL.since = 0; return; } if (STILL.hi || !STILL.kept || !LK.big() || !STILL.on || SAFE.on || window.__forcePR || SPEED.run || ++STILL.since < 10) return;
-  const full = Math.min(window.devicePixelRatio || 1, LK.q.pr); if (full < T.pr * 1.05) return; STILL.hi = true; size(full); STILL.kept = false; STILL.dyn = ''; if (postSize(lkSizeV.x, lkSizeV.y, LK.q.ms) !== false) stillKey(scn, cam); STILL.same = true;
+  const full = LK.capped(Math.min(window.devicePixelRatio || 1, LK.q.pr)); if (full < T.pr * 1.05) return; STILL.hi = true; size(full); STILL.kept = false; STILL.dyn = ''; if (postSize(lkSizeV.x, lkSizeV.y, LK.q.ms) !== false) stillKey(scn, cam); STILL.same = true;
 }
 function stillDraw(scn, cam) {
   STILL.calls = STILL.tris = 0; const mirror = typeof mirrorR !== 'undefined' && mirrorR && mirrorR.visible, same = STILL.same, ok = STILL.on && same && !mirror && renderer.capabilities.isWebGL2;
@@ -805,8 +886,8 @@ function stillDraw(scn, cam) {
 function stillStore() { // keep the picture that has just been drawn: colour and depth
   const w = POST.rt.width, h = POST.rt.height, gl = renderer.getContext(); if (!STILL.rt || STILL.rt.width !== w || STILL.rt.height !== h) {
     if (STILL.rt) { STILL.rt.depthTexture.dispose(); STILL.rt.dispose(); } const d = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type); d.format = THREE.DepthStencilFormat; STILL.rt = new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, stencilBuffer: true, depthTexture: d }); STILL.rt.texture.generateMipmaps = false; }
-  renderer.setRenderTarget(STILL.rt); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false; const p = renderer.properties, a = p.get(POST.rt), b = p.get(STILL.rt);
-  const S = renderer.state; S.bindFramebuffer(gl.READ_FRAMEBUFFER, a.__webglMultisampledFramebuffer || a.__webglFramebuffer); S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.__webglFramebuffer); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT, gl.NEAREST);
+  renderer.setRenderTarget(STILL.rt); if (!STILL.whole) { if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false; STILL.whole = true; } const p = renderer.properties, a = p.get(POST.rt), b = p.get(STILL.rt);
+  const S = renderer.state; S.bindFramebuffer(gl.READ_FRAMEBUFFER, a.__webglMultisampledFramebuffer || a.__webglFramebuffer); S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.__webglFramebuffer); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
   S.bindFramebuffer(gl.READ_FRAMEBUFFER, null); renderer.setRenderTarget(POST.rt); return true;
 }
 // the smoothed picture has been taken out: tell the chip not to write the raw samples and the depth to memory (on a phone's or tablet's tile renderer that is a large part of the traffic)
@@ -817,13 +898,15 @@ LK.bloom = 1.0; LK.vig = 0.62;
 // pr: pixels per CSS pixel (capped by the phone's own), uq: shader detail 0..2, post: finishing pass, ms: edge smoothing samples, rep: reach of real balusters in metres
 const LKQ = { Low: { pr: 1, uq: 0, post: false, ms: 4, rep: 9 }, Medium: { pr: 1.25, uq: 1, post: true, ms: 4, rep: 13 }, High: { pr: 1.75, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, Ultra: { pr: 2.6, uq: 2, post: true, ms: 4, rep: 24, ns: 4 } };
 const LKA = [{ pr: 0.7, uq: 0, post: false, ms: 4, rep: 9 }, { pr: 0.85, uq: 0, post: true, ms: 2, rep: 9 }, { pr: 1, uq: 1, post: true, ms: 2, rep: 11 }, { pr: 1.2, uq: 1, post: true, ms: 4, rep: 13 }, { pr: 1.4, uq: 2, post: true, ms: 4, rep: 15 }, { pr: 1.6, uq: 2, post: true, ms: 4, rep: 17 }, { pr: 1.85, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, { pr: 2.2, uq: 2, post: true, ms: 4, rep: 20, ns: 2 }];
-LK.qualityNames = ['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Safe']; LK.quality = 'Auto'; LK.auto = { i: Math.max(0, Math.min(LKA.length - 1, LS.get('autoLevel3', window.innerWidth * window.innerHeight > 0.51e6 ? 0 : 2))), cap: LKA.length - 1, n: 0, sum: 0, good: 0, capT: 0, kept: 0, wait: 1.5, last: 0 }; LK.q = LKA[LK.auto.i];
+LK.qualityNames = ['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Safe']; LK.quality = 'Auto'; LK.auto = { i: Math.max(0, Math.min(LKA.length - 1, LS.get('autoLevel3', 0))), cap: LKA.length - 1, n: 0, sum: 0, good: 0, capT: 0, kept: 0, wait: 1.5, last: 0 }; LK.q = LKA[LK.auto.i];
 // The levels were made for a phone (360 x 644 = 0.23 million CSS pixels). A tablet has five times as many and got five times the work at every level.
 // So a screen larger than LK.AREA gets fewer pixels per CSS pixel: on a tablet each level draws 2.2 times the phone's pixels, not 5.3 times
 LK.AREA = 0.51e6; LK.full = LS.get('fullSharp', false);   // full: the switch Full sharpness, no budget
-LK.big = () => !LK.full && window.innerWidth * window.innerHeight > LK.AREA;
-LK.prFor = pr => Math.min(window.devicePixelRatio || 1, pr * (LK.big() ? Math.sqrt(LK.AREA / (window.innerWidth * window.innerHeight)) : 1));
-LK.outFor = pr => LK.big() && !SAFE.on && LK.warmed ? Math.min(window.devicePixelRatio || 1, pr * 2.4) : pr;   // the canvas: on a large screen finer than the picture, which is then enlarged with crisp edges (POST.fine) instead of stretched by the browser
+LK.big = () => !LK.full && LK.vw() * LK.vh() > LK.AREA;
+LK.MAXPX = 5e6;   // no picture larger than this on any screen, whatever is chosen
+LK.capped = pr => Math.min(pr, Math.sqrt(LK.MAXPX / Math.max(1, LK.vw() * LK.vh())));
+LK.prFor = pr => LK.capped(Math.min(window.devicePixelRatio || 1, pr * (LK.big() ? Math.sqrt(LK.AREA / (LK.vw() * LK.vh())) : 1)));
+LK.outFor = pr => LK.big() && !SAFE.on && LK.warmed ? LK.capped(Math.min(window.devicePixelRatio || 1, pr * 2.4)) : pr;   // the canvas: on a large screen finer than the picture, which is then enlarged with crisp edges (POST.fine) instead of stretched by the browser
 LK.setFull = on => { LK.full = !!on; LS.set('fullSharp', LK.full); lkApplyQ(LK.q); };
 function lkApplyQ(q) { LK.q = q; if (LK.still) LK.still.hi = false; LK.repR = q.rep; T.pr = window.__forcePR || LK.prFor(q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
 LK.setQuality = (name, quiet) => {
@@ -842,7 +925,7 @@ function lkAutoTick() {
   const ms = A.n > 5 ? (A.sum - A.m1 - A.m2) / (A.n - 2) * 1000 : A.sum / A.n * 1000; if (A.sum < (ms > 45 ? 0.7 : 1.0) || A.n < 6) return; A.n = A.sum = 0; A.ms = ms;   // without the two slowest frames: a hitch (a teleport, the map) is not a slow phone
   const go = i => { A.i = i; A.good = 0; A.kept = 0; A.wait = 0.35; lkApplyQ(LKA[i]); };
   if (ms > 28 && A.i > 0) { if (A.up) { A.cap = A.i - 1; A.capT = 120; A.fail = true; } A.up = false; go(Math.max(0, A.i - (ms > 90 ? 3 : ms > 48 ? 2 : 1))); }
-  else if (ms < 19.5 && ++A.good >= (A.fail ? 4 : 2)) { if (A.capT <= 0) A.cap = LKA.length - 1; if (A.i < A.cap && LK.prFor(LKA[A.i].pr) < (window.devicePixelRatio || 1)) { A.up = true; go(A.i + 1); } else { A.good = 0; A.up = false; } }
+  else if (ms < 19.5 && ++A.good >= (A.fail ? 4 : 2)) { if (A.capT <= 0) A.cap = LKA.length - 1; if (A.i < Math.min(A.cap, LK.farCap == null ? 99 : LK.farCap) && LK.prFor(LKA[A.i].pr) < (window.devicePixelRatio || 1)) { A.up = true; go(A.i + 1); } else { A.good = 0; A.up = false; } }
   else if (ms >= 19.5) A.good = 0;
   if (++A.kept === 8) LS.set('autoLevel3', A.i);
 }
