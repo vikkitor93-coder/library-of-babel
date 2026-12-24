@@ -12,7 +12,10 @@ const ORIGINS = ["https://vikkitor93-coder.github.io"];
 
 const LOBBY_SIZE = 20;
 const MAX_SOCKETS = 200;
-const HALF = 500; // room is 10 x 10 m, positions are cm from the centre
+// The lobby of the page (src/lobby-geo.js, LOBBY.BOUNDS and LOBBY.SPAWN): main room and gallery, in cm
+const BOUNDS = [-600, 1180, -700, 700]; // x0, x1, z0, z1
+// arrival places, one per seat, for a "hi" that names none
+const SPAWN = Array.from({ length: 20 }, (_, i) => [[0, -85, 85, -170, 170][i % 5], 575 - Math.floor(i / 5) * 80]);
 const PHRASES = 16; // phrase numbers 0..15, the words live in the page
 const GESTURES = 3; // 0 wave, 1 point, 2 nod
 const FLUSH_MS = 200;
@@ -112,8 +115,8 @@ export class Lobby {
       if (!this.allow(ws, "move", 5, 10)) return this.strike(ws, 1);
       const v = new DataView(msg);
       if (v.getUint8(0) !== 1) return this.strike(ws, 10);
-      a.x = clamp(v.getInt16(1, true));
-      a.z = clamp(v.getInt16(3, true));
+      a.x = clamp(v.getInt16(1, true), BOUNDS[0], BOUNDS[1]);
+      a.z = clamp(v.getInt16(3, true), BOUNDS[2], BOUNDS[3]);
       a.h = v.getUint8(5);
       a.s = v.getUint8(6) & 15;
       a.seen = Date.now();
@@ -297,8 +300,8 @@ export class Lobby {
       slot,
       name: cleanName(hello.name),
       look: cleanLook(hello.look),
-      x: clamp(hello.x),
-      z: clamp(hello.z),
+      x: Number.isFinite(hello.x) ? clamp(hello.x, BOUNDS[0], BOUNDS[1]) : SPAWN[slot % SPAWN.length][0],
+      z: Number.isFinite(hello.z) ? clamp(hello.z, BOUNDS[2], BOUNDS[3]) : SPAWN[slot % SPAWN.length][1],
       h: isInt(hello.h, 0, 255) ? hello.h : 0,
       s: 0,
       seen: now,
@@ -315,6 +318,7 @@ export class Lobby {
       code: room.startsWith("c:") ? room.slice(2) : "",
       lobby: room.startsWith("o:") ? Number(room.slice(2)) : 0,
       resumed: !!old,
+      bounds: BOUNDS,
       players: this.players(room).filter((p) => p.ws !== ws).map((p) => row(p.a)),
       table: this.tableRows(room),
       party,
@@ -541,7 +545,7 @@ function send(ws, message) {
 
 const row = (a) => [a.slot, a.id, a.name, a.look, a.x, a.z, a.h, a.s];
 const isInt = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
-const clamp = (n) => (Number.isFinite(n) ? Math.max(-HALF, Math.min(HALF, Math.round(n))) : 0);
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(n)));
 
 function randomText(length, abc = "abcdefghijkmnpqrstuvwxyz23456789") {
   let out = "";
