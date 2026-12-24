@@ -103,7 +103,7 @@ function solidBoxes(t) {
   t.objects.forEach(o => {
     if (!o.solid || o.inter === 'door') return; const M = objMatrix(o, t), s = eff(o, t).s;
     if (o.type === 'stairs') { const n = stepCount(s), h = s[1] / n, d = s[2] / n; for (let i = 0; i < n; i++) { const zc = s[2] / 2 - (i + 0.5) * d; addBox(M, [-s[0] / 2, -s[1] / 2, zc - d / 2], [s[0] / 2, -s[1] / 2 + (i + 1) * h, zc + d / 2]); } }
-    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); p.geo.dispose(); }); }
+    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); if (o.type === 'rail') out[out.length - 1].rail = 1; p.geo.dispose(); }); }
   });
   return out;
 }

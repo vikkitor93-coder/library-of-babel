@@ -310,7 +310,8 @@ async function scene_(name) {
   else if (name === 'kiosk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 2.5; st.z = -(wallZ() + 0.75); st.y = 0.02; st.yaw = Math.PI / 2; st.pitch = -0.35; ensureSafe(); }
   else if (name === 'zoom') { zoomScene(4); }
   else if (name === 'stairwell') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 0.9; st.z = -(wallZ() + 0.6); st.yaw = 0; st.pitch = 0.05; toast('In the stairwell. Walk up the left flight, turn at the landing.'); }
-  else if (name === 'railing') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() + 0.4); st.yaw = Math.PI; st.pitch = -0.2; toast('At the railing. Jump to climb over it.'); }
+  else if (name === 'railing') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() + 0.4); st.yaw = Math.PI; st.pitch = -0.2; toast('At the railing. Jump to get up on it.'); }
+  else if (name === 'railwalk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 8; st.z = -(railZ() + 0.7); st.y = 0.02; st.yaw = Math.PI; st.pitch = -0.35; ensureSafe(); if (!devHud) $('dHud').click(); toast('Jump to get up on the rail. Turn and walk along it.', 3500); }
   else if (name === 'falling') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() - 0.6); st.y = 1.5; st.yaw = Math.PI; st.pitch = -0.5; }
   else if (name === 'zero') { teleport(BM.S(-1), BM.S(0), 0, null, null); toast('Floor \u22121. The stairwell is behind the left opening by the clock.'); }
 }

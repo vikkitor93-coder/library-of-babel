@@ -47,7 +47,7 @@ async function lobGo() {
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
   if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
   lobFrame(performance.now(), 0); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
-  if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click a book, a door or a picture, or click the floor to look around. WASD walks.', 6500); }
+  if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
 }
 function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: -0.02 }); LOB.vy = 0; }
@@ -56,7 +56,7 @@ const lobFade = v => { const f = $('lobFade'); f.style.opacity = v; return new P
 // ---------- leaving: something sets a place in the library (teleport), or a door leads back to where st still is ----------
 function lobLeave() {
   if (!LOB.on || LOB.going) return; LOB.going = { t: performance.now() }; START.want = true; if (START.done) { lobOut(); return; }
-  $('lobWait').classList.remove('hidden'); worldQuiet();
+  $('lobWait').classList.remove('hidden'); if (input.mouseLook) stopMouseLook(); worldQuiet();   // (its button needs the mouse)
 }
 function lobStay() { // he does not want to wait for the library after all
   if (!LOB.going) return; LOB.going = null; START.want = false; $('lobWait').classList.add('hidden'); const b = LOB.before; LOB.before = null; if (b) { setPlace(b.floor, b.seg, b.recipe); Object.assign(st, b.pose); updateHud(true); }
@@ -227,29 +227,32 @@ function lobWhat(r) { // { title, acts, x }
   if (p.what === 'case' || p.what === 'table') return { title: t.name, acts: [], near: 0, d: p.what === 'case' ? 2.05 : 1.5, walk: true };
   return null;
 }
+// With mouse and keys one uses a thing only from close by, so nothing takes him anywhere from across the room. A finger's tap is as it was.
+const LOBFINE = () => !matchMedia('(pointer:coarse)').matches, lobReach = w => w.near || (w.x ? 3.0 : 3.2), lobFar = (w, r) => !w.walk && r.d > lobReach(w);
 function lobType() { $('mGoTo').onclick(); $('gFloor').value = $('gSeg').value = ''; $('gCode').focus({ preventScroll: true }); }
 function lobUse(r, tapped) { // Use, E, or a tap
   /*@dev*/ if (LOB.edit) { lobEdTap(r); return; } /*@/dev*/
   const w = lobWhat(r); if (!w) { if (!tapped) toast('Nothing here. Aim the dot at something, or tap it.'); return; }
   if (tapped && w.near != null && r.d > w.near) { lobFront(r.p, w.d, w.walk ? 1.35 : null); return; }      // far away: first go and stand before it
   if (w.walk) { if (!tapped) lobFront(r.p, w.d, 1.35); return; }
+  if (!tapped && LOBFINE() && lobFar(w, r)) { toast('Walk up to it first.', 2000); return; }
   if (!w.acts.length) { toast(w.title + (w.sub ? ': ' + w.sub[0].toLowerCase() + w.sub.slice(1) : '') + '.', 3000); return; }
   recEvent('lobby', w.title); if (w.acts.length === 1) w.acts[0][1](); else offerActs(w.acts, w.x && LOBAT.get(lobKey(w.x)) && LOBAT.get(lobKey(w.x)).item ? { item: LOBAT.get(lobKey(w.x)).item } : null, w.title);
 }
-function lobQuick(i) { const w = lobWhat(lobHit()); if (w && w.acts[i]) w.acts[i][1](); }
+function lobQuick(i) { const r = lobHit(), w = lobWhat(r); if (!w || !w.acts[i]) return; if (LOBFINE() && lobFar(w, r)) { toast('Walk up to it first.', 2000); return; } w.acts[i][1](); }
 function lobLabel(r, free) { // HTML
-  const w = lobWhat(r); if (!w || r.d > (w.x ? 4.2 : w.door ? 9 : 6.5) || w.walk) return ''; const A = free ? [] : w.acts.slice(0, 3);
-  if (w.x && (w.x.item && w.x.item.kind !== 'new' && !(w.x.item.kind === 'life' && !FP.life) || w.x.shared && !w.x.shared.fresh)) { const q = lobFind(w.x); return q.item ? bookLabel({ item: q.item }, A) : esc(w.title) + '\n\u2026\n' + actsHTML(A, true); }      // a book: the same label as everywhere (interact.js), once its place is known
-  return (esc(w.title) + '\n' + (w.sub ? esc(w.sub) + '\n' : '') + actsHTML(A, true)).replace(/\n$/, '');
+  const w = lobWhat(r); if (!w || r.d > (w.x ? 4.2 : w.door ? 9 : 6.5) || w.walk) return ''; const far = !free && LOBFINE() && lobFar(w, r), A = free || far ? [] : w.acts.slice(0, 3), hint = far && w.acts.length ? '\nWalk up to use' : '';
+  if (w.x && (w.x.item && w.x.item.kind !== 'new' && !(w.x.item.kind === 'life' && !FP.life) || w.x.shared && !w.x.shared.fresh)) { const q = lobFind(w.x); return (q.item ? bookLabel({ item: q.item }, A) : esc(w.title) + '\n\u2026\n' + actsHTML(A, true)).replace(/\n$/, '') + hint; }      // a book: the same label as everywhere (interact.js), once its place is known
+  return (esc(w.title) + '\n' + (w.sub ? esc(w.sub) + '\n' : '') + actsHTML(A, true)).replace(/\n$/, '') + hint;
 }
 function lobAim() {
   const el = $('aim'), hov = HOVER.on && !input.mouseLook ? lobHit(HOVER.x / innerWidth * 2 - 1, 1 - HOVER.y / innerHeight * 2) : null, h = hov ? lobLabel(hov, true).replace(/\n$/, '') : ''; const r = h ? null : lobHit(), html = h || (HOVER.on && !input.mouseLook ? '' : lobLabel(r)); LOB.aim = r;
-  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && r.p.what === 'picture'); $('cross').classList.toggle('hot', !h && !!html); $('gl').style.cursor = hov && lobWhat(hov) ? 'pointer' : '';
+  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && r.p.what === 'picture'); $('cross').classList.toggle('hot', !h && !!html); $('gl').style.cursor = '';
   if (h) { const w = el.offsetWidth, g = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + g > innerHeight - 4 ? HOVER.y - g - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; } else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';
 }
-{ // a short tap is aimed where the finger is. With the mouse: a click on something uses it, a click elsewhere begins looking about
+{ // a short tap is aimed where the finger is. With the mouse, as in the library: a click begins looking about (play.js); while looking, a click uses what is under the dot, if it is close. It never moves one
   const gl = $('gl'); let d = null; const at = e => lobHit(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
-  gl.addEventListener('pointerdown', e => { if (!LOB.on || LOB.leaving) return; LOB.glide = null; if (e.pointerType === 'mouse') { const r = input.mouseLook ? lobHit() : at(e); if (input.mouseLook ? true : r && lobWhat(r)) { e.stopImmediatePropagation(); e.preventDefault(); lobUse(r, true); } return; } d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+  gl.addEventListener('pointerdown', e => { if (!LOB.on || LOB.leaving) return; LOB.glide = null; if (e.pointerType === 'mouse') { /*@dev*/ if (LOB.edit) { e.stopImmediatePropagation(); e.preventDefault(); lobEdTap(input.mouseLook ? lobHit() : at(e)); return; } /*@/dev*/ if (!input.mouseLook || e.button) return; const r = lobHit(), w = lobWhat(r); if (w && !w.walk && !lobFar(w, r)) { e.stopImmediatePropagation(); e.preventDefault(); lobUse(r, true); } return; } d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
   gl.addEventListener('pointerup', e => { if (!LOB.on || !d || e.pointerId !== d.id) return; const k = d; d = null; if (performance.now() - k.t < 350 && Math.hypot(e.clientX - k.x, e.clientY - k.y) < 11) { const r = at(e); if (r && lobWhat(r)) lobUse(r, true); } }, true);
 }
 

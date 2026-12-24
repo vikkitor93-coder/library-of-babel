@@ -22,7 +22,7 @@ const [HTML, OUT, WANT, SIZE] = process.argv.slice(2), NM = path.join(__dirname,
     await E(() => { document.getElementById('flow').scrollTop += 900; }); await wait(700); if (want('read')) await shot('read2');
     if (want('dim')) { await p.tap('#rPaper'); await wait(300); await shot('dim'); await p.tap('#rPaper'); }
     if (want('more')) { await p.tap('#rMoreB'); await wait(400); await shot('more'); await p.tap('#rMore [data-close]'); await wait(300); }
-    if (want('page')) { await p.tap('#rView'); await wait(900); await shot('page'); await p.tap('#rView'); await wait(300); }
+    if (want('page')) { await p.tap('#rEasy'); await wait(900); await shot('page'); await p.tap('#rEasy'); await wait(300); }
     await p.tap('#reader [data-close]'); await wait(400); if (want('begun')) await shot('begun');
   }
   if (want('game')) { await E(() => FP.act('read', 'page212')); await wait(900); await shot('game'); await E(() => BabelFront.followRef(16)); await wait(500); await E(() => { document.getElementById('flow').scrollTop = 9999; }); await wait(400); await p.tap('#rAa'); await wait(200); await shot('game2'); await p.tap('#rView'); await wait(600); await shot('game3'); await p.tap('#reader [data-close]'); await wait(300); }

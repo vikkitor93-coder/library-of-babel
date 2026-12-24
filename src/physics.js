@@ -2,17 +2,24 @@
 // walking physics: gravity, solid boxes from the template (walls, floors, railing, beds, stairs), step-up, jump, climb,
 // crouch, sprint, falling into the chasm, grabbing the railing, waking in a bed
 // =====================================================================
-const PH = { R: 0.24, HS: 1.75, HC: 1.1, STEP: 0.4, GRAV: 9.81, JUMP: 4.2, TERM: 40, EYE_S: 1.62, EYE_C: 1.0 };
+const PH = { R: 0.24, HS: 1.75, HC: 1.1, STEP: 0.4, GRAV: 9.81, JUMP: 4.9, TERM: 40, EYE_S: 1.62, EYE_C: 1.0 };
 const pl = { vx: 0, vy: 0, vz: 0, ground: false, crouch: false, sprint: false, jumpQ: false, fallT: 0, falling: false, fallFrom: null, eye: PH.EYE_S };
 let CB = new Float64Array(0), CBkey = '';
+// the balustrade's handrail can be stood on. RL: the rails near by, [x0, x1, z, top]; CBrail marks their boxes in CB.
+// CAP: how far off the rail's middle your middle may be and still stand; CATCH: how far below the top a jump still gets up;
+// LOCK: after getting up, a push across the rail does nothing this long (or until the stick is let go or turned along it), so a run-up does not carry you over
+const RAIL = { CAP: 0.16, CATCH: 0.15, LOCK: 1.2, OFF: 0.31 };
+let RL = [], CBrail = new Set();
 // solid boxes of the 3 x 3 neighbouring cells, both galleries, in the anchor frame
 function cellBoxes() {
   const key = COL.boxes.length + '|' + G.segLen + '|' + G.floorH + '|' + stateVer + '|' + EDGE.ckey + '|' + EDGE.ver;
   if (key === CBkey && COL.key === 'ok') return CB;
-  const L = G.segLen, H = G.floorH, out = [];
+  const L = G.segLen, H = G.floorH, out = []; RL = []; CBrail = new Set();
   for (let si = -1; si <= 1; si++) for (let fi = -1; fi <= 1; fi++) for (let side = 0; side < 2; side++) for (const b of COL.boxes) {
+    const n = out.length;
     if (!side) out.push(b[0] + si * L, b[1] + fi * H, b[2], b[3] + si * L, b[4] + fi * H, b[5]);
     else out.push(L - b[3] + si * L, b[1] + fi * H, -b[5], L - b[0] + si * L, b[4] + fi * H, -b[2]);
+    if (b.rail) { CBrail.add(n); RL.push([out[n], out[n + 3], (out[n + 2] + out[n + 5]) / 2, out[n + 4]]); }
   }
   // doors: solid only where they are closed in that segment
   for (let si = -1; si <= 1; si++) for (let fi = -1; fi <= 1; fi++) for (let side = 0; side < 2; side++) for (const d of (COL.doors || [])) {
@@ -59,12 +66,37 @@ function tryClimb() { // climb onto something in front: railing, kiosk, bed
   const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), h = plH();
   for (const reach of [0.3, 0.5]) {
     const x = st.x + fx * reach, z = st.z + fz * reach, i = hitAt(x, st.y + 0.05, z, h); if (i < 0) continue;
+    if (CBrail.has(i)) { if (!pl.crouch && Math.abs(fz) > 0.5) pl.vz = Math.sign(fz) * Math.max(1, Math.abs(pl.vz)); return false; }   // facing the railing: the jump carries you onto it
     const top = CB[i + 4]; if (top - st.y > 1.35 || top - st.y <= PH.STEP) continue;
     const x2 = st.x + fx * (reach + 0.15), z2 = st.z + fz * (reach + 0.15);
     if (hitAt(x2, top + 0.01, z2, h) >= 0) continue;
     st.x = x2; st.z = z2; st.y = top + 0.01; pl.vy = 0; recEvent('climb', +top.toFixed(2)); return true;
   }
   return false;
+}
+const railFind = (z, reach, lo, hi) => RL.find(r => st.x >= r[0] - 1e-6 && st.x <= r[1] + 1e-6 && Math.abs(z - r[2]) <= reach && r[3] >= lo && r[3] <= hi);
+function railStand(r, off) { // feet onto the rail's top; the eye follows smoothly
+  const y = r[3] + 1e-4; pl.eye -= y - st.y; st.y = y; st.z = r[2] + Math.max(-RAIL.CAP, Math.min(RAIL.CAP, off)); pl.vy = pl.vz = 0; pl.ground = true; pl.rail = { z: r[2], top: r[3], lock: RAIL.LOCK };
+}
+// standing on the rail: along it you walk, held to its middle; a push nearly straight across it steps off (gallery side: down to the floor; chasm side: the fall)
+function railWalk(dt, wx, wz) {
+  const R = pl.rail, l = Math.hypot(wx, wz);
+  R.lock = l < 0.1 || Math.abs(wz) <= 0.85 * l ? 0 : R.lock - dt;   // let go, or turned along the rail: a push across counts again
+  const across = l >= 0.1 && Math.abs(wz) > 0.85 * l && R.lock <= 0;   // within about 30 degrees of straight across
+  moveH(0, pl.vx * dt); pl.vy = 0;
+  if (across) { st.z += pl.vz * dt; if (Math.abs(st.z - R.z) > RAIL.CAP) { st.z = R.z + Math.sign(st.z - R.z) * RAIL.OFF; pl.rail = null; pl.ground = false; return; } }
+  else { pl.vz = 0; st.z += (R.z - st.z) * Math.min(1, dt * 8); }
+  if (!railFind(R.z, 0.01, R.top - 0.05, R.top + 0.05)) { pl.rail = null; pl.ground = false; } else pl.ground = true;
+}
+// after a step through the air: does this jump end on the rail?
+function railCatch(z0) {
+  const r = railFind(st.z, 0.6, st.y - 0.1, st.y + RAIL.CATCH); if (!r) return;
+  const d0 = z0 - r[2], d = st.z - r[2];
+  const coming = Math.abs(d0) > RAIL.CAP && (d0 * d <= 0 || (Math.abs(d) <= RAIL.OFF + 0.01 && pl.vz * d0 < -0.05));
+  if (!pl.falling && (coming || (pl.vy <= 0 && Math.abs(d) <= RAIL.CAP))) { railStand(r, coming ? d0 : d); return; }
+  // its box would hold you up to 30 cm out: that is standing on air, so slip past it
+  if (pl.ground && Math.abs(st.y - r[3]) < 0.01 && Math.abs(d) > RAIL.CAP && Math.abs(d) < RAIL.OFF) { st.z = r[2] + Math.sign(d) * RAIL.OFF; pl.ground = false; }
+  else if (pl.ground && Math.abs(st.y - r[3]) < 0.01 && Math.abs(d) <= RAIL.CAP) railStand(r, d);
 }
 function setCrouch(on) {
   if (!on && pl.crouch && hitAt(st.x, st.y, st.z, PH.HS) >= 0) { toast('No room to stand up here.'); return; }
@@ -84,16 +116,20 @@ function physicsStep(dt, mx, my) {
   if (!edgeReady() || pl.dead) { pl.vx = pl.vy = pl.vz = 0; return; }   // just teleported next to an edge: wait until we know where the library ends
   edgeTick(); if (edgeAt(0, 0) === 0) { edgeComeIn(); pl.vx = pl.vy = pl.vz = 0; return; }   // never walk about outside the library, whatever brought you there
   cellBoxes();
+  if (pl.rail && (st.fly || !(Math.abs(st.y - pl.rail.top) < 0.05 && Math.abs(st.z - pl.rail.z) <= RAIL.CAP + 0.01))) pl.rail = null;   // moved away by something else
+  if (pl.rail) pl.ground = true;
   const sp = (pl.crouch ? 0.9 : pl.sprint ? 4.6 : 1.6) * T.speed / 1.5;
   const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), rx = Math.cos(st.yaw), rz = -Math.sin(st.yaw);
   let wx = (fx * -my + rx * mx), wz = (fz * -my + rz * mx); const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
   if (pl.ground) { pl.vx = wx * sp; pl.vz = wz * sp; }
   else { const k = Math.min(1, 0.8 * dt); pl.vx += (wx * sp - pl.vx) * k; pl.vz += (wz * sp - pl.vz) * k; }
-  if (pl.jumpQ) { pl.jumpQ = false; if (pl.ground && !tryClimb()) { if (!pl.crouch) { pl.vy = PH.JUMP; pl.ground = false; } } }
+  if (pl.jumpQ) { pl.jumpQ = false; if (pl.ground && (pl.rail || !tryClimb())) { if (!pl.crouch) { pl.vy = PH.JUMP; pl.ground = false; pl.rail = null; } } }
   if (pl.settle > 0 && !COL.boxes.length) { pl.vy = 0; return; }   // wait for collision before gravity
-  pl.vy = Math.max(-PH.TERM, pl.vy - PH.GRAV * dt);
+  if (pl.rail) railWalk(dt, wx, wz);
+  const onIt = !!pl.rail;
+  if (!onIt) pl.vy = Math.max(-PH.TERM, pl.vy - PH.GRAV * dt);
   const vyIn = pl.vy;
-  moveH(0, pl.vx * dt); moveH(2, pl.vz * dt); moveV(pl.vy * dt);
+  if (!onIt) { const z0 = st.z; moveH(0, pl.vx * dt); moveH(2, pl.vz * dt); moveV(pl.vy * dt); railCatch(z0); }
   const wasFalling = pl.falling;
   if (wasFalling && pl.ground && edgeAt(-1, 0) === 0) { landBottom(-vyIn); return; }
   pl.falling = !pl.ground && pl.vy < -7;

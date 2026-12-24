@@ -42,8 +42,38 @@ function pageRefs(t, B, page) {
   if (page && B.toc.length) for (let l = 0; l < BM.LINES; l++) { const a = l * BM.COLS, s = t.slice(a, a + BM.COLS), m = /^ {6}\S.*(?: \.|\S) +(\d{1,3}) *$/.exec(s); if (m && B.toc.some(x => x.p === m[1] - 1)) out.push({ s: a + 6, e: a + s.trimEnd().length, p: m[1] - 1 }); }
   return out;
 }
+// Easy read works for every book the reader opens, by one rule: it shows the letters of the book's pages in the reading view. A book set from a text (b.fb) has its real letters
+// and shape; any other book is read from what stands on its pages
+const easyBook = b => b.fb || b.plain || (b.plain = plainBook(b));
+function plainBook(b) {
+  const C = b.content; let h = 2166136261, first = -1, last = 0; for (let i = 0; i < BM.N; i++) { h = Math.imul(h ^ C[i], 16777619); if (C[i]) { const p = i / BM.PAGE | 0; if (first < 0) first = p; last = p; } }
+  const key = 'raw|' + (h >>> 0).toString(36), old = Object.keys(FP.at).filter(k => k.startsWith('raw|') && k !== key); old.slice(0, Math.max(0, old.length - 39)).forEach(k => delete FP.at[k]);   // forty places of such books are kept
+  return { raw: true, key, id: '', kind: 'raw', fill: '', title: '', lang: '', ed: {}, toc: [], src: null, first: Math.max(0, first), last, of: b };
+}
+// a paragraph ends at an empty line, at the end of a page, and after a line that stops well short. at: where each letter stands in the book (for the marked passage)
+function plainFlow(B) {
+  const C = B.of.content, blocks = [], pages = [];
+  for (let p = B.first; p <= B.last; p++) {
+    let t = '', at = [], begun = false;
+    const shut = () => { if (!t) return; if (t.endsWith(' ')) { t = t.slice(0, -1); at.pop(); } if (!begun) { pages.push({ p, b: blocks.length, c: 0 }); begun = true; } blocks.push({ k: 'p', t, p, at }); t = ''; at = []; };
+    for (let l = 0; l < BM.LINES; l++) {
+      const a = p * BM.PAGE + l * BM.COLS; let end = BM.COLS; while (end && !C[a + end - 1]) end--; if (!end) { shut(); continue; }
+      for (let i = 0; i < BM.COLS; i++) { const c = C[a + i]; if (!c && (!t || t.endsWith(' '))) continue; t += String.fromCharCode(c + 32); at.push(a + i); }
+      if (end < 60) shut();
+    }
+    shut();
+  }
+  if (!blocks.length) { pages.push({ p: 0, b: 0, c: 0 }); blocks.push({ k: 'c', t: 'Every page of this book is empty.', p: 0, at: [] }); }
+  return { blocks, pages };
+}
+function plainHTML(b, m, runs) { // the letters exactly as they are, with the page mark and the marked passage
+  let o = m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join(''), from = 0, was = false;
+  const put = to => { const s = esc(b.t.slice(from, to)); o += was ? '<mark>' + s + '</mark>' : s; from = to; };
+  if (runs.length) for (let i = 0; i < b.at.length; i++) { const on = runs.some(r => b.at[i] >= r[0] && b.at[i] < r[1]); if (on !== was) { put(i); was = on; } }
+  put(b.t.length); return o;
+}
 function flowMake(B) { // blocks, the pages that begin in each, running lengths; a book whose parts stand on scattered pages (@page) is read part by part
-  if (B.flow) return B.flow; const F = B.flow = frontFlow(B.str, B.first, B.last, B.src), n = F.blocks.length; F.cum = new Float64Array(n + 1); F.marks = new Map(); F.blocks.forEach((b, i) => { F.cum[i + 1] = F.cum[i] + b.t.length + 20; });
+  if (B.flow) return B.flow; const F = B.flow = B.raw ? plainFlow(B) : frontFlow(B.str, B.first, B.last, B.src), n = F.blocks.length; F.cum = new Float64Array(n + 1); F.marks = new Map(); F.blocks.forEach((b, i) => { F.cum[i + 1] = F.cum[i] + b.t.length + 20; });
   for (const q of F.pages) { if (!F.marks.has(q.b)) F.marks.set(q.b, []); F.marks.get(q.b).push(q); }
   const at = B.fill === 'noise' ? [...String(B.src).matchAll(/^@page +(\d+)/gm)].map(m => m[1] - 1) : [], cut = [0]; for (const p of at) { const q = F.pages.find(x => x.p === p); if (q && q.b && !q.c) cut.push(q.b); } cut.sort((a, b) => a - b); F.sec = [...new Set(cut)].map((b0, i, a) => ({ b0, b1: i + 1 < a.length ? a[i + 1] : n })).filter(s => s.b1 > s.b0); return F;
 }
@@ -56,67 +86,84 @@ function rich(t, marks, B) { // letters -> html, with page marks and tappable pa
 function blockHTML(F, i, B) {
   const b = F.blocks[i], m = F.marks.get(i) || [], a = `data-b="${i}"`;
   if (b.toc) return `<div class="toc" ${a}>${m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join('')}${b.toc.map(e => `<a data-p="${e.p}" role="link" tabindex="0"><span>${esc(typo(e.t, '', B.lang))}</span><b>${e.p + 1}</b></a>`).join('')}</div>`;
+  if (B.raw) return `<p${b.k === 'p' ? '' : ` class="${b.k}"`} ${a}>${plainHTML(b, m, B.of.runs)}</p>`;
   let x = rich(b.t, m, B); if (B.id === 'life') x = x.replace('findahelpline.com', '<a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a>');   // the quiet page (LIFE.care): the one address in a book that leads out of the library
   return b.k === 'h' ? `<h3 ${a}>${x}</h3>` : b.k === 'b' ? `<p class="b" ${a}>${m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join('')}*&ensp;*&ensp;*</p>` : `<p${b.k === 'p' ? '' : ` class="${b.k}"`} ${a}>${x}</p>`;
 }
 function flowDraw(sec) {
-  const b = RV.b, B = b.fb, F = flowMake(B), S = F.sec[RV.sec = sec]; let h = '', part = '', len = 0, n = 0; const per = Math.max(20, (flowEl.clientWidth - 64) / (RV.size * 0.5)), lh = RV.size * 1.6;
+  const b = RV.b, B = easyBook(b), F = flowMake(B), S = F.sec[RV.sec = sec]; let h = '', part = '', len = 0, n = 0; const per = Math.max(20, (flowEl.clientWidth - 64) / (RV.size * 0.5)), lh = RV.size * 1.6;
   const shut = () => { if (part) h += `<section style="contain-intrinsic-size:auto ${Math.round(len)}px">${part}</section>`; part = ''; len = 0; n = 0; };
   for (let i = S.b0; i < S.b1; i++) { part += blockHTML(F, i, B); len += (Math.ceil(F.blocks[i].t.length / per) + 0.3 + (F.blocks[i].k === 'p' ? 0 : 1)) * lh; if (++n >= 16 || len > 1500) shut(); } shut();   // the browser lays out only the parts near the screen (content-visibility)
   const from = FP.item(B.id), by = [B.ed.by, B.ed.year].filter(Boolean).join(', '), left = BM.PAGES - 1 - B.last, one = F.sec.length < 2, care = B.id === 'life' && LIFE.care(FP.life || {});   // care: nothing about empty pages under the quiet page
-  $('flowText').innerHTML = (sec === 0 ? `<header><h2>${esc(typo(B.title, '', B.lang))}</h2>${by ? `<p>${esc(by)}</p>` : ''}</header>` : '') + h + `<footer>${one && !care ? `<p>${B.kind === 'row' ? 'That was the end of this volume. The rest of the book is noise.' : left > 1 ? `The other ${left} pages of this book are empty.` : 'That was the last page.'}</p>` : ''}${B.ed.credit && one ? `<p>${esc(B.ed.credit)}</p>` : ''}</footer>`;
-  $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); RV.end = one;
+  $('flowText').innerHTML = (sec === 0 && B.title ? `<header><h2>${esc(typo(B.title, '', B.lang))}</h2>${by ? `<p>${esc(by)}</p>` : ''}</header>` : '') + h + `<footer>${one && !care ? `<p>${B.kind === 'row' ? 'That was the end of this volume. The rest of the book is noise.' : left > 1 ? `The other ${left} pages of this book are empty.` : 'That was the last page.'}</p>` : ''}${B.ed.credit && one ? `<p>${esc(B.ed.credit)}</p>` : ''}</footer>`;
+  RV.drawn = b; $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); $('flowText').classList.toggle('raw', !!B.raw); RV.end = one;
 }
 function flowLook() { flowEl.style.setProperty('--fs', RV.size + 'px'); const h = new Date().getHours(), night = RV.paper ? RV.paper === 'dark' : h >= 21 || h < 6; $('reader').classList.toggle('dim', night); $('rPaper').setAttribute('aria-label', night ? 'Light paper' : 'Dark paper'); $('rPaper').setAttribute('aria-pressed', night); const i = RV.sizes.indexOf(RV.size); $('rLess').disabled = i === 0; $('rMoreL').disabled = i === RV.sizes.length - 1; }
 function readerMode(flow) {
-  RV.on = flow; $('reader').classList.toggle('flow', flow); flowEl.classList.toggle('hidden', !flow); $('page').classList.toggle('hidden', flow); const has = !!(st.book && st.book.fb), any = !!(st.book && st.book.any); $('rView').classList.toggle('hidden', !has && !any); $('rView').textContent = any ? st.book.any === 'flip' ? 'Flip through' : 'Any page' : flow ? 'Real page' : 'Easy to read'; $('rZoom').classList.toggle('hidden', has || any); typeBox(false);
+  RV.on = flow; $('reader').classList.toggle('flow', flow); flowEl.classList.toggle('hidden', !flow); $('page').classList.toggle('hidden', flow); const has = !!(st.book && st.book.fb), any = !!(st.book && st.book.any); $('rView').classList.toggle('hidden', !any); $('rView').textContent = any && st.book.any === 'flip' ? 'Flip through' : 'Any page'; $('rZoom').classList.toggle('hidden', flow || has || any); $('rEasy').setAttribute('aria-pressed', flow); typeBox(false);
   (flow ? $('fHead') : $('reader')).insertBefore($('rWhere'), flow ? null : $('page')); trailShow();
 }
 function flowOff() { RV.b = null; readerMode(false); }
 // opens the reading view: at a page he asked for, else where he stopped, else at the beginning
 function flowOpen(b, opt) {
-  const B = b.fb, at = FP.at[B.key]; RV.b = b; if (!b.recipe) b.recipe = frontRecipe(B.id, B.lang); const F = flowMake(B); readerMode(true); flowLook();
-  if (opt.page >= B.first || opt.page && F.sec.length > 1) { if (!flowPage(opt.page)) { RV.b = b; readerMode(false); showPage(opt.page); } }
+  const B = easyBook(b), at = FP.at[B.key]; RV.b = b; RV.stay = null; if (b.fb && !b.recipe) b.recipe = frontRecipe(B.id, B.lang); const F = flowMake(B); readerMode(true); flowLook();
+  if (B.raw ? opt.page > 0 : opt.page >= B.first || opt.page && F.sec.length > 1) easyAt(opt.page);
   else if (at && !at.end && !opt.start && at.b < F.blocks.length) { flowDraw(secOf(F, at.b)); flowTo(at.b, at.f); } else { flowDraw(0); flowEl.scrollTop = 0; if (at) { at.end = 0; } flowWhere(); }
+}
+// page p in the reading view; where it has no text, the nearest page before it that has (and he is told)
+function easyAt(p) {
+  if (flowPage(p)) return; const B = easyBook(RV.b), F = flowMake(B), near = F.pages.filter(q => q.p < p).pop() || F.pages[0]; RV.b.page = p; RV.stay = { p }; flowPage(near.p);
+  toast('Page ' + (p + 1) + (B.fill === 'noise' ? ' is noise. This is page ' : ' is empty. This is page ') + (near.p + 1) + '.', 3000);
+}
+// the button Easy read (and the key V): the same page in the other view. The choice is kept for the next book
+const easyWanted = b => { const v = LS.get('easyread', null); return v == null ? !!b.fb : !!v; };   // never chosen: as before, a book with a text of its own opens easy
+function easySet(on) {
+  const b = st.book; if (!b) return; zoomOff(); LS.set('easyread', on); typeBox(false); if (on === RV.on) return; flipStop();
+  if (!on) { flowWhere(); const p = RV.p; b.back = { p, top: flowEl.scrollTop }; readerMode(false); showPage(p); return; }
+  const k = b.back; flowMake(easyBook(b)); RV.b = b; RV.stay = { p: b.page }; readerMode(true); flowLook();
+  if (k && k.p === b.page && $('flowText').childElementCount && RV.drawn === b) { flowEl.scrollTop = k.top; flowWhere(); return; }
+  easyAt(b.page);
 }
 const flowParts = () => [...$('flowText').querySelectorAll(':scope>section')], flowBlock = i => $('flowText').querySelector(`[data-b="${i}"]`), paperTop = () => flowEl.getBoundingClientRect().top;
 // puts a place in the text at the top of the paper. Parts far away have only guessed heights until they are near, so look again a few times
 function flowPut(el, f, gap) { if (!el) return; const go = () => { if (!el.isConnected) return; const r = el.getBoundingClientRect(); flowEl.scrollTop += r.top - paperTop() + (f || 0) * r.height - gap; }; go(); go(); let n = 0; const again = () => { go(); if (++n < 4) requestAnimationFrame(again); else flowWhere(); }; requestAnimationFrame(again); }
 function flowTo(b, f) { flowPut(flowBlock(b), f, f ? 2 : 14); }
 function flowPage(p) { // the top of page p; false when there is no text on it
-  const F = flowMake(RV.b.fb), q = F.pages.find(x => x.p === p); if (!q) return false; const s = secOf(F, q.b); if (s !== RV.sec || !flowBlock(q.b)) flowDraw(s); if (q.b === F.sec[s].b0 && !q.c) { flowEl.scrollTop = s ? 0 : Math.max(0, flowEl.scrollTop + flowBlock(q.b).getBoundingClientRect().top - paperTop() - 14); requestAnimationFrame(flowWhere); } else flowPut($('pm' + p), 0, 16); return true;
+  const F = flowMake(easyBook(RV.b)), q = F.pages.find(x => x.p === p); if (!q) return false; const s = secOf(F, q.b); if (s !== RV.sec || !flowBlock(q.b)) flowDraw(s); if (q.b === F.sec[s].b0 && !q.c) { flowEl.scrollTop = s ? 0 : Math.max(0, flowEl.scrollTop + flowBlock(q.b).getBoundingClientRect().top - paperTop() - 14); requestAnimationFrame(flowWhere); } else flowPut($('pm' + p), 0, 16); return true;
 }
 function flowAt(y) { // the block at height y of the panel, and how far into it
   const P = flowParts(); if (!P.length) return null; let a = 0, z = P.length - 1; while (a < z) { const m = (a + z) >> 1; if (P[m].getBoundingClientRect().bottom <= y) a = m + 1; else z = m; }
   let el = P[a].lastElementChild; for (const x of P[a].children) if (x.getBoundingClientRect().bottom > y) { el = x; break; } const r = el.getBoundingClientRect(); return { b: +el.dataset.b, f: Math.max(0, Math.min(1, (y - r.top) / (r.height || 1))) };
 }
 function flowWhere(quiet) { // where he is: the thin line, and the place to come back to
-  RV.tick = 0; const b = RV.b; if (!RV.on || !b || !flowEl.clientHeight) return; const F = b.fb.flow, S = F.sec[RV.sec], t = paperTop(), at = flowAt(t + 4), z = flowAt(t + flowEl.clientHeight), done = flowEl.scrollTop + flowEl.clientHeight > flowEl.scrollHeight - 24; if (!at) return;
-  let p = F.blocks[S.b0].p; for (const q of F.pages) if (q.b >= S.b0 && q.b < S.b1 && (q.b < at.b || q.b <= z.b && $('pm' + q.p) && $('pm' + q.p).getBoundingClientRect().top < t + 16 + RV.size * 1.4)) p = q.p; RV.p = p; const L = i => F.cum[i.b] + i.f * (F.cum[i.b + 1] - F.cum[i.b]), k = done ? 1 : Math.max(0, Math.min(1, (L(z) - F.cum[S.b0]) / (F.cum[S.b1] - F.cum[S.b0])));
+  RV.tick = 0; const b = RV.b; if (!RV.on || !b || !flowEl.clientHeight) return; const B = easyBook(b), F = B.flow, S = F.sec[RV.sec], t = paperTop(), at = flowAt(t + 4), z = flowAt(t + flowEl.clientHeight), done = flowEl.scrollTop + flowEl.clientHeight > flowEl.scrollHeight - 24; if (!at) return;
+  let p = F.blocks[S.b0].p; for (const q of F.pages) if (q.b >= S.b0 && q.b < S.b1 && (q.b < at.b || q.b <= z.b && $('pm' + q.p) && $('pm' + q.p).getBoundingClientRect().top < t + 16 + RV.size * 1.4)) p = q.p; const stay = RV.stay; if (stay) { if (stay.top === undefined) stay.top = flowEl.scrollTop; if (Math.abs(flowEl.scrollTop - stay.top) < 4) p = stay.p; else RV.stay = null; } RV.p = p; const L = i => F.cum[i.b] + i.f * (F.cum[i.b + 1] - F.cum[i.b]), k = done ? 1 : Math.max(0, Math.min(1, (L(z) - F.cum[S.b0]) / (F.cum[S.b1] - F.cum[S.b0])));
   if (document.activeElement !== $('rPage')) $('rPage').value = p + 1; $('rThin').firstElementChild.style.transform = `scaleX(${k.toFixed(4)})`; $('rThin').setAttribute('aria-valuenow', Math.round(k * 100));
-  if (quiet) return; FP.at[b.fb.key] = Object.assign({ p, b: at.b, f: +at.f.toFixed(3) }, done && RV.end && flowEl.scrollTop > 40 ? { end: 1 } : {}); flowSave();
+  if (quiet) return; FP.at[B.key] = Object.assign({ p, b: at.b, f: +at.f.toFixed(3) }, done && RV.end && flowEl.scrollTop > 40 ? { end: 1 } : {}); flowSave();
 }
 function flowSave() { clearTimeout(RV.keep); RV.keep = setTimeout(() => { RV.keep = 0; LS.set('read', FP.at); }, 400); } addEventListener('pagehide', () => { if (RV.on) flowWhere(); LS.set('read', FP.at); });
 function flowKeepPage() { const b = st.book, B = b.fb; if (b.page < B.first || b.page > B.last) return; const F = flowMake(B), q = F.pages.find(x => x.p === b.page); if (q) { FP.at[B.key] = { p: b.page, b: q.b, f: F.blocks[q.b].t.length ? +(q.c / F.blocks[q.b].t.length).toFixed(3) : 0 }; flowSave(); } }
-function flowResize() { if (RV.on && RV.b) { const a = FP.at[RV.b.fb.key]; flowLook(); if (a) flowTo(a.b, a.f); } }
+function flowResize() { if (RV.on && RV.b) { const a = FP.at[easyBook(RV.b).key]; flowLook(); if (a) flowTo(a.b, a.f); } }
 flowEl.addEventListener('scroll', () => { if (!RV.tick) RV.tick = setTimeout(flowWhere, 140); }, { passive: true });
-const readerPage = b => RV.on && RV.b === b ? RV.p || b.fb.first : b.page;
+const readerPage = b => SP.on && SP.p !== SP.from ? SP.p : RV.on && RV.b === b ? RV.p != null ? RV.p : easyBook(b).first : b.page;
 function flowSize(d) { const i = RV.sizes.indexOf(RV.size), at = flowAt(paperTop() + 4); RV.size = RV.sizes[Math.max(0, Math.min(RV.sizes.length - 1, (i < 0 ? 2 : i) + d))]; LS.set('rsize', RV.size); flowLook(); if (at) flowTo(at.b, at.f); }
 const typeBox = on => { $('rType').classList.toggle('hidden', !on); $('rAa').setAttribute('aria-expanded', !!on); }; $('rAa').onclick = () => typeBox($('rType').classList.contains('hidden')); flowEl.addEventListener('pointerdown', () => typeBox(false));
 $('rLess').onclick = () => flowSize(-1); $('rMoreL').onclick = () => flowSize(1);
 $('rPaper').onclick = () => { RV.paper = $('reader').classList.contains('dim') ? 'light' : 'dark'; LS.set('paper', RV.paper); flowLook(); };
-$('rView').onclick = () => { // the same spot in the other view
-  const b = st.book; if (!b) return; if (b.any === 'flip') { flipBook(b); return; } if (b.any) { let p; do p = 1 + Math.floor(Math.random() * (BM.PAGES - 1)); while (p === b.page); showPage(p, true); return; } if (!b.fb) return; if (RV.on) { flowWhere(); const p = RV.p; b.back = { p, top: flowEl.scrollTop }; readerMode(false); showPage(p); return; }
-  const k = b.back, F = flowMake(b.fb); RV.b = b; readerMode(true); if (k && k.p === b.page && $('flowText').childElementCount) { flowEl.scrollTop = k.top; flowWhere(); return; }
-  if (!flowPage(b.page)) { const near = F.pages.filter(q => q.p < b.page).pop() || F.pages[0]; flowPage(near.p); toast('Page ' + (b.page + 1) + (b.fb.fill === 'noise' ? ' is noise. This is page ' : ' is empty. This is page ') + (near.p + 1) + '.', 3000); }
+$('rView').onclick = () => { // the books that are different at each look
+  const b = st.book; if (!b || !b.any) return; zoomOff(); if (b.any === 'flip') { if (RV.on) { b.page = RV.p; readerMode(false); showPage(b.page); } flipBook(b); return; }
+  let p; do p = 1 + Math.floor(Math.random() * (BM.PAGES - 1)); while (p === readerPage(b)); if (RV.on) { RV.stay = null; easyAt(p); } else showPage(p, true);
 };
+$('rEasy').onclick = () => easySet(!RV.on);
+if (window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) $('rEasy').title = 'Easy read (V)';
+window.addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'v' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !st.book || navStack[navStack.length - 1] !== 'reader' || e.target.matches && e.target.matches('input,textarea,select')) return; e.preventDefault(); easySet(!RV.on); });
 // the flip book: twelve pages a second, until he taps again or the book ends
 let flipT = 0; const flipStop = () => { clearInterval(flipT); flipT = 0; if (st.book && st.book.any === 'flip') $('rView').textContent = 'Flip through'; };
 function flipBook(b) { if (flipT) { flipStop(); return; } $('rView').textContent = 'Stop'; if (b.page === BM.PAGES - 1) showPage(0); flipT = setInterval(() => { if (st.book !== b || b.page === BM.PAGES - 1 || $('reader').classList.contains('hidden')) flipStop(); else showPage(b.page + 1); }, 83); }
 // a tapped page number: go there, and remember where he came from
-function followRef(p) { const b = st.book; if (!b) return; b.trail.push(RV.on ? Object.assign({ flow: 1, sec: RV.sec, p: RV.p }, flowAt(paperTop() + 4)) : { p: b.page }); if (b.trail.length > 200) b.trail.shift(); if (!RV.on) showPage(p, true); else if (!flowPage(p)) { readerMode(false); showPage(p); } trailShow(); }
+function followRef(p) { const b = st.book; if (!b) return; zoomOff(); b.trail.push(RV.on ? Object.assign({ flow: 1, sec: RV.sec, p: RV.p }, flowAt(paperTop() + 4)) : { p: b.page }); if (b.trail.length > 200) b.trail.shift(); if (!RV.on) showPage(p, true); else if (!flowPage(p)) { readerMode(false); showPage(p); } trailShow(); }
 function trailShow() { const b = st.book, t = b && b.trail && b.trail[b.trail.length - 1]; $('rTrail').classList.toggle('hidden', !t); if (t) $('rTrailT').textContent = 'Back to page ' + (t.p + 1); }
-$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; if (t.flow) { if (!RV.on) { RV.b = b; readerMode(true); } if (t.sec !== RV.sec || !flowBlock(t.b)) flowDraw(t.sec); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } trailShow(); };
+$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; zoomOff(); if (t.flow) { if (!RV.on) { RV.b = b; readerMode(true); } if (t.sec !== RV.sec || !flowBlock(t.b)) flowDraw(t.sec); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } trailShow(); };
 // a finger is wider than a word: the nearest page number within reach counts
 function tapRef(box, e) { let best = null, d = 24; for (const a of box.querySelectorAll('a[data-p]')) for (const r of a.getClientRects()) { const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), k = Math.hypot(dx, dy); if (k < d) { d = k; best = a; } } if (best) followRef(+best.dataset.p); return !!best; }
 flowEl.addEventListener('click', e => { if (e.target.closest('button, a[href]') || String(getSelection()).length) return; tapRef(flowEl, e); }); $('page').addEventListener('click', e => { if (st.book && st.book.fb) tapRef($('page'), e); });
@@ -265,6 +312,9 @@ async function frontCheck(say) {
     out.push({ name, pass: ok, info }); } catch (err) { out.push({ name, pass: false, info: err.message }); } } } return out;
 }
 /*@dev*/
+// dev: a book opened straight into easy read. 'shelf' is a book of noise from a shelf, else one of the front page
+async function devEasy(what) { LS.set('easyread', true); closeAll(); if (what !== 'shelf') { await frontRead('bottle', 'en', { start: true }); return; } await workerUp; const q = (await call('addr', { kind: 'rand', seed: 7 })).coords; await openBookAt({ side: q.side, shelf: q.shelf, vol: q.vol, floor: BM.sNorm(q.floor), seg: BM.sNorm(q.seg) }, { page: 0 }); }
+$('dEasy').onclick = () => devEasy(); $('dSpread').onclick = () => devEasy('shelf').then(() => levelSet(1)); $('dWhole').onclick = () => devEasy('shelf').then(() => levelSet(2)); $('dEasyShelf').onclick = () => devEasy('shelf');
 $('dFront').onclick = async () => { const o = $('testOut'); const r = await frontCheck(n => { o.textContent = 'Opening ' + n + '\u2026'; }); o.innerHTML = `<b>${r.filter(x => x.pass).length}/${r.length} books are right</b><br>` + r.map(x => (x.pass ? 'PASS ' : 'FAIL ') + esc(x.name) + (x.info ? ' (' + esc(x.info) + ')' : '')).join('<br>'); };
-window.BabelFront = { FP, RV, WH, frontCoords, frontRead, frontWalk, frontKnow, frontCheck, frontShow, frontIn, frontAct, codeOf, codeOpen, codeGo, refOf, followRef, flowPage, flowAt, flowWhere, typo, pageRefs, ask, standBefore, get prevPlace() { return prevPlace; } };   // dev and tests
+window.BabelFront = { FP, RV, WH, get SP() { return SP; }, get WB() { return WB; }, spreadSet, levelSet, easySet, easyBook, t: { openBookAt: (c, o) => openBookAt(c, o), call: (...a) => call(...a), flowMake, showPage, ownPut, closeAll: () => closeAll(), immApply: () => immApply(), sNorm: v => BM.sNorm(v) }, frontCoords, frontRead, frontWalk, frontKnow, frontCheck, frontShow, frontIn, frontAct, codeOf, codeOpen, codeGo, refOf, followRef, flowPage, flowAt, flowWhere, typo, pageRefs, ask, standBefore, get prevPlace() { return prevPlace; } };   // dev and tests
 /*@/dev*/

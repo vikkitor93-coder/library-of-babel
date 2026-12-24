@@ -118,14 +118,20 @@
   const BASE = { zoom: 1, turn: 0, shape: 2, bright: 0, contrast: 1, gamma: 1, black: 0, white: 1, sharp: 0.6, blur: 0, edge: 0.35, detail: 0.3, amount: 0.6, shades: 12, bg: 0, dither: 'spread', set: 'all', invert: false };
   const LOOKS = { Photo: {}, Portrait: { gamma: 1.15, contrast: 1.15, blur: 0.5, sharp: 1.2, edge: 0.45, detail: 0.25, amount: 0.4, shades: 14 }, 'Line drawing': { set: 'lines', edge: 0.75, detail: 1, blur: 0.5, sharp: 0, dither: 'none' }, 'Strong contrast': { contrast: 1.8, black: 0.12, white: 0.88, shades: 4, edge: 0.3, detail: 0, dither: 'none' }, Soft: { contrast: 0.85, blur: 1.5, sharp: 0, edge: 0, detail: 0, amount: 1, shades: 8 } };
   let Q = Object.assign({}, BASE), own = ' .oO@', quarter = 0, mirror = false, fill = false, pan = { x: 0, y: 0 }, img = null, src = null, srcKey = '';
-  const prev = P.surface(1, 1); let pv = null, gen = 0, busy = false, again = false; const times = { quick: 0, full: 0 };
+  const prev = P.surface(1, 1); let pv = null; const times = { quick: 0, full: 0 }, ACROSS = 20;   // pages each way at most
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const canvas2d = (c, o) => c.getContext('2d', Object.assign({ willReadFrequently: true }, o));   // kept in ordinary memory: a canvas on the graphics chip would be read back for every page
 
   const row = ([k, label, a, b, s]) => `<div class="ph-s"><label for="ph_${k}"><span>${label}</span><output id="phv_${k}"></output></label><div><input type="range" id="ph_${k}" min="${a}" max="${b}" step="${s}"><button type="button" data-r="${k}" aria-label="Reset ${label}">Reset</button></div></div>`;
   P.sheet('paintPhoto', 'Photo', P.head('Photo into characters') +
     '<div id="phMain"><div id="phBox"><canvas id="phBefore" class="hidden"></canvas><div id="phBusy" class="hidden">Working\u2026</div></div>' +
     '<div class="sh-body" id="phCtl"><div class="row two"><button type="button" id="phPick">Choose a photo</button><button type="button" id="phCam">Take one</button></div>' +
     '<div class="ph-looks">' + Object.keys(LOOKS).map(n => `<button type="button" data-look="${n}">${n}</button>`).join('') + '</div>' +
-    '<div class="row two"><label class="f">Size in pages<select id="phSize"></select></label><label class="f">Letters<select id="phSet"><option value="all">All 95</option><option value="classic">Classic .:-=+*#%@</option><option value="lines">Lines only</option><option value="letters">Letters only</option><option value="digits">Digits only</option><option value="own">My own set</option></select></label></div>' +
+    '<div class="row two"><label class="f">Pages across<select id="phNx"></select></label><label class="f">Pages down<select id="phNy"></select></label></div>' +
+    '<div id="phQuick">' + [1, 2, 3, 5, 9, 20].map(n => `<button type="button" data-size="${n}">${n}x${n}</button>`).join('') + '</div>' +
+    '<button type="button" id="phMatch" class="wide">Match the photo\u2019s shape</button><p class="small" id="phLetters" role="status"></p>' +
+    /*@dev*/ '<div class="row two hidden" id="phTest"><button type="button" data-test="l">Test photo: wide</button><button type="button" data-test="p">Test photo: tall</button></div>' + /*@/dev*/
+    '<label class="f">Letters<select id="phSet"><option value="all">All 95</option><option value="classic">Classic .:-=+*#%@</option><option value="lines">Lines only</option><option value="letters">Letters only</option><option value="digits">Digits only</option><option value="own">My own set</option></select></label>' +
     '<label class="f hidden" id="phOwnL">My own set<input id="phOwn" type="text" maxlength="95" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>' +
     '<div class="row two"><button type="button" id="phFill">Whole photo</button><button type="button" id="phTurn">Turn 90</button><button type="button" id="phMirror">Mirror</button><button type="button" id="phInvert">Invert</button></div>' +
     '<p class="small">Drag the preview to move the photo in its frame. Two fingers look closer.</p>' + SLIDERS.slice(0, 12).map(row).join('') +
@@ -133,22 +139,12 @@
     '<div class="pt-bar" id="phBar"><button type="button" id="phNo">Cancel</button><button type="button" id="phHold">Hold: before</button><button type="button" id="phAuto">Auto</button><button type="button" class="pri" id="phUse">Use it</button></div>' +
     '<input id="phFile" type="file" accept="image/*" hidden><input id="phShot" type="file" accept="image/*" capture="environment" hidden>', '', true);
 
-  // the worker that does the arithmetic, made from paintCore itself
-  const workers = []; let jid = 0, kitKey = '', lastKit = null; const jobs = new Map(), many = () => Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
-  function workerAt(n) {
-    if (!workers[n]) {
-      const code = paintCore.toString() + '\nconst C=paintCore();let K=null;onmessage=e=>{const d=e.data;if(d.kit){const k=d.kit;K=C.kit(k.raw,k.set,k.shades,k.all);return;}const out=C.photo(d.gray,d.m,d.P,K,d.quick,d.px,d.py);postMessage({id:d.id,chars:out},[out.buffer]);};';
-      const worker = workers[n] = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))); worker.onmessage = e => { const f = jobs.get(e.data.id); if (f) { jobs.delete(e.data.id); f(e.data.chars); } }; worker.onerror = e => logError('Photo worker: ' + (e.message || 'error'));
-      if (lastKit) worker.postMessage(lastKit);
-    }
-    return workers[n];
-  }
   const setCodes = () => { if (Q.set === 'all') return Array.from({ length: 95 }, (_, i) => 32 + i); const s = codesOf(BM.cleanText(Q.set === 'own' ? own : SETS[Q.set]).text).filter(c => c >= 32); return [...new Set([32].concat(s.length ? s : codesOf(SETS.classic)))]; };
 
   // the photo, at most 1600 dots a side, with its plain background taken out if asked
   function source() {
     const key = Q.bg + '|' + img.width + 'x' + img.height; if (src && srcKey === key) return src; srcKey = key;
-    const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); const g = canvas2d(c); g.drawImage(img, 0, 0, c.width, c.height);
     if (Q.bg > 0) {   // from the border inwards, everything near the border's colour
       const s = Math.min(1, 320 / Math.max(c.width, c.height)), m = document.createElement('canvas'); m.width = Math.max(1, Math.round(c.width * s)); m.height = Math.max(1, Math.round(c.height * s)); const mg = m.getContext('2d', { willReadFrequently: true }); mg.drawImage(c, 0, 0, m.width, m.height);
       const W = m.width, H = m.height, d = mg.getImageData(0, 0, W, H).data, edge = []; for (let x = 0; x < W; x++) edge.push(x, (H - 1) * W + x); for (let y = 0; y < H; y++) edge.push(y * W, y * W + W - 1);
@@ -159,40 +155,100 @@
     return (src = c);
   }
   // the photo laid into the frame of the pages (640 dots a page each way), onto g, scaled by k and moved by (ox, oy)
-  function lay(g, k, ox, oy) {
+  function lay(g, k, ox, oy, ky) {
     const s = source(), W = prev.nx * 640, H = prev.ny * 640, sq = 2 / Q.shape, turned = quarter % 2 === 1, bw = turned ? s.height : s.width, bh = (turned ? s.width : s.height) * sq, sc = (fill ? Math.max : Math.min)(W / bw, H / bh) * Q.zoom;
-    g.setTransform(k, 0, 0, k, ox, oy); g.translate(W * (0.5 + pan.x), H * (0.5 + pan.y)); g.scale(1, sq); g.rotate((quarter * 90 + Q.turn) * Math.PI / 180); g.scale(mirror ? -sc : sc, sc); g.drawImage(s, -s.width / 2, -s.height / 2); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.setTransform(k, 0, 0, ky || k, ox, oy); g.translate(W * (0.5 + pan.x), H * (0.5 + pan.y)); g.scale(1, sq); g.rotate((quarter * 90 + Q.turn) * Math.PI / 180); g.scale(mirror ? -sc : sc, sc); g.drawImage(s, -s.width / 2, -s.height / 2); g.setTransform(1, 0, 0, 1, 0, 0);
   }
-  const work = document.createElement('canvas');
-  function grayPage(px, py, quick) {
-    const m = quick ? 0 : 3, n = quick ? 160 : 640 + 2 * m, k = quick ? 0.25 : 1; if (work.width !== n) work.width = work.height = n; const g = work.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.imageSmoothingQuality = 'high';
-    lay(g, k, m - px * 640 * k, m - py * 640 * k); const d = g.getImageData(0, 0, n, n).data, gray = new Float32Array(n * n); for (let i = 0; i < n * n; i++) gray[i] = d[i * 4 + 3] < 128 ? -1 : (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
-    return { gray, m };
+  const work = document.createElement('canvas'), small = document.createElement('canvas');
+  const lightOf = d => { const n = d.length / 4, gray = new Float32Array(n); for (let i = 0; i < n; i++) gray[i] = d[i * 4 + 3] < 128 ? -1 : (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255; return gray; };
+  function grayPage(px, py) { // one page of the frame, 640 dots each way and a margin of 3
+    const m = 3, n = 640 + 2 * m; if (work.width !== n) work.width = work.height = n; const g = canvas2d(work); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.imageSmoothingQuality = 'high';
+    lay(g, 1, m - px * 640, m - py * 640); return { gray: lightOf(g.getImageData(0, 0, n, n).data), m };
   }
-  function job(px, py, quick, n) {
-    const { gray, m } = grayPage(px, py, quick), id = ++jid;
-    return new Promise(res => { jobs.set(id, res); workerAt(n || 0).postMessage({ id, gray, m, P: Q, quick, px, py }, [gray.buffer]); });
+
+  // ---------- who does the arithmetic: a worker made from paintCore itself; where none starts or one dies, this page, in short pieces ----------
+  const workers = [], jobs = new Map(); let jid = 0, mode = '', probing = null, patience = 30000;
+  const lanes = () => mode === 'worker' ? Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1)) : 1;   // two at most: each holds some 20 MB while it works
+  function spawn(n) {
+    const code = paintCore.toString() + '\nconst C=paintCore();let K=null;onmessage=e=>{const d=e.data;if(d.ping){postMessage({id:d.id,pong:1});return;}if(d.kit){const k=d.kit;K=C.kit(k.raw,k.set,k.shades,k.all);return;}const out=C.photo(d.gray,d.m,d.P,K,false,d.px,d.py);postMessage({id:d.id,chars:out},[out.buffer]);};';
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), w = workers[n] = new Worker(url);
+    w.onmessage = e => { const f = jobs.get(e.data.id); if (f) f.done(e.data.chars || true); };
+    w.onerror = e => { if (e.preventDefault) e.preventDefault(); for (const f of [...jobs.values()]) if (f.w === w) f.done(null); };
+    return w;
   }
+  function ask1(w, msg, transfer, ms) { // -> the answer, or null when the worker fails or stays silent
+    return new Promise(res => { const id = ++jid, t = setTimeout(() => done(null), ms), done = v => { clearTimeout(t); jobs.delete(id); res(v); }; jobs.set(id, { w, done }); try { w.postMessage(Object.assign({ id }, msg), transfer); } catch (e) { done(null); } });
+  }
+  const dropWorkers = () => { for (const w of workers) if (w) w.terminate(); workers.length = 0; for (const f of [...jobs.values()]) f.done(null); };
+  function probe() { // can a worker made from a blob start here? (some frames forbid it)
+    return probing || (probing = (async () => { let ok = false; try { ok = !!await ask1(spawn(0), { ping: 1 }, [], 5000); } catch (e) { } if (!ok) dropWorkers(); if (!mode) mode = ok ? 'worker' : 'slices'; })());
+  }
+  const pause = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  let kitNow = null;
+  async function kitFor() {
+    await P.ready(); const set = setCodes(), key = set.join() + '|' + Q.shades + '|' + (Q.set === 'all');
+    if (!kitNow || kitNow.key !== key) kitNow = { key, set, ramp: C.ramp(P.raw, set, Q.shades), msg: { kit: { raw: P.raw, set, shades: Q.shades, all: Q.set === 'all' } }, K: null };
+    return kitNow;
+  }
+  async function convert(px, py, S, kit, lane, g) { // one page in full -> its characters, or null if a newer job has begun
+    await probe(); if (g !== gen) return null;
+    if (mode === 'worker') {
+      const { gray, m } = grayPage(px, py); let w = workers[lane], out = null;
+      try { w = w || spawn(lane); if (w.kit !== kit.key) { w.postMessage(kit.msg); w.kit = kit.key; } out = await ask1(w, { gray, m, P: S, px, py }, [gray.buffer], patience); } catch (e) { }
+      if (out) return out;
+      if (mode === 'worker') { mode = 'slices'; dropWorkers(); logQuiet('Photo worker failed: working in the page'); }
+      if (g !== gen) return null;
+    }
+    await pause(); if (g !== gen) return null;
+    kit.K = kit.K || C.kit(P.raw, kit.set, kit.msg.kit.shades, kit.msg.kit.all);
+    const { gray, m } = grayPage(px, py), it = C.photoSteps(gray, m, S, kit.K, false, px, py); let t = performance.now();
+    for (;;) { const r = it.next(); if (r.done) return r.value; if (performance.now() - t > 4) { await pause(); if (g !== gen) return null; t = performance.now(); } }
+  }
+  const logQuiet = m => { try { recEvent('error', m); } catch (e) { } };
+
+  // ---------- latest wins: every change begins a new job (gen); a rough picture at once, the full one when things are quiet ----------
+  let gen = 0, doneGen = 0, fullT = 0, roughP = null, drag = false, at = { page: 0, of: 0 };
   const order = () => { const out = []; for (let py = 0; py < prev.ny; py++) for (let px = 0; px < prev.nx; px++) out.push([px, py]); return out; };
-  function show(px, py, chars) { let t = prev.tiles.get(P.pkey(px, py)); if (!t) { P.setChar(prev, px * PC, py * PL, 64); t = prev.tiles.get(P.pkey(px, py)); } t.chars.set(chars); t.stale = true; pv.all(); }
-  // the newest settings are always worked out; a large picture first roughly (shades only), then page by page in full
-  async function run() {
-    gen++; if (!img) return; if (busy) { again = true; return; } busy = true; $('phBusy').classList.remove('hidden');
-    try {
-      do {
-        again = false; const t0 = performance.now(), set = setCodes(), key = set.join() + '|' + Q.shades; await P.ready();
-        if (key !== kitKey) { kitKey = key; lastKit = { kit: { raw: P.raw, set, shades: Q.shades, all: Q.set === 'all' } }; workers.forEach(w => w.postMessage(lastKit)); }
-        const pages = order(), side = pages.length > 9 ? many() : 1;
-        // every page once, `side` of them at a time, each on its own worker; a newer setting stops a picture of several pages
-        const each = async (quick, note) => { let next = 0, done = 0; await Promise.all(Array.from({ length: side }, async (_, w) => { while (next < pages.length && !(again && pages.length > 1)) { const [x, y] = pages[next++]; show(x, y, await job(x, y, quick, w)); if (note) note(++done); if (pages.length > 4) await new Promise(r => setTimeout(r, 0)); } })); };
-        if (pages.length > 2) { await each(true); times.quick = performance.now() - t0; }
-        if (again) continue;
-        await each(false, n => { $('phBusy').textContent = pages.length > 1 ? 'Working\u2026 page ' + n + ' of ' + pages.length : 'Working\u2026'; });
-        if (!again) times.full = performance.now() - t0;
-      } while (again);
-    } finally { busy = false; $('phBusy').classList.add('hidden'); }
+  function show(px, py, chars) { let t = prev.tiles.get(P.pkey(px, py)); if (!t) { P.setChar(prev, px * PC, py * PL, 64); t = prev.tiles.get(P.pkey(px, py)); } t.chars.set(chars); t.stale = true; }
+  const busy = text => { $('phBusy').textContent = text || ''; $('phBusy').classList.toggle('hidden', !text); };
+  function stop() { gen++; clearTimeout(fullT); fullT = 0; at = { page: 0, of: 0 }; busy(''); }
+  function change(quiet) { // something that shows in the picture has changed
+    stop(); if (!img) { doneGen = gen; return; }
+    if (drag) return; busy('Working\u2026'); rough(); const g = gen; fullT = setTimeout(() => { fullT = 0; full(g); }, quiet === undefined ? 180 : quiet);
   }
-  let soon = 0; const later = () => { if (!soon) soon = setTimeout(() => { soon = 0; run(); }, 30); };
+  function rough() { if (!roughP) roughP = (async () => { let g; try { do { g = gen; await roughOnce(); } while (g !== gen && !drag && img); } catch (e) { logError('Photo preview: ' + e.message); } finally { roughP = null; } })(); return roughP; }
+  async function roughOnce() { // one dot a letter for the whole picture, in shades: ready in a moment at any size
+    const t0 = performance.now(), kit = await kitFor(), nx = prev.nx, ny = prev.ny, W = nx * PC, H = ny * PL, R = kit.ramp, top = R.length - 1;
+    if (small.width !== W || small.height !== H) { small.width = W; small.height = H; } const g = canvas2d(small); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.imageSmoothingQuality = 'medium'; lay(g, 1 / 8, 0, 0, 1 / 16);
+    const d = g.getImageData(0, 0, W, H).data, S = Object.assign({}, Q), lo = S.black, span = Math.max(0.02, S.white - S.black), ink = S.detail < 0.75 ? 1 : 0.6; let t = performance.now();
+    for (let py = 0; py < ny; py++) for (let px = 0; px < nx; px++) {
+      const chars = new Uint8Array(PC * PL).fill(32);
+      for (let r = 0; r < PL; r++) for (let c = 0; c < PC; c++) {
+        const i = ((py * PL + r) * W + px * PC + c) * 4; if (d[i + 3] < 128) continue;
+        let x = ((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255 - lo) / span; x = x < 0 ? 0 : x > 1 ? 1 : x; if (S.gamma !== 1) x = Math.pow(x, 1 / S.gamma); x = (x - 0.5) * S.contrast + 0.5 + S.bright; x = x < 0 ? 0 : x > 1 ? 1 : x;
+        chars[r * PC + c] = R[Math.round((S.invert ? x : 1 - x) * ink * top)];
+      }
+      show(px, py, chars);
+      if (performance.now() - t > 8) { pv.all(); await sleep(0); t = performance.now(); if (prev.nx !== nx || prev.ny !== ny || drag) return; }
+    }
+    pv.all(); times.quick = performance.now() - t0; if (!drag) before(false);
+  }
+  async function full(g) {
+    try {
+      await rough(); if (g !== gen) return; const t0 = performance.now(), kit = await kitFor(); await probe(); if (g !== gen) return;
+      const S = Object.assign({}, Q), pages = order(); let next = 0, done = 0; at = { page: 0, of: pages.length };
+      const count = () => busy(pages.length > 1 ? 'Working\u2026 drawing page ' + done + ' of ' + pages.length : 'Working\u2026'); count();
+      await Promise.all(Array.from({ length: Math.min(lanes(), pages.length) }, async (_, lane) => {
+        while (next < pages.length && g === gen) { const [x, y] = pages[next++], chars = await convert(x, y, S, kit, lane, g); if (g !== gen || !chars) return; show(x, y, chars); pv.all(); at.page = ++done; count(); await sleep(0); }
+      }));
+      if (g === gen) { doneGen = g; times.full = performance.now() - t0; busy(''); }
+    } catch (e) { if (g === gen) { doneGen = g; busy(''); toast('The photo could not be turned into letters: ' + e.message, 4000); } logError('Photo: ' + e.message); }
+  }
+
+  // ---------- while the photo is being moved: the photo itself in its pages, at the screen's pace ----------
+  let liveRaf = 0, liveT = 0;
+  function live() { if (!drag) { drag = true; stop(); } if (!liveRaf) liveRaf = requestAnimationFrame(() => { liveRaf = 0; if (drag) before(true); }); }
+  function settle() { clearTimeout(liveT); if (!drag) return; drag = false; change(0); }
   function values() {
     for (const [k, , , , s] of SLIDERS) { $('ph_' + k).value = Q[k]; $('phv_' + k).textContent = s >= 1 ? String(Math.round(Q[k])) : Number(Q[k]).toFixed(2); }
     $('phSet').value = Q.set; $('phDither').value = Q.dither; $('phOwnL').classList.toggle('hidden', Q.set !== 'own'); $('phInvert').classList.toggle('on', Q.invert); $('phMirror').classList.toggle('on', mirror); $('phFill').textContent = fill ? 'Fill frame' : 'Whole photo';
@@ -202,59 +258,91 @@
     if (!img) return; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(source(), 0, 0, 128, 128); const d = g.getImageData(0, 0, 128, 128).data, v = [];
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) v.push((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255); v.sort((a, b) => a - b); if (v.length < 9) return;
     const at = q => v[Math.floor(q * (v.length - 1))], lo = Math.min(0.8, at(0.02)), hi = Math.max(lo + 0.2, at(0.98)), mid = Math.max(0.03, Math.min(0.97, (at(0.5) - lo) / (hi - lo)));
-    Q.black = Math.round(lo * 100) / 100; Q.white = Math.round(Math.min(1, hi) * 100) / 100; Q.gamma = Math.round(Math.max(0.6, Math.min(1.8, Math.log(mid) / Math.log(0.58))) * 20) / 20; Q.bright = 0; Q.contrast = 1; values(); later();
+    Q.black = Math.round(lo * 100) / 100; Q.white = Math.round(Math.min(1, hi) * 100) / 100; Q.gamma = Math.round(Math.max(0.6, Math.min(1.8, Math.log(mid) / Math.log(0.58))) * 20) / 20; Q.bright = 0; Q.contrast = 1; values(); change();
   }
-  function frameSize(v) { const [nx, ny] = v.split('x').map(Number); if (nx === prev.nx && ny === prev.ny) return; prev.nx = nx; prev.ny = ny; prev.tiles.clear(); if (pv) pv.refit(); }
+  function frameSize(nx, ny) { if (nx === prev.nx && ny === prev.ny) return false; stop(); prev.nx = nx; prev.ny = ny; prev.tiles.clear(); if (pv) pv.refit(); return true; }
+  // the pages whose shape is the photo's: a page is 80 x 40 letters, each Q.shape times as high as wide, so a page is 2 wide for Q.shape high
+  function fitting() {
+    if (!img) return null; const turned = quarter % 2 === 1, r = (turned ? img.height : img.width) / (turned ? img.width : img.height) * Q.shape / 2, off = (x, y) => Math.abs(Math.log(x / y / r));
+    if (off(prev.nx, prev.ny) < 0.08) return [prev.nx, prev.ny];
+    const most = Math.min(ACROSS, Math.max(4, prev.nx, prev.ny)); let best = [1, 1];
+    for (let x = 1; x <= most; x++) for (let y = 1; y <= most; y++) { const d = off(x, y) - off(best[0], best[1]); if (d < -0.02 || d < 0.02 && Math.max(x, y) > Math.max(...best)) best = [x, y]; }
+    return best;
+  }
   function sizes() {
-    const now = P.D.nx + 'x' + P.D.ny, list = [...new Set([now, '1x1', '2x2', '3x3', '5x5', '9x9', '20x20', prev.nx + 'x' + prev.ny])];
-    $('phSize').innerHTML = list.map(v => { const [x, y] = v.split('x'); return `<option value="${v}">${v} (${x * PC} x ${y * PL} letters)</option>`; }).join(''); $('phSize').value = prev.nx + 'x' + prev.ny;
+    const opt = n => Array.from({ length: Math.max(ACROSS, n) }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+    $('phNx').innerHTML = opt(prev.nx); $('phNy').innerHTML = opt(prev.ny); $('phNx').value = prev.nx; $('phNy').value = prev.ny;
+    $('phLetters').textContent = prev.nx + ' x ' + prev.ny + ' pages: ' + BM.fmtInt(prev.nx * PC) + ' x ' + BM.fmtInt(prev.ny * PL) + ' letters.';
+    $('phQuick').querySelectorAll('button').forEach(b => b.classList.toggle('on', prev.nx === +b.dataset.size && prev.ny === +b.dataset.size));
+    const f = fitting(); $('phMatch').disabled = !f || f[0] === prev.nx && f[1] === prev.ny; $('phMatch').textContent = !f ? 'Match the photo\u2019s shape' : $('phMatch').disabled ? 'The pages match the photo\u2019s shape' : 'Match the photo\u2019s shape: ' + f[0] + ' x ' + f[1];
   }
+  function resize(nx, ny) { if (frameSize(Math.min(ACROSS, nx), Math.min(ACROSS, ny))) change(0); sizes(); }
+  let loads = 0;
   async function choose(file) {
-    const url = URL.createObjectURL(file), im = new Image();
-    try { im.src = url; await im.decode(); const c = document.createElement('canvas'), k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); img = c; }
+    const url = URL.createObjectURL(file), im = new Image(), mine = ++loads; let c;
+    try { im.src = url; await im.decode(); c = document.createElement('canvas'); const k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); canvas2d(c).drawImage(im, 0, 0, c.width, c.height); }
     catch (e) { toast('That picture could not be read.'); return; } finally { URL.revokeObjectURL(url); }
-    src = null; pan = { x: 0, y: 0 }; quarter = 0; mirror = false; Q.zoom = 1; Q.turn = 0; prev.tiles.clear(); await open(); run();
+    if (mine !== loads) return;   // a later photo was chosen meanwhile
+    stop(); img = c; src = null; pan = { x: 0, y: 0 }; quarter = 0; mirror = false; Q.zoom = 1; Q.turn = 0; prev.tiles.clear(); const f = fitting(); frameSize(f[0], f[1]); await open(); change(0);
   }
   async function open() {
     openSheet('paintPhoto'); await P.ready();
     if (!pv) {
       let from = null;
+      const drop = () => { from = null; settle(); };
       pv = P.makeView($('phBox'), () => prev, {
         down: p => { from = { x: p.x, y: p.y, px: pan.x, py: pan.y }; },
-        move: l => { const p = l[l.length - 1]; if (!from) return; pan.x = from.px + (p.x - from.x) / (prev.nx * 640); pan.y = from.py + (p.y - from.y) / (prev.ny * 640); later(); },
-        up: () => { from = null; }, cancel: () => { from = null; }
+        move: l => { const p = l[l.length - 1]; if (!from || !img) return; pan.x = from.px + (p.x - from.x) / (prev.nx * 640); pan.y = from.py + (p.y - from.y) / (prev.ny * 640); live(); },
+        up: drop, cancel: drop
       });
       pv.lines = true;
     }
     sizes(); values(); pv.all(); $('phUse').disabled = $('phHold').disabled = $('phAuto').disabled = !img;
+    /*@dev*/ $('phTest').classList.toggle('hidden', !devOn); /*@/dev*/
   }
-  $('ptPhoto').onclick = async () => { if (!img) { prev.nx = P.D.nx; prev.ny = P.D.ny; prev.tiles.clear(); } await open(); if (!img) $('phFile').click(); else run(); };
+  $('ptPhoto').onclick = async () => { if (!img) { frameSize(Math.min(ACROSS, P.D.nx), Math.min(ACROSS, P.D.ny)); prev.tiles.clear(); } await open(); if (!img) $('phFile').click(); else change(0); };
   $('phPick').onclick = () => $('phFile').click(); $('phCam').onclick = () => $('phShot').click();
   for (const id of ['phFile', 'phShot']) $(id).onchange = () => { const f = $(id).files[0]; $(id).value = ''; if (f) choose(f); };
-  $('phCtl').addEventListener('input', e => { const k = e.target.id.slice(3); if (e.target.type === 'range') { Q[k] = +e.target.value; values(); later(); } });
+  const MOVES = { zoom: 1, turn: 1 };   // these move the photo: shown live like a drag, drawn in letters on letting go
+  $('phCtl').addEventListener('input', e => { const k = e.target.id.slice(3); if (e.target.type !== 'range') return; Q[k] = +e.target.value; values(); if (MOVES[k] && img) { live(); clearTimeout(liveT); liveT = setTimeout(settle, 500); } else change(); });
+  $('phCtl').addEventListener('change', e => { if (e.target.type !== 'range') return; if (MOVES[e.target.id.slice(3)]) settle(); else if (e.target.id === 'ph_shape') sizes(); });
   $('phCtl').addEventListener('click', e => {
-    const r = e.target.closest('[data-r]'), l = e.target.closest('[data-look]');
-    if (r) { Q[r.dataset.r] = BASE[r.dataset.r]; values(); later(); }
-    if (l) { const keep = { zoom: Q.zoom, turn: Q.turn, shape: Q.shape, bg: Q.bg, invert: Q.invert }; Q = Object.assign({}, BASE, LOOKS[l.dataset.look], keep); values(); $('phCtl').querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b === l)); later(); }
+    const r = e.target.closest('[data-r]'), l = e.target.closest('[data-look]'), s = e.target.closest('[data-size]');
+    if (r) { Q[r.dataset.r] = BASE[r.dataset.r]; values(); change(); sizes(); }
+    if (l) { const keep = { zoom: Q.zoom, turn: Q.turn, shape: Q.shape, bg: Q.bg, invert: Q.invert }; Q = Object.assign({}, BASE, LOOKS[l.dataset.look], keep); values(); $('phCtl').querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b === l)); change(); }
+    if (s) resize(+s.dataset.size, +s.dataset.size);
+    /*@dev*/ const d = e.target.closest('[data-test]'); if (d) testPhoto(d.dataset.test === 'p'); /*@/dev*/
   });
-  $('phSize').onchange = () => { frameSize($('phSize').value); later(); };
-  $('phSet').onchange = () => { Q.set = $('phSet').value; values(); later(); }; $('phDither').onchange = () => { Q.dither = $('phDither').value; later(); };
-  $('phOwn').value = own; $('phOwn').oninput = () => { own = $('phOwn').value; later(); };
-  $('phFill').onclick = () => { fill = !fill; values(); later(); }; $('phTurn').onclick = () => { quarter = (quarter + 1) % 4; later(); }; $('phMirror').onclick = () => { mirror = !mirror; values(); later(); }; $('phInvert').onclick = () => { Q.invert = !Q.invert; values(); later(); };
+  $('phNx').onchange = $('phNy').onchange = () => resize(+$('phNx').value, +$('phNy').value);
+  $('phMatch').onclick = () => { const f = fitting(); if (f) resize(f[0], f[1]); };
+  $('phSet').onchange = () => { Q.set = $('phSet').value; values(); change(); }; $('phDither').onchange = () => { Q.dither = $('phDither').value; change(); };
+  $('phOwn').value = own; $('phOwn').oninput = () => { own = $('phOwn').value; change(); };
+  $('phFill').onclick = () => { fill = !fill; values(); change(); }; $('phTurn').onclick = () => { quarter = (quarter + 1) % 4; sizes(); change(); }; $('phMirror').onclick = () => { mirror = !mirror; values(); change(); }; $('phInvert').onclick = () => { Q.invert = !Q.invert; values(); change(); };
   $('phAuto').onclick = auto; $('phNo').onclick = () => goBack();
+  /*@dev*/
+  // a made-up photo, wide or tall, to try the importer with
+  function testPhoto(tall) {
+    const c = document.createElement('canvas'); c.width = tall ? 900 : 1600; c.height = tall ? 1600 : 900; const W = c.width, H = c.height, g = c.getContext('2d'), s = Math.min(W, H), sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#fafafa'); sky.addColorStop(1, '#9a9a9a'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    const ball = g.createRadialGradient(W * 0.4, H * 0.4, s * 0.02, W * 0.5, H * 0.5, s * 0.4); ball.addColorStop(0, '#eee'); ball.addColorStop(1, '#111'); g.fillStyle = ball; g.beginPath(); g.arc(W / 2, H / 2, s * 0.38, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = s * 0.02; g.strokeRect(s * 0.04, s * 0.04, W - s * 0.08, H - s * 0.08); g.beginPath(); g.moveTo(0, H); g.lineTo(W, 0); g.stroke();
+    c.toBlob(b => choose(b), 'image/png');
+  }
+  /*@/dev*/
   // before and after: the photo as it lies in the frame, for as long as the button is held
-  const before = on => { const c = $('phBefore'); c.classList.toggle('hidden', !on); if (!on || !img) return; const dpr = window.devicePixelRatio || 1, w = $('phBox').clientWidth, h = $('phBox').clientHeight; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); const g = c.getContext('2d'); g.fillStyle = '#2b2824'; g.fillRect(0, 0, c.width, c.height); g.save(); g.beginPath(); g.rect(pv.x * dpr, pv.y * dpr, prev.nx * 640 * pv.k * dpr, prev.ny * 640 * pv.k * dpr); g.fillStyle = '#fffcf4'; g.fill(); g.clip(); lay(g, pv.k * dpr, pv.x * dpr, pv.y * dpr); g.restore(); };
+  const before = on => { const c = $('phBefore'); c.classList.toggle('hidden', !on); if (!on || !img) return; const dpr = window.devicePixelRatio || 1, w = $('phBox').clientWidth, h = $('phBox').clientHeight; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); const g = c.getContext('2d'); g.fillStyle = '#2b2824'; g.fillRect(0, 0, c.width, c.height); g.save(); g.beginPath(); g.rect(pv.x * dpr, pv.y * dpr, prev.nx * 640 * pv.k * dpr, prev.ny * 640 * pv.k * dpr); g.fillStyle = '#fffcf4'; g.fill(); g.clip(); lay(g, pv.k * dpr, pv.x * dpr, pv.y * dpr); g.restore();
+    g.strokeStyle = 'rgba(110,26,28,.5)'; g.beginPath(); for (let i = 0; i <= prev.nx; i++) { const x = (pv.x + i * 640 * pv.k) * dpr; g.moveTo(x, pv.y * dpr); g.lineTo(x, (pv.y + prev.ny * 640 * pv.k) * dpr); } for (let j = 0; j <= prev.ny; j++) { const y = (pv.y + j * 640 * pv.k) * dpr; g.moveTo(pv.x * dpr, y); g.lineTo((pv.x + prev.nx * 640 * pv.k) * dpr, y); } g.stroke(); };
   $('phHold').addEventListener('pointerdown', e => { e.preventDefault(); try { $('phHold').setPointerCapture(e.pointerId); } catch (err) { } before(true); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('phHold').addEventListener(ev, () => before(false));
   $('phHold').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') before(true); }); $('phHold').addEventListener('keyup', () => before(false)); $('phHold').oncontextmenu = e => e.preventDefault();
+  let using = false;
   $('phUse').onclick = async () => {
-    if (!img) return; while (busy) await new Promise(r => setTimeout(r, 50));
-    goBack(); P.unplace(); const keys = [...P.D.tiles.keys(), ...order().map(([x, y]) => P.pkey(x, y))];
+    if (!img || using) return; using = true; try { settle(); while (doneGen !== gen) await sleep(50); } finally { using = false; }
+    if (navStack[navStack.length - 1] !== 'paintPhoto') return; goBack(); P.unplace(); const keys = [...P.D.tiles.keys(), ...order().map(([x, y]) => P.pkey(x, y))];
     P.bulk(keys, list => { list.forEach(k => P.D.tiles.delete(k)); P.D.nx = prev.nx; P.D.ny = prev.ny; for (let gy = 0; gy < prev.ny * PL; gy++) for (let gx = 0; gx < prev.nx * PC; gx++) { const c = P.charOf(prev, gx, gy); if (c !== 32) P.lockAt(gx, gy, c); } });
     P.view.refit(); P.say('On the page. Paint over it as you like.', 3500);
   };
 
   Object.assign(P, { parse, shrink, take, choose, looksDrawn, times, prev });
   Object.assign(window.BabelPaint, { parse, take, photo: choose, times, preview: () => P.rowsOf(prev).join('\n') });
-  Object.defineProperty(window.BabelPaint, 'working', { get: () => busy || !!soon });
+  Object.defineProperty(window.BabelPaint, 'working', { get: () => !!img && doneGen !== gen });
+  /*@dev*/ window.BabelPaint.engine = { get mode() { return mode; }, set mode(v) { dropWorkers(); mode = v; }, set patience(v) { patience = v; }, get job() { return gen; }, get done() { return doneGen; }, get at() { return at; }, get pan() { return pan; }, kill: () => { for (const w of workers) if (w) w.terminate(); } }; /*@/dev*/
 }

@@ -469,6 +469,11 @@ body.infront .sheet{z-index:55}
 #flowText p{margin:0;text-indent:1.35em;hyphens:auto;hyphenate-limit-chars:12 5 5}#flowText p.c,#flowText p.v,#flowText p.b,#flowText h3+p,#flowText .b+p,#flowText .toc+p,#flowText header+section>p:first-child{text-indent:0}
 #flowText p.c{margin:.9em 0;text-align:center;text-wrap:balance}#flowText p.c+p.c{margin-top:-.7em}#flowText p.v{margin:.9em 0;white-space:pre-wrap;hyphens:none;font-size:.93em;line-height:1.5;padding-left:.9em;text-indent:-.9em}#flowText p.b{margin:1.3em 0;text-align:center;color:var(--pm)}
 #flowText h3{margin:2.1em 0 .85em;font:500 1.16em/1.35 var(--serif);text-align:center;text-wrap:balance}
+#flowText.raw{overflow-wrap:anywhere}#flowText.raw p{hyphens:none;margin-bottom:.6em}#flowText mark{background:rgba(250,211,58,.75);color:#141005}
+/* Easy read and Both pages, in the top bar of the reader: framed, and filled while on. On a narrow screen the others there are signs only, and the title has a line of its own */
+#reader .sh-head :is(#rEasy,#rSpread){min-width:44px;min-height:44px;white-space:nowrap;font-size:14px;padding:0 7px;border-color:rgba(201,160,99,.55);margin-right:2px}#reader .sh-head :is(#rEasy,#rSpread)[aria-pressed=true]{background:var(--brass);border-color:var(--brass);color:#1c140a;font-weight:500}
+@media (max-width:699px){#reader .sh-head{flex-wrap:wrap;justify-content:flex-end}#reader .sh-head #rBook span,#reader .sh-head #rShare span{display:none}#reader .sh-head [data-back]{font-size:0;gap:0;min-width:44px;margin-right:auto}#reader .sh-head button{min-width:44px;min-height:44px}#reader .sh-head h2{order:9;flex:0 0 100%;padding:0 4px;font-size:16px;line-height:1.35;text-align:center}}
+@media (min-width:560px) and (max-width:699px) and (orientation:landscape){#reader .sh-head{flex-wrap:nowrap}#reader .sh-head h2{order:0;flex:1;text-align:left}#reader .sh-head [data-back]{margin-right:0}}
 #flowText a,.leaf pre a{color:var(--pl);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:.2em;cursor:pointer}.leaf pre a{--pl:#8f3f30;text-underline-offset:2px;text-decoration-thickness:1px}
 #flowText a:active{background:rgba(143,81,69,.2)}
 .toc{margin:1em 0 1.6em}#flowText .toc a{display:flex;gap:16px;justify-content:space-between;align-items:baseline;min-height:48px;padding:9px 0;color:var(--pt);text-decoration:none;border-bottom:1px solid rgba(125,120,108,.35);line-height:1.4}.toc b{font-family:var(--cond);color:var(--pl)}
@@ -504,6 +509,8 @@ a.save{display:flex;align-items:center;justify-content:center;min-height:52px;ma
 #paint>#ptFind{align-items:flex-end}
 #ptFind label{flex:0 0 auto;display:flex;flex-direction:column;font:13px/1.3 var(--cond);color:var(--mute)}#ptFind input{width:64px;padding:6px 8px}#ptFind select{width:100px;padding-top:6px;padding-bottom:6px}
 #ptFind #ptGo{flex:1;min-height:48px;font-size:17px}
+#paint>#ptFind{flex-wrap:wrap}#ptFind #ptGal{flex:1 0 100%;min-height:44px;font-size:15px}#ptFind #ptGal.hidden{display:none}
+#pgPic canvas{display:block;max-width:100%;max-height:36vh;margin:0 auto;box-shadow:0 0 0 1px var(--brass)}#paintGal input{width:100%}#paintGal label.f{display:block;margin:6px 0}#pgSend{min-height:52px}#pgMsg{font:400 15px/1.35 var(--cond)}
 #ptSyms{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}#ptSyms button{padding:0;font:20px/1 var(--mono)}
 #ptOut a.save{display:block;padding:12px 0;color:var(--ox)}
 .paintDoor{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:58px;margin:0 0 13px;padding:8px 14px;text-align:left}.paintDoor b{font:500 18px/1.2 var(--cond)}.paintDoor span{font:400 14px/1.3 var(--cond);color:var(--mute)}
@@ -522,6 +529,7 @@ a.save{display:flex;align-items:center;justify-content:center;min-height:52px;ma
 #paintPhoto>#phBar{display:flex;gap:4px;margin:4px calc(var(--sr) + 12px) calc(var(--sb) + 6px) calc(var(--sl) + 12px)}#phBar button{min-height:48px}#phHold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 .ph-looks{display:flex;flex-wrap:wrap;gap:4px}.ph-looks button{flex:1 1 30%;padding:2px 4px}
 .ph-s{margin:6px 0 2px}.ph-s label{display:flex;justify-content:space-between;font:400 15px/1.3 var(--cond)}.ph-s>div{display:flex;gap:8px;align-items:center}.ph-s input{flex:1}.ph-s button{min-width:56px;padding:2px 6px;font-size:13px}
+#phQuick{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}#phQuick button{min-height:44px;padding:2px 0;font-size:14px}#phMatch{margin-top:6px;min-height:44px}#phLetters{margin:4px 0}
 #phCtl .row{margin:8px 0}#phCtl label.f{display:block;font:400 14px/1.3 var(--cond);flex:1 1 0}
 @media (min-width:760px) and (min-height:521px){#paintPhoto>#phMain{flex-direction:row}#phBox{flex:1 1 55%}#phCtl{flex:0 0 360px;border-top:0;border-left:1px solid var(--brass)}}
 #ptPresets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -2211,6 +2219,13 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 #ribbon{position:absolute;top:-8px;right:30px;width:14px;height:86px;z-index:3;background:linear-gradient(90deg,#6b3930,#a5665a 42%,#8f5145 70%,#6b3930);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 8px),0 100%);transform-origin:50% 0;animation:ribbon .32s cubic-bezier(.2,.8,.3,1.15);pointer-events:none}#book.verso #ribbon{right:auto;left:30px}#book:not(.marked) #ribbon{display:none}@keyframes ribbon{from{transform:scaleY(.1)}to{transform:none}}
 .leaf.turn{position:absolute;inset:0;z-index:2;pointer-events:none;will-change:transform}
 .leaf .shade{position:absolute;inset:0;opacity:0;pointer-events:none;border-radius:inherit;background:linear-gradient(90deg,rgba(40,40,42,.12),rgba(40,40,42,.6))}
+#whole,#rLevels{display:none}#reader.whole>#whole{display:block;flex:1;min-height:0;position:relative;margin:0}#wbCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#reader.out>#rLevels{display:flex;flex:none;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:0;margin-bottom:0;padding:4px 6px;background:#1d1a17;color:var(--ivory);font:400 15px/1 var(--cond)}
+#rLevels div{display:flex;align-items:center;gap:4px}#rLevels button{min-width:44px;min-height:44px;background:none;box-shadow:none;color:var(--ivory);border-color:rgba(201,160,99,.55);padding:0 10px}#rLevels button.on{background:var(--brass);color:#1c140a;font-weight:500}#rLevels b{min-width:2em;text-align:center}#reader:not(.whole) #rLevels .ac{display:none}
+#reader.whole>#page,#reader.whole>#flow,#reader.whole>#rThin,#reader.whole>#rType,#reader.whole>#rTrail,#reader.whole>#rWhere,#reader.whole>#why,#reader.whole #rCtl>:not(#rMoreB){display:none!important}#reader.whole #rCtl{justify-content:flex-end}
+#reader.out>#rWhole{display:none}
+#spread{display:none}#reader.spread>#spread{display:block;flex:1;min-height:0;position:relative;overflow:hidden;margin:0;touch-action:none;cursor:zoom-in}#spBook{position:absolute;left:50%;top:50%;display:flex;transform-origin:50% 50%}#spBook .leaf{flex:none;padding-top:1px}
+#reader.spread>#page,#reader.spread>#flow,#reader.spread>#rThin,#reader.spread>#rType,#reader.spread>#rTrail,#reader.spread>#rWhere,#reader.spread>#why,#reader.spread #rZoom,#reader.spread #rView,#reader.spread #rAa{display:none!important}#reader.spread.flow #rPrev,#reader.spread.flow #rNext{display:flex}
 #rBar{margin:0;flex:none;display:flex;gap:0;align-items:stretch;justify-content:center;flex-wrap:wrap;color:var(--ivory);font-family:var(--cond);background:linear-gradient(180deg,#26221e,#121110);border-top:1px solid var(--brassd);padding:3px calc(var(--sr) + 6px) calc(var(--sb) + 3px) calc(var(--sl) + 6px)}
 #rBar button{background:none;border:0;box-shadow:none;color:var(--ivory);padding:2px 12px;display:flex;align-items:center;justify-content:center;gap:5px}#rBar button:active{background:rgba(201,160,99,.25)}#rBar button.on{color:var(--brass2)}#rBar button .i{color:var(--brass2)}
 #rBar input{width:62px;min-height:44px;padding:2px;text-align:center;align-self:center;background:#1d1a17;color:var(--ivory);border-color:rgba(201,160,99,.6);font:500 17px/1 var(--cond);appearance:textfield;-moz-appearance:textfield}#rBar input::-webkit-inner-spin-button{display:none}
@@ -2222,10 +2237,13 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 @media (min-width:900px) and (min-height:521px){#reader{top:12px;bottom:12px;width:min(860px,calc(100vw - 48px));margin-left:max(-430px,calc(24px - 50vw))}#rBar{border-radius:0 0 5px 5px}}
 </style>
 <section id="reader" class="sheet hidden" aria-label="Book">
-  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2 id="rTitle">Book</h2><button type="button" id="rBook" aria-label="Bookmark this book"><svg class="i"><use href="#i-mark"/></svg><span>Bookmark</span></button><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2 id="rTitle">Book</h2><button type="button" id="rEasy" aria-pressed="false">Easy read</button><button type="button" id="rSpread" aria-pressed="false">Both pages</button><button type="button" id="rBook" aria-label="Bookmark this book"><svg class="i"><use href="#i-mark"/></svg><span>Bookmark</span></button><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
   <div id="rWhere"></div>
   <div id="page"><div id="book"><i id="cover"></i><article id="leaf" class="leaf"><div class="rh"><span id="rHeadL"></span><span id="rHeadR"></span></div><div class="pb" id="pageBox"><pre id="pageText"></pre></div><div class="ft"><span id="rFoot"></span></div></article><i id="ribbon"></i></div></div>
   <div id="flow" class="hidden" tabindex="-1"><div id="fHead"></div><article id="flowText"></article></div>
+  <div id="spread"><div id="spBook"></div></div>
+  <div id="whole"><canvas id="wbCanvas" aria-label="Every page of the book at once"></canvas></div>
+  <div id="rLevels" role="group" aria-label="Zoom"><div class="lv"><button type="button" data-l="0">Normal</button><button type="button" data-l="1">Both pages</button><button type="button" data-l="2">Whole book</button></div><div class="ac"><span>Pages across</span><button type="button" id="wbLess" aria-label="Fewer pages across">&minus;</button><b id="wbN">20</b><button type="button" id="wbMore" aria-label="More pages across">+</button></div></div>
   <div id="rThin" role="progressbar" aria-label="How far you are" aria-valuemin="0" aria-valuemax="100"><i></i></div>
   <div id="rType" class="enamel hidden" role="group" aria-label="Letters and paper"><button type="button" id="rLess" aria-label="Smaller letters"><b style="font-size:17px">A</b></button><button type="button" id="rMoreL" aria-label="Bigger letters"><b style="font-size:27px">A</b></button><button type="button" id="rPaper" aria-label="Dark paper"><svg class="i"><use href="#i-moon"/></svg></button></div>
   <button type="button" id="rTrail" class="enamel hidden"><svg class="i"><use href="#i-back"/></svg><span id="rTrailT"></span></button>
@@ -2246,6 +2264,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 <!-- small sheets over the reader and the front page: more, contents, one question, a text of his own, his life -->
 <section id="rMore" class="sheet half over hidden" aria-label="More"><div class="sh-head"><h2>More</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body mo">
   <button type="button" id="mToc"><b>Contents</b></button>
+  <button type="button" id="mWhole"><b>Whole book</b><span>Every page at once. A picture over many pages shows whole.</span></button>
   <button type="button" id="mWalk"><b>Walk to it</b><span>Stand in front of its shelf. The book glows.</span></button>
   <button type="button" id="mPut"><b>Put on the front page</b><span>With a slip and a name, on this phone.</span></button>
   <button type="button" id="mCopy"><b>Copy place</b><span>A short code for this book and page, to send to somebody.</span></button>
@@ -2415,7 +2434,7 @@ textarea.out{font:13px/1.35 var(--mono);height:150px}
     <div class="card"><b>Cheats</b><div class="row"><button type="button" id="dFly">Fly / noclip</button><button type="button" id="dHud">Debug HUD</button><button type="button" id="dRec">Recorder</button><button type="button" id="dBooks">Fill your arms with books</button><button type="button" id="dErr">Throw test error</button></div></div>
     <div class="card"><b>Time</b><div class="row"><button type="button" data-skip="60">+1 hour</button><button type="button" data-skip="1440">+1 day</button><button type="button" data-skip="525600">+1 year</button><button type="button" id="dPause">Pause time</button></div><div class="row"><input type="time" id="dTimeVal" value="21:40" aria-label="Time of day"><button type="button" id="dSetTime">Set time</button><input type="number" id="dDayVal" min="1" value="12" aria-label="Day" style="width:6em"><button type="button" id="dSetDay">Set day</button></div><div class="row"><button type="button" data-tspeed="1" class="on">Speed x1</button><button type="button" data-tspeed="10">x10</button><button type="button" data-tspeed="100">x100</button><button type="button" id="dWorld">Own time</button></div></div>
     <div class="card"><b>Lobby</b><div class="row"><button type="button" data-lob="go">Go to the lobby</button><button type="button" data-lob="shared">Sample shared book</button><button type="button" data-lob="gallery">Sample gallery</button><button type="button" data-lob="day">Day</button><button type="button" data-lob="night">Night</button><button type="button" data-lob="people">Sample people</button><button type="button" data-lob="edit">Move things</button></div></div>
-    <div class="card"><b>Test scenes</b><div class="row"><button type="button" data-scene="front">Front page</button><button type="button" data-scene="origin">Origin</button><button type="button" data-scene="find">Finder result</button><button type="button" data-scene="far">Far address</button><button type="button" data-scene="end">Last floor</button><button type="button" data-scene="bedroom">Bedroom</button><button type="button" data-scene="stairwell">Stairwell</button><button type="button" data-scene="railing">Railing</button><button type="button" data-scene="falling">Falling</button><button type="button" data-scene="zero">Floor −1</button><button type="button" data-scene="bathroom">Bathroom</button><button type="button" data-scene="kiosk">Kiosk</button><button type="button" data-scene="zoom">Zoom, 4x</button></div><div class="row"><button type="button" id="dNpcFreeze">Freeze people</button><button type="button" id="dNpcWhy">People goals</button><button type="button" id="dNpcAdd">Add a person here</button><button type="button" id="dNpcDel">Remove a person here</button></div></div>
+    <div class="card"><b>Test scenes</b><div class="row"><button type="button" data-scene="front">Front page</button><button type="button" data-scene="origin">Origin</button><button type="button" data-scene="find">Finder result</button><button type="button" data-scene="far">Far address</button><button type="button" data-scene="end">Last floor</button><button type="button" data-scene="bedroom">Bedroom</button><button type="button" data-scene="stairwell">Stairwell</button><button type="button" data-scene="railing">Railing</button><button type="button" data-scene="railwalk">Rail walk</button><button type="button" data-scene="falling">Falling</button><button type="button" data-scene="zero">Floor −1</button><button type="button" data-scene="bathroom">Bathroom</button><button type="button" data-scene="kiosk">Kiosk</button><button type="button" data-scene="zoom">Zoom, 4x</button></div><div class="row"><button type="button" id="dNpcFreeze">Freeze people</button><button type="button" id="dNpcWhy">People goals</button><button type="button" id="dNpcAdd">Add a person here</button><button type="button" id="dNpcDel">Remove a person here</button></div></div>
     <div class="card"><b>Tweaks</b><div id="tweaks"></div></div>
     <div class="card"><b>Notes and captures</b>
       <div class="row"><button type="button" id="dMark">Mark and note</button><button type="button" id="dCap">Capture state</button><button type="button" id="dLoad">Load state</button></div>
@@ -2423,7 +2442,7 @@ textarea.out{font:13px/1.35 var(--mono);height:150px}
       <div class="row"><button type="button" id="dExport">Export notes + captures</button><button type="button" id="dRecExp">Export recording</button><button type="button" id="dReplay">Replay recording</button><button type="button" id="dLog">Error log</button></div>
       <textarea class="out hidden" id="dOut" aria-label="Output"></textarea>
       <div class="row"><button type="button" id="dCopyOut" class="hidden">Copy</button><button type="button" id="dApply" class="hidden">Load this state</button></div></div>
-    <div class="card"><b>Self-tests</b><div class="row"><button type="button" id="dTest">Run self-tests</button><button type="button" id="dFront">Check the books of the front page</button></div><div id="testOut" class="small"></div></div>
+    <div class="card"><b>Self-tests</b><div class="row"><button type="button" id="dTest">Run self-tests</button><button type="button" id="dFront">Check the books of the front page</button><button type="button" id="dEasy">A book in easy read</button><button type="button" id="dEasyShelf">A shelf book in easy read</button><button type="button" id="dSpread">A shelf book, both pages</button><button type="button" id="dWhole">A shelf book, every page</button></div><div id="testOut" class="small"></div></div>
   </div>
 </section>
 <div id="markLayer" class="hidden"><div id="markTip" class="enamel">Drag a box around the problem</div><div id="markBox" class="hidden"></div></div>
@@ -6167,7 +6186,7 @@ function solidBoxes(t) {
   t.objects.forEach(o => {
     if (!o.solid || o.inter === 'door') return; const M = objMatrix(o, t), s = eff(o, t).s;
     if (o.type === 'stairs') { const n = stepCount(s), h = s[1] / n, d = s[2] / n; for (let i = 0; i < n; i++) { const zc = s[2] / 2 - (i + 0.5) * d; addBox(M, [-s[0] / 2, -s[1] / 2, zc - d / 2], [s[0] / 2, -s[1] / 2 + (i + 1) * h, zc + d / 2]); } }
-    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); p.geo.dispose(); }); }
+    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); if (o.type === 'rail') out[out.length - 1].rail = 1; p.geo.dispose(); }); }
   });
   return out;
 }
@@ -7595,17 +7614,24 @@ function edgeOutside() { return edgeAt(Math.floor(st.y / G.floorH + 0.0001), Mat
 // walking physics: gravity, solid boxes from the template (walls, floors, railing, beds, stairs), step-up, jump, climb,
 // crouch, sprint, falling into the chasm, grabbing the railing, waking in a bed
 // =====================================================================
-const PH = { R: 0.24, HS: 1.75, HC: 1.1, STEP: 0.4, GRAV: 9.81, JUMP: 4.2, TERM: 40, EYE_S: 1.62, EYE_C: 1.0 };
+const PH = { R: 0.24, HS: 1.75, HC: 1.1, STEP: 0.4, GRAV: 9.81, JUMP: 4.9, TERM: 40, EYE_S: 1.62, EYE_C: 1.0 };
 const pl = { vx: 0, vy: 0, vz: 0, ground: false, crouch: false, sprint: false, jumpQ: false, fallT: 0, falling: false, fallFrom: null, eye: PH.EYE_S };
 let CB = new Float64Array(0), CBkey = '';
+// the balustrade's handrail can be stood on. RL: the rails near by, [x0, x1, z, top]; CBrail marks their boxes in CB.
+// CAP: how far off the rail's middle your middle may be and still stand; CATCH: how far below the top a jump still gets up;
+// LOCK: after getting up, a push across the rail does nothing this long (or until the stick is let go or turned along it), so a run-up does not carry you over
+const RAIL = { CAP: 0.16, CATCH: 0.15, LOCK: 1.2, OFF: 0.31 };
+let RL = [], CBrail = new Set();
 // solid boxes of the 3 x 3 neighbouring cells, both galleries, in the anchor frame
 function cellBoxes() {
   const key = COL.boxes.length + '|' + G.segLen + '|' + G.floorH + '|' + stateVer + '|' + EDGE.ckey + '|' + EDGE.ver;
   if (key === CBkey && COL.key === 'ok') return CB;
-  const L = G.segLen, H = G.floorH, out = [];
+  const L = G.segLen, H = G.floorH, out = []; RL = []; CBrail = new Set();
   for (let si = -1; si <= 1; si++) for (let fi = -1; fi <= 1; fi++) for (let side = 0; side < 2; side++) for (const b of COL.boxes) {
+    const n = out.length;
     if (!side) out.push(b[0] + si * L, b[1] + fi * H, b[2], b[3] + si * L, b[4] + fi * H, b[5]);
     else out.push(L - b[3] + si * L, b[1] + fi * H, -b[5], L - b[0] + si * L, b[4] + fi * H, -b[2]);
+    if (b.rail) { CBrail.add(n); RL.push([out[n], out[n + 3], (out[n + 2] + out[n + 5]) / 2, out[n + 4]]); }
   }
   // doors: solid only where they are closed in that segment
   for (let si = -1; si <= 1; si++) for (let fi = -1; fi <= 1; fi++) for (let side = 0; side < 2; side++) for (const d of (COL.doors || [])) {
@@ -7652,12 +7678,37 @@ function tryClimb() { // climb onto something in front: railing, kiosk, bed
   const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), h = plH();
   for (const reach of [0.3, 0.5]) {
     const x = st.x + fx * reach, z = st.z + fz * reach, i = hitAt(x, st.y + 0.05, z, h); if (i < 0) continue;
+    if (CBrail.has(i)) { if (!pl.crouch && Math.abs(fz) > 0.5) pl.vz = Math.sign(fz) * Math.max(1, Math.abs(pl.vz)); return false; }   // facing the railing: the jump carries you onto it
     const top = CB[i + 4]; if (top - st.y > 1.35 || top - st.y <= PH.STEP) continue;
     const x2 = st.x + fx * (reach + 0.15), z2 = st.z + fz * (reach + 0.15);
     if (hitAt(x2, top + 0.01, z2, h) >= 0) continue;
     st.x = x2; st.z = z2; st.y = top + 0.01; pl.vy = 0; recEvent('climb', +top.toFixed(2)); return true;
   }
   return false;
+}
+const railFind = (z, reach, lo, hi) => RL.find(r => st.x >= r[0] - 1e-6 && st.x <= r[1] + 1e-6 && Math.abs(z - r[2]) <= reach && r[3] >= lo && r[3] <= hi);
+function railStand(r, off) { // feet onto the rail's top; the eye follows smoothly
+  const y = r[3] + 1e-4; pl.eye -= y - st.y; st.y = y; st.z = r[2] + Math.max(-RAIL.CAP, Math.min(RAIL.CAP, off)); pl.vy = pl.vz = 0; pl.ground = true; pl.rail = { z: r[2], top: r[3], lock: RAIL.LOCK };
+}
+// standing on the rail: along it you walk, held to its middle; a push nearly straight across it steps off (gallery side: down to the floor; chasm side: the fall)
+function railWalk(dt, wx, wz) {
+  const R = pl.rail, l = Math.hypot(wx, wz);
+  R.lock = l < 0.1 || Math.abs(wz) <= 0.85 * l ? 0 : R.lock - dt;   // let go, or turned along the rail: a push across counts again
+  const across = l >= 0.1 && Math.abs(wz) > 0.85 * l && R.lock <= 0;   // within about 30 degrees of straight across
+  moveH(0, pl.vx * dt); pl.vy = 0;
+  if (across) { st.z += pl.vz * dt; if (Math.abs(st.z - R.z) > RAIL.CAP) { st.z = R.z + Math.sign(st.z - R.z) * RAIL.OFF; pl.rail = null; pl.ground = false; return; } }
+  else { pl.vz = 0; st.z += (R.z - st.z) * Math.min(1, dt * 8); }
+  if (!railFind(R.z, 0.01, R.top - 0.05, R.top + 0.05)) { pl.rail = null; pl.ground = false; } else pl.ground = true;
+}
+// after a step through the air: does this jump end on the rail?
+function railCatch(z0) {
+  const r = railFind(st.z, 0.6, st.y - 0.1, st.y + RAIL.CATCH); if (!r) return;
+  const d0 = z0 - r[2], d = st.z - r[2];
+  const coming = Math.abs(d0) > RAIL.CAP && (d0 * d <= 0 || (Math.abs(d) <= RAIL.OFF + 0.01 && pl.vz * d0 < -0.05));
+  if (!pl.falling && (coming || (pl.vy <= 0 && Math.abs(d) <= RAIL.CAP))) { railStand(r, coming ? d0 : d); return; }
+  // its box would hold you up to 30 cm out: that is standing on air, so slip past it
+  if (pl.ground && Math.abs(st.y - r[3]) < 0.01 && Math.abs(d) > RAIL.CAP && Math.abs(d) < RAIL.OFF) { st.z = r[2] + Math.sign(d) * RAIL.OFF; pl.ground = false; }
+  else if (pl.ground && Math.abs(st.y - r[3]) < 0.01 && Math.abs(d) <= RAIL.CAP) railStand(r, d);
 }
 function setCrouch(on) {
   if (!on && pl.crouch && hitAt(st.x, st.y, st.z, PH.HS) >= 0) { toast('No room to stand up here.'); return; }
@@ -7677,16 +7728,20 @@ function physicsStep(dt, mx, my) {
   if (!edgeReady() || pl.dead) { pl.vx = pl.vy = pl.vz = 0; return; }   // just teleported next to an edge: wait until we know where the library ends
   edgeTick(); if (edgeAt(0, 0) === 0) { edgeComeIn(); pl.vx = pl.vy = pl.vz = 0; return; }   // never walk about outside the library, whatever brought you there
   cellBoxes();
+  if (pl.rail && (st.fly || !(Math.abs(st.y - pl.rail.top) < 0.05 && Math.abs(st.z - pl.rail.z) <= RAIL.CAP + 0.01))) pl.rail = null;   // moved away by something else
+  if (pl.rail) pl.ground = true;
   const sp = (pl.crouch ? 0.9 : pl.sprint ? 4.6 : 1.6) * T.speed / 1.5;
   const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), rx = Math.cos(st.yaw), rz = -Math.sin(st.yaw);
   let wx = (fx * -my + rx * mx), wz = (fz * -my + rz * mx); const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
   if (pl.ground) { pl.vx = wx * sp; pl.vz = wz * sp; }
   else { const k = Math.min(1, 0.8 * dt); pl.vx += (wx * sp - pl.vx) * k; pl.vz += (wz * sp - pl.vz) * k; }
-  if (pl.jumpQ) { pl.jumpQ = false; if (pl.ground && !tryClimb()) { if (!pl.crouch) { pl.vy = PH.JUMP; pl.ground = false; } } }
+  if (pl.jumpQ) { pl.jumpQ = false; if (pl.ground && (pl.rail || !tryClimb())) { if (!pl.crouch) { pl.vy = PH.JUMP; pl.ground = false; pl.rail = null; } } }
   if (pl.settle > 0 && !COL.boxes.length) { pl.vy = 0; return; }   // wait for collision before gravity
-  pl.vy = Math.max(-PH.TERM, pl.vy - PH.GRAV * dt);
+  if (pl.rail) railWalk(dt, wx, wz);
+  const onIt = !!pl.rail;
+  if (!onIt) pl.vy = Math.max(-PH.TERM, pl.vy - PH.GRAV * dt);
   const vyIn = pl.vy;
-  moveH(0, pl.vx * dt); moveH(2, pl.vz * dt); moveV(pl.vy * dt);
+  if (!onIt) { const z0 = st.z; moveH(0, pl.vx * dt); moveH(2, pl.vz * dt); moveV(pl.vy * dt); railCatch(z0); }
   const wasFalling = pl.falling;
   if (wasFalling && pl.ground && edgeAt(-1, 0) === 0) { landBottom(-vyIn); return; }
   pl.falling = !pl.ground && pl.vy < -7;
@@ -10131,7 +10186,7 @@ function updateHud(force) {
   if (devOn && devHud) {
     const info = renderer ? renderer.info.render : { calls: 0, triangles: 0 };
     const w = st.lastWhy;
-    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nlayout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
+    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nfeet ${Math.round(st.y * 100)} cm  rail top ${Math.round(((RL.find(r => r[3] > 0 && r[3] < G.floorH) || [])[3] || 0) * 100)} cm${pl.rail ? '  ON RAIL' : ''}\nlayout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
       (w ? `book A: ${w.alen} digits, top [${w.ahi.join(',')}] low [${w.alo.join(',')}]\nr=${w.r} Q ${w.qlen}d floor code ${w.flen}d seg code ${w.slen}d` : 'book A: none open');
   }
   /*@/dev*/
@@ -11038,6 +11093,74 @@ return api;
 })();
 
 // =====================================================================
+// The whole book as one picture: every page in a grid, `pagesAcross` wide, so that a drawing spread over many pages shows as one.
+//   BabelWhole.render(bookText, pagesAcross, canvas, view) -> { view, ready(), done, cancel(), at(cssX, cssY) }
+// bookText: the 1,312,000 letters (a string, or a Uint8Array of codes 0..94). view: { x, y, k, lead } in CSS px of the canvas: where the grid's top left
+// lies, how wide one letter is (null or no k: the whole grid fitted in), and how many empty places come before page 1. A letter is twice as high as wide.
+// Far out each letter is one dot, as dark as its ink; close up the letters themselves are drawn. All in slices of a few milliseconds; a new call drops the old.
+// Uses nothing of the page but the two sizes of a book, so that other things can draw books with it.
+// =====================================================================
+const BabelWhole = (() => {
+  const COLS = 80, LINES = 40, PAGE = COLS * LINES, PAGES = 410, SLICE = 6, LETTERS = 5.5;   // LETTERS: device pixels a letter must be wide to be drawn as one
+  const INK = [35, 27, 19], PAPER = '#fffcf4';
+  let dens = null, atlas = null, AW = 0, base = null, job = 0;
+  const codeAt = (t, i) => typeof t === 'string' ? t.charCodeAt(i) - 32 : t[i];
+  function glyphs(w) { // the 95 letters, once for each size; their ink, once
+    if (atlas && AW === w) return; AW = w; atlas = document.createElement('canvas'); atlas.width = w * 95; atlas.height = w * 2; const g = atlas.getContext('2d', { willReadFrequently: !dens });
+    g.font = w * 1.6 + 'px "Courier Prime",Courier,monospace'; g.fillStyle = `rgb(${INK})`; g.textAlign = 'center';
+    for (let i = 1; i < 95; i++) { g.save(); g.beginPath(); g.rect(i * w, 0, w, w * 2); g.clip(); g.fillText(String.fromCharCode(32 + i), i * w + w / 2, w * 1.5); g.restore(); }
+  }
+  function ink() {
+    if (dens) return; AW = 0; glyphs(16); const d = atlas.getContext('2d').getImageData(0, 0, atlas.width, atlas.height).data, sum = new Float64Array(95); let max = 1;
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 95 * 16; x++) sum[x >> 4] += d[(y * 95 * 16 + x) * 4 + 3];
+    for (const s of sum) max = Math.max(max, s); dens = Uint8Array.from(sum, s => Math.round(255 * Math.pow(s / max, 0.75)));
+  }
+  const shape = (across, lead) => ({ across, lead, rows: Math.ceil((PAGES + lead) / across), w: across * COLS, h: Math.ceil((PAGES + lead) / across) * LINES * 2 });   // w, h: in letter widths
+  function baseFor(text, across, lead) { // one dot a letter, filled page by page
+    if (base && base.text === text && base.across === across && base.lead === lead) return base;
+    const s = shape(across, lead), cv = document.createElement('canvas'); cv.width = s.w; cv.height = s.h / 2; const g = cv.getContext('2d'); g.fillStyle = PAPER; g.fillRect(0, 0, cv.width, cv.height);
+    return base = { text, across, lead, cv, g, img: g.createImageData(COLS, LINES), next: 0 };
+  }
+  function basePage(b, p) {
+    const d = b.img.data, at = p * PAGE, paper = [255, 252, 244], q = p + b.lead;
+    for (let i = 0; i < PAGE; i++) { const a = dens[codeAt(b.text, at + i)] / 255; d[i * 4] = paper[0] + (INK[0] - paper[0]) * a; d[i * 4 + 1] = paper[1] + (INK[1] - paper[1]) * a; d[i * 4 + 2] = paper[2] + (INK[2] - paper[2]) * a; d[i * 4 + 3] = 255; }
+    b.g.putImageData(b.img, (q % b.across) * COLS, (q / b.across | 0) * LINES);
+  }
+  function render(text, pagesAcross, canvas, view) {
+    const me = ++job, across = Math.max(1, Math.min(40, pagesAcross | 0)), lead = ((view && view.lead | 0) % across + across) % across, S = shape(across, lead);
+    const W = canvas.clientWidth || canvas.width, H = canvas.clientHeight || canvas.height, dpr = Math.min(window.devicePixelRatio || 1, 3);
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+    let { x, y, k } = view || {}; if (!(k > 0)) { k = Math.min((W - 8) / S.w, (H - 8) / S.h); x = (W - S.w * k) / 2; y = (H - S.h * k) / 2; }
+    const V = { x, y, k, lead }; ink(); const b = baseFor(text, across, lead), g = canvas.getContext('2d');
+    const cw = k * dpr, ch = 2 * cw, ox = x * dpr, oy = y * dpr, letters = cw >= LETTERS;
+    const picture = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.imageSmoothingEnabled = cw < 1.5; g.imageSmoothingQuality = 'high'; g.drawImage(b.cv, ox, oy, S.w * cw, (S.h / 2) * ch);
+      if (COLS * cw > 24) { g.fillStyle = 'rgba(143,81,69,.45)'; for (let c = 0; c <= across; c++) g.fillRect(Math.round(ox + c * COLS * cw), oy, 1, S.h * cw); for (let r = 0; r <= S.rows; r++) g.fillRect(ox, Math.round(oy + r * LINES * ch), S.w * cw, 1); } };
+    // the letters in sight, one line of one page at a time
+    const rows = [], out = { view: V, shape: S, ready: () => b.next >= PAGES && !rows.length, cancel: () => { if (job === me) job++; }, at };
+    function at(cx, cy) { const u = (cx - x) / (k * COLS), v = (cy - y) / (k * LINES * 2), c = Math.floor(u), r = Math.floor(v), p = r * across + c - lead; return u < 0 || c >= across || v < 0 || p < 0 || p >= PAGES ? null : { page: p, u: u - c, v: v - r }; }
+    if (letters) { glyphs(Math.max(6, Math.min(32, Math.ceil(cw))));
+      for (let r = Math.max(0, Math.floor(-oy / (LINES * ch))); r < S.rows && oy + r * LINES * ch < canvas.height; r++) for (let c = Math.max(0, Math.floor(-ox / (COLS * cw))); c < across && ox + c * COLS * cw < canvas.width; c++) { const p = r * across + c - lead; if (p < 0 || p >= PAGES) continue;
+        for (let l = 0; l < LINES; l++) { const top = oy + (r * LINES + l) * ch; if (top + ch > 0 && top < canvas.height) rows.push([p, l, c * COLS, r * LINES + l]); } } }
+    let n = 0;
+    out.done = new Promise(res => {
+      const step = () => {
+        if (job !== me) return res(false); const t0 = performance.now(), was = b.next;
+        while (b.next < PAGES && performance.now() - t0 < SLICE) basePage(b, b.next++);
+        if (b.next !== was) picture();
+        if (b.next >= PAGES) while (rows.length && performance.now() - t0 < SLICE) { const [p, l, gx, gy] = rows.pop(), y0 = Math.round(oy + gy * ch), y1 = Math.round(oy + (gy + 1) * ch);
+          const c0 = Math.max(0, Math.floor(-ox / cw) - gx), c1 = Math.min(COLS - 1, Math.floor((canvas.width - ox) / cw) - gx);
+          for (let c = c0; c <= c1; c++) { const q = codeAt(text, p * PAGE + l * COLS + c), x0 = Math.round(ox + (gx + c) * cw), x1 = Math.round(ox + (gx + c + 1) * cw); g.fillStyle = PAPER; g.fillRect(x0, y0, x1 - x0, y1 - y0); if (q) g.drawImage(atlas, q * AW, 0, AW, AW * 2, x0, y0, x1 - x0, y1 - y0); } n++; }
+        if (b.next < PAGES || rows.length) setTimeout(step, 0); else res(true);
+      };
+      picture(); setTimeout(step, 0);
+    });
+    return out;
+  }
+  return { render, shape, PAGES };
+})();
+window.BabelWhole = BabelWhole;
+
+// =====================================================================
 // shelf close-up
 // =====================================================================
 let shelfAt = null, peekTimer = 0, peekObs = null; const peekDone = new Set();
@@ -11095,15 +11218,15 @@ async function openBookAt(c, opt) {
   catch (e) { toast(e.beyond ? 'Beyond the end of the library. No books here.' : 'Could not open: ' + e.message, 3000); return; }
   st.lastMs = performance.now() - t0; st.lastWhy = r.why;
   let runs = opt.runs || []; const fb = opt.runs ? null : await frontKnow(r.content);   // a book of the front page, taken from its shelf: it can be read there, too
-  if (opt.passage && opt.passage.length >= 3 && opt.passage.length <= BM.PAGE) { const content = r.content; call('occ', { content, p: opt.passage }).then(x => { if (st.book && st.book.content === content && x.runs.length > 1) { st.book.runs = x.runs; showPage(st.book.page); $('rWhere').insertAdjacentText('beforeend', ', passage found ' + x.runs.length + ' times'); } }).catch(() => {}); }
+  if (opt.passage && opt.passage.length >= 3 && opt.passage.length <= BM.PAGE) { const content = r.content; call('occ', { content, p: opt.passage }).then(x => { if (st.book && st.book.content === content && x.runs.length > 1) { st.book.runs = x.runs; if (RV.on && RV.b === st.book) { const top = flowEl.scrollTop; flowDraw(RV.sec); flowEl.scrollTop = top; } else showPage(st.book.page); $('rWhere').insertAdjacentText('beforeend', ', passage found ' + x.runs.length + ' times'); } }).catch(() => {}); }
   showBook({ c, content: r.content, runs, page: opt.page || 0, why: r.why, set: opt.set || null, fb, recipe: opt.recipe }, opt);
   recEvent('book', { vol: c.vol, ms: Math.round(st.lastMs) });
 }
 // the panel with a book in it: b = { c (its place; null while it is looked up), content, runs, page, why, set, fb (a book of the front page: front.js) }
 function showBook(b, opt) {
-  if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b;
+  if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b; wholeShow(false); spreadShow(false);
   openSheet('reader'); $('why').classList.add('hidden'); readerHead();
-  if (b.fb && !(opt && opt.real)) flowOpen(b, opt || {}); else { flowOff(); showPage(b.page); } saveSoon();
+  if (easyWanted(b) && !(opt && opt.real)) flowOpen(b, opt || {}); else { flowOff(); showPage(b.page); } saveSoon();
   if (typeof paintLook === 'function') paintLook(b);   // a book with a picture's cover offers the whole picture
 }
 function readerHead() { // title, place, volumes
@@ -11181,17 +11304,17 @@ function showPage(p, turn) {
   const left = b.page / (BM.PAGES - 1); $('book').style.setProperty('--lpx', (1.5 + left * 6.5).toFixed(1) + 'px'); $('book').style.setProperty('--rpx', (8 - left * 6.5).toFixed(1) + 'px');
   $('rPrev').disabled = b.page === 0; $('rNext').disabled = b.page === BM.PAGES - 1;
   fitPage(); if (go) go(); else $('page').scrollTop = 0; /*@dev*/ if (!$('why').classList.contains('hidden')) showWhy(); /*@/dev*/
-  if (b.fb) flowKeepPage(); trailShow(); saveSoon();
+  if (b.fb) flowKeepPage(); trailShow(); saveSoon(); if (SP.on) spreadGo(b.page);   // turned from outside (the voice reading on)
 }
-$('rPrev').onclick = () => showPage(st.book.page - 1, true); $('rNext').onclick = () => showPage(st.book.page + 1, true);
-$('rPage').onchange = () => { const p = Math.max(0, Math.min(BM.PAGES - 1, (+$('rPage').value || 1) - 1)); $('rPage').blur(); if (RV.on) followRef(p); else showPage(p, true); };
+$('rPrev').onclick = () => SP.on ? spreadGo(spLeft(SP.p) - 1) : showPage(st.book.page - 1, true); $('rNext').onclick = () => SP.on ? spreadGo(spLeft(SP.p) + 2) : showPage(st.book.page + 1, true);
+$('rPage').onchange = () => { const p = Math.max(0, Math.min(BM.PAGES - 1, (+$('rPage').value || 1) - 1)); $('rPage').blur(); if (SP.on) spreadGo(p); else if (RV.on) followRef(p); else showPage(p, true); };
 $('rZoom').onclick = () => zoomAtPoint(!zoomed);
 $('rBook').onclick = async () => { const b = st.book; if (!b) return; if (!b.c) { try { await b.where; } catch (e) { } if (!b.c) { toast('Its place is not known, so it cannot be bookmarked.'); return; } }
   const p = readerPage(b); addBookmark((b.fb || b.name ? (b.name || b.fb.title) + ', p. ' : 'Book ' + (b.c.vol + 1) + ', p. ') + (p + 1), Object.assign(bookRef(b.c), { page: p }), b.c, b.recipe); b.marked = true; $('book').classList.add('marked'); $('rBook').classList.add('on'); };
 BabelVoice.control = BabelVoice.attach($('rBar'), BabelVoice.bookText, BabelVoice.bookOpts);   // Listen (voice.js)
 $('rNextVol').onclick = () => openVolume(st.book.set, st.book.set.k + 1, 0);
 $('rPrevVol').onclick = () => openVolume(st.book.set, st.book.set.k - 1, BM.PAGES - 1);
-window.addEventListener('resize', () => { if (st.book) { fitPage(); flowResize(); } });
+window.addEventListener('resize', () => { if (st.book) { fitPage(); flowResize(); spreadFit(); if (WB.on) wholeSoon(); } });
 if (window.FONTS_READY) FONTS_READY.then(() => { faceW = 0; if (st.book) fitPage(); });
 (function swipe() {
   let sx = 0, sy = 0, on = false, tapT = 0, tapX = 0, tapY = 0; const pg = $('page');
@@ -11200,6 +11323,77 @@ if (window.FONTS_READY) FONTS_READY.then(() => { faceW = 0; if (st.book) fitPage
     if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
     if (!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) showPage(st.book.page + (dx < 0 ? 1 : -1), true); });
 })();
+// ---------- both pages: the whole opening on the screen at once, over either view. Even page numbers lie on the left (page 1 stands alone on the right); a tap goes back in at that spot ----------
+const SP = { on: false, p: 0, from: 0, swiped: false }, spEl = $('spread');
+const spLeft = p => p % 2 ? p : p - 1;
+function spreadDraw() {
+  const b = st.book, l = spLeft(SP.p), left = b.c ? $('rHeadL').textContent : '', right = $('rHeadR').textContent; if (!faceW) faceW = faceWidth();
+  const FS = 10, ROW = 13.2, k = FS / SET, leaf = p => { const none = p < 0 || p >= BM.PAGES; return `<div class="leaf${p % 2 ? ' verso' : ''}" data-p="${p}" style="width:${Math.ceil(FS * BM.COLS * faceW + 28)}px${none ? ';visibility:hidden' : ''}"><div class="rh"><span>${esc(left)}</span><span>${esc(right)}</span></div><div class="pb" style="width:${(FS * BM.COLS * faceW).toFixed(2)}px;height:${ROW * BM.LINES}px"><pre style="font-size:${SET}px;line-height:${(ROW / k).toFixed(3)}px;transform:scale(${k})">${none ? '' : pageHTML(b, p)}</pre></div><div class="ft"><span>${p + 1}</span></div></div>`; };
+  $('spBook').innerHTML = leaf(l) + leaf(l + 1); $('rPage').value = SP.p + 1; $('rPrev').disabled = l <= 0; $('rNext').disabled = l + 2 >= BM.PAGES; spreadFit();
+}
+function spreadFit() { if (!SP.on) return; const s = $('spBook'); s.style.transform = 'none'; const w = s.offsetWidth, h = s.offsetHeight, k = Math.min((spEl.clientWidth - 12) / w, (spEl.clientHeight - 12) / h); s.style.transform = `translate(-50%,-50%) scale(${k.toFixed(5)})`; }
+function spreadShow(on) { SP.on = on; $('reader').classList.toggle('spread', on); levelShow(); $('rSpread').setAttribute('aria-pressed', on); if (!on) { $('spBook').innerHTML = ''; if (st.book && !RV.on) { $('rPrev').disabled = st.book.page === 0; $('rNext').disabled = st.book.page === BM.PAGES - 1; } } }
+function spreadGo(p) { SP.p = Math.max(0, Math.min(BM.PAGES - 1, p)); spreadDraw(); }
+function spreadSet(on) { // off again: the view that lay under it, untouched; after turning leaves here, at the page he turned to
+  const b = st.book; if (!b || on === SP.on) return;
+  if (on) { typeBox(false); flipStop(); if (RV.on) flowWhere(); SP.p = SP.from = readerPage(b); spreadShow(true); spreadDraw(); return; }
+  const p = SP.p; spreadShow(false); if (RV.on) { $('rPage').value = RV.p + 1; if (p !== SP.from) { RV.stay = null; easyAt(p); } } else if (p !== SP.from) showPage(p); else { $('rPage').value = b.page + 1; fitPage(); }
+}
+// a tapped spot: that page, close up, with the spot in the middle
+function spreadInto(p, u, v) {
+  spreadShow(false);
+  if (RV.on) { RV.stay = null; easyAt(p); requestAnimationFrame(() => requestAnimationFrame(() => { const m = $('pm' + p), n = [...flowEl.querySelectorAll('.pm')].find(x => +x.id.slice(2) > p); if (!m || !RV.on) return; const h = n ? n.getBoundingClientRect().top - m.getBoundingClientRect().top : flowEl.clientHeight; flowEl.scrollTop += Math.max(0, v * h - flowEl.clientHeight / 2); })); return; }
+  showPage(p); zoomed = true; $('rZoom').classList.add('on'); fitPage(); const pg = $('page'), n = $('pageText').getBoundingClientRect(), w = pg.getBoundingClientRect(); pg.scrollTo(pg.scrollLeft + n.left + u * n.width - (w.left + w.width / 2), pg.scrollTop + n.top + v * n.height - (w.top + w.height / 2));
+}
+// ---------- the zoom levels: Normal, Both pages, Whole book (wholebook.js: every page in a grid, so that a drawing over many pages shows whole) ----------
+const WB = { on: false, across: 20, cover: null, view: null, r: null, raf: 0, ptr: new Map(), moved: false, pinch: 0 }, wbCv = $('wbCanvas');
+function wholeDraw() {
+  WB.raf = 0; if (!WB.on || !st.book) return; const c = WB.cover, lead = c && WB.across === c.nx ? (WB.across - (c.page + 1) % WB.across) % WB.across : 0;   // a picture's first page begins a row
+  if (!WB.view && c && WB.across === c.nx) { // the drawing fills the screen at first; the rest of the book is a drag or a pinch away
+    const W = wbCv.clientWidth, H = wbCv.clientHeight, w = c.nx * BM.COLS, h = c.ny * BM.LINES * 2, k = Math.min((W - 8) / w, (H - 8) / h); WB.view = { x: (W - w * k) / 2, y: (H - h * k) / 2 - (c.page + 1 + lead) / c.nx * BM.LINES * 2 * k, k };
+  }
+  WB.r = BabelWhole.render(st.book.content, WB.across, wbCv, Object.assign({}, WB.view, { lead })); $('wbN').textContent = WB.across; $('wbLess').disabled = WB.across <= 1; $('wbMore').disabled = WB.across >= 40;
+}
+const wholeSoon = () => { if (!WB.raf) WB.raf = requestAnimationFrame(wholeDraw); };
+function levelShow() { const n = WB.on ? 2 : SP.on ? 1 : 0; $('reader').classList.toggle('out', n > 0); $('rLevels').querySelectorAll('[data-l]').forEach(b => { const on = +b.dataset.l === n; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+function wholeShow(on) {
+  if (on === WB.on) return; const b = st.book; WB.on = on; $('reader').classList.toggle('whole', on); levelShow(); WB.ptr.clear();
+  if (!on) { if (WB.r) WB.r.cancel(); WB.r = null; return; }
+  typeBox(false); flipStop(); if (RV.on) flowWhere(); WB.cover = typeof paintCoverIn === 'function' ? paintCoverIn(b.content) : null; WB.across = b.across || (WB.cover ? WB.cover.nx : 20); WB.view = null; wholeDraw();
+}
+function zoomOff() { wholeShow(false); spreadSet(false); }
+function levelSet(n) { if (!st.book) return; if (n === 0) zoomOff(); else if (n === 1) { wholeShow(false); spreadSet(true); } else { spreadSet(false); wholeShow(true); } }
+function acrossSet(n) { WB.across = st.book.across = Math.max(1, Math.min(40, n)); WB.view = null; wholeDraw(); }
+$('wbLess').onclick = () => acrossSet(WB.across - 1); $('wbMore').onclick = () => acrossSet(WB.across + 1);
+$('rLevels').onclick = e => { const b = e.target.closest('[data-l]'); if (b) levelSet(+b.dataset.l); };
+$('mWhole').onclick = () => { goBack(); levelSet(2); };
+// zoom about a point of the canvas (CSS px), and move
+function wholeZoom(f, cx, cy, dx, dy) {
+  const v = WB.r.view, S = WB.r.shape, fit = Math.min((wbCv.clientWidth - 8) / S.w, (wbCv.clientHeight - 8) / S.h), k = Math.max(fit, Math.min(24, v.k * f)), q = k / v.k;
+  const out = k <= fit * 1.001, mid = [(wbCv.clientWidth - S.w * k) / 2, (wbCv.clientHeight - S.h * k) / 2];   // all the way out: in the middle
+  let x = Math.max(40 - S.w * k, Math.min(wbCv.clientWidth - 40, cx - (cx - v.x) * q + (dx || 0))), y = Math.max(40 - S.h * k, Math.min(wbCv.clientHeight - 40, cy - (cy - v.y) * q + (dy || 0))); if (out) [x, y] = mid;
+  WB.view = { x, y, k }; WB.r.view.x = x; WB.r.view.y = y; WB.r.view.k = k; wholeSoon();
+}
+const wbAt = e => { const r = wbCv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+wbCv.addEventListener('wheel', e => { e.preventDefault(); if (WB.r) wholeZoom(Math.exp(-e.deltaY * 0.002), ...wbAt(e)); }, { passive: false });
+wbCv.addEventListener('pointerdown', e => { if (!WB.ptr.size) WB.moved = false; WB.ptr.set(e.pointerId, { p: wbAt(e), from: wbAt(e) }); try { wbCv.setPointerCapture(e.pointerId); } catch (x) { } });
+wbCv.addEventListener('pointermove', e => {
+  const me = WB.ptr.get(e.pointerId); if (!me || !WB.r) return; const p = wbAt(e), o = me.p; me.p = p; if (Math.hypot(p[0] - me.from[0], p[1] - me.from[1]) > 8) WB.moved = true;
+  if (WB.ptr.size === 1) { if (WB.moved) wholeZoom(1, 0, 0, p[0] - o[0], p[1] - o[1]); return; }
+  WB.moved = true; const q = [...WB.ptr.values()].find(x => x !== me).p, was = Math.hypot(o[0] - q[0], o[1] - q[1]), now = Math.hypot(p[0] - q[0], p[1] - q[1]); if (was > 4) wholeZoom(now / was, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[0] - o[0]) / 2, (p[1] - o[1]) / 2);
+});
+['pointerup', 'pointercancel'].forEach(n => wbCv.addEventListener(n, e => WB.ptr.delete(e.pointerId)));
+wbCv.addEventListener('click', e => { if (WB.moved || !WB.r) return; const q = WB.r.at(...wbAt(e)); if (!q) return; wholeShow(false); if (RV.on) { RV.stay = null; easyAt(q.page); } else showPage(q.page); });
+$('rSpread').onclick = () => levelSet(SP.on ? 0 : 1);
+if (window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) $('rSpread').title = 'Both pages (O)';
+window.addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'o' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !st.book || navStack[navStack.length - 1] !== 'reader' || e.target.matches && e.target.matches('input,textarea,select')) return; e.preventDefault(); levelSet(SP.on || WB.on ? 0 : 1); });
+{
+  let sx = 0, sy = 0;
+  spEl.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; SP.swiped = false; });
+  spEl.addEventListener('pointerup', e => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { SP.swiped = true; spreadGo(spLeft(SP.p) + (dx < 0 ? 2 : -1)); } });
+  spEl.addEventListener('click', e => { if (SP.swiped) return; const lf = e.target.closest('.leaf'); if (!lf || lf.style.visibility === 'hidden') return; const r = lf.querySelector('pre').getBoundingClientRect(), f = x => Math.max(0, Math.min(1, x)); spreadInto(+lf.dataset.p, f((e.clientX - r.left) / r.width), f((e.clientY - r.top) / r.height)); });
+}
+
 /*@dev*/
 function showWhy() {
   const b = st.book, w = b && b.why; if (!w) return;
@@ -11406,8 +11600,38 @@ function pageRefs(t, B, page) {
   if (page && B.toc.length) for (let l = 0; l < BM.LINES; l++) { const a = l * BM.COLS, s = t.slice(a, a + BM.COLS), m = /^ {6}\S.*(?: \.|\S) +(\d{1,3}) *$/.exec(s); if (m && B.toc.some(x => x.p === m[1] - 1)) out.push({ s: a + 6, e: a + s.trimEnd().length, p: m[1] - 1 }); }
   return out;
 }
+// Easy read works for every book the reader opens, by one rule: it shows the letters of the book's pages in the reading view. A book set from a text (b.fb) has its real letters
+// and shape; any other book is read from what stands on its pages
+const easyBook = b => b.fb || b.plain || (b.plain = plainBook(b));
+function plainBook(b) {
+  const C = b.content; let h = 2166136261, first = -1, last = 0; for (let i = 0; i < BM.N; i++) { h = Math.imul(h ^ C[i], 16777619); if (C[i]) { const p = i / BM.PAGE | 0; if (first < 0) first = p; last = p; } }
+  const key = 'raw|' + (h >>> 0).toString(36), old = Object.keys(FP.at).filter(k => k.startsWith('raw|') && k !== key); old.slice(0, Math.max(0, old.length - 39)).forEach(k => delete FP.at[k]);   // forty places of such books are kept
+  return { raw: true, key, id: '', kind: 'raw', fill: '', title: '', lang: '', ed: {}, toc: [], src: null, first: Math.max(0, first), last, of: b };
+}
+// a paragraph ends at an empty line, at the end of a page, and after a line that stops well short. at: where each letter stands in the book (for the marked passage)
+function plainFlow(B) {
+  const C = B.of.content, blocks = [], pages = [];
+  for (let p = B.first; p <= B.last; p++) {
+    let t = '', at = [], begun = false;
+    const shut = () => { if (!t) return; if (t.endsWith(' ')) { t = t.slice(0, -1); at.pop(); } if (!begun) { pages.push({ p, b: blocks.length, c: 0 }); begun = true; } blocks.push({ k: 'p', t, p, at }); t = ''; at = []; };
+    for (let l = 0; l < BM.LINES; l++) {
+      const a = p * BM.PAGE + l * BM.COLS; let end = BM.COLS; while (end && !C[a + end - 1]) end--; if (!end) { shut(); continue; }
+      for (let i = 0; i < BM.COLS; i++) { const c = C[a + i]; if (!c && (!t || t.endsWith(' '))) continue; t += String.fromCharCode(c + 32); at.push(a + i); }
+      if (end < 60) shut();
+    }
+    shut();
+  }
+  if (!blocks.length) { pages.push({ p: 0, b: 0, c: 0 }); blocks.push({ k: 'c', t: 'Every page of this book is empty.', p: 0, at: [] }); }
+  return { blocks, pages };
+}
+function plainHTML(b, m, runs) { // the letters exactly as they are, with the page mark and the marked passage
+  let o = m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join(''), from = 0, was = false;
+  const put = to => { const s = esc(b.t.slice(from, to)); o += was ? '<mark>' + s + '</mark>' : s; from = to; };
+  if (runs.length) for (let i = 0; i < b.at.length; i++) { const on = runs.some(r => b.at[i] >= r[0] && b.at[i] < r[1]); if (on !== was) { put(i); was = on; } }
+  put(b.t.length); return o;
+}
 function flowMake(B) { // blocks, the pages that begin in each, running lengths; a book whose parts stand on scattered pages (@page) is read part by part
-  if (B.flow) return B.flow; const F = B.flow = frontFlow(B.str, B.first, B.last, B.src), n = F.blocks.length; F.cum = new Float64Array(n + 1); F.marks = new Map(); F.blocks.forEach((b, i) => { F.cum[i + 1] = F.cum[i] + b.t.length + 20; });
+  if (B.flow) return B.flow; const F = B.flow = B.raw ? plainFlow(B) : frontFlow(B.str, B.first, B.last, B.src), n = F.blocks.length; F.cum = new Float64Array(n + 1); F.marks = new Map(); F.blocks.forEach((b, i) => { F.cum[i + 1] = F.cum[i] + b.t.length + 20; });
   for (const q of F.pages) { if (!F.marks.has(q.b)) F.marks.set(q.b, []); F.marks.get(q.b).push(q); }
   const at = B.fill === 'noise' ? [...String(B.src).matchAll(/^@page +(\d+)/gm)].map(m => m[1] - 1) : [], cut = [0]; for (const p of at) { const q = F.pages.find(x => x.p === p); if (q && q.b && !q.c) cut.push(q.b); } cut.sort((a, b) => a - b); F.sec = [...new Set(cut)].map((b0, i, a) => ({ b0, b1: i + 1 < a.length ? a[i + 1] : n })).filter(s => s.b1 > s.b0); return F;
 }
@@ -11420,67 +11644,84 @@ function rich(t, marks, B) { // letters -> html, with page marks and tappable pa
 function blockHTML(F, i, B) {
   const b = F.blocks[i], m = F.marks.get(i) || [], a = `data-b="${i}"`;
   if (b.toc) return `<div class="toc" ${a}>${m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join('')}${b.toc.map(e => `<a data-p="${e.p}" role="link" tabindex="0"><span>${esc(typo(e.t, '', B.lang))}</span><b>${e.p + 1}</b></a>`).join('')}</div>`;
+  if (B.raw) return `<p${b.k === 'p' ? '' : ` class="${b.k}"`} ${a}>${plainHTML(b, m, B.of.runs)}</p>`;
   let x = rich(b.t, m, B); if (B.id === 'life') x = x.replace('findahelpline.com', '<a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a>');   // the quiet page (LIFE.care): the one address in a book that leads out of the library
   return b.k === 'h' ? `<h3 ${a}>${x}</h3>` : b.k === 'b' ? `<p class="b" ${a}>${m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join('')}*&ensp;*&ensp;*</p>` : `<p${b.k === 'p' ? '' : ` class="${b.k}"`} ${a}>${x}</p>`;
 }
 function flowDraw(sec) {
-  const b = RV.b, B = b.fb, F = flowMake(B), S = F.sec[RV.sec = sec]; let h = '', part = '', len = 0, n = 0; const per = Math.max(20, (flowEl.clientWidth - 64) / (RV.size * 0.5)), lh = RV.size * 1.6;
+  const b = RV.b, B = easyBook(b), F = flowMake(B), S = F.sec[RV.sec = sec]; let h = '', part = '', len = 0, n = 0; const per = Math.max(20, (flowEl.clientWidth - 64) / (RV.size * 0.5)), lh = RV.size * 1.6;
   const shut = () => { if (part) h += `<section style="contain-intrinsic-size:auto ${Math.round(len)}px">${part}</section>`; part = ''; len = 0; n = 0; };
   for (let i = S.b0; i < S.b1; i++) { part += blockHTML(F, i, B); len += (Math.ceil(F.blocks[i].t.length / per) + 0.3 + (F.blocks[i].k === 'p' ? 0 : 1)) * lh; if (++n >= 16 || len > 1500) shut(); } shut();   // the browser lays out only the parts near the screen (content-visibility)
   const from = FP.item(B.id), by = [B.ed.by, B.ed.year].filter(Boolean).join(', '), left = BM.PAGES - 1 - B.last, one = F.sec.length < 2, care = B.id === 'life' && LIFE.care(FP.life || {});   // care: nothing about empty pages under the quiet page
-  $('flowText').innerHTML = (sec === 0 ? `<header><h2>${esc(typo(B.title, '', B.lang))}</h2>${by ? `<p>${esc(by)}</p>` : ''}</header>` : '') + h + `<footer>${one && !care ? `<p>${B.kind === 'row' ? 'That was the end of this volume. The rest of the book is noise.' : left > 1 ? `The other ${left} pages of this book are empty.` : 'That was the last page.'}</p>` : ''}${B.ed.credit && one ? `<p>${esc(B.ed.credit)}</p>` : ''}</footer>`;
-  $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); RV.end = one;
+  $('flowText').innerHTML = (sec === 0 && B.title ? `<header><h2>${esc(typo(B.title, '', B.lang))}</h2>${by ? `<p>${esc(by)}</p>` : ''}</header>` : '') + h + `<footer>${one && !care ? `<p>${B.kind === 'row' ? 'That was the end of this volume. The rest of the book is noise.' : left > 1 ? `The other ${left} pages of this book are empty.` : 'That was the last page.'}</p>` : ''}${B.ed.credit && one ? `<p>${esc(B.ed.credit)}</p>` : ''}</footer>`;
+  RV.drawn = b; $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); $('flowText').classList.toggle('raw', !!B.raw); RV.end = one;
 }
 function flowLook() { flowEl.style.setProperty('--fs', RV.size + 'px'); const h = new Date().getHours(), night = RV.paper ? RV.paper === 'dark' : h >= 21 || h < 6; $('reader').classList.toggle('dim', night); $('rPaper').setAttribute('aria-label', night ? 'Light paper' : 'Dark paper'); $('rPaper').setAttribute('aria-pressed', night); const i = RV.sizes.indexOf(RV.size); $('rLess').disabled = i === 0; $('rMoreL').disabled = i === RV.sizes.length - 1; }
 function readerMode(flow) {
-  RV.on = flow; $('reader').classList.toggle('flow', flow); flowEl.classList.toggle('hidden', !flow); $('page').classList.toggle('hidden', flow); const has = !!(st.book && st.book.fb), any = !!(st.book && st.book.any); $('rView').classList.toggle('hidden', !has && !any); $('rView').textContent = any ? st.book.any === 'flip' ? 'Flip through' : 'Any page' : flow ? 'Real page' : 'Easy to read'; $('rZoom').classList.toggle('hidden', has || any); typeBox(false);
+  RV.on = flow; $('reader').classList.toggle('flow', flow); flowEl.classList.toggle('hidden', !flow); $('page').classList.toggle('hidden', flow); const has = !!(st.book && st.book.fb), any = !!(st.book && st.book.any); $('rView').classList.toggle('hidden', !any); $('rView').textContent = any && st.book.any === 'flip' ? 'Flip through' : 'Any page'; $('rZoom').classList.toggle('hidden', flow || has || any); $('rEasy').setAttribute('aria-pressed', flow); typeBox(false);
   (flow ? $('fHead') : $('reader')).insertBefore($('rWhere'), flow ? null : $('page')); trailShow();
 }
 function flowOff() { RV.b = null; readerMode(false); }
 // opens the reading view: at a page he asked for, else where he stopped, else at the beginning
 function flowOpen(b, opt) {
-  const B = b.fb, at = FP.at[B.key]; RV.b = b; if (!b.recipe) b.recipe = frontRecipe(B.id, B.lang); const F = flowMake(B); readerMode(true); flowLook();
-  if (opt.page >= B.first || opt.page && F.sec.length > 1) { if (!flowPage(opt.page)) { RV.b = b; readerMode(false); showPage(opt.page); } }
+  const B = easyBook(b), at = FP.at[B.key]; RV.b = b; RV.stay = null; if (b.fb && !b.recipe) b.recipe = frontRecipe(B.id, B.lang); const F = flowMake(B); readerMode(true); flowLook();
+  if (B.raw ? opt.page > 0 : opt.page >= B.first || opt.page && F.sec.length > 1) easyAt(opt.page);
   else if (at && !at.end && !opt.start && at.b < F.blocks.length) { flowDraw(secOf(F, at.b)); flowTo(at.b, at.f); } else { flowDraw(0); flowEl.scrollTop = 0; if (at) { at.end = 0; } flowWhere(); }
+}
+// page p in the reading view; where it has no text, the nearest page before it that has (and he is told)
+function easyAt(p) {
+  if (flowPage(p)) return; const B = easyBook(RV.b), F = flowMake(B), near = F.pages.filter(q => q.p < p).pop() || F.pages[0]; RV.b.page = p; RV.stay = { p }; flowPage(near.p);
+  toast('Page ' + (p + 1) + (B.fill === 'noise' ? ' is noise. This is page ' : ' is empty. This is page ') + (near.p + 1) + '.', 3000);
+}
+// the button Easy read (and the key V): the same page in the other view. The choice is kept for the next book
+const easyWanted = b => { const v = LS.get('easyread', null); return v == null ? !!b.fb : !!v; };   // never chosen: as before, a book with a text of its own opens easy
+function easySet(on) {
+  const b = st.book; if (!b) return; zoomOff(); LS.set('easyread', on); typeBox(false); if (on === RV.on) return; flipStop();
+  if (!on) { flowWhere(); const p = RV.p; b.back = { p, top: flowEl.scrollTop }; readerMode(false); showPage(p); return; }
+  const k = b.back; flowMake(easyBook(b)); RV.b = b; RV.stay = { p: b.page }; readerMode(true); flowLook();
+  if (k && k.p === b.page && $('flowText').childElementCount && RV.drawn === b) { flowEl.scrollTop = k.top; flowWhere(); return; }
+  easyAt(b.page);
 }
 const flowParts = () => [...$('flowText').querySelectorAll(':scope>section')], flowBlock = i => $('flowText').querySelector(`[data-b="${i}"]`), paperTop = () => flowEl.getBoundingClientRect().top;
 // puts a place in the text at the top of the paper. Parts far away have only guessed heights until they are near, so look again a few times
 function flowPut(el, f, gap) { if (!el) return; const go = () => { if (!el.isConnected) return; const r = el.getBoundingClientRect(); flowEl.scrollTop += r.top - paperTop() + (f || 0) * r.height - gap; }; go(); go(); let n = 0; const again = () => { go(); if (++n < 4) requestAnimationFrame(again); else flowWhere(); }; requestAnimationFrame(again); }
 function flowTo(b, f) { flowPut(flowBlock(b), f, f ? 2 : 14); }
 function flowPage(p) { // the top of page p; false when there is no text on it
-  const F = flowMake(RV.b.fb), q = F.pages.find(x => x.p === p); if (!q) return false; const s = secOf(F, q.b); if (s !== RV.sec || !flowBlock(q.b)) flowDraw(s); if (q.b === F.sec[s].b0 && !q.c) { flowEl.scrollTop = s ? 0 : Math.max(0, flowEl.scrollTop + flowBlock(q.b).getBoundingClientRect().top - paperTop() - 14); requestAnimationFrame(flowWhere); } else flowPut($('pm' + p), 0, 16); return true;
+  const F = flowMake(easyBook(RV.b)), q = F.pages.find(x => x.p === p); if (!q) return false; const s = secOf(F, q.b); if (s !== RV.sec || !flowBlock(q.b)) flowDraw(s); if (q.b === F.sec[s].b0 && !q.c) { flowEl.scrollTop = s ? 0 : Math.max(0, flowEl.scrollTop + flowBlock(q.b).getBoundingClientRect().top - paperTop() - 14); requestAnimationFrame(flowWhere); } else flowPut($('pm' + p), 0, 16); return true;
 }
 function flowAt(y) { // the block at height y of the panel, and how far into it
   const P = flowParts(); if (!P.length) return null; let a = 0, z = P.length - 1; while (a < z) { const m = (a + z) >> 1; if (P[m].getBoundingClientRect().bottom <= y) a = m + 1; else z = m; }
   let el = P[a].lastElementChild; for (const x of P[a].children) if (x.getBoundingClientRect().bottom > y) { el = x; break; } const r = el.getBoundingClientRect(); return { b: +el.dataset.b, f: Math.max(0, Math.min(1, (y - r.top) / (r.height || 1))) };
 }
 function flowWhere(quiet) { // where he is: the thin line, and the place to come back to
-  RV.tick = 0; const b = RV.b; if (!RV.on || !b || !flowEl.clientHeight) return; const F = b.fb.flow, S = F.sec[RV.sec], t = paperTop(), at = flowAt(t + 4), z = flowAt(t + flowEl.clientHeight), done = flowEl.scrollTop + flowEl.clientHeight > flowEl.scrollHeight - 24; if (!at) return;
-  let p = F.blocks[S.b0].p; for (const q of F.pages) if (q.b >= S.b0 && q.b < S.b1 && (q.b < at.b || q.b <= z.b && $('pm' + q.p) && $('pm' + q.p).getBoundingClientRect().top < t + 16 + RV.size * 1.4)) p = q.p; RV.p = p; const L = i => F.cum[i.b] + i.f * (F.cum[i.b + 1] - F.cum[i.b]), k = done ? 1 : Math.max(0, Math.min(1, (L(z) - F.cum[S.b0]) / (F.cum[S.b1] - F.cum[S.b0])));
+  RV.tick = 0; const b = RV.b; if (!RV.on || !b || !flowEl.clientHeight) return; const B = easyBook(b), F = B.flow, S = F.sec[RV.sec], t = paperTop(), at = flowAt(t + 4), z = flowAt(t + flowEl.clientHeight), done = flowEl.scrollTop + flowEl.clientHeight > flowEl.scrollHeight - 24; if (!at) return;
+  let p = F.blocks[S.b0].p; for (const q of F.pages) if (q.b >= S.b0 && q.b < S.b1 && (q.b < at.b || q.b <= z.b && $('pm' + q.p) && $('pm' + q.p).getBoundingClientRect().top < t + 16 + RV.size * 1.4)) p = q.p; const stay = RV.stay; if (stay) { if (stay.top === undefined) stay.top = flowEl.scrollTop; if (Math.abs(flowEl.scrollTop - stay.top) < 4) p = stay.p; else RV.stay = null; } RV.p = p; const L = i => F.cum[i.b] + i.f * (F.cum[i.b + 1] - F.cum[i.b]), k = done ? 1 : Math.max(0, Math.min(1, (L(z) - F.cum[S.b0]) / (F.cum[S.b1] - F.cum[S.b0])));
   if (document.activeElement !== $('rPage')) $('rPage').value = p + 1; $('rThin').firstElementChild.style.transform = `scaleX(${k.toFixed(4)})`; $('rThin').setAttribute('aria-valuenow', Math.round(k * 100));
-  if (quiet) return; FP.at[b.fb.key] = Object.assign({ p, b: at.b, f: +at.f.toFixed(3) }, done && RV.end && flowEl.scrollTop > 40 ? { end: 1 } : {}); flowSave();
+  if (quiet) return; FP.at[B.key] = Object.assign({ p, b: at.b, f: +at.f.toFixed(3) }, done && RV.end && flowEl.scrollTop > 40 ? { end: 1 } : {}); flowSave();
 }
 function flowSave() { clearTimeout(RV.keep); RV.keep = setTimeout(() => { RV.keep = 0; LS.set('read', FP.at); }, 400); } addEventListener('pagehide', () => { if (RV.on) flowWhere(); LS.set('read', FP.at); });
 function flowKeepPage() { const b = st.book, B = b.fb; if (b.page < B.first || b.page > B.last) return; const F = flowMake(B), q = F.pages.find(x => x.p === b.page); if (q) { FP.at[B.key] = { p: b.page, b: q.b, f: F.blocks[q.b].t.length ? +(q.c / F.blocks[q.b].t.length).toFixed(3) : 0 }; flowSave(); } }
-function flowResize() { if (RV.on && RV.b) { const a = FP.at[RV.b.fb.key]; flowLook(); if (a) flowTo(a.b, a.f); } }
+function flowResize() { if (RV.on && RV.b) { const a = FP.at[easyBook(RV.b).key]; flowLook(); if (a) flowTo(a.b, a.f); } }
 flowEl.addEventListener('scroll', () => { if (!RV.tick) RV.tick = setTimeout(flowWhere, 140); }, { passive: true });
-const readerPage = b => RV.on && RV.b === b ? RV.p || b.fb.first : b.page;
+const readerPage = b => SP.on && SP.p !== SP.from ? SP.p : RV.on && RV.b === b ? RV.p != null ? RV.p : easyBook(b).first : b.page;
 function flowSize(d) { const i = RV.sizes.indexOf(RV.size), at = flowAt(paperTop() + 4); RV.size = RV.sizes[Math.max(0, Math.min(RV.sizes.length - 1, (i < 0 ? 2 : i) + d))]; LS.set('rsize', RV.size); flowLook(); if (at) flowTo(at.b, at.f); }
 const typeBox = on => { $('rType').classList.toggle('hidden', !on); $('rAa').setAttribute('aria-expanded', !!on); }; $('rAa').onclick = () => typeBox($('rType').classList.contains('hidden')); flowEl.addEventListener('pointerdown', () => typeBox(false));
 $('rLess').onclick = () => flowSize(-1); $('rMoreL').onclick = () => flowSize(1);
 $('rPaper').onclick = () => { RV.paper = $('reader').classList.contains('dim') ? 'light' : 'dark'; LS.set('paper', RV.paper); flowLook(); };
-$('rView').onclick = () => { // the same spot in the other view
-  const b = st.book; if (!b) return; if (b.any === 'flip') { flipBook(b); return; } if (b.any) { let p; do p = 1 + Math.floor(Math.random() * (BM.PAGES - 1)); while (p === b.page); showPage(p, true); return; } if (!b.fb) return; if (RV.on) { flowWhere(); const p = RV.p; b.back = { p, top: flowEl.scrollTop }; readerMode(false); showPage(p); return; }
-  const k = b.back, F = flowMake(b.fb); RV.b = b; readerMode(true); if (k && k.p === b.page && $('flowText').childElementCount) { flowEl.scrollTop = k.top; flowWhere(); return; }
-  if (!flowPage(b.page)) { const near = F.pages.filter(q => q.p < b.page).pop() || F.pages[0]; flowPage(near.p); toast('Page ' + (b.page + 1) + (b.fb.fill === 'noise' ? ' is noise. This is page ' : ' is empty. This is page ') + (near.p + 1) + '.', 3000); }
+$('rView').onclick = () => { // the books that are different at each look
+  const b = st.book; if (!b || !b.any) return; zoomOff(); if (b.any === 'flip') { if (RV.on) { b.page = RV.p; readerMode(false); showPage(b.page); } flipBook(b); return; }
+  let p; do p = 1 + Math.floor(Math.random() * (BM.PAGES - 1)); while (p === readerPage(b)); if (RV.on) { RV.stay = null; easyAt(p); } else showPage(p, true);
 };
+$('rEasy').onclick = () => easySet(!RV.on);
+if (window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) $('rEasy').title = 'Easy read (V)';
+window.addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'v' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !st.book || navStack[navStack.length - 1] !== 'reader' || e.target.matches && e.target.matches('input,textarea,select')) return; e.preventDefault(); easySet(!RV.on); });
 // the flip book: twelve pages a second, until he taps again or the book ends
 let flipT = 0; const flipStop = () => { clearInterval(flipT); flipT = 0; if (st.book && st.book.any === 'flip') $('rView').textContent = 'Flip through'; };
 function flipBook(b) { if (flipT) { flipStop(); return; } $('rView').textContent = 'Stop'; if (b.page === BM.PAGES - 1) showPage(0); flipT = setInterval(() => { if (st.book !== b || b.page === BM.PAGES - 1 || $('reader').classList.contains('hidden')) flipStop(); else showPage(b.page + 1); }, 83); }
 // a tapped page number: go there, and remember where he came from
-function followRef(p) { const b = st.book; if (!b) return; b.trail.push(RV.on ? Object.assign({ flow: 1, sec: RV.sec, p: RV.p }, flowAt(paperTop() + 4)) : { p: b.page }); if (b.trail.length > 200) b.trail.shift(); if (!RV.on) showPage(p, true); else if (!flowPage(p)) { readerMode(false); showPage(p); } trailShow(); }
+function followRef(p) { const b = st.book; if (!b) return; zoomOff(); b.trail.push(RV.on ? Object.assign({ flow: 1, sec: RV.sec, p: RV.p }, flowAt(paperTop() + 4)) : { p: b.page }); if (b.trail.length > 200) b.trail.shift(); if (!RV.on) showPage(p, true); else if (!flowPage(p)) { readerMode(false); showPage(p); } trailShow(); }
 function trailShow() { const b = st.book, t = b && b.trail && b.trail[b.trail.length - 1]; $('rTrail').classList.toggle('hidden', !t); if (t) $('rTrailT').textContent = 'Back to page ' + (t.p + 1); }
-$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; if (t.flow) { if (!RV.on) { RV.b = b; readerMode(true); } if (t.sec !== RV.sec || !flowBlock(t.b)) flowDraw(t.sec); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } trailShow(); };
+$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; zoomOff(); if (t.flow) { if (!RV.on) { RV.b = b; readerMode(true); } if (t.sec !== RV.sec || !flowBlock(t.b)) flowDraw(t.sec); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } trailShow(); };
 // a finger is wider than a word: the nearest page number within reach counts
 function tapRef(box, e) { let best = null, d = 24; for (const a of box.querySelectorAll('a[data-p]')) for (const r of a.getClientRects()) { const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), k = Math.hypot(dx, dy); if (k < d) { d = k; best = a; } } if (best) followRef(+best.dataset.p); return !!best; }
 flowEl.addEventListener('click', e => { if (e.target.closest('button, a[href]') || String(getSelection()).length) return; tapRef(flowEl, e); }); $('page').addEventListener('click', e => { if (st.book && st.book.fb) tapRef($('page'), e); });
@@ -11629,8 +11870,11 @@ async function frontCheck(say) {
     out.push({ name, pass: ok, info }); } catch (err) { out.push({ name, pass: false, info: err.message }); } } } return out;
 }
 /*@dev*/
+// dev: a book opened straight into easy read. 'shelf' is a book of noise from a shelf, else one of the front page
+async function devEasy(what) { LS.set('easyread', true); closeAll(); if (what !== 'shelf') { await frontRead('bottle', 'en', { start: true }); return; } await workerUp; const q = (await call('addr', { kind: 'rand', seed: 7 })).coords; await openBookAt({ side: q.side, shelf: q.shelf, vol: q.vol, floor: BM.sNorm(q.floor), seg: BM.sNorm(q.seg) }, { page: 0 }); }
+$('dEasy').onclick = () => devEasy(); $('dSpread').onclick = () => devEasy('shelf').then(() => levelSet(1)); $('dWhole').onclick = () => devEasy('shelf').then(() => levelSet(2)); $('dEasyShelf').onclick = () => devEasy('shelf');
 $('dFront').onclick = async () => { const o = $('testOut'); const r = await frontCheck(n => { o.textContent = 'Opening ' + n + '\u2026'; }); o.innerHTML = `<b>${r.filter(x => x.pass).length}/${r.length} books are right</b><br>` + r.map(x => (x.pass ? 'PASS ' : 'FAIL ') + esc(x.name) + (x.info ? ' (' + esc(x.info) + ')' : '')).join('<br>'); };
-window.BabelFront = { FP, RV, WH, frontCoords, frontRead, frontWalk, frontKnow, frontCheck, frontShow, frontIn, frontAct, codeOf, codeOpen, codeGo, refOf, followRef, flowPage, flowAt, flowWhere, typo, pageRefs, ask, standBefore, get prevPlace() { return prevPlace; } };   // dev and tests
+window.BabelFront = { FP, RV, WH, get SP() { return SP; }, get WB() { return WB; }, spreadSet, levelSet, easySet, easyBook, t: { openBookAt: (c, o) => openBookAt(c, o), call: (...a) => call(...a), flowMake, showPage, ownPut, closeAll: () => closeAll(), immApply: () => immApply(), sNorm: v => BM.sNorm(v) }, frontCoords, frontRead, frontWalk, frontKnow, frontCheck, frontShow, frontIn, frontAct, codeOf, codeOpen, codeGo, refOf, followRef, flowPage, flowAt, flowWhere, typo, pageRefs, ask, standBefore, get prevPlace() { return prevPlace; } };   // dev and tests
 /*@/dev*/
 
 // =====================================================================
@@ -12491,29 +12735,30 @@ function paintCore() {
 
   // ---------- a photo: one page of it (80 x 40 characters) ----------
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  function boxBlur(a, w, h, out) { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0, n = 0; for (let j = y > 0 ? -1 : 0; j <= (y < h - 1 ? 1 : 0); j++) for (let i = x > 0 ? -1 : 0; i <= (x < w - 1 ? 1 : 0); i++) { v += a[(y + j) * w + x + i]; n++; } out[y * w + x] = v / n; } return out; }
+  function* boxBlur(a, w, h, out) { for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) { let v = 0, n = 0; for (let j = y > 0 ? -1 : 0; j <= (y < h - 1 ? 1 : 0); j++) for (let i = x > 0 ? -1 : 0; i <= (x < w - 1 ? 1 : 0); i++) { v += a[(y + j) * w + x + i]; n++; } out[y * w + x] = v / n; } if ((y & 15) === 15) yield; } return out; }
   // gray: light 0..1 a dot, -1 outside the picture; (640 + 2 m) x (640 + 2 m) dots, or with quick one value for 4 x 4 dots (160 x 160, no margin)
-  function photo(gray, m, P, K, quick, px, py) {
+  function* photoSteps(gray, m, P, K, quick, px, py) { // yields often: a caller without a worker stops in between
     const W = quick ? 160 : 640 + 2 * m, H = W, n = W * H;
     let v = new Float32Array(n); const inside = new Uint8Array(n), lo = P.black, span = Math.max(0.02, P.white - P.black);
     for (let i = 0; i < n; i++) {
       let x = gray[i]; inside[i] = x >= 0 ? 1 : 0; if (x < 0) x = 1;
+      if ((i & 32767) === 32767) yield;
       x = (x - lo) / span; x = x < 0 ? 0 : x > 1 ? 1 : x; if (P.gamma !== 1) x = Math.pow(x, 1 / P.gamma); x = (x - 0.5) * P.contrast + 0.5 + P.bright; v[i] = x < 0 ? 0 : x > 1 ? 1 : x;
     }
     if (!quick) {
       let t = new Float32Array(n);
-      for (let k = 0; k < Math.floor(P.blur); k++) { boxBlur(v, W, H, t); const s = v; v = t; t = s; }
-      if (P.blur % 1) { boxBlur(v, W, H, t); const f = P.blur % 1; for (let i = 0; i < n; i++) v[i] += (t[i] - v[i]) * f; }
-      if (P.sharp) { const a = boxBlur(boxBlur(v, W, H, t), W, H, new Float32Array(n)); for (let i = 0; i < n; i++) { const x = v[i] + P.sharp * 1.6 * (v[i] - a[i]); v[i] = x < 0 ? 0 : x > 1 ? 1 : x; } }
+      for (let k = 0; k < Math.floor(P.blur); k++) { yield* boxBlur(v, W, H, t); const s = v; v = t; t = s; }
+      if (P.blur % 1) { yield* boxBlur(v, W, H, t); const f = P.blur % 1; for (let i = 0; i < n; i++) v[i] += (t[i] - v[i]) * f; }
+      if (P.sharp) { const a = yield* boxBlur(yield* boxBlur(v, W, H, t), W, H, new Float32Array(n)); for (let i = 0; i < n; i++) { if ((i & 32767) === 32767) yield; const x = v[i] + P.sharp * 1.6 * (v[i] - a[i]); v[i] = x < 0 ? 0 : x > 1 ? 1 : x; } }
     }
     const D = new Float32Array(n); for (let i = 0; i < n; i++) D[i] = inside[i] ? (P.invert ? v[i] : 1 - v[i]) : 0;
     // edges: the slope of the softened picture, thinned to its crest, so that an outline is one stroke wide
     let E = null;
     if (!quick && P.edge > 0) {
-      const s = boxBlur(boxBlur(D, W, H, new Float32Array(n)), W, H, new Float32Array(n)), gx = new Float32Array(n), gy = new Float32Array(n), g = new Float32Array(n); E = new Uint8Array(n);
-      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; gx[i] = s[i - W + 1] + 2 * s[i + 1] + s[i + W + 1] - s[i - W - 1] - 2 * s[i - 1] - s[i + W - 1]; gy[i] = s[i + W - 1] + 2 * s[i + W] + s[i + W + 1] - s[i - W - 1] - 2 * s[i - W] - s[i - W + 1]; g[i] = Math.hypot(gx[i], gy[i]); }
+      const s = yield* boxBlur(yield* boxBlur(D, W, H, new Float32Array(n)), W, H, new Float32Array(n)), gx = new Float32Array(n), gy = new Float32Array(n), g = new Float32Array(n); E = new Uint8Array(n);
+      for (let y = 1; y < H - 1; y++, (y & 15) || (yield)) for (let x = 1; x < W - 1; x++) { const i = y * W + x; gx[i] = s[i - W + 1] + 2 * s[i + 1] + s[i + W + 1] - s[i - W - 1] - 2 * s[i - 1] - s[i + W - 1]; gy[i] = s[i + W - 1] + 2 * s[i + W] + s[i + W + 1] - s[i - W - 1] - 2 * s[i - W] - s[i - W + 1]; g[i] = Math.hypot(gx[i], gy[i]); }
       const least = 0.62 - 0.52 * P.edge;
-      for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      for (let y = 2; y < H - 2; y++, (y & 15) || (yield)) for (let x = 2; x < W - 2; x++) {
         const i = y * W + x; if (g[i] < least) continue;
         if (!P.bg && !(inside[i - 3] && inside[i + 3] && inside[i - 3 * W] && inside[i + 3 * W])) continue;   // the picture's own border is not a line in it
         const ax = Math.abs(gx[i]), ay = Math.abs(gy[i]), step = ax > 2.4 * ay ? 1 : ay > 2.4 * ax ? W : (gx[i] > 0) === (gy[i] > 0) ? W + 1 : W - 1;
@@ -12523,6 +12768,7 @@ function paintCore() {
     const out = new Uint8Array(3200).fill(32), R = K.ramp, top = R.length - 1, dens = K.dens, cw = quick ? 2 : CW, ch = quick ? 4 : CH, off = quick ? 0 : m;
     const fill = P.detail < 0.75 ? 1 : Math.max(0, (1 - P.detail) * 4), err = new Float32Array(82 * 42), cell = new Float32Array(DOTS), edge = new Float32Array(DOTS);
     for (let r = 0; r < 40; r++) for (let c = 0; c < 80; c++) {
+      if ((c & 7) === 0) yield;
       let sum = 0, count = 0;
       for (let y = 0; y < ch; y++) for (let x = 0, o = (off + r * ch + y) * W + off + c * cw; x < cw; x++, o++) { sum += D[o]; if (!quick) { cell[y * CW + x] = D[o]; if (E) { edge[y * CW + x] = E[o]; count += E[o]; } } }
       const i = r * 80 + c, t = sum / (cw * ch) * fill;
@@ -12548,6 +12794,7 @@ function paintCore() {
     }
     return out;
   }
+  function photo(gray, m, P, K, quick, px, py) { const it = photoSteps(gray, m, P, K, quick, px, py); let r; do r = it.next(); while (!r.done); return r.value; }
   // what a photo job needs to know about a set of characters
   function kit(raw, set, shades, all) {
     const pool = [...new Set([32].concat(set))], blurred = [], dens = [];
@@ -12555,7 +12802,7 @@ function paintCore() {
     const R = ramp(raw, set, shades), strokes = ' ()/\\|_-\'.,`:;^"~=<>'.split('').map(s => s.charCodeAt(0)).filter(c => pool.includes(c));
     return { ramp: R, max: dens[R[R.length - 1] - 32], dens, blurred, pool, lines: shapes(raw, strokes.length > 2 ? strokes : pool, all) };
   }
-  return { CW, CH, DOTS, blur, prior, lie, shapes, nearest, density, ramp, photo, kit };
+  return { CW, CH, DOTS, blur, prior, lie, shapes, nearest, density, ramp, photo, photoSteps, kit };
 }
 
 // ---------- the drawing, its brushes, the screen, the finder ----------
@@ -12822,6 +13069,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   // ---------- the draft, kept on the device while unfinished: one record a page ----------
   let saveT = 0, loaded = null, touched = false; const savedKeys = new Set();
   function changed() { touched = true; buttons(); later(); }
+  const galShow = () => $('ptGal').classList.toggle('hidden', isBlank(D));   // there is something to hang
   function later() { clearTimeout(saveT); saveT = setTimeout(save, 300); }
   function save() {
     clearTimeout(saveT); saveT = 0; if (!touched) return; const jobs = [];
@@ -12852,7 +13100,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     '<div class="pt-bar"><button type="button" id="ptPages">Size 1x1</button><button type="button" id="ptPaste">Paste</button><button type="button" id="ptPhoto">Photo</button><button type="button" id="ptLines" aria-pressed="true">Page lines</button></div>' +
     '<div id="ptNote" class="hidden" role="status"></div><div id="ptBox">' + /*@dev*/ '<button type="button" id="ptSample" class="hidden">Sample</button>' + /*@/dev*/ '</div>' +
     '<textarea id="ptKeys" rows="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type here"></textarea>' +
-    '<div class="pt-bar" id="ptFind"><label><span>Page</span><input id="ptPage" type="number" inputmode="numeric" min="1" max="410" value="1"></label><label><span>Other pages</span><select id="ptRest"><option value="page">noise</option><option value="blank">blank</option></select></label><button type="button" class="pri" id="ptGo">Find this book</button></div>' +
+    '<div class="pt-bar" id="ptFind"><label><span>Page</span><input id="ptPage" type="number" inputmode="numeric" min="1" max="410" value="1"></label><label><span>Other pages</span><select id="ptRest"><option value="page">noise</option><option value="blank">blank</option></select></label><button type="button" class="pri" id="ptGo">Find this book</button><button type="button" id="ptGal" class="hidden">Put in the gallery</button></div>' +
     '<div class="pt-bar hidden" id="ptPlaceBar"><button type="button" id="ptNo">Cancel</button><button type="button" id="ptShrink">Shrink to one page</button><button type="button" class="pri" id="ptPut">Place it here</button></div>');
   sheet('paintSym', 'Choose a symbol', head('Brush symbol') + '<div class="sh-body"><div id="ptSyms"></div></div>', 'half', true);
   sheet('paintOut', 'Your book', head('Your book') + '<div class="sh-body" id="ptOut"></div>');
@@ -12888,7 +13136,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   function resized() {
     $('ptPages').textContent = 'Size ' + D.nx + 'x' + D.ny; const n = D.nx * D.ny, max = n === 1 ? BM.PAGES : BM.PAGES - n; $('ptPage').max = max; if (+$('ptPage').value > max) $('ptPage').value = 1;
     $('ptPage').previousSibling.textContent = n === 1 ? 'Page' : 'Cover page';
-    if (typing && (typing.gx >= D.nx * PC || typing.gy >= D.ny * PL)) typing = null; view.all();
+    if (typing && (typing.gx >= D.nx * PC || typing.gy >= D.ny * PL)) typing = null; view.all(); galShow();
   }
   // a new size; what is drawn stays where it is (pages outside a smaller size are kept and come back with a bigger one)
   function setSize(nx, ny) { if (stroke) end(); nx = Math.max(1, Math.round(nx) || 1); ny = Math.max(1, Math.round(ny) || 1); if (nx * ny > MAXPAGES) return false; D.nx = nx; D.ny = ny; view.fit = true; resized(); touched = true; later(); return true; }
@@ -12939,7 +13187,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     $('ptTools').querySelectorAll('[data-t]').forEach(b => { b.classList.toggle('on', b.dataset.t === tool); b.setAttribute('aria-pressed', b.dataset.t === tool); });
     $('ptTools').querySelector('[data-t="sym"] span').textContent = 'Symbol ' + String.fromCharCode(symbol);
     $('ptSize').innerHTML = '<i style="width:' + (5 + size * 6) + 'px;height:' + (5 + size * 6) + 'px"></i>' + names[size]; $('ptSize').disabled = tool === 'type';
-    $('ptUndo').disabled = !undoS.length; $('ptRedo').disabled = !redoS.length;
+    $('ptUndo').disabled = !undoS.length; $('ptRedo').disabled = !redoS.length; galShow();
   }
   function pick(t) { if (stroke) end(); hush(); tool = t; if (t !== 'type') { typing = null; $('ptKeys').blur(); } buttons(); view.over(); }
   $('ptTools').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; const t = b.dataset.t; if (t === 'sym') { pick(t); openSheet('paintSym'); return; } pick(t); if (t === 'type') { say('Tap a place on the page, then type.'); typeAt(typing ? typing.gx : 0, typing ? typing.gy : 0); } };
@@ -13016,21 +13264,25 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   // ---------- finding the book ----------
   const pageNo = () => { const n = D.nx * D.ny; return Math.max(1, Math.min(n === 1 ? BM.PAGES : BM.PAGES - n, Math.round(+$('ptPage').value) || 1)) - 1; };
   let found = null, finding = false;
-  async function find() {
-    if (finding) return; unplace(); if (stroke) end(); match();
-    if (isBlank(D)) { say('Draw something first.'); return; }
+  async function locate() { // -> the book that holds the drawing as it is now (also in found), or null
+    if (finding) return null; unplace(); if (stroke) end(); match();
+    if (isBlank(D)) { say('Draw something first.'); return null; }
     const n = D.nx * D.ny, page = pageNo(), rest = $('ptRest').value, start = page * PN, sd = nextSeed(); $('ptPage').value = page + 1;
     const parts = []; if (n > 1) parts.push(cover(D.nx, D.ny, title)); for (let py = 0; py < D.ny; py++) for (let px = 0; px < D.nx; px++) parts.push(pageText(D, px, py)); const t = parts.join('');
     const snapshot = surface(D.nx, D.ny); for (const [k, tl] of D.tiles) snapshot.tiles.set(k, copyTile(tl));
     finding = true; let r; const t0 = performance.now();
     try { r = await withWork(n > 1 ? 'Finding your picture\u2026' : 'Finding your page\u2026', async prog => { await workerUp; return call('find', { text: t, start, mode: 'unbroken', surround: rest, seed: sd }, m => prog(m.progress)); }, 120000); }
-    catch (e) { if (!e.cancelled) toast('It could not be found: ' + e.message, 4000); return; } finally { finding = false; }
+    catch (e) { if (!e.cancelled) toast('It could not be found: ' + e.message, 4000); return null; } finally { finding = false; }
     stats.find = performance.now() - t0;
     const c = r.vols[0].coords; c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg);
     const recipe = { b: { k: 'f', t, st: start, md: 'unbroken', fl: rest, sd, v: 0 }, df: 0, ds: 0 }, long = t.length > MAXSTORE;   // too long for the small storage: the place itself is kept instead
     c.r = long ? placeRecipe(c.floor, c.seg) : recipe;
     found = { c, page, pages: n, text: t, rest, recipe: c.r, content: r.content, why: r.why, surf: snapshot, sd, long };
-    const others = Math.floor((BM.N - t.length) * BM.LOG10_95), where = n > 1 ? `the cover on page ${page + 1} and your picture on pages ${page + 2} to ${page + 1 + n}` : `your drawing on page ${page + 1}`;
+    return found;
+  }
+  async function find() {
+    if (!await locate()) return;
+    const { c, page, pages: n, rest, long } = found, others = Math.floor((BM.N - found.text.length) * BM.LOG10_95), where = n > 1 ? `the cover on page ${page + 1} and your picture on pages ${page + 2} to ${page + 1 + n}` : `your drawing on page ${page + 1}`;
     $('ptOut').innerHTML = `<div class="card"><div class="big">Found</div><p>Countless books have exactly ${where}: about 10<sup>${BM.fmtInt(others)}</sup> of them. This is one of them. Its other pages are ${rest === 'blank' ? 'blank' : 'noise'}.</p>
       <div>Floor ${numLink(c.floor, 'Floor')}<br>Segment ${numLink(c.seg, 'Segment')}</div><div>${esc(placeLine(c).replace(/ · /g, ', '))}, page ${page + 1}<br>Book number ${bookNumHTML(c)}</div>
       <button type="button" class="pri wide" id="ptOpen">Open at page ${page + 1}</button>
@@ -13044,14 +13296,56 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     openSheet('paintOut'); $('ptOut').scrollTop = 0; recEvent('paint', { page, pages: n });
   }
   $('ptGo').onclick = find;
-  async function share() {
+  function asBook() { // the found book as the sharing wants it
     let recipe = found.recipe;
     if (found.long) { recipe = { b: { k: 'f', t: '', big: true, st: found.page * PN, md: 'unbroken', fl: found.rest, sd: found.sd, v: 0 }, df: 0, ds: 0 }; if (typeof longText !== 'undefined') longText = { sd: found.sd, t: found.text }; }
-    const b = { c: found.c, page: found.page, runs: [], content: found.content, recipe };
+    return { c: found.c, page: found.page, runs: [], content: found.content, recipe };
+  }
+  async function share() {
+    const b = asBook();
     if (window.BabelShare && typeof shareBook === 'function') { await shareBook(b); return; }
     try { const s = await codeOf(refOf(b)); if (await copyText(s, 'Place', () => ask({ head: 'Copy this code', text: 'Copying is blocked here. Hold a finger on the code, choose all of it and copy it.', value: s, yes: 'Done' }))) toast('Place copied: ' + s.length + ' letters. Whoever gets them can paste them under Map, Type numbers.', 4500); }
     catch (e) { toast(found.long ? 'A picture this large is too long for a code. Its number can still be copied.' : e.message || 'No code could be made.', 5000); }
   }
+  // ---------- the gallery: the drawing's letters and where its book stands go to the owner's queue. A photo it was made from never does ----------
+  const GAL_MAX = 400, HANG_MAX = 100;   // pages: the store's limit, and what the device's small storage can keep
+  sheet('paintGal', 'Put in the gallery', head('Put in the gallery') + '<div class="sh-body"><div id="pgPic"></div><p id="pgWhat"></p><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (may be left empty)<input id="pgName" maxlength="16" autocomplete="off"></label><button type="button" class="pri wide" id="pgSend"></button><p id="pgMsg" role="status"></p></div>', '', true);
+  const galUp = () => !!wallStore() && shareStoreUp();
+  const galSize = () => D.nx * D.ny;
+  $('ptGal').onclick = () => {
+    unplace(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
+    const up = galUp(), made = pictureCanvas(D); $('pgPic').innerHTML = ''; $('pgPic').appendChild(made.c);
+    $('pgTitle').value = (title || 'Untitled').slice(0, 40); $('pgName').value = LS.get('painter', '');
+    $('pgWhat').textContent = up ? 'What gets sent: the letters of this drawing and where its book stands. A photo you used stays on your device. It shows in the lobby after the owner approves it.'
+      : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.';
+    $('pgSend').textContent = up ? 'Send to the gallery' : 'Hang it in my lobby'; $('pgSend').disabled = galSize() > (up ? GAL_MAX : HANG_MAX);
+    $('pgMsg').textContent = $('pgSend').disabled ? (up ? 'The gallery takes at most ' + GAL_MAX + ' pages.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall.') : '';
+    openSheet('paintGal');
+  };
+  const GAL_SAYS = { origin: 'The gallery takes pictures only from the public web page.', slow_down: 'That is enough for today: five pictures a day. Try again tomorrow.', full: 'The gallery is full for today. Try again tomorrow.', busy: 'The gallery is busy. Try again in a moment.', setup: 'The gallery is not set up yet.', bad_field: 'The gallery did not take the title or the name (links are not allowed).' };
+  $('pgSend').onclick = async () => {
+    const btn = $('pgSend'), msg = t => { $('pgMsg').textContent = t; }; if (btn.disabled) return;
+    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(); if (!name) { msg('Give it a title first.'); return; }
+    btn.disabled = true; msg('Getting it ready\u2026'); LS.set('painter', painter); let done = false;
+    try {
+      const s = surface(D.nx, D.ny); for (const [k, t] of D.tiles) s.tiles.set(k, copyTile(t));
+      const q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny), hang = { title: name, painter, across: s.nx, down: s.ny, width: q.width, height: q.height };
+      if (!galUp()) {
+        if (!wallHang(Object.assign({ preview: q.preview, rows: rowsOf(s) }, hang))) throw new Error('it could not be kept on this device');
+        msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
+      } else {
+        if (!await locate()) { msg('Not sent.'); return; }
+        const p = await sharePlan(asBook()); let code = p.code;
+        if (!code) try { code = await shareStore(p); } catch (e) { if (!p.spare) throw e; code = p.spare; }
+        let bytes = ''; for (const v of q.preview) bytes += String.fromCharCode(v);
+        msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000); let r, j = {};
+        try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code, preview: btoa(bytes) }, hang)) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
+        if (!r.ok) { msg(GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
+        msg(j.status === 'shown' ? 'This picture already hangs in the gallery.' : j.status === 'refused' || j.status === 'hidden' ? 'The owner has already decided not to show this picture.' : 'Sent. It shows in the lobby after the owner approves it.'); done = true;
+      }
+    } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
+    finally { btn.disabled = done; }
+  };
   // the drawing as a PNG: letters as large as a phone's memory allows (4,000 pixels a side at most)
   function pictureCanvas(s) {
     const cols = s.nx * PC, lines = s.ny * PL, cw = Math.max(1, Math.min(16, Math.floor(3900 / Math.max(cols, lines * 2)))), m = Math.min(48, cw * 3), c = document.createElement('canvas'); c.width = cw * cols + 2 * m; c.height = cw * 2 * lines + 2 * m; const x = c.getContext('2d'); x.fillStyle = '#fffcf4'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high';
@@ -13224,14 +13518,20 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   const BASE = { zoom: 1, turn: 0, shape: 2, bright: 0, contrast: 1, gamma: 1, black: 0, white: 1, sharp: 0.6, blur: 0, edge: 0.35, detail: 0.3, amount: 0.6, shades: 12, bg: 0, dither: 'spread', set: 'all', invert: false };
   const LOOKS = { Photo: {}, Portrait: { gamma: 1.15, contrast: 1.15, blur: 0.5, sharp: 1.2, edge: 0.45, detail: 0.25, amount: 0.4, shades: 14 }, 'Line drawing': { set: 'lines', edge: 0.75, detail: 1, blur: 0.5, sharp: 0, dither: 'none' }, 'Strong contrast': { contrast: 1.8, black: 0.12, white: 0.88, shades: 4, edge: 0.3, detail: 0, dither: 'none' }, Soft: { contrast: 0.85, blur: 1.5, sharp: 0, edge: 0, detail: 0, amount: 1, shades: 8 } };
   let Q = Object.assign({}, BASE), own = ' .oO@', quarter = 0, mirror = false, fill = false, pan = { x: 0, y: 0 }, img = null, src = null, srcKey = '';
-  const prev = P.surface(1, 1); let pv = null, gen = 0, busy = false, again = false; const times = { quick: 0, full: 0 };
+  const prev = P.surface(1, 1); let pv = null; const times = { quick: 0, full: 0 }, ACROSS = 20;   // pages each way at most
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const canvas2d = (c, o) => c.getContext('2d', Object.assign({ willReadFrequently: true }, o));   // kept in ordinary memory: a canvas on the graphics chip would be read back for every page
 
   const row = ([k, label, a, b, s]) => `<div class="ph-s"><label for="ph_${k}"><span>${label}</span><output id="phv_${k}"></output></label><div><input type="range" id="ph_${k}" min="${a}" max="${b}" step="${s}"><button type="button" data-r="${k}" aria-label="Reset ${label}">Reset</button></div></div>`;
   P.sheet('paintPhoto', 'Photo', P.head('Photo into characters') +
     '<div id="phMain"><div id="phBox"><canvas id="phBefore" class="hidden"></canvas><div id="phBusy" class="hidden">Working\u2026</div></div>' +
     '<div class="sh-body" id="phCtl"><div class="row two"><button type="button" id="phPick">Choose a photo</button><button type="button" id="phCam">Take one</button></div>' +
     '<div class="ph-looks">' + Object.keys(LOOKS).map(n => `<button type="button" data-look="${n}">${n}</button>`).join('') + '</div>' +
-    '<div class="row two"><label class="f">Size in pages<select id="phSize"></select></label><label class="f">Letters<select id="phSet"><option value="all">All 95</option><option value="classic">Classic .:-=+*#%@</option><option value="lines">Lines only</option><option value="letters">Letters only</option><option value="digits">Digits only</option><option value="own">My own set</option></select></label></div>' +
+    '<div class="row two"><label class="f">Pages across<select id="phNx"></select></label><label class="f">Pages down<select id="phNy"></select></label></div>' +
+    '<div id="phQuick">' + [1, 2, 3, 5, 9, 20].map(n => `<button type="button" data-size="${n}">${n}x${n}</button>`).join('') + '</div>' +
+    '<button type="button" id="phMatch" class="wide">Match the photo\u2019s shape</button><p class="small" id="phLetters" role="status"></p>' +
+    /*@dev*/ '<div class="row two hidden" id="phTest"><button type="button" data-test="l">Test photo: wide</button><button type="button" data-test="p">Test photo: tall</button></div>' + /*@/dev*/
+    '<label class="f">Letters<select id="phSet"><option value="all">All 95</option><option value="classic">Classic .:-=+*#%@</option><option value="lines">Lines only</option><option value="letters">Letters only</option><option value="digits">Digits only</option><option value="own">My own set</option></select></label>' +
     '<label class="f hidden" id="phOwnL">My own set<input id="phOwn" type="text" maxlength="95" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>' +
     '<div class="row two"><button type="button" id="phFill">Whole photo</button><button type="button" id="phTurn">Turn 90</button><button type="button" id="phMirror">Mirror</button><button type="button" id="phInvert">Invert</button></div>' +
     '<p class="small">Drag the preview to move the photo in its frame. Two fingers look closer.</p>' + SLIDERS.slice(0, 12).map(row).join('') +
@@ -13239,22 +13539,12 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     '<div class="pt-bar" id="phBar"><button type="button" id="phNo">Cancel</button><button type="button" id="phHold">Hold: before</button><button type="button" id="phAuto">Auto</button><button type="button" class="pri" id="phUse">Use it</button></div>' +
     '<input id="phFile" type="file" accept="image/*" hidden><input id="phShot" type="file" accept="image/*" capture="environment" hidden>', '', true);
 
-  // the worker that does the arithmetic, made from paintCore itself
-  const workers = []; let jid = 0, kitKey = '', lastKit = null; const jobs = new Map(), many = () => Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
-  function workerAt(n) {
-    if (!workers[n]) {
-      const code = paintCore.toString() + '\nconst C=paintCore();let K=null;onmessage=e=>{const d=e.data;if(d.kit){const k=d.kit;K=C.kit(k.raw,k.set,k.shades,k.all);return;}const out=C.photo(d.gray,d.m,d.P,K,d.quick,d.px,d.py);postMessage({id:d.id,chars:out},[out.buffer]);};';
-      const worker = workers[n] = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))); worker.onmessage = e => { const f = jobs.get(e.data.id); if (f) { jobs.delete(e.data.id); f(e.data.chars); } }; worker.onerror = e => logError('Photo worker: ' + (e.message || 'error'));
-      if (lastKit) worker.postMessage(lastKit);
-    }
-    return workers[n];
-  }
   const setCodes = () => { if (Q.set === 'all') return Array.from({ length: 95 }, (_, i) => 32 + i); const s = codesOf(BM.cleanText(Q.set === 'own' ? own : SETS[Q.set]).text).filter(c => c >= 32); return [...new Set([32].concat(s.length ? s : codesOf(SETS.classic)))]; };
 
   // the photo, at most 1600 dots a side, with its plain background taken out if asked
   function source() {
     const key = Q.bg + '|' + img.width + 'x' + img.height; if (src && srcKey === key) return src; srcKey = key;
-    const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); const g = canvas2d(c); g.drawImage(img, 0, 0, c.width, c.height);
     if (Q.bg > 0) {   // from the border inwards, everything near the border's colour
       const s = Math.min(1, 320 / Math.max(c.width, c.height)), m = document.createElement('canvas'); m.width = Math.max(1, Math.round(c.width * s)); m.height = Math.max(1, Math.round(c.height * s)); const mg = m.getContext('2d', { willReadFrequently: true }); mg.drawImage(c, 0, 0, m.width, m.height);
       const W = m.width, H = m.height, d = mg.getImageData(0, 0, W, H).data, edge = []; for (let x = 0; x < W; x++) edge.push(x, (H - 1) * W + x); for (let y = 0; y < H; y++) edge.push(y * W, y * W + W - 1);
@@ -13265,40 +13555,100 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     return (src = c);
   }
   // the photo laid into the frame of the pages (640 dots a page each way), onto g, scaled by k and moved by (ox, oy)
-  function lay(g, k, ox, oy) {
+  function lay(g, k, ox, oy, ky) {
     const s = source(), W = prev.nx * 640, H = prev.ny * 640, sq = 2 / Q.shape, turned = quarter % 2 === 1, bw = turned ? s.height : s.width, bh = (turned ? s.width : s.height) * sq, sc = (fill ? Math.max : Math.min)(W / bw, H / bh) * Q.zoom;
-    g.setTransform(k, 0, 0, k, ox, oy); g.translate(W * (0.5 + pan.x), H * (0.5 + pan.y)); g.scale(1, sq); g.rotate((quarter * 90 + Q.turn) * Math.PI / 180); g.scale(mirror ? -sc : sc, sc); g.drawImage(s, -s.width / 2, -s.height / 2); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.setTransform(k, 0, 0, ky || k, ox, oy); g.translate(W * (0.5 + pan.x), H * (0.5 + pan.y)); g.scale(1, sq); g.rotate((quarter * 90 + Q.turn) * Math.PI / 180); g.scale(mirror ? -sc : sc, sc); g.drawImage(s, -s.width / 2, -s.height / 2); g.setTransform(1, 0, 0, 1, 0, 0);
   }
-  const work = document.createElement('canvas');
-  function grayPage(px, py, quick) {
-    const m = quick ? 0 : 3, n = quick ? 160 : 640 + 2 * m, k = quick ? 0.25 : 1; if (work.width !== n) work.width = work.height = n; const g = work.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.imageSmoothingQuality = 'high';
-    lay(g, k, m - px * 640 * k, m - py * 640 * k); const d = g.getImageData(0, 0, n, n).data, gray = new Float32Array(n * n); for (let i = 0; i < n * n; i++) gray[i] = d[i * 4 + 3] < 128 ? -1 : (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
-    return { gray, m };
+  const work = document.createElement('canvas'), small = document.createElement('canvas');
+  const lightOf = d => { const n = d.length / 4, gray = new Float32Array(n); for (let i = 0; i < n; i++) gray[i] = d[i * 4 + 3] < 128 ? -1 : (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255; return gray; };
+  function grayPage(px, py) { // one page of the frame, 640 dots each way and a margin of 3
+    const m = 3, n = 640 + 2 * m; if (work.width !== n) work.width = work.height = n; const g = canvas2d(work); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.imageSmoothingQuality = 'high';
+    lay(g, 1, m - px * 640, m - py * 640); return { gray: lightOf(g.getImageData(0, 0, n, n).data), m };
   }
-  function job(px, py, quick, n) {
-    const { gray, m } = grayPage(px, py, quick), id = ++jid;
-    return new Promise(res => { jobs.set(id, res); workerAt(n || 0).postMessage({ id, gray, m, P: Q, quick, px, py }, [gray.buffer]); });
+
+  // ---------- who does the arithmetic: a worker made from paintCore itself; where none starts or one dies, this page, in short pieces ----------
+  const workers = [], jobs = new Map(); let jid = 0, mode = '', probing = null, patience = 30000;
+  const lanes = () => mode === 'worker' ? Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1)) : 1;   // two at most: each holds some 20 MB while it works
+  function spawn(n) {
+    const code = paintCore.toString() + '\nconst C=paintCore();let K=null;onmessage=e=>{const d=e.data;if(d.ping){postMessage({id:d.id,pong:1});return;}if(d.kit){const k=d.kit;K=C.kit(k.raw,k.set,k.shades,k.all);return;}const out=C.photo(d.gray,d.m,d.P,K,false,d.px,d.py);postMessage({id:d.id,chars:out},[out.buffer]);};';
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), w = workers[n] = new Worker(url);
+    w.onmessage = e => { const f = jobs.get(e.data.id); if (f) f.done(e.data.chars || true); };
+    w.onerror = e => { if (e.preventDefault) e.preventDefault(); for (const f of [...jobs.values()]) if (f.w === w) f.done(null); };
+    return w;
   }
+  function ask1(w, msg, transfer, ms) { // -> the answer, or null when the worker fails or stays silent
+    return new Promise(res => { const id = ++jid, t = setTimeout(() => done(null), ms), done = v => { clearTimeout(t); jobs.delete(id); res(v); }; jobs.set(id, { w, done }); try { w.postMessage(Object.assign({ id }, msg), transfer); } catch (e) { done(null); } });
+  }
+  const dropWorkers = () => { for (const w of workers) if (w) w.terminate(); workers.length = 0; for (const f of [...jobs.values()]) f.done(null); };
+  function probe() { // can a worker made from a blob start here? (some frames forbid it)
+    return probing || (probing = (async () => { let ok = false; try { ok = !!await ask1(spawn(0), { ping: 1 }, [], 5000); } catch (e) { } if (!ok) dropWorkers(); if (!mode) mode = ok ? 'worker' : 'slices'; })());
+  }
+  const pause = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  let kitNow = null;
+  async function kitFor() {
+    await P.ready(); const set = setCodes(), key = set.join() + '|' + Q.shades + '|' + (Q.set === 'all');
+    if (!kitNow || kitNow.key !== key) kitNow = { key, set, ramp: C.ramp(P.raw, set, Q.shades), msg: { kit: { raw: P.raw, set, shades: Q.shades, all: Q.set === 'all' } }, K: null };
+    return kitNow;
+  }
+  async function convert(px, py, S, kit, lane, g) { // one page in full -> its characters, or null if a newer job has begun
+    await probe(); if (g !== gen) return null;
+    if (mode === 'worker') {
+      const { gray, m } = grayPage(px, py); let w = workers[lane], out = null;
+      try { w = w || spawn(lane); if (w.kit !== kit.key) { w.postMessage(kit.msg); w.kit = kit.key; } out = await ask1(w, { gray, m, P: S, px, py }, [gray.buffer], patience); } catch (e) { }
+      if (out) return out;
+      if (mode === 'worker') { mode = 'slices'; dropWorkers(); logQuiet('Photo worker failed: working in the page'); }
+      if (g !== gen) return null;
+    }
+    await pause(); if (g !== gen) return null;
+    kit.K = kit.K || C.kit(P.raw, kit.set, kit.msg.kit.shades, kit.msg.kit.all);
+    const { gray, m } = grayPage(px, py), it = C.photoSteps(gray, m, S, kit.K, false, px, py); let t = performance.now();
+    for (;;) { const r = it.next(); if (r.done) return r.value; if (performance.now() - t > 4) { await pause(); if (g !== gen) return null; t = performance.now(); } }
+  }
+  const logQuiet = m => { try { recEvent('error', m); } catch (e) { } };
+
+  // ---------- latest wins: every change begins a new job (gen); a rough picture at once, the full one when things are quiet ----------
+  let gen = 0, doneGen = 0, fullT = 0, roughP = null, drag = false, at = { page: 0, of: 0 };
   const order = () => { const out = []; for (let py = 0; py < prev.ny; py++) for (let px = 0; px < prev.nx; px++) out.push([px, py]); return out; };
-  function show(px, py, chars) { let t = prev.tiles.get(P.pkey(px, py)); if (!t) { P.setChar(prev, px * PC, py * PL, 64); t = prev.tiles.get(P.pkey(px, py)); } t.chars.set(chars); t.stale = true; pv.all(); }
-  // the newest settings are always worked out; a large picture first roughly (shades only), then page by page in full
-  async function run() {
-    gen++; if (!img) return; if (busy) { again = true; return; } busy = true; $('phBusy').classList.remove('hidden');
-    try {
-      do {
-        again = false; const t0 = performance.now(), set = setCodes(), key = set.join() + '|' + Q.shades; await P.ready();
-        if (key !== kitKey) { kitKey = key; lastKit = { kit: { raw: P.raw, set, shades: Q.shades, all: Q.set === 'all' } }; workers.forEach(w => w.postMessage(lastKit)); }
-        const pages = order(), side = pages.length > 9 ? many() : 1;
-        // every page once, `side` of them at a time, each on its own worker; a newer setting stops a picture of several pages
-        const each = async (quick, note) => { let next = 0, done = 0; await Promise.all(Array.from({ length: side }, async (_, w) => { while (next < pages.length && !(again && pages.length > 1)) { const [x, y] = pages[next++]; show(x, y, await job(x, y, quick, w)); if (note) note(++done); if (pages.length > 4) await new Promise(r => setTimeout(r, 0)); } })); };
-        if (pages.length > 2) { await each(true); times.quick = performance.now() - t0; }
-        if (again) continue;
-        await each(false, n => { $('phBusy').textContent = pages.length > 1 ? 'Working\u2026 page ' + n + ' of ' + pages.length : 'Working\u2026'; });
-        if (!again) times.full = performance.now() - t0;
-      } while (again);
-    } finally { busy = false; $('phBusy').classList.add('hidden'); }
+  function show(px, py, chars) { let t = prev.tiles.get(P.pkey(px, py)); if (!t) { P.setChar(prev, px * PC, py * PL, 64); t = prev.tiles.get(P.pkey(px, py)); } t.chars.set(chars); t.stale = true; }
+  const busy = text => { $('phBusy').textContent = text || ''; $('phBusy').classList.toggle('hidden', !text); };
+  function stop() { gen++; clearTimeout(fullT); fullT = 0; at = { page: 0, of: 0 }; busy(''); }
+  function change(quiet) { // something that shows in the picture has changed
+    stop(); if (!img) { doneGen = gen; return; }
+    if (drag) return; busy('Working\u2026'); rough(); const g = gen; fullT = setTimeout(() => { fullT = 0; full(g); }, quiet === undefined ? 180 : quiet);
   }
-  let soon = 0; const later = () => { if (!soon) soon = setTimeout(() => { soon = 0; run(); }, 30); };
+  function rough() { if (!roughP) roughP = (async () => { let g; try { do { g = gen; await roughOnce(); } while (g !== gen && !drag && img); } catch (e) { logError('Photo preview: ' + e.message); } finally { roughP = null; } })(); return roughP; }
+  async function roughOnce() { // one dot a letter for the whole picture, in shades: ready in a moment at any size
+    const t0 = performance.now(), kit = await kitFor(), nx = prev.nx, ny = prev.ny, W = nx * PC, H = ny * PL, R = kit.ramp, top = R.length - 1;
+    if (small.width !== W || small.height !== H) { small.width = W; small.height = H; } const g = canvas2d(small); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.imageSmoothingQuality = 'medium'; lay(g, 1 / 8, 0, 0, 1 / 16);
+    const d = g.getImageData(0, 0, W, H).data, S = Object.assign({}, Q), lo = S.black, span = Math.max(0.02, S.white - S.black), ink = S.detail < 0.75 ? 1 : 0.6; let t = performance.now();
+    for (let py = 0; py < ny; py++) for (let px = 0; px < nx; px++) {
+      const chars = new Uint8Array(PC * PL).fill(32);
+      for (let r = 0; r < PL; r++) for (let c = 0; c < PC; c++) {
+        const i = ((py * PL + r) * W + px * PC + c) * 4; if (d[i + 3] < 128) continue;
+        let x = ((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255 - lo) / span; x = x < 0 ? 0 : x > 1 ? 1 : x; if (S.gamma !== 1) x = Math.pow(x, 1 / S.gamma); x = (x - 0.5) * S.contrast + 0.5 + S.bright; x = x < 0 ? 0 : x > 1 ? 1 : x;
+        chars[r * PC + c] = R[Math.round((S.invert ? x : 1 - x) * ink * top)];
+      }
+      show(px, py, chars);
+      if (performance.now() - t > 8) { pv.all(); await sleep(0); t = performance.now(); if (prev.nx !== nx || prev.ny !== ny || drag) return; }
+    }
+    pv.all(); times.quick = performance.now() - t0; if (!drag) before(false);
+  }
+  async function full(g) {
+    try {
+      await rough(); if (g !== gen) return; const t0 = performance.now(), kit = await kitFor(); await probe(); if (g !== gen) return;
+      const S = Object.assign({}, Q), pages = order(); let next = 0, done = 0; at = { page: 0, of: pages.length };
+      const count = () => busy(pages.length > 1 ? 'Working\u2026 drawing page ' + done + ' of ' + pages.length : 'Working\u2026'); count();
+      await Promise.all(Array.from({ length: Math.min(lanes(), pages.length) }, async (_, lane) => {
+        while (next < pages.length && g === gen) { const [x, y] = pages[next++], chars = await convert(x, y, S, kit, lane, g); if (g !== gen || !chars) return; show(x, y, chars); pv.all(); at.page = ++done; count(); await sleep(0); }
+      }));
+      if (g === gen) { doneGen = g; times.full = performance.now() - t0; busy(''); }
+    } catch (e) { if (g === gen) { doneGen = g; busy(''); toast('The photo could not be turned into letters: ' + e.message, 4000); } logError('Photo: ' + e.message); }
+  }
+
+  // ---------- while the photo is being moved: the photo itself in its pages, at the screen's pace ----------
+  let liveRaf = 0, liveT = 0;
+  function live() { if (!drag) { drag = true; stop(); } if (!liveRaf) liveRaf = requestAnimationFrame(() => { liveRaf = 0; if (drag) before(true); }); }
+  function settle() { clearTimeout(liveT); if (!drag) return; drag = false; change(0); }
   function values() {
     for (const [k, , , , s] of SLIDERS) { $('ph_' + k).value = Q[k]; $('phv_' + k).textContent = s >= 1 ? String(Math.round(Q[k])) : Number(Q[k]).toFixed(2); }
     $('phSet').value = Q.set; $('phDither').value = Q.dither; $('phOwnL').classList.toggle('hidden', Q.set !== 'own'); $('phInvert').classList.toggle('on', Q.invert); $('phMirror').classList.toggle('on', mirror); $('phFill').textContent = fill ? 'Fill frame' : 'Whole photo';
@@ -13308,61 +13658,93 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     if (!img) return; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(source(), 0, 0, 128, 128); const d = g.getImageData(0, 0, 128, 128).data, v = [];
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) v.push((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255); v.sort((a, b) => a - b); if (v.length < 9) return;
     const at = q => v[Math.floor(q * (v.length - 1))], lo = Math.min(0.8, at(0.02)), hi = Math.max(lo + 0.2, at(0.98)), mid = Math.max(0.03, Math.min(0.97, (at(0.5) - lo) / (hi - lo)));
-    Q.black = Math.round(lo * 100) / 100; Q.white = Math.round(Math.min(1, hi) * 100) / 100; Q.gamma = Math.round(Math.max(0.6, Math.min(1.8, Math.log(mid) / Math.log(0.58))) * 20) / 20; Q.bright = 0; Q.contrast = 1; values(); later();
+    Q.black = Math.round(lo * 100) / 100; Q.white = Math.round(Math.min(1, hi) * 100) / 100; Q.gamma = Math.round(Math.max(0.6, Math.min(1.8, Math.log(mid) / Math.log(0.58))) * 20) / 20; Q.bright = 0; Q.contrast = 1; values(); change();
   }
-  function frameSize(v) { const [nx, ny] = v.split('x').map(Number); if (nx === prev.nx && ny === prev.ny) return; prev.nx = nx; prev.ny = ny; prev.tiles.clear(); if (pv) pv.refit(); }
+  function frameSize(nx, ny) { if (nx === prev.nx && ny === prev.ny) return false; stop(); prev.nx = nx; prev.ny = ny; prev.tiles.clear(); if (pv) pv.refit(); return true; }
+  // the pages whose shape is the photo's: a page is 80 x 40 letters, each Q.shape times as high as wide, so a page is 2 wide for Q.shape high
+  function fitting() {
+    if (!img) return null; const turned = quarter % 2 === 1, r = (turned ? img.height : img.width) / (turned ? img.width : img.height) * Q.shape / 2, off = (x, y) => Math.abs(Math.log(x / y / r));
+    if (off(prev.nx, prev.ny) < 0.08) return [prev.nx, prev.ny];
+    const most = Math.min(ACROSS, Math.max(4, prev.nx, prev.ny)); let best = [1, 1];
+    for (let x = 1; x <= most; x++) for (let y = 1; y <= most; y++) { const d = off(x, y) - off(best[0], best[1]); if (d < -0.02 || d < 0.02 && Math.max(x, y) > Math.max(...best)) best = [x, y]; }
+    return best;
+  }
   function sizes() {
-    const now = P.D.nx + 'x' + P.D.ny, list = [...new Set([now, '1x1', '2x2', '3x3', '5x5', '9x9', '20x20', prev.nx + 'x' + prev.ny])];
-    $('phSize').innerHTML = list.map(v => { const [x, y] = v.split('x'); return `<option value="${v}">${v} (${x * PC} x ${y * PL} letters)</option>`; }).join(''); $('phSize').value = prev.nx + 'x' + prev.ny;
+    const opt = n => Array.from({ length: Math.max(ACROSS, n) }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+    $('phNx').innerHTML = opt(prev.nx); $('phNy').innerHTML = opt(prev.ny); $('phNx').value = prev.nx; $('phNy').value = prev.ny;
+    $('phLetters').textContent = prev.nx + ' x ' + prev.ny + ' pages: ' + BM.fmtInt(prev.nx * PC) + ' x ' + BM.fmtInt(prev.ny * PL) + ' letters.';
+    $('phQuick').querySelectorAll('button').forEach(b => b.classList.toggle('on', prev.nx === +b.dataset.size && prev.ny === +b.dataset.size));
+    const f = fitting(); $('phMatch').disabled = !f || f[0] === prev.nx && f[1] === prev.ny; $('phMatch').textContent = !f ? 'Match the photo\u2019s shape' : $('phMatch').disabled ? 'The pages match the photo\u2019s shape' : 'Match the photo\u2019s shape: ' + f[0] + ' x ' + f[1];
   }
+  function resize(nx, ny) { if (frameSize(Math.min(ACROSS, nx), Math.min(ACROSS, ny))) change(0); sizes(); }
+  let loads = 0;
   async function choose(file) {
-    const url = URL.createObjectURL(file), im = new Image();
-    try { im.src = url; await im.decode(); const c = document.createElement('canvas'), k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); img = c; }
+    const url = URL.createObjectURL(file), im = new Image(), mine = ++loads; let c;
+    try { im.src = url; await im.decode(); c = document.createElement('canvas'); const k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); canvas2d(c).drawImage(im, 0, 0, c.width, c.height); }
     catch (e) { toast('That picture could not be read.'); return; } finally { URL.revokeObjectURL(url); }
-    src = null; pan = { x: 0, y: 0 }; quarter = 0; mirror = false; Q.zoom = 1; Q.turn = 0; prev.tiles.clear(); await open(); run();
+    if (mine !== loads) return;   // a later photo was chosen meanwhile
+    stop(); img = c; src = null; pan = { x: 0, y: 0 }; quarter = 0; mirror = false; Q.zoom = 1; Q.turn = 0; prev.tiles.clear(); const f = fitting(); frameSize(f[0], f[1]); await open(); change(0);
   }
   async function open() {
     openSheet('paintPhoto'); await P.ready();
     if (!pv) {
       let from = null;
+      const drop = () => { from = null; settle(); };
       pv = P.makeView($('phBox'), () => prev, {
         down: p => { from = { x: p.x, y: p.y, px: pan.x, py: pan.y }; },
-        move: l => { const p = l[l.length - 1]; if (!from) return; pan.x = from.px + (p.x - from.x) / (prev.nx * 640); pan.y = from.py + (p.y - from.y) / (prev.ny * 640); later(); },
-        up: () => { from = null; }, cancel: () => { from = null; }
+        move: l => { const p = l[l.length - 1]; if (!from || !img) return; pan.x = from.px + (p.x - from.x) / (prev.nx * 640); pan.y = from.py + (p.y - from.y) / (prev.ny * 640); live(); },
+        up: drop, cancel: drop
       });
       pv.lines = true;
     }
     sizes(); values(); pv.all(); $('phUse').disabled = $('phHold').disabled = $('phAuto').disabled = !img;
+    /*@dev*/ $('phTest').classList.toggle('hidden', !devOn); /*@/dev*/
   }
-  $('ptPhoto').onclick = async () => { if (!img) { prev.nx = P.D.nx; prev.ny = P.D.ny; prev.tiles.clear(); } await open(); if (!img) $('phFile').click(); else run(); };
+  $('ptPhoto').onclick = async () => { if (!img) { frameSize(Math.min(ACROSS, P.D.nx), Math.min(ACROSS, P.D.ny)); prev.tiles.clear(); } await open(); if (!img) $('phFile').click(); else change(0); };
   $('phPick').onclick = () => $('phFile').click(); $('phCam').onclick = () => $('phShot').click();
   for (const id of ['phFile', 'phShot']) $(id).onchange = () => { const f = $(id).files[0]; $(id).value = ''; if (f) choose(f); };
-  $('phCtl').addEventListener('input', e => { const k = e.target.id.slice(3); if (e.target.type === 'range') { Q[k] = +e.target.value; values(); later(); } });
+  const MOVES = { zoom: 1, turn: 1 };   // these move the photo: shown live like a drag, drawn in letters on letting go
+  $('phCtl').addEventListener('input', e => { const k = e.target.id.slice(3); if (e.target.type !== 'range') return; Q[k] = +e.target.value; values(); if (MOVES[k] && img) { live(); clearTimeout(liveT); liveT = setTimeout(settle, 500); } else change(); });
+  $('phCtl').addEventListener('change', e => { if (e.target.type !== 'range') return; if (MOVES[e.target.id.slice(3)]) settle(); else if (e.target.id === 'ph_shape') sizes(); });
   $('phCtl').addEventListener('click', e => {
-    const r = e.target.closest('[data-r]'), l = e.target.closest('[data-look]');
-    if (r) { Q[r.dataset.r] = BASE[r.dataset.r]; values(); later(); }
-    if (l) { const keep = { zoom: Q.zoom, turn: Q.turn, shape: Q.shape, bg: Q.bg, invert: Q.invert }; Q = Object.assign({}, BASE, LOOKS[l.dataset.look], keep); values(); $('phCtl').querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b === l)); later(); }
+    const r = e.target.closest('[data-r]'), l = e.target.closest('[data-look]'), s = e.target.closest('[data-size]');
+    if (r) { Q[r.dataset.r] = BASE[r.dataset.r]; values(); change(); sizes(); }
+    if (l) { const keep = { zoom: Q.zoom, turn: Q.turn, shape: Q.shape, bg: Q.bg, invert: Q.invert }; Q = Object.assign({}, BASE, LOOKS[l.dataset.look], keep); values(); $('phCtl').querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b === l)); change(); }
+    if (s) resize(+s.dataset.size, +s.dataset.size);
+    /*@dev*/ const d = e.target.closest('[data-test]'); if (d) testPhoto(d.dataset.test === 'p'); /*@/dev*/
   });
-  $('phSize').onchange = () => { frameSize($('phSize').value); later(); };
-  $('phSet').onchange = () => { Q.set = $('phSet').value; values(); later(); }; $('phDither').onchange = () => { Q.dither = $('phDither').value; later(); };
-  $('phOwn').value = own; $('phOwn').oninput = () => { own = $('phOwn').value; later(); };
-  $('phFill').onclick = () => { fill = !fill; values(); later(); }; $('phTurn').onclick = () => { quarter = (quarter + 1) % 4; later(); }; $('phMirror').onclick = () => { mirror = !mirror; values(); later(); }; $('phInvert').onclick = () => { Q.invert = !Q.invert; values(); later(); };
+  $('phNx').onchange = $('phNy').onchange = () => resize(+$('phNx').value, +$('phNy').value);
+  $('phMatch').onclick = () => { const f = fitting(); if (f) resize(f[0], f[1]); };
+  $('phSet').onchange = () => { Q.set = $('phSet').value; values(); change(); }; $('phDither').onchange = () => { Q.dither = $('phDither').value; change(); };
+  $('phOwn').value = own; $('phOwn').oninput = () => { own = $('phOwn').value; change(); };
+  $('phFill').onclick = () => { fill = !fill; values(); change(); }; $('phTurn').onclick = () => { quarter = (quarter + 1) % 4; sizes(); change(); }; $('phMirror').onclick = () => { mirror = !mirror; values(); change(); }; $('phInvert').onclick = () => { Q.invert = !Q.invert; values(); change(); };
   $('phAuto').onclick = auto; $('phNo').onclick = () => goBack();
+  /*@dev*/
+  // a made-up photo, wide or tall, to try the importer with
+  function testPhoto(tall) {
+    const c = document.createElement('canvas'); c.width = tall ? 900 : 1600; c.height = tall ? 1600 : 900; const W = c.width, H = c.height, g = c.getContext('2d'), s = Math.min(W, H), sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#fafafa'); sky.addColorStop(1, '#9a9a9a'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    const ball = g.createRadialGradient(W * 0.4, H * 0.4, s * 0.02, W * 0.5, H * 0.5, s * 0.4); ball.addColorStop(0, '#eee'); ball.addColorStop(1, '#111'); g.fillStyle = ball; g.beginPath(); g.arc(W / 2, H / 2, s * 0.38, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = s * 0.02; g.strokeRect(s * 0.04, s * 0.04, W - s * 0.08, H - s * 0.08); g.beginPath(); g.moveTo(0, H); g.lineTo(W, 0); g.stroke();
+    c.toBlob(b => choose(b), 'image/png');
+  }
+  /*@/dev*/
   // before and after: the photo as it lies in the frame, for as long as the button is held
-  const before = on => { const c = $('phBefore'); c.classList.toggle('hidden', !on); if (!on || !img) return; const dpr = window.devicePixelRatio || 1, w = $('phBox').clientWidth, h = $('phBox').clientHeight; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); const g = c.getContext('2d'); g.fillStyle = '#2b2824'; g.fillRect(0, 0, c.width, c.height); g.save(); g.beginPath(); g.rect(pv.x * dpr, pv.y * dpr, prev.nx * 640 * pv.k * dpr, prev.ny * 640 * pv.k * dpr); g.fillStyle = '#fffcf4'; g.fill(); g.clip(); lay(g, pv.k * dpr, pv.x * dpr, pv.y * dpr); g.restore(); };
+  const before = on => { const c = $('phBefore'); c.classList.toggle('hidden', !on); if (!on || !img) return; const dpr = window.devicePixelRatio || 1, w = $('phBox').clientWidth, h = $('phBox').clientHeight; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); const g = c.getContext('2d'); g.fillStyle = '#2b2824'; g.fillRect(0, 0, c.width, c.height); g.save(); g.beginPath(); g.rect(pv.x * dpr, pv.y * dpr, prev.nx * 640 * pv.k * dpr, prev.ny * 640 * pv.k * dpr); g.fillStyle = '#fffcf4'; g.fill(); g.clip(); lay(g, pv.k * dpr, pv.x * dpr, pv.y * dpr); g.restore();
+    g.strokeStyle = 'rgba(110,26,28,.5)'; g.beginPath(); for (let i = 0; i <= prev.nx; i++) { const x = (pv.x + i * 640 * pv.k) * dpr; g.moveTo(x, pv.y * dpr); g.lineTo(x, (pv.y + prev.ny * 640 * pv.k) * dpr); } for (let j = 0; j <= prev.ny; j++) { const y = (pv.y + j * 640 * pv.k) * dpr; g.moveTo(pv.x * dpr, y); g.lineTo((pv.x + prev.nx * 640 * pv.k) * dpr, y); } g.stroke(); };
   $('phHold').addEventListener('pointerdown', e => { e.preventDefault(); try { $('phHold').setPointerCapture(e.pointerId); } catch (err) { } before(true); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('phHold').addEventListener(ev, () => before(false));
   $('phHold').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') before(true); }); $('phHold').addEventListener('keyup', () => before(false)); $('phHold').oncontextmenu = e => e.preventDefault();
+  let using = false;
   $('phUse').onclick = async () => {
-    if (!img) return; while (busy) await new Promise(r => setTimeout(r, 50));
-    goBack(); P.unplace(); const keys = [...P.D.tiles.keys(), ...order().map(([x, y]) => P.pkey(x, y))];
+    if (!img || using) return; using = true; try { settle(); while (doneGen !== gen) await sleep(50); } finally { using = false; }
+    if (navStack[navStack.length - 1] !== 'paintPhoto') return; goBack(); P.unplace(); const keys = [...P.D.tiles.keys(), ...order().map(([x, y]) => P.pkey(x, y))];
     P.bulk(keys, list => { list.forEach(k => P.D.tiles.delete(k)); P.D.nx = prev.nx; P.D.ny = prev.ny; for (let gy = 0; gy < prev.ny * PL; gy++) for (let gx = 0; gx < prev.nx * PC; gx++) { const c = P.charOf(prev, gx, gy); if (c !== 32) P.lockAt(gx, gy, c); } });
     P.view.refit(); P.say('On the page. Paint over it as you like.', 3500);
   };
 
   Object.assign(P, { parse, shrink, take, choose, looksDrawn, times, prev });
   Object.assign(window.BabelPaint, { parse, take, photo: choose, times, preview: () => P.rowsOf(prev).join('\n') });
-  Object.defineProperty(window.BabelPaint, 'working', { get: () => busy || !!soon });
+  Object.defineProperty(window.BabelPaint, 'working', { get: () => !!img && doneGen !== gen });
+  /*@dev*/ window.BabelPaint.engine = { get mode() { return mode; }, set mode(v) { dropWorkers(); mode = v; }, set patience(v) { patience = v; }, get job() { return gen; }, get done() { return doneGen; }, get at() { return at; }, get pan() { return pan; }, kill: () => { for (const w of workers) if (w) w.terminate(); } }; /*@/dev*/
 }
 
 // =====================================================================
@@ -13732,7 +14114,7 @@ async function lobGo() {
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
   if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
   lobFrame(performance.now(), 0); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
-  if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click a book, a door or a picture, or click the floor to look around. WASD walks.', 6500); }
+  if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
 }
 function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: -0.02 }); LOB.vy = 0; }
@@ -13741,7 +14123,7 @@ const lobFade = v => { const f = $('lobFade'); f.style.opacity = v; return new P
 // ---------- leaving: something sets a place in the library (teleport), or a door leads back to where st still is ----------
 function lobLeave() {
   if (!LOB.on || LOB.going) return; LOB.going = { t: performance.now() }; START.want = true; if (START.done) { lobOut(); return; }
-  $('lobWait').classList.remove('hidden'); worldQuiet();
+  $('lobWait').classList.remove('hidden'); if (input.mouseLook) stopMouseLook(); worldQuiet();   // (its button needs the mouse)
 }
 function lobStay() { // he does not want to wait for the library after all
   if (!LOB.going) return; LOB.going = null; START.want = false; $('lobWait').classList.add('hidden'); const b = LOB.before; LOB.before = null; if (b) { setPlace(b.floor, b.seg, b.recipe); Object.assign(st, b.pose); updateHud(true); }
@@ -13912,29 +14294,32 @@ function lobWhat(r) { // { title, acts, x }
   if (p.what === 'case' || p.what === 'table') return { title: t.name, acts: [], near: 0, d: p.what === 'case' ? 2.05 : 1.5, walk: true };
   return null;
 }
+// With mouse and keys one uses a thing only from close by, so nothing takes him anywhere from across the room. A finger's tap is as it was.
+const LOBFINE = () => !matchMedia('(pointer:coarse)').matches, lobReach = w => w.near || (w.x ? 3.0 : 3.2), lobFar = (w, r) => !w.walk && r.d > lobReach(w);
 function lobType() { $('mGoTo').onclick(); $('gFloor').value = $('gSeg').value = ''; $('gCode').focus({ preventScroll: true }); }
 function lobUse(r, tapped) { // Use, E, or a tap
   /*@dev*/ if (LOB.edit) { lobEdTap(r); return; } /*@/dev*/
   const w = lobWhat(r); if (!w) { if (!tapped) toast('Nothing here. Aim the dot at something, or tap it.'); return; }
   if (tapped && w.near != null && r.d > w.near) { lobFront(r.p, w.d, w.walk ? 1.35 : null); return; }      // far away: first go and stand before it
   if (w.walk) { if (!tapped) lobFront(r.p, w.d, 1.35); return; }
+  if (!tapped && LOBFINE() && lobFar(w, r)) { toast('Walk up to it first.', 2000); return; }
   if (!w.acts.length) { toast(w.title + (w.sub ? ': ' + w.sub[0].toLowerCase() + w.sub.slice(1) : '') + '.', 3000); return; }
   recEvent('lobby', w.title); if (w.acts.length === 1) w.acts[0][1](); else offerActs(w.acts, w.x && LOBAT.get(lobKey(w.x)) && LOBAT.get(lobKey(w.x)).item ? { item: LOBAT.get(lobKey(w.x)).item } : null, w.title);
 }
-function lobQuick(i) { const w = lobWhat(lobHit()); if (w && w.acts[i]) w.acts[i][1](); }
+function lobQuick(i) { const r = lobHit(), w = lobWhat(r); if (!w || !w.acts[i]) return; if (LOBFINE() && lobFar(w, r)) { toast('Walk up to it first.', 2000); return; } w.acts[i][1](); }
 function lobLabel(r, free) { // HTML
-  const w = lobWhat(r); if (!w || r.d > (w.x ? 4.2 : w.door ? 9 : 6.5) || w.walk) return ''; const A = free ? [] : w.acts.slice(0, 3);
-  if (w.x && (w.x.item && w.x.item.kind !== 'new' && !(w.x.item.kind === 'life' && !FP.life) || w.x.shared && !w.x.shared.fresh)) { const q = lobFind(w.x); return q.item ? bookLabel({ item: q.item }, A) : esc(w.title) + '\n\u2026\n' + actsHTML(A, true); }      // a book: the same label as everywhere (interact.js), once its place is known
-  return (esc(w.title) + '\n' + (w.sub ? esc(w.sub) + '\n' : '') + actsHTML(A, true)).replace(/\n$/, '');
+  const w = lobWhat(r); if (!w || r.d > (w.x ? 4.2 : w.door ? 9 : 6.5) || w.walk) return ''; const far = !free && LOBFINE() && lobFar(w, r), A = free || far ? [] : w.acts.slice(0, 3), hint = far && w.acts.length ? '\nWalk up to use' : '';
+  if (w.x && (w.x.item && w.x.item.kind !== 'new' && !(w.x.item.kind === 'life' && !FP.life) || w.x.shared && !w.x.shared.fresh)) { const q = lobFind(w.x); return (q.item ? bookLabel({ item: q.item }, A) : esc(w.title) + '\n\u2026\n' + actsHTML(A, true)).replace(/\n$/, '') + hint; }      // a book: the same label as everywhere (interact.js), once its place is known
+  return (esc(w.title) + '\n' + (w.sub ? esc(w.sub) + '\n' : '') + actsHTML(A, true)).replace(/\n$/, '') + hint;
 }
 function lobAim() {
   const el = $('aim'), hov = HOVER.on && !input.mouseLook ? lobHit(HOVER.x / innerWidth * 2 - 1, 1 - HOVER.y / innerHeight * 2) : null, h = hov ? lobLabel(hov, true).replace(/\n$/, '') : ''; const r = h ? null : lobHit(), html = h || (HOVER.on && !input.mouseLook ? '' : lobLabel(r)); LOB.aim = r;
-  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && r.p.what === 'picture'); $('cross').classList.toggle('hot', !h && !!html); $('gl').style.cursor = hov && lobWhat(hov) ? 'pointer' : '';
+  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && r.p.what === 'picture'); $('cross').classList.toggle('hot', !h && !!html); $('gl').style.cursor = '';
   if (h) { const w = el.offsetWidth, g = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + g > innerHeight - 4 ? HOVER.y - g - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; } else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';
 }
-{ // a short tap is aimed where the finger is. With the mouse: a click on something uses it, a click elsewhere begins looking about
+{ // a short tap is aimed where the finger is. With the mouse, as in the library: a click begins looking about (play.js); while looking, a click uses what is under the dot, if it is close. It never moves one
   const gl = $('gl'); let d = null; const at = e => lobHit(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
-  gl.addEventListener('pointerdown', e => { if (!LOB.on || LOB.leaving) return; LOB.glide = null; if (e.pointerType === 'mouse') { const r = input.mouseLook ? lobHit() : at(e); if (input.mouseLook ? true : r && lobWhat(r)) { e.stopImmediatePropagation(); e.preventDefault(); lobUse(r, true); } return; } d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+  gl.addEventListener('pointerdown', e => { if (!LOB.on || LOB.leaving) return; LOB.glide = null; if (e.pointerType === 'mouse') { /*@dev*/ if (LOB.edit) { e.stopImmediatePropagation(); e.preventDefault(); lobEdTap(input.mouseLook ? lobHit() : at(e)); return; } /*@/dev*/ if (!input.mouseLook || e.button) return; const r = lobHit(), w = lobWhat(r); if (w && !w.walk && !lobFar(w, r)) { e.stopImmediatePropagation(); e.preventDefault(); lobUse(r, true); } return; } d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
   gl.addEventListener('pointerup', e => { if (!LOB.on || !d || e.pointerId !== d.id) return; const k = d; d = null; if (performance.now() - k.t < 350 && Math.hypot(e.clientX - k.x, e.clientY - k.y) < 11) { const r = at(e); if (r && lobWhat(r)) lobUse(r, true); } }, true);
 }
 
@@ -15474,7 +15859,8 @@ async function scene_(name) {
   else if (name === 'kiosk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 2.5; st.z = -(wallZ() + 0.75); st.y = 0.02; st.yaw = Math.PI / 2; st.pitch = -0.35; ensureSafe(); }
   else if (name === 'zoom') { zoomScene(4); }
   else if (name === 'stairwell') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 0.9; st.z = -(wallZ() + 0.6); st.yaw = 0; st.pitch = 0.05; toast('In the stairwell. Walk up the left flight, turn at the landing.'); }
-  else if (name === 'railing') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() + 0.4); st.yaw = Math.PI; st.pitch = -0.2; toast('At the railing. Jump to climb over it.'); }
+  else if (name === 'railing') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() + 0.4); st.yaw = Math.PI; st.pitch = -0.2; toast('At the railing. Jump to get up on it.'); }
+  else if (name === 'railwalk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 8; st.z = -(railZ() + 0.7); st.y = 0.02; st.yaw = Math.PI; st.pitch = -0.35; ensureSafe(); if (!devHud) $('dHud').click(); toast('Jump to get up on the rail. Turn and walk along it.', 3500); }
   else if (name === 'falling') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() - 0.6); st.y = 1.5; st.yaw = Math.PI; st.pitch = -0.5; }
   else if (name === 'zero') { teleport(BM.S(-1), BM.S(0), 0, null, null); toast('Floor \u22121. The stairwell is behind the left opening by the clock.'); }
 }

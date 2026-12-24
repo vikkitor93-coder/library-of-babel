@@ -69,29 +69,30 @@ function paintCore() {
 
   // ---------- a photo: one page of it (80 x 40 characters) ----------
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  function boxBlur(a, w, h, out) { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0, n = 0; for (let j = y > 0 ? -1 : 0; j <= (y < h - 1 ? 1 : 0); j++) for (let i = x > 0 ? -1 : 0; i <= (x < w - 1 ? 1 : 0); i++) { v += a[(y + j) * w + x + i]; n++; } out[y * w + x] = v / n; } return out; }
+  function* boxBlur(a, w, h, out) { for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) { let v = 0, n = 0; for (let j = y > 0 ? -1 : 0; j <= (y < h - 1 ? 1 : 0); j++) for (let i = x > 0 ? -1 : 0; i <= (x < w - 1 ? 1 : 0); i++) { v += a[(y + j) * w + x + i]; n++; } out[y * w + x] = v / n; } if ((y & 15) === 15) yield; } return out; }
   // gray: light 0..1 a dot, -1 outside the picture; (640 + 2 m) x (640 + 2 m) dots, or with quick one value for 4 x 4 dots (160 x 160, no margin)
-  function photo(gray, m, P, K, quick, px, py) {
+  function* photoSteps(gray, m, P, K, quick, px, py) { // yields often: a caller without a worker stops in between
     const W = quick ? 160 : 640 + 2 * m, H = W, n = W * H;
     let v = new Float32Array(n); const inside = new Uint8Array(n), lo = P.black, span = Math.max(0.02, P.white - P.black);
     for (let i = 0; i < n; i++) {
       let x = gray[i]; inside[i] = x >= 0 ? 1 : 0; if (x < 0) x = 1;
+      if ((i & 32767) === 32767) yield;
       x = (x - lo) / span; x = x < 0 ? 0 : x > 1 ? 1 : x; if (P.gamma !== 1) x = Math.pow(x, 1 / P.gamma); x = (x - 0.5) * P.contrast + 0.5 + P.bright; v[i] = x < 0 ? 0 : x > 1 ? 1 : x;
     }
     if (!quick) {
       let t = new Float32Array(n);
-      for (let k = 0; k < Math.floor(P.blur); k++) { boxBlur(v, W, H, t); const s = v; v = t; t = s; }
-      if (P.blur % 1) { boxBlur(v, W, H, t); const f = P.blur % 1; for (let i = 0; i < n; i++) v[i] += (t[i] - v[i]) * f; }
-      if (P.sharp) { const a = boxBlur(boxBlur(v, W, H, t), W, H, new Float32Array(n)); for (let i = 0; i < n; i++) { const x = v[i] + P.sharp * 1.6 * (v[i] - a[i]); v[i] = x < 0 ? 0 : x > 1 ? 1 : x; } }
+      for (let k = 0; k < Math.floor(P.blur); k++) { yield* boxBlur(v, W, H, t); const s = v; v = t; t = s; }
+      if (P.blur % 1) { yield* boxBlur(v, W, H, t); const f = P.blur % 1; for (let i = 0; i < n; i++) v[i] += (t[i] - v[i]) * f; }
+      if (P.sharp) { const a = yield* boxBlur(yield* boxBlur(v, W, H, t), W, H, new Float32Array(n)); for (let i = 0; i < n; i++) { if ((i & 32767) === 32767) yield; const x = v[i] + P.sharp * 1.6 * (v[i] - a[i]); v[i] = x < 0 ? 0 : x > 1 ? 1 : x; } }
     }
     const D = new Float32Array(n); for (let i = 0; i < n; i++) D[i] = inside[i] ? (P.invert ? v[i] : 1 - v[i]) : 0;
     // edges: the slope of the softened picture, thinned to its crest, so that an outline is one stroke wide
     let E = null;
     if (!quick && P.edge > 0) {
-      const s = boxBlur(boxBlur(D, W, H, new Float32Array(n)), W, H, new Float32Array(n)), gx = new Float32Array(n), gy = new Float32Array(n), g = new Float32Array(n); E = new Uint8Array(n);
-      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; gx[i] = s[i - W + 1] + 2 * s[i + 1] + s[i + W + 1] - s[i - W - 1] - 2 * s[i - 1] - s[i + W - 1]; gy[i] = s[i + W - 1] + 2 * s[i + W] + s[i + W + 1] - s[i - W - 1] - 2 * s[i - W] - s[i - W + 1]; g[i] = Math.hypot(gx[i], gy[i]); }
+      const s = yield* boxBlur(yield* boxBlur(D, W, H, new Float32Array(n)), W, H, new Float32Array(n)), gx = new Float32Array(n), gy = new Float32Array(n), g = new Float32Array(n); E = new Uint8Array(n);
+      for (let y = 1; y < H - 1; y++, (y & 15) || (yield)) for (let x = 1; x < W - 1; x++) { const i = y * W + x; gx[i] = s[i - W + 1] + 2 * s[i + 1] + s[i + W + 1] - s[i - W - 1] - 2 * s[i - 1] - s[i + W - 1]; gy[i] = s[i + W - 1] + 2 * s[i + W] + s[i + W + 1] - s[i - W - 1] - 2 * s[i - W] - s[i - W + 1]; g[i] = Math.hypot(gx[i], gy[i]); }
       const least = 0.62 - 0.52 * P.edge;
-      for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      for (let y = 2; y < H - 2; y++, (y & 15) || (yield)) for (let x = 2; x < W - 2; x++) {
         const i = y * W + x; if (g[i] < least) continue;
         if (!P.bg && !(inside[i - 3] && inside[i + 3] && inside[i - 3 * W] && inside[i + 3 * W])) continue;   // the picture's own border is not a line in it
         const ax = Math.abs(gx[i]), ay = Math.abs(gy[i]), step = ax > 2.4 * ay ? 1 : ay > 2.4 * ax ? W : (gx[i] > 0) === (gy[i] > 0) ? W + 1 : W - 1;
@@ -101,6 +102,7 @@ function paintCore() {
     const out = new Uint8Array(3200).fill(32), R = K.ramp, top = R.length - 1, dens = K.dens, cw = quick ? 2 : CW, ch = quick ? 4 : CH, off = quick ? 0 : m;
     const fill = P.detail < 0.75 ? 1 : Math.max(0, (1 - P.detail) * 4), err = new Float32Array(82 * 42), cell = new Float32Array(DOTS), edge = new Float32Array(DOTS);
     for (let r = 0; r < 40; r++) for (let c = 0; c < 80; c++) {
+      if ((c & 7) === 0) yield;
       let sum = 0, count = 0;
       for (let y = 0; y < ch; y++) for (let x = 0, o = (off + r * ch + y) * W + off + c * cw; x < cw; x++, o++) { sum += D[o]; if (!quick) { cell[y * CW + x] = D[o]; if (E) { edge[y * CW + x] = E[o]; count += E[o]; } } }
       const i = r * 80 + c, t = sum / (cw * ch) * fill;
@@ -126,6 +128,7 @@ function paintCore() {
     }
     return out;
   }
+  function photo(gray, m, P, K, quick, px, py) { const it = photoSteps(gray, m, P, K, quick, px, py); let r; do r = it.next(); while (!r.done); return r.value; }
   // what a photo job needs to know about a set of characters
   function kit(raw, set, shades, all) {
     const pool = [...new Set([32].concat(set))], blurred = [], dens = [];
@@ -133,7 +136,7 @@ function paintCore() {
     const R = ramp(raw, set, shades), strokes = ' ()/\\|_-\'.,`:;^"~=<>'.split('').map(s => s.charCodeAt(0)).filter(c => pool.includes(c));
     return { ramp: R, max: dens[R[R.length - 1] - 32], dens, blurred, pool, lines: shapes(raw, strokes.length > 2 ? strokes : pool, all) };
   }
-  return { CW, CH, DOTS, blur, prior, lie, shapes, nearest, density, ramp, photo, kit };
+  return { CW, CH, DOTS, blur, prior, lie, shapes, nearest, density, ramp, photo, photoSteps, kit };
 }
 
 // ---------- the drawing, its brushes, the screen, the finder ----------
@@ -400,6 +403,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   // ---------- the draft, kept on the device while unfinished: one record a page ----------
   let saveT = 0, loaded = null, touched = false; const savedKeys = new Set();
   function changed() { touched = true; buttons(); later(); }
+  const galShow = () => $('ptGal').classList.toggle('hidden', isBlank(D));   // there is something to hang
   function later() { clearTimeout(saveT); saveT = setTimeout(save, 300); }
   function save() {
     clearTimeout(saveT); saveT = 0; if (!touched) return; const jobs = [];
@@ -430,7 +434,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     '<div class="pt-bar"><button type="button" id="ptPages">Size 1x1</button><button type="button" id="ptPaste">Paste</button><button type="button" id="ptPhoto">Photo</button><button type="button" id="ptLines" aria-pressed="true">Page lines</button></div>' +
     '<div id="ptNote" class="hidden" role="status"></div><div id="ptBox">' + /*@dev*/ '<button type="button" id="ptSample" class="hidden">Sample</button>' + /*@/dev*/ '</div>' +
     '<textarea id="ptKeys" rows="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type here"></textarea>' +
-    '<div class="pt-bar" id="ptFind"><label><span>Page</span><input id="ptPage" type="number" inputmode="numeric" min="1" max="410" value="1"></label><label><span>Other pages</span><select id="ptRest"><option value="page">noise</option><option value="blank">blank</option></select></label><button type="button" class="pri" id="ptGo">Find this book</button></div>' +
+    '<div class="pt-bar" id="ptFind"><label><span>Page</span><input id="ptPage" type="number" inputmode="numeric" min="1" max="410" value="1"></label><label><span>Other pages</span><select id="ptRest"><option value="page">noise</option><option value="blank">blank</option></select></label><button type="button" class="pri" id="ptGo">Find this book</button><button type="button" id="ptGal" class="hidden">Put in the gallery</button></div>' +
     '<div class="pt-bar hidden" id="ptPlaceBar"><button type="button" id="ptNo">Cancel</button><button type="button" id="ptShrink">Shrink to one page</button><button type="button" class="pri" id="ptPut">Place it here</button></div>');
   sheet('paintSym', 'Choose a symbol', head('Brush symbol') + '<div class="sh-body"><div id="ptSyms"></div></div>', 'half', true);
   sheet('paintOut', 'Your book', head('Your book') + '<div class="sh-body" id="ptOut"></div>');
@@ -466,7 +470,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   function resized() {
     $('ptPages').textContent = 'Size ' + D.nx + 'x' + D.ny; const n = D.nx * D.ny, max = n === 1 ? BM.PAGES : BM.PAGES - n; $('ptPage').max = max; if (+$('ptPage').value > max) $('ptPage').value = 1;
     $('ptPage').previousSibling.textContent = n === 1 ? 'Page' : 'Cover page';
-    if (typing && (typing.gx >= D.nx * PC || typing.gy >= D.ny * PL)) typing = null; view.all();
+    if (typing && (typing.gx >= D.nx * PC || typing.gy >= D.ny * PL)) typing = null; view.all(); galShow();
   }
   // a new size; what is drawn stays where it is (pages outside a smaller size are kept and come back with a bigger one)
   function setSize(nx, ny) { if (stroke) end(); nx = Math.max(1, Math.round(nx) || 1); ny = Math.max(1, Math.round(ny) || 1); if (nx * ny > MAXPAGES) return false; D.nx = nx; D.ny = ny; view.fit = true; resized(); touched = true; later(); return true; }
@@ -517,7 +521,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     $('ptTools').querySelectorAll('[data-t]').forEach(b => { b.classList.toggle('on', b.dataset.t === tool); b.setAttribute('aria-pressed', b.dataset.t === tool); });
     $('ptTools').querySelector('[data-t="sym"] span').textContent = 'Symbol ' + String.fromCharCode(symbol);
     $('ptSize').innerHTML = '<i style="width:' + (5 + size * 6) + 'px;height:' + (5 + size * 6) + 'px"></i>' + names[size]; $('ptSize').disabled = tool === 'type';
-    $('ptUndo').disabled = !undoS.length; $('ptRedo').disabled = !redoS.length;
+    $('ptUndo').disabled = !undoS.length; $('ptRedo').disabled = !redoS.length; galShow();
   }
   function pick(t) { if (stroke) end(); hush(); tool = t; if (t !== 'type') { typing = null; $('ptKeys').blur(); } buttons(); view.over(); }
   $('ptTools').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; const t = b.dataset.t; if (t === 'sym') { pick(t); openSheet('paintSym'); return; } pick(t); if (t === 'type') { say('Tap a place on the page, then type.'); typeAt(typing ? typing.gx : 0, typing ? typing.gy : 0); } };
@@ -594,21 +598,25 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   // ---------- finding the book ----------
   const pageNo = () => { const n = D.nx * D.ny; return Math.max(1, Math.min(n === 1 ? BM.PAGES : BM.PAGES - n, Math.round(+$('ptPage').value) || 1)) - 1; };
   let found = null, finding = false;
-  async function find() {
-    if (finding) return; unplace(); if (stroke) end(); match();
-    if (isBlank(D)) { say('Draw something first.'); return; }
+  async function locate() { // -> the book that holds the drawing as it is now (also in found), or null
+    if (finding) return null; unplace(); if (stroke) end(); match();
+    if (isBlank(D)) { say('Draw something first.'); return null; }
     const n = D.nx * D.ny, page = pageNo(), rest = $('ptRest').value, start = page * PN, sd = nextSeed(); $('ptPage').value = page + 1;
     const parts = []; if (n > 1) parts.push(cover(D.nx, D.ny, title)); for (let py = 0; py < D.ny; py++) for (let px = 0; px < D.nx; px++) parts.push(pageText(D, px, py)); const t = parts.join('');
     const snapshot = surface(D.nx, D.ny); for (const [k, tl] of D.tiles) snapshot.tiles.set(k, copyTile(tl));
     finding = true; let r; const t0 = performance.now();
     try { r = await withWork(n > 1 ? 'Finding your picture\u2026' : 'Finding your page\u2026', async prog => { await workerUp; return call('find', { text: t, start, mode: 'unbroken', surround: rest, seed: sd }, m => prog(m.progress)); }, 120000); }
-    catch (e) { if (!e.cancelled) toast('It could not be found: ' + e.message, 4000); return; } finally { finding = false; }
+    catch (e) { if (!e.cancelled) toast('It could not be found: ' + e.message, 4000); return null; } finally { finding = false; }
     stats.find = performance.now() - t0;
     const c = r.vols[0].coords; c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg);
     const recipe = { b: { k: 'f', t, st: start, md: 'unbroken', fl: rest, sd, v: 0 }, df: 0, ds: 0 }, long = t.length > MAXSTORE;   // too long for the small storage: the place itself is kept instead
     c.r = long ? placeRecipe(c.floor, c.seg) : recipe;
     found = { c, page, pages: n, text: t, rest, recipe: c.r, content: r.content, why: r.why, surf: snapshot, sd, long };
-    const others = Math.floor((BM.N - t.length) * BM.LOG10_95), where = n > 1 ? `the cover on page ${page + 1} and your picture on pages ${page + 2} to ${page + 1 + n}` : `your drawing on page ${page + 1}`;
+    return found;
+  }
+  async function find() {
+    if (!await locate()) return;
+    const { c, page, pages: n, rest, long } = found, others = Math.floor((BM.N - found.text.length) * BM.LOG10_95), where = n > 1 ? `the cover on page ${page + 1} and your picture on pages ${page + 2} to ${page + 1 + n}` : `your drawing on page ${page + 1}`;
     $('ptOut').innerHTML = `<div class="card"><div class="big">Found</div><p>Countless books have exactly ${where}: about 10<sup>${BM.fmtInt(others)}</sup> of them. This is one of them. Its other pages are ${rest === 'blank' ? 'blank' : 'noise'}.</p>
       <div>Floor ${numLink(c.floor, 'Floor')}<br>Segment ${numLink(c.seg, 'Segment')}</div><div>${esc(placeLine(c).replace(/ · /g, ', '))}, page ${page + 1}<br>Book number ${bookNumHTML(c)}</div>
       <button type="button" class="pri wide" id="ptOpen">Open at page ${page + 1}</button>
@@ -622,14 +630,56 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     openSheet('paintOut'); $('ptOut').scrollTop = 0; recEvent('paint', { page, pages: n });
   }
   $('ptGo').onclick = find;
-  async function share() {
+  function asBook() { // the found book as the sharing wants it
     let recipe = found.recipe;
     if (found.long) { recipe = { b: { k: 'f', t: '', big: true, st: found.page * PN, md: 'unbroken', fl: found.rest, sd: found.sd, v: 0 }, df: 0, ds: 0 }; if (typeof longText !== 'undefined') longText = { sd: found.sd, t: found.text }; }
-    const b = { c: found.c, page: found.page, runs: [], content: found.content, recipe };
+    return { c: found.c, page: found.page, runs: [], content: found.content, recipe };
+  }
+  async function share() {
+    const b = asBook();
     if (window.BabelShare && typeof shareBook === 'function') { await shareBook(b); return; }
     try { const s = await codeOf(refOf(b)); if (await copyText(s, 'Place', () => ask({ head: 'Copy this code', text: 'Copying is blocked here. Hold a finger on the code, choose all of it and copy it.', value: s, yes: 'Done' }))) toast('Place copied: ' + s.length + ' letters. Whoever gets them can paste them under Map, Type numbers.', 4500); }
     catch (e) { toast(found.long ? 'A picture this large is too long for a code. Its number can still be copied.' : e.message || 'No code could be made.', 5000); }
   }
+  // ---------- the gallery: the drawing's letters and where its book stands go to the owner's queue. A photo it was made from never does ----------
+  const GAL_MAX = 400, HANG_MAX = 100;   // pages: the store's limit, and what the device's small storage can keep
+  sheet('paintGal', 'Put in the gallery', head('Put in the gallery') + '<div class="sh-body"><div id="pgPic"></div><p id="pgWhat"></p><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (may be left empty)<input id="pgName" maxlength="16" autocomplete="off"></label><button type="button" class="pri wide" id="pgSend"></button><p id="pgMsg" role="status"></p></div>', '', true);
+  const galUp = () => !!wallStore() && shareStoreUp();
+  const galSize = () => D.nx * D.ny;
+  $('ptGal').onclick = () => {
+    unplace(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
+    const up = galUp(), made = pictureCanvas(D); $('pgPic').innerHTML = ''; $('pgPic').appendChild(made.c);
+    $('pgTitle').value = (title || 'Untitled').slice(0, 40); $('pgName').value = LS.get('painter', '');
+    $('pgWhat').textContent = up ? 'What gets sent: the letters of this drawing and where its book stands. A photo you used stays on your device. It shows in the lobby after the owner approves it.'
+      : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.';
+    $('pgSend').textContent = up ? 'Send to the gallery' : 'Hang it in my lobby'; $('pgSend').disabled = galSize() > (up ? GAL_MAX : HANG_MAX);
+    $('pgMsg').textContent = $('pgSend').disabled ? (up ? 'The gallery takes at most ' + GAL_MAX + ' pages.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall.') : '';
+    openSheet('paintGal');
+  };
+  const GAL_SAYS = { origin: 'The gallery takes pictures only from the public web page.', slow_down: 'That is enough for today: five pictures a day. Try again tomorrow.', full: 'The gallery is full for today. Try again tomorrow.', busy: 'The gallery is busy. Try again in a moment.', setup: 'The gallery is not set up yet.', bad_field: 'The gallery did not take the title or the name (links are not allowed).' };
+  $('pgSend').onclick = async () => {
+    const btn = $('pgSend'), msg = t => { $('pgMsg').textContent = t; }; if (btn.disabled) return;
+    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(); if (!name) { msg('Give it a title first.'); return; }
+    btn.disabled = true; msg('Getting it ready\u2026'); LS.set('painter', painter); let done = false;
+    try {
+      const s = surface(D.nx, D.ny); for (const [k, t] of D.tiles) s.tiles.set(k, copyTile(t));
+      const q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny), hang = { title: name, painter, across: s.nx, down: s.ny, width: q.width, height: q.height };
+      if (!galUp()) {
+        if (!wallHang(Object.assign({ preview: q.preview, rows: rowsOf(s) }, hang))) throw new Error('it could not be kept on this device');
+        msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
+      } else {
+        if (!await locate()) { msg('Not sent.'); return; }
+        const p = await sharePlan(asBook()); let code = p.code;
+        if (!code) try { code = await shareStore(p); } catch (e) { if (!p.spare) throw e; code = p.spare; }
+        let bytes = ''; for (const v of q.preview) bytes += String.fromCharCode(v);
+        msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000); let r, j = {};
+        try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code, preview: btoa(bytes) }, hang)) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
+        if (!r.ok) { msg(GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
+        msg(j.status === 'shown' ? 'This picture already hangs in the gallery.' : j.status === 'refused' || j.status === 'hidden' ? 'The owner has already decided not to show this picture.' : 'Sent. It shows in the lobby after the owner approves it.'); done = true;
+      }
+    } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
+    finally { btn.disabled = done; }
+  };
   // the drawing as a PNG: letters as large as a phone's memory allows (4,000 pixels a side at most)
   function pictureCanvas(s) {
     const cols = s.nx * PC, lines = s.ny * PL, cw = Math.max(1, Math.min(16, Math.floor(3900 / Math.max(cols, lines * 2)))), m = Math.min(48, cw * 3), c = document.createElement('canvas'); c.width = cw * cols + 2 * m; c.height = cw * 2 * lines + 2 * m; const x = c.getContext('2d'); x.fillStyle = '#fffcf4'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high';
