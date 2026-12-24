@@ -1,0 +1,437 @@
+// Runs live.js in the local Workers runtime (miniflare 4). No account needed.
+//   npm install miniflare@4   (anywhere; set MINIFLARE_DIR to that folder if it is not this one)
+//   node test.mjs
+import assert from "node:assert/strict";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
+import { dirname, join as path } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const require = createRequire(path(process.env.MINIFLARE_DIR || here, "noop.js"));
+const { Miniflare } = require("miniflare");
+const WebSocket = require("ws"); // comes with miniflare
+
+const SITE = "https://vikkitor93-coder.github.io";
+const source = readFileSync(path(here, "live.js"), "utf8");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Test-only wrapper: logs each time the object is built, and can fake a used-up limit.
+const wrapper = `
+import worker, { Lobby as Real } from "./live.js";
+export class Lobby extends Real { constructor(c, e) {
+  const put = c.storage.put.bind(c.storage);
+  c.storage.put = (k, v) => { if (k === "world") console.log("WORLDPUT"); return put(k, v); };
+  super(c, e); console.log("BOOT"); } }
+let fail = null;
+export default { fetch(request, env, ctx) {
+  const url = new URL(request.url);
+  if (url.pathname === "/__fail") { fail = url.searchParams.get("m"); return new Response("ok"); }
+  if (fail) env = { LOBBY: { idFromName: () => 0, get: () => ({ fetch() { throw new Error(fail); } }) } };
+  return worker.fetch(request, env, ctx);
+} };`;
+
+let boots = 0, worldPuts = 0;
+const problems = [];
+async function start(bindings = {}, extra = {}) {
+  const mf = new Miniflare({
+    ...extra,
+    modules: [
+      { type: "ESModule", path: "wrapper.js", contents: wrapper },
+      { type: "ESModule", path: "live.js", contents: source },
+    ],
+    compatibilityDate: "2026-07-01",
+    durableObjects: { LOBBY: { className: "Lobby", useSQLite: true } },
+    bindings,
+    handleRuntimeStdio(out, err) {
+      out.on("data", (d) => { boots += (String(d).match(/BOOT/g) || []).length; worldPuts += (String(d).match(/WORLDPUT/g) || []).length; });
+      err.on("data", (d) => problems.push(String(d)));
+    },
+  });
+  const url = (await mf.ready).origin.replace("http", "ws") + "/ws";
+  return { mf, url };
+}
+
+class Player {
+  constructor(url, origin = SITE) {
+    this.text = [];
+    this.binary = [];
+    this.bytesIn = 0;
+    this.bytesOut = 0;
+    this.closed = null;
+    this.ws = new WebSocket(url, { origin });
+    this.open = new Promise((ok, no) => { this.ws.on("open", ok); this.ws.on("error", no); });
+    this.ws.on("message", (data, isBinary) => {
+      this.bytesIn += data.length + 2; // 2 = WebSocket frame header for short messages
+      if (isBinary) this.binary.push(data);
+      else this.text.push(data.toString() === "q" ? ["q"] : JSON.parse(data.toString()));
+    });
+    this.ws.on("close", (code) => { this.closed = code; });
+  }
+  send(...message) { this.ws.send(JSON.stringify(message)); }
+  move(x, z, h = 0, s = 1) {
+    const b = Buffer.alloc(7);
+    b.writeUInt8(1, 0); b.writeInt16LE(x, 1); b.writeInt16LE(z, 3); b.writeUInt8(h, 5); b.writeUInt8(s, 6);
+    this.bytesOut += b.length + 6; // header plus client mask
+    this.ws.send(b);
+  }
+  async until(check, what, ms = 4000) {
+    const end = Date.now() + ms;
+    for (;;) {
+      const found = check();
+      if (found) return found;
+      assert(Date.now() < end, "timed out waiting for " + what);
+      await sleep(10);
+    }
+  }
+  async next(type, ms) {
+    const i = await this.until(() => this.text.findIndex((m) => m[0] === type) + 1, type, ms);
+    return this.text.splice(i - 1, 1)[0];
+  }
+  async closedWith(code) { await this.until(() => this.closed !== null, "close " + code, 8000); assert.equal(this.closed, code); }
+}
+
+async function join(url, hello = {}) {
+  const p = new Player(url);
+  await p.open;
+  p.send("hi", { name: "Ann", look: [1, 2, 3, 4], ...hello });
+  p.clock = (await p.next("c"))[1];
+  p.me = (await p.next("w"))[1];
+  return p;
+}
+const records = (buf) => {
+  assert.equal(buf[0], 2);
+  assert.equal(buf.length, 2 + buf[1] * 7);
+  return Array.from({ length: buf[1] }, (_, i) => {
+    const at = 2 + i * 7;
+    return { slot: buf[at], x: buf.readInt16LE(at + 1), z: buf.readInt16LE(at + 3), h: buf[at + 5], s: buf[at + 6] };
+  });
+};
+const leave = (...list) => Promise.all(list.map((p) => { if (p.closed === null) p.send("bye"); return p.until(() => p.closed !== null, "bye"); }));
+
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+test("status page, origin allow-list", async ({ url }) => {
+  const http = url.replace("ws", "http").replace(/\/ws$/, "/");
+  assert.match(await (await fetch(http)).text(), /LOBBY binding: present/);
+  const bad = new Player(url, "https://evil.example");
+  await assert.rejects(bad.open, /403/);
+});
+
+test("25 players: 20 in lobby 1, 5 in lobby 2, fullest with room is filled first", async ({ url }) => {
+  const all = [];
+  for (let i = 0; i < 25; i++) all.push(await join(url, { name: "P" + i }));
+  assert.deepEqual(all.map((p) => p.me.lobby), [...Array(20).fill(1), ...Array(5).fill(2)]);
+  assert.equal(new Set(all.slice(0, 20).map((p) => p.me.slot)).size, 20);
+  assert.equal(all[19].me.players.length, 19);
+  await leave(all[3], all[4]);
+  const a = await join(url), b = await join(url), c = await join(url);
+  assert.deepEqual([a.me.lobby, b.me.lobby, c.me.lobby], [1, 1, 2]);
+  await leave(...all, a, b, c);
+});
+
+test("private invite code, names cleaned, private lobby full", async ({ url }) => {
+  const host = await join(url, { code: "new", name: "  Jón   Þór  " });
+  assert.match(host.me.code, /^[2-9A-HJKMNP-Z]{8}$/);
+  assert.equal(host.me.lobby, 0);
+  const friend = await join(url, { code: host.me.code.toLowerCase(), name: "visit www.x.com" });
+  assert.equal(friend.me.code, host.me.code);
+  assert.equal(friend.me.players[0][2], "Jón Þór");
+  assert.equal((await host.next("j"))[1][2], "Reader");
+  const stranger = await join(url);
+  assert.equal(stranger.me.players.length, 0);
+  for (const [name, want] of [["sh1t head", "Reader"], ["example.com", "Reader"], ["A".repeat(40), "A".repeat(16)], ["<b>Bo</b>", "bBob"], [42, "Reader"], ["Mr. Smith", "Mr. Smith"]]) {
+    await sleep(520);
+    friend.send("me", { name, look: [99, 5] });
+    const m = await host.next("me");
+    assert.equal(m[2], want, String(name));
+    assert.deepEqual(m[3], [0, 5, 0, 0]);
+  }
+  const more = [];
+  for (let i = 0; i < 18; i++) more.push(await join(url, { code: host.me.code }));
+  const late = new Player(url);
+  await late.open;
+  late.send("hi", { code: host.me.code });
+  await late.closedWith(4002);
+  await leave(host, friend, stranger, ...more);
+});
+
+test("movement: combined, clamped, throttled, last change never stuck", async ({ url }) => {
+  const a = await join(url), b = await join(url), c = await join(url);
+  b.move(30000, -30000, 9, 1 | 4);
+  await c.until(() => c.binary.length, "update");
+  assert.deepEqual(records(c.binary[0]), [{ slot: b.me.slot, x: 1180, z: -700, h: 9, s: 5 }]);
+  c.binary.length = 0;
+  a.move(1, 1); b.move(2, 2); a.move(3, 3); // within 200 ms of the last send
+  await sleep(500);
+  assert.equal(c.binary.length, 1, "one combined update");
+  assert.deepEqual(records(c.binary[0]).map((r) => r.x).sort(), [2, 3]);
+  await leave(a, b, c);
+});
+
+test("lobby bounds and arrival places", async ({ url }) => {
+  const a = await join(url), b = await join(url);
+  assert.deepEqual(a.me.bounds, [-600, 1180, -700, 700]);
+  assert.deepEqual(b.me.players[0].slice(4, 6), [0, 575]); // no x, z in "hi": the seat's place
+  const c = await join(url, { x: -30000, z: 30000 });
+  const row = (await a.until(() => a.text.find((m) => m[0] === "j" && m[1][1] === c.me.id), "c joins"))[1];
+  assert.deepEqual(row.slice(4, 6), [-600, 700]);
+  const d = await join(url);
+  assert.deepEqual(d.me.players.find((r) => r[1] === b.me.id).slice(4, 6), [-85, 575]);
+  await leave(a, b, c, d);
+});
+
+test("gestures and phrases are numbers only", async ({ url }) => {
+  const a = await join(url), b = await join(url);
+  a.send("g", 0); a.send("f", 3);
+  assert.deepEqual(await b.next("g"), ["g", a.me.slot, 0]);
+  assert.deepEqual(await b.next("f"), ["f", a.me.slot, 3]);
+  a.send("f", "hello there");
+  a.send("chat", "hello");
+  await sleep(200);
+  assert(!b.text.some((m) => m[0] === "f" || m[0] === "chat"));
+  await leave(a, b);
+});
+
+test("party: invite, accept, same destination, go to friend; no invite no join", async ({ url }) => {
+  const a = await join(url), b = await join(url), c = await join(url);
+  c.send("pa", a.me.id);
+  assert.deepEqual(await c.next("e"), ["e", "no_invite"]);
+  a.send("pi", b.me.id);
+  assert.deepEqual(await b.next("pi"), ["pi", a.me.id]);
+  b.send("pa", a.me.id);
+  assert.deepEqual((await a.next("pt"))[1].sort(), [a.me.id, b.me.id].sort());
+  await b.next("pt");
+  const dest = "door:hex-17/shelf:3".padEnd(200, "x");
+  a.send("pg", dest);
+  assert.deepEqual(await a.next("pg"), ["pg", a.me.id, dest]);
+  assert.deepEqual(await b.next("pg"), ["pg", a.me.id, dest]);
+  await sleep(100);
+  assert(!c.text.some((m) => m[0] === "pg"));
+  a.move(120, -40);
+  await sleep(300);
+  b.send("go", a.me.id);
+  assert.deepEqual(await b.next("go"), ["go", a.me.id, 120, -40, 0, 1, dest]);
+  c.send("go", a.me.id);
+  assert.equal((await c.next("go"))[6], "");
+  c.send("go", "nobody00");
+  assert.deepEqual(await c.next("e"), ["e", "not_here"]);
+  b.send("pl");
+  assert.deepEqual(await b.next("pt"), ["pt", []]);
+  assert.deepEqual(await a.next("pt"), ["pt", [a.me.id]]);
+  await leave(a, b, c);
+});
+
+test("table: put, limits, take only your own, newcomers see it", async ({ url }) => {
+  const a = await join(url), b = await join(url), c = await join(url);
+  for (const code of ["BOOK-1", "BOOK-2", "BOOK-3"]) a.send("tp", code);
+  await a.until(() => a.text.filter((m) => m[0] === "t").length === 3, "3 items");
+  await sleep(5200);
+  a.send("tp", "BOOK-4");
+  assert.deepEqual(await a.next("e"), ["e", "table_full"]);
+  for (const code of ["b1", "b2", "b3"]) b.send("tp", code);
+  await a.until(() => a.text.filter((m) => m[0] === "t").length === 6, "6 items"); // order across two sockets is not fixed
+  for (const code of ["c1", "c2", "c3"]) c.send("tp", code);
+  assert.deepEqual(await c.next("e"), ["e", "table_full"]);
+  const d = await join(url);
+  assert.equal(d.me.table.length, 8);
+  assert(d.me.table[0][2] > 1700);
+  d.send("tt", 0);
+  assert.deepEqual(await d.next("e"), ["e", "not_yours"]);
+  d.text.length = 0;
+  a.send("tt", 0);
+  assert.equal((await d.next("t"))[1].length, 7);
+  d.send("tp", "has a space");
+  d.send("tp", "x".repeat(121));
+  await sleep(200);
+  assert(!d.text.some((m) => m[0] === "t"));
+  await leave(a, b, c, d);
+});
+
+test("bad messages and rate limit close the connection", async ({ url }) => {
+  const a = await join(url), watch = await join(url);
+  for (let i = 0; i < 6; i++) a.ws.send("not json {");
+  await a.closedWith(4003);
+  assert.deepEqual(await watch.next("l"), ["l", a.me.slot]);
+  const big = await join(url);
+  big.ws.send("x".repeat(5000));
+  await big.closedWith(4003);
+  const shortb = await join(url);
+  for (let i = 0; i < 6; i++) shortb.ws.send(Buffer.from([1, 2]));
+  await shortb.closedWith(4003);
+  const early = new Player(url);
+  await early.open;
+  for (let i = 0; i < 6; i++) early.send("g", 0);
+  await early.closedWith(4003);
+  const fast = await join(url);
+  watch.binary.length = 0;
+  for (let i = 0; i < 100; i++) fast.move(i, i);
+  await fast.closedWith(4004);
+  assert(watch.binary.length <= 3);
+  await leave(watch);
+});
+
+test("reconnect within 30 s keeps id, seat and party; half-dead socket is replaced", async ({ url }) => {
+  const a = await join(url), b = await join(url);
+  a.send("pi", b.me.id); await b.next("pi");
+  b.send("pa", a.me.id); await a.next("pt");
+  b.ws.terminate(); // phone loses signal
+  assert.deepEqual(await a.next("l"), ["l", b.me.slot]);
+  const c = await join(url);
+  assert.notEqual(c.me.slot, b.me.slot, "seat is held");
+  const again = await join(url, { key: b.me.key, name: "Ben" });
+  assert.deepEqual([again.me.id, again.me.slot, again.me.resumed, again.me.party.length], [b.me.id, b.me.slot, true, 2]);
+  const twice = await join(url, { key: again.me.key });
+  await again.closedWith(4007);
+  assert.equal(twice.me.id, b.me.id);
+  const wrong = await join(url, { key: "nope" });
+  assert.notEqual(wrong.me.id, b.me.id);
+  await leave(a, c, twice, wrong);
+});
+
+test("hibernation: state, seats and table survive the object being put to sleep", async ({ url }) => {
+  const a = await join(url, { name: "Sleepy" }), b = await join(url), c = await join(url);
+  a.send("tp", "KEPT");
+  await a.next("t");
+  a.move(77, 88);
+  c.ws.terminate();
+  await a.next("l");
+  const before = boots;
+  await sleep(13000); // workerd hibernates after about 10 quiet seconds
+  b.send("go", a.me.id);
+  assert.deepEqual((await b.next("go")).slice(2, 4), [77, 88]);
+  assert(boots > before, "the object was not rebuilt, so hibernation was not exercised");
+  const d = await join(url, { key: c.me.key });
+  assert.equal(d.me.id, c.me.id);
+  assert.equal(d.me.table[0][1], "KEPT");
+  assert(d.me.players.some((p) => p[2] === "Sleepy"));
+  a.ws.send("p");
+  await a.next("q");
+  await leave(a, b, d);
+});
+
+test("world clock: one start moment for all, written once, kept through hibernation and restart", async () => {
+  const dir = mkdtempSync(path(tmpdir(), "live-"));
+  let server;
+  try {
+    worldPuts = 0;
+    const before = Date.now();
+    server = await start({}, { durableObjectsPersist: dir });
+    const a = await join(server.url);
+    await sleep(1100);
+    const b = await join(server.url, { code: "new" }); // another lobby, the same world
+    assert.deepEqual([a.clock.start, a.clock.speed], [b.clock.start, b.clock.speed]);
+    assert.equal(a.clock.speed, 1);
+    assert(a.clock.start >= before - 50 && a.clock.start <= a.clock.now);
+    assert(b.clock.now - a.clock.now >= 1000, "the server's time goes on");
+    a.move(5, 5);
+    const boot = boots;
+    await sleep(13000); // hibernates
+    const c = await join(server.url);
+    assert(boots > boot, "the object was not rebuilt, so hibernation was not exercised");
+    assert.equal(c.clock.start, a.clock.start);
+    await leave(a, b, c);
+    await sleep(300);
+    await server.mf.dispose();
+    server = await start({}, { durableObjectsPersist: dir }); // as after a new deploy
+    const d = await join(server.url);
+    assert.equal(d.clock.start, a.clock.start);
+    assert(d.clock.now - d.clock.start >= 14000, "it ran while nobody was online");
+    await leave(d);
+    await sleep(100);
+    assert.equal(worldPuts, 1, "the start moment is written once");
+  } finally {
+    await server?.mf.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("idle players are dropped; short resume and table expiry", async () => {
+  const { mf, url } = await start({ IDLE_MS: "2000", RESUME_MS: "800", TABLE_MS: "1500" });
+  try {
+    const idle = await join(url), busy = await join(url);
+    const silent = new Player(url);
+    await silent.open;
+    idle.send("tp", "OLD");
+    const timer = setInterval(() => busy.move(1, 1), 400);
+    await idle.closedWith(4001);
+    // Local workerd does not deliver the close frame to a socket that never sent anything,
+    // so here (and in the page) ["x",...] is what counts.
+    assert.deepEqual(await silent.next("x"), ["x", "idle"]);
+    silent.ws.terminate();
+    assert.equal(busy.closed, null);
+    const lost = await join(url);
+    assert.equal(lost.me.table.length, 0);
+    lost.ws.terminate();
+    await sleep(1200);
+    const back = await join(url, { key: lost.me.key });
+    assert.notEqual(back.me.id, lost.me.id);
+    clearInterval(timer);
+    await leave(busy, back);
+  } finally { await mf.dispose(); }
+});
+
+test("day limit: own budget and Cloudflare refusing are both told plainly", async () => {
+  const { mf, url } = await start({ DAY_BUDGET: "3" }); // 60 message units
+  try {
+    const a = await join(url);
+    for (let i = 0; i < 9; i++) { await sleep(5); a.move(i, i); }
+    for (let i = 0; i < 4 && a.closed === null; i++) { await sleep(250); for (let j = 0; j < 9; j++) a.move(j, j); await sleep(1600); }
+    await a.closedWith(4005);
+    const said = await a.next("x");
+    assert(said[1] === "day_limit" && said[2] > 0 && said[2] <= 86400);
+    const b = new Player(url);
+    await b.closedWith(4005);
+    const http = url.replace("ws", "http").replace(/\/ws$/, "");
+    await fetch(http + "/__fail?m=" + encodeURIComponent("Exceeded allowed duration in Durable Objects free tier."));
+    const c = new Player(url);
+    await c.closedWith(4005);
+    assert.equal(c.text[0][1], "day_limit");
+    await fetch(http + "/__fail?m=Network+connection+lost");
+    const d = new Player(url);
+    await d.closedWith(4006);
+  } finally { await mf.dispose(); }
+});
+
+test("measure: 20 players all moving 5 times a second", async ({ url }) => {
+  const all = [];
+  for (let i = 0; i < 20; i++) all.push(await join(url));
+  await sleep(300);
+  for (const p of all) { p.bytesIn = 0; p.bytesOut = 0; p.binary.length = 0; }
+  const seconds = 10, started = Date.now(), timers = [];
+  all.forEach((p, i) => timers.push(setTimeout(() => {
+    let n = 0;
+    const t = setInterval(() => { p.move((n++ % 900) - 450, i * 20 - 200, n & 255, 1); }, 200);
+    timers.push(t);
+  }, i * 10)));
+  await sleep(seconds * 1000);
+  timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+  await sleep(300);
+  const took = (Date.now() - started - 300) / 1000;
+  const avg = (f) => all.reduce((s, p) => s + f(p), 0) / all.length / took;
+  assert(all.every((p) => p.closed === null), "nobody hit the rate limit");
+  console.log("    per player: down " + Math.round(avg((p) => p.bytesIn)) + " B/s, up " + Math.round(avg((p) => p.bytesOut)) +
+    " B/s, " + avg((p) => p.binary.length).toFixed(1) + " updates/s (WebSocket frames; TCP/TLS overhead not counted)");
+  await leave(...all);
+});
+
+let failed = 0;
+for (const [name, fn] of tests) {
+  // a fresh server for each test
+  const server = await start();
+  try {
+    await fn(server);
+    console.log("ok   " + name);
+  } catch (err) {
+    failed++;
+    console.log("FAIL " + name + "\n" + (err.stack || err));
+  } finally {
+    await server.mf.dispose();
+  }
+}
+const errors = problems.join("").split("\n").filter((l) => /error|exception/i.test(l));
+if (errors.length) console.log("runtime messages:\n" + errors.slice(0, 10).join("\n"));
+console.log(failed ? failed + " FAILED" : "all " + tests.length + " passed");
+process.exit(failed ? 1 : 0);
