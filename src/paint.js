@@ -219,7 +219,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight, s = surf(), { W, H } = size();
       for (const c of [cv, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); all = true; }
       if (V.fit) { const k = fitK(), x = (w - W * k) / 2, y = (h - H * k) / 2; if (k !== V.k || x !== V.x || y !== V.y) { V.k = k; V.x = x; V.y = y; all = true; } }
-      const cw = CW * V.k * dpr, ch = 2 * cw, ox = V.x * dpr, oy = V.y * dpr, letters = V.letters = cw >= LETTERS && !(opt.shades && V.fit);   // shades: letters only once zoomed in (flipbook.js)
+      const cw = CW * V.k * dpr, ch = 2 * cw, ox = V.x * dpr, oy = V.y * dpr, letters = V.letters = cw >= (opt.least || LETTERS) && !(opt.shades && V.fit);   // shades: letters only once zoomed in (flipbook.js)
       const put = (gx, gy, c) => { const x0 = Math.round(ox + gx * cw), x1 = Math.round(ox + (gx + 1) * cw), y0 = Math.round(oy + gy * ch), y1 = Math.round(oy + (gy + 1) * ch); g.fillStyle = '#fffcf4'; g.fillRect(x0, y0, x1 - x0, y1 - y0); if (c !== 32) { const aw = Math.max(4, Math.min(32, Math.ceil(cw))); g.drawImage(atlas(aw), (c - 32) * aw, 0, aw, aw * 2, x0, y0, x1 - x0, y1 - y0); } };
       if (!letters && cells.size) all = true;
       if (all) {
@@ -238,7 +238,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     function overlay() { // page borders, edges, and whatever the owner adds (brush ring, caret, a block being placed)
       const dpr = window.devicePixelRatio || 1, s = surf(), { W, H } = size();
       og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, cv.clientWidth, cv.clientHeight);
-      if (V.lines && (s.nx > 1 || s.ny > 1)) { og.strokeStyle = 'rgba(110,26,28,.28)'; og.lineWidth = 1; og.beginPath(); for (let i = 1; i < s.nx; i++) { const x = Math.round(V.x + i * PC * CW * V.k) + 0.5; og.moveTo(x, V.y); og.lineTo(x, V.y + H * V.k); } for (let j = 1; j < s.ny; j++) { const y = Math.round(V.y + j * PL * CH * V.k) + 0.5; og.moveTo(V.x, y); og.lineTo(V.x + W * V.k, y); } og.stroke(); }
+      if (V.lines && (s.nx > 1 || s.ny > 1)) { og.strokeStyle = opt.edge || 'rgba(110,26,28,.28)'; og.lineWidth = 1; og.beginPath(); for (let i = 1; i < s.nx; i++) { const x = Math.round(V.x + i * PC * CW * V.k) + 0.5; og.moveTo(x, V.y); og.lineTo(x, V.y + H * V.k); } for (let j = 1; j < s.ny; j++) { const y = Math.round(V.y + j * PL * CH * V.k) + 0.5; og.moveTo(V.x, y); og.lineTo(V.x + W * V.k, y); } og.stroke(); }
       og.strokeStyle = 'rgba(110,82,48,.55)'; og.lineWidth = 1; og.strokeRect(V.x - 0.5, V.y - 0.5, W * V.k + 1, H * V.k + 1);
       if (opt.over) opt.over(og, V);
     }

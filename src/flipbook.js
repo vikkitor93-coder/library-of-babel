@@ -49,14 +49,19 @@ const BabelFlip = (function () {
   let F = null, view = null, raf = 0;   // F: what is being played
   const surfaces = new Map(); const blank = P.surface(1, 1);
   const stats = { drawn: 0, log: [] };
+  // one page's letters (codes) onto page j of a frame; a blank page has no tile. The player and the GIF importer's preview both draw through this
+  function putPage(s, j, across, chars) {
+    const key = P.pkey(j % across, j / across | 0); for (let i = 0; i < PN; i++) if (chars[i] !== 32) { s.tiles.set(key, { chars, lock: null, tone: null, line: null, img: null, stale: true }); return; } s.tiles.delete(key);
+  }
+  const makeView = (box, surf, opt) => { const v = P.makeView(box, surf, opt); v.lines = false; return v; };   // pages side by side, no lines between them
   // frame k as a drawing of pages, made from the letters of the books; null while a volume is still being opened
   function frameSurface(k) {
     let s = surfaces.get(k); if (s) return s; const per = F.per, ax = F.across, first = k * per;
     for (let j = 0; j < per; j++) { const v = F.vols[(first + j) / PAGES | 0]; if (v && !v.content) return null; }
     s = P.surface(ax, Math.ceil(per / ax));
     for (let j = 0; j < per; j++) {
-      const p = first + j, v = F.vols[p / PAGES | 0]; if (!v) continue; const C = v.content, at = (p % PAGES) * PN; let ink = false; const chars = new Uint8Array(PN); for (let i = 0; i < PN; i++) { chars[i] = C[at + i] + 32; if (C[at + i]) ink = true; }
-      if (ink) s.tiles.set(P.pkey(j % ax, j / ax | 0), { chars, lock: null, tone: null, line: null, img: null, stale: true });
+      const p = first + j, v = F.vols[p / PAGES | 0]; if (!v) continue; const C = v.content, at = (p % PAGES) * PN, chars = new Uint8Array(PN); for (let i = 0; i < PN; i++) chars[i] = C[at + i] + 32;
+      putPage(s, j, ax, chars);
     }
     surfaces.set(k, s); if (surfaces.size > Math.max(24, 1200 / per | 0)) surfaces.delete(surfaces.keys().next().value); return s;
   }
@@ -95,7 +100,7 @@ const BabelFlip = (function () {
     }
     pause(); F = { vols, meta: m, gif: !!o.meta, name: o.name || '', k: 0, shown: -1, loop: true, playing: false, per: 1, across: 1, n: 1, surf: blank, due: 0 };
     openSheet('flipSheet'); $('flipSheet').querySelector('h2').textContent = F.name || 'Flipbook'; $('flShare').classList.toggle('hidden', !F.gif); $('flSpeed').value = 0; $('flWait').textContent = 'Opening the book\u2026';
-    await P.ready(); if (!view) { view = P.makeView($('flBox'), () => (F && F.surf) || blank, { shades: true }); view.lines = false; }
+    await P.ready(); if (!view) { view = makeView($('flBox'), () => (F && F.surf) || blank, { shades: true }); }
     settings(m.w * m.h, m.w, m.n); const want = F; await need(0); if (F !== want) return; play();
     for (let v = 1; v < vols.length; v++) { try { await contentOf(vols[v]); } catch (e) { break; } }   // the other volumes, quietly, so that the first round does not wait
   }
@@ -136,7 +141,7 @@ const BabelFlip = (function () {
   $('mText').insertAdjacentHTML('afterend', '<button type="button" id="mFlip" class="wide">Play as flipbook</button>');
   $('mFlip').onclick = () => { const b = st.book; goBack(); if (b) openFor(b); };
 
-  const api = { open, play, pause, step, clean, lengthOf, pack, hashOf, remember, known, shareGif, shared, contentOf, stats, delayOf,
+  const api = { putPage, makeView, open, play, pause, step, clean, lengthOf, pack, hashOf, remember, known, shareGif, shared, contentOf, stats, delayOf,
     get state() { return F && { k: F.k, shown: F.shown, n: F.n, per: F.per, across: F.across, playing: F.playing, loop: F.loop, speed: speed(), vols: F.vols.length, delays: F.meta.d, gif: F.gif }; },
     get view() { return view; }, get surface() { return F && F.surf; } };
   window.BabelFlip = api; return api;

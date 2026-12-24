@@ -263,9 +263,12 @@
   function frameSize(nx, ny) { if (nx === prev.nx && ny === prev.ny) return false; stop(); prev.nx = nx; prev.ny = ny; prev.tiles.clear(); if (pv) pv.refit(); return true; }
   // the pages whose shape is the photo's: a page is 80 x 40 letters, each Q.shape times as high as wide, so a page is 2 wide for Q.shape high
   function fitting() {
-    if (!img) return null; const turned = quarter % 2 === 1, r = (turned ? img.height : img.width) / (turned ? img.width : img.height) * Q.shape / 2, off = (x, y) => Math.abs(Math.log(x / y / r));
-    if (off(prev.nx, prev.ny) < 0.08) return [prev.nx, prev.ny];
-    const most = Math.min(ACROSS, Math.max(4, prev.nx, prev.ny)); let best = [1, 1];
+    if (!img) return null; const turned = quarter % 2 === 1; return pagesFor((turned ? img.height : img.width) / (turned ? img.width : img.height) * Q.shape / 2, prev.nx, prev.ny);
+  }
+  function pagesFor(r, nx, ny, least) { // r: the picture's width to height, in pages. nx, ny: the size now, kept if it fits
+    const off = (x, y) => Math.abs(Math.log(x / y / r));
+    if (off(nx, ny) < 0.08) return [nx, ny];
+    const most = Math.min(ACROSS, Math.max(least || 4, nx, ny)); let best = [1, 1];
     for (let x = 1; x <= most; x++) for (let y = 1; y <= most; y++) { const d = off(x, y) - off(best[0], best[1]); if (d < -0.02 || d < 0.02 && Math.max(x, y) > Math.max(...best)) best = [x, y]; }
     return best;
   }
@@ -344,7 +347,7 @@
   $('phUse').onclick = use;
   $('phGal').onclick = async () => { if (await use()) $('ptGal').click(); };   // straight from the photo: on the page, then the gallery's own panel
 
-  Object.assign(P, { parse, shrink, take, choose, looksDrawn, times, prev });
+  Object.assign(P, { pagesFor, parse, shrink, take, choose, looksDrawn, times, prev });
   P.photoStyle = { BASE, LOOKS, SETS };   // gif-import.js: a GIF's frames are made like a photo
   Object.assign(window.BabelPaint, { parse, take, photo: choose, times, preview: () => P.rowsOf(prev).join('\n') });
   Object.defineProperty(window.BabelPaint, 'working', { get: () => !!img && doneGen !== gen });
