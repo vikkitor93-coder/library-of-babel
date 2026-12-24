@@ -23,7 +23,8 @@ const BabelTime = window.BabelTime = (() => {
   }
   function switchTo(m, words) {
     mode = m; const n = ++seq, say = () => toast(words + line(m === 'world' ? worldNow() : own()) + '.', 3500);
-    if (FP.on || !scene3 || document.hidden) { swap(); say(); return; }
+    const lobby = typeof LOB !== 'undefined' && LOB.on;   // there the sign shows the clock itself: a line about it would push away what is being said
+    if (lobby || FP.on || !scene3 || document.hidden) { swap(); if (!lobby) say(); return; }
     fading = 1; const f = $('fade'); f.style.opacity = 1;
     setTimeout(() => { if (n !== seq) return; swap(); say(); f.style.opacity = 0; }, 240);
   }

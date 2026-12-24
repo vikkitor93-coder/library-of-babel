@@ -219,7 +219,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight, s = surf(), { W, H } = size();
       for (const c of [cv, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); all = true; }
       if (V.fit) { const k = fitK(), x = (w - W * k) / 2, y = (h - H * k) / 2; if (k !== V.k || x !== V.x || y !== V.y) { V.k = k; V.x = x; V.y = y; all = true; } }
-      const cw = CW * V.k * dpr, ch = 2 * cw, ox = V.x * dpr, oy = V.y * dpr, letters = V.letters = cw >= LETTERS;
+      const cw = CW * V.k * dpr, ch = 2 * cw, ox = V.x * dpr, oy = V.y * dpr, letters = V.letters = cw >= LETTERS && !(opt.shades && V.fit);   // shades: letters only once zoomed in (flipbook.js)
       const put = (gx, gy, c) => { const x0 = Math.round(ox + gx * cw), x1 = Math.round(ox + (gx + 1) * cw), y0 = Math.round(oy + gy * ch), y1 = Math.round(oy + (gy + 1) * ch); g.fillStyle = '#fffcf4'; g.fillRect(x0, y0, x1 - x0, y1 - y0); if (c !== 32) { const aw = Math.max(4, Math.min(32, Math.ceil(cw))); g.drawImage(atlas(aw), (c - 32) * aw, 0, aw, aw * 2, x0, y0, x1 - x0, y1 - y0); } };
       if (!letters && cells.size) all = true;
       if (all) {

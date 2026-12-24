@@ -52,7 +52,7 @@ async function shareStore(p) { // -> '~id~extra'
     const B = await FP.book(p.own, p.lang), m = FP.meta(FP.item(p.own), B.ed), head = {}; for (const k of ['id', 'fill', 'seed', 'title', 'by', 'year', 'note', 'lang']) if (m[k] != null) head[k] = m[k];
     return line(await S.store.put(await S.packEntry(S.OWN, head, B.src)), p.extra);
   }
-  const x = p.found; return line(await S.store.put(await S.packEntry(S.FOUND, { st: x.st, md: x.md, fl: x.fl, sd: x.sd }, x.t)), p.extra);
+  const x = p.found; return line(await S.store.put(await S.packEntry(S.FOUND, { st: x.st, md: x.md, fl: x.fl, sd: x.sd, flip: x.flip }, x.t)), p.extra);   // flip: a flipbook's frame size and timing (flipbook.js)
 }
 async function shareBook(b) {
   let p, code;
@@ -100,7 +100,7 @@ async function shareRead(got, loading) {   // what BabelShare.find made of a lin
   if (data.type === S.OWN) return { text: data.text, head: data.head, page: x.page, entry: got.id };
   const slot = x.own ? { own: true } : { side: x.side, shelf: x.shelf, vol: x.vol };
   if (data.type === S.PLACE) return Object.assign({ huge: data, df: x.df || 0, ds: x.ds || 0, page: x.page, ls: data.ls }, slot);
-  const h = data.head; return Object.assign({ r: { b: { k: 'f', t: data.text, st: h.st | 0, md: h.md, fl: h.fl, sd: h.sd >>> 0, v: x.v || 0 }, df: x.df || 0, ds: x.ds || 0 }, page: x.page, ls: x.ls, mv: 2 }, slot);
+  const h = data.head; return Object.assign({ r: { b: { k: 'f', t: data.text, st: h.st | 0, md: h.md, fl: h.fl, sd: h.sd >>> 0, v: x.v || 0, flip: h.flip }, df: x.df || 0, ds: x.ds || 0 }, page: x.page, ls: x.ls, mv: 2 }, slot);
 }
 function shareStand(c) { FP.pend = null; closeAll(); glow.find = { side: c.side, shelf: c.shelf, vol: c.vol, floor: c.floor, seg: c.seg, kind: 'find' }; teleport(c.floor, c.seg, c.side, c.r, c.vol, true); lookAtBook(c); }
 async function shareGo(ref) {   // goes there and opens the book at its page
@@ -115,6 +115,7 @@ async function sharePlace(ref) {   // -> [where it stands, the marked passage]
     if (ref.huge) { const floor = BM.sAdd(BM.sNorm(ref.huge.floor), ref.df), seg = BM.sAdd(BM.sNorm(ref.huge.seg), ref.ds); c = { side: ref.side, shelf: ref.shelf, vol: ref.vol, floor, seg, r: placeRecipe(floor, seg) }; return [c]; }
     if (!ref.r || ref.r.b.k !== 'f' || ref.mv !== 2) return [await refCoords(ref)];
     const q = await resolveRecipe(ref.r), b = ref.r.b, v = q.found.vols[b.v || 0] || q.found.vols[0], x = ref.own ? q : ref;
+    if (b.flip) BabelFlip.shared(b.flip, b, q.found);
     if (b.t.length > MAXSTORE) { longText = { sd: b.sd, t: b.t }; ref.r = Object.assign({}, ref.r, { b: Object.assign({}, b, { t: '', big: true }) }); }   // as after such a search: the text is not written into the small storage
     c = { side: x.side, shelf: x.shelf, vol: x.vol, floor: BM.sNorm(q.floor), seg: BM.sNorm(q.seg), r: ref.r };
     if (!ref.r.df && !ref.r.ds && c.side === q.side && c.shelf === q.shelf && c.vol === q.vol) runs = v.runs;   // the passage is marked, as after a search

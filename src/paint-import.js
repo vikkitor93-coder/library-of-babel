@@ -136,7 +136,7 @@
     '<div class="row two"><button type="button" id="phFill">Whole photo</button><button type="button" id="phTurn">Turn 90</button><button type="button" id="phMirror">Mirror</button><button type="button" id="phInvert">Invert</button></div>' +
     '<p class="small">Drag the preview to move the photo in its frame. Two fingers look closer.</p>' + SLIDERS.slice(0, 12).map(row).join('') +
     '<label class="f">Dithering<select id="phDither"><option value="none">None</option><option value="spread">Spread</option><option value="pattern">Pattern</option></select></label>' + SLIDERS.slice(12).map(row).join('') + '</div></div>' +
-    '<div class="pt-bar" id="phBar"><button type="button" id="phNo">Cancel</button><button type="button" id="phHold">Hold: before</button><button type="button" id="phAuto">Auto</button><button type="button" class="pri" id="phUse">Use it</button></div>' +
+    '<div class="pt-bar" id="phBar"><button type="button" id="phNo">Cancel</button><button type="button" id="phHold">Hold: before</button><button type="button" id="phAuto">Auto</button><button type="button" class="pri" id="phUse">Use it</button><button type="button" id="phGal">Put in the gallery</button></div>' +
     '<input id="phFile" type="file" accept="image/*" hidden><input id="phShot" type="file" accept="image/*" capture="environment" hidden>', '', true);
 
   const setCodes = () => { if (Q.set === 'all') return Array.from({ length: 95 }, (_, i) => 32 + i); const s = codesOf(BM.cleanText(Q.set === 'own' ? own : SETS[Q.set]).text).filter(c => c >= 32); return [...new Set([32].concat(s.length ? s : codesOf(SETS.classic)))]; };
@@ -297,7 +297,7 @@
       });
       pv.lines = true;
     }
-    sizes(); values(); pv.all(); $('phUse').disabled = $('phHold').disabled = $('phAuto').disabled = !img;
+    sizes(); values(); pv.all(); $('phUse').disabled = $('phGal').disabled = $('phHold').disabled = $('phAuto').disabled = !img;
     /*@dev*/ $('phTest').classList.toggle('hidden', !devOn); /*@/dev*/
   }
   $('ptPhoto').onclick = async () => { if (!img) { frameSize(Math.min(ACROSS, P.D.nx), Math.min(ACROSS, P.D.ny)); prev.tiles.clear(); } await open(); if (!img) $('phFile').click(); else change(0); };
@@ -334,14 +334,18 @@
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('phHold').addEventListener(ev, () => before(false));
   $('phHold').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') before(true); }); $('phHold').addEventListener('keyup', () => before(false)); $('phHold').oncontextmenu = e => e.preventDefault();
   let using = false;
-  $('phUse').onclick = async () => {
+  const use = async () => {
     if (!img || using) return; using = true; try { settle(); while (doneGen !== gen) await sleep(50); } finally { using = false; }
     if (navStack[navStack.length - 1] !== 'paintPhoto') return; goBack(); P.unplace(); const keys = [...P.D.tiles.keys(), ...order().map(([x, y]) => P.pkey(x, y))];
     P.bulk(keys, list => { list.forEach(k => P.D.tiles.delete(k)); P.D.nx = prev.nx; P.D.ny = prev.ny; for (let gy = 0; gy < prev.ny * PL; gy++) for (let gx = 0; gx < prev.nx * PC; gx++) { const c = P.charOf(prev, gx, gy); if (c !== 32) P.lockAt(gx, gy, c); } });
     P.view.refit(); P.say('On the page. Paint over it as you like.', 3500);
+    return true;
   };
+  $('phUse').onclick = use;
+  $('phGal').onclick = async () => { if (await use()) $('ptGal').click(); };   // straight from the photo: on the page, then the gallery's own panel
 
   Object.assign(P, { parse, shrink, take, choose, looksDrawn, times, prev });
+  P.photoStyle = { BASE, LOOKS, SETS };   // gif-import.js: a GIF's frames are made like a photo
   Object.assign(window.BabelPaint, { parse, take, photo: choose, times, preview: () => P.rowsOf(prev).join('\n') });
   Object.defineProperty(window.BabelPaint, 'working', { get: () => !!img && doneGen !== gen });
   /*@dev*/ window.BabelPaint.engine = { get mode() { return mode; }, set mode(v) { dropWorkers(); mode = v; }, set patience(v) { patience = v; }, get job() { return gen; }, get done() { return doneGen; }, get at() { return at; }, get pan() { return pan; }, kill: () => { for (const w of workers) if (w) w.terminate(); } }; /*@/dev*/

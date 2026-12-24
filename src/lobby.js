@@ -9,7 +9,7 @@ const lobEyes = () => LOB.on ? LOB.me : st;   // whose head a swipe turns (play.
 const lobEl = (tag, id, html, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; if (tag === 'button') e.type = 'button'; e.innerHTML = html || ''; return e; };
 
 // ---------- getting it ready. First what needs no graphics chip (this may run while the front page is up), then the rest ----------
-async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } if (performance.now() - t > 9) { await startPause(); t = performance.now(); } } while (!r.done); return r.value; }
+async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } if (performance.now() - t > (LOB.opening ? 40 : 9)) { await startPause(); t = performance.now(); }   /* somebody stands waiting: longer pieces, fewer waits between them */ } while (!r.done); return r.value; }
 function lobPrep() { // shapes, light, letters
   if (LOB.prep) return LOB.prep; const t0 = performance.now();
   return LOB.prep = (async () => {
@@ -46,7 +46,7 @@ async function lobGo() {
   try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; toast('The lobby cannot be shown on this device. Its books are on the front page.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
   if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
-  lobFrame(performance.now(), 0); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
+  lobFrame(performance.now(), 0); mpEnter(); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
 }
@@ -260,7 +260,7 @@ function lobAim() {
 function lobFrame(now, dt) {
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   BabelTime.tick(dt); checkDawn(); lensTick(dt); const shut = sheetCovers(), half = sheetOpen();
-  if (!half && !LOB.leaving) lobWalk(dt); lobDoors(dt); lobClock(); wallTick(dt);
+  if (!half && !LOB.leaving) lobWalk(dt); lobDoors(dt); mpFrame(now, dt); lobClock(); wallTick(dt);
   const day = lkDayLevel(st.time); if (Math.abs(day - LD.day) > 0.004 || (day === 0 || day === 1) && day !== LD.day) { ldTime(day); LOB.bust++; } if (Math.abs(day - LOB.env) > 0.2 || (day === 0 || day === 1) && day !== LOB.env) { if (!LOB.envT) { LOB.env = day; LOB.envT = ldMirror(); } } if (LOB.envT && LOB.envT.next().done) LOB.envT = null;
   if (START.done !== LOB.told) { LOB.told = START.done; lobSigns(); } if (now - (LOB.aimT || 0) > 120 && !half) { LOB.aimT = now; lobAim(); } if (half && $('aim')._html) { $('aim').classList.add('hidden'); $('aim')._html = ''; }
   lobHand(); if (!shut && !window.__noRender) lobDraw(now); lobAuto(dt); LK.stats = { calls: LD.stats.calls, tris: LD.stats.tris, kind: LOB.kind === 'full' ? 'full' : 'skip' };
@@ -294,5 +294,5 @@ document.querySelectorAll('[data-lob]').forEach(b => b.onclick = async () => {
   if (!LOB.on) { if (FP.on) FP.goal = 'lobby'; await lobGo(); } if (!LOB.on) return; if (w === 'shared') { lobGlide(0.25, -0.75, 0, -0.55); toast('It lies on the table.'); }
   if (w === 'gallery') { toast('Drawing twelve pictures\u2026'); await wallSample(); lobSpawn([7.4, 0, -Math.PI / 2]); toast('Twelve sample drawings hang in the gallery.'); } if (w === 'people') { if (!START.done) { toast('The library is still getting ready: they come with it.'); return; } lobPeopleSample(); lobSpawn(); } if (w === 'edit') lobEdit();
 });
-Object.assign(window.BabelLobby, { LOBPEOPLE, lobPeopleSample, LOB, LD, lobGo, lobLeave, lobHit, lobWhat, lobUse, lobSpawn, lobLists, lobLabel, lobShared, lobFind, lobPrep, lobSigns, lobContents, lobSize, frame: lobFrame });
+Object.assign(window.BabelLobby, { mirror: ldMirror, LOBPEOPLE, lobPeopleSample, LOB, LD, lobGo, lobLeave, lobHit, lobWhat, lobUse, lobSpawn, lobLists, lobLabel, lobShared, lobFind, lobPrep, lobSigns, lobContents, lobSize, frame: lobFrame });
 /*@/dev*/

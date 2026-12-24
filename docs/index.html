@@ -525,7 +525,7 @@ a.save{display:flex;align-items:center;justify-content:center;min-height:52px;ma
 #phBox{position:relative;flex:0 0 46%;margin:0 2px;min-height:150px}#phBefore{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 #phBusy{position:absolute;right:6px;bottom:4px;z-index:3;font:400 13px var(--cond);background:var(--enamel);color:var(--ivory);padding:3px 8px;border-radius:3px;pointer-events:none}
 #phCtl{flex:1;min-height:0;overflow:auto;margin:0;padding:10px calc(var(--sr) + 12px) 12px calc(var(--sl) + 12px);border-top:1px solid var(--brass)}
-#paintPhoto>#phBar{display:flex;gap:4px;margin:4px calc(var(--sr) + 12px) calc(var(--sb) + 6px) calc(var(--sl) + 12px)}#phBar button{min-height:48px}#phHold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+#paintPhoto>#phBar{display:flex;gap:4px;margin:4px calc(var(--sr) + 12px) calc(var(--sb) + 6px) calc(var(--sl) + 12px)}#phBar button{min-height:48px}#paintPhoto>#phBar{flex-wrap:wrap}#phBar #phGal{flex:1 0 100%;min-height:44px}#phHold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 .ph-looks{display:flex;flex-wrap:wrap;gap:4px}.ph-looks button{flex:1 1 30%;padding:2px 4px}
 .ph-s{margin:6px 0 2px}.ph-s label{display:flex;justify-content:space-between;font:400 15px/1.3 var(--cond)}.ph-s>div{display:flex;gap:8px;align-items:center}.ph-s input{flex:1}.ph-s button{min-width:56px;padding:2px 6px;font-size:13px}
 #phQuick{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}#phQuick button{min-height:44px;padding:2px 0;font-size:14px}#phMatch{margin-top:6px;min-height:44px}#phLetters{margin:4px 0}
@@ -563,6 +563,12 @@ body.inlobby #backBox,body.inlobby #fallBox,body.inlobby #poseBox,body.inlobby #
 #lobPic .row{margin-top:8px}#lpReport,#lpDown{flex:1 1 0;min-height:48px}
 #aim.low{top:auto!important;bottom:calc(var(--sb) + 206px)}
 @media (hover:hover) and (pointer:fine){#aim.low{bottom:84px}}
+#mpB{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 66px);z-index:6;display:none;min-height:44px;padding:0 16px;font:500 15px/1 var(--cond);color:var(--ivory);white-space:nowrap}body.inlobby:not(.photo):not(.lobediting) #mpB{display:block}
+#mpTags{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2;display:none}body.inlobby:not(.photo) #mpTags{display:block}
+.mpTag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;padding:2px 7px;border-radius:9px;background:rgba(16,15,14,.78);color:#f4ecd8;font:400 13px/1.3 var(--cond);white-space:nowrap}.mpTag i{width:9px;height:9px;border-radius:50%}
+/* one message at a time: the lobby says its own first-visit words, and the button steps aside while something is said */
+body.inlobby #hint{display:none}body.said #mpB{visibility:hidden}
+#mpState{margin-top:0}#mpLink{overflow-wrap:anywhere}#mpSheet .row button{flex:1 1 0;min-height:48px}#mpNameRow{align-items:center;gap:8px}#mpNameIn{flex:1 1 auto;min-width:0;min-height:44px}
 
 
 </style>
@@ -571,7 +577,7 @@ body.inlobby #backBox,body.inlobby #fallBox,body.inlobby #poseBox,body.inlobby #
 <div id="fpBar" class="hidden"><button type="button" id="fpMap"><svg class="i"><use href="#i-map"/></svg>Map</button><button type="button" id="fpIn"><i id="fpFill"></i><span id="fpInT" role="status">Opening the library…</span><small id="fpInS"></small></button><button type="button" id="fpFind"><svg class="i"><use href="#i-find"/></svg>Find</button></div>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws"};
 // BabelStore: the site owner's own books, their order on the shelves, and the room layout.
 //
 //   BabelStore.get(name)        Promise of JSON, or null when there is nothing. name: 'books' | 'layout'
@@ -7168,7 +7174,8 @@ const BabelTime = window.BabelTime = (() => {
   }
   function switchTo(m, words) {
     mode = m; const n = ++seq, say = () => toast(words + line(m === 'world' ? worldNow() : own()) + '.', 3500);
-    if (FP.on || !scene3 || document.hidden) { swap(); say(); return; }
+    const lobby = typeof LOB !== 'undefined' && LOB.on;   // there the sign shows the clock itself: a line about it would push away what is being said
+    if (lobby || FP.on || !scene3 || document.hidden) { swap(); if (!lobby) say(); return; }
     fading = 1; const f = $('fade'); f.style.opacity = 1;
     setTimeout(() => { if (n !== seq) return; swap(); say(); f.style.opacity = 0; }, 240);
   }
@@ -12234,7 +12241,7 @@ async function shareStore(p) { // -> '~id~extra'
     const B = await FP.book(p.own, p.lang), m = FP.meta(FP.item(p.own), B.ed), head = {}; for (const k of ['id', 'fill', 'seed', 'title', 'by', 'year', 'note', 'lang']) if (m[k] != null) head[k] = m[k];
     return line(await S.store.put(await S.packEntry(S.OWN, head, B.src)), p.extra);
   }
-  const x = p.found; return line(await S.store.put(await S.packEntry(S.FOUND, { st: x.st, md: x.md, fl: x.fl, sd: x.sd }, x.t)), p.extra);
+  const x = p.found; return line(await S.store.put(await S.packEntry(S.FOUND, { st: x.st, md: x.md, fl: x.fl, sd: x.sd, flip: x.flip }, x.t)), p.extra);   // flip: a flipbook's frame size and timing (flipbook.js)
 }
 async function shareBook(b) {
   let p, code;
@@ -12282,7 +12289,7 @@ async function shareRead(got, loading) {   // what BabelShare.find made of a lin
   if (data.type === S.OWN) return { text: data.text, head: data.head, page: x.page, entry: got.id };
   const slot = x.own ? { own: true } : { side: x.side, shelf: x.shelf, vol: x.vol };
   if (data.type === S.PLACE) return Object.assign({ huge: data, df: x.df || 0, ds: x.ds || 0, page: x.page, ls: data.ls }, slot);
-  const h = data.head; return Object.assign({ r: { b: { k: 'f', t: data.text, st: h.st | 0, md: h.md, fl: h.fl, sd: h.sd >>> 0, v: x.v || 0 }, df: x.df || 0, ds: x.ds || 0 }, page: x.page, ls: x.ls, mv: 2 }, slot);
+  const h = data.head; return Object.assign({ r: { b: { k: 'f', t: data.text, st: h.st | 0, md: h.md, fl: h.fl, sd: h.sd >>> 0, v: x.v || 0, flip: h.flip }, df: x.df || 0, ds: x.ds || 0 }, page: x.page, ls: x.ls, mv: 2 }, slot);
 }
 function shareStand(c) { FP.pend = null; closeAll(); glow.find = { side: c.side, shelf: c.shelf, vol: c.vol, floor: c.floor, seg: c.seg, kind: 'find' }; teleport(c.floor, c.seg, c.side, c.r, c.vol, true); lookAtBook(c); }
 async function shareGo(ref) {   // goes there and opens the book at its page
@@ -12297,6 +12304,7 @@ async function sharePlace(ref) {   // -> [where it stands, the marked passage]
     if (ref.huge) { const floor = BM.sAdd(BM.sNorm(ref.huge.floor), ref.df), seg = BM.sAdd(BM.sNorm(ref.huge.seg), ref.ds); c = { side: ref.side, shelf: ref.shelf, vol: ref.vol, floor, seg, r: placeRecipe(floor, seg) }; return [c]; }
     if (!ref.r || ref.r.b.k !== 'f' || ref.mv !== 2) return [await refCoords(ref)];
     const q = await resolveRecipe(ref.r), b = ref.r.b, v = q.found.vols[b.v || 0] || q.found.vols[0], x = ref.own ? q : ref;
+    if (b.flip) BabelFlip.shared(b.flip, b, q.found);
     if (b.t.length > MAXSTORE) { longText = { sd: b.sd, t: b.t }; ref.r = Object.assign({}, ref.r, { b: Object.assign({}, b, { t: '', big: true }) }); }   // as after such a search: the text is not written into the small storage
     c = { side: x.side, shelf: x.shelf, vol: x.vol, floor: BM.sNorm(q.floor), seg: BM.sNorm(q.seg), r: ref.r };
     if (!ref.r.df && !ref.r.ds && c.side === q.side && c.shelf === q.shelf && c.vol === q.vol) runs = v.runs;   // the passage is marked, as after a search
@@ -12557,7 +12565,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight, s = surf(), { W, H } = size();
       for (const c of [cv, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); all = true; }
       if (V.fit) { const k = fitK(), x = (w - W * k) / 2, y = (h - H * k) / 2; if (k !== V.k || x !== V.x || y !== V.y) { V.k = k; V.x = x; V.y = y; all = true; } }
-      const cw = CW * V.k * dpr, ch = 2 * cw, ox = V.x * dpr, oy = V.y * dpr, letters = V.letters = cw >= LETTERS;
+      const cw = CW * V.k * dpr, ch = 2 * cw, ox = V.x * dpr, oy = V.y * dpr, letters = V.letters = cw >= LETTERS && !(opt.shades && V.fit);   // shades: letters only once zoomed in (flipbook.js)
       const put = (gx, gy, c) => { const x0 = Math.round(ox + gx * cw), x1 = Math.round(ox + (gx + 1) * cw), y0 = Math.round(oy + gy * ch), y1 = Math.round(oy + (gy + 1) * ch); g.fillStyle = '#fffcf4'; g.fillRect(x0, y0, x1 - x0, y1 - y0); if (c !== 32) { const aw = Math.max(4, Math.min(32, Math.ceil(cw))); g.drawImage(atlas(aw), (c - 32) * aw, 0, aw, aw * 2, x0, y0, x1 - x0, y1 - y0); } };
       if (!letters && cells.size) all = true;
       if (all) {
@@ -13195,7 +13203,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     '<div class="row two"><button type="button" id="phFill">Whole photo</button><button type="button" id="phTurn">Turn 90</button><button type="button" id="phMirror">Mirror</button><button type="button" id="phInvert">Invert</button></div>' +
     '<p class="small">Drag the preview to move the photo in its frame. Two fingers look closer.</p>' + SLIDERS.slice(0, 12).map(row).join('') +
     '<label class="f">Dithering<select id="phDither"><option value="none">None</option><option value="spread">Spread</option><option value="pattern">Pattern</option></select></label>' + SLIDERS.slice(12).map(row).join('') + '</div></div>' +
-    '<div class="pt-bar" id="phBar"><button type="button" id="phNo">Cancel</button><button type="button" id="phHold">Hold: before</button><button type="button" id="phAuto">Auto</button><button type="button" class="pri" id="phUse">Use it</button></div>' +
+    '<div class="pt-bar" id="phBar"><button type="button" id="phNo">Cancel</button><button type="button" id="phHold">Hold: before</button><button type="button" id="phAuto">Auto</button><button type="button" class="pri" id="phUse">Use it</button><button type="button" id="phGal">Put in the gallery</button></div>' +
     '<input id="phFile" type="file" accept="image/*" hidden><input id="phShot" type="file" accept="image/*" capture="environment" hidden>', '', true);
 
   const setCodes = () => { if (Q.set === 'all') return Array.from({ length: 95 }, (_, i) => 32 + i); const s = codesOf(BM.cleanText(Q.set === 'own' ? own : SETS[Q.set]).text).filter(c => c >= 32); return [...new Set([32].concat(s.length ? s : codesOf(SETS.classic)))]; };
@@ -13356,7 +13364,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       });
       pv.lines = true;
     }
-    sizes(); values(); pv.all(); $('phUse').disabled = $('phHold').disabled = $('phAuto').disabled = !img;
+    sizes(); values(); pv.all(); $('phUse').disabled = $('phGal').disabled = $('phHold').disabled = $('phAuto').disabled = !img;
     
   }
   $('ptPhoto').onclick = async () => { if (!img) { frameSize(Math.min(ACROSS, P.D.nx), Math.min(ACROSS, P.D.ny)); prev.tiles.clear(); } await open(); if (!img) $('phFile').click(); else change(0); };
@@ -13386,16 +13394,404 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('phHold').addEventListener(ev, () => before(false));
   $('phHold').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') before(true); }); $('phHold').addEventListener('keyup', () => before(false)); $('phHold').oncontextmenu = e => e.preventDefault();
   let using = false;
-  $('phUse').onclick = async () => {
+  const use = async () => {
     if (!img || using) return; using = true; try { settle(); while (doneGen !== gen) await sleep(50); } finally { using = false; }
     if (navStack[navStack.length - 1] !== 'paintPhoto') return; goBack(); P.unplace(); const keys = [...P.D.tiles.keys(), ...order().map(([x, y]) => P.pkey(x, y))];
     P.bulk(keys, list => { list.forEach(k => P.D.tiles.delete(k)); P.D.nx = prev.nx; P.D.ny = prev.ny; for (let gy = 0; gy < prev.ny * PL; gy++) for (let gx = 0; gx < prev.nx * PC; gx++) { const c = P.charOf(prev, gx, gy); if (c !== 32) P.lockAt(gx, gy, c); } });
     P.view.refit(); P.say('On the page. Paint over it as you like.', 3500);
+    return true;
   };
+  $('phUse').onclick = use;
+  $('phGal').onclick = async () => { if (await use()) $('ptGal').click(); };   // straight from the photo: on the page, then the gallery's own panel
 
   Object.assign(P, { parse, shrink, take, choose, looksDrawn, times, prev });
+  P.photoStyle = { BASE, LOOKS, SETS };   // gif-import.js: a GIF's frames are made like a photo
   Object.assign(window.BabelPaint, { parse, take, photo: choose, times, preview: () => P.rowsOf(prev).join('\n') });
   Object.defineProperty(window.BabelPaint, 'working', { get: () => !!img && doneGen !== gen });
+  
+}
+
+// =====================================================================
+// Flipbook: any book can be played, frame after frame. One rule: frame k is the pages k x P to k x P + P - 1 (P pages a frame), laid row by row
+// with A pages across; past page 410 it goes on in the next volume. Every frame is drawn from the letters of the books themselves.
+// A GIF turned into books (gif-import.js) leaves its frame size and timing with them; My books and Share links carry them along.
+// =====================================================================
+const BabelFlip = (function () {
+  const P = PT, PC = BM.COLS, PL = BM.LINES, PN = BM.PAGE, PAGES = BM.PAGES;
+
+  // ---------- what is known about a book: { w, h, n, d (ms: one number, or one for each frame) } ----------
+  const int = (v, a, b) => { v = Math.round(+v); return v >= a && v <= b ? v : null; };
+  function clean(m) { // what came from a store or another device is checked before it is used
+    if (!m || typeof m !== 'object') return null; const w = int(m.w, 1, PAGES), h = int(m.h, 1, PAGES), n = int(m.n, 1, 100000); if (!w || !h || !n || w * h > PAGES * 4) return null;
+    const ms = v => Math.max(20, Math.min(60000, Math.round(+v) || 100)); return { w, h, n, d: Array.isArray(m.d) ? m.d.slice(0, n).map(ms) : ms(m.d) };
+  }
+  const delayOf = (m, k) => Array.isArray(m.d) ? m.d[k % m.d.length] || 100 : m.d || 100;
+  const lengthOf = m => { let t = 0; for (let k = 0; k < m.n; k++) t += delayOf(m, k); return t; };
+  const pack = d => d.every(v => v === d[0]) ? d[0] : d.slice();
+  const hashOf = c => { let h = 2166136261; for (let i = 0; i < c.length; i++) h = Math.imul(h ^ c[i], 16777619); return (h >>> 0).toString(36); };
+  const session = new Map();   // hash of a volume's letters -> { meta, vols, k }
+  const saved = () => FP.finds.filter(f => f.flip && Array.isArray(f.flip.keys) && Array.isArray(f.flip.vols));
+  function remember(meta, vols, keys) { keys.forEach((key, k) => { if (key) session.set(key, { meta, vols, k }); }); }
+  function known(content) {
+    if (!content || !session.size && !saved().length) return null; const key = hashOf(content), s = session.get(key); if (s) return s;
+    for (const f of saved()) { const k = f.flip.keys.indexOf(key), meta = clean(f.flip); if (k >= 0 && meta) return { meta, vols: f.flip.vols.map((ref, i) => ({ ref, content: i === k ? content : null })), k, name: f.name }; }
+    return null;
+  }
+
+  // ---------- the letters of a volume: kept, asked from the worker, or looked up by its place ----------
+  async function contentOf(v) {
+    if (v.content) return v.content; if (v.wait) return v.wait;
+    return v.wait = (async () => { await workerUp; const c = v.c || await refCoords(Object.assign({}, v.ref)); const r = await call('open', { c: { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) } }); v.content = r.content; return r.content; })().finally(() => { v.wait = null; });
+  }
+
+  // ---------- the panel ----------
+  P.sheet('flipSheet', 'Flipbook', P.head('Flipbook') + '<div id="flBox"><div id="flWait" class="hidden" role="status">Opening the book\u2026</div></div>' +
+    '<div id="flCtl"><div class="row fl-keys"><button type="button" id="flPrev" aria-label="One frame back">&#9664;&#10073;</button><button type="button" id="flPlay" class="pri">Play</button><button type="button" id="flNext" aria-label="One frame on">&#10073;&#9654;</button><button type="button" id="flLoop" aria-pressed="true">Loop</button></div>' +
+    '<label class="fl-line"><span id="flAt">Frame 1</span><input id="flSeek" type="range" min="0" max="0" step="1" aria-label="Frame"></label>' +
+    '<label class="fl-line"><span id="flSpeedSays">Speed 1x</span><input id="flSpeed" type="range" min="-2" max="2" step="0.25" value="0" aria-label="Speed"></label>' +
+    '<div class="row fl-nums"><label>Pages a frame<input id="flPer" type="number" inputmode="numeric" min="1" max="1640"></label><label>Pages across<input id="flAcross" type="number" inputmode="numeric" min="1" max="410"></label><label>Frames<input id="flN" type="number" inputmode="numeric" min="1"></label><button type="button" id="flShare">Share</button></div>' +
+    '<p class="small" id="flSays" role="status"></p></div>', 'flip', false);
+  document.head.insertAdjacentHTML('beforeend', '<style>#flipSheet{display:flex;flex-direction:column;padding-bottom:calc(var(--sb) + 4px)}#flipSheet.hidden{display:none}' +
+    '#flBox{position:relative;flex:1;min-height:120px;margin:2px 4px;overflow:hidden;background:#cbbfa8}#flWait{position:absolute;left:8px;top:8px;z-index:3;font:14px var(--cond);background:var(--enamel);color:var(--ivory);padding:3px 8px;border-radius:3px}#flWait.hidden{display:none}' +
+    '#flCtl{flex:none;margin:0 calc(var(--sr) + 8px) 0 calc(var(--sl) + 8px)}#flCtl .row{display:flex;gap:4px;margin:4px 0}#flCtl button{min-height:48px;min-width:44px;flex:1 1 0;padding:2px}' +
+    '.fl-line{display:flex;align-items:center;gap:8px;font:14px/1.2 var(--cond)}.fl-line span{flex:0 0 7.5em}.fl-line input{flex:1;min-width:0;min-height:44px}' +
+    '.fl-nums label{flex:1 1 0;min-width:0;display:flex;flex-direction:column;font:12px/1.3 var(--cond);color:var(--mute)}.fl-nums input{width:100%;min-height:44px;padding:4px 6px}.fl-nums button{align-self:flex-end}#flSays{margin:2px 0}' +
+    '#rFlip{flex:none;min-height:44px;margin:2px 10px}#rFlip.hidden{display:none}' +
+    '@media (hover:hover) and (pointer:fine){#flipSheet{width:min(900px,calc(100vw - 48px));margin-left:max(-450px,calc(24px - 50vw))}}</style>');
+
+  let F = null, view = null, raf = 0;   // F: what is being played
+  const surfaces = new Map(); const blank = P.surface(1, 1);
+  const stats = { drawn: 0, log: [] };
+  // frame k as a drawing of pages, made from the letters of the books; null while a volume is still being opened
+  function frameSurface(k) {
+    let s = surfaces.get(k); if (s) return s; const per = F.per, ax = F.across, first = k * per;
+    for (let j = 0; j < per; j++) { const v = F.vols[(first + j) / PAGES | 0]; if (v && !v.content) return null; }
+    s = P.surface(ax, Math.ceil(per / ax));
+    for (let j = 0; j < per; j++) {
+      const p = first + j, v = F.vols[p / PAGES | 0]; if (!v) continue; const C = v.content, at = (p % PAGES) * PN; let ink = false; const chars = new Uint8Array(PN); for (let i = 0; i < PN; i++) { chars[i] = C[at + i] + 32; if (C[at + i]) ink = true; }
+      if (ink) s.tiles.set(P.pkey(j % ax, j / ax | 0), { chars, lock: null, tone: null, line: null, img: null, stale: true });
+    }
+    surfaces.set(k, s); if (surfaces.size > Math.max(24, 1200 / per | 0)) surfaces.delete(surfaces.keys().next().value); return s;
+  }
+  async function need(k) { const want = F, per = F.per; for (let v = k * per / PAGES | 0; v <= ((k + 1) * per - 1) / PAGES && v < want.vols.length; v++) await contentOf(want.vols[v]); }
+  const speed = () => Math.pow(2, +$('flSpeed').value);
+  function labels() {
+    $('flAt').textContent = 'Frame ' + (F.k + 1) + ' of ' + F.n; $('flSeek').value = F.k; $('flPlay').textContent = F.playing ? 'Pause' : 'Play'; $('flLoop').setAttribute('aria-pressed', F.loop); $('flLoop').textContent = F.loop ? 'Loop on' : 'Loop off';
+    $('flSpeedSays').textContent = 'Speed ' + +speed().toFixed(2) + 'x';
+  }
+  function says() { const m = F.meta, books = Math.ceil(F.n * F.per / PAGES); $('flSays').textContent = F.across + ' x ' + Math.ceil(F.per / F.across) + ' pages a frame, ' + BM.fmtInt(F.n * F.per) + ' pages in ' + books + (books > 1 ? ' books' : ' book') + ', ' + (lengthOf({ n: F.n, d: m.d }) / 1000 / speed()).toFixed(1) + ' s a round.'; }
+  function show(k) {
+    F.k = k; labels(); const s = frameSurface(k);
+    if (s) { F.surf = s; F.shown = k; stats.drawn++; stats.log.push([k, performance.now()]); if (stats.log.length > 600) stats.log.shift(); view.all(); $('flWait').classList.add('hidden'); return true; }
+    $('flWait').classList.remove('hidden'); const want = F; need(k).then(() => { if (F === want && F.k === k) { show(k); F.due = performance.now() + delayOf(F.meta, k) / speed(); } }).catch(e => { if (F === want) { pause(); $('flWait').textContent = 'The book could not be opened.'; logError('Flipbook: ' + e.message); } }); return false;
+  }
+  function tick(t) {
+    raf = 0; if (!F || !F.playing) return; if ($('flipSheet').classList.contains('hidden')) { pause(); return; }
+    if (t >= F.due && F.shown === F.k) {
+      let k = F.k + 1; if (k >= F.n) { if (!F.loop) { pause(); return; } k = 0; }
+      const late = t - F.due > 250; if (show(k)) F.due = (late ? t : F.due) + delayOf(F.meta, k) / speed();   // a phone that falls behind goes on from where it is; no frame is left out
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function play() { if (!F) return; if (F.k >= F.n - 1 && !F.loop) show(0); F.playing = true; F.due = performance.now() + delayOf(F.meta, F.k) / speed(); labels(); if (!raf) raf = requestAnimationFrame(tick); }
+  function pause() { if (!F) return; F.playing = false; if (raf) cancelAnimationFrame(raf); raf = 0; labels(); }
+  const step = d => { pause(); show((F.k + d + F.n) % F.n); };
+  function settings(per, across, n) {
+    F.per = Math.max(1, Math.min(F.vols.length * PAGES, Math.round(per) || 1)); F.across = Math.max(1, Math.min(F.per, Math.round(across) || 1)); F.n = Math.max(1, Math.min(Math.ceil(F.vols.length * PAGES / F.per), Math.round(n) || 1));
+    $('flPer').value = F.per; $('flAcross').value = F.across; $('flN').value = F.n; $('flSeek').max = F.n - 1; surfaces.clear(); says(); if (view) view.fit = true; show(Math.min(F.k, F.n - 1));
+  }
+  // o: { vols: [{ content } | { c } | { ref }], meta: { w, h, n, d } or null, name }
+  async function open(o) {
+    let m = o.meta && clean(o.meta); const vols = o.vols;
+    if (!m) { // nothing known: a page a frame, up to the last page that has anything on it
+      const last = await contentOf(vols[vols.length - 1]); let i = BM.N - 1; while (i > 0 && !last[i]) i--; m = { w: 1, h: 1, n: (vols.length - 1) * PAGES + (i / PN | 0) + 1, d: 100 };
+    }
+    pause(); F = { vols, meta: m, gif: !!o.meta, name: o.name || '', k: 0, shown: -1, loop: true, playing: false, per: 1, across: 1, n: 1, surf: blank, due: 0 };
+    openSheet('flipSheet'); $('flipSheet').querySelector('h2').textContent = F.name || 'Flipbook'; $('flShare').classList.toggle('hidden', !F.gif); $('flSpeed').value = 0; $('flWait').textContent = 'Opening the book\u2026';
+    await P.ready(); if (!view) { view = P.makeView($('flBox'), () => (F && F.surf) || blank, { shades: true }); view.lines = false; }
+    settings(m.w * m.h, m.w, m.n); const want = F; await need(0); if (F !== want) return; play();
+    for (let v = 1; v < vols.length; v++) { try { await contentOf(vols[v]); } catch (e) { break; } }   // the other volumes, quietly, so that the first round does not wait
+  }
+  $('flPlay').onclick = () => { if (F) F.playing ? pause() : play(); }; $('flPrev').onclick = () => F && step(-1); $('flNext').onclick = () => F && step(1);
+  $('flLoop').onclick = () => { F.loop = !F.loop; labels(); }; $('flSeek').oninput = () => { const k = +$('flSeek').value; pause(); show(k); };
+  $('flSpeed').oninput = () => { if (!F) return; F.due = performance.now() + delayOf(F.meta, F.k) / speed(); labels(); says(); };
+  $('flPer').onchange = () => { const per = +$('flPer').value || 1; settings(per, Math.min(F.across, per), Math.ceil(F.n * F.per / Math.max(1, per))); };
+  $('flAcross').onchange = () => settings(F.per, +$('flAcross').value, F.n); $('flN').onchange = () => settings(F.per, F.across, +$('flN').value);
+  addEventListener('keydown', e => { if (!F || navStack[navStack.length - 1] !== 'flipSheet' || e.target.matches && e.target.matches('input,textarea,select,button')) return; if (e.key === ' ') { e.preventDefault(); F.playing ? pause() : play(); } else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); });
+
+  // ---------- sharing: the letters of all frames are one long passage; the link's entry in the store keeps the frame size and timing, too ----------
+  async function shareGif(vols, meta, k) {
+    let text; try {
+      text = await withWork('Reading the books\u2026', async () => { const out = [], pages = meta.w * meta.h * meta.n; for (let p = 0; p < pages; p++) { const C = await contentOf(vols[p / PAGES | 0]), at = (p % PAGES) * PN; out.push(String.fromCharCode.apply(null, C.subarray(at, at + PN).map(d => d + 32))); if (p % 40 === 39) await new Promise(r => setTimeout(r, 0)); } return out.join(''); }, 120000);
+    } catch (e) { if (!e.cancelled) toast('It could not be shared: ' + e.message, 4000); return; }
+    const v = vols[k], c = v.c || await refCoords(Object.assign({}, v.ref)), content = await contentOf(v), short = text.length <= 4000;
+    const recipe = { b: { k: 'f', t: short ? text : '', st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: k, flip: meta }, df: 0, ds: 0 }; if (!short) { recipe.b.big = true; longText = { sd: 0, t: text }; }
+    await shareBook({ c, page: 0, runs: [], content, recipe });
+  }
+  $('flShare').onclick = () => { if (!F) return; pause(); shareGif(F.vols, F.meta, 0); };
+  // a shared link that came with a frame size and timing (share-app.js)
+  function shared(flip, b, found) {
+    const meta = clean(flip); if (!meta || !found) return; const vols = found.vols.map((v, k) => { const c = Object.assign({}, v.coords, { floor: BM.sNorm(v.coords.floor), seg: BM.sNorm(v.coords.seg) }); return { c, content: k === 0 ? found.content : null }; });
+    const key = found.content && hashOf(found.content); if (key) session.set(key, { meta, vols, k: 0 }); session.set('place|' + placeKey(vols[b.v || 0] && vols[b.v || 0].c), { meta, vols, k: b.v || 0 });
+  }
+  const placeKey = c => c ? [c.side, c.shelf, c.vol, sKeyOf(c.floor), sKeyOf(c.seg)].join('|') : '';
+  const sKeyOf = s => { const h = BM.hashRange(s.d, 0, s.d.length, 7); return (s.neg ? '-' : '+') + s.d.length + ':' + h[0]; };
+
+  // ---------- in the reader: a button under a book that is a flipbook, and "Play as flipbook" in More for any book ----------
+  const door = document.createElement('button'); door.type = 'button'; door.id = 'rFlip'; door.className = 'hidden'; $('why').before(door);
+  const found = b => b && b.content ? (b.c && session.get('place|' + placeKey(b.c))) || known(b.content) : null;
+  function openFor(b) {
+    const s = found(b); if (s) { if (!s.vols[s.k].content) s.vols[s.k].content = b.content; return open({ vols: s.vols, meta: s.meta, name: s.name }); }
+    const set = b.set && b.set.vols.length > 1 ? b.set : null; return open({ vols: set ? set.vols.map((v, i) => ({ c: v.coords, content: i === set.k ? b.content : null })) : [{ content: b.content }], meta: null, name: b.name || (b.fb ? b.fb.title : '') });
+  }
+  const oldLook = P.look;
+  P.look = b => { oldLook(b); const s = found(b); door.classList.toggle('hidden', !s); if (s) { door.textContent = 'Play the flipbook (' + s.meta.n + ' frames)'; door.onclick = () => openFor(b); } };
+  $('mText').insertAdjacentHTML('afterend', '<button type="button" id="mFlip" class="wide">Play as flipbook</button>');
+  $('mFlip').onclick = () => { const b = st.book; goBack(); if (b) openFor(b); };
+
+  const api = { open, play, pause, step, clean, lengthOf, pack, hashOf, remember, known, shareGif, shared, contentOf, stats, delayOf,
+    get state() { return F && { k: F.k, shown: F.shown, n: F.n, per: F.per, across: F.across, playing: F.playing, loop: F.loop, speed: speed(), vols: F.vols.length, delays: F.meta.d, gif: F.gif }; },
+    get view() { return view; }, get surface() { return F && F.surf; } };
+  window.BabelFlip = api; return api;
+})();
+
+// =====================================================================
+// Paint a page: a GIF. Every frame becomes a drawing in letters, made like a photo's; the frames stand on consecutive pages, frame after frame,
+// W x H pages each, and a GIF of more than 410 pages goes on in the next volumes, like any long text. Nothing leaves the device.
+// Decoded by the browser's ImageDecoder where there is one, else by the small decoder below. Player: flipbook.js.
+// =====================================================================
+{
+  const P = PT, C = P.C, PC = BM.COLS, PL = BM.LINES, PN = BM.PAGE, PAGES = BM.PAGES, MAXBOOKS = 10, MAXFRAMES = 2000, BUDGET = 24e6;
+  const rest = () => new Promise(r => setTimeout(r, 0));
+  const delayMs = ms => ms <= 10 ? 100 : Math.round(ms);   // as browsers play it: a delay of nothing means a tenth of a second
+
+  // ---------- reading a GIF: the logical screen as it stands after every frame (disposal and transparency applied) ----------
+  async function readGif(u, emit, alive) {
+    if (u.length < 13 || String.fromCharCode(u[0], u[1], u[2], u[3]) !== 'GIF8') throw new Error('not a GIF');
+    const W = u[6] | u[7] << 8, H = u[8] | u[9] << 8; if (!W || !H || W * H > 16e6) throw new Error('its size is ' + W + ' x ' + H);
+    let at = 13; const table = n => { const t = u.subarray(at, at + n * 3); at += n * 3; return t; }, global = u[10] & 128 ? table(2 << (u[10] & 7)) : null;
+    const screen = new Uint8ClampedArray(W * H * 4), skip = () => { while (at < u.length && u[at]) at += u[at] + 1; at++; };
+    let gce = { disposal: 0, delay: 0, clear: -1 }, frames = 0;
+    while (at < u.length && frames < MAXFRAMES && alive()) {
+      const kind = u[at++];
+      if (kind === 0x3b) break;
+      if (kind === 0x21) { if (u[at++] === 0xf9 && u[at] >= 4) gce = { disposal: u[at + 1] >> 2 & 7, delay: (u[at + 2] | u[at + 3] << 8) * 10, clear: u[at + 1] & 1 ? u[at + 4] : -1 }; skip(); continue; }
+      if (kind !== 0x2c) break;
+      const x = u[at] | u[at + 1] << 8, y = u[at + 2] | u[at + 3] << 8, w = u[at + 4] | u[at + 5] << 8, h = u[at + 6] | u[at + 7] << 8, packed = u[at + 8]; at += 9;
+      const pal = packed & 128 ? table(2 << (packed & 7)) : global; if (!pal || w * h > 16e6) break;
+      const min = u[at++]; if (min < 1 || min > 8) break;
+      const data = []; let len = 0; while (at < u.length && u[at]) { const n = u[at++]; data.push(u.subarray(at, at + n)); len += n; at += n; } at++;
+      const bytes = new Uint8Array(len); let o = 0; for (const d of data) { bytes.set(d, o); o += d.length; }
+      const px = lzw(bytes, min, w * h), before = gce.disposal === 3 ? screen.slice() : null;
+      // interlaced: the rows come in four passes
+      const rows = []; if (packed & 64) { for (const [a, s] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let r = a; r < h; r += s) rows.push(r); }
+      for (let i = 0; i < w * h; i++) {
+        const c = px.out[i]; if (i >= px.n) break; if (c === gce.clear) continue; const row = i / w | 0, X = x + i % w, Y = y + (packed & 64 ? rows[row] : row); if (X >= W || Y >= H) continue;
+        const q = (Y * W + X) * 4; screen[q] = pal[c * 3]; screen[q + 1] = pal[c * 3 + 1]; screen[q + 2] = pal[c * 3 + 2]; screen[q + 3] = 255;
+      }
+      await emit(screen, W, H, delayMs(gce.delay)); frames++;
+      if (gce.disposal === 2) for (let Y = y; Y < Math.min(H, y + h); Y++) screen.fill(0, (Y * W + x) * 4, (Y * W + Math.min(W, x + w)) * 4);
+      else if (before) screen.set(before);
+      gce = { disposal: 0, delay: 0, clear: -1 };
+    }
+    if (!frames) throw new Error('no picture in it');
+  }
+  function lzw(bytes, min, size) {
+    const out = new Uint8Array(size), prefix = new Int16Array(4096), suffix = new Uint8Array(4096), stack = new Uint8Array(4097), clear = 1 << min, end = clear + 1;
+    for (let i = 0; i < clear; i++) suffix[i] = i;
+    let bits = min + 1, next = clear + 2, prev = -1, first = 0, acc = 0, have = 0, at = 0, n = 0;
+    while (n < size) {
+      while (have < bits && at < bytes.length) { acc |= bytes[at++] << have; have += 8; }
+      if (have < bits) break;
+      let code = acc & ((1 << bits) - 1); acc >>>= bits; have -= bits;
+      if (code === clear) { bits = min + 1; next = clear + 2; prev = -1; continue; }
+      if (code === end || code > next || (code === next && prev < 0)) break;
+      let sp = 0, c = code; if (code === next) { stack[sp++] = first; c = prev; }
+      while (c >= clear + 2 && sp < 4096) { stack[sp++] = suffix[c]; c = prefix[c]; }
+      first = suffix[c]; stack[sp++] = first;
+      while (sp && n < size) out[n++] = stack[--sp];
+      if (prev >= 0 && next < 4096) { prefix[next] = prev; suffix[next] = first; next++; if (next === 1 << bits && bits < 12) bits++; }
+      prev = code;
+    }
+    return { out, n };
+  }
+  // -> { w, h, frames: [canvas], delays: [ms], via }. The frames are kept no larger than the letters can show, and all of them within a phone's memory
+  async function decode(buf, note, alive) {
+    const u = new Uint8Array(buf), frames = [], delays = [], head = () => u[6] | u[7] << 8;
+    if (u.length < 13 || String.fromCharCode(u[0], u[1], u[2], u[3]) !== 'GIF8') throw new Error('not a GIF');
+    let count = 0; const keep = (source, w, h, ms, n) => {
+      const k = Math.min(1, 1280 / Math.max(w, h), Math.sqrt(BUDGET / (w * h * Math.max(1, n)))), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(source, 0, 0, c.width, c.height); frames.push(c); delays.push(ms);
+    };
+    let supported = false; try { supported = !!window.ImageDecoder && !window.__noImageDecoder && await ImageDecoder.isTypeSupported('image/gif'); } catch (e) { }
+    if (supported) {
+      let dec = null;
+      try {
+        dec = new ImageDecoder({ data: buf.slice(0), type: 'image/gif' }); await dec.tracks.ready; await dec.completed; count = Math.min(MAXFRAMES, dec.tracks.selectedTrack.frameCount);
+        for (let i = 0; i < count && alive(); i++) { const { image } = await dec.decode({ frameIndex: i }); keep(image, image.displayWidth, image.displayHeight, delayMs((image.duration || 0) / 1000), count); image.close(); if (i % 4 === 3) { note('Reading frame ' + (i + 1) + ' of ' + count); await rest(); } }
+        if (frames.length) return { frames, delays, via: 'ImageDecoder' };
+      } catch (e) { logError('GIF: the browser\u2019s decoder failed (' + e.message + '); trying our own'); }
+      finally { if (dec) dec.close(); }
+      frames.length = 0; delays.length = 0;
+    }
+    const scratch = document.createElement('canvas'), sg = scratch.getContext('2d'); let t = performance.now();
+    // how many frames there are is not written in a GIF: count them roughly from the file for the memory's share
+    let guess = 0; for (let i = 13; i < u.length - 2; i++) if (u[i] === 0x21 && u[i + 1] === 0xf9 && u[i + 2] === 4) guess++;
+    await readGif(u, async (rgba, w, h, ms) => { if (scratch.width !== w || scratch.height !== h) { scratch.width = w; scratch.height = h; } sg.putImageData(new ImageData(rgba, w, h), 0, 0); keep(scratch, w, h, ms, Math.min(MAXFRAMES, guess)); if (performance.now() - t > 40) { note('Reading frame ' + frames.length); await rest(); t = performance.now(); } }, alive);
+    return { frames, delays, via: 'own decoder' };
+  }
+
+  // ---------- the panel ----------
+  const LOOK_NAMES = () => Object.keys(P.photoStyle.LOOKS);
+  P.sheet('gifSheet', 'GIF', P.head('GIF into books') + '<div class="sh-body" id="gfBody">' +
+    '<div class="row two"><button type="button" id="gfPick">Choose a GIF</button>' +  '</div><input id="gfFile" type="file" accept="image/gif,.gif" hidden>' +
+    '<p class="small" id="gfMsg" role="status">Each frame becomes a drawing in letters. The GIF stays on this device.</p>' +
+    '<div id="gfMain" class="hidden"><canvas id="gfPrev" aria-label="One frame in letters"></canvas><label class="gf-line"><span id="gfAtSays"></span><input id="gfAt" type="range" min="0" step="1" aria-label="Which frame is shown"></label>' +
+    '<div class="row gf-nums"><label>Pages across<input id="gfW" type="number" inputmode="numeric" min="1" max="20"></label><label>Pages down<input id="gfH" type="number" inputmode="numeric" min="1" max="20"></label><label>From frame<input id="gfFrom" type="number" inputmode="numeric" min="1"></label><label>To frame<input id="gfTo" type="number" inputmode="numeric" min="1"></label></div>' +
+    '<div class="row gf-nums"><label>Look<select id="gfLook"></select></label><button type="button" id="gfFill">Whole frame</button><button type="button" id="gfInvert">Invert</button></div>' +
+    '<label class="gf-line"><span id="gfConSays"></span><input id="gfCon" type="range" min="0.3" max="3" step="0.05" aria-label="Contrast"></label>' +
+    '<div class="card" id="gfSum"></div><progress id="gfProg" max="1" value="0" class="hidden"></progress><button type="button" class="pri wide" id="gfGo">Turn into letters and find the books</button><button type="button" class="wide hidden" id="gfStop">Cancel</button></div><div id="gfOut"></div></div>', '', false);
+  document.head.insertAdjacentHTML('beforeend', '<style>#gfPrev{display:block;margin:0 auto;max-width:100%;background:#fffcf4;box-shadow:0 0 0 1px var(--brass)}.gf-line{display:flex;align-items:center;gap:8px;font:14px/1.2 var(--cond)}.gf-line span{flex:0 0 7.5em}.gf-line input{flex:1;min-width:0;min-height:44px}' +
+    '#gfBody .row{display:flex;gap:4px}#gfBody .row.gf-nums{flex-wrap:nowrap}#gfBody button{min-height:48px}#gfBody input[type=number],#gfBody select{min-height:44px;width:100%;padding:4px 6px}.gf-nums label{flex:1 1 0;min-width:0;display:flex;flex-direction:column;font:12px/1.3 var(--cond);color:var(--mute)}.gf-nums button{flex:1 1 0;min-width:44px;align-self:flex-end;padding:2px}#gfMain.hidden,#gfStop.hidden,#gfProg.hidden{display:none}#gfProg{width:100%}#gfSum{margin:8px 0}</style>');
+
+  let G = null, job = 0, busy = false;   // G: the GIF that was chosen; job: a newer number stops the older work
+  const S = { w: 1, h: 1, look: 'Photo', contrast: null, invert: false, fill: false, from: 0, to: 0 };
+  const settings = () => { const Y = P.photoStyle, q = Object.assign({}, Y.BASE, Y.LOOKS[S.look] || {}, { invert: S.invert }); if (S.contrast != null) q.contrast = S.contrast; return q; };
+  function setCodes(q) { const Y = P.photoStyle; if (q.set === 'all' || !Y.SETS[q.set]) return Array.from({ length: 95 }, (_, i) => 32 + i); return [...new Set([32].concat([...Y.SETS[q.set]].map(c => c.charCodeAt(0))))]; }
+  const count = () => S.to - S.from + 1, per = () => S.w * S.h, pages = () => count() * per(), books = () => Math.ceil(pages() / PAGES);
+  const delays = () => G.delays.slice(S.from, S.to + 1);
+  function summary() {
+    const ms = delays().reduce((a, b) => a + b, 0), n = count(), many = books(), over = many > MAXBOOKS;
+    $('gfSum').innerHTML = `<strong>${BM.fmtInt(n)}</strong> frame${n > 1 ? 's' : ''}, <strong>${S.w} x ${S.h}</strong> = ${BM.fmtInt(per())} page${per() > 1 ? 's' : ''} a frame<br><strong>${BM.fmtInt(pages())}</strong> pages in <strong>${BM.fmtInt(many)}</strong> book${many > 1 ? 's (volumes)' : ''}<br>plays <strong>${(ms / 1000).toFixed(1)} s</strong> a round` +
+      (over ? `<br><span>That is more than ${MAXBOOKS} books. Use fewer frames or fewer pages a frame.</span>` : '');
+    $('gfGo').disabled = over || busy;
+  }
+  function values() {
+    $('gfW').value = S.w; $('gfH').value = S.h; $('gfFrom').value = S.from + 1; $('gfTo').value = S.to + 1; $('gfLook').value = S.look; const q = settings(); $('gfCon').value = q.contrast; $('gfConSays').textContent = 'Contrast ' + q.contrast.toFixed(2);
+    $('gfFill').textContent = S.fill ? 'Fill frame' : 'Whole frame'; $('gfInvert').classList.toggle('on', S.invert); $('gfAt').max = G.frames.length - 1; $('gfAtSays').textContent = 'Frame ' + (+$('gfAt').value + 1) + ' of ' + G.frames.length; summary();
+  }
+
+  // ---------- a frame into letters: the photo's own arithmetic, in a worker ----------
+  // Where no worker starts (some frames forbid it) or one dies, the page does it itself, in short pieces
+  let worker = null, jid = 0, noWorker = false, kit = null; const waiting = new Map();
+  function workerNow() {
+    if (worker) return worker;
+    const code = paintCore.toString() + '\nconst C=paintCore();let K=null;onmessage=e=>{const d=e.data;if(d.kit){const k=d.kit;K=C.kit(k.raw,k.set,k.shades,k.all);return;}const out=C.photo(d.gray,d.m,d.P,K,false,d.px,d.py);postMessage({id:d.id,chars:out},[out.buffer]);};';
+    worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))); worker.onmessage = e => { const f = waiting.get(e.data.id); if (f) f(e.data.chars); };
+    worker.onerror = e => { if (e.preventDefault) e.preventDefault(); for (const f of [...waiting.values()]) f(null); };
+    if (kit) worker.postMessage({ kit: kit.msg }); return worker;
+  }
+  function drop() { if (worker) worker.terminate(); worker = null; for (const f of [...waiting.values()]) f(null); }
+  function kitFor(q) { const set = setCodes(q), key = set.join() + '|' + q.shades; if (kit && kit.key === key) return; kit = { key, msg: { raw: P.raw, set, shades: q.shades, all: q.set === 'all' }, K: null }; if (worker) worker.postMessage({ kit: kit.msg }); }
+  // one page in the worker -> its letters, or null when there is no answer
+  function ask(gray, m, q, px, py) {
+    return new Promise(res => { const id = ++jid, done = v => { clearTimeout(t); waiting.delete(id); res(v); }, t = setTimeout(done, 20000, null); waiting.set(id, done); try { workerNow().postMessage({ id, gray, m, P: q, px, py }, [gray.buffer]); } catch (e) { done(null); } });
+  }
+  const work = document.createElement('canvas');
+  function grayPage(frame, nx, ny, px, py, q) {
+    const m = 3, n = 640 + 2 * m; if (work.width !== n) work.width = work.height = n; const g = work.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.imageSmoothingQuality = 'high';
+    const W = nx * 640, H = ny * 640, sq = 2 / q.shape, sc = (S.fill ? Math.max : Math.min)(W / frame.width, H / (frame.height * sq));
+    g.translate(m - px * 640 + W / 2, m - py * 640 + H / 2); g.scale(sc, sc * sq); g.drawImage(frame, -frame.width / 2, -frame.height / 2);
+    const d = g.getImageData(0, 0, n, n).data, gray = new Float32Array(n * n); for (let i = 0; i < n * n; i++) gray[i] = d[i * 4 + 3] < 128 ? -1 : (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+    return { gray, m };
+  }
+  async function page(frame, nx, ny, px, py, q) { // -> 3200 letters, or null when the work has been stopped
+    const mine = job;
+    if (!noWorker && !window.__noGifWorker) { const { gray, m } = grayPage(frame, nx, ny, px, py, q), out = await ask(gray, m, q, px, py); if (mine !== job) return null; if (out) return out; noWorker = true; drop(); }
+    kit.K = kit.K || C.kit(kit.msg.raw, kit.msg.set, kit.msg.shades, kit.msg.all);
+    const { gray, m } = grayPage(frame, nx, ny, px, py, q), it = C.photoSteps(gray, m, q, kit.K, false, px, py); let at = performance.now();
+    for (;;) { const r = it.next(); if (r.done) return r.value; if (performance.now() - at > 8) { await rest(); if (mine !== job) return null; at = performance.now(); } }
+  }
+
+  // the one frame shown: a pixel a letter, as dark as its ink
+  let soon = 0, seq = 0;
+  function preview() { clearTimeout(soon); soon = setTimeout(async () => {
+    if (!G || busy) return; const mine = ++seq, q = settings(), nx = S.w, ny = S.h, frame = G.frames[+$('gfAt').value]; await P.ready(); if (mine !== seq || busy) return; kitFor(q);
+    const cv = $('gfPrev'), c = document.createElement('canvas'); c.width = nx * PC; c.height = ny * PL; const g = c.getContext('2d'), dens = P.dens;
+    const box = Math.min($('gfBody').clientWidth - 30, 420), tall = Math.min(innerHeight * 0.3, 300), k = Math.min(box / nx, tall / ny); cv.width = Math.round(nx * k * (devicePixelRatio || 1)); cv.height = Math.round(ny * k * (devicePixelRatio || 1)); cv.style.width = Math.round(nx * k) + 'px'; cv.style.height = Math.round(ny * k) + 'px';
+    const out = cv.getContext('2d');
+    try { for (let py = 0; py < ny; py++) for (let px = 0; px < nx; px++) {
+      const chars = await page(frame, nx, ny, px, py, q); if (!chars || mine !== seq || busy) return; const im = g.createImageData(PC, PL); for (let i = 0; i < PN; i++) im.data.set([35, 27, 19, dens[chars[i] - 32]], i * 4); g.putImageData(im, px * PC, py * PL);
+      out.clearRect(0, 0, cv.width, cv.height); out.drawImage(c, 0, 0, cv.width, cv.height);
+    } } catch (e) { }
+  }, 60); }
+  const changed = () => { values(); $('gfOut').innerHTML = ''; preview(); };
+
+  function fit(gif) { // the size in pages nearest the GIF's own shape, small
+    const a = gif.frames[0].width / gif.frames[0].height; return a >= 2.5 ? [3, 1] : a >= 1.6 ? [2, 1] : a <= 0.4 ? [1, 3] : a <= 0.625 ? [1, 2] : [1, 1];
+  }
+  async function load(buf, name) {
+    const mine = ++job; busy = true; $('gfMain').classList.add('hidden'); $('gfOut').innerHTML = ''; $('gfMsg').textContent = 'Reading the GIF\u2026';
+    try {
+      await P.ready(); const gif = await decode(buf, t => { if (mine === job) $('gfMsg').textContent = t + '\u2026'; }, () => mine === job); if (mine !== job) return false;
+      G = Object.assign(gif, { name: name || 'GIF' }); [S.w, S.h] = fit(G); S.from = 0; S.to = G.frames.length - 1; $('gfAt').value = 0; busy = false;
+      $('gfMsg').textContent = G.name + ': ' + BM.fmtInt(G.frames.length) + ' frame' + (G.frames.length > 1 ? 's' : '') + ', read by ' + (G.via === 'ImageDecoder' ? 'the browser' : 'the page\u2019s own reader') + '.' + (G.frames.length >= MAXFRAMES ? ' Only the first ' + MAXFRAMES + ' are read.' : '');
+      $('gfMain').classList.remove('hidden'); values(); preview(); return true;
+    } catch (e) { if (mine === job) { busy = false; G = null; $('gfMsg').textContent = 'This GIF could not be read: ' + e.message + '.'; } return false; }
+  }
+
+  // ---------- all frames into letters, then their books ----------
+  let result = null;
+  function stop() { job++; busy = false; drop(); $('gfProg').classList.add('hidden'); $('gfStop').classList.add('hidden'); if (G) summary(); }
+  async function go() {
+    if (!G || busy || books() > MAXBOOKS) return; const mine = ++job; seq++; busy = true; summary(); $('gfOut').innerHTML = ''; $('gfStop').classList.remove('hidden'); const bar = $('gfProg'); bar.classList.remove('hidden'); bar.value = 0;
+    const q = settings(), nx = S.w, ny = S.h, from = S.from, n = count(), meta = { w: nx, h: ny, n, d: BabelFlip.pack(delays()) }, parts = [], t0 = performance.now();
+    try {
+      await P.ready(); kitFor(q);
+      let last = performance.now();
+      for (let k = 0, done = 0; k < n; k++) for (let py = 0; py < ny; py++) for (let px = 0; px < nx; px++) {
+        const chars = await page(G.frames[from + k], nx, ny, px, py, q); if (mine !== job) return; parts.push(String.fromCharCode.apply(null, chars)); done++;
+        if (performance.now() - last > 80) { bar.value = done / (n * nx * ny); $('gfMsg').textContent = 'Frame ' + (k + 1) + ' of ' + n + ' into letters\u2026'; await rest(); last = performance.now(); }
+      }
+    } catch (e) { if (mine === job) { stop(); $('gfMsg').textContent = 'The frames could not be turned into letters.'; logError('GIF: ' + e.message); } return; }
+    $('gfMsg').textContent = 'Finding the books\u2026'; const text = parts.join(''); await rest();
+    let r; try { r = await withWork(books() > 1 ? 'Finding your ' + books() + ' books\u2026' : 'Finding your book\u2026', async prog => { await workerUp; return call('find', { text, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 }, m => { prog(m.progress); bar.value = m.progress; }); }, 900000); }
+    catch (e) { if (mine === job) { stop(); $('gfMsg').textContent = e.cancelled ? 'Cancelled.' : 'The books could not be found: ' + e.message; } return; }
+    if (mine !== job) return;
+    const vols = [], keys = [];
+    for (let k = 0; k < r.vols.length; k++) {
+      const c = r.vols[k].coords; c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg); c.r = placeRecipe(c.floor, c.seg);
+      // the letters of each volume as they were written: the same as the book at its place holds
+      const content = new Uint8Array(BM.N), at = k * BM.N, len = Math.min(BM.N, text.length - at); for (let i = 0; i < len; i++) content[i] = text.charCodeAt(at + i) - 32;
+      vols.push({ c, content }); keys.push(BabelFlip.hashOf(content)); await rest(); if (mine !== job) return;
+    }
+    BabelFlip.remember(meta, vols, keys);
+    result = { meta, vols, keys, name: G.name.replace(/\.gif$/i, '').slice(0, 40), ms: performance.now() - t0 };
+    busy = false; bar.classList.add('hidden'); $('gfStop').classList.add('hidden'); $('gfMsg').textContent = 'Found.'; summary(); shown();
+  }
+  function shown() {
+    const R = result, many = R.vols.length;
+    $('gfOut').innerHTML = `<div class="card"><div class="big">${many > 1 ? 'Found: ' + many + ' volumes' : 'Found: one book'}</div><button type="button" class="pri wide" id="gfPlay">Play</button><button type="button" class="wide" id="gfKeep">Keep in My books</button><button type="button" class="wide" id="gfShare">Share</button></div>` +
+      R.vols.map((v, k) => `<div class="card vol"><b>${many > 1 ? 'Volume ' + (k + 1) + ' of ' + many : 'The book'}</b><div>Floor ${numLink(v.c.floor, 'Floor')}<br>Segment ${numLink(v.c.seg, 'Segment')}</div><div>${esc(placeLine(v.c).replace(/ \u00b7 /g, ', '))}<br>Frames from page 1${many > 1 ? ' (book ' + (k + 1) + ')' : ''}</div><button type="button" class="wide" data-open="${k}">Open this book</button></div>`).join('');
+    $('gfPlay').onclick = () => BabelFlip.open({ vols: R.vols, meta: R.meta, name: R.name });
+    $('gfShare').onclick = () => BabelFlip.shareGif(R.vols, R.meta, 0);
+    $('gfKeep').onclick = keep;
+    $('gfOut').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const v = R.vols[+b.dataset.open]; openBookAt(v.c, { content: v.content, page: 0, recipe: v.c.r }); });
+    $('gfOut').scrollIntoView({ block: 'nearest' });
+  }
+  function keep() {
+    const R = result, ref = v => ({ r: v.c.r, mv: 2, side: v.c.side, shelf: v.c.shelf, vol: v.c.vol, page: 0 });
+    MyB.addFind({ id: 'find' + Date.now().toString(36), name: R.name || 'Flipbook', ref: ref(R.vols[0]), note: 'A flipbook of ' + R.meta.n + ' frames' + (R.vols.length > 1 ? ' in ' + R.vols.length + ' volumes' : '') + '.', at: Date.now(), flip: Object.assign({}, R.meta, { keys: R.keys, vols: R.vols.map(ref) }) });
+  }
+
+  // ---------- opening, controls ----------
+  async function open() {
+    openSheet('gifSheet'); await P.ready();
+    if (!$('gfLook').options.length) $('gfLook').innerHTML = LOOK_NAMES().map(n => '<option>' + n + '</option>').join('');
+    
+  }
+  const num = (id, a, b, was) => { const v = Math.round(+$(id).value); return v >= a ? Math.min(b, v) : was; };
+  $('gfW').onchange = () => { S.w = num('gfW', 1, 20, S.w); changed(); }; $('gfH').onchange = () => { S.h = num('gfH', 1, 20, S.h); changed(); };
+  $('gfFrom').onchange = () => { S.from = num('gfFrom', 1, G.frames.length, S.from + 1) - 1; S.to = Math.max(S.from, S.to); $('gfAt').value = S.from; changed(); };
+  $('gfTo').onchange = () => { S.to = num('gfTo', 1, G.frames.length, S.to + 1) - 1; S.from = Math.min(S.from, S.to); $('gfAt').value = S.to; changed(); };
+  $('gfLook').onchange = () => { S.look = $('gfLook').value; S.contrast = null; changed(); }; $('gfCon').oninput = () => { S.contrast = +$('gfCon').value; changed(); };
+  $('gfFill').onclick = () => { S.fill = !S.fill; changed(); }; $('gfInvert').onclick = () => { S.invert = !S.invert; changed(); }; $('gfAt').oninput = () => { values(); preview(); };
+  $('gfGo').onclick = go; $('gfStop').onclick = () => { stop(); $('gfMsg').textContent = 'Cancelled.'; };
+  $('gfPick').onclick = () => $('gfFile').click();
+  $('gfFile').onchange = async () => { const f = $('gfFile').files[0]; $('gfFile').value = ''; if (!f) return; if (f.size > 30e6) { $('gfMsg').textContent = 'That file is over 30 MB.'; return; } stop(); load(await f.arrayBuffer(), f.name); };
+  const door = document.createElement('button'); door.type = 'button'; door.id = 'ptGif'; door.textContent = 'GIF'; door.onclick = open; $('ptPhoto').after(door);
+
+  Object.assign(window.BabelPaint, { gif: { open, load: async (buf, name) => { await open(); stop(); return load(buf, name); }, go, settings: S, decode: buf => decode(buf, () => { }, () => true), get info() { return G && { frames: G.frames.length, delays: G.delays, via: G.via, count: count(), per: per(), pages: pages(), books: books(), busy }; }, get result() { return result; }, frame: i => G.frames[i] } });
+
   
 }
 
@@ -13528,9 +13924,9 @@ function* ldMirror() {
   const X = LD.U.uX.value, keep = X.clone(), size = 128;
   for (const k of ['main', 'gal']) {
     const R = LD.env[k]; if (!R.rt) { R.rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat }); R.cam = new THREE.CubeCamera(0.05, 40, R.rt); R.cam.position.copy(R.uBC.value); }
-    R.cam.updateMatrixWorld(true); R.tE.value = null; const hid = LD.halo.visible; LD.halo.visible = false; R.rt.texture.generateMipmaps = false;
-    for (let i = 0; i < 6; i++) { X.y = 0; X.z = 1; if (i === 5) R.rt.texture.generateMipmaps = true; const was = renderer.getRenderTarget(); renderer.setRenderTarget(R.rt, i); renderer.clear(); renderer.render(LD.scene, R.cam.children[i]); renderer.setRenderTarget(was); X.copy(keep); if (i % 3 === 2) yield; }
-    LD.halo.visible = hid; R.tE.value = R.rt.texture;
+    R.cam.updateMatrixWorld(true); R.rt.texture.generateMipmaps = false;
+    for (let i = 0; i < 6; i++) { R.tE.value = null; const hid = LD.halo.visible; LD.halo.visible = false; X.y = 0; X.z = 1; if (i === 5) R.rt.texture.generateMipmaps = true; const was = renderer.getRenderTarget(); renderer.setRenderTarget(R.rt, i); renderer.clear(); renderer.render(LD.scene, R.cam.children[i]); renderer.setRenderTarget(was); X.copy(keep); LD.halo.visible = hid; if (i % 3 === 2) yield; }   // each face takes the room's own picture away for itself: between two, another run may have finished and handed it back (GL: feedback loop)
+    R.tE.value = R.rt.texture;
   }
   X.copy(keep); LD.still = '';
 }
@@ -13684,11 +14080,11 @@ function lobFigure(p) {
   const used = new Uint8Array(n), ix = g0.index.array, face = g0.groups[0], pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(a.uv.array), luv = new Float32Array(n * 2), col = new Uint8Array(n * 4), mat = new Uint8Array(n * 4), li = new Uint8Array(n * 4); if (face) for (let i = face.start; i < face.start + face.count; i++) used[ix[i]] = 1;
   for (let i = 0; i < n; i++) { luv[i * 2] = (LM.W - 1.5) / LM.W; luv[i * 2 + 1] = (LM.H - 1.5) / LM.H; for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.max(0, Math.min(1, a.color.array[i * 3 + k])) * 255; mat[i * 4] = used[i] ? 90 : 0; mat[i * 4 + 1] = used[i] ? 150 : 245; if (!used[i]) { uv[i * 2] = (W[0] + 8) / S; uv[i * 2 + 1] = 1 - (W[1] + 8) / S; } }
   const g = new THREE.BufferGeometry(), at = (k, d, z, norm) => { const q = new THREE.BufferAttribute(d, z, !!norm); if (k === 'position' || k === 'normal' || k === 'li') q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); return q; }, aP = at('position', pos, 3), aN = at('normal', nor, 3), aL = at('li', li, 4, true); at('uv', uv, 2); at('luv', luv, 2); at('col', col, 4, true); at('mat', mat, 4, true); g.setIndex(g0.index.clone());
-  let end = 0; for (const q of g0.groups) if (q.materialIndex < 3) end = Math.max(end, q.start + q.count); if (face) g.addGroup(face.start, face.count, 0); g.addGroup(face ? face.start + face.count : 0, end - (face ? face.start + face.count : 0), 1); const m = new THREE.Mesh(g, [ldMaterial(PN.faceTex(0), 'main'), LD.matOf('paper', 'main')]); m.frustumCulled = false; m.renderOrder = 0;
+  let end = 0; for (const q of g0.groups) if (q.materialIndex < 3) end = Math.max(end, q.start + q.count); if (face) g.addGroup(face.start, face.count, 0); g.addGroup(face ? face.start + face.count : 0, end - (face ? face.start + face.count : 0), 1); const m = new THREE.Mesh(g, [LOBPEOPLE.face || (LOBPEOPLE.face = ldMaterial(PN.faceTex(0), 'main')), LD.matOf('paper', 'main')]); m.frustumCulled = false; m.renderOrder = 0;
   // the soft dark patch under the feet: the same as under the books
   const sh = new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2).toNonIndexed(), q = LOB.B.signs.find(x => x.style === 'shade'), su = sh.attributes.uv.array, G = LOB.B.SG; for (let i = 0; i < su.length; i += 2) { su[i] = (q.x + 2 + su[i] * 64) / G.W; su[i + 1] = 1 - (q.y + 2 + (1 - su[i + 1]) * 64) / G.H; } const under = new THREE.Mesh(ldGeometry([ldPiece({ n: 6, at: 0, fin: 'shade', g: sh }, new Uint8Array(12).fill(120), [luv[0], luv[1]])]), LD.matOf('signs', 'main')); under.renderOrder = 2; LD.scene.add(m, under);
   const e = { p, cM: new THREE.Matrix4(), idx: NK.CAP - 1, t: -1, px: 0, pz: 0, near2: true }, js = newJS(), floor = LOB.B.surfs.find(s => s.name === 'floor'), gal = LOB.B.surfs.find(s => s.name === 'gfloor'), skin = new Float32Array(PN.B.N * 16), slot = { sk: { boneMatrices: skin }, body, hq: [new THREE.Quaternion(), new THREE.Quaternion()], hv: [[0, 0, 0, 0], [0, 0, 0, 0]], look: [0, 0], fresh: true, m: { material: null } }; e.slot = slot; body.used = true;
-  const f = { p, m, set(x, z, yaw, phase, stride) {
+  const f = { p, m, under, set(x, z, yaw, phase, stride) {
     walkJS(p.d, js, x, 0, z, yaw, phase || 0, NK.AMP * (stride || 0)); drawPerson(e, js, null); hidePerson(e.idx); const B = skin, s = x > 6.2 ? gal : floor, u = s.U[0] ? (x - s.O[0]) / s.mw : 0, v = (s.O[2] - z) / s.mh, L = LOB.light.L, o = ((Math.max(0, Math.min(s.h - 1, Math.round(s.y + v * (s.h - 1) - s.y))) + s.y) * LM.W + s.x + Math.max(0, Math.min(s.w - 1, Math.round(u * (s.w - 1))))) * 2, l0 = L[o], l1 = L[o + 1];
     for (let i = 0; i < n; i++) { const x0 = P0[i * 3], y0 = P0[i * 3 + 1], z0 = P0[i * 3 + 2], u0 = N0[i * 3], u1 = N0[i * 3 + 1], u2 = N0[i * 3 + 2]; let X = 0, Y = 0, Z = 0, A = 0, C = 0, D = 0, w = 0; for (let k = 0; k < 4; k++) { const t = bw[i * 4 + k]; if (!t) continue; const b = bi[i * 4 + k] * 16; w += t; X += t * (B[b] * x0 + B[b + 4] * y0 + B[b + 8] * z0 + B[b + 12]); Y += t * (B[b + 1] * x0 + B[b + 5] * y0 + B[b + 9] * z0 + B[b + 13]); Z += t * (B[b + 2] * x0 + B[b + 6] * y0 + B[b + 10] * z0 + B[b + 14]); A += t * (B[b] * u0 + B[b + 4] * u1 + B[b + 8] * u2); C += t * (B[b + 1] * u0 + B[b + 5] * u1 + B[b + 9] * u2); D += t * (B[b + 2] * u0 + B[b + 6] * u1 + B[b + 10] * u2); }
       if (!w) { pos[i * 3] = x; pos[i * 3 + 1] = 1; pos[i * 3 + 2] = z; continue; } w = 1 / w; pos[i * 3] = X * w;   // (a corner under the clothes, never drawn)
@@ -13709,7 +14105,7 @@ const lobEyes = () => LOB.on ? LOB.me : st;   // whose head a swipe turns (play.
 const lobEl = (tag, id, html, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; if (tag === 'button') e.type = 'button'; e.innerHTML = html || ''; return e; };
 
 // ---------- getting it ready. First what needs no graphics chip (this may run while the front page is up), then the rest ----------
-async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } if (performance.now() - t > 9) { await startPause(); t = performance.now(); } } while (!r.done); return r.value; }
+async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } if (performance.now() - t > (LOB.opening ? 40 : 9)) { await startPause(); t = performance.now(); }   /* somebody stands waiting: longer pieces, fewer waits between them */ } while (!r.done); return r.value; }
 function lobPrep() { // shapes, light, letters
   if (LOB.prep) return LOB.prep; const t0 = performance.now();
   return LOB.prep = (async () => {
@@ -13746,7 +14142,7 @@ async function lobGo() {
   try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; toast('The lobby cannot be shown on this device. Its books are on the front page.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
   if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
-  lobFrame(performance.now(), 0); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
+  lobFrame(performance.now(), 0); mpEnter(); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
 }
@@ -13960,7 +14356,7 @@ function lobAim() {
 function lobFrame(now, dt) {
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   BabelTime.tick(dt); checkDawn(); lensTick(dt); const shut = sheetCovers(), half = sheetOpen();
-  if (!half && !LOB.leaving) lobWalk(dt); lobDoors(dt); lobClock(); wallTick(dt);
+  if (!half && !LOB.leaving) lobWalk(dt); lobDoors(dt); mpFrame(now, dt); lobClock(); wallTick(dt);
   const day = lkDayLevel(st.time); if (Math.abs(day - LD.day) > 0.004 || (day === 0 || day === 1) && day !== LD.day) { ldTime(day); LOB.bust++; } if (Math.abs(day - LOB.env) > 0.2 || (day === 0 || day === 1) && day !== LOB.env) { if (!LOB.envT) { LOB.env = day; LOB.envT = ldMirror(); } } if (LOB.envT && LOB.envT.next().done) LOB.envT = null;
   if (START.done !== LOB.told) { LOB.told = START.done; lobSigns(); } if (now - (LOB.aimT || 0) > 120 && !half) { LOB.aimT = now; lobAim(); } if (half && $('aim')._html) { $('aim').classList.add('hidden'); $('aim')._html = ''; }
   lobHand(); if (!shut && !window.__noRender) lobDraw(now); lobAuto(dt); LK.stats = { calls: LD.stats.calls, tris: LD.stats.tris, kind: LOB.kind === 'full' ? 'full' : 'skip' };
@@ -13986,6 +14382,174 @@ function lobMarks() { $('lobMarkList').innerHTML = $('bmList') ? '' : ''; render
 // the shapes and letters are made while the front page is up and nothing else goes on: then the room is there soon after the tap
 setTimeout(function idle() { if (!FP.on || LOB.prep || LOB.failed) return; if (!FP.ready || document.hidden || sheetOpen()) { setTimeout(idle, 600); return; } if (FP.goal !== 'lobby') return; lobPrep().catch(e => safeLog('the lobby: ' + e.message)); }, 1500);
 window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.built; }, go: () => lobGo(), hang: (...a) => wallHang(...a), figure: p => lobFigure(p) };
+
+
+// =====================================================================
+// Others in the lobby: the page's side of babel-live (PROTOCOL.md of the server). Entering the lobby joins the one for everybody; "Play alone" is a choice that is remembered.
+// Without the server one plays on alone, and nothing here is needed for that.
+// Joined: one socket, my place at most 5 times a second and only when it changes, the others drawn as lobFigure()s that glide between what arrives,
+// and the server's world clock (time.js). The server takes connections from the public page only, and the Claude app's frame blocks any socket:
+// there (BUILD.live is '' in the one-file page) the panel says where multiplayer works.
+// =====================================================================
+const MP_PAGE = 'https://vikkitor93-coder.github.io/library-of-babel/';
+const MP = {
+  want: false, state: 'off', note: '', ws: null, key: '', code: '', slot: -1, id: '', players: new Map(), bounds: [-500, 500, -500, 500], tries: 0, everOn: false, busyTried: false,
+  timer: 0, guard: 0, beat: 0, sendT: 0, last: null, lastAt: 0, idleAt: null, helloAt: 0, notBefore: 0, stopped: false, worst: 0, heard: 0, msgs: [], tags: null, delay: 300
+};
+const mpUrl = () => String(BUILD.live || '');
+const MP_WORDS = ['Quiet', 'Patient', 'Curious', 'Gentle', 'Wandering', 'Hopeful', 'Drowsy', 'Careful', 'Bright', 'Humble'], MP_WHO = ['Reader', 'Scholar', 'Clerk', 'Pilgrim', 'Seeker', 'Scribe', 'Visitor', 'Keeper'];
+function mpMe() { // a name and a looks of my own, made up here; nothing about the person
+  let m = LS.get('mpMe', null); const r = n => Math.floor(Math.random() * n);
+  if (!m || !m.name) { let name; do name = MP_WORDS[r(MP_WORDS.length)] + ' ' + MP_WHO[r(MP_WHO.length)]; while (name.length > 16); m = { name, look: [r(2), r(8), r(7), r(5)] }; LS.set('mpMe', m); }
+  return m;
+}
+// twenty colours, one for each seat
+const mpColour = slot => { const h = (slot * 0.381966 + 0.02) % 1, l = slot % 2 ? 0.40 : 0.56, s = 0.62, f = n => { const k = (n + h * 12) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+const mpName = s => String(s || 'Reader').slice(0, 16);
+
+// ---------- the connection ----------
+const mpSolo = () => LS.get('mpAlone', false) === true;
+function mpEnter() { // lobby.js, on arriving. Not after a fault of the page's own, nor before a used-up day is over
+  if (!mpSolo() && !MP.want && !MP.stopped && Date.now() >= MP.notBefore) mpJoin(); mpShow();
+}
+function mpJoin() {
+  if (!mpUrl()) return; MP.want = true; MP.tries = 0; MP.busyTried = false; MP.everOn = false; MP.key = ''; MP.note = ''; mpConnect();
+}
+function mpAlone() { // by choice
+  MP.want = false; if (MP.ws && MP.state === 'on') mpSay(['bye']); mpEnd('off', '');
+}
+function mpEnd(state, note, quiet) { // no longer with the others
+  clearTimeout(MP.timer); clearTimeout(MP.guard); clearInterval(MP.beat); clearInterval(MP.sendT); mpDropSocket(); MP.state = state; MP.note = note || ''; MP.key = ''; mpClear();
+  if (state !== 'idle') { MP.want = false; BabelTime.leaveWorld(); } if (note && !quiet) toast(note, 4500); mpShow();
+}
+function mpDropSocket() { const w = MP.ws; MP.ws = null; if (w) { w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(1000); } catch (e) { } } }
+function mpConnect() {
+  clearTimeout(MP.timer); clearTimeout(MP.guard); clearInterval(MP.beat); clearInterval(MP.sendT); mpDropSocket(); if (!MP.want) return;
+  MP.state = MP.everOn ? 'retry' : 'connecting'; mpShow(); let w; try { w = MP.ws = new WebSocket(mpUrl()); } catch (e) { mpLost(); return; }
+  w.binaryType = 'arraybuffer';
+  w.onopen = () => { const me = mpMe(), q = mpPlace(); MP.helloAt = performance.now(); mpSay(['hi', { name: me.name, look: me.look, code: MP.code, key: MP.key, x: q.x, z: q.z, h: q.h }]); };
+  w.onmessage = e => { if (w !== MP.ws) return; mpCount(false); MP.heard = performance.now(); try { if (typeof e.data === 'string') { if (e.data !== 'q') mpText(JSON.parse(e.data)); } else mpMoves(new DataView(e.data)); } catch (err) { safeLog('multiplayer: ' + err.message); } };
+  w.onclose = w.onerror = () => { if (w === MP.ws) mpLost(); };
+  MP.guard = setTimeout(() => { if (w === MP.ws && MP.state !== 'on') mpLost(); }, 8000);
+}
+function mpLost() { // gone without a word: try again, a little later each time
+  clearTimeout(MP.guard); clearInterval(MP.beat); clearInterval(MP.sendT); mpDropSocket(); if (!MP.want) return;
+  const wait = (MP.everOn ? [300, 2000, 5000, 10000] : [1000, 3000])[MP.tries++];
+  if (wait == null) { mpEnd('off', MP.everOn ? 'The connection to the others is lost. You are on your own.' : 'Multiplayer cannot be reached. You are on your own.'); return; }
+  MP.state = MP.everOn ? 'retry' : 'connecting'; MP.timer = setTimeout(mpConnect, wait); mpShow();
+}
+function mpCount(out) { const t = performance.now(), L = MP.msgs; L.push([t, out]); while (L.length && L[0][0] < t - 60000) L.shift(); }
+function mpSay(m) { const w = MP.ws; if (!w || w.readyState !== 1) return; w.send(Array.isArray(m) ? JSON.stringify(m) : m); mpCount(true); }
+
+function mpText(m) {
+  const [type, a, b] = m;
+  if (type === 'c') { BabelTime.joinWorld(a, performance.now() - MP.helloAt); return; }
+  if (type === 'w') {
+    clearTimeout(MP.guard); MP.state = 'on'; MP.everOn = true; MP.tries = 0; MP.id = a.id; MP.slot = a.slot; MP.key = a.key; MP.code = a.code || ''; MP.note = ''; MP.bounds = Array.isArray(a.bounds) && a.bounds.length === 4 ? a.bounds : [-500, 500, -500, 500];
+    const seen = new Set(); for (const row of a.players) { mpPlayer(row); seen.add(row[0]); } for (const k of [...MP.players.keys()]) if (!seen.has(k) && !MP.players.get(k).fake) mpGone(k);
+    // not yet moved from where one arrives: to a place of one's own, so that nobody stands inside another
+    const me = LOB.me, s0 = LOBBY.SPAWN[0]; if (!a.resumed && LOB.on && Math.hypot(me.x - s0[0], me.z - s0[1]) < 0.05) { const s = LOBBY.SPAWN[a.slot % LOBBY.SPAWN.length]; me.x = s[0]; me.z = s[1]; }
+    MP.last = null; MP.beat = setInterval(mpBeat, 55000); MP.sendT = setInterval(mpSend, 220); mpSend(); mpShow(); return;
+  }
+  if (type === 'j') { mpPlayer(a); mpShow(); return; }
+  if (type === 'l') { mpGone(a); mpShow(); return; }
+  if (type === 'me') { const p = MP.players.get(a); if (p) { p.name = mpName(b); if (p.tag) p.tag.lastChild.textContent = p.name; } return; }
+  if (type === 'x') {
+    if (a === 'idle') { mpEnd('idle', 'You stood still for 5 minutes and left the others. Move to join them again.'); MP.idleAt = Object.assign({}, LOB.me); MP.sendT = setInterval(mpWake, 500); return; }
+    if (a === 'busy' && !MP.busyTried) { MP.busyTried = true; mpDropSocket(); clearInterval(MP.beat); clearInterval(MP.sendT); clearTimeout(MP.guard); MP.state = 'retry'; MP.timer = setTimeout(mpConnect, 30000); mpShow(); return; }
+    if (a === 'day_limit') MP.notBefore = Date.now() + (+b || 3600) * 1000; if (a === 'bad' || a === 'rate') MP.stopped = true;
+    mpEnd('off', a === 'day_limit' ? 'Multiplayer is used up for today. You are on your own.' : a === 'full' ? 'Multiplayer is full just now. You are on your own.' : a === 'replaced' ? '' : 'Multiplayer stopped. You are on your own.');
+  }
+}
+function mpWake() { const m = LOB.me, o = MP.idleAt; if (MP.want && MP.state === 'idle' && LOB.on && o && Math.abs(m.x - o.x) + Math.abs(m.z - o.z) + Math.abs(m.yaw - o.yaw) > 0.05) { MP.tries = 0; MP.everOn = false; mpConnect(); } }
+function mpBeat() { // is the line still there? (answered without waking the server)
+  const w = MP.ws, t = performance.now(); if (!w) return; mpSay('p'); setTimeout(() => { if (w === MP.ws && MP.heard < t) mpLost(); }, 10000);
+}
+// where I am, as the server counts
+function mpPlace() {
+  const m = LOB.me, B = MP.bounds, c = (v, a, b) => Math.max(a, Math.min(b, Math.round(v * 100)));
+  return { x: c(m.x, B[0], B[1]), z: c(m.z, B[2], B[3]), h: Math.round(m.yaw / (2 * Math.PI) * 256) & 255 };
+}
+function mpSend() {
+  if (MP.state !== 'on') return; const q = mpPlace(), L = MP.last, now = performance.now(), away = !LOB.on, moved = !!L && Math.hypot(q.x - L.x, q.z - L.z) >= 3 && !away;
+  q.s = (moved ? 1 : 0) | (CARRY.list.length ? 4 : 0) | (away ? 8 : 0);
+  if (L && (away ? L.s & 8 : !moved && q.s === L.s && !(Math.abs(((q.h - L.h + 384) & 255) - 128) >= 4 && now - MP.lastAt > 1000))) return;
+  const v = new DataView(new ArrayBuffer(7)); v.setUint8(0, 1); v.setInt16(1, q.x, true); v.setInt16(3, q.z, true); v.setUint8(5, q.h); v.setUint8(6, q.s); mpSay(v.buffer); MP.last = q; MP.lastAt = now;
+}
+
+// ---------- the others ----------
+function mpPlayer(row) { // [slot,id,name,look,x,z,h,s]
+  const [slot, id, name, look, x, z, h, s] = row; let p = MP.players.get(slot); if (p && p.id !== id) { mpGone(slot); p = null; }
+  if (!p) { p = { slot, id, fig: null, tag: null, track: [], x: x / 100, z: z / 100, yaw: h / 256 * 2 * Math.PI, phase: 0, stride: 0, skinT: 0, dirty: true }; MP.players.set(slot, p); }
+  p.name = mpName(name); p.look = Array.isArray(look) ? look : [0, 0, 0, 0]; if (p.tag) p.tag.lastChild.textContent = p.name; mpSample(p, x / 100, z / 100, h, s);
+}
+function mpMoves(v) { if (v.getUint8(0) !== 2) return; for (let i = 0, n = v.getUint8(1); i < n; i++) { const at = 2 + i * 7, slot = v.getUint8(at), p = slot !== MP.slot && MP.players.get(slot); if (p) mpSample(p, v.getInt16(at + 1, true) / 100, v.getInt16(at + 3, true) / 100, v.getUint8(at + 5), v.getUint8(at + 6)); } }
+function mpSample(p, x, z, h, s) {
+  const t = performance.now(), T2 = p.track, last = T2[T2.length - 1]; p.away = !!(s & 8);
+  if (last && t - last.t > 320) T2.push(Object.assign({}, last, { t: t - 220 }));   // stood still until just now: do not spread the step over the whole pause
+  if (last && Math.hypot(x - last.x, z - last.z) > 3) T2.length = 0;   // a leap (a door): no walking through the room
+  T2.push({ t, x, z, yaw: h / 256 * 2 * Math.PI }); while (T2.length > 12) T2.shift(); p.dirty = true;
+}
+function mpAt(p, t) { // where they were at time t, between two of what arrived
+  const L = p.track; while (L.length > 1 && L[1].t <= t) L.shift(); const a = L[0], b = L[1]; if (!a) return null; if (!b || t <= a.t) return a;
+  const u = (t - a.t) / (b.t - a.t), turn = ((b.yaw - a.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+  return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, yaw: a.yaw + turn * u };
+}
+function mpGone(slot) { const p = MP.players.get(slot); if (!p) return; if (p.fig) p.fig.remove(); if (p.tag) p.tag.remove(); MP.players.delete(slot); }
+function mpClear() { for (const k of [...MP.players.keys()]) if (!MP.players.get(k).fake) mpGone(k); }
+function mpFigure(p) {
+  const l = p.look, n = i => Math.abs(l[i] | 0), person = { i: p.slot + 1, key: 'mp' + p.id, name: p.name, h: 1.62 + (n(3) % 5) * 0.04, w: 1, skin: SKIN[n(1) % SKIN.length], hair: HAIR[n(2) % HAIR.length], cloth: mpColour(p.slot), bed: 0, seed: strSeed(String(p.id)), side: 0, look: { fem: n(0) & 1 } };
+  person.d = npcDims(person); const k = npcLook(person); k.top = k.legs = person.cloth; const f = lobFigure(person); if (f) f.set(p.x, p.z, p.yaw, 0, 0); return f;
+}
+const _mpV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+function mpSees(x, z) { // is the wall to the gallery in the way?
+  const m = LOB.me, w = (LOBBY.MAIN.x1 + LOBBY.GAL.x0) / 2; if ((m.x - w) * (x - w) >= 0) return true; return Math.abs(m.z + (z - m.z) * (w - m.x) / (x - m.x) - LOBBY.ARCH.z) < LOBBY.ARCH.w / 2;
+}
+function mpFrame(now, dt) { // lobby.js, every picture
+  if (!MP.players.size) return; const start = performance.now(), t = now - MP.delay; let built = false; const due = [];
+  for (const p of MP.players.values()) {
+    const q = mpAt(p, t); if (!q) continue; const d = Math.hypot(q.x - p.x, q.z - p.z), walking = d > 0.002 && d < 1;
+    if (d > 0.001 || Math.abs(q.yaw - p.yaw) > 0.01) p.dirty = true; p.x = q.x; p.z = q.z; p.yaw = q.yaw; if (walking) p.phase += d * Math.PI / 0.65;
+    const to = walking ? 1 : 0, was = p.stride; p.stride += Math.max(-5 * dt, Math.min(5 * dt, to - p.stride)); if (was !== p.stride) p.dirty = true;
+    if (p.away) { if (p.fig) { p.fig.remove(); p.fig = null; } if (p.tag) p.tag.style.display = 'none'; continue; }
+    if (!p.fig) { if (!built && START.done) { p.fig = mpFigure(p); built = true; if (p.fig) p.skinT = now; } } else if (p.dirty) due.push(p);
+  }
+  // bending a body takes a few milliseconds: the ones that waited longest first, as many as fit; in between a body only glides
+  due.sort((a, b) => a.skinT - b.skinT); const t0 = performance.now(); for (const p of due) { if (performance.now() - t0 > 5) break; if (now - p.skinT < 60) continue; p.fig.set(p.x, p.z, p.yaw, p.phase, p.stride); p.fig.m.position.set(0, 0, 0); p.skinT = now; p.dirty = false; }
+  for (const p of MP.players.values()) if (p.fig && !p.away) { const m = p.fig.m, dx = p.x - p.fig.x, dz = p.z - p.fig.z; if (Math.abs(m.position.x - dx) + Math.abs(m.position.z - dz) > 0.001) { m.position.set(dx, 0, dz); p.fig.under.position.set(p.x, 0.0135, p.z); LOB.bust++; } }
+  mpTags(); MP.worst = Math.max(MP.worst, performance.now() - start);
+}
+function mpTags() {
+  const c = LD.cam; c.updateMatrixWorld();
+  for (const p of MP.players.values()) {
+    if (p.away) continue;
+    if (!p.tag) { p.tag = document.createElement('div'); p.tag.className = 'mpTag'; p.tag.append(document.createElement('i'), document.createElement('span')); p.tag.firstChild.style.background = mpColour(p.slot); p.tag.lastChild.textContent = p.name; MP.tags.appendChild(p.tag); }
+    const v = _mpV.set(p.x, p.fig ? p.fig.p.h + 0.08 : 1.8, p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
+    const show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 14 && mpSees(p.x, p.z); p.tag.style.display = show ? '' : 'none'; if (show) p.tag.style.transform = 'translate(' + ((v.x + 1) / 2 * innerWidth).toFixed(1) + 'px,' + ((1 - v.y) / 2 * innerHeight).toFixed(1) + 'px) translate(-50%,-100%)';
+  }
+}
+
+// ---------- the button in the lobby and its panel ----------
+function mpShow() {
+  const n = [...MP.players.values()].filter(p => !p.fake).length + 1, s = MP.state;
+  $('mpB').textContent = s === 'on' ? n + (n === 1 ? ' here: only you' : ' here') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'Reconnecting\u2026' : 'Join others';
+  $('mpState').textContent = !mpUrl() ? 'Multiplayer works on the public page:' : s === 'on' ? (n === 1 ? 'You are joined. Nobody else is here just now.' : n + ' here, you among them.') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'The connection broke. Trying again\u2026' : MP.note || 'You are on your own.';
+  $('mpJoin').classList.toggle('hidden', !mpUrl()); $('mpJoin').classList.toggle('pri', !mpSolo()); $('mpAlone').classList.toggle('pri', mpSolo()); $('mpAlone').classList.toggle('hidden', !mpUrl()); $('mpNameRow').classList.toggle('hidden', !mpUrl()); $('mpLink').classList.toggle('hidden', !!mpUrl());
+}
+{
+  const b = lobEl('button', 'mpB', 'Join others', 'enamel'); document.body.appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
+  const s = document.createElement('section'); s.id = 'mpSheet'; s.className = 'sheet half hidden'; s.setAttribute('aria-label', 'Others in the lobby');
+  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><p class="small">Joined, others see your figure, its name and where it stands, and everybody has the same clock. No account; nothing about you is sent.</p></div>';
+  document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
+  b.onclick = () => { $('mpNameIn').value = mpMe().name; mpShow(); openSheet('mpSheet'); };
+  $('mpJoin').onclick = () => { closeAll(); LS.set('mpAlone', false); MP.stopped = false; MP.notBefore = 0; if (MP.state !== 'on') mpJoin(); };
+  $('mpAlone').onclick = () => { closeAll(); LS.set('mpAlone', true); mpAlone(); };
+  $('mpNameIn').onchange = () => { const me = mpMe(), name = $('mpNameIn').value.trim().slice(0, 16); if (!name) { $('mpNameIn').value = me.name; return; } me.name = name; LS.set('mpMe', me); if (MP.state === 'on') mpSay(['me', { name, look: me.look }]); };
+  addEventListener('pagehide', () => { if (MP.state === 'on') mpSay(['bye']); });
+  addEventListener('pageshow', e => { if (e.persisted && MP.want) mpConnect(); });
+  mpShow();
+}
+window.BabelMP = { MP, join: mpJoin, alone: mpAlone };
 
 
 // =====================================================================
