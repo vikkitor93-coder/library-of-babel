@@ -269,7 +269,7 @@ function init3D() {
 function makeLights(t) { LK.lampTpl = null; return []; }
 function resize() {
   LK.sized(); if (!renderer) return; const w = LK.vw(), h = LK.vh(); if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
-  renderer.setPixelRatio(LK.outFor(T.pr)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (!LOB.on) { renderer.setPixelRatio(LK.outFor(T.pr)); renderer.setSize(w, h, false); } camera.aspect = w / h; camera.updateProjectionMatrix();
   if (typeof ed !== 'undefined' && ed.cam) { ed.cam.aspect = w / h; ed.cam.updateProjectionMatrix(); }
 }
 function render() {
@@ -279,7 +279,10 @@ function render() {
   const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (LENS.k > 1 && !pc) lensEye(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
   if (camera.fov !== T.fov) { camera.fov = T.fov; camera.updateProjectionMatrix(); }
-  roomTick(!SAFE.on && !ROOM.keep && Math.abs(camera.position.z) < railZ() - (ROOM.out ? 5.5 : 6.5)); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
+  // out over the chasm the real gallery gives way to the far view: over one metre, as a fine dither (it was a switch at once, with a metre of hysteresis: a pop of a quarter of the picture)
+  // Beside your own gallery (falling, flying) the real floors over and under you fade by their distance, so the next one comes in softly when you pass a floor (it was a switch of a whole floor)
+  const az = Math.abs(camera.position.z), free = SAFE.on || ROOM.keep, rk = free ? 1 : Math.min(1, Math.max(0, az - (railZ() - 6.5))), rg = free ? 0 : Math.min(1, Math.max(0, (railZ() - az) / 0.8));
+  LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
   preRender(); updateWaterFx(); npcRender(); lkDust(performance.now());
   lkRender(scene, camera);

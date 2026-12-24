@@ -150,7 +150,8 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   uEmA: { value: new THREE.Vector4(0, 0, 1, 1) }, uEmD: { value: new THREE.Vector4() }, uLast: { value: new THREE.Vector4() },   // where the books end (edges.js, edgeUniforms)
   tLeather: { value: LKX.flat }, tGap: { value: LKX.black },          // leather grain; which places on the shelves near by are empty
   // people come and go softly (npc.js): where you stand (x, feet), [x: gone, 1 / fade length, y: gone, 1 / fade length], the clock for those who appear
-  uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 }
+  uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 },
+  uRealK: { value: new THREE.Vector4(1, 0, 0, 0) }   // how much of the real gallery around you is drawn (world.js, render): x out over the chasm it gives way to the far view, as a fine dither; y your height in floors, z beside your own gallery the floors over and under you fade by their distance
 });
 
 // ---------- after the last book: galleries with empty shelves (edges.js, edgeEmpties) ----------
@@ -335,6 +336,7 @@ uniform samplerCube envMap; uniform float flipEnvMap;
 uniform sampler2D tFin, tDet;
 uniform vec4 uFin;    // 1/metres of the image (0 = none, negative = uses the mesh uv), 1/metres of the detail (negative = by the mesh uv, which is in metres), detail strength, polish (mirror) 0..1
 uniform vec4 uFin2;   // detail also shades (0/1), emissive follows the strips (0/1), emissive brightness, scale of baked vertex light
+uniform vec4 uRealK;
 ${LK.GLSL}${LK.ENV}
 #ifdef FADES
 varying float vFade;
@@ -342,6 +344,9 @@ varying float vFade;
 void main() {
   #ifdef FADES
     if (vFade < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= vFade) discard;   // a fine dither, no blending needed
+  #endif
+  #ifndef PEOPLE
+    if (uRealK.x * (1.0 - uRealK.z) < 0.999 && abs(vWp.z) > uG.z - 0.6 && uGS.z < 0.5) {   /* never in the pictures the far view takes of the real pieces (uGS.z: capture) */ float rk = uRealK.x * mix(1.0, clamp((1.09 - abs(vCell.y - uRealK.y)) / 0.4, 0.0, 1.0), uRealK.z); if (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= rk) discard; }   // the real gallery fading into the far view (not what you carry, not people)
   #endif
   vec4 base = vec4(diffuse, opacity); vec3 alb;
   #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
@@ -721,9 +726,10 @@ vec3 shelfShade(vec3 P, vec3 D, vec3 gx, vec3 gy, vec2 cell, vec3 rel, float d0)
 }
 `;
 const LK_SHELF_FS = `
-varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec4 vGi; varying float vOcc;
+varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec4 vGi; varying float vOcc; uniform vec4 uRealK;
 ${LK.GLSL}${LK.ENV}${LK.SHELF}
 void main() {
+  if (uRealK.x * (1.0 - uRealK.z) < 0.999 && uGS.z < 0.5) { float rk = uRealK.x * mix(1.0, clamp((1.09 - abs(vCell.y - uRealK.y)) / 0.4, 0.0, 1.0), uRealK.z); if (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= rk) discard; }
   float sg = vWp.z > 0.0 ? -1.0 : 1.0; vec3 P = vec3(vWp.x - vCell.x * uG.x, vWp.y - vCell.y * uG.y, vWp.z * sg); if (sg < 0.0) P.x = uG.x - P.x;
   vec3 D = normalize(vWp - cameraPosition); D.xz *= sg;
   vec3 col = shelfShade(P, D, dFdx(P), dFdy(P), vec2(uSeed.x + vCell.y + (sg < 0.0 ? 4000.0 : 0.0), uSeed.y + vCell.x), vec3(vCell.x, vCell.y + uSeed.z, sg < 0.0 ? 1.0 : 0.0), -P.z - uShelf.x) * lkDim(length(cameraPosition - vWp));
@@ -825,17 +831,19 @@ function postSize(w, h, ms) {
   POST.b = [4, 8, 16, 32].map(mk); POST.t = [4, 8, 16].map(mk); return true;
 }
 function postPass(mat, src, dst, src2) { const u = mat.uniforms; u.t.value = src.texture; if (u.px) u.px.value.set(1 / src.width, 1 / src.height); if (src2) u.t2.value = src2.texture; POST.quad.material = mat; renderer.setRenderTarget(dst); renderer.render(POST.scn, POST.cam); }
+// where a finished picture goes: to the screen, or, while something else is on it (the lobby) and the library is made ready behind it, into a small picture nobody sees
+const lkOut = () => typeof LOB !== 'undefined' && (LOB.on || LOB.opening) ? LK.out0 || (LK.out0 = new THREE.WebGLRenderTarget(64, 64)) : null;
 const lkSizeV = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
 function lkRender(scn, cam) {
-  const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(null); renderer.render(scn, cam); LK.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, kind: 'full' }; return; } lkSizeV.set(Math.max(2, Math.floor(LK.vw() * T.pr)), Math.max(2, Math.floor(LK.vh() * T.pr))); renderer.setClearColor(0x000000, 1); const fine = renderer.domElement.width > lkSizeV.x + 1;
+  const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(lkOut()); renderer.render(scn, cam); LK.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, kind: 'full' }; return; } lkSizeV.set(Math.max(2, Math.floor(LK.vw() * T.pr)), Math.max(2, Math.floor(LK.vh() * T.pr))); renderer.setClearColor(0x000000, 1); const fine = renderer.domElement.width > lkSizeV.x + 1;
   if (!POST.scn) postInit(); if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
   stillFine(scn, cam); if (POST.w !== lkSizeV.x || POST.h !== lkSizeV.y) if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
   const kind = stillDraw(scn, cam); if (kind === 'skip') { LK.stats = Object.assign({}, LK.stats, { kind, calls: 0, tris: 0 }); return; }
   const calls = STILL.calls, tris = STILL.tris, B = POST.b, S = POST.t, ac = renderer.autoClear; renderer.autoClear = false;
-  if (!Q.post) { if (fine) { const u = POST.fine.uniforms; u.tb.value = LKX.black; u.kb.value = 0; u.vg.value = 0; } postPass(fine ? POST.fine : POST.copy, POST.rt, null); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
+  if (!Q.post) { if (fine) { const u = POST.fine.uniforms; u.tb.value = LKX.black; u.kb.value = 0; u.vg.value = 0; } postPass(fine ? POST.fine : POST.copy, POST.rt, lkOut()); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
   postPass(POST.down0, POST.rt, B[0]); postPass(POST.down, B[0], B[1]); postPass(POST.down, B[1], B[2]); postPass(POST.down, B[2], B[3]);
   postPass(POST.up, B[3], S[2], B[2]); postPass(POST.up, S[2], S[1], B[1]); postPass(POST.up, S[1], S[0], B[0]);
-  const om = fine ? POST.fine : POST.out, u = om.uniforms; u.tb.value = S[0].texture; u.kb.value = LK.bloom; u.asp.value = lkSizeV.x / lkSizeV.y; u.vg.value = LK.vig; postPass(om, POST.rt, null);
+  const om = fine ? POST.fine : POST.out, u = om.uniforms; u.tb.value = S[0].texture; u.kb.value = LK.bloom; u.asp.value = lkSizeV.x / lkSizeV.y; u.vg.value = LK.vig; postPass(om, POST.rt, lkOut());
   renderer.autoClear = ac; LK.stats = { calls, tris, kind };
 }
 // ---------- do not draw again what has not changed ----------

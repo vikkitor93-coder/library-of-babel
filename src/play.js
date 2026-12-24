@@ -39,7 +39,7 @@ gl.addEventListener('pointermove', e => {
     const d = pinchD(); if (!input.pz) { if (Math.abs(Math.log(d / input.pd)) < 0.12) return; input.pz = LENS.k; input.pd = d; } lensTo(input.pz * d / input.pd, true);   // two fingers that only rest there do nothing
   } else if (e.pointerId === input.lookId) { look((e.clientX - input.lx) * 1.15, (e.clientY - input.ly) * 1.15); input.lx = e.clientX; input.ly = e.clientY; }
 });
-function look(dx, dy) { st.yaw -= dx * lookK(); st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch - dy * lookK())); }
+function look(dx, dy) { const s = lobEyes(); s.yaw -= dx * lookK(); s.pitch = Math.max(-1.5, Math.min(1.5, s.pitch - dy * lookK())); }
 function endPointer(e) {
   if (ed.on) return;
   if (e.pointerId === input.joyId) { input.joyId = null; input.mx = input.my = 0; $('joy').classList.add('hidden'); }
@@ -97,7 +97,7 @@ $('bWake').onclick = () => wakeInBed();
 function setGyro(on) {
   input.gyro = on; T.gyro = on; LS.set('tweaks', T); let got = false, last = null;
   if (!on) { window.removeEventListener('deviceorientation', input.gyroFn || (() => {})); return; }
-  input.gyroFn = e => { if (e.alpha == null) return; got = true; if (last) { let da = e.alpha - last.a; if (da > 180) da -= 360; if (da < -180) da += 360; st.yaw += da * Math.PI / 180 / LENS.k; st.pitch = Math.max(-1.5, Math.min(1.5, st.pitch + (e.beta - last.b) * Math.PI / 180 / LENS.k)); } last = { a: e.alpha, b: e.beta }; };
+  input.gyroFn = e => { if (e.alpha == null) return; got = true; if (last) { let da = e.alpha - last.a; if (da > 180) da -= 360; if (da < -180) da += 360; const s = lobEyes(); s.yaw += da * Math.PI / 180 / LENS.k; s.pitch = Math.max(-1.5, Math.min(1.5, s.pitch + (e.beta - last.b) * Math.PI / 180 / LENS.k)); } last = { a: e.alpha, b: e.beta }; };
   try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) { }
   window.addEventListener('deviceorientation', input.gyroFn);
   setTimeout(() => { if (input.gyro && !got) toast('No motion data: this frame blocks the motion sensor. Swipe to look instead.', 4000); }, 1500);
@@ -229,7 +229,7 @@ function startLoop() { if (looping) return; looping = true; lastT = performance.
 function frame(now) {
   if (FP.on) { looping = false; return; }
   requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now();
-  let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25;
+  let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25; if (LOB.on) { lobFrame(now, dt); SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1; return; }
   acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; }
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   /*@dev*/
@@ -237,7 +237,7 @@ function frame(now) {
   if (replay) replayStep(now);
   /*@/dev*/
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
-  fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(dt); safeTick(dt);
+  fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(dt); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
   if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
   if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else render(); }
   SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;
@@ -299,7 +299,7 @@ function fallFx(dt) {
   streaks(dt, T.speedLines && pl.fallT > 1 ? Math.min(1, pl.fallT - 1) * sp * 0.3 : 0);
   const fallUi = pl.falling && !sheetOpen();
   document.body.classList.toggle('falling', fallUi);
-  $('bGrab').classList.toggle('hidden', !fallUi); $('bGrab').textContent = canGrab() ? 'Grab the railing (G)' : 'Too far to grab'; $('bGrab').disabled = !canGrab(); $('bWake').classList.toggle('hidden', !fallUi);
+  $('bGrab').classList.toggle('hidden', !fallUi); $('bGrab').textContent = canGrab() ? 'Grab the railing' + (hasKeys() ? ' (G)' : '') : 'Too far to grab'; $('bGrab').disabled = !canGrab(); $('bWake').classList.toggle('hidden', !fallUi);
   $('fallInfo').classList.toggle('hidden', !fallUi);
   if (fallUi) $('fallInfo').textContent = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s';
   if (camera) { const want = T.fov + sp * 18; if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
@@ -326,6 +326,7 @@ function fmtPlace(floor, seg) { return 'Floor ' + numShort(floor) + ' · Segment
 function placeHTML(floor, seg) { return 'Floor ' + numLink(floor, 'Floor') + ' · Segment ' + numLink(seg, 'Segment'); }
 let lastHudKey = '';
 function updateHud(force) {
+  if (LOB.on) { lastHudKey = ''; lobHud(); return; }
   const side = sideOf(st.z);
   const key = numShort(st.floor) + '|' + numShort(st.seg) + '|' + side;
   if (force || key !== lastHudKey) { lastHudKey = key; $('wLine').innerHTML = hudPlace(st.floor, st.seg); $('wSide').textContent = sideName(side); }

@@ -184,7 +184,7 @@ function lost(b) { const e = entryAt(b.floor, b.seg, b.side, false), g = e && e.
 function handQ(q) { const H = HOLD.book; return q.setFromEuler(_e1.set(st.pitch, st.yaw, 0, 'YXZ')).multiply(_q3.setFromEuler(_e1.set(H[3], H[4], H[5], 'XYZ'))); }   // how the book in your hand is turned in the world
 // let go of what is in your hand, or throw it. A dropped thing never ends up inside a wall or in the chasm; a thrown one may
 function dropHeld(throwIt) {
-  if (!held) return; settleAnchor(); const h = held, f = fwd(), y0 = st.y + pl.eye - 0.3, p = new THREE.Vector3(st.x, y0, st.z), book = h.kind === 'book'; cellBoxes();
+  if (!held) return; if (LOB.on) { lobLetGo(); return; } settleAnchor(); const h = held, f = fwd(), y0 = st.y + pl.eye - 0.3, p = new THREE.Vector3(st.x, y0, st.z), book = h.kind === 'book'; cellBoxes();
   const l = Math.hypot(f.x, f.z) || 1; for (let i = 1; i <= 5; i++) { // half an arm's length forward, unless something is in the way: a wall, and for a dropped thing also the railing
     const d = i / 10, x = st.x + (throwIt ? f.x : f.x / l) * d, y = y0 + (throwIt ? f.y * d : 0), z = st.z + (throwIt ? f.z : f.z / l) * d; if (boxAt(x, y, z, 0.1) >= 0 || (!throwIt && (boxAt(x, st.y + 0.5, z, 0.12) >= 0 || boxTop(x, y0, z) < st.y - 0.4))) break; p.set(x, y, z); }
   setHeld(null); const it = book ? { kind: 'book', book: h.book, q: handQ(_q1).toArray(), w: [0, 0, 0] } : Object.assign({}, h);
@@ -195,6 +195,7 @@ function putHere(s) { // what is in your hand onto the thing you aim at
   const h = held; if (!h) return; setHeld(null); if (h.kind === 'book') layBook(h.book, s.x, s.y, s.z, st.yaw + (Math.random() - 0.5) * 0.3); else dropItem(Object.assign({}, h), new THREE.Vector3(s.x, s.y + itemHalfH(h) + 0.02, s.z));
 }
 function putAtFeet(b, i) { // one of your books on the floor (or the counter) in front of you; more of them make a pile
+  if (LOB.on) { lobLetGo(b); return; }
   settleAnchor(); cellBoxes(); const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw); let x = st.x, z = st.z, y = boxTop(x, st.y + 0.3, z);
   for (const d of [0.62, 0.5, 0.4, 0.3]) { const X = st.x + fx * d, Z = st.z + fz * d, t = boxTop(X, st.y + 1.15, Z); if (t > st.y - 0.4 && boxAt(X, t + 0.03, Z, 0.12) < 0) { x = X; z = Z; y = t; break; } }
   if (!isFinite(y)) y = st.y; const s = surfaceY(x, y, z); if (s != null) y = Math.max(y, s); const t = stackTop(x, y + 0.9, z); if (t > y) y = t;
@@ -251,7 +252,7 @@ function handShape() { // the mesh of a thing that is not a book
 }
 function handScale(k) { if (HAND.g) { HAND.g.scale.setScalar(k); HAND.g.updateMatrixWorld(true); } }   // the mirror shows everything in its true size
 function heldPlace() { // every frame
-  if (!HAND.g) return; HAND.g.visible = LENS.k < 1.9; HAND.g.position.y = -0.12 * (LENS.k - 1); if (!HAND.g.visible) return;   // looking through the glass: what you hold sinks out of the picture
+  if (!HAND.g) return; HAND.g.visible = LENS.k < 1.9 && !(typeof LEDG !== 'undefined' && (LEDG.open > 0 || BK.open > 0)); HAND.g.position.y = -0.12 * (LENS.k - 1); if (!HAND.g.visible) return;   // looking through the glass, or with the ledger or a book open in both hands (ledger.js), what you hold is out of the picture
   const n = CARRY.list.length, t = Math.tan(camera.fov * Math.PI / 360), sp = pl.ground && !pose ? Math.min(1, Math.hypot(pl.vx, pl.vz) / 2) : 0; heldBob += sp * 0.16;
   const H = HOLD[!handThing ? 'book' : handThing.kind === 'food' ? (handThing.drink ? 'cup' : 'plate') : 'obj'], th = t * H[2], tw = Math.min(th * camera.aspect, th * 0.9), hx = H[0] * tw + Math.sin(heldBob * 0.5) * 0.006 * sp, hy = H[1] * th - Math.abs(Math.sin(heldBob * 0.5)) * 0.008 * sp;
   if (HAND.thing) { HAND.thing.position.set(hx, hy, -H[2]); HAND.thing.rotation.set(H[3], H[4], H[5]); }

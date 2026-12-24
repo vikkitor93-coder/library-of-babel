@@ -163,6 +163,8 @@ function refOf(b) {
   return { r, mv: 2, side: c.side, shelf: c.shelf, vol: c.vol, page };
 }
 async function codeOf(ref) {
+  // where a fast fall was stopped, the older kind of code has no way to write the place: the Share code (share.js) is given instead, the same box takes it
+  if (ref && !ref.w && ref.r.b.k === 'd') return BabelShare.show(BabelShare.encode(ref, layoutSig()));
   let a; if (ref.w) { if (/^(own|life)/.test(ref.w[0])) throw new Error('This text is only on this phone, so a code would lead nowhere on another one.'); a = ['w', ref.w[0], ref.w[1], ref.page]; }
   else { const b = ref.r.b, x = { o: () => [], n: () => [b.f, b.s], f: () => [b.t, b.st, MDS.indexOf(b.md), FLS.indexOf(b.fl), b.sd, b.v || 0], r: () => [b.sd], e: () => [], m: () => [], g: () => [b.row, b.col], w: () => [b.id, b.lang], c: () => [b.id] }[b.k]; if (!x || b.big) throw new Error('This place was picked by its numbers, which are far too long for a code. Copy the floor and the segment in the menu instead.'); a = [ref.page, ref.side, ref.shelf, ref.vol, ref.r.df || 0, ref.r.ds || 0, b.k, ...x()]; if (b.k === 'w' && /^(own|life)/.test(b.id)) throw new Error('This place hangs on a text that is only on this phone.'); const tail = {}; if (layoutSig() !== '8x1600') tail.ls = layoutSig(); if (ref.mv === 2 && needsMove(ref.r)) tail.mv = 2; if (Object.keys(tail).length) a.push(tail); }
   const raw = new TextEncoder().encode(JSON.stringify(a)); let u = raw; try { const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); if (z.length < raw.length) u = z; } catch (e) { } return 'babel:' + (u.length > 60000 ? [...Array(Math.ceil(u.length / 30000)).keys()].map(i => b64u.put(u.subarray(i * 30000, i * 30000 + 30000))).join('') : b64u.put(u));
@@ -229,7 +231,7 @@ function frontAct(what, id) {
 }
 function frontPlace() { const f = numParts(st.floor), s = numParts(st.seg), side = sideName(sideOf(st.z)); return f.plain && s.plain && (f.text + s.text).length < 16 ? 'Floor ' + esc(f.text) + ', segment ' + esc(s.text) + ', ' + side.toLowerCase() : side + ', floor ' + (f.plain ? esc(f.text) : f.sign + f.m.slice(0, 4) + '\u00d710<sup>' + f.e + '</sup>'); }
 function frontDone(saved) { // the library is ready: the bar at the bottom becomes the way in
-  FP.ready = true; FP.work = frontSpot; FP.spots(); FP.used = !!saved; $('loading').classList.add('still'); FP.setIn(saved ? 'Go back in' : 'Walk in', saved ? frontPlace() : ''); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else { if (w) frontAct(w[0], w[1]); if (scene3) setTimeout(chasmPicture, 700); }
+  FP.ready = true; FP.work = frontSpot; FP.spots(); START.been = !!saved && saved.been !== false; FP.used = START.been; $('loading').classList.add('still'); if (FP.goal !== 'lobby') frontGoal(!START.been || saved.lob); else frontGoal(true); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else { if (w) frontAct(w[0], w[1]); if (scene3) setTimeout(chasmPicture, 700); }
 }
 // the drawing behind the title turns into the real thing: one picture of the chasm at night, where he is, drawn once. His own time and view are put back at once
 function chasmPicture() {
@@ -240,13 +242,15 @@ function chasmPicture() {
   } catch (e) { safeLog('the picture for the front page: ' + e.message); }
   st.time = K.t; st.yaw = K.y; st.pitch = K.p; LK.view = K.v; T.pr = K.pr; if (K.q) LK.q = K.q; LK.still.on = true; LK.snapTime(); resize(); NPC.dirty = true; FP.picMs = Math.round(performance.now() - t0);
 }
-function frontIn() { closeAll(); frontGone(); const p = FP.pend; FP.pend = null; if (p) bookBack(p); }   // back to where he was; the book he had open there opens again
+// where the way in leads: to the lobby the first time and when he was there last, else to the place in the library where he was
+function frontGoal(lobby) { if (window.__noLobby || LOB.failed) lobby = false; FP.goal = lobby ? 'lobby' : 'library'; const back = START.been || LOB.built; FP.setIn(back ? 'Go back in' : 'Walk in', !back ? '' : lobby ? 'The lobby' : frontPlace()); if (FP.after) FP.after(); }
+function frontIn() { if (FP.goal === 'lobby') { lobGo(); return; } closeAll(); frontGone(); const p = FP.pend; FP.pend = null; if (p) bookBack(p); }   // back to where he was; the book he had open there opens again
 function frontGone() {
   if (!FP.on || !FP.ready) return; FP.used = true; if (!START.done) { FP.skip(); $('loading').classList.remove('gone', 'hidden', 'still', 'real'); updateHud(true); worldGo(); return; }     // the first time: the library is built now, behind the picture of the chasm
   FP.on = false; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop();
 }
 function frontShow() { // from the menu, or on coming back
-  closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); document.body.classList.add('infront'); FP.show(); $('fp').scrollTop = 0; $('loading').classList.add('still'); FP.setIn('Go back in', frontPlace()); saveSoon(); setTimeout(chasmPicture, 1200);
+  const was = LOB.on || LOB.opening || !START.been; closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); if (LOB.on) { LOB.kept = true; lobClose(); START.want = false; } document.body.classList.add('infront'); FP.show(); $('fp').scrollTop = 0; $('loading').classList.add('still'); frontGoal(was); saveSoon(); setTimeout(chasmPicture, 1200);
 }
 $('bFront').onclick = () => frontShow();
 FP.act = frontAct; if (FP.on) document.body.classList.add('infront');

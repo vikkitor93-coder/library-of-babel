@@ -3,7 +3,7 @@
 // site's repository with GitHub's API and a token typed in here. The public page reads that branch; no build or deploy is started.
 // The token is kept only where he says, is sent to api.github.com and nowhere else, and is never written into a log or a message.
 // =====================================================================
-const PUB = { busy: false, TOKEN: 'babel.dev.token', REPO: 'babel.dev.repo', WHAT: { books: 'your books', layout: 'the room layout' } };
+const PUB = { busy: false, TOKEN: 'babel.dev.token', REPO: 'babel.dev.repo', WHAT: { books: 'your books', layout: 'the room layout', lobby: 'the lobby' } };
 function pubToken() { try { return sessionStorage.getItem(PUB.TOKEN) || localStorage.getItem(PUB.TOKEN) || ''; } catch (e) { return ''; } }
 function pubKeepToken(t, onPhone) { try { sessionStorage.removeItem(PUB.TOKEN); localStorage.removeItem(PUB.TOKEN); if (t) (onPhone ? localStorage : sessionStorage).setItem(PUB.TOKEN, t); } catch (e) { } }
 

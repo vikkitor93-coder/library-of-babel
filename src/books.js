@@ -280,7 +280,7 @@ function teleport(floor, seg, side, recipe, slot, keepFind) {
   st.z = (side ? 1 : -1) * (wallZ() - 1.1); st.y = 0.03; st.pitch = 0; st.yaw = side ? Math.PI : 0;
   pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallFrom = null; ensureSafe();
   if (!keepFind) { glow.find = null; }
-  refreshGlows(); updateHud(true); recEvent('teleport', { side });
+  refreshGlows(); updateHud(true); recEvent('teleport', { side }); lobLeave();   // from the lobby, too
 }
 
 // after a teleport to a book: back from the wall far enough to see it, and looking at it (the dot is on it)

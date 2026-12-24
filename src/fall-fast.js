@@ -309,6 +309,8 @@ window.addEventListener('keydown', e => { // F, or Space while the button shows:
   const k = e.key.toLowerCase(); if (e.repeat || (k !== 'f' && k !== ' ') || !FF.show || FF.on || sheetOpen() || ed.on || (e.target.matches && e.target.matches('input,textarea,select'))) return;
   if (ffStart()) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
+// for the watch of immersive mode (its crown) and other clocks: the state (on, show, L = log10 of floors a second) and start / stop. In every page
+window.BabelFall = Object.assign(FF, { start: () => ffStart(), stop: () => ffStop() });
 /*@dev*/
 // dev: a fall already at terminal speed, and how long the way down takes
 function ffDevFall() {
@@ -325,5 +327,5 @@ function ffDevFall() {
     card.querySelector('#dFallT').oninput = e => { FF.speed = FF.NOMINAL / +e.target.value; card.querySelector('#dFallTv').textContent = e.target.value; };
   }
 }
-window.BabelFall = Object.assign(FF, { start: () => ffStart(), stop: () => ffStop(), devFall: ffDevFall, step: ffStep, place: fallPlace, resolve: resolveRecipe });
+Object.assign(window.BabelFall, { devFall: ffDevFall, step: ffStep, place: fallPlace, resolve: resolveRecipe });   // dev helpers only in the dev page
 /*@/dev*/

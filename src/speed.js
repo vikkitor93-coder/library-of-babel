@@ -13,7 +13,7 @@ function speedShow() {
 // Three things at every quality: standing, turning and walking, each for a moment, and how long the chip needs for one whole new picture
 async function speedTest(say) {
   const gl = renderer.getContext(), px = new Uint8Array(4), next = () => new Promise(r => requestAnimationFrame(r)), keep = { q: LK.quality, x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch, p: st.paused, v: LK.view, w: LENS.k }, out = [];
-  if (pose || pl.falling || SAFE.on) return null; SPEED.run = true; lensTo(1, true); LK.view = null; const end = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  if (pose || pl.falling || SAFE.on || LOB.on) return null; SPEED.run = true; lensTo(1, true); LK.view = null; const end = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
   try {
     const L = G.segLen, side = sideOf(st.z), z0 = (side ? 1 : -1) * (railZ() + 1.35);
     for (const q of ['Low', 'Medium', 'High', 'Ultra']) {

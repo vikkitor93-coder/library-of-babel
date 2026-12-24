@@ -26,17 +26,18 @@ async function bootWorld() {
 const startSay = m => { const t = $('loadMsg'); if (t) t.textContent = m; };
 // Going in. The first time the library has to be built: only now, and in small pieces, with a way back to the front page while it goes on
 let worldP = null;
-function worldGo() {
-  START.want = true; document.body.classList.remove('infront'); if (START.done) return worldShow(); startWay(); if (worldP) return worldP; START.busy = true;
+// quiet: only make it ready, behind the lobby (lobby.js), and do not go in
+function worldGo(quiet) {
+  if (!quiet) { START.want = true; document.body.classList.remove('infront'); if (START.done) return worldShow(); startWay(); } if (worldP) return worldP; START.busy = true;
   return worldP = (async () => {
     const tm = LK.times; startSay('Building the galleries…'); await startPause(); LK.load(); await Promise.race([LK.ready, new Promise(r => setTimeout(r, 6000))]); tm.images = Math.round(performance.now());
-    startMark('starting 3D'); if (!init3D()) { START.done = true; START.busy = false; LS.set('starting', null); worldShow(); return; }
+    startMark('starting 3D'); if (!renderer && !init3D()) { START.done = true; START.busy = false; LS.set('starting', null); worldShow(); return; }
     if (LK.quality === 'Safe' || /[?&]safe=1/.test(location.search)) goSafe('asked for', true); await bootWorld(); tm.world = Math.round(performance.now());
     setPlace(st.floor, st.seg, st.recipe); ensureSafe(); syncHeld(); booksChanged(); await LK.warm(startSay); await bootDone(); tm.in = Math.round(performance.now()); redrawAllTex();
     START.done = true; START.busy = false; if (START.want) worldShow();
-  })().catch(e => { logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
+  })().catch(e => { logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
 }
-function worldShow() { startWay(null); if (FP.on || !START.want) return; $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); if (scene3) startGoing(); startLoop(); }
+function worldShow() { startWay(null); if (FP.on || !START.want) return; if (LOB.on) { lobOut(); return; } START.been = true; $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); if (scene3) startGoing(); startLoop(); }
 // the two buttons under the picture while he waits: back to the front page, and the simplest picture
 function startWay(now) {
   let b = $('wayBox'); if (now === null) { if (b) b.remove(); clearTimeout(START.wayT); return; }
@@ -66,7 +67,9 @@ async function farFull() {
 async function farCost(M) {
   const w = Math.max(64, Math.round(LK.vw() * LK.prFor(LKA[0].pr))), h = Math.max(64, Math.round(LK.vh() * LK.prFor(LKA[0].pr))), rt = renderer.capabilities.isWebGL2 ? new THREE.WebGLMultisampleRenderTarget(w, h, { stencilBuffer: true }) : new THREE.WebGLRenderTarget(w, h); if (rt.samples) rt.samples = 4;
   const cam = new THREE.PerspectiveCamera(T.fov, w / h, 0.05, 900); cam.rotation.order = 'YXZ'; const s = st.z > 0 ? 1 : -1; cam.position.set(12, 1.62, s * (railZ() + 0.4)); cam.rotation.set(0.1, s > 0 ? 0.35 : Math.PI + 0.35, 0);
-  START.testing = true; await useOnce(M, rt, cam); let best = 1e9; for (let i = 0; i < 3; i++) { const t = performance.now(); for (let k = 0; k < 4; k++) drawOnce(M, rt, cam); await chipDone(60000); best = Math.min(best, (performance.now() - t) / 4); if (best > 400) break; } rt.dispose(); START.testing = false; return best / (w * h / 1e6);
+  START.testing = true; await useOnce(M, rt, cam); let best = 1e9, n = 4; const run = async () => { const t = performance.now(); for (let k = 0; k < n; k++) drawOnce(M, rt, cam); await chipDone(60000); return (performance.now() - t) / n; };
+  if (LOB.on) { n = 1; const one = await run(); if (one < 25) n = 4; else best = one; }      // he walks about in the lobby meanwhile: four at once only where that is quick
+  for (let i = n > 1 ? 0 : 1; i < 3; i++) { best = Math.min(best, await run()); if (best > 400) break; if (LOB.on) await new Promise(r => setTimeout(r, 60)); } rt.dispose(); START.testing = false; return best / (w * h / 1e6);
 }
 const farRays = i => { const q = i < 0 ? LK.q : LKA[i], p = LK.prFor(q.pr); return LK.vw() * LK.vh() * p * p / 1e6 * (q.ns || 1); };      // rays of a full picture at a step of Auto, in millions
 const farCapOf = c => { let i = 0; while (i + 1 < LKA.length && c * farRays(i + 1) < 14) i++; return window.__farMax ? LKA.length - 1 : i; };      // the finest step at which looking across stays quick: Auto may not climb above it while he looks at the wall beside him
@@ -86,7 +89,8 @@ async function farStep(to) {
 async function shadersAgain(then) { START.hold3D = true; try { await shadersFirst(warmList(), null, 60000); if (then) then(); } catch (e) { safeLog('shaders again: ' + e.message); } START.hold3D = false; if (STILL) STILL.kept = false; }
 // ---------- shaders without waiting ----------
 const matList = () => { const g = new THREE.PlaneGeometry(1, 1), l = []; MATC.forEach(m => l.push(new THREE.Mesh(g, m))); return l.concat(lib.children); };      // the pictures of the far view draw single pieces, the library many at once: two programs each
-function warmList() { const l = []; if (PN.ready) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { heldPlace(); streaks(0, 0); ffInit(); const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } if (!POST.scn) postInit(); for (const k of ['down0', 'down', 'up', 'out', 'copy', 'put', LK.big() ? 'fine' : 'out']) l.push(new THREE.Mesh(POST.quad.geometry, POST[k])); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
+// the edge shader ('unseen') is in it too: first needed at the edge of the library, where a jump must not wait for it
+function warmList() { const l = []; if (PN.ready) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { heldPlace(); if (typeof ledWarm === 'function') ledWarm(); streaks(0, 0); ffInit(); const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } if (!POST.scn) postInit(); for (const k of ['down0', 'down', 'up', 'out', 'copy', 'put', LK.big() ? 'fine' : 'out']) l.push(new THREE.Mesh(POST.quad.geometry, POST[k])); l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
 async function shadersFirst(list, say, limit) { // true: every one is ready
   limit = limit || 90000;
   const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), real = gl.getProgramParameter, stop = {}, scn = new THREE.Scene(), t0 = performance.now(), seen = new Set(); let waiting = [], n = 0;

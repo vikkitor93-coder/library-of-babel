@@ -156,7 +156,7 @@ uniform vec3 cRoomWall, cRoomFloor, cRoomCeil, cBed, cBlanket;
 uniform vec4 uFli, uPil; uniform float uFliH;      // the first flight of the stairs: x from, to, depth from, to, and its rise; the two pilasters: right edge of the left one, left and right edge of the right one, on
 uniform vec4 uBnd;                               // the library's edges: x low / high, y low / high
 uniform sampler2D tFac;
-uniform float uOn;
+uniform float uOn, uFade, uSeam;
 uniform sampler2D tKio;                          // the lettering of the kiosk
 uniform vec4 uTab;                               // x: 1 = drawing the table, y: rays per pixel, z: filter width, w: pixels per CSS pixel (lines stay equally far apart on the screen at every quality)
 uniform vec4 uEdge;                              // start of the slabs of the outer walls (x, y), so they stay with the library
@@ -404,6 +404,7 @@ void trace(float t0) {
 }
 void main() {
   if (uOn < 0.5) discard;
+  if (!inTab && uFade < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= uFade) discard;   // it comes in over half a second where it replaces a lighter view (farTick)
   vec3 sum = vec3(0.0); float sg = 0.0, sp = 0.0; vec2 px = gl_FragCoord.xy;
   float N = max(1.0, uTab.y), zone = 0.0, m = 0.0, y = 0.0, f1 = 1.0; gD = vec3(0.0, 0.0, -1.0); gDX = vec3(0.0); gDY = vec3(0.0); shx = slt = lpH = 0.0; o = vec3(0.0); mir = 0.0; tB = 0.0;
   if (inTab) { float r = px.y; zone = floor(r / 128.0); r -= zone * 128.0; emT = zone > 1.5 ? 1.0 : -1.0; float q = exp((r - 64.0) / 63.5 * 4.78756); m = 0.5 * (q - 1.0 / q); y = px.x / 128.0 * uG.y; }
@@ -419,19 +420,21 @@ void main() {
     sum += acc * k; sg += glow * k; if (second) mir = 0.0; else sp += part;
   }
   sum = clamp(sum / N, 0.0, 1.0); if (inTab) { gl_FragColor = vec4(sqrt(sum), sp / N); return; }
+  if (uSeam > 0.5) sum = mix(sum, vec3(0.1, 0.25, 0.9) * lum(sum) * 1.6, 0.35);   // dev: what the far view paints
   gl_FragColor = vec4(lkSrgb(sum), 1.0 - clamp(sg / N, 0.0, 1.0));
 }`;
 // The simple far view, there at once and on every device. One straight piece of code without loops: the railing across the chasm, behind it the shelves, the wall with its
 // doorways, the ceiling or the floor, from the same pictures as the real one, and the light of the lamps in the same straight columns
 const FAR_EASY_FS = `
 varying vec2 vNdc;
-uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec3 cRoomWall; uniform vec4 uShelf2, uTab;
+uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn, uFade, uSeam; uniform vec3 cRoomWall; uniform vec4 uShelf2, uTab;
 ${LK.GLSL}${FAR_LIB}
 float cov(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
 float lnE(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }
 uniform vec4 uBnd, uEdge;      // the library's ends: x low / high, y low / high (as in the full view), and where the slabs of the end walls begin
 void main() {
   if (uOn < 0.5) discard;
+  if (uFade < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= uFade) discard;
   vec3 o = cameraPosition; gD = uRot * vec3(vNdc * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0); gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0); if (abs(gD.z) < 1e-6) gD.z = 1e-6; shx = slt = 0.0;
   // where the library ends along this ray: the plain bottom (1), the plain top (2), an end wall (3). Nothing of it is drawn past that
   float tB = 1e30, bk = 0.0;
@@ -479,7 +482,7 @@ void main() {
   } else { E = relight(vec3(1.0), P, n); c = c * E + add; }
   // many floors in one pixel: their average, or the lines would weave patterns
   if (far > 0.0) { float z = cov(xr > 0.5 * L ? xr - L : xr, max(lpH, 0.01), 0.0, uShelf.z); c = mix(c, mix(vec3(0.52), vec3(0.50), z) * E, far * 0.6); }
-  c = mix(lkTone(c), lkTone(rail.rgb * E), rail.a * (1.0 - 0.5 * far)); gl_FragColor = vec4(lkSrgb(c), 1.0);
+  c = mix(lkTone(c), lkTone(rail.rgb * E), rail.a * (1.0 - 0.5 * far)); if (uSeam > 0.5) c = mix(c, vec3(0.1, 0.25, 0.9) * lum(c) * 1.6, 0.35); gl_FragColor = vec4(lkSrgb(c), 1.0);
 }`;
 // the table blurred along the height of a floor: a tent of 1/32, 1/16 .. 1 floor half width
 const FTAB_FS = `uniform sampler2D t; void main() {
@@ -517,12 +520,13 @@ function farTabMake() {
 }
 // railing pictures as flat pieces: the real cells beyond the reach of the real balusters, and in front of people everywhere else
 const RAIL_VS = `varying vec3 vWp; varying vec2 vCell; uniform vec4 uG; void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vWp = w.xyz; vCell = vec2(floor((instanceMatrix[3].x + (instanceMatrix[0][0] < -0.5 ? -0.5 : 0.5)) / uG.x), floor((instanceMatrix[3].y + 0.31) / uG.y)); gl_Position = projectionMatrix * viewMatrix * w; }`;
-const RAIL_FS = `varying vec3 vWp; varying vec2 vCell;
+const RAIL_FS = `varying vec3 vWp; varying vec2 vCell; uniform vec2 uPRef; uniform vec4 uPFade, uRealK;
 ${LK.GLSL}${FAR_LIB}
 void main() {
   float sg = vWp.z > 0.0 ? -1.0 : 1.0; vec3 P = vec3(vWp.x - vCell.x * uG.x, vWp.y - vCell.y * uG.y, vWp.z * sg); if (sg < 0.0) P.x = uG.x - P.x;
   float own = (sg < 0.0 ? 1.0 : 0.0) == uRep.z ? 1.0 : 0.0, k = 1.0;
-  if (own > 0.5 && abs(vCell.y) < 1.5) { float r = vCell.y == 0.0 ? uRep.y : uRep.y * 0.8; k = smoothstep(r - 1.6, r - 0.4, abs(vWp.x - uRep.x)); if (k < 0.01) discard; }
+  if (own > 0.5 && abs(vCell.y) < 1.5) { float r = vCell.y == 0.0 ? uRep.y : uRep.y * 0.8, rw = uRealK.x * mix(1.0, clamp((1.09 - abs(vCell.y - uRealK.y)) / 0.4, 0.0, 1.0), uRealK.z); k = 1.0 - (1.0 - smoothstep(r - 1.6, r - 0.4, abs(vWp.x - uRep.x))) * rw; if (k < 0.01) discard; }   // where the real balusters fade (look.js, uRealK) the picture comes in
+  k *= clamp((uPFade.z - abs(vCell.y * uG.y - uPRef.y)) * uPFade.w, 0.0, 1.0); if (k < 0.01) discard;   // only on the floors where people have real bodies (they need it in front of them): over the last one it fades into the far pass's own railing, no row switches at once (npc.js, FADES). Along the gallery they end as before, so far off that a column of light does not bend there
   float back = (cameraPosition.z - vWp.z) * sg < 0.0 ? 1.0 : 0.0; shx = slt = lpH = 0.0; if (back < 0.5) { vec3 D = vWp - cameraPosition; float x = D.x * (uG.w + cameraPosition.z * sg) / max(abs(D.z), 1e-3); lpH = 0.5 * length(vec2(dFdx(x), dFdy(x))); D.x *= sg; slant(D); } vec4 c = railPic(P.x, P.y, dFdx(P).xy, dFdy(P).xy, back); float a = c.a * k; if (a < 0.02) discard;
   gl_FragColor = vec4(lkSrgb(lkTone(relight(c.rgb, P, vec3(0.0, 0.0, back > 0.5 ? -1.0 : 1.0)) * lkDim(length(cameraPosition - vWp)))), a);
 }`;
@@ -535,7 +539,7 @@ function* farSteps() {
   if (first) {
     Object.assign(LK.U, { tRail: { value: FAR.pics.rail.texture }, tRest: { value: FAR.pics.rest.texture }, tBay: { value: FAR.pics.bay.texture }, tCeil: { value: FAR.pics.ceil.texture }, tMarble: { value: lkTexture('marble') }, tCarpet: { value: lkTexture('carpet') }, uPRest: { value: V4() }, uPBay: { value: V4() }, uPCeil: { value: V4() }, uReal: { value: new THREE.Vector4(REAL.SR, REAL.FR, 0, 1) }, uRun: { value: V4() }, uSign: { value: V4() }, uKio: { value: V4() } });
     FAR.U = Object.assign({ uRot: { value: new THREE.Matrix3() }, uTan: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) }, uOpen: { value: [V4(), V4(), V4(), V4()] }, uRoom: { value: [V4(), V4(), V4(), V4()] }, uNOpen: { value: 0 }, uFli: { value: V4() }, uFliH: { value: 0 }, uPil: { value: V4() }, tKio: { value: TX.kiosk ? TX.kiosk.t : LKX.white }, uBed: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(V4) }, uNBed: { value: 0 }, uBedTop: { value: 0.6 },
-      cRoomWall: { value: new THREE.Vector3() }, cRoomFloor: { value: new THREE.Vector3() }, cRoomCeil: { value: new THREE.Vector3() }, cBed: { value: new THREE.Vector3() }, cBlanket: { value: new THREE.Vector3() }, uBnd: { value: new THREE.Vector4(-1e30, 1e30, -1e30, 1e30) }, tFac: { value: LKX.white }, uTab: { value: new THREE.Vector4(0, 1, 0.6, 1) }, uEdge: { value: new THREE.Vector4() }, uOct: { value: new THREE.Vector4() }, uOn: { value: 1 } }, LK.U);
+      cRoomWall: { value: new THREE.Vector3() }, cRoomFloor: { value: new THREE.Vector3() }, cRoomCeil: { value: new THREE.Vector3() }, cBed: { value: new THREE.Vector3() }, cBlanket: { value: new THREE.Vector3() }, uBnd: { value: new THREE.Vector4(-1e30, 1e30, -1e30, 1e30) }, tFac: { value: LKX.white }, uTab: { value: new THREE.Vector4(0, 1, 0.6, 1) }, uEdge: { value: new THREE.Vector4() }, uOct: { value: new THREE.Vector4() }, uOn: { value: 1 }, uFade: { value: 1 }, uSeam: { value: 0 } }, LK.U);
     FAR.mat = farMat({});
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     FAR.lite = farMat({ FARLITE: '' });      // the same without what is only seen zoomed in, at the ends of the library or mirrored in the floor: half the work for the driver
@@ -549,6 +553,7 @@ function* farSteps() {
       const o16 = v => ((v % 65536) + 65536) % 65536; U.uOct.value.set(o16(EDGE.nF + edgeShift() + 21845), o16(EDGE.nS + 21845), 0, 0);   // + 0101..01: straight ahead, up and down the groups then never begin, but lie a third or two thirds in
       const md = v => ((v % 4.3) + 4.3) % 4.3; U.uEdge.value.set(md((EDGE.oS || 0) * LL), md(((EDGE.oF || 0) + edgeShift()) * HH), 0, 0);
       const rt = r.getRenderTarget(); if (rt) U.uRes.value.set(rt.width, rt.height); else { r.getDrawingBufferSize(v); U.uRes.value.copy(v); }
+      U.uFade.value = FAR.fadeV == null ? 1 : FAR.fadeV; U.uSeam.value = LOD.seams ? 1 : 0;
     };
     scene.add(FAR.mesh);
   }
@@ -582,10 +587,21 @@ function* farSteps() {
 // take the pictures again (light or graphics memory changed)
 function farRefresh() { if (!FAR.lay || SAFE.on) return; LK.U.tBack.value = LKX.black; farPictures(TPL, FAR.lay); LK.U.tBack.value = FAR.pics.back.texture; FAR.ver = (FAR.ver || 0) + 1; }
 // unseen solids and flat railings only for cells that exist and are not real; called when the cells around the player change
+// A finer far view (farStep in start.js: simple -> real -> all) does not switch at once: for half a second the one before is drawn as well, under it, and the new one comes in
+// as a fine dither over it (uFade). Back to a lighter one (too slow here) goes at once.
+const LOD = { seams: false, fadeMs: 500 };
+function farFade() {
+  const M = FAR.mesh.material, now = performance.now();
+  if (M !== FAR.shown) { const was = FAR.shown; FAR.shown = M;
+    if (was && M !== FAR.easy && LOD.fadeMs > 0 && !SAFE.on) { if (!FAR.old) { FAR.old = new THREE.Mesh(FAR.mesh.geometry, was); FAR.old.frustumCulled = false; FAR.old.renderOrder = -11; FAR.old.raycast = () => { }; FAR.old.userData.far = true; FAR.old.onBeforeRender = (r, sc, cam) => { FAR.mesh.onBeforeRender(r, sc, cam); FAR.U.uFade.value = 1; }; } FAR.old.material = was; scene.add(FAR.old); FAR.old.visible = true; FAR.fadeT = now; }
+    else if (FAR.old) FAR.old.visible = false; }
+  if (FAR.old && FAR.old.visible) { const u = (now - FAR.fadeT) / LOD.fadeMs; FAR.fadeV = Math.min(1, Math.max(0.02, u)); if (u >= 1 || !FAR.mesh.visible) { FAR.old.visible = false; FAR.fadeV = 1; } } else FAR.fadeV = 1;
+}
 function farTick() {
+  if (FAR.mesh) farFade();
   // the clocks and day signs across the chasm go on too: once every five game minutes (five seconds)
   const m5 = Math.floor(st.time / 5); if (FAR.restAgain && !SAFE.on && m5 !== FAR.restMin && performance.now() - (FAR.restT || 0) > 4000) { FAR.restMin = m5; FAR.restT = performance.now(); updateDynamicTex(true); LK.U.tBack.value = LKX.black; FAR.shots++; FAR.restAgain(); LK.U.tBack.value = FAR.pics.back.texture; }
-  if (!FAR.occ) return; const key = EDGE.key + '|' + ROOM.side + ROOM.out; LK.U.uReal.value.set(ROOM.out ? -1 : REAL.SR, REAL.FR, ROOM.side, 1); if (key === FAR.key) return; FAR.key = key;
-  for (const m of [FAR.occ, FAR.rails]) { m.userData.cells.forEach((c, i) => { const gone = EDGE.gR && edgeAt(c.fi, c.si) === 0; m.setMatrixAt(i, gone || (m === FAR.occ && realCell(c)) ? ZM0 : c.M); }); m.instanceMatrix.needsUpdate = true; }
+  if (!FAR.occ) return; const K = LK.U.uRealK.value, dith = K.x < 1 || K.z > 0, key = EDGE.key + '|' + ROOM.side + ROOM.out + dith; LK.U.uReal.value.set(ROOM.out || dith ? -1 : REAL.SR, REAL.FR, ROOM.side, 1); if (key === FAR.key) return; FAR.key = key;   // dith: the real gallery is fading (look.js, uRealK): the far view draws it all, and the unseen solids hide people behind its walls there too
+  for (const m of [FAR.occ, FAR.rails]) { m.userData.cells.forEach((c, i) => { const gone = EDGE.gR && edgeAt(c.fi, c.si) === 0; m.setMatrixAt(i, gone || (m === FAR.occ && realCell(c) && !dith) ? ZM0 : c.M); }); m.instanceMatrix.needsUpdate = true; }
 }
-if (window.BabelWorld) window.BabelWorld.far = FAR;
+if (window.BabelWorld) { window.BabelWorld.far = FAR; window.BabelWorld.lod = LOD; }

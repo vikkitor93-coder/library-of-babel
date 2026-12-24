@@ -22,7 +22,10 @@ function valSeed(s, k) {
 function valSeedRaw(s, k) {
   let low = s.neg ? s.d[0] - k : s.d[0] + k, q;
   if (low >= 0 && low < 95) { if (!s._qh) Object.defineProperty(s, '_qh', { value: BM.hashRange(s.d, 1, s.d.length, 17).join('.'), enumerable: false }); q = s._qh; }
-  else { const t = BM.sAdd(s, k); low = t.d[0]; q = BM.hashRange(t.d, 1, t.d.length, 17).join('.'); return (t.neg ? '-' : '+') + q + '.' + low; }
+  else { // across a digit carry: the higher digits are the same for every k with the same carry, so they are added and hashed once per carry (the far figures ask for 80 floors each way)
+    const c = Math.floor(low / 95); if (!s._qc) Object.defineProperty(s, '_qc', { value: new Map(), enumerable: false }); let e = s._qc.get(c);
+    if (!e) { const t = BM.sAdd(s, k); e = { q: BM.hashRange(t.d, 1, t.d.length, 17).join('.'), neg: t.neg, ok: t.d[0] === low - 95 * c }; s._qc.set(c, e); if (!e.ok) { s._qc.delete(c); return (t.neg ? '-' : '+') + e.q + '.' + t.d[0]; } }
+    return (e.neg ? '-' : '+') + e.q + '.' + (low - 95 * c); }
   return (s.neg ? '-' : '+') + q + '.' + low;
 }
 function strSeed(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); return h >>> 0; }
@@ -30,7 +33,7 @@ function hash01(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imu
 let _sigMemo = null;
 function npcSig() { if (_sigMemo && _sigMemo.t === TPL && _sigMemo.g === G) return _sigMemo.v; _sigMemo = { t: TPL, g: G, v: TPL.objects.length + '|' + G.segLen + '|' + G.walkway + '|' + G.chasm }; return _sigMemo.v; }
 function peopleAt(fi, si, side) { // the residents of one rest area (same every visit)
-  const key = valSeed(st.floor, fi) + '|' + valSeed(st.seg, si) + '|' + side; let p = NPC.cache.get(key); if (p) return p;
+  const key = valSeed(st.floor, fi) + '|' + valSeed(st.seg, si) + '|' + side; let p = NPC.cache.get(key); if (p) { if (NPC.cache.size > 600) { NPC.cache.delete(key); NPC.cache.set(key, p); } return p; }   // kept in the order of use (the far figures ask for many)
   const r = BM.mulberry(strSeed(key)), mn = G.peopleMin != null ? G.peopleMin : 2, mx = Math.max(mn, G.peopleMax != null ? G.peopleMax : 4);
   const n = Math.max(0, mn + Math.floor(r() * (mx - mn + 1)) + (NPC.extra.get(key) || 0));
   p = []; const room = { key, people: p, days: new Map() };
@@ -40,7 +43,8 @@ function peopleAt(fi, si, side) { // the residents of one rest area (same every 
     Object.defineProperty(q, 'room', { value: room, enumerable: false }); Object.defineProperty(q, 'd', { value: npcDims(q), enumerable: false });
     p.push(q);
   }
-  if (NPC.cache.size > 900) NPC.cache.clear(); NPC.cache.set(key, p); return p;
+  if (NPC.cache.size > 1600) for (const k of NPC.cache.keys()) { if (NPC.cache.size <= 1400) break; if (!(NPC.rooms && NPC.rooms.has(k))) NPC.cache.delete(k); }   // the least used go; never the rooms drawn now (npcSync knows them by these very lists)
+  NPC.cache.set(key, p); return p;
 }
 function npcDims(p) {
   const h = p.h / 1.72, w = p.w;
@@ -396,7 +400,7 @@ function npcRebuild() {
     NPC.parts = PARTS.map(k => { const pr = PROXY[k.replace(/[LR]$/, '')], m = new THREE.InstancedMesh(pr ? L[pr] : g[k].geo, pm, NK.CAP); m.visible = false; m.frustumCulled = false; if (PICK.has(k)) m.userData.npc = k; m.userData.part = k; m.count = 0; return m; });
     NPC.group = new THREE.Group(); NPC.group.matrixAutoUpdate = true; NPC.draw = Object.values(g).map(q => { const cap = NK.CAP * q.per, m = new THREE.InstancedMesh(q.geo, q.mat, cap); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, c); m.count = 0; m.visible = false; m.userData.npcDraw = q.name; NPC.group.add(m); q.mesh = m; q.n = 0; q.who = new Int32Array(cap); q.dirty = false; return q; });
   }
-  NPC.parts.forEach(m => scene.add(m)); scene.add(NPC.group);
+  NPC.parts.forEach(m => scene.add(m)); scene.add(NPC.group); farpBuild();   // and the far figures (npc-far.js)
   NPC.frame = 0; NPC.built = null; NPC.cur = null; NPC.dirty = true;
 }
 // which drawn shapes a person is made of, with their colours: [draw list, part, r, g, b]
@@ -703,7 +707,7 @@ function npcSync(time) { // which rest areas are drawn, after a step or a change
 }
 function npcRender() {
   if (!NPC.parts || !lib) return; NPC.frame++;
-  if (NPC.off) { NPC.parts.forEach(m => m.count = 0); NPC.group.visible = false; NPC.list = []; NPC.count = 0; NPC.cur = null; return; }
+  if (NPC.off) { NPC.parts.forEach(m => m.count = 0); NPC.group.visible = false; NPC.list = []; NPC.count = 0; NPC.cur = null; farpTick(0); return; }
   const t0 = performance.now(), time = npcTime(); NPC.posed = 0; NPC.group.visible = true;
   const { SR, FR } = radii(), B = NPC.built, step = cellStep();
   if (!step || !B || NPC.full || B.sr !== SR || B.fr !== FR || B.sig !== npcSig() || B.demo !== NPC.demo || Math.abs(NPC.dsi + step[0]) > 40 || Math.abs(NPC.dfi + step[1]) > 40) { const same = !!step && NPC.demo === (B && B.demo); npcReset(same); NPC.blank = !same; NPC.dirty = true; }
@@ -728,7 +732,7 @@ function npcRender() {
     if (jump || (close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) poseEntry(e, time, close); // after a time jump (sleep, skip) everyone at once
     if (e.state && e.state.pose === 'toilet' && e.si === 0 && e.fi === 0 && e.side === side) bath = true;
   }
-  npcNear(time); npcFill();
+  npcNear(time); npcFill(); farpTick(time);
   if (bath !== NPC.bathBusy) { NPC.bathBusy = bath; changed(); }
   NPC.ms = performance.now() - t0;
 }

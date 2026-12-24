@@ -1,7 +1,8 @@
 # Joins src/ into self-contained pages.
 #   python3 build.py [out.html]                                   the one-file page (to run inside the Claude app, and for tests), with the texts of the real series inside
 #   python3 build.py --site [dir] [--repo owner/name] [--cdn]     the two pages for GitHub Pages, by default into docs/:
-#   --store <address> (either form): the online store for shares that make no short line (share.js). Empty by default
+#   --store <address> (either form): the online store for shares that make no short line (share.js), and for the lobby's gallery. By default the real one
+#                                                                 for --site, none for the one-file page
 #                                                                 dir/index.html (public, built without any dev code),
 #                                                                 dir/dev/index.html (the site owner's), three.js and the licences.
 #                                                                 Only files fit to be public are written there.
@@ -47,13 +48,13 @@ def build(kind, out, repo='', local_three=None, series_base='', store=''):
     extra = ['publish.js'] if kind == 'dev' else []
     app = rd('app.js')
     for tag, names in {
-      'WORLD': ['faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'speed.js', 'time.js'], 'EDITOR': ['editor.js'] + extra, 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
-      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js'], 'PLAY': ['play.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'numbers.js', 'share-app.js', 'paint.js', 'paint-import.js'], 'MAP': ['map.js']}.items():
+      'WORLD': ['faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'speed.js', 'time.js'], 'EDITOR': ['editor.js'] + extra + (['lobby-bake.js', 'lobby-edit.js'] if kind != 'site' else []), 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
+      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js', 'npc-far.js'], 'PLAY': ['play.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'numbers.js', 'share-app.js', 'paint.js', 'paint-import.js', 'lobby-draw.js', 'lobby-wall.js', 'lobby-people.js', 'lobby.js'], 'MAP': ['map.js', 'ledger.js', 'ledger-pages.js', 'ledger-hand.js', 'immersive.js']}.items():
         app = app.replace('/*@' + tag + '*/', '\n'.join(stubs.get(n) or rd(n) for n in names))
     # the front page stands before three.js has been asked for: its books and its shelf come first
     parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo, 'series': series_base, 'store': store}) + rd('store.js')),
       'FRONT': ('<script>', '(function () {\n' + '\n'.join(rd(n) for n in ['front-type.js', 'front-books.js']) + '\n' + (rd('series-data.js') or 'const FRONT_SERIES = [];\n') + '\n'.join(rd(n) for n in ['front-life.js', 'front-page.js', 'share-model.js', 'share.js']) + '\n})();\n'), 'MATH': ('<script id="mathsrc">', rd('math.js')), 'WORKER': ('<script type="text/plain" id="wsrc">', rd('rows-math.js') + rd('worker.js')),
-      'SEGMENT': ('<script>', '\n'.join(rd(n) for n in ['geo.js', 'gallery-geo.js', 'props.js', 'tpl-gallery.js', 'tpl-rest.js', 'segment.js'])),
+      'SEGMENT': ('<script>', '\n'.join(rd(n) for n in ['geo.js', 'gallery-geo.js', 'props.js', 'tpl-gallery.js', 'tpl-rest.js', 'segment.js', 'lobby-geo.js'])),
       'APP': ('<script>', app)}
     html = rd('shell.html')
     link = ''
@@ -67,7 +68,8 @@ def build(kind, out, repo='', local_three=None, series_base='', store=''):
         if not n: sys.exit('build: the three.js tags were not found in shell.html')
     if kind == 'site': html = re.sub(r'<script src="[^"]*/TransformControls\.js"></script>\n', '', html)   # only the editor moves things about
     if kind == 'dev': html = html.replace('<title>', '<meta name="robots" content="noindex">\n<title>DEV: ', 1)
-    art = rd('art-img.js') + '\n' + rd('art-gi.js')   # generated: textures (tools/textures.py) and baked light (bake/run.sh)
+    html = html.replace('/*@FRONTCSS*/', '/*@FRONTCSS*/' + rd('lobby.css'))
+    art = rd('art-img.js') + '\n' + rd('art-gi.js') + rd('lobby-gi.js')   # generated: textures (tools/textures.py) and baked light (bake/run.sh)
     if art.strip(): html = html.replace('<!--APP-->', '<script>\n' + art + '</script>\n<!--APP-->')
     html = html.replace('/*@FRONTCSS*/', rd('front.css') + rd('paint.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
     for k, (tag, body) in parts.items():
@@ -86,11 +88,12 @@ def build(kind, out, repo='', local_three=None, series_base='', store=''):
         if r.returncode: bad = 1; print('SYNTAX ERROR in script', i, '\n' + '\n'.join(r.stderr.split('\n')[1:5]))
     return bad
 
+STORE = 'https://babel-share.vikkitor93.workers.dev'      # the store of shares and of the gallery (n-store): the hosted pages use it, the one-file page has none. Tests name a stand-in, or none: --store ''
 A = sys.argv[1:]
 def take(flag, default=None):
     if flag not in A: return default
     i = A.index(flag); v = A[i + 1]; del A[i:i + 2]; return v
-repo = take('--repo', ''); store = take('--store', ''); cdn = '--cdn' in A
+repo = take('--repo', ''); store = take('--store', STORE if A[:1] == ['--site'] or '--site' in A else ''); cdn = '--cdn' in A
 if cdn: A.remove('--cdn')
 if A[:1] == ['--site']:
     d = pathlib.Path(A[1]).resolve() if len(A) > 1 else root / 'docs'

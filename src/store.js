@@ -16,7 +16,7 @@
 window.BabelStore = (function () {
   'use strict';
   const B = window.BABEL_BUILD || {}, kind = B.kind === 'site' || B.kind === 'dev' ? B.kind : 'app';
-  const NAMES = ['books', 'layout'], BRANCH = 'data';
+  const NAMES = ['books', 'layout', 'lobby'], BRANCH = 'data';
 
   // which repository the page came from: given to build.py with --repo, else read off a github.io address
   function repo() {

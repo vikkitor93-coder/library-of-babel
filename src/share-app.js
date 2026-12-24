@@ -107,26 +107,28 @@ async function shareGo(ref) {   // goes there and opens the book at its page
   await workerUp; if (location.hash) try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { }
   if (ref.ls && ref.ls !== layoutSig()) toast('This code was made with other shelves. The book here is a different one.', 4000);
   if (ref.head) return shareText(ref);
-  let c, runs;
-  await withWork('Finding the book\u2026', async () => {
-    if (ref.huge) { const floor = BM.sAdd(BM.sNorm(ref.huge.floor), ref.df), seg = BM.sAdd(BM.sNorm(ref.huge.seg), ref.ds); c = { side: ref.side, shelf: ref.shelf, vol: ref.vol, floor, seg, r: placeRecipe(floor, seg) }; return; }
-    if (!ref.r || ref.r.b.k !== 'f' || ref.mv !== 2) { c = await refCoords(ref); return; }
+  const [c, runs] = await withWork('Finding the book\u2026', () => sharePlace(ref), 90000);
+  shareStand(c); await openBookAt(c, { page: ref.page || 0, recipe: ref.w ? null : c.r, runs, start: true });
+}
+async function sharePlace(ref) {   // -> [where it stands, the marked passage]
+    let c, runs; await workerUp;
+    if (ref.huge) { const floor = BM.sAdd(BM.sNorm(ref.huge.floor), ref.df), seg = BM.sAdd(BM.sNorm(ref.huge.seg), ref.ds); c = { side: ref.side, shelf: ref.shelf, vol: ref.vol, floor, seg, r: placeRecipe(floor, seg) }; return [c]; }
+    if (!ref.r || ref.r.b.k !== 'f' || ref.mv !== 2) return [await refCoords(ref)];
     const q = await resolveRecipe(ref.r), b = ref.r.b, v = q.found.vols[b.v || 0] || q.found.vols[0], x = ref.own ? q : ref;
     if (b.t.length > MAXSTORE) { longText = { sd: b.sd, t: b.t }; ref.r = Object.assign({}, ref.r, { b: Object.assign({}, b, { t: '', big: true }) }); }   // as after such a search: the text is not written into the small storage
     c = { side: x.side, shelf: x.shelf, vol: x.vol, floor: BM.sNorm(q.floor), seg: BM.sNorm(q.seg), r: ref.r };
     if (!ref.r.df && !ref.r.ds && c.side === q.side && c.shelf === q.shelf && c.vol === q.vol) runs = v.runs;   // the passage is marked, as after a search
-  }, 90000);
-  shareStand(c); await openBookAt(c, { page: ref.page || 0, recipe: ref.w ? null : c.r, runs, start: true });
+    return [c, runs];
 }
-async function shareText(ref) {   // somebody's own text, from the store: set as a book exactly as on the sender's device, read here, and kept nowhere
-  let B, c;
-  await withWork('Setting the book\u2026', async () => {
+async function shareText(ref) {   // somebody's own text, from the store
+  const { c, b } = await withWork('Setting the book\u2026', () => shareOwn(ref), 60000); shareStand(c); showBook(b, { page: ref.page, start: true });
+}
+async function shareOwn(ref) {   // set as a book exactly as on the sender's device, read here, and kept nowhere
+    let B, c; await workerUp;
     const m = ref.head, s = frontSet(ref.text, m); B = Object.assign({ key: 'shared|' + ref.entry, id: 'shared', lang: m.lang || '', kind: 'own', fill: m.fill, ed: m, title: m.title, by: m.by, src: ref.text }, s);
     const q = (await call('find', { text: B.str, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 })).coords, floor = BM.sNorm(q.floor), seg = BM.sNorm(q.seg);
     c = { side: q.side, shelf: q.shelf, vol: q.vol, floor, seg, r: placeRecipe(floor, seg) };
-  }, 60000);
-  shareStand(c); const b = { c, runs: [], page: ref.page, why: null, set: null, fb: B, recipe: c.r, sent: ref.entry }; let bytes = null; Object.defineProperty(b, 'content', { get: () => bytes || (bytes = strBytes(B.str)) });
-  showBook(b, { page: ref.page, start: true });
+  const b = { c, runs: [], page: ref.page, why: null, set: null, fb: B, recipe: c.r, sent: ref.entry }; let bytes = null; Object.defineProperty(b, 'content', { get: () => bytes || (bytes = strBytes(B.str)) }); return { c, b };
 }
 async function shareTyped() {   // Map, Type numbers: a shared link or code in the box for codes. false: it is something else
   const v = $('gCode').value.trim(); if (!v || /babel:/.test(v)) return false;
@@ -142,7 +144,7 @@ async function shareTyped() {   // Map, Type numbers: a shared link or code in t
       while (!FP.ready) await new Promise(r => setTimeout(r, 150));
       let ref; try { ref = await shareRead(got, got.id != null ? BabelShare.loading : null); }
       catch (e) { if (BabelShare.pending === got) { if (e.store) BabelShare.note.failed(got, e); else BabelShare.note.fail(e.message === 'unknown book' ? 'The book in this link is not here any more.' : ''); } return; }
-      BabelShare.note.gone(); BabelShare.pending = null; await shareGo(ref);
+      BabelShare.note.gone(); BabelShare.pending = null; await shareGo(ref); lobShared(got, lobName({ ref, c: null }));
     } catch (e) {
       BabelShare.pending = got; BabelShare.note.offer(); BabelShare.note.load(got); if (!e.cancelled) { logError('A shared book could not be opened: ' + e.message); toast('The shared book could not be opened.', 4000); }
     } finally { busy = false; }

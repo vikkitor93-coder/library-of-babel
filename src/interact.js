@@ -274,18 +274,20 @@ document.querySelectorAll('[data-food]').forEach(b => b.onclick = () => serveFoo
 // the Use button / E: one action runs at once; several open a short list
 function runAct(a) { a[1](); if (drinking) stopDrink(); }   // from a list nobody holds a button down: one good gulp
 function interact() {
-  if (pose) { endPose(); return; } settleAnchor();
+  if (LOB.on) { lobUse(lobHit()); return; } if (pose) { endPose(); return; } settleAnchor();
   const r = centerHit(); const A = actionsFor(r); recEvent('use', r ? (r.o ? r.o.id : r.person ? 'person' : 'item') : null);
   if (!A.length) { toast('Nothing here. Aim the dot at something.'); return; }
-  if (A.length === 1) { A[0][1](); return; }
-  const mine = A.findIndex(a => a[2]), row = (a, i) => `<button type="button" data-act="${i}" aria-label="${esc(a[0])}">${esc(shortAct(a[0], true))}<kbd>${i + 1}</kbd></button>`;
+  if (A.length === 1) { A[0][1](); return; } offerActs(A, r);
+}
+function offerActs(A, r, title) { // several things to choose from: a short list
+  $('actSheet').querySelector('h2').textContent = title || 'What to do'; const mine = A.findIndex(a => a[2]), row = (a, i) => `<button type="button" data-act="${i}" aria-label="${esc(a[0])}">${esc(shortAct(a[0], true))}<kbd>${i + 1}</kbd></button>`;
   $('actList').innerHTML = A.map((a, i) => (i === mine ? `<p class="act-h">In your hand: ${esc(heldName(held))}</p>` : '') + row(a, i)).join('');
   $('actList').querySelectorAll('[data-act]').forEach(b => b.onclick = () => { closeAll(); runAct(A[+b.dataset.act]); });
   pendingActs = A; shareOffer(r); openSheet('actSheet'); $('actList').scrollTop = 0;
 }
 let pendingActs = null;
 function quickAct(i) { // the number keys, without opening the list
-  if (pose) return; settleAnchor(); const A = actionsFor(centerHit()); if (A[i]) runAct(A[i]);
+  if (LOB.on) { lobQuick(i); return; } if (pose) return; settleAnchor(); const A = actionsFor(centerHit()); if (A[i]) runAct(A[i]);
 }
 const hasKeys = () => !!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches);
 function aimTitle(r) { // the first line of the label: what you aim at
@@ -341,11 +343,12 @@ const HOVER = { x: 0, y: 0, on: false };
   const gl = $('gl'), move = e => { HOVER.on = e.pointerType === 'mouse'; HOVER.x = e.clientX; HOVER.y = e.clientY; };
   gl.addEventListener('pointermove', move); gl.addEventListener('pointerdown', move); gl.addEventListener('pointerleave', () => { HOVER.on = false; });
 })();
+function aimPut(el, html) { if (el._html === html) return; el.innerHTML = el._html = html; const a = el.querySelector('.acts'); el.setAttribute('role', 'group'); el.setAttribute('aria-label', a ? el.textContent.slice(0, -a.textContent.length) + a.dataset.full : el.textContent); }
 function aimShow() { // play.js calls this a few times a second
   const el = $('aim'); let hov = null;
   if (HOVER.on && !input.mouseLook && !pose) { const h = centerHit({ x: HOVER.x / innerWidth * 2 - 1, y: 1 - HOVER.y / innerHeight * 2 }); if (h && aimedBook(h)) hov = h; }
   aim = centerHit(); const html = hov ? bookLabel(hov, []) : aimLabel(aim);
-  if (el._html !== html) { el.innerHTML = el._html = html; const a = el.querySelector('.acts'); el.setAttribute('role', 'group'); el.setAttribute('aria-label', a ? el.textContent.slice(0, -a.textContent.length) + a.dataset.full : el.textContent); }
+  aimPut(el, html);
   el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!hov); $('cross').classList.toggle('hot', !hov && !!html);
   if (hov) { const w = el.offsetWidth, h = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + h > innerHeight - 4 ? HOVER.y - h - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; }
   else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';

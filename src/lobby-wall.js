@@ -1,0 +1,145 @@
+// =====================================================================
+// The gallery wing of the lobby: twelve frames, all of one size. Whatever hangs in them, one page of letters or four hundred, fills the same canvas; what is wide or tall
+// keeps its shape on a white mat. The list and the small grey pictures come from the store (n-store/SETUP.md: GET /g?page=n, GET /g/preview/<id>, POST /g/report/<id>);
+// build.py --store <address> names it. All twelve lie in one picture (LOBBY.ART). Nearby the picture is drawn anew from the real pages of the book, and one that shows
+// something else than its book is taken down.
+// =====================================================================
+const WALL = { page: 1, pages: 1, total: 0, list: new Array(12).fill(null), state: 'new', tex: null, d: null, near: -1, nearT: 0, sharp: null, turning: false, open: null };
+const WALLORD = [4, 5, 3, 6, 2, 7, 1, 0, 10, 9, 11, 8];      // the frame opposite the arch gets the first picture
+const wallStore = () => String(BUILD.store || '').replace(/\/+$/, '');
+const wallHung = () => LS.get('hung', []).filter(x => x && x.title != null && x.preview), wallNope = () => LS.get('reported', []);
+function wallInit() { const A = LOBBY.ART; WALL.d = new Uint8Array(A.W * A.H).fill(236); const t = LD.tex.art = new THREE.DataTexture(WALL.d, A.W, A.H, THREE.LuminanceFormat), full = renderer.capabilities.isWebGL2; Object.assign(t, { magFilter: THREE.LinearFilter, minFilter: full ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: full, unpackAlignment: 1, anisotropy: 4 }); for (let i = 0; i < 12; i++) wallPut(i, null); t.needsUpdate = true; }
+const wallMore = () => WALL.pages > 1, wallNext = () => WALL.pages > 1 ? 'The next 12' : 'More pictures';
+
+// ---------- small grey pictures ----------
+const wallBytes = s => { if (typeof s !== 'string') return new Uint8Array(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); return u; };
+const wallGrey = (p, i) => (i & 1 ? p[i >> 1] & 15 : p[i >> 1] >> 4) / 15;      // two dots in a byte, the first in the high half; 0 black, 1 white
+function wallPut(i, w) { // one frame: the picture, and its plate. w: an entry of the list, or null
+  const A = LOBBY.ART, D = WALL.d, [x0, y0, S] = A.pic(i), row = y => (A.H - 1 - y) * A.W; for (let y = 0; y < S; y++) D.fill(250, row(y0 + y) + x0, row(y0 + y) + x0 + S);
+  if (w && w.p && !w.bad) {
+    const m = Math.max(w.across, w.down), bw = Math.max(6, Math.round((S - 12) * w.across / m)), bh = Math.max(6, Math.round((S - 12) * w.down / m)), x1 = x0 + (S - bw >> 1), y1 = y0 + (S - bh >> 1), W = w.w, H = w.h, g = (x, y) => wallGrey(w.p, y * W + x);
+    for (let y = -1; y <= bh; y++) for (let x = -1; x <= bw; x++) { let v; if (x < 0 || y < 0 || x === bw || y === bh) v = 196; else { const u = Math.max(0, Math.min(W - 1, (x + 0.5) * W / bw - 0.5)), t = Math.max(0, Math.min(H - 1, (y + 0.5) * H / bh - 0.5)), a = Math.floor(u), b = Math.floor(t), a1 = Math.min(W - 1, a + 1), b1 = Math.min(H - 1, b + 1), f = u - a, e = t - b; v = 18 + 232 * ((g(a, b) * (1 - f) + g(a1, b) * f) * (1 - e) + (g(a, b1) * (1 - f) + g(a1, b1) * f) * e); } D[row(y1 + y) + x1 + x] = v; }
+  }
+  const [lx, ly, lw, lh] = A.label(i), c = WALL.lc || (WALL.lc = document.createElement('canvas')); c.width = lw; c.height = lh; const q = c.getContext('2d', { willReadFrequently: true }); q.fillStyle = '#fbfbf9'; q.fillRect(0, 0, lw, lh); q.fillStyle = '#1b1a19'; q.textAlign = 'center'; const [a, b] = wallPlate(w), F = '500 $px Oswald, "Arial Narrow", sans-serif';
+  const px = ldFit(q, a, lw - 14, b ? 44 : 50, F); q.fillText(a, lw / 2, b ? 28 + px * 0.36 : lh / 2 + px * 0.36); if (b) { q.fillStyle = '#4b463d'; ldFit(q, b, lw - 14, 29, F.replace('500', '400')); q.fillText(b, lw / 2, 79); } const id = q.getImageData(0, 0, lw, lh).data; for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) D[row(ly + y) + lx + x] = id[(y * lw + x) * 4];
+}
+function wallPlate(w) { if (!w) return WALL.state === 'loading' ? ['', ''] : WALL.state === 'error' ? ['The gallery does not answer', 'Come back later'] : [WALL.total || wallHung().length ? 'Paint the next one' : 'Paint the first one', '']; if (w.bad) return ['Taken down', 'It is not what stands in its book']; return [w.title || 'Without a title', w.painter ? 'by ' + w.painter : w.mine ? 'by you' : '']; }
+function wallShow() { for (let i = 0; i < 12; i++) wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; LOB.bust++; if (WALL.sharp) wallDull(); }
+function wallHangAll(list) { WALL.list.fill(null); list.slice(0, 12).forEach((w, k) => { WALL.list[WALLORD[k]] = w; }); wallShow(); }
+
+// ---------- the list ----------
+function wallEntry(o) { // from the store or from this device -> what a frame needs, or null if it makes no sense
+  const n = (v, m) => Number.isInteger(v) && v >= 1 && v <= m, w = { id: String(o.id || ''), code: String(o.code || ''), title: String(o.title || '').slice(0, 40), painter: String(o.painter || '').slice(0, 16), across: o.across, down: o.down, w: o.width, h: o.height, p: null, mine: !!o.mine, rows: o.rows || null }; if (!n(w.across, 400) || !n(w.down, 400) || w.across * w.down > 400) return null; return w;
+}
+const wallMine = () => wallHung().map(o => { const w = wallEntry(Object.assign({ mine: true }, o)); if (w) try { w.p = wallBytes(o.preview); if (w.p.length < Math.ceil(w.w * w.h / 2)) return null; } catch (e) { return null; } return w; }).filter(Boolean);
+async function wallLoad(page) {
+  const at = wallStore(), mine = page === 1 ? wallMine() : [], turn = WALL.turn = {}; WALL.page = page; if (!at) { WALL.state = 'none'; WALL.pages = 1; WALL.total = 0; wallHangAll(mine); return; }
+  WALL.state = 'loading'; wallHangAll(mine); let j = null; const get = async (u, f) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { signal: c.signal, credentials: 'omit' }); if (!r.ok) throw new Error('HTTP ' + r.status); return await f(r); } finally { clearTimeout(t); } };
+  try { j = await get(at + '/g?page=' + page, r => r.json()); } catch (e) { if (WALL.turn !== turn) return; WALL.state = 'error'; WALL.retry = performance.now() + 60000; wallHangAll(mine); lobSigns(); return; } if (WALL.turn !== turn) return;
+  WALL.pages = Math.max(1, j.pages | 0); WALL.total = j.total | 0; const no = wallNope(), L = mine.concat((Array.isArray(j.paintings) ? j.paintings : []).filter(o => o && !no.includes(o.id)).map(wallEntry).filter(Boolean)).slice(0, 12); WALL.state = 'ok'; wallHangAll(L); lobSigns();
+  await Promise.all(L.map(async w => { if (w.p || !/^[2-9A-HJKMNP-Z]{4,32}$/.test(w.id)) return; try { const o = (j.paintings.find(q => q.id === w.id) || {}).preview, u = typeof o === 'string' && /^\/g\/preview\/[\w?=&.-]+$/.test(o) ? o : '/g/preview/' + w.id, b = new Uint8Array(await get(at + u, r => r.arrayBuffer())); w.w = b[0] << 8 | b[1]; w.h = b[2] << 8 | b[3]; if (w.w < 1 || w.h < 1 || w.w > 320 || w.h > 320 || b.length < 4 + Math.ceil(w.w * w.h / 2)) return; w.p = b.subarray(4); } catch (e) { return; } if (WALL.turn !== turn) return; const i = WALL.list.indexOf(w); if (i >= 0) { wallPut(i, w); LD.tex.art.needsUpdate = true; LOB.bust++; } }));
+}
+async function wallTurn(d, walked) { // through the door at the end: the same wing with the next twelve
+  if (WALL.turning || !wallMore()) return; WALL.turning = true; await lobFade(1); const p = (WALL.page - 1 + d + WALL.pages) % WALL.pages + 1, g = LOBBY.GAL; Object.assign(LOB.me, { x: (g.x0 + g.x1) / 2, z: g.z0 + 1.6, yaw: Math.PI, pitch: 0 }); LOB.at.next = 0; const w = wallLoad(p); await Promise.race([w, new Promise(r => setTimeout(r, 2500))]); lobFade(0); WALL.turning = false; void walked;
+}
+// what the painter (or anybody) hangs here: { title, painter, across, down, width, height, preview (4 bits a dot, base64 or bytes), code } and, if there is no code yet, rows: the lines of letters. It stays on this device
+function wallHang(o) {
+  if (!o) return false; const b = wallBytes(o.preview || []), e = { id: o.id || 'me' + Date.now().toString(36), title: String(o.title || '').slice(0, 40), painter: String(o.painter || '').slice(0, 16), across: o.across | 0, down: o.down | 0, width: o.width | 0, height: o.height | 0, code: o.code || '' }; if (!wallEntry(Object.assign({}, e)) || b.length < Math.ceil(e.width * e.height / 2) || !b.length) return false;
+  let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); e.preview = btoa(s); if (o.rows) e.rows = o.rows; const L = wallHung().filter(x => x.id !== e.id); L.unshift(e); while (L.length && !LS.set('hung', L.slice(0, 12))) L.pop(); if (LOB.built) { if (WALL.page === 1) wallLoad(1); } else WALL.state = 'new'; return true;
+}
+
+// ---------- the real pages ----------
+const WALLINK = { d: null, a: null };
+function wallInk() { // how dark each letter is, and the letters themselves as a strip (24 x 48 dots each)
+  if (WALLINK.d) return WALLINK; const c = document.createElement('canvas'), W = 24, H = 48; c.width = W * 95; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#1d1712'; g.font = '40px "Xanh Mono", ui-monospace, monospace'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; for (let i = 0; i < 95; i++) { g.save(); g.beginPath(); g.rect(i * W, 0, W, H); g.clip(); g.fillText(String.fromCharCode(32 + i), (i + 0.5) * W, 36); g.restore(); }
+  const p = g.getImageData(0, 0, c.width, H).data, d = new Float32Array(95); for (let y = 0; y < H; y++) for (let x = 0; x < c.width; x++) d[x / W | 0] += p[(y * c.width + x) * 4 + 3] / 255; const top = Math.max(...d); for (let i = 0; i < 95; i++) d[i] = Math.min(1, d[i] / top * 1.12); return Object.assign(WALLINK, { d, a: c });
+}
+// letters -> grey dots, 0 white .. 1 black. at(x, y): the letter (0..94) at a column and line of the whole picture
+function wallShade(at, cols, lines, W, H) { const d = wallInk().d, o = new Float32Array(W * H), n = new Float32Array(W * H); if (W >= cols && H >= lines) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) o[y * W + x] = d[at(Math.min(cols - 1, x * cols / W | 0), Math.min(lines - 1, y * lines / H | 0))]; return o; } for (let l = 0; l < lines; l++) { const y0 = l * H / lines, ya = Math.floor(y0), yb = Math.max(ya, Math.ceil((l + 1) * H / lines) - 1); for (let c = 0; c < cols; c++) { const v = d[at(c, l)], xa = Math.floor(c * W / cols), xb = Math.max(xa, Math.ceil((c + 1) * W / cols) - 1); for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { o[y * W + x] += v; n[y * W + x]++; } } } for (let i = 0; i < o.length; i++) if (n[i]) o[i] /= n[i]; return o; }
+function wallPreview(at, nx, ny) { // the small picture that is kept: 320 dots on its longer side, 4 bits each
+  const m = Math.max(nx, ny), W = Math.max(8, Math.round(320 * nx / m)), H = Math.max(8, Math.round(320 * ny / m)), o = wallShade(at, nx * 80, ny * 40, W, H), b = new Uint8Array(Math.ceil(W * H / 2)); for (let i = 0; i < W * H; i++) { const v = Math.round(15 * (1 - o[i])); b[i >> 1] |= i & 1 ? v : v << 4; } return { width: W, height: H, preview: b };
+}
+const wallCover = (t, p) => { const m = /^A picture in letters: (\d{1,3}) across, (\d{1,3}) down/.exec(BM.textOf(t, p * BM.PAGE + 160, p * BM.PAGE + 240)); return m && [+m[1], +m[2]]; };   // the painter's cover of a drawing of several pages (paint.js)
+const wallKept = new Map();
+function wallPages(w) { // the letters of a painting out of its book: { at(x, y), c, page, open() }
+  let p = wallKept.get(w); if (p) return p;
+  p = (async () => {
+    if (w.rows) { const R = w.rows; return { at: (x, y) => { const v = R[y] ? R[y].charCodeAt(x) - 32 : 0; return v >= 0 && v < 95 ? v : 0; }, page: 0, find: async () => { const t = []; for (let j = 0; j < w.down; j++) for (let i = 0; i < w.across; i++) for (let l = 0; l < 40; l++) t.push((R[j * 40 + l] || '').slice(i * 80, i * 80 + 80).padEnd(80)); await workerUp; const text = t.join(''), q = await call('find', { text, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 }), c = q.vols ? q.vols[0].coords : q.coords, floor = BM.sNorm(c.floor), seg = BM.sNorm(c.seg); return { side: c.side, shelf: c.shelf, vol: c.vol, floor, seg, r: { b: { k: 'f', t: text.length <= MAXSTORE ? text : '', st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0, big: text.length > MAXSTORE || undefined }, df: 0, ds: 0 } }; } }; }
+    const got = BabelShare.find('#' + w.code); if (!got) throw new Error('its line cannot be read'); const ref = await shareRead(got); let c, content, runs;
+    if (ref.head) { const o = await shareOwn(ref); c = o.c; content = o.b.content; } else { [c, runs] = await sharePlace(ref); content = (await call('open', { c: { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) } })).content; }
+    let page = ref.page || 0, n = w.across * w.down; if (n > 1) { const q = wallCover(content, page); if (q && q[0] === w.across && q[1] === w.down) page++; } if (page + n > BM.PAGES) page = Math.max(0, BM.PAGES - n);
+    return { at: (x, y) => content[(page + (y / 40 | 0) * w.across + (x / 80 | 0)) * BM.PAGE + (y % 40) * 80 + x % 80], page: ref.page || 0, c, runs, ref, find: async () => c };
+  })(); wallKept.set(w, p); p.catch(() => wallKept.delete(w)); while (wallKept.size > 3) wallKept.delete(wallKept.keys().next().value); return p;
+}
+// does the small picture show what stands in the book? Both as 40 x 40 dots: they have to rise and fall together
+function wallSame(w, at) {
+  const N = 40, b = wallShade(at, w.across * 80, w.down * 40, N, N), a = new Float32Array(N * N), n = new Float32Array(N * N); for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const i = (y * N / w.h | 0) * N + (x * N / w.w | 0); a[i] += 1 - wallGrey(w.p, y * w.w + x); n[i]++; } for (let i = 0; i < a.length; i++) a[i] = n[i] ? a[i] / n[i] : 0;
+  const st2 = v => { const m = v.reduce((s, q) => s + q, 0) / v.length; return [m, Math.sqrt(v.reduce((s, q) => s + (q - m) * (q - m), 0) / v.length)]; }, [ma, sa] = st2(a), [mb, sb] = st2(b); if (sa < 0.012 && sb < 0.012) return Math.abs(ma - mb) < 0.35; if (sa < 0.006 || sb < 0.006) return false; let r = 0; for (let i = 0; i < a.length; i++) r += (a[i] - ma) * (b[i] - mb); return r / (a.length * sa * sb) > 0.4;
+}
+function* wallDraw(cv, at, nx, ny) { // the whole picture in letters, as fine as the canvas allows
+  const cols = nx * 80, lines = ny * 40, W = cv.width, H = cv.height, g = cv.getContext('2d'), cw = W / cols, ch = H / lines, k = wallInk(), S = wallShade(at, cols, lines, Math.min(W, cols), Math.min(H, lines)), w = Math.min(W, cols), h = Math.min(H, lines), t = document.createElement('canvas'); t.width = w; t.height = h; yield; const q = t.getContext('2d'), id = q.createImageData(w, h), full = cw < 4 ? 1 : 0.55;
+  for (let i = 0; i < S.length; i++) { const v = 1 - S[i] * full; id.data[i * 4] = 29 + 226 * v; id.data[i * 4 + 1] = 23 + 229 * v; id.data[i * 4 + 2] = 18 + 226 * v; id.data[i * 4 + 3] = 255; } q.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, W, H); if (cw < 4) return; yield;
+  for (let l = 0; l < lines; l++) { for (let c = 0; c < cols; c++) { const v = at(c, l); if (v) g.drawImage(k.a, v * 24, 0, 24, 48, c * cw, l * ch, cw, ch); } if (l % 8 === 7) yield; }
+}
+async function wallSlow(gen) { let t = performance.now(), r; do { r = gen.next(); if (performance.now() - t > 8) { await startPause(); t = performance.now(); } } while (!r.done); }
+
+// ---------- closer is sharper: the picture one stands before, from the pages themselves ----------
+function wallDull() { const s = WALL.sharp; WALL.sharp = null; if (!s) return; LD.scene.remove(s.m); s.m.geometry.dispose(); s.t.dispose(); LOB.bust++; }
+async function wallSharpen(i) {
+  const w = WALL.list[i], me = WALL.job = {}; if (!w || !w.p || w.bad) return; try {
+    const P = await wallPages(w); if (WALL.job !== me) return; if (!wallSame(w, P.at)) { wallBad(w); return; } const m = Math.max(w.across, w.down), S = renderer.capabilities.maxTextureSize >= 4096 ? 1024 : 512, cv = document.createElement('canvas'); cv.width = Math.round(S * w.across / m); cv.height = Math.round(S * w.down / m); await wallSlow(wallDraw(cv, P.at, w.across, w.down)); if (WALL.job !== me || !LOB.on || WALL.list[i] !== w) return;
+    const p = LOB.B.parts.find(q => q.art === i && !q.label), t = ldTexture(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: renderer.capabilities.isWebGL2, minFilter: renderer.capabilities.isWebGL2 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter }), k = (LOBBY.ART.P - 12) / LOBBY.ART.P, B = LOB.B, white = [(B.LM.W - 1.5) / B.LM.W, (B.LM.H - 1.5) / B.LM.H], q = ldPiece(p, LOB.light.V, white), A = LOBBY.ART.pic(i), uv = new Float32Array(q.uv);
+    const fx = k * w.across / m, fy = k * w.down / m; for (let j = 0; j < uv.length; j += 2) { const u = (uv[j] * LOBBY.ART.W - A[0] - 0.5) / (A[2] - 1), v = 1 - ((1 - uv[j + 1]) * LOBBY.ART.H - A[1] - 0.5) / (A[3] - 1); uv[j] = u; uv[j + 1] = v; } q.uv = uv; const pos = new Float32Array(q.position), n = p.g.attributes.normal.array, U = LOB.B.picks.find(x => x.what === 'picture' && x.n === i), cx = U.x, cz = U.z, cy = LOBBY.PICY; for (let j = 0; j < pos.length; j += 3) { const dx = pos[j] - cx, dz = pos[j + 2] - cz, a = dx * U.c - dz * U.s, b = dx * U.s + dz * U.c; pos[j] = cx + a * fx * U.c + b * U.s + n[j] * 0.0015; pos[j + 2] = cz - a * fx * U.s + b * U.c + n[j + 2] * 0.0015; pos[j + 1] = cy + (pos[j + 1] - cy) * fy; } q.position = pos;
+    wallDull(); const mesh = new THREE.Mesh(ldGeometry([q]), ldMaterial(t, 'gal')); mesh.renderOrder = 1; LD.scene.add(mesh); WALL.sharp = { i, m: mesh, t }; LOB.bust++;
+  } catch (e) { if (WALL.job === me) WALL.dead = i; }
+}
+function wallBad(w) { w.bad = true; const i = WALL.list.indexOf(w); if (i >= 0) { wallPut(i, w); LD.tex.art.needsUpdate = true; LOB.bust++; } }
+function wallTick() {
+  const m = LOB.me, close = m.x > 2.4 && Math.abs(m.z) < 4.5 || lobRoom(m) === 'gal'; if (close && (WALL.state === 'new' || WALL.state === 'error' && performance.now() > WALL.retry)) wallLoad(1).then(() => lobSigns());
+  let best = -1, bd = 2.9; if (lobRoom(m) === 'gal') for (const p of LOB.B.picks) if (p.what === 'picture' && WALL.list[p.n]) { const d = Math.hypot(p.x - m.x, p.z - m.z), v = (m.x - p.x) * p.s + (m.z - p.z) * p.c; if (v > 0.3 && d < bd) { bd = d; best = p.n; } }
+  if (best !== WALL.near) { WALL.near = best; WALL.nearT = performance.now(); WALL.job = null; if (WALL.sharp && WALL.sharp.i !== best && best >= 0) wallDull(); } else if (best >= 0 && WALL.nearT && performance.now() - WALL.nearT > 500 && !(WALL.sharp && WALL.sharp.i === best)) { WALL.nearT = 0; wallSharpen(best); }
+}
+// ---------- one picture for itself ----------
+function wallWhat(p) {
+  const w = WALL.list[p.n]; if (!w) return { title: wallPlate(null)[0], acts: [['Paint', () => { if (window.BabelPaint) BabelPaint.open(); else toast('The painter is not in this version yet.', 3000); }]], near: 4, d: 2.0 };
+  return { title: w.title || 'Without a title', sub: w.bad ? 'It is not what stands in its book' : (w.painter ? 'by ' + w.painter + ', ' : w.mine ? 'by you, ' : '') + (w.across * w.down === 1 ? 'one page' : w.across + ' x ' + w.down + ' pages'), acts: w.bad ? [] : [['See it whole', () => wallOpen(w)]], near: 3.6, d: 2.0 };
+}
+async function wallOpen(w) {
+  WALL.open = w; const s = $('lobPic'); s.querySelector('h2').textContent = w.title || 'Without a title'; $('lpSub').textContent = wallPlateLine(w); $('lpMsg').textContent = 'Opening its pages\u2026'; $('lpBox').innerHTML = ''; $('lpBox').classList.remove('big'); $('lpBox').classList.remove('hidden'); for (const i of ['lpRead', 'lpWalk']) $(i).disabled = true; $('lpReport').classList.toggle('hidden', !w.id || w.mine); $('lpDown').classList.toggle('hidden', !w.mine); openSheet('lobPic');
+  const small = document.createElement('canvas'); if (w.p) { small.width = w.w; small.height = w.h; const g = small.getContext('2d'), id = g.createImageData(w.w, w.h); for (let i = 0; i < w.w * w.h; i++) { const v = 20 + 235 * wallGrey(w.p, i); id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); $('lpBox').appendChild(small); small.style.aspectRatio = w.across + '/' + w.down; }
+  try {
+    const P = await wallPages(w); if (WALL.open !== w) return; if (w.p && !wallSame(w, P.at)) { wallBad(w); $('lpBox').innerHTML = ''; $('lpBox').classList.add('hidden'); $('lpMsg').textContent = 'The small picture on the wall is not what stands in this book, so it is not shown.'; return; }
+    const m = Math.max(w.across, w.down), S = Math.min(2400, Math.max(960, m * 80 * (m > 9 ? 1 : 4))), cv = document.createElement('canvas'); cv.width = Math.round(S * w.across / m); cv.height = Math.round(S * w.down / m); await wallSlow(wallDraw(cv, P.at, w.across, w.down)); if (WALL.open !== w) return; cv.style.aspectRatio = w.across + '/' + w.down; $('lpBox').innerHTML = ''; $('lpBox').appendChild(cv); $('lpMsg').textContent = 'Drawn from the pages of its book. Tap the picture to come closer.'; for (const i of ['lpRead', 'lpWalk']) $(i).disabled = false;
+  } catch (e) { if (WALL.open === w) $('lpMsg').textContent = 'Its book cannot be opened: ' + e.message; }
+}
+const wallPlateLine = w => [w.painter ? 'by ' + w.painter : w.mine ? 'by you' : '', w.across * w.down === 1 ? 'one page' : w.across + ' pages across, ' + w.down + ' down'].filter(Boolean).join(', ');
+async function wallBook(fn) { const w = WALL.open; if (!w) return; try { const [P, c] = await withWork('Finding the book\u2026', async () => { const q = await wallPages(w); return [q, await q.find()]; }, 60000); await fn(P, c, w); } catch (e) { if (!e.cancelled) toast('Its book could not be found: ' + e.message, 4500); } }
+{
+  const s = document.createElement('section'); s.id = 'lobPic'; s.className = 'sheet hidden'; s.setAttribute('aria-label', 'A picture of the gallery');
+  s.innerHTML = '<div class="sh-head"><h2></h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="lpSub"></p><div id="lpBox"></div><p class="small" id="lpMsg" role="status"></p><div class="row two"><button type="button" class="pri" id="lpRead">Read</button><button type="button" id="lpWalk">Walk to the real book</button></div><div class="row"><button type="button" id="lpReport">Report this picture</button><button type="button" id="lpDown">Take it down</button></div></div>';
+  document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => goBack();
+  $('lpBox').onclick = e => { const b = $('lpBox'), c = b.querySelector('canvas'); if (!c) return; const r = c.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height; b.classList.toggle('big'); const q = c.getBoundingClientRect(), a = b.getBoundingClientRect(); b.scrollLeft = u * q.width - a.width / 2; b.scrollTop = v * q.height - a.height / 2; };
+  $('lpRead').onclick = () => wallBook(async (P, c, w) => { await openBookAt(c, { page: P.page, recipe: P.ref && P.ref.w ? null : c.r, runs: P.runs, start: true }); if (st.book && w.title) { st.book.name = w.title; readerHead(); } });
+  $('lpWalk').onclick = () => wallBook(async (P, c, w) => { lobKeep(); standBefore(c, w.title); });
+  $('lpDown').onclick = () => { const w = WALL.open; LS.set('hung', LS.get('hung', []).filter(x => x.id !== w.id)); goBack(); wallLoad(1); };
+  $('lpReport').onclick = async () => {
+    const w = WALL.open; if (!w || !await ask({ head: 'Report this picture?', text: 'Its painter is not told. It disappears from this wall for you, and the owner of the site looks at it.', yes: 'Report it', no: 'Keep it' })) return;
+    let why = ''; try { const r = await fetch(wallStore() + '/g/report/' + encodeURIComponent(w.id), { method: 'POST', credentials: 'omit' }); if (!r.ok) { try { why = (await r.json()).error; } catch (e) { why = 'other'; } } } catch (e) { why = 'offline'; }
+    if (why === 'offline' || why === 'busy' || why === 'full') { toast('The report could not be sent just now. Try again later.', 4000); return; } LS.set('reported', wallNope().concat(w.id).slice(-200)); const i = WALL.list.indexOf(w); if (i >= 0) { WALL.list[i] = null; wallPut(i, null); LD.tex.art.needsUpdate = true; LOB.bust++; } wallDull(); goBack(); toast(why ? 'It is hidden for you. This page may not send reports.' : 'Thank you. It is hidden for you, and the owner will look at it.', 4500);
+  };
+}
+/*@dev*/
+// dev: twelve drawings of very different size, made of pages of letters
+async function wallSample() {
+  const S = ' .,:;-~=+*xoXO#%@', R = [], c = (u, v, a, b) => Math.hypot(u - a, v - b), ring = (d, r, w) => Math.max(0, 1 - Math.abs(d - r) / w), cl = v => Math.max(0, Math.min(1, v)), N = BM.mulberry(5), stars = Array.from({ length: 60 }, () => [N(), N() * 0.7, 0.003 + N() * 0.008]);
+  const F = [ // u, v: 0..1 across and down (the long side); k = width / height
+    ['Moonrise', 'Ida', 1, 1, (u, v) => { const d = c(u, v, 0.62, 0.34); return d < 0.19 ? 0.05 + 0.3 * cl(Math.sin(u * 40) * Math.sin(v * 33) - 0.4) : v > 0.72 ? 0.65 + 0.35 * Math.sin(v * 60 + Math.sin(u * 14) * 2) : cl(0.75 - d * 0.5); }], ['Two eyes', 'Nobody', 1, 1, (u, v) => { const e = a => { const d = c(u, v, a, 0.45); return d < 0.05 ? 1 : ring(d, 0.13, 0.03); }; return Math.max(e(0.3), e(0.7), v > 0.68 ? ring(c(u, v, 0.5, 0.52), 0.3, 0.02) : 0); }],
+    ['The long corridor', 'Ben', 3, 2, (u, v) => { const x = Math.abs(u - 0.5), y = Math.abs(v - 0.333), d = Math.max(x, y * 1.5); return cl(ring((Math.log(d + 0.004) * 3.2) % 1 + 1, 0.5, 0.16) + (Math.abs(x - y * 1.5) < 0.004 ? 1 : 0)); }], ['Tower', 'Una', 2, 5, (u, v) => { const x = Math.abs(u - 0.2), w = 0.06 + 0.09 * v; return x < w && v > 0.08 ? ((v * 24 | 0) % 2 ? 0.35 : 0.6) + (x > w - 0.012 ? 0.4 : 0) : cl(0.12 - v * 0.1); }],
+    ['Waves', '', 2, 1, (u, v) => cl(0.5 + 0.5 * Math.sin(v * 70 + Math.sin(u * 9) * 5) * (0.3 + v * 1.4))], ['Spiral', 'Ada', 1, 1, (u, v) => { const a = Math.atan2(v - 0.5, u - 0.5), r = c(u, v, 0.5, 0.5); return r < 0.48 ? cl(0.5 + 0.7 * Math.sin(r * 70 - a * 2)) : 0; }], ['Checkers', 'Max', 4, 4, (u, v) => { const x = u * 8 | 0, y = v * 8 | 0, d = Math.hypot(u * 8 - x - 0.5, v * 8 - y - 0.5); return (x + y) % 2 ? y < 3 || y > 4 ? d < 0.36 ? (y < 3 ? 0.95 : 0.2) : 0.55 : 0.55 : 0.04; }],
+    ['Night over nine by nine', 'Vera', 9, 9, (u, v) => { for (const s of stars) if (c(u, v, s[0], s[1]) < s[2]) return 0; const h = 0.72 + 0.08 * Math.sin(u * 7) + 0.03 * Math.sin(u * 31); return v > h ? 1 : cl(0.92 - v * 0.55); }], ['All pages at once', 'Emil', 20, 20, (u, v) => { const x = (u - 0.72) * 2.7, y = (v - 0.5) * 2.7; let a = 0, b = 0, n = 0; while (n < 40 && a * a + b * b < 4) { const t = a * a - b * b + x; b = 2 * a * b + y; a = t; n++; } return n === 40 ? 1 : cl(n / 26); }],
+    ['A line', 'M', 6, 1, (u, v) => ring(v, 0.083 + 0.05 * Math.sin(u * 22), 0.012)], ['Ball', 'Ossi', 1, 1, (u, v) => { const d = c(u, v, 0.5, 0.48); if (d > 0.36) return v > 0.8 ? cl(0.5 - Math.abs(u - 0.56) * 1.3) : 0; const z = Math.sqrt(0.1296 - d * d) / 0.36; return cl(1.05 - ((0.5 - u) * 1.1 + (0.48 - v) * 1.3 + z * 0.62)); }], ['Window', 'Lea', 1, 2, (u, v) => { const x = u * 2, a = x < 0.08 || x > 0.92 || Math.abs(x - 0.5) < 0.02 || v < 0.04 || v > 0.96 || Math.abs(v - 0.5) < 0.012; return a ? 0.9 : cl(0.35 * Math.sin((u + v) * 18) + 0.1); }]];
+  for (const [title, painter, nx, ny, f] of F) { const cols = nx * 80, lines = ny * 40, m = Math.max(nx, ny), rows = []; for (let l = 0; l < lines; l++) { let s = ''; for (let k = 0; k < cols; k++) s += S[Math.max(0, Math.min(16, Math.round(f((k + 0.5) / 80 / m, (l + 0.5) / 40 / m) * 16)))]; rows.push(s); if (l % 40 === 39) await startPause(); } const at = (x, y) => rows[y].charCodeAt(x) - 32, q = wallPreview(at, nx, ny); R.push(Object.assign(wallEntry({ id: 'sample' + R.length, title, painter, across: nx, down: ny, width: q.width, height: q.height, rows }), { p: q.preview })); }
+  WALL.turn = {}; WALL.state = 'ok'; WALL.total = 12; WALL.pages = 1; wallHangAll(R); lobSigns(); return R.length;
+}
+window.BabelWall = { WALL, wallLoad, wallHang, wallPreview, wallPages, wallSame, wallOpen, wallSample, wallSharpen, wallTurn };
+/*@/dev*/
