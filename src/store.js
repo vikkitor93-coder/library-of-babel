@@ -1,17 +1,17 @@
-// BabelStore: the owner's own books, their order on the shelves, and the room layout. (job: site)
+// BabelStore: the site owner's own books, their order on the shelves, and the room layout.
 //
 //   BabelStore.get(name)        Promise of JSON, or null when there is nothing. name: 'books' | 'layout'
 //   BabelStore.set(name, obj)   Promise: keeps obj on this device. true = kept for good, false = only until the page is closed
 //
 // Three builds (build.py), told apart by BabelStore.kind:
-//   'app'   the one-file page (Claude app, tests). Everything stays on this device; nothing is fetched.
-//   'site'  the public page. get() gives what the owner saved to the site. A visitor's own set() stays on that visitor's device,
-//           and later saves by the owner are still taken in (merge below). No editing of the owner's things belongs on this page.
-//   'dev'   the owner's page. set() is a draft on this device until "Save to site" (publish.js) puts it on the site.
+//   'app'   the one-file page (inside the Claude app, and in tests). Everything stays on this device; nothing is fetched.
+//   'site'  the public page. get() gives what the site owner saved to the site. A visitor's own set() stays on that visitor's device,
+//           and later saves by the site owner are still taken in (merge below). No editing of the site owner's things belongs on this page.
+//   'dev'   the site owner's page. set() is a draft on this device until "Save to site" (publish.js) puts it on the site.
 // Also: published(name) what is on the site, changed() names with changes that are only on this device, discard(name), on(fn).
 // Data that merges well: objects, arrays of objects that each have their own string `id`, arrays of different strings (an order).
 // Anything else that was changed both here and on the site: the copy on this device wins.
-// Code that only the owner should have (editing, deleting, saving) goes between /*@dev*/ and /*@/dev*/ (HTML: <!--@dev--> and
+// Code that only the site owner should have (editing, deleting, saving) goes between /*@dev*/ and /*@/dev*/ (HTML: <!--@dev--> and
 // <!--@/dev-->) in any source file: the public page is built without it.
 window.BabelStore = (function () {
   'use strict';
@@ -87,7 +87,7 @@ window.BabelStore = (function () {
     const R = repo(); if (!R || !NAMES.includes(name)) return null;
     const kept = await read(pubKey(name)); let got = null;
     /*@dev*/
-    if (kind === 'dev') try { // the owner's page asks GitHub itself: the plain file address can be 5 minutes behind
+    if (kind === 'dev') try { // the site owner's page asks GitHub itself: the plain file address can be 5 minutes behind
       let tok = ''; try { tok = sessionStorage.getItem('babel.dev.token') || localStorage.getItem('babel.dev.token') || ''; } catch (e) { }
       got = await fetchJSON('https://api.github.com/repos/' + R + '/contents/' + name + '.json?ref=' + BRANCH, Object.assign({ Accept: 'application/vnd.github.raw+json' }, tok ? { Authorization: 'Bearer ' + tok } : {}));
       // to somebody without the key a private repository looks exactly like an empty one: keep what this device saw
@@ -136,13 +136,15 @@ window.BabelStore = (function () {
       const D = SEGT.DEFAULT, t = SEGT.clean(tpl), g = {}, ch = {}, del = [], mine = new Map(t.objects.map(o => [o.id, o])), std = new Set(D.objects.map(o => o.id));
       for (const k in t.g) if (!eq(t.g[k], D.g[k])) g[k] = t.g[k];
       D.objects.forEach(d => { const o = mine.get(d.id); if (!o) { del.push(d.id); return; } const c = {}; for (const k in o) if (!eq(o[k], d[k])) c[k] = o[k]; if (Object.keys(c).length) ch[d.id] = c; });
-      return { kind: 'babel-layout', v: 1, name: t.name, g, set: ch, add: t.objects.filter(o => !std.has(o.id)), del };
+      return { kind: 'babel-layout', v: 2, name: t.name, g, set: ch, add: t.objects.filter(o => !std.has(o.id)), del };
     },
     unpack(p) {
       if (!p) return null; if (p.objects) return SEGT.clean(p);   // a whole layout, as "Export JSON" writes it
       if (p.kind !== 'babel-layout') throw new Error('not a room layout');
       const t = SEGT.clone(SEGT.DEFAULT), del = new Set(p.del || []); Object.assign(t.g, p.g || {});
-      t.objects = t.objects.filter(o => !del.has(o.id)); t.objects.forEach(o => { const c = (p.set || {})[o.id]; if (c) Object.assign(o, c, { id: o.id }); });
+      t.objects = t.objects.filter(o => !del.has(o.id)); t.objects.forEach(o => { let c = (p.set || {})[o.id];
+        if (c && o.id === 'kiosk' && !(p.v >= 2)) { c = Object.assign({}, c); ['anchor', 'fit', 'pos', 'rot', 'size', 'scale'].forEach(k => delete c[k]); }   // saved for the old counter at the railing: its place means nothing in the wall
+        if (c) Object.assign(o, c, { id: o.id }); });
       const ids = new Set(t.objects.map(o => o.id)); (p.add || []).forEach(o => { if (o && !ids.has(o.id)) t.objects.push(o); });
       return SEGT.clean(t);
     }

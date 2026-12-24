@@ -9,7 +9,7 @@ function frontCoords(id, lang) {
   const lg = it.make ? '' : FP.ed(it, lang).lang, key = id + '|' + lg + '|' + layoutSig(); let p = WH.get(key);
   if (!p) {
     const at = it.place;   // a book he put somewhere by hand (mybooks.js): it stands there, not where its text belongs
-    p = at ? (async () => { await workerUp; const q = await resolveRecipe(at.r); return { side: at.side, shelf: at.shelf, vol: at.vol, floor: q.floor, seg: q.seg, r: at.r, why: null }; })() : (async () => { const str = it.make ? it.make() : (await FP.book(id, lg)).str; await workerUp; const t0 = performance.now(), q = await call('find', { text: str, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 }), c = q.coords; st.lastMs = performance.now() - t0; return { side: c.side, shelf: c.shelf, vol: c.vol, floor: BM.sNorm(c.floor), seg: BM.sNorm(c.seg), r: it.make ? { b: { k: 'c', id }, df: 0, ds: 0 } : frontRecipe(id, lg), why: q.why }; })();
+    p = it.kind === 'row' ? (async () => { const job = await FP.rowJob(it); await workerUp; const q = await call('row', job), c = q.coords; st.lastMs = q.ms; return { side: c.side, shelf: c.shelf, vol: c.vol, floor: BM.sNorm(c.floor), seg: BM.sNorm(c.seg), r: frontRecipe(id, lg), why: q.why }; })() : at ? (async () => { await workerUp; const q = await resolveRecipe(at.r); return { side: at.side, shelf: at.shelf, vol: at.vol, floor: q.floor, seg: q.seg, r: at.r, why: null }; })() : (async () => { const str = it.make ? it.make() : (await FP.book(id, lg)).str; await workerUp; const t0 = performance.now(), q = await call('find', { text: str, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 }), c = q.coords; st.lastMs = performance.now() - t0; return { side: c.side, shelf: c.shelf, vol: c.vol, floor: BM.sNorm(c.floor), seg: BM.sNorm(c.seg), r: it.make ? { b: { k: 'c', id }, df: 0, ds: 0 } : frontRecipe(id, lg), why: q.why }; })();
     p.catch(() => WH.delete(key)); WH.set(key, p); if (WH.size > 16) WH.delete(WH.keys().next().value);
   }
   return p;
@@ -19,6 +19,8 @@ const placeWords = c => 'floor ' + numShort(c.floor) + ', segment ' + numShort(c
 async function frontSpot(id, lang) { const c = await frontCoords(id, lang || undefined), n = await bookNum(c); return { line: 'It stands at ' + placeWords(c) + '.', num: n.text }; }
 async function frontNumber(id) { try { openBookNumber(await withWork('Finding its place\u2026', () => frontCoords(id), 20000)); } catch (e) { if (!e.cancelled) toast('Its number could not be worked out: ' + e.message, 4000); } }   // a tap on the number: all its digits
 function frontForget(id) { FP.forget(id); for (const k of [...WH.keys()]) if (k.split('|')[0] === id) WH.delete(k); }
+// the whole book of a volume of a pair (front-page.js): taken from the library at its address, like any book
+FP.rowText = async it => { const job = await FP.rowJob(it); await workerUp; const q = await call('row', Object.assign(job, { content: true })); return BM.textOf(q.content, 0, BM.N); };
 const strBytes = s => { const x = new Uint8Array(BM.N); for (let i = 0; i < BM.N; i++) x[i] = s.charCodeAt(i) - 32; return x; };
 // is this one of the books of the shelf? Their title page is nearly empty; then the whole text is compared
 async function frontKnow(content) {
@@ -62,7 +64,7 @@ function flowDraw(sec) {
   const shut = () => { if (part) h += `<section style="contain-intrinsic-size:auto ${Math.round(len)}px">${part}</section>`; part = ''; len = 0; n = 0; };
   for (let i = S.b0; i < S.b1; i++) { part += blockHTML(F, i, B); len += (Math.ceil(F.blocks[i].t.length / per) + 0.3 + (F.blocks[i].k === 'p' ? 0 : 1)) * lh; if (++n >= 16 || len > 1500) shut(); } shut();   // the browser lays out only the parts near the screen (content-visibility)
   const from = FP.item(B.id), by = [B.ed.by, B.ed.year].filter(Boolean).join(', '), left = BM.PAGES - 1 - B.last, one = F.sec.length < 2, care = B.id === 'life' && LIFE.care(FP.life || {});   // care: nothing about empty pages under the quiet page
-  $('flowText').innerHTML = (sec === 0 ? `<header><h2>${esc(typo(B.title, '', B.lang))}</h2>${by ? `<p>${esc(by)}</p>` : ''}</header>` : '') + h + `<footer>${one && !care ? `<p>${left > 1 ? `The other ${left} pages of this book are empty.` : 'That was the last page.'}</p>` : ''}${B.ed.credit && one ? `<p>${esc(B.ed.credit)}</p>` : ''}</footer>`;
+  $('flowText').innerHTML = (sec === 0 ? `<header><h2>${esc(typo(B.title, '', B.lang))}</h2>${by ? `<p>${esc(by)}</p>` : ''}</header>` : '') + h + `<footer>${one && !care ? `<p>${B.kind === 'row' ? 'That was the end of this volume. The rest of the book is noise.' : left > 1 ? `The other ${left} pages of this book are empty.` : 'That was the last page.'}</p>` : ''}${B.ed.credit && one ? `<p>${esc(B.ed.credit)}</p>` : ''}</footer>`;
   $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); RV.end = one;
 }
 function flowLook() { flowEl.style.setProperty('--fs', RV.size + 'px'); const h = new Date().getHours(), night = RV.paper ? RV.paper === 'dark' : h >= 21 || h < 6; $('reader').classList.toggle('dim', night); $('rPaper').setAttribute('aria-label', night ? 'Light paper' : 'Dark paper'); $('rPaper').setAttribute('aria-pressed', night); const i = RV.sizes.indexOf(RV.size); $('rLess').disabled = i === 0; $('rMoreL').disabled = i === RV.sizes.length - 1; }
@@ -127,18 +129,30 @@ async function frontRead(id, lang, opt) {
   try {
     if (it.code || it.find) { const ref = await refFor(it); if (ref.w && FP.item(ref.w[0])) return frontRead(ref.w[0], ref.w[1], { page: ref.page }); const c = await withWork('Finding the book\u2026', () => frontCoords(id), 20000); await openBookAt(c, { page: ref.page || 0, recipe: c.r }); if (st.book) { st.book.name = it.slip; readerHead(); } return; }
     if (it.make) { const s = it.make(); b = { c: null, content: strBytes(s), runs: [], page: 0, why: null, set: null, fb: null, any: it.id === 'flip' ? 'flip' : 'any', name: it.ed[0].title, recipe: { b: { k: 'c', id }, df: 0, ds: 0 } }; }
-    else { const B = await FP.book(id, lang); b = { c: null, runs: [], page: 0, why: null, set: null, fb: B, recipe: frontRecipe(B.id, B.lang) }; let x = null; Object.defineProperty(b, 'content', { get: () => x || (x = strBytes(B.str)) }); }
+    else { const B = it.kind === 'row' ? await withWork('Finding the book\u2026', () => FP.book(id, lang), 20000) : await FP.book(id, lang); b = { c: null, runs: [], page: 0, why: null, set: it.kind === 'row' ? { vols: FP.serOf(it.ser), k: it.k - 1, ser: it.ser } : null, fb: B, recipe: frontRecipe(B.id, B.lang) }; let x = null; Object.defineProperty(b, 'content', { get: () => x || (x = strBytes(B.str)) }); }
   } catch (e) { if (!e.cancelled) toast('This book could not be opened: ' + e.message, 4000); return; }
   showBook(b, opt); RV.ms = Math.round(performance.now() - t0); placeLater(b, frontCoords(id, lang)); recEvent('front', id);
 }
 // in front of the shelf, looking at the book: it glows
-function standBefore(c, name) {
+function standBefore(c, name, others) {   // others: the places of the other volumes of the same set
   if (FP.used) { prevPlace = { floor: st.floor, seg: st.seg, recipe: st.recipe, pose: { x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch } }; $('bReturn').classList.remove('hidden'); }
-  if (pose) setPose(null); closeAll(); glow.find = { side: c.side, shelf: c.shelf, vol: c.vol, floor: c.floor, seg: c.seg, kind: 'find' }; teleport(c.floor, c.seg, c.side, c.r, c.vol, true);
+  if (pose) setPose(null); closeAll(); glow.find = { side: c.side, shelf: c.shelf, vol: c.vol, floor: c.floor, seg: c.seg, kind: 'find', more: alsoFound(others || []) }; teleport(c.floor, c.seg, c.side, c.r, c.vol, true);
   lookAtBook(c);
-  toast((name || 'The book') + ' glows in front of you: shelf ' + (c.shelf + 1) + ', book ' + BM.fmtInt(c.vol + 1) + '.', 4500); saveSoon();
+  toast((name || 'The book') + ' glows in front of you.', 4500); saveSoon();
 }
-async function frontWalk(id, lang) { let c; try { c = await withWork('Finding its place\u2026', () => frontCoords(id, lang), 20000); } catch (e) { if (!e.cancelled) toast('Its place could not be found: ' + e.message, 4000); return; } const it = FP.item(id), e = it && FP.ed(it, lang); standBefore(c, it && (it.kind === 'life' && FP.life ? FP.lifeTitle() : e.title)); }
+// the places of the other volumes of a front-page book that has volumes
+const otherVolumes = id => { const it = FP.item(id); return Promise.all(it && it.ser && it.k ? FP.serOf(it.ser).filter(v => v.id !== id).map(v => frontCoords(v.id)) : []); };
+async function frontWalk(id, lang) { let c, more; try { [c, more] = await withWork('Finding its place\u2026', () => Promise.all([frontCoords(id, lang), otherVolumes(id)]), 20000); } catch (e) { if (!e.cancelled) toast('Its place could not be found: ' + e.message, 4000); return; } const it = FP.item(id), e = it && FP.ed(it, lang); standBefore(c, it && (it.kind === 'life' && FP.life ? FP.lifeTitle() : e.title), more); }
+
+// the arrows of the reader, for the two volumes of a pair
+const volWas = [$('rPrevVol').onclick, $('rNextVol').onclick];
+async function frontVolume(set, k, start) {
+  const v = FP.serOf(set.ser)[k]; if (!v) return; let page = 0;
+  try { if (!start) page = (await FP.book(v.id, 'en')).last; } catch (e) { toast('This book could not be opened: ' + e.message, 4000); return; }
+  frontRead(v.id, 'en', start ? { start: true } : { page });
+}
+$('rNextVol').onclick = e => { const x = st.book && st.book.set; return x && x.ser ? frontVolume(x, x.k + 1, true) : volWas[1](e); };
+$('rPrevVol').onclick = e => { const x = st.book && st.book.set; return x && x.ser ? frontVolume(x, x.k - 1, false) : volWas[0](e); };
 
 // ---------- place codes: babel: + a short packed list of page, side, shelf, book and the recipe of the place ----------
 const b64u = { put: u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), get: s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) };
@@ -169,11 +183,11 @@ async function codeGo(s) { // "Type numbers" takes a code, too
 }
 
 // ---------- the reader's small sheet "More" ----------
-$('rMoreB').onclick = () => { const b = st.book; if (!b) return; $('mWalk').classList.toggle('hidden', !FP.on); $('mPut').classList.toggle('hidden', !!b.fb); $('mToc').classList.toggle('hidden', !(b.fb && b.fb.toc.length > 2 && b.fb.fill !== 'noise')); $('mTextT').textContent = 'Copy page ' + (readerPage(b) + 1); openSheet('rMore'); };
+$('rMoreB').onclick = () => { const b = st.book; if (!b) return; $('mWalk').classList.toggle('hidden', !FP.on); $('mPut').classList.toggle('hidden', !!b.fb); $('mToc').classList.toggle('hidden', !(b.fb && b.fb.toc.length > 2 && (b.fb.fill !== 'noise' || b.fb.kind === 'row'))); $('mTextT').textContent = 'Copy page ' + (readerPage(b) + 1); openSheet('rMore'); };
 $('mCopy').onclick = async () => { const b = st.book; try { if (!b.c && !b.fb) await b.where; const s = await codeOf(refOf(b)); goBack(); if (await copyText(s, 'Place', () => ask({ head: 'Copy this code', text: 'Copying is blocked here. Hold a finger on the code, choose all of it and copy it.', value: s, yes: 'Done' }))) toast('Place copied: ' + s.length + ' letters. Whoever gets them can paste them under Map, Type numbers.', 4500); } catch (e) { toast(e.message || 'Its place is not known yet.', 5000); } };
 $('mPut').onclick = async () => { const b = st.book; let ref; try { if (!b.c) await b.where; ref = refOf(b); } catch (e) { } if (!ref) { toast('Its place is not known yet.'); return; } const first = b.name || b.fb && b.fb.title || (b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40)).replace(/\s+/g, ' ').trim() : '') || 'Book ' + BM.fmtInt(b.c.vol + 1);
   goBack(); const name = await ask({ head: 'Put on the front page', text: 'It gets a slip among the curiosities, on this phone. What should the slip say?', value: first.slice(0, 40), yes: 'Put it there' }); if (!name) return; const f = { id: 'find' + Date.now().toString(36), name, ref, note: (b.runs.length || b.fb || b.name ? '' : 'You put it here. ') + 'It opens at page ' + (ref.page + 1) + '.', at: Date.now() }; MyB.addFind(f); };
-$('mWalk').onclick = () => { const b = st.book; if (!b) return; const n = b.name || (b.fb ? b.fb.title : ''); (b.c ? Promise.resolve(b.c) : withWork('Finding its place\u2026', () => b.where, 20000)).then(c => standBefore(Object.assign({}, c, { r: b.recipe || c.r }), n)).catch(e => { if (!e.cancelled) toast('Its place could not be found.'); }); };
+$('mWalk').onclick = () => { const b = st.book; if (!b) return; const n = b.name || (b.fb ? b.fb.title : ''); Promise.all([b.c ? b.c : withWork('Finding its place\u2026', () => b.where, 20000), b.fb ? otherVolumes(b.fb.id) : b.set ? b.set.vols.filter((_, i) => i !== b.set.k).map(v => v.coords) : []]).then(([c, more]) => standBefore(Object.assign({}, c, { r: b.recipe || c.r }), n, more)).catch(e => { if (!e.cancelled) toast('Its place could not be found.'); }); };
 $('mText').onclick = () => { const b = st.book, p = readerPage(b); goBack(); copyText(BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE).match(/.{80}/g).join('\n'), 'Page ' + (p + 1)); };
 $('mToc').onclick = () => { const b = st.book; $('tocList').innerHTML = b.fb.toc.map(e => `<button type="button" data-p="${e.p}"><span>${esc(typo(e.t, '', b.fb.lang))}</span><b>${e.p + 1}</b></button>`).join(''); goBack(); openSheet('rToc'); };
 $('tocList').onclick = e => { const t = e.target.closest('[data-p]'); if (!t) return; goBack(); followRef(+t.dataset.p); };
@@ -208,7 +222,8 @@ $('lifeGo').onclick = async () => {
 // what the front page asks for. Reading works as soon as this script runs; walking, the map and the finder need the library
 function frontAct(what, id) {
   if (!FP.ready && /^(walk|map|find|in)$/.test(what)) { FP.wait = [what, id]; toast('One moment, the library is still being built.', 2500); if (what === 'in') FP.wantIn = true; return; }
-  const it = FP.item(id), lang = it && FP.ed(it).lang;
+  let it = FP.item(id); if (it && it.kind === 'series' && /^(read|start|walk|number)$/.test(what)) { it = FP.serTarget(it, what); id = it.id; }   // the card of a pair: its first volume, or the one he is in
+  const lang = it && FP.ed(it).lang;
   if (what === 'in') frontIn(); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
   else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else MyB.act(what, id);
 }
@@ -240,8 +255,8 @@ function frontAfterRead() { if (FP.on) requestAnimationFrame(() => { if (FP.on) 
 if (FP.wait && /^(read|paste|file|life|start|save|edit|move|place|remove|number)$/.test(FP.wait[0])) { const w = FP.wait; FP.wait = null; setTimeout(() => { FP.draw(); frontAct(w[0], w[1]); }, 0); }
 // dev: opens every book of the front page once, at its place in the library, and compares: the book there = the text here; the letters of the pages = the source spelled out
 async function frontCheck(say) {
-  const out = []; for (const it of FP.all()) { if (it.kind === 'life' && !FP.life || it.place || FP.hidden(it.id)) continue; for (const e of it.ed) { const name = e.title + (it.ed.length > 1 ? ' (' + e.name + ')' : ''); if (say) say(name); try {
-    const c = await frontCoords(it.id, e.lang), q = await call('open', { c: { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) } }); let ok = true, info = ''; if (it.make || /^(book|life|own)$/.test(it.kind)) { const B = it.make ? { str: it.make() } : await FP.book(it.id, e.lang); let i = 0; while (i < BM.N && B.str.charCodeAt(i) - 32 === q.content[i]) i++; ok = i === BM.N; info = ok ? '' : 'differs from letter ' + (i + 1);
+  const out = []; for (const it of FP.all()) { if (it.kind === 'life' && !FP.life || it.place || it.kind === 'series' || FP.hidden(it.id)) continue; for (const e of it.ed) { const name = e.title + (it.ed.length > 1 ? ' (' + e.name + ')' : ''); if (say) say(name); try {
+    const c = await frontCoords(it.id, e.lang), q = await call('open', { c: { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) } }); let ok = true, info = ''; if (it.make || /^(book|life|own|row)$/.test(it.kind)) { const B = it.make ? { str: it.make() } : await FP.book(it.id, e.lang); let i = 0; while (i < BM.N && B.str.charCodeAt(i) - 32 === q.content[i]) i++; ok = i === BM.N; info = ok ? '' : 'differs from letter ' + (i + 1);
       if (ok && !it.make) { const F = frontFlow(B.str, B.first, B.last), G2 = frontFlow(B.str, B.first, B.last, B.src), w = x => x.blocks.map(b => frontFold(b.t)).join(' ').replace(/\s+/g, ' '); ok = w(F) === w(G2); info = ok ? 'pages ' + (B.first + 1) + ' to ' + (B.last + 1) : 'the reading view has other letters than the pages'; } }
     out.push({ name, pass: ok, info }); } catch (err) { out.push({ name, pass: false, info: err.message }); } } } return out;
 }

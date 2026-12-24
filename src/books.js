@@ -3,7 +3,7 @@
 // =====================================================================
 let shelfAt = null, peekTimer = 0, peekObs = null; const peekDone = new Set();
 function placeLine(c) { return sideName(c.side) + ' · Shelf ' + (c.shelf + 1) + (c.vol != null ? ' · Book ' + BM.fmtInt(c.vol + 1) : ''); }
-function bmSlotsOn(c) { const out = new Set(); glow.list.concat(glow.find ? [glow.find] : []).forEach(b => { if (b.side === c.side && b.shelf === c.shelf && BM.sEq(b.floor, c.floor) && BM.sEq(b.seg, c.seg)) out.add(b.vol); }); return out; }
+function bmSlotsOn(c) { const out = new Set(); glow.list.concat(glow.find ? [glow.find] : [], glow.find && glow.find.more || []).forEach(b => { if (b.side === c.side && b.shelf === c.shelf && BM.sEq(b.floor, c.floor) && BM.sEq(b.seg, c.seg)) out.add(b.vol); }); return out; }
 // every spine is the same white calf (shell.html, #spines). Its grain is the leather picture of the galleries, lit from above and drawn once as a small tile
 function hideTile() {
   const im = typeof LK !== 'undefined' && LK.TEX.leather && LK.TEX.leather.image; if (!im || !im.getContext) return; const n = im.width, d = im.getContext('2d').getImageData(0, 0, n, n).data, m = n >> 1, c = document.createElement('canvas'); c.width = c.height = m; const g = c.getContext('2d'), o = g.createImageData(m, m);
@@ -65,6 +65,7 @@ function showBook(b, opt) {
   if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b;
   openSheet('reader'); $('why').classList.add('hidden'); readerHead();
   if (b.fb && !(opt && opt.real)) flowOpen(b, opt || {}); else { flowOff(); showPage(b.page); } saveSoon();
+  if (typeof paintLook === 'function') paintLook(b);   // a book with a picture's cover offers the whole picture
 }
 function readerHead() { // title, place, volumes
   const b = st.book, c = b.c, vs = b.set, multi = vs && vs.vols.length > 1, no = c ? 'Book ' + BM.fmtInt(c.vol + 1) : '';
@@ -182,7 +183,7 @@ Text = 4 Feistel rounds over A. Page ${b.page + 1} starts at character ${BM.fmtI
 // =====================================================================
 // finder
 // =====================================================================
-let lastFind = null, findText = null, prevPlace = null;
+let lastFind = null, findText = null, prevPlace = null, longText = null;   // longText: the latest search too long to keep, so that it can still be shared (share-app.js)
 const expStr = x => BM.fmtInt(Math.round(x));
 const MAXSTORE = 50000; // longer texts are not stored in bookmarks (browser storage is small)
 function countHTML(cnt) {
@@ -209,11 +210,11 @@ async function runFind(copy) {
   const store = cl.text.length <= MAXSTORE;
   const recipeFor = k => ({ b: { k: 'f', t: store ? cl.text : '', st: start, md: mode, fl: o.surround, sd, v: k, big: !store }, df: 0, ds: 0 });
   lastFind = { r, vols: r.vols, recipeFor, start, passage: r.passage, text: cl.text };
-  addRecent(raw, o);
+  addRecent(raw, o); if (!store) longText = { sd, t: cl.text };
   const many = r.vols.length > 1, p0 = Math.floor(start / BM.PAGE), l0 = Math.floor(start % BM.PAGE / BM.COLS);
   $('fOut').innerHTML = `<div class="card"><div class="big">Found${many ? ': ' + r.vols.length + ' volumes' : ''}</div>
     ${cl.changed ? `<div class="small">${cl.changed} character(s) not in the library's 95 were changed to "?".</div>` : ''}
-    ${many ? '<p class="small">The text is longer than one book, so it continues in the next volume, exactly where the last one stops. Each volume is a separate book with its own place.</p>' : ''}
+    ${many ? '<p class="small">The text is longer than one book, so it continues in the next volume, exactly where the last one stops. Each volume is a separate book with its own place.</p><p class="small" id="fApart">These volumes stand far apart. Only two short volumes, about half a book each, can be put side by side, and that takes a search of about half an hour on a computer, too long for a phone.</p>' : ''}
     ${r.vols.map((v, k) => `<div class="card vol"><b>${many ? 'Volume ' + (k + 1) + ' of ' + r.vols.length : 'The book'}</b><div>Floor ${numLink(v.coords.floor, 'Floor')}<br>Segment ${numLink(v.coords.seg, 'Segment')}</div><div>${esc(placeLine(v.coords).replace(/ · /g, ', '))}${k === 0 ? ', page ' + (p0 + 1) + ', line ' + (l0 + 1) : ', from page 1'}<br>Book number ${bookNumHTML(v.coords)}</div>
       ${countHTML(v.count)}<button type="button" class="pri" data-go="${k}" style="width:100%;min-height:48px;font-size:17px;margin-top:4px">Go there</button></div>`).slice(0, 60).join('')}
     ${r.vols.length > 60 ? '<p class="small">Showing the first 60 volumes.</p>' : ''}
@@ -227,10 +228,12 @@ async function runFind(copy) {
   recEvent('find', { len: cl.text.length, vols: r.vols.length, ms: Math.round(st.lastMs) });
 }
 function volSet() { return lastFind ? { vols: lastFind.vols, recipeFor: lastFind.recipeFor, passage: lastFind.passage, k: 0 } : null; }
+// several volumes found together: the one he goes to is glow.find, the others are its .more
+const alsoFound = list => list.map(c => ({ side: c.side, shelf: c.shelf, vol: c.vol, floor: c.floor, seg: c.seg, kind: 'also' }));
 async function openVolume(set, k, page) {
   const v = set.vols[k]; if (!v) return; const s2 = Object.assign({}, set, { k });
   teleport(v.coords.floor, v.coords.seg, v.coords.side, set.recipeFor(k), v.coords.vol, true); lookAtBook(v.coords);
-  glow.find = { side: v.coords.side, shelf: v.coords.shelf, vol: v.coords.vol, floor: v.coords.floor, seg: v.coords.seg, kind: 'find' }; refreshGlows();
+  glow.find = { side: v.coords.side, shelf: v.coords.shelf, vol: v.coords.vol, floor: v.coords.floor, seg: v.coords.seg, kind: 'find', more: alsoFound(set.vols.filter((_, i) => i !== k).map(x => x.coords)) }; refreshGlows();
   const first = k === 0 && lastFind && lastFind.r.content && set.vols === lastFind.vols;
   await openBookAt(v.coords, { content: first ? lastFind.r.content : null, why: first ? lastFind.r.why : null, runs: v.runs, page: page != null ? page : Math.floor(v.runs[0][0] / BM.PAGE), set: s2, passage: set.vols.length === 1 ? set.passage : null });
   if (st.book) st.book.recipe = set.recipeFor(k);

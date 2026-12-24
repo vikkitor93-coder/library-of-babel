@@ -311,18 +311,7 @@ $('m2d').onclick = () => setMapMode('2d'); $('m3d').onclick = () => setMapMode('
 $('bMap').onclick = openMap;
 window.addEventListener('resize', () => drawMapAny());
 // teleport to the picked place (exact floor and segment), standing on the walkway facing the shelves
-$('mGoHere').onclick = () => { if (!mp.sel) return; openTele(mp.sel); };
-function openTele(sel) {
-  openSheet('goto'); $('gMsg').textContent = '';
-  const fits = v => (v < 0n ? -v : v) < 10n ** 30n; // never write out huge numbers on the main thread
-  $('gFloor').value = fits(sel.F) ? sel.F.toString() : ''; $('gSeg').value = fits(sel.S) ? sel.S.toString() : '';
-  $('gFloor').placeholder = fits(sel.F) ? '' : 'the picked floor'; $('gSeg').placeholder = fits(sel.S) ? '' : 'the picked segment';
-  $('gSide').value = String(sel.side); mp.tele = { F: sel.F, S: sel.S, side: sel.side, fText: $('gFloor').value, sText: $('gSeg').value, snap: sel.snap };
-  const sn = sel.snap || {}; $('gPicked').innerHTML = `Picked on the map: ${esc(sideName(sel.side))}, ${sn.F ? 'the <b>' + (sn.F > 0 ? 'highest' : 'lowest') + ' floor</b> there' : 'floor <b>' + esc(bigText(sel.F)) + '</b>'}, ${sn.S ? 'the <b>' + (sn.S > 0 ? 'highest' : 'lowest') + ' segment</b> there' : 'segment <b>' + esc(bigText(sel.S)) + '</b>'}. <button type="button" class="num-btn" id="gFullF">all floor digits</button> <button type="button" class="num-btn" id="gFullS">all segment digits</button>`;
-  $('gPicked').classList.remove('hidden');
-  $('gFullF').onclick = async () => { const [f] = (await call('frombig', { list: [sel.F] })).s; openFullNumber(BM.sNorm(f), 'Floor'); };
-  $('gFullS').onclick = async () => { const [s] = (await call('frombig', { list: [sel.S] })).s; openFullNumber(BM.sNorm(s), 'Segment'); };
-}
+$('mGoHere').onclick = async () => { const sel = mp.sel; if (!sel) return; try { await teleBig(sel.F, sel.S, sel.side, -1, -1, 0, sel.snap); } catch (e) { if (!e.cancelled) toast('Could not teleport: ' + e.message, 4000); } };   // at once: a place past the end becomes the nearest place at the edge (teleAt)
 $('mGoTo').onclick = () => { mp.tele = null; $('gFloor').placeholder = ''; $('gSeg').placeholder = ''; $('gPicked').classList.add('hidden'); $('gFloor').value = BM.isSmall(st.floor) ? BM.sNum(st.floor) : ''; $('gSeg').value = BM.isSmall(st.seg) ? BM.sNum(st.seg) : ''; $('gSide').value = String(sideOf(st.z)); $('gMsg').textContent = ''; openSheet('goto'); };
 async function teleBig(F, S, side, shelf, vol, page, snap) { // floor and segment as BigInt (a pick on the map, or typed)
   const [f, s] = await withWork('Working out the place…', prog => call('frombig', { list: [F, S] }, m => prog(m.progress)).then(r => r.s.map(BM.sNorm)), 20000);
@@ -335,7 +324,7 @@ async function teleAt(f, s, side, shelf, vol, page, snap) {
   f = BM.sNorm(r.f); s = BM.sNorm(r.s); mp.lastTele = { f, s, side, moved: r.moved, snap }; edgePrime(f, s, r.edge);
   closeAll(); teleport(f, s, side, placeRecipe(f, s), want && r.book ? vol : 800);
   if (!(want && r.book)) { const e = r.moved || (snap && (snap.F || snap.S)); if (e) { const F = snap && snap.F ? snap.F : /floor/.test(r.moved) ? (f.neg ? -1 : 1) : 0, S = snap && snap.S ? snap.S : /segment/.test(r.moved) ? (s.neg ? -1 : 1) : 0; faceEdge(F > 0 ? 'top' : F < 0 ? 'bottom' : 'mid', S > 0 ? 'high' : S < 0 ? 'low' : 'mid', side); } }
-  if (r.moved) toast('That spot is past the end of the library. You are at its edge: the nearest ' + r.moved + ' there is.', 5000);
+  if (r.moved && !(want && !r.book)) toast('Past the end: you are at the edge.', 3500);
   if (want && !r.book) toast(r.moved ? 'That book is past the end of the library. You are at its edge.' : 'There is no book there: the library ended before it.', 5000);
   else if (want) { lookAtBook({ side, shelf, vol }); openBookAt({ side, shelf, vol, floor: f, seg: s }, { page }); } else if (shelf >= 0) openShelf({ side, shelf, vol: 0, floor: f, seg: s }, 0);
   return { f, s };
@@ -343,6 +332,7 @@ async function teleAt(f, s, side, shelf, vol, page, snap) {
 $('gGo').onclick = async () => {
   $('gMsg').textContent = 'Working…';
   try {
+    if (await shareTyped()) return;   // a shared link or its code (share-app.js)
     const code = [$('gCode').value, $('gFloor').value, $('gSeg').value].find(v => /babel:/.test(v)); if (code) { await codeGo(code); $('gCode').value = ''; return; }   // a place code (front.js)
     if (numWanted()) { await goBookNumber(numWanted(), (+$('gPage').value || 1) - 1); numTyped = null; $('gNum').value = ''; return; }
     const side = +$('gSide').value, shelf = (+$('gShelf').value || 0) - 1, vol = (+$('gVol').value || 0) - 1, page = (+$('gPage').value || 1) - 1, t = mp.tele;
@@ -352,7 +342,7 @@ $('gGo').onclick = async () => {
     // each number is the picked one, exactly, unless its box was changed; long typed numbers are read in the worker
     const typed = v => withWork('Reading the numbers…', () => call('parse', { str: clean(v) }), 20000).then(r => BM.sNorm(r.s)), picked = v => withWork('Working out the place…', prog => call('frombig', { list: [v] }, m => prog(m.progress)), 20000).then(r => BM.sNorm(r.s[0]));
     if (pf && ps) await teleBig(t.F, t.S, side, shelf, vol, page, t.snap); else await teleAt(pf ? await picked(t.F) : await typed(fs), ps ? await picked(t.S) : await typed(ss), side, shelf, vol, page, null);
-  } catch (e) { $('gMsg').textContent = e.cancelled ? 'Cancelled.' : (/book number|fewer books|book is number/.test(e.message) ? '' : 'Could not teleport: ') + e.message; if (!e.cancelled && !/place code|book number|fewer books|book is number/.test(e.message)) logError('Teleport failed: ' + e.message); }
+  } catch (e) { $('gMsg').textContent = e.cancelled ? 'Cancelled.' : (/book number|fewer books|book is number|place code/.test(e.message) ? '' : 'Could not teleport: ') + e.message; if (!e.cancelled && !/place code|book number|fewer books|book is number/.test(e.message)) logError('Teleport failed: ' + e.message); }
 };
 $('mRand').onclick = async () => { const sd = nextSeed(); let c; try { c = (await withWork('Choosing a place…', () => call('addr', { kind: 'rand', seed: sd }))).coords; } catch (e) { return; } c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg); closeAll(); teleport(c.floor, c.seg, c.side, { b: { k: 'r', sd }, df: 0, ds: 0 }, 800); toast('Somewhere at random: ' + fmtPlace(c.floor, c.seg)); };
 

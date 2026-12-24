@@ -105,7 +105,7 @@ const ftListed = flat => flat.filter((b, i) => b.k === 'h' && !(flat[i + 1] && f
 
 // ---------------------------------------------------------------- blocks -> pages
 // pages[p] = the lines of page index p (holes = empty lines). ends = pages where a part ends: the rest of them is free. Every block gets p and end, its first and last page
-function ftLay(all) {
+function ftLay(all, at) {   // at: the pages before the title page (a volume that begins later in its book): the contents count them
   const H = FT.LINES, pages = [], ends = new Set(), flat = all.flatMap(x => x.b), listed = ftListed(flat), rows = []; let p = 2, y = 0, foot = 99, prev = null, cur = null;
   for (const b of flat) if (b.t) b.f = ftFold(b.t);
   const put = s => { (pages[p] || (pages[p] = []))[y++] = ftHard(s); if (cur.p === undefined) cur.p = p; cur.end = p; };
@@ -135,7 +135,7 @@ function ftLay(all) {
     });
   }
   ends.add(p);
-  for (const [q, l, h] of rows) { let t = ftHard(h.f); const n = String(h.p + 1); if (t.length > 52) t = t.slice(0, 50).replace(/\s+\S*$/, '') + '...'; let s = '      ' + t + ' '; while (s.length < 73 - n.length) s += s.length % 2 ? ' ' : '.'; pages[q][l] = s + ' ' + n; }
+  for (const [q, l, h] of rows) { let t = ftHard(h.f); const n = String(h.p + 1 + (at || 0)); if (t.length > 52) t = t.slice(0, 50).replace(/\s+\S*$/, '') + '...'; let s = '      ' + t + ' '; while (s.length < 73 - n.length) s += s.length % 2 ? ' ' : '.'; pages[q][l] = s + ' ' + n; }
   return { pages, ends, listed, flat, last: y ? p : p - 1 };
 }
 // one line of the random letters every other book here is full of: always the same for the same seed and place, never two blanks in a row. Its last four letters
@@ -156,12 +156,12 @@ function ftTitle(meta) {
 }
 // the whole book. meta: title, by, year, credit, fill, seed. toc: every heading with its page index; first, last: page indexes of the text; words: how many
 function frontSet(src, meta) {
-  meta = meta || {}; const lay = ftLay(ftParse(src)), out = [], blank = ' '.repeat(FT.COLS), noise = meta.fill === 'noise', seed = (+meta.seed || 1) | 0;
-  if (!lay.flat.length) throw new Error('There is no text in it.'); if (lay.last >= FT.PAGES) throw new Error('This text needs ' + (lay.last + 1) + ' pages, but a book here has ' + FT.PAGES + '.');
+  meta = meta || {}; const at = meta.at | 0, lay = ftLay(ftParse(src), at), out = [], blank = ' '.repeat(FT.COLS), noise = meta.fill === 'noise', seed = (+meta.seed || 1) | 0;
+  if (!lay.flat.length) throw new Error('There is no text in it.'); if (lay.last + at >= FT.PAGES) throw new Error('This text needs ' + (lay.last + 1 + at) + ' pages, but a book here has ' + FT.PAGES + '.');
   lay.pages[0] = ftTitle(meta);
-  for (let p = 0; p < FT.PAGES; p++) { const a = lay.pages[p], n = a ? a.length : -1; for (let l = 0; l < FT.LINES; l++) out.push(a && a[l] ? a[l].padEnd(80) : noise && p && l > n && (!a || lay.ends.has(p)) ? ftNoise(seed, p * 40 + l) : blank); }
+  for (let p = 0; p < FT.PAGES; p++) { const q = p - at, a = lay.pages[q], n = a ? a.length : -1; for (let l = 0; l < FT.LINES; l++) out.push(a && a[l] ? a[l].padEnd(80) : noise && p && l > n && (!a || lay.ends.has(q)) ? ftNoise(seed, p * 40 + l) : blank); }
   const str = out.join(''); if (str.length !== FT.N) throw new Error('A line is too long: ' + out.find(s => s.length !== 80));
-  return { str, toc: lay.listed.map(b => ({ t: b.t, p: b.p })), first: lay.flat[0].p, last: lay.last, words: lay.flat.reduce((n, b) => n + (b.t ? ftWords(b.t) : 0), 0) };
+  return { str, toc: lay.listed.map(b => ({ t: b.t, p: b.p + at })), first: lay.flat[0].p + at, last: lay.last + at, words: lay.flat.reduce((n, b) => n + (b.t ? ftWords(b.t) : 0), 0) };
 }
 const ftWords = t => t.split(/[\s\u2014]+|--+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
 
@@ -292,11 +292,11 @@ function ftNumbers(L, ended, lower) {
 }
 
 // ---------------------------------------------------------------- packing
-async function frontUnpack(z) {
-  const b = Uint8Array.from(atob(z), c => c.charCodeAt(0)); let u;
-  try { u = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); } catch (e) { u = ftInflate(b); }
+async function frontUnzip(b) {   // deflate-raw bytes -> text (a volume of a series is kept as a file of them, SERIES.md)
+  let u; try { u = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); } catch (e) { u = ftInflate(b); }
   return new TextDecoder().decode(u);
 }
+const frontUnpack = z => frontUnzip(Uint8Array.from(atob(z), c => c.charCodeAt(0)));
 // RFC 1951, for browsers that cannot do it themselves
 function ftInflate(d) {
   let pos = 0, bit = 0, last = 0; const out = [], bits = n => { let v = 0; for (let i = 0; i < n; i++) { v |= ((d[pos] >> bit) & 1) << i; if (++bit > 7) { bit = 0; pos++; } } return v; };
@@ -314,4 +314,4 @@ function ftInflate(d) {
   return Uint8Array.from(out);
 }
 const frontPack = src => require('zlib').deflateRawSync(Buffer.from(src, 'utf8'), { level: 9, memLevel: 9 }).toString('base64');   // Node only
-if (typeof module !== 'undefined') module.exports = { FT, frontUnpack, frontPack, frontSet, frontFlow, frontFold, frontPlain, frontCant, ftParse, ftInflate, ftIsNoise, ftNoise, ftWrap, ftListed };
+if (typeof module !== 'undefined') module.exports = { FT, frontUnzip, frontUnpack, frontPack, frontSet, frontFlow, frontFold, frontPlain, frontCant, ftParse, ftInflate, ftIsNoise, ftNoise, ftWrap, ftListed };

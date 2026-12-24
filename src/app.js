@@ -23,7 +23,7 @@ window.addEventListener('unhandledrejection', ev => logError('Promise: ' + (ev.r
 $('errClose').onclick = () => $('errbar').classList.add('hidden');
 
 let toastT = 0;
-function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, ms || 2200); }
+function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; document.body.classList.add('said'); clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; document.body.classList.remove('said'); }, ms || 2200); }   // while falling a message takes the readout's line (class said)
 async function copyText(s, what, blocked) {
   let ok = false; try { await navigator.clipboard.writeText(s); ok = true; } catch (e) { ok = copyOld(s); }
   if (ok) { toast((what || 'Text') + ' copied'); return true; } if (blocked) blocked(); else showCopy(s); return false;
@@ -115,6 +115,7 @@ async function resolveBase(b) {
   if (b.k === 'f') { if (b.big || !b.t) throw new Error('the passage was too long to keep; find it again'); const r = await call('find', { text: b.t, start: b.st, mode: b.md, surround: b.fl, seed: b.sd }); const v = r.vols[b.v || 0] || r.vols[0]; return Object.assign(v.coords, { found: r }); }
   if (b.k === 'r' || b.k === 'e' || b.k === 'm') { const r = await call('addr', { kind: b.k === 'e' ? 'end' : b.k === 'm' ? 'mid' : 'rand', seed: b.sd }); return { floor: BM.sNorm(r.coords.floor), seg: BM.sNorm(r.coords.seg) }; }
   if (b.k === 'w' || b.k === 'c') { const c = await frontCoords(b.id, b.lang); return { floor: c.floor, seg: c.seg }; }   // a book of the front page (front.js)
+  if (b.k === 'd') return fallPlace(b);   // where a fast fall was stopped (fall-fast.js)
   if (b.k === 'g') { const r = await call('edgePlace', { row: b.row, col: b.col }); return { floor: BM.sNorm(r.f), seg: BM.sNorm(r.s) }; }
   throw new Error('Unknown place');
 }
@@ -144,7 +145,7 @@ function stepPlace(df, ds) {
 // ---------- persistence ----------
 let saveT = 0;
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 600); }
-function snapshotState(own) { return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: st.recipe, pose: { x: +st.x.toFixed(3), y: +st.y.toFixed(3), z: +st.z.toFixed(3), yaw: +st.yaw.toFixed(4), pitch: +st.pitch.toFixed(4) }, time: Math.floor(st.time), fly: st.fly, ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
+function snapshotState(own) { return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: FF.on && !FF.anchored ? ffPlaceNow().rec : st.recipe, pose: { x: +st.x.toFixed(3), y: +st.y.toFixed(3), z: +st.z.toFixed(3), yaw: +st.yaw.toFixed(4), pitch: +st.pitch.toFixed(4) }, time: Math.floor(BabelTime.own()), fly: st.fly, ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
 function elsewhere(c) { if (c.floor === st.floor && c.seg === st.seg) return undefined; const [df, ds] = offsetOf(c); return !df && !ds ? undefined : c.r || (isFinite(df) && isFinite(ds) ? recipeAt(df, ds) : undefined); }   // the place of a book that does not belong here
 function saveNow() { LS.set('state', snapshotState(true)); }   // the books you carry have their own entry (carry.js)
 window.addEventListener('pagehide', saveNow);
@@ -157,7 +158,7 @@ async function applyState(s, openBook) {
   setPlace(r.floor, r.seg, s.recipe);
   if (s.pose) Object.assign(st, s.pose);
   if (typeof ensureSafe === 'function') ensureSafe();
-  if (typeof s.time === 'number') st.time = s.time;
+  if (typeof s.time === 'number') BabelTime.restore(s.time);
   st.fly = !!s.fly && devOn;
   if (s.books) { clearBooks(); restoreBooks(s.books); }
   if (openBook && s.book && s.book.c) await bookBack(s.book);
@@ -246,7 +247,7 @@ $('copySheet').querySelector('[data-close]').onclick = () => goBack();
 function setGlow(on, colr) { if (on != null) T.glowOn = on; if (colr) T.glowColor = colr; LS.set('tweaks', T); refreshGlows(); }
 $('sGlow').onchange = () => setGlow($('sGlow').checked); $('sGlowC').onchange = () => setGlow(null, $('sGlowC').value);
 $('sLines').onchange = () => { T.speedLines = $('sLines').checked; LS.set('tweaks', T); };
-$('sSound').onchange = () => { T.sound = $('sSound').checked; LS.set('tweaks', T); if (!T.sound && audio && audio.g) audio.g.gain.value = 0; };
+$('sSound').onchange = () => { T.sound = $('sSound').checked; LS.set('tweaks', T); if (T.sound) audioWake(); soundApply(); };
 $('sGyro').onchange = () => setGyro($('sGyro').checked);
 $('sSens').oninput = () => { T.sens = +$('sSens').value; LS.set('tweaks', T); };
 /*@dev*/
@@ -256,7 +257,7 @@ $('bDevT').onclick = () => { if (!devOn) setDev(true); openSheet('dev'); };
 
 // ---------- for everyone: straight to the places of the rest area you are by (the quick teleports of map.js go further) ----------
 const PLACES = [   // x, metres past the wall face (minus) or short of it, yaw, pitch: left gallery; the right one is the same turned round
-  ['Bedroom', 2.2, -0.9, 0, -0.1], ['Bathroom', 3.4, -12.2, Math.PI / 2, 0], ['Stairs', 0.9, -0.6, 0, 0.05], ['Food kiosk', 2.3, 1.7, Math.PI, -0.35], ['Railing', 8, null, Math.PI, -0.2]];
+  ['Bedroom', 2.2, -0.9, 0, -0.1], ['Bathroom', 3.4, -12.2, Math.PI / 2, 0], ['Stairs', 0.9, -0.6, 0, 0.05], ['Food kiosk', 2.5, -0.75, Math.PI / 2, -0.35], ['Railing', 8, null, Math.PI, -0.2]];
 function goPlace(i) {
   const [name, x, off, yaw, pitch] = PLACES[i], side = sideOf(st.z), m = side ? -1 : 1;
   closeAll(); if (pose) setPose(null); teleport(st.floor, st.seg, side, st.recipe, null);
@@ -289,7 +290,7 @@ $('dNpcDel').onclick = () => { const k = valSeed(st.floor, 0) + '|' + valSeed(st
 $('dHud').onclick = () => { devHud = !devHud; $('dHud').classList.toggle('on', devHud); $('devhud').classList.toggle('hidden', !devHud); };
 $('dErr').onclick = () => { setTimeout(() => { throw new Error('Test error from the dev menu'); }); };
 $('dPause').onclick = () => { st.paused = !st.paused; $('dPause').classList.toggle('on', st.paused); };
-document.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => { st.time += +b.dataset.skip; updateHud(true); toast(dayStr(st.time) + ' ' + clockStr(st.time)); });
+document.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => { BabelTime.set(BabelTime.now() + +b.dataset.skip); toast(dayStr(BabelTime.now()) + ' ' + clockStr(BabelTime.now())); });
 document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => scene_(b.dataset.scene));
 // dev: at the railing, looking through the glass at somebody across the chasm
 function zoomScene(z) {
@@ -306,7 +307,7 @@ async function scene_(name) {
   else if (name === 'end') { const c = (await call('addr', { kind: 'end' })).coords; c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg); teleport(c.floor, c.seg, c.side, { b: { k: 'e' }, df: 0, ds: 0 }, c.vol); toast('The last book is here. The floor beyond is refused.', 3500); openBookAt(c, { page: 0 }); }
   else if (name === 'bedroom') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 2.2; st.z = -(wallZ() + 0.9); st.y = 0.02; st.yaw = 0.0; st.pitch = -0.1; ensureSafe(); }
   else if (name === 'bathroom') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 3.4; st.z = -(wallZ() + 12.2); st.y = 0.02; st.yaw = Math.PI / 2; st.pitch = 0; ensureSafe(); }
-  else if (name === 'kiosk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 2.3; st.z = -(railZ() + 1.35); st.y = 0.02; st.yaw = Math.PI; st.pitch = -0.35; ensureSafe(); }
+  else if (name === 'kiosk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 2.5; st.z = -(wallZ() + 0.75); st.y = 0.02; st.yaw = Math.PI / 2; st.pitch = -0.35; ensureSafe(); }
   else if (name === 'zoom') { zoomScene(4); }
   else if (name === 'stairwell') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 0.9; st.z = -(wallZ() + 0.6); st.yaw = 0; st.pitch = 0.05; toast('In the stairwell. Walk up the left flight, turn at the landing.'); }
   else if (name === 'railing') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() + 0.4); st.yaw = Math.PI; st.pitch = -0.2; toast('At the railing. Jump to climb over it.'); }

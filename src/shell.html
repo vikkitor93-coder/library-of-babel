@@ -103,6 +103,7 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 #wLine.long{flex-direction:column;gap:1px}#wLine.long .num-btn{font-size:15.5px;line-height:1.18}#wLine.long .num-btn::before{display:inline-block;width:46px}#wLine.long .num-btn::after{inset:-2px -7px}
 #wSub{display:flex;gap:7px;align-items:baseline;white-space:nowrap;font-size:12px;letter-spacing:.02em;color:var(--ivory2)}
 #wClock{color:var(--brass2);min-width:2.5em;text-align:center}#wDay{letter-spacing:.03em;color:var(--ivory);border-left:1px solid rgba(201,160,99,.55);padding-left:7px}
+#wWorld{width:8px;height:8px;flex:none;align-self:center;margin:0 -3.5px;fill:none;stroke:var(--brass2);stroke-width:1.2}#wWorld:not(.hidden)+#wDay{border-left:0;padding-left:0}   /* world time: a small globe where the line stood, so it takes no room */
 #hudbtns{display:flex;margin-left:auto;flex:none}
 #hudbtns button{min-height:54px;width:46px;padding:0;background:none;border:0;border-left:1px solid rgba(201,160,99,.28);border-radius:0;color:var(--ivory);font-size:11px;letter-spacing:.03em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:none}
 #hudbtns button:first-child{border-left:0;border-radius:3px 0 0 3px}#hudbtns button:last-child{border-radius:0 3px 3px 0}
@@ -115,6 +116,7 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 #cross.hot{background:var(--brass2);box-shadow:0 0 0 1.5px rgba(18,17,16,.75),0 0 0 6px rgba(18,17,16,.22),0 0 0 7.5px var(--brass2),0 0 0 8.5px rgba(18,17,16,.5)}
 #aim{position:fixed;left:50%;top:calc(50% + 22px);transform:translateX(-50%);z-index:3;pointer-events:none;width:max-content;max-width:min(78vw,340px);text-align:center;padding:5px 12px 6px;font-size:13px;line-height:1.35;letter-spacing:.02em;color:var(--brass2);white-space:pre-line}
 #aim::first-line{color:var(--ivory);font-size:15px;font-weight:500}
+#aim .no{white-space:nowrap}#aim .tx{display:inline-block;vertical-align:top;max-width:min(100%,30ch);overflow:hidden;text-overflow:ellipsis;white-space:pre;font:13px/1.4 var(--mono);letter-spacing:0;color:var(--ivory)}#aim.hov::after{content:none}@media (max-height:520px){#aim{max-width:min(78vw,320px)}}
 #wind{display:none}
 /* round glass buttons under the right thumb */
 #ctrl{position:fixed;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 18px);width:176px;height:176px;z-index:5;pointer-events:none}
@@ -149,14 +151,20 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 .bar:not(.hidden)~#stairs{bottom:calc(var(--sb) + 262px);flex-direction:row}.bar:not(.hidden)~#stairs button+button{border-top:0;border-left:1px solid rgba(201,160,99,.4)}
 #backBox{position:fixed;left:calc(var(--sl) + 8px);top:calc(var(--st) + 80px);z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 body:has(#bReturn:not(.hidden)):not(:has(.sheet:not(.hidden))) #toast{top:calc(var(--st) + 184px)}
-#fallBox{position:fixed;left:50%;top:27%;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;gap:9px;align-items:center;width:max-content}
-#fallBox button{min-width:196px;min-height:48px;color:var(--ivory);font-size:17px;font-weight:500;letter-spacing:.03em}
+/* falling: the middle of the view stays free. The buttons in one row at the bottom, each in its own place; one line of words at the top (at the bottom with a mouse) */
+#fallBox{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 10px);z-index:6;display:grid;grid-template-columns:repeat(3,minmax(0,160px));justify-content:center;align-items:end;gap:6px;padding:0 8px;pointer-events:none}
+#fallBox button{grid-row:1;pointer-events:auto}#fallBox #bGrab{grid-column:1}#fallBox #bWake{grid-column:2}
+#fallInfo,#ffPanel,body.falling #toast{position:fixed;left:50%;top:calc(var(--st) + 86px)!important;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);padding:3px 10px;font:400 13px/1.35 var(--cond);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.82}
+body.falling.said #fallInfo,body.falling.said #ffPanel{visibility:hidden}
+body.falling #hint,body.falling #aim,body.falling #cross,body.falling #backBox,body.falling #ctrl button:not(#bZoom){display:none!important}
+@media (hover:hover) and (pointer:fine){#fallBox{grid-template-columns:repeat(3,minmax(0,200px));bottom:14px}#fallInfo,#ffPanel,body.falling #toast{top:auto!important;bottom:72px}}
+#fallBox button{min-width:0;min-height:48px;padding:4px 6px;line-height:1.15;color:var(--ivory);font-size:15px;font-weight:500;letter-spacing:.02em}
 #fallBox button:active{background-color:#4a3a22}
 #fallBox #bGrab:not(:disabled){color:#1c140a;background:radial-gradient(circle at 40% 0,#fbe9c4,#dcb676 60%,#b98d50);border-color:#fff0cf}
 #fallBox button:disabled{opacity:1;color:var(--ivory2);font-weight:400}
-#fallInfo{padding:5px 14px;font-size:14px;letter-spacing:.03em}
 #sleeves{position:fixed;inset:auto 0 0 0;height:22vh;pointer-events:none;z-index:2}#sleeves i{position:absolute;bottom:-6vh;width:34vw;height:20vh;background:linear-gradient(100deg,#d9cdb4,#f1e9d8 40%,#e2d7c0);border-radius:50% 50% 0 0;box-shadow:inset 0 6px 14px rgba(0,0,0,.14)}#sleeves i:first-child{left:-8vw;transform:rotate(18deg)}#sleeves i:last-child{right:-8vw;transform:rotate(-18deg)}
-@media (max-height:520px){.bar{bottom:calc(var(--sb) + 12px);max-width:calc(100vw - 400px)}#heldBox:not(.hidden)~#poseBox{bottom:calc(var(--sb) + 66px)}.bar>span{max-width:none}#hint{bottom:calc(var(--sb) + 64px);max-width:360px}#stairs,.bar:not(.hidden)~#stairs{bottom:calc(var(--sb) + 206px)}#fallBox{top:76px}}
+@media (max-height:520px){.bar{bottom:calc(var(--sb) + 12px);max-width:calc(100vw - 400px)}#heldBox:not(.hidden)~#poseBox{bottom:calc(var(--sb) + 66px)}.bar>span{max-width:none}#hint{bottom:calc(var(--sb) + 64px);max-width:360px}#stairs,.bar:not(.hidden)~#stairs{bottom:calc(var(--sb) + 206px)}}
+@media (max-height:520px) and (orientation:landscape){.bar{left:calc(var(--sl) + 130px);right:calc(var(--sr) + 206px);margin:0 auto;transform:none;max-width:calc(100vw - 336px - var(--sl) - var(--sr))}}   /* a phone held sideways: the bar ends left of the zoom button */
 @media (hover:hover) and (pointer:fine){.bar{bottom:24px}#heldBox:not(.hidden)~#poseBox{bottom:78px}#hint{bottom:88px;max-width:520px}#stairs{bottom:24px}}
 body.editing #heldBox,body.editing #poseBox{display:none!important}
 /* "Hide everything": only the picture stays */
@@ -165,7 +173,7 @@ body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.
 <canvas id="gl" aria-label="The library, first-person view"></canvas>
 <div id="cross"></div><div id="aim" class="enamel hidden"></div><div id="wind"></div>
 <div id="hud">
-  <div id="where" class="enamel" role="group" aria-label="Where you are"><div id="wLine"></div><div id="wSub"><span id="wSide">Left gallery</span><span id="wClock">06:00</span><span id="wDay">YEAR 000000, DAY 1</span></div></div>
+  <div id="where" class="enamel" role="group" aria-label="Where you are"><div id="wLine"></div><div id="wSub"><span id="wSide">Left gallery</span><span id="wClock">06:00</span><svg id="wWorld" class="hidden" viewBox="0 0 12 12" role="img" aria-label="World time"><title>World time</title><path d="M6 1a5 5 0 1 0 0 10A5 5 0 1 0 6 1M1 6h10M6 1C3 4 3 8 6 11M6 1c3 3 3 7 0 10"/></svg><span id="wDay">YEAR 000000, DAY 1</span></div></div>
   <div id="hudbtns" class="enamel"><button id="bMap" type="button"><svg class="i"><use href="#i-map"/></svg>Map</button><button id="bFind" type="button"><svg class="i"><use href="#i-find"/></svg>Find</button><button id="bMenu" type="button"><svg class="i"><use href="#i-menu"/></svg>Menu</button></div>
 </div>
 <div id="ctrl"><button id="bZoom" type="button" aria-label="Zoom in"><svg class="i"><use href="#i-zoom"/></svg><span id="zStep"></span></button><button id="bSprint" type="button" aria-label="Sprint"><svg class="i"><use href="#i-sprint"/></svg></button><button id="bCrouch" type="button" aria-label="Crouch"><svg class="i"><use href="#i-crouch"/></svg></button><button id="bJump" type="button" aria-label="Jump"><svg class="i"><use href="#i-jump"/></svg></button><button id="bUse" type="button"><svg class="i"><use href="#i-use"/></svg>Use</button></div>
@@ -420,7 +428,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">Open a book there</div><p class="small">Leave empty to just stand there.</p>
     <div class="row"><label>Shelf, 1 to 8 <input id="gShelf" type="number" inputmode="numeric" min="1"></label><label>Book, 1 to 1,600 <input id="gVol" type="number" inputmode="numeric" min="1"></label><label>Page <input id="gPage" type="number" inputmode="numeric" min="1" max="410"></label></div></div>
     <div class="card"><div class="big">Or go by book number</div><p class="small">Every book has a number, from 1 up. Type it, paste it, or open a saved one.</p><label class="f">Book number <input id="gNum" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="1 to 2.6 million digits"></label><label class="f">From a file <input type="file" id="gNumFile" accept=".txt,text/plain"></label></div>
-    <div class="card"><label class="f">Or paste a place code <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="babel:…"></label></div>
+    <div class="card"><label class="f">Or paste a shared link or code <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
     <div class="row" id="gFoot" style="position:sticky;bottom:-12px;margin:0 -12px;padding:9px 12px 12px;background:#efe6d3;box-shadow:0 -1px 0 var(--line);z-index:1"><button type="button" class="pri" id="gGo" style="flex:1 1 100%;min-height:50px;font-size:18px">Teleport</button><span id="gMsg" class="small"></span></div>
   </div>
 </section>
@@ -446,8 +454,8 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
       <button type="button" id="bPhoto"><svg class="i"><use href="#i-photo"/></svg>Hide everything for a picture</button><p class="small" style="margin-top:6px">You can still walk and look. Tap once to bring the buttons back.</p></div>
     <div class="card"><div class="big">Bookmarks</div><div id="bmList"></div></div>
     <div class="card"><div class="big">Settings</div>
-      <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Wind sound when falling</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label></div>
-      <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label></div>
+      <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
     <details class="card"><summary>The rules<svg class="i"><use href="#i-down"/></svg></summary><div class="in"><ol class="small"><li>No talking</li><li>No running</li><li>No books removed from shelves</li><li>No writing</li><li>No leaving your assigned area</li></ol></div></details>
     <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
       <ol class="small">
@@ -491,6 +499,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 #devhud{position:fixed;left:calc(var(--sl) + 6px);bottom:calc(var(--sb) + 152px);z-index:7;font:12px/1.35 var(--mono);background:rgba(14,13,12,.8);color:#f0dfb8;border-left:2px solid var(--brass);padding:6px 8px;pointer-events:none;white-space:pre;max-width:70vw;overflow:hidden}
 #devbtn{position:fixed;left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 100px);z-index:7;color:var(--brass2);font:500 13px/1 var(--cond);letter-spacing:.08em;padding:0;border-radius:50%}
 #tweaks label{display:grid;grid-template-columns:8em 1fr 3.2em;gap:10px;align-items:center;font:400 14px/1.2 var(--cond);color:var(--mute)}#tweaks span{color:var(--ink);text-align:right}
+#sndBox label{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:end;font:400 14px/1.2 var(--cond);color:var(--mute);margin-top:6px}#sndBox span{color:var(--ink);font-variant-numeric:tabular-nums}#sndBox input{grid-column:1/-1;width:100%;min-height:44px}
 textarea.out{font:13px/1.35 var(--mono);height:150px}
 #noteList .row{align-items:center;justify-content:space-between;margin:4px 0}
 #markLayer{position:fixed;inset:0;z-index:40;cursor:crosshair;background:rgba(110,26,28,.16);touch-action:none}
@@ -504,7 +513,7 @@ textarea.out{font:13px/1.35 var(--mono);height:150px}
   <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2>Dev tools</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
   <div class="sh-body">
     <div class="card"><b>Cheats</b><div class="row"><button type="button" id="dFly">Fly / noclip</button><button type="button" id="dHud">Debug HUD</button><button type="button" id="dRec">Recorder</button><button type="button" id="dBooks">Fill your arms with books</button><button type="button" id="dErr">Throw test error</button></div></div>
-    <div class="card"><b>Time</b><div class="row"><button type="button" data-skip="60">+1 hour</button><button type="button" data-skip="1440">+1 day</button><button type="button" data-skip="525600">+1 year</button><button type="button" id="dPause">Pause time</button></div></div>
+    <div class="card"><b>Time</b><div class="row"><button type="button" data-skip="60">+1 hour</button><button type="button" data-skip="1440">+1 day</button><button type="button" data-skip="525600">+1 year</button><button type="button" id="dPause">Pause time</button></div><div class="row"><input type="time" id="dTimeVal" value="21:40" aria-label="Time of day"><button type="button" id="dSetTime">Set time</button><input type="number" id="dDayVal" min="1" value="12" aria-label="Day" style="width:6em"><button type="button" id="dSetDay">Set day</button></div><div class="row"><button type="button" data-tspeed="1" class="on">Speed x1</button><button type="button" data-tspeed="10">x10</button><button type="button" data-tspeed="100">x100</button><button type="button" id="dWorld">Own time</button></div></div>
     <div class="card"><b>Test scenes</b><div class="row"><button type="button" data-scene="front">Front page</button><button type="button" data-scene="origin">Origin</button><button type="button" data-scene="find">Finder result</button><button type="button" data-scene="far">Far address</button><button type="button" data-scene="end">Last floor</button><button type="button" data-scene="bedroom">Bedroom</button><button type="button" data-scene="stairwell">Stairwell</button><button type="button" data-scene="railing">Railing</button><button type="button" data-scene="falling">Falling</button><button type="button" data-scene="zero">Floor −1</button><button type="button" data-scene="bathroom">Bathroom</button><button type="button" data-scene="kiosk">Kiosk</button><button type="button" data-scene="zoom">Zoom, 4x</button></div><div class="row"><button type="button" id="dNpcFreeze">Freeze people</button><button type="button" id="dNpcWhy">People goals</button><button type="button" id="dNpcAdd">Add a person here</button><button type="button" id="dNpcDel">Remove a person here</button></div></div>
     <div class="card"><b>Tweaks</b><div id="tweaks"></div></div>
     <div class="card"><b>Notes and captures</b>
@@ -585,7 +594,7 @@ body.editing #hud,body.editing #ctrl,body.editing #backBox,body.editing #fallBox
   <div class="row" id="numTop"><span id="numInfo" class="small"></span><label style="flex:0 1 130px">Jump to digit <input id="numJump" type="number" inputmode="numeric" min="1"></label><button type="button" id="numCopy">Copy all</button><button type="button" id="numSave">Save as file</button></div>
   <progress id="numProg" class="hidden" max="1" value="0"></progress>
   <div id="numBox"><div id="numSpacer"></div><div id="numRows"></div></div>
-  <p class="small" id="numNote">Every digit, 50 per row. Inside the Claude app saving a file may be blocked; Copy all works there.</p>
+  <p class="small" id="numNote">Every digit, 50 per row. If saving a file is blocked, Copy all works instead.</p>
 </section>
 
 <style>#work{position:fixed;inset:0;z-index:65;display:grid;place-items:center;background:rgba(12,11,10,.5)}#work .card{width:min(86vw,360px);margin:0;padding:18px;box-shadow:0 0 0 1px var(--brassd),0 0 0 3px var(--brass),0 14px 50px rgba(8,6,3,.6)}#workMsg{font:500 18px/1.3 var(--cond);margin-bottom:13px}#work .row{justify-content:flex-end;margin-top:15px}</style>

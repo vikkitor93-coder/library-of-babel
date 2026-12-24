@@ -9,7 +9,7 @@
 // Vanishing point (all views): rings of 10..300 pixels round it (along the floors for x, the vertical when looking up or down).
 //   contrast = standard deviation of brightness along the ring after taking out slow changes; flat = longest stretch of the ring
 //   where 12 neighbouring pixels differ by less than 1 %. Good: contrast at 10..200 >= 30 % of that at 300, flat <= 20 %.
-//   (It was 60 % and 10 %: that forced thick lines round the point, which the user did not like. The lines now get finer on their way there, so their contrast falls.)
+//   (It was 60 % and 10 %: that forced thick lines round the point, which looked wrong. The lines now get finer on their way there, so their contrast falls.)
 //   On the ground (vpbot*) only the part of each ring above the horizon counts: the ground itself is smooth marble.
 const fs = require('fs'), path = require('path');
 const NM = path.join(__dirname, '../test/node_modules');

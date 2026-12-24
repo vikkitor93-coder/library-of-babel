@@ -1,5 +1,5 @@
 # Side-by-side pictures: old look left, new look right.   python3 tools/compare.py out.jpg "Title" view [view ...] [--h 1500]
-import sys
+import os, sys
 from PIL import Image, ImageDraw, ImageFont
 A = sys.argv[1:]; H = 1500
 if '--h' in A: i = A.index('--h'); H = int(A[i + 1]); del A[i:i + 2]
@@ -8,7 +8,7 @@ if '--new' in A: i = A.index('--new'); new = A[i + 1]; del A[i:i + 2]
 out, title, views = A[0], A[1], A[2:]
 def font(size, name='Oswald'):
     import glob
-    for p in glob.glob(f'/home/claude/babel-remodel/tools/fonts/{name}*.ttf') + ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf']:
+    for p in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts', f'{name}*.ttf')) + ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf']:
         try: return ImageFont.truetype(p, size)
         except Exception: pass
     return ImageFont.load_default()

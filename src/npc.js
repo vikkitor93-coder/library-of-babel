@@ -53,11 +53,11 @@ function spots() {
   if (_spots && _spots.tpl === TPL && _spots.g === G) return _spots; // the template object is replaced on every change, so identity is enough
   const sig = npcSig();
   const W = -(G.chasm / 2 + G.walkway), R = -G.chasm / 2, mid = (W + R) / 2, bed = TPL.objects.filter(o => /Mattress$/.test(o.id)).map(o => eff(o, TPL).p);
-  const k = TPL.objects.find(o => o.inter === 'kiosk'), kp = k ? eff(k, TPL).p : [2.3, 0, R - 0.55];
+  const k = TPL.objects.find(o => o.inter === 'kiosk'), kp = k ? eff(k, TPL).p : [2.3, 0, R - 0.55], inWall = !!k && k.type === 'dispenser';   // set into the bedroom's left wall, or a counter at the railing (old layouts)
   const hf = TPL.objects.find(o => o.id === 'hallFountain'), hp = hf ? eff(hf, TPL).p : [1.55, 0, W + 0.19];
   const toil = TPL.objects.find(o => o.inter === 'toilet'), tp = toil ? eff(toil, TPL).p : [2.05, 0, W - 14.25];
   const sk = TPL.objects.find(o => o.inter === 'sink'), sp = sk ? eff(sk, TPL).p : [4.78, 0, W - 12.2];
-  _spots = { tpl: TPL, g: G, W, R, mid, bed, door: [2.3, W + 1.0], inside: [2.3, W - 0.7], aisleX: 2.25, bathDoor: [2.3, W - 10.2], bathIn: [2.3, W - 11.3], toilet: [tp[0], tp[2] + 0.75], sink: [sp[0] - 0.58, sp[2]], kiosk: [kp[0], kp[2] - 0.75], kioskZ: kp[2], fountain: [hp[0], hp[2] + 0.55], fountainZ: hp[2], stair: [0.8, W - 0.7], stairTop: [-0.4, W - 4.62, G.floorH / 2], laneA: W + 1.05, laneB: W + 1.35 };
+  _spots = { tpl: TPL, g: G, W, R, mid, bed, door: [2.3, W + 1.0], inside: [2.42, W - 0.7], aisleX: 2.42, bathDoor: [2.3, W - 10.2], bathIn: [2.3, W - 11.3], toilet: [tp[0], tp[2] + 0.75], sink: [sp[0] - 0.58, sp[2]], kiosk: inWall ? [kp[0] + 0.43, kp[2]] : [kp[0], kp[2] - 0.75], kioskInWall: inWall, fountain: [hp[0], hp[2] + 0.55], fountainZ: hp[2], stair: [0.8, W - 0.7], stairTop: [-0.4, W - 4.62, G.floorH / 2], laneA: W + 1.05, laneB: W + 1.35 };
   _spotsSig = sig; return _spots;
 }
 // ---------- paths ----------
@@ -217,7 +217,7 @@ const ACTS = {
   stairs: { w: 0.6, pose: 'sitStair', in: [[0.9, TURN(Math.PI)], [1.0, d => Object.assign(SQUAT(0.2, Math.PI)(d), { legL: { t: [-0.12, -0.11 + d.ankle, -0.3], f: 'floor', pole: [0, 1, -0.5] }, legR: { t: [0.12, -0.11 + d.ankle, -0.3], f: 'floor', pole: [0, 1, -0.5] } })], [1.0, STAIR_SIT]], hold: STAIR_SIT, out: [[1.2, TURN(Math.PI)], [0.9, STAND]], stay: [60, 180] },
   sleep: { w: 0, pose: 'sleep', in: [[1.4, BED_SIT], [1.5, BED_BACK], [1.8, BED_LIE()]], hold: BED_LIE(), out: [[1.6, BED_BACK], [1.4, BED_SIT], [1.3, STAND]] }
 };
-const DOING = { walk: 'walking', stand: 'standing', read: 'reading', readSit: 'reading, sitting by the shelves', eat: 'eating at the kiosk', drink: 'drinking', dangle: 'sitting with legs over the edge', lean: 'leaning on the railing', sleep: 'asleep', toilet: 'in the bathroom', sink: 'washing hands', sitStair: 'sitting on the stairs', hidden: '' };
+const DOING = { walk: 'walking', stand: 'standing', read: 'reading', readSit: 'reading, sitting by the shelves', eat: 'eating by the food dispenser', drink: 'drinking', dangle: 'sitting with legs over the edge', lean: 'leaning on the railing', sleep: 'asleep', toilet: 'in the bathroom', sink: 'washing hands', sitStair: 'sitting on the stairs', hidden: '' };
 // approach point for an activity: {x, z, y, yaw}
 function approach(act, S, r, p) {
   const n = Math.max(1, p.room.people.length), lo = 4, span = (G.segLen - 8) / n, bx = () => lo + (p.i + 0.15 + r() * 0.7) * span;
@@ -225,7 +225,7 @@ function approach(act, S, r, p) {
   if (act === 'stand') return { x: bx(), z: S.W + 1.95 + r() * Math.max(0.1, S.R - S.W - 2.75), yaw: r() * 6.283 };
   if (act === 'read') return { x: bx(), z: S.W + 0.75, yaw: 0 };
   if (act === 'readSit') return { x: bx(), z: S.W + 0.85, yaw: 0 };
-  if (act === 'kiosk') return { x: S.kiosk[0] + (p.i % 2 ? 0.3 : -0.3), z: S.kioskZ - 0.75, yaw: Math.PI };
+  if (act === 'kiosk') return S.kioskInWall ? { x: S.kiosk[0], z: S.kiosk[1], yaw: Math.PI / 2 } : { x: S.kiosk[0] + (p.i % 2 ? 0.3 : -0.3), z: S.kiosk[1], yaw: Math.PI };
   if (act === 'fountain') return { x: S.fountain[0], z: S.fountainZ + 0.55, yaw: 0 };
   if (act === 'bath') return { x: S.toilet[0], z: S.toilet[1], yaw: 0 };
   if (act === 'sink') return { x: S.sink[0], z: S.sink[1], yaw: -Math.PI / 2 };
@@ -250,7 +250,7 @@ function setToss(e) { if (!e.toss) return; const out = ACTS[e.act].outToss, ks =
 function roomDay(room, day) {
   const sig = npcSig(); if (room.sig !== sig) { room.days.clear(); room.sig = sig; }
   let plans = room.days.get(day); if (plans) return plans;
-  const S = spots(), busy = { kiosk: [], fountain: [], toilet: [], sink: [] }, cap = { kiosk: 2, fountain: 1, toilet: 1, sink: 1 };
+  const S = spots(), busy = { kiosk: [], fountain: [], toilet: [], sink: [] }, cap = { kiosk: S.kioskInWall ? 1 : 2, fountain: 1, toilet: 1, sink: 1 };
   const free = (res, a, b) => busy[res].filter(([x, y]) => x < b + 0.5 && y > a - 0.5).length < cap[res];
   plans = room.people.map(p => {
     const r = BM.mulberry((p.seed ^ Math.imul(day + 7, 0x2c1b3c6d)) >>> 0), out = [], bedA = approach('sleep', S, r, p);

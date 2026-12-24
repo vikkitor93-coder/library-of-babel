@@ -24,9 +24,6 @@ function bookNumHTML(c, still) { // still: only to read, not to tap
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-bn]'), c = b && bnRefs.get(b.dataset.bn); if (c) openBookNumber(c); });
 const bookPos = c => sideName(c.side) + ', shelf ' + (c.shelf + 1) + ', book ' + BM.fmtInt(c.vol + 1);
-// one line for the label of what you aim at: its floor and its number
-const floorHTML = c => { const p = numParts(c.floor); return 'Floor ' + (p.plain ? p.text : p.sign + p.m.slice(0, 4) + '\u00d710<sup>' + p.e + '</sup>'); };
-function numAimLine(c) { const p = numParts(c.floor); return 'Floor ' + (p.plain ? p.text : p.sign + p.m.slice(0, 4) + '\u00d710^' + p.e) + ', number ' + bookNumText(c); }
 async function openBookNumber(c) {
   const x = { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) };
   openDigits('Book number', 'Working it out\u2026', part => mapCall('number', { c: x }, m => part(m.progress)).then(r => r.str), 'book-number');

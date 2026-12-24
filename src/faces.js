@@ -1,4 +1,4 @@
-// The printed and engraved faces: rules plaque, kiosk lettering, clock dial, year/day sign, text signs. Owner: look-props.
+// The printed and engraved faces: rules plaque, kiosk lettering, clock dial, year/day sign, text signs.
 // Each draws on a 2D canvas: FACES.name(g, w, h, templateObject, text). FACES.sizes[name] = [w, h] in pixels.
 // Inside, drawing is in millimetres of the real thing (faceMM), so the canvas can have any size and shape.
 const FACES = { sizes: { rules: [1024, 1024], kiosk: [1024, 128], clock: [512, 512], daysign: [1024, 128], hatch: [64, 128] } };

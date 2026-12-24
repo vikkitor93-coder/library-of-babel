@@ -1,4 +1,4 @@
-// Body shapes for people. Owner: look-people. Included in the app just before npc.js.
+// Body shapes for people. Included in the app just before npc.js.
 // Every shape is in the frame of the bone it hangs on, in metres for a body of 1.72 m: limbs hang down (-y) from their
 // joint, the body faces -z, +x is its right-hand side. Attributes: position, normal, color (tint, multiplies the
 // person's own colour) and ao (1 open .. 0 shaded).

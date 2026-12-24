@@ -1,11 +1,12 @@
 # Joins src/ into self-contained pages.
-#   python3 build.py [out.html]                                   the one-file page (Claude app, tests)
+#   python3 build.py [out.html]                                   the one-file page (to run inside the Claude app, and for tests), with the texts of the real series inside
 #   python3 build.py --site [dir] [--repo owner/name] [--cdn]     the two pages for GitHub Pages, by default into docs/:
+#   --store <address> (either form): the online store for shares that make no short line (share.js). Empty by default
 #                                                                 dir/index.html (public, built without any dev code),
-#                                                                 dir/dev/index.html (the owner's), three.js and the licences.
+#                                                                 dir/dev/index.html (the site owner's), three.js and the licences.
 #                                                                 Only files fit to be public are written there.
 # Dev-only code stands between /*@dev*/ and /*@/dev*/ (HTML: <!--@dev--> and <!--@/dev-->); the public page leaves it out.
-import pathlib, sys, re, subprocess, tempfile, os, json, shutil
+import base64, pathlib, sys, re, subprocess, tempfile, os, json, shutil
 root = pathlib.Path(__file__).resolve().parent; src = root / 'src'; vendor = root / 'vendor' / 'three'
 
 VOICE_NOTICE = """
@@ -33,7 +34,11 @@ def strip(text, name):
         text = re.sub(re.escape(a) + '.*?' + re.escape(b), '', text, flags=re.S)
     return text
 
-def build(kind, out, repo='', local_three=None):
+def series_inline():   # the texts of the real series, packed, for the one-file page: { 'oz-1': '<base64>', ... }. Data at the very end, so the front page does not wait for a megabyte
+    z = {f.stem: base64.b64encode(f.read_bytes()).decode() for f in sorted((src / 'series').glob('*.z'))}
+    return '<script type="application/json" id="serz">%s</script>\n' % json.dumps(z)
+
+def build(kind, out, repo='', local_three=None, series_base='', store=''):
     def rd(n):
         if not (src / n).exists(): return ''
         t = (src / n).read_text()
@@ -42,12 +47,12 @@ def build(kind, out, repo='', local_three=None):
     extra = ['publish.js'] if kind == 'dev' else []
     app = rd('app.js')
     for tag, names in {
-      'WORLD': ['faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'speed.js'], 'EDITOR': ['editor.js'] + extra, 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
-      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js'], 'PLAY': ['play.js'], 'BOOKS': ['voice.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'numbers.js'], 'MAP': ['map.js']}.items():
+      'WORLD': ['faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'speed.js', 'time.js'], 'EDITOR': ['editor.js'] + extra, 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
+      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js'], 'PLAY': ['play.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'numbers.js', 'share-app.js', 'paint.js', 'paint-import.js'], 'MAP': ['map.js']}.items():
         app = app.replace('/*@' + tag + '*/', '\n'.join(stubs.get(n) or rd(n) for n in names))
     # the front page stands before three.js has been asked for: its books and its shelf come first
-    parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo}) + rd('store.js')),
-      'FRONT': ('<script>', '(function () {\n' + '\n'.join(rd(n) for n in ['front-type.js', 'front-books.js', 'front-life.js', 'front-page.js']) + '\n})();\n'), 'MATH': ('<script id="mathsrc">', rd('math.js')), 'WORKER': ('<script type="text/plain" id="wsrc">', rd('worker.js')),
+    parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo, 'series': series_base, 'store': store}) + rd('store.js')),
+      'FRONT': ('<script>', '(function () {\n' + '\n'.join(rd(n) for n in ['front-type.js', 'front-books.js']) + '\n' + (rd('series-data.js') or 'const FRONT_SERIES = [];\n') + '\n'.join(rd(n) for n in ['front-life.js', 'front-page.js', 'share-model.js', 'share.js']) + '\n})();\n'), 'MATH': ('<script id="mathsrc">', rd('math.js')), 'WORKER': ('<script type="text/plain" id="wsrc">', rd('rows-math.js') + rd('worker.js')),
       'SEGMENT': ('<script>', '\n'.join(rd(n) for n in ['geo.js', 'gallery-geo.js', 'props.js', 'tpl-gallery.js', 'tpl-rest.js', 'segment.js'])),
       'APP': ('<script>', app)}
     html = rd('shell.html')
@@ -64,17 +69,18 @@ def build(kind, out, repo='', local_three=None):
     if kind == 'dev': html = html.replace('<title>', '<meta name="robots" content="noindex">\n<title>DEV: ', 1)
     art = rd('art-img.js') + '\n' + rd('art-gi.js')   # generated: textures (tools/textures.py) and baked light (bake/run.sh)
     if art.strip(): html = html.replace('<!--APP-->', '<script>\n' + art + '</script>\n<!--APP-->')
-    html = html.replace('/*@FRONTCSS*/', rd('front.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
+    html = html.replace('/*@FRONTCSS*/', rd('front.css') + rd('paint.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
     for k, (tag, body) in parts.items():
         assert '</script' not in body, k
         html = html.replace('<!--' + k + '-->', tag + '\n' + body + '</script>')
+    if kind == 'app': i = html.rindex('</body>'); html = html[:i] + series_inline() + html[i:]   # the last one: a script writes pages of its own
     if kind == 'site':
         left = [w for w in NOT_PUBLIC if w in html]
         if left: sys.exit('build: dev code is still in the public page: ' + ', '.join(left))
     out.parent.mkdir(parents=True, exist_ok=True); out.write_text(html); print(out.name if kind == 'app' else str(out), round(len(html) / 1024), 'KB')
     # syntax check of every inline script (a mistake here would otherwise show up as a page that never loads)
     bad = 0
-    for i, m in enumerate(re.finditer(r'<script(?![^>]*text/plain)(?![^>]*src=)[^>]*>(.*?)</script>', html, re.S)):
+    for i, m in enumerate(re.finditer(r'<script(?![^>]*text/plain)(?![^>]*application/json)(?![^>]*src=)[^>]*>(.*?)</script>', html, re.S)):
         with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f: f.write(m.group(1))
         r = subprocess.run(['node', '--check', f.name], capture_output=True, text=True); os.unlink(f.name)
         if r.returncode: bad = 1; print('SYNTAX ERROR in script', i, '\n' + '\n'.join(r.stderr.split('\n')[1:5]))
@@ -84,13 +90,14 @@ A = sys.argv[1:]
 def take(flag, default=None):
     if flag not in A: return default
     i = A.index(flag); v = A[i + 1]; del A[i:i + 2]; return v
-repo = take('--repo', ''); cdn = '--cdn' in A
+repo = take('--repo', ''); store = take('--store', ''); cdn = '--cdn' in A
 if cdn: A.remove('--cdn')
 if A[:1] == ['--site']:
     d = pathlib.Path(A[1]).resolve() if len(A) > 1 else root / 'docs'
-    bad = build('site', d / 'index.html', repo, None if cdn else '') | build('dev', d / 'dev' / 'index.html', repo, None if cdn else '../')
+    bad = build('site', d / 'index.html', repo, None if cdn else '', 'series/', store) | build('dev', d / 'dev' / 'index.html', repo, None if cdn else '../', '../series/', store)
+    if (src / 'series').exists(): shutil.copytree(src / 'series', d / 'series', ignore=shutil.ignore_patterns('*.json'), dirs_exist_ok=True)   # the texts of the real series, one small file for each volume (public domain)
     (d / '.nojekyll').write_text('')   # tells GitHub Pages to put the files online as they are: nothing is built there
     if not cdn: shutil.copytree(vendor, d / 'vendor', dirs_exist_ok=True)
     (d / 'licences.txt').write_text(notices())
     sys.exit(bad)
-sys.exit(build('app', pathlib.Path(A[0]) if A else root / 'index.html', repo))
+sys.exit(build('app', pathlib.Path(A[0]) if A else root / 'index.html', repo, store=store))

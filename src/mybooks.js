@@ -238,10 +238,10 @@ const MyB = (function () {
     opt = opt || {}; if (!opt.content && planted().length) try { const o = await plantedAt(c); if (o) { const B = await FP.book(o.id, ''); opt = Object.assign({}, opt, { content: strBytes(B.str) }); } } catch (e) { logError('Your book at this place could not be opened: ' + e.message); }
     return openWas(c, opt);
   };
-  const shelfWas = openShelf;   // and in the close-up of its shelf, its spine shows its own first words
+  const shelfWas = openShelf;   // and in the close-up of its shelf, its spine shows how its own text begins
   openShelf = function (c, slot) {
     shelfWas(c, slot);
-    for (const o of planted()) { const p = o.place; if (p.side !== c.side || p.shelf !== c.shelf) continue; spotOf(o).then(q => { if (shelfAt !== c || !BM.sEq(q.floor, c.floor) || !BM.sEq(q.seg, c.seg)) return; const put = () => { if (shelfAt !== c) return; peekDone.add(p.vol); const el = $('pk' + p.vol); if (el) el.textContent = o.title.slice(0, 22); }; put(); setTimeout(put, 700); }).catch(() => { }); }
+    for (const o of planted()) { const p = o.place; if (p.side !== c.side || p.shelf !== c.shelf) continue; Promise.all([spotOf(o), FP.book(o.id, '')]).then(([q, B]) => { if (shelfAt !== c || !BM.sEq(q.floor, c.floor) || !BM.sEq(q.seg, c.seg)) return; const put = () => { if (shelfAt !== c) return; peekDone.add(p.vol); const el = $('pk' + p.vol); if (el) el.textContent = BM.textStart(B.str.slice(0, BM.PAGE), 22); }; put(); setTimeout(put, 700); }).catch(() => { }); }
   };
 
   // ---------- save as a file ----------
@@ -313,7 +313,7 @@ const MyB = (function () {
   mSave.onclick = () => { const b = st.book; if (!b) return; const title = $('rTitle').textContent; goBack(); saveSheet(() => fromBook(b), title, !!b.fb); };
 
   /*@dev*/
-  // the owner's builds: every book of the front page can be changed, and what was taken off can be put back
+  // the site owner's builds: every book of the front page can be changed, and what was taken off can be put back
   FP.dev = true;
   FP.after = () => {
     let b = $('fpBack'); const n = FP.lay.gone.length; if (!n) { if (b) b.remove(); return; }

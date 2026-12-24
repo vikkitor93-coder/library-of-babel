@@ -275,6 +275,7 @@ function resize() {
 function render() {
   if (!scene3 || window.__noRender || START.hold3D) return;
   if (ed.on) { edRender(); return; }
+  if (FF.k >= 1 && ffDraw()) return;   // a fast fall: the streaks alone (fall-fast.js)
   const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (LENS.k > 1 && !pc) lensEye(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
   if (camera.fov !== T.fov) { camera.fov = T.fov; camera.updateProjectionMatrix(); }
@@ -282,6 +283,7 @@ function render() {
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
   preRender(); updateWaterFx(); npcRender(); lkDust(performance.now());
   lkRender(scene, camera);
+  if (FF.k > 0) ffDraw();
 }
 // positions in segment-local x (side 1 is turned round)
 function tagX(tag, side) { const d = TPL.objects.find(o => o.tag === tag); const x = d ? eff(d, TPL).p[0] : 1.5; return side ? G.segLen - x : x; }

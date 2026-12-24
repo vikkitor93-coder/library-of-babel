@@ -183,7 +183,7 @@ function edInspectorHTML() {
 }
 function edFillNumbers(o) { ['pos', 'rot', 'scale'].forEach(k => [0, 1, 2].forEach(i => { const el = $(`f_${k}_${i}`); if (el && document.activeElement !== el) el.value = o[k][i]; })); }
 const PALETTE = [['box', 'Box'], ['cylinder', 'Cylinder'], ['sphere', 'Sphere'], ['plane', 'Plane'], ['stairs', 'Stairs'], ['rail', 'Rail'], ['light', 'Lamp (point light)'], ['spot', 'Spot light'], ['text', 'Text sign']];
-const STOCK = ['clock', 'daysign', 'rules', 'kiosk', 'fountain', 'bed1Frame', 'bed1Pillow', 'sink', 'mirror', 'showerTray', 'swFlightUp', 'hallLamp', 'pil1', 'balusters', 'posts', 'rail', 'strip', 'beams', 'carpet'].filter(id => SEGT.DEFAULT.objects.some(x => x.id === id));
+const STOCK = ['clock', 'daysign', 'rules', 'kiosk', 'hallFountain', 'bed1Frame', 'bed1Pillow', 'sink', 'mirror', 'showerTray', 'swFlightUp', 'hallLamp', 'pil1', 'balusters', 'posts', 'rail', 'strip', 'beams', 'carpet'].filter(id => SEGT.DEFAULT.objects.some(x => x.id === id));
 function edAddHTML() {
   return `<p class="small">New objects appear where the view is centred.</p><div class="row">${PALETTE.map(p => `<button type="button" data-add="${p[0]}">${p[1]}</button>`).join('')}</div>
   <p class="small">Library pieces</p><div class="row">${STOCK.map(id => { const o = SEGT.DEFAULT.objects.find(x => x.id === id); return `<button type="button" data-stock="${id}">${esc(o.name)}</button>`; }).join('')}</div>`;
@@ -379,7 +379,7 @@ async function edSelfTests() {
     ed.draft = SEGT.clone(SEGT.DEFAULT); edObj('rail').color = '#335577'; edRebuild(); edApply();
     const fr = lib.children.find(m => m.userData.items && m.userData.items.some(i => i.o.type === 'bedframe')), rl = lib.children.find(m => m.userData.items && m.userData.items.some(i => i.o.id === 'rail'));
     ok('bed frames share the railing material (change one, both change)', fr && rl && fr.material === rl.material && fr.material.color.getHexString() === '335577');
-    ok('novella layout: 7 beds with mattress, sheet, pillow, blanket, smock; fountain, shower, sink, mirror, stairwell; no bridges', ['Frame', 'Mattress', 'Sheet', 'Pillow', 'Blanket', 'Smock'].every(k => SEGT.DEFAULT.objects.filter(o => /^bed\d/.test(o.id) && o.id.endsWith(k)).length === 7) && ['fountain', 'sink', 'mirror', 'showerGlass', 'swFlightUp', 'swFlight2'].every(id => SEGT.DEFAULT.objects.some(o => o.id === id)) && !('bridgeEvery' in SEGT.DEFAULT.g));
+    ok('novella layout: 7 beds with mattress, sheet, pillow, blanket, smock; fountain, shower, sink, mirror, stairwell; no bridges', ['Frame', 'Mattress', 'Sheet', 'Pillow', 'Blanket', 'Smock'].every(k => SEGT.DEFAULT.objects.filter(o => /^bed\d/.test(o.id) && o.id.endsWith(k)).length === 7) && ['hallFountain', 'kiosk', 'sink', 'mirror', 'showerGlass', 'swFlightUp', 'swFlight2'].every(id => SEGT.DEFAULT.objects.some(o => o.id === id)) && !('bridgeEvery' in SEGT.DEFAULT.g));
     // another layout: the address maths follows it
     ed.draft = SEGT.clone(SEGT.DEFAULT); ed.draft.g.layout = { shelves: 5, perShelf: 37 }; edRebuild(); edApply();
     const f = await call('find', { text: 'layout test', start: 3200 * 7 + 5, filler: 'random', seed: 5 });

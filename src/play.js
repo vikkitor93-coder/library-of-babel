@@ -52,9 +52,10 @@ gl.addEventListener('wheel', e => { if (ed.on || sheetOpen()) return; e.preventD
 gl.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 function startMouseLook() {
   input.mouseLook = true; $('cross').classList.add('on');
-  try { const p = gl.requestPointerLock && gl.requestPointerLock(); if (p && p.catch) p.catch(() => toast('Mouse look on (the frame blocked pointer lock). Move the mouse to look. Esc to stop.', 3500)); } catch (err) { }
-  toast('Mouse look on. Esc to stop.', 1800);
+  try { const p = gl.requestPointerLock && gl.requestPointerLock(); if (p && p.catch) p.catch(() => mouseSaid('Mouse look on (the frame blocked pointer lock). Move the mouse to look. Esc to stop.', 3500)); } catch (err) { }
+  mouseSaid('Mouse look on. Esc to stop.', 1800);
 }
+let mouseTold = false; function mouseSaid(msg, ms) { if (!mouseTold) toast(msg, ms); mouseTold = true; }   // once a visit
 function stopMouseLook() { input.mouseLook = false; $('cross').classList.remove('on'); try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && input.mouseLook && input.lockedOnce) stopMouseLook(); if (document.pointerLockElement) input.lockedOnce = true; });
 window.addEventListener('keydown', e => {
@@ -104,11 +105,11 @@ function setGyro(on) {
 
 // ---------- the centre crosshair: what you look at, and E / Use ----------
 let aim = null, aimT = 0;
-function centerHit() {
+function centerHit(at) { // at: a point of the picture (-1..1) instead of the middle: the mouse pointer (interact.js)
   if (!scene3 || !lib) return null;
   const pc = poseCamera();
   camera.position.set(pc ? pc.x : st.x, pc ? pc.y : st.y + pl.eye, pc ? pc.z : st.z); camera.rotation.set(st.pitch, st.yaw, 0); camera.updateMatrixWorld();
-  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); raycaster.far = 4.5;
+  raycaster.setFromCamera(new THREE.Vector2(at ? at.x : 0, at ? at.y : 0), camera); raycaster.far = 4.5;
   const targets = (overlay ? overlay.children : []).concat(npcPickables());
   const hits = rayLib(raycaster).concat(raycaster.intersectObjects(targets, true)).sort((a, b) => a.distance - b.distance).filter(h => !h.object.isSprite && !(h.object.isInstancedMesh && h.object.userData.single && isHiddenInst(h.object, h.instanceId)));
   const h = hits[0], bk = bookUnder(raycaster); raycaster.far = Infinity;
@@ -169,7 +170,7 @@ const STEP = 1 / 60; let acc = 0, lastT = performance.now(), fpsN = 0, fpsT = 0,
 function lensEye(p) { const u = 1 - Math.min(1, acc / STEP), dx = LENS.x - st.x, dy = LENS.y - st.y, dz = LENS.zz - st.z; if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.5) { p.x += dx * u; p.y += dy * u; p.z += dz * u; } }
 function update(dt) {
   LENS.x = st.x; LENS.y = st.y; LENS.zz = st.z;
-  if (!st.paused) st.time += dt * T.timeScale / 60;
+  BabelTime.tick(dt);
   checkDawn(); npcBooks(false);
   if (sheetOpen() || ed.on) return;
   let mx = input.mx, my = input.my;
@@ -183,7 +184,8 @@ function update(dt) {
     const sp = T.speed * 6 * dt, fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), rx = Math.cos(st.yaw), rz = -Math.sin(st.yaw);
     st.x += (fx * -my + rx * mx) * sp; st.z += (fz * -my + rz * mx) * sp; st.y += Math.sin(st.pitch) * -my * sp;
     if (K.has(' ')) st.y += sp; if (K.has('c') || K.has('control')) st.y -= sp;
-  } else physicsStep(dt, mag < 0.06 ? 0 : mx, mag < 0.06 ? 0 : my);
+  } else if (FF.on) ffStep(dt);
+  else physicsStep(dt, mag < 0.06 ? 0 : mx, mag < 0.06 ? 0 : my);
   // recycle: the player stays in the anchor segment and floor; the anchor moves instead
   // (at the end of a corridor there is no next segment to step into: the stairwell that sticks out there still belongs to the last one)
   const next = d => st.fly || edgeAt(0, d) !== 0;
@@ -235,8 +237,8 @@ function frame(now) {
   if (replay) replayStep(now);
   /*@/dev*/
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
-  fallFx(dt); lensTick(dt); lkAutoTick(dt); startWatch(dt); safeTick(dt);
-  if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on) { aimT = now; aim = centerHit(); const l = aimLabel(aim); const el = $('aim'); el.textContent = l; el.classList.toggle('hidden', !l); $('cross').classList.toggle('hot', !!l); }
+  fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(dt); safeTick(dt);
+  if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
   if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else render(); }
   SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;
 }
@@ -271,7 +273,7 @@ function audioWake() {
     const A = new (window.AudioContext || window.webkitAudioContext)(), len = A.sampleRate * 2, buf = A.createBuffer(1, len, A.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     const src = A.createBufferSource(); src.buffer = buf; src.loop = true; const f = A.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 0.6;
-    const g = A.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(A.destination); src.start(); audio = { A, g, f };
+    const bus = soundGraph(A), g = A.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(bus.wind); src.start(); audio = { A, g, f, bus };
   } catch (e) { audio = { failed: true }; }
 }
 // speed lines: faint vertical streaks in the world around you (one small draw call). The old full-screen CSS stripes
@@ -296,11 +298,12 @@ function fallFx(dt) {
   const w = $('wind'); if (w && w.style.display !== 'none') w.style.display = 'none';
   streaks(dt, T.speedLines && pl.fallT > 1 ? Math.min(1, pl.fallT - 1) * sp * 0.3 : 0);
   const fallUi = pl.falling && !sheetOpen();
+  document.body.classList.toggle('falling', fallUi);
   $('bGrab').classList.toggle('hidden', !fallUi); $('bGrab').textContent = canGrab() ? 'Grab the railing (G)' : 'Too far to grab'; $('bGrab').disabled = !canGrab(); $('bWake').classList.toggle('hidden', !fallUi);
   $('fallInfo').classList.toggle('hidden', !fallUi);
   if (fallUi) $('fallInfo').textContent = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s';
   if (camera) { const want = T.fov + sp * 18; if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
-  if (audio && audio.g) { audio.g.gain.value = sp * 0.35; audio.f.frequency.value = 300 + sp * 900; }
+  if (audio && audio.g && !FF.on) { soundRamp(audio.g, T.sound ? sp * sp * SND_WIND : 0); audio.f.frequency.value = 300 + sp * 900; }   // the speed squared: it comes up gently
 }
 
 // =====================================================================

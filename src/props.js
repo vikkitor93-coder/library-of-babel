@@ -1,4 +1,4 @@
-/* Rest-area architecture and furniture (doorways, clock, plaque, kiosk, fountains, beds, bathroom, stairwell). Owner: look-props.
+/* Rest-area architecture and furniture (doorways, clock, plaque, kiosk, fountains, beds, bathroom, stairwell).
    Register types on GEO.types; see geo.js for the part format. Local frame of every type: x right, y up, +z towards the
    person looking at it. No DOM here (the light baker runs this file in node). Big flat faces are not split here:
    BAKE.refine does that for the baked light. */
@@ -165,7 +165,12 @@
       if (y0 < 2.02) out.push(china(run([[z - 0.001, yl + 1.999], [z + 0.004, yl + 2.001], [z + 0.004, yl + 2.024], [z - 0.001, yl + 2.026]], -L / 2, L / 2)), china(run([[z - 0.001, yl + 2.026], [z + 0.004, yl + 2.029], [z + 0.005, yl + 2.04], [z + 0.005, yl + 2.09], [z + 0.003, yl + 2.097], [z - 0.002, yl + 2.1]], -L / 2, L / 2)));
       out.push(plaster(strip(Math.max(2.095, y0), top, z - 0.0015)));
     } else {
-      out.push(plaster(strip(Math.max(y0, dado ? dado - 0.02 : 0), top, z)));
+      const lo = Math.max(y0, dado ? dado - 0.02 : 0);
+      if (p.hw) { // a hole in the plaster (params: hx = its middle along the wall, hw = width, hy0 to hy1 = heights above the floor)
+        const a = p.hx - p.hw / 2, b = p.hx + p.hw / 2, g = 0.06, xs = [-L / 2, a - g, a, b, b + g, L / 2], ys = [lo, p.hy0, p.hy1, p.hy1 + g, top], q = [];
+        for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) if (i !== 2 || j !== 1) q.push(flat([xs[i], yl + ys[j], z], [xs[i + 1] - xs[i], 0, 0], [0, ys[j + 1] - ys[j], 0]));   // squares round the hole, corner to corner; the narrow ring keeps the frame's shade in the baked light close to it
+        out.push(plaster(q));
+      } else out.push(plaster(strip(lo, top, z)));
       if (dado && y0 < dado) {
         const n = Math.max(1, Math.round(L / 1.25)), w = L / n, G = [], zz = z + 0.012, b = 0.005, h = dado - 0.17; // slabs with a fine joint between them
         for (let i = 0; i < n; i++) { const x0 = -L / 2 + i * w, x1 = x0 + w; G.push(flat([x0 + b, Y + 0.12, zz], [w - 2 * b, 0, 0], [0, h, 0]), flat([x0, Y + 0.12, z + 0.004], [b, 0, 0.008], [0, h, 0]), flat([x1 - b, Y + 0.12, zz], [b, 0, -0.008], [0, h, 0])); }
@@ -289,6 +294,23 @@
     const L = face(w - 0.3, 0.1, 0, fy + 0.0685, d / 2 - 0.0225), L2 = L.clone(); L2.rotateY(PI); const body = marble(M); body.collide = true;
     return [body, marble(cbox(w - 0.07, 0.09, d - 0.07, 0.004, 0, Y + 0.045, 0, 'bt')), steel(B), paint(K, '#cfd1ce'), { geo: merge(G), flat: true, finish: 'hatch', color: '#ffffff', rough: 0.6, metal: 0, emissive: '#ffffff', emi: 0.3, collide: false }, P(lamp, 'none', '#ffffff', { rough: 1, metal: 0, emissive: '#fff6e8', emi: 1 }),
       { geo: merge([L, L2]), flat: true, finish: 'kiosk', color: '#ffffff', rough: 0.3, metal: 0, emi: 0, collide: false }];
+  });
+  // food dispenser set into a wall: z = 0 is the wall's face, the lit niche goes back 9 cm behind it, only the marble frame
+  // and the sill (4 cm, as far as the dado cap) stand out. A hole of the same size is left in the wall
+  def('dispenser', (o, s) => {
+    const [w, h] = s, Y = -h / 2, top = h / 2, j = 0.042, iw = w - 2 * j, y0 = Y + 0.032, y1 = top - 0.13, nh = y1 - y0, mid = (y0 + y1) / 2, back = -0.086;
+    const M = [cbox(w, top - y1, 0.02, 0.004, 0, (y1 + top) / 2, 0.006), cbox(w + 0.024, 0.02, 0.036, 0.005, 0, top - 0.008, 0.012)];
+    for (const x of [-1, 1]) M.push(cbox(j + 0.002, nh, 0.018, 0.004, x * (iw / 2 + j / 2), mid, 0.005));
+    const sill = marble(cbox(w + 0.016, 0.034, 0.126, 0.006, 0, Y + 0.015, -0.023)); sill.collide = true;
+    const inner = merge([face(iw, nh, 0, mid, back), face(-back, nh).rotateY(PI / 2).translate(-iw / 2, mid, back / 2), face(-back, nh).rotateY(-PI / 2).translate(iw / 2, mid, back / 2)]);
+    const rear = paint(cbox(iw, nh, 0.004, 0, 0, mid, back - 0.003), '#cfd1ce'); rear.collide = true;
+    const B = [mould(rectPath(iw, nh, 0, mid), [[-0.001, -0.001], [-0.001, 0.008], [0.003, 0.012], [0.008, 0.012], [0.011, 0.008], [0.011, -0.001]], { closed: true, z: 0.008 }),
+      cbox(iw - 0.07, 0.006, 0.08, 0.003, 0, y0 + 0.005, -0.03), tube(rrect(iw - 0.07, 0.08, 0.02, 2).map(q => [q[0], y0 + 0.011, q[1] - 0.03]), 0.004, 5, { closed: true }),   // the tray
+      rod([0, y1, -0.048], [0, y1 - 0.04, -0.048], 0.02, 10), rod([0, y1 - 0.04, -0.048], [0, y1 - 0.058, -0.048], 0.011, 8),   // the spout
+      rose([[0.017, 0], [0.017, 0.005], [0.011, 0.007], [0.011, 0.011], [0, 0.015]], 10, iw / 2 + j / 2, mid, 0.013)];   // the button
+    const lit = (geo, color, emi) => ({ geo, flat: true, finish: 'hatch', color, rough: 0.6, metal: 0, emissive: color, emi, collide: false });
+    return [marble(M), sill, steel(B), rear, lit(inner, '#ffffff', 0.3), lit(flat([iw / 2, y1 - 0.001, back], [-iw, 0, 0], [0, 0, -back]), '#fff6e8', 0.8),
+      { geo: face(w - 0.08, (w - 0.08) / 8, 0, (y1 + top) / 2 - 0.01, 0.0175), flat: true, finish: 'kiosk', color: '#ffffff', rough: 0.3, metal: 0, emi: 0, collide: false }];
   });
   // marble pedestal of a drinking fountain; the basin stands on it as its own object
   def('fountain', (o, s) => {

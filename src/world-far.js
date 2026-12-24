@@ -248,7 +248,7 @@ void relief(int q, float yy, float xl, float m, float f, float near) { // near 0
 // Only beyond that, round the axis of the view, 2^j floors become one bigger floor with the same profile, so the picture never melts into a flat tone.
 // The same for the rest areas (FINEX): every column of light stands by itself until they are closer than that. Groups are counted by the running number of
 // floor and segment, so they stand still in the library while you move, and one size melts into the next.
-// (Groups began at 10 and 14 pixels before: thick pleats round the axis, and most columns missing. The user did not like it, 2026-12-22.)
+// (Groups began at 10 and 14 pixels before: thick pleats round the axis, and most columns missing. Replaced by the finer steps above.)
 #define FINE (3.4 * (0.4 + 0.6 * uTab.w))
 #define FINEX (3.2 * (0.4 + 0.6 * uTab.w))
 float grp(float i, float u, float g) { return (mod(i + 0.5, g) - 0.5 + u) / g; }               // number i, place u in it -> place 0..1 in a group of g
@@ -428,14 +428,23 @@ varying vec2 vNdc;
 uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec3 cRoomWall; uniform vec4 uShelf2, uTab;
 ${LK.GLSL}${FAR_LIB}
 float cov(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
+float lnE(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }
+uniform vec4 uBnd, uEdge;      // the library's ends: x low / high, y low / high (as in the full view), and where the slabs of the end walls begin
 void main() {
   if (uOn < 0.5) discard;
   vec3 o = cameraPosition; gD = uRot * vec3(vNdc * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0); gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0); if (abs(gD.z) < 1e-6) gD.z = 1e-6; shx = slt = 0.0;
+  // where the library ends along this ray: the plain bottom (1), the plain top (2), an end wall (3). Nothing of it is drawn past that
+  float tB = 1e30, bk = 0.0;
+  if (gD.x < 0.0 && uBnd.x > -1e29) { float u = (uBnd.x - o.x) / gD.x; if (u > 0.0 && u < tB) { tB = u; bk = 3.0; } }
+  if (gD.x > 0.0 && uBnd.y < 1e29) { float u = (uBnd.y - o.x) / gD.x; if (u > 0.0 && u < tB) { tB = u; bk = 3.0; } }
+  if (gD.y < 0.0 && uBnd.z > -1e29) { float u = (uBnd.z - o.y) / gD.y; if (u > 0.0 && u < tB) { tB = u; bk = 1.0; } }
+  if (gD.y > 0.0 && uBnd.w < 1e29) { float u = (uBnd.w - o.y) / gD.y; if (u > 0.0 && u < tB) { tB = u; bk = 2.0; } }
   float R = uG.z, W = uG.w, L = uG.x, H = uG.y, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0, s = gD.z > 0.0 ? 1.0 : -1.0, side = s, t = 0.0, m = gD.y / abs(gD.z); vec4 rail = vec4(0.0); bool stop = false;
   if (az > R) { // from our own gallery: does the ray end in it?
     side = so; float k = floor(o.y / H), y0 = k * H, tz = (s == so ? so * uShelf.x - o.z : so * R - o.z) / gD.z, ty = gD.y > 1e-7 ? (y0 + H - 0.36 - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30; stop = s == so || ty < tz; if (!stop) side = s;
   }
   float far = 0.0, xr = 0.0;
+  bool endFirst = !stop && (side * R - o.z) / gD.z > tB; if (endFirst) stop = true;      // the end of the library comes before the railing across: nothing of the galleries on the way
   if (!stop) { // over the chasm: the railing there
     t = (side * R - o.z) / gD.z; vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0; slant(vec3(tn * gD.x, gD.yz)); vec3 gx = t * (gDX - gD * (gDX.z / gD.z)), gy = t * (gDY - gD * (gDY.z / gD.z)); lpH = 0.5 * length(vec2(gx.x, gy.x));
     float k = floor((p.y - uPRail.z) / H), yy = p.y - k * H, x = mod(p.x, L), f = 0.5 * length(vec2(gx.y, gy.y)) + 1e-4; if (side > 0.0) x = L - x; vec2 a = vec2(tn * gx.x, gx.y), b = vec2(tn * gy.x, gy.y);
@@ -453,9 +462,21 @@ void main() {
     float tw = (side * W - o.z) / gD.z; vec3 w = o + gD * tw; float X = mod(w.x, L); if (side > 0.0) X = L - X; X = X > 0.5 * L ? X - L : X; vec2 sc = vec2(uPRest.y, uPRest.w); vec4 r = pic(tRest, clamp((vec2(X, w.y - y0) - uPRest.xz) * sc, 0.002, 0.998), a * sc, b * sc); float Y = clamp((w.y - y0) / 2.2, 0.0, 1.0);
     vec3 room = cRoomWall * (uDay * mix(0.03, 0.17, Y) + uNight * 0.4 + (X < 1.55 ? uLampC[1] * 0.60 : uLampC[2] * 0.62) * mix(0.75, 1.15, Y)); c = r.rgb * r.a; add = room * (1.0 - r.a);
   } else { // the shelves: rows of books with a dark gap over each, and the boards
-    float pit = uShelf2.y, v = P.y - uShelf.y, y = v - floor(v / pit) * pit, w = smoothstep(0.4, 1.0, 2.0 * fy / pit), g = mix(cov(y, fy, 0.36, pit - 0.02), 0.17, w), S = abs(gD.x / gD.z); c = mix(vec3(0.74, 0.715, 0.665) * mix(1.0, 1.10, clamp(S * 0.05, 0.0, 1.0)), vec3(0.16), g); if (v < 0.0 || v > pit * uShelf2.x) c = vec3(0.6); vec2 sc = vec2(uPBay.y, uPBay.w); vec4 r = pic(tBay, vec2(x - uShelf.z, P.y - uPBay.z) * sc, a * sc, b * sc); c = mix(c, r.rgb, r.a);
+    float pit = uShelf2.y, v = P.y - uShelf.y, y = v - floor(v / pit) * pit, w = smoothstep(0.4, 1.0, 2.0 * fy / pit), g = mix(cov(y, fy, 0.36, pit - 0.02), 0.17, w), S = abs(gD.x / gD.z); c = mix(vec3(0.74, 0.715, 0.665) * mix(1.0, 1.10, clamp(S * 0.05, 0.0, 1.0)), vec3(0.16), g); if (uEmD.z > 0.5) c = mix(c, vec3(0.50, 0.50, 0.49), emShare(vec2(q.x / L, k + uEmD.w + P.y / H), vec2(max(0.5 * length(vec2(gx.x, gy.x)) / L, 1e-4), max(fy / H, 1e-3))));      // after the last book: empty shelves
+    if (v < 0.0 || v > pit * uShelf2.x) c = vec3(0.6); vec2 sc = vec2(uPBay.y, uPBay.w); vec4 r = pic(tBay, vec2(x - uShelf.z, P.y - uPBay.z) * sc, a * sc, b * sc); c = mix(c, r.rgb, r.a);
   }
-  vec3 E = relight(vec3(1.0), P, n); c = c * E + add;
+  vec3 E;
+  if (endFirst || tB < te) { // past this point there is no library: its plain bottom, top or end wall, lit as the full view lights them (the baked light at the edge of the gallery, without the lamps)
+    vec3 pB = o + gD * tB, ge = tB * (gDX - gD * ((bk > 2.5 ? gDX.x : gDX.y) / (bk > 2.5 ? gD.x : gD.y))), he = tB * (gDY - gD * ((bk > 2.5 ? gDY.x : gDY.y) / (bk > 2.5 ? gD.x : gD.y))); float w = min(abs(pB.z), W - 0.1); vec2 qq, sz; vec3 nn; float yl = 0.02, kk = 1.0;
+    if (bk < 1.5) { qq = vec2(mod(pB.x, L) / L * 40.0, pB.z / R * 10.0); sz = vec2(L / 40.0, R / 10.0); nn = vec3(0.0, 1.0, 0.0); }
+    else if (bk < 2.5) { qq = vec2(pB.x + uEdge.x, pB.z + R) / vec2(6.1, 4.3); sz = vec2(6.1, 4.3); nn = vec3(0.0, -1.0, 0.0); kk = 1.7; }
+    else { qq = vec2(pB.z + R, pB.y + uEdge.y) / vec2(6.1, 4.3); sz = vec2(6.1, 4.3); nn = vec3(gD.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); kk = 0.98 + 0.12 * exp(min(0.0, abs(pB.z) - R) / 4.0); }
+    float fe = max(length(vec2(length(bk > 2.5 ? ge.zy : ge.xz), length(bk > 2.5 ? he.zy : he.xz))) * 0.7, 0.002); vec2 ej = (0.5 - abs(fract(qq) - 0.5)) * sz;
+    float jt = max(lnE(ej.x, bk < 1.5 ? 0.003 : 0.005, fe), lnE(ej.y, bk < 1.5 ? 0.003 : 0.005, fe));
+    c = bk < 1.5 ? vec3(0.80, 0.79, 0.73) * MARBN * 0.8 * (1.0 - 0.38 * jt) : vec3(0.80, 0.80, 0.795) * (1.0 - 0.12 * jt);
+    if (bk > 1.5) yl = mix(mod(pB.y, H), 1.9, smoothstep(0.4, 1.6, fe));
+    vec3 e = giRaw(nn, w, yl, 0.0); E = (lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e)))) * kk; c *= E * lkDim(tB * length(gD)); far = 0.0;
+  } else { E = relight(vec3(1.0), P, n); c = c * E + add; }
   // many floors in one pixel: their average, or the lines would weave patterns
   if (far > 0.0) { float z = cov(xr > 0.5 * L ? xr - L : xr, max(lpH, 0.01), 0.0, uShelf.z); c = mix(c, mix(vec3(0.52), vec3(0.50), z) * E, far * 0.6); }
   c = mix(lkTone(c), lkTone(rail.rgb * E), rail.a * (1.0 - 0.5 * far)); gl_FragColor = vec4(lkSrgb(c), 1.0);

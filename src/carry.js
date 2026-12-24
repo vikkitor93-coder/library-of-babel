@@ -284,8 +284,8 @@ function slotGlow(now) {
 const kg = n => (n * T.bookKg).toFixed(1) + ' kg';
 function bagDraw() { // the bar at the bottom: what is in your hand, how many books you carry
   const n = CARRY.list.length, h = held; $('heldBox').classList.toggle('hidden', !h); $('hBooks').classList.toggle('hidden', !n); $('hCount').textContent = n; $('hBooks').setAttribute('aria-label', 'Your books: ' + n);
-  $('heldNum').classList.toggle('hidden', !(h && h.kind === 'book')); if (h && h.kind === 'book') $('heldNum').innerHTML = floorHTML(h.book) + '<br>No. ' + bookNumHTML(h.book, true);
-  if (h) $('heldText').textContent = h.kind === 'book' ? cap1(bookNo(h.book)) + ', shelf ' + (h.book.shelf + 1) : 'Holding: ' + heldName(h);
+  $('heldNum').classList.toggle('hidden', !(h && h.kind === 'book')); if (h && h.kind === 'book') $('heldNum').innerHTML = 'No. ' + bookNumHTML(h.book, true);
+  if (h) $('heldText').textContent = h.kind === 'book' ? 'Shelf ' + (h.book.shelf + 1) + ' \u00b7 Book ' + BM.fmtInt(h.book.vol + 1) : 'Holding: ' + heldName(h);
   $('hRead').classList.toggle('hidden', !(h && h.kind === 'book')); $('hEat').classList.toggle('hidden', !(h && h.kind === 'food')); if (h && h.kind === 'food') $('hEat').textContent = h.drink ? 'Drink it' : 'Eat it';
   if (navStack.includes('bag')) bagList();
 }
@@ -332,7 +332,7 @@ function dawnBooks() {
 // ---------- keeping it all when the page is closed ----------
 // Places are kept as recipes, like bookmarks: a start (the numbers of a small place, a search, a random seed, a place saved on this device)
 // and the steps from there. Many books share a start, so each is written once.
-const today = () => Math.floor((st.time - 360) / 1440);
+const today = () => Math.floor((BabelTime.own() - 360) / 1440);   // the saved books belong to the own time, also while the world clock is on the wall
 let booksT = 0, booksWait = null; const bigPlaces = [];
 function savedPlace(x) { let q = bigPlaces.find(p => p.floor === x.floor && p.seg === x.seg); if (!q) bigPlaces.push(q = { floor: x.floor, seg: x.seg, r: placeRecipe(x.floor, x.seg) }); return q.r; }   // found by a text too long to keep: the place itself is saved on this device, once
 function saveBooksSoon() { clearTimeout(booksT); booksT = setTimeout(saveBooks, 500); }

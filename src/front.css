@@ -80,6 +80,24 @@ background-position:0 0,0 0,0 0,0 var(--t),0 var(--t),0 var(--t),0 100%,0 calc(v
 @media (max-height:850px) and (max-width:559px){#loading{--v:62px;--bh:124px}#fpTop{padding-top:100px;padding-bottom:12px}.fc{display:flex;flex-direction:column}.fc .go{order:1;margin-top:6px}.fc .note{order:2;margin-top:11px}.fc .meta,.fc .spot{order:3}.fc .fact{order:4}.fc .more{order:5}}
 @media (max-height:720px) and (max-width:559px){#loading{--v:44px;--bh:88px}#fpTop{padding-top:66px;padding-bottom:9px}#fpTop h1{margin-bottom:3px}#fpTop p,.fs>p{font-size:14px}.fs h2{font-size:20px}.fs-r{padding-top:5px;padding-bottom:36px}.fs-r::before{height:50px}.fs-r::after{bottom:36px}.fs{background:linear-gradient(180deg,rgba(12,14,21,.6),rgba(12,14,21,.82) 80px,rgba(12,14,21,.93) 180px,var(--night) 245px)}.fc{padding-top:9px}.fc h3{font-size:22px}}
 @media (min-width:760px) and (min-height:521px){#fpBar{justify-content:center}#loading #fpIn{max-width:460px}.fc{max-width:760px}#fpTop{padding-top:140px}}
+/* ---------- the page answers: a press on any button, and a sheen on the way in while the library is being built ---------- */
+.fb:active .pull{translate:0 -5px}
+#loading button:not(.fb):active{scale:.965}
+#loading:not(.still) #fpIn::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,rgba(255,240,224,0) 32%,rgba(255,240,224,.17) 50%,rgba(255,240,224,0) 68%);transform:translateX(-100%);animation:fpsheen 2.8s ease-in-out infinite}
+@keyframes fpsheen{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.fb:active .pull{translate:none}#loading button:not(.fb):active{scale:none;opacity:.8}}
+/* the light and shadow of a book that is under the mouse, or has the keyboard */
+.fb .vol::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .17s;background:radial-gradient(120% 62% at 50% 30%,rgba(255,190,96,.34),rgba(255,190,96,.1) 55%,rgba(255,190,96,0) 78%);box-shadow:0 9px 13px -2px rgba(12,8,6,.8),-8px 4px 13px -4px rgba(4,4,10,.6),8px 4px 13px -4px rgba(4,4,10,.6)}
+.fb:focus-visible{z-index:5;outline:3px solid #f0c6bb;outline-offset:-3px}
+.fb:focus-visible .vol::before{opacity:1}.fb:focus-visible .slip{filter:none}
+@media (prefers-reduced-motion:no-preference){.fb .pull{transition:transform .28s cubic-bezier(.2,.8,.3,1.1),translate .17s ease-out,rotate .17s ease-out}.fb .slip{transition:translate .17s ease-out,rotate .17s ease-out,scale .17s ease-out}
+.fb:focus-visible .pull{translate:0 -15px;rotate:-1.2deg}.fb:focus-visible .slip{translate:0 -5px;rotate:calc(var(--r,0deg) * -1);scale:1.04}}
+/* a mouse: the book under it slides up out of the shelf and its neighbours give way a little. Room above the row, so that a lifted slip is not cut off and stays clear of the line above */
+@media (hover:hover) and (pointer:fine){.fs-w{margin-top:-20px}.fs-r{padding-top:40px}.fs-w::after{top:20px}
+.fb{cursor:pointer}.fb:hover{z-index:5}.fb:hover .vol::before{opacity:1}.fb:hover .slip{filter:none}
+@media (prefers-reduced-motion:no-preference){.fb:hover .pull{translate:0 -15px;rotate:-1.2deg}.fb:hover .slip{translate:0 -5px;rotate:calc(var(--r,0deg) * -1);scale:1.04}
+.fb:hover+.fb .pull{rotate:.8deg}.fb:has(+.fb:hover) .pull{rotate:-.8deg}
+.fb:hover:active .pull{translate:0 -10px}}}
 /* ---------- over the front page ---------- */
 body.infront .sheet{z-index:55}
 #rMore,#rToc,#askSheet{z-index:22;box-shadow:0 -8px 34px rgba(10,7,3,.45),0 0 0 100vmax rgba(12,11,10,.42)}body.infront #rMore,body.infront #rToc,body.infront #askSheet{z-index:57}
@@ -117,3 +135,8 @@ body.infront .sheet{z-index:55}
 .big2{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:60px;margin:0 0 9px;padding:8px 14px;text-align:left}.big2 b{font:500 18px/1.25 var(--cond)}.big2 span{font:400 14px/1.35 var(--cond);opacity:.8}
 a.save{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:10px;padding:6px 14px;border-radius:3px;background:#121110;color:#f4eedf;font:500 17px/1.3 var(--cond);text-align:center;text-decoration:none;overflow-wrap:anywhere}
 #fpBack{display:block;margin:14px auto 0;border:0;background:none;color:var(--dim);text-decoration:underline;min-height:48px}
+/* ---------- real series (SERIES.md): under the card, one place for each volume ---------- */
+.fc .sv{list-style:none;margin:14px 0 0;padding:0;order:5}
+.fc .sv li{margin:0;padding:10px 0 4px;border-top:1px solid rgba(233,226,210,.2)}
+.fc .sv .svh{margin:0;font:400 16px/1.3 var(--serif);color:#f4ecd8}.fc .sv .svh b{font-weight:600}.fc .sv .svh span{margin-left:6px;font:400 14px/1.3 var(--cond);color:var(--dim);white-space:nowrap}
+.fc .sv .svb{margin:2px 0 0}.fc .sv .svb button{min-height:44px}

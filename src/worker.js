@@ -3,6 +3,7 @@
 'use strict';
 const N = BM.N;
 let peekToken = 0;
+const rows = new Map();   // recipe -> address, worked out once
 
 // ---- BigInt helpers, only for full decimal values of huge floors/segments ----
 const POW = [95n];
@@ -187,6 +188,13 @@ self.onmessage = function (e) {
         post({ id, ok: true, vols: out, coords: r0.coords, runs: r0.runs, fixed: r0.fixed, count: r0.count, why: r0.why, content: first, passage: vols.length === 1 ? str : null, ms: performance.now() - t0 }, [first.buffer]);
         return;
       }
+      case 'row': { // the address that a searched recipe stands for (rows-math.js), plus j; with content, the book there
+        const t0 = performance.now(), key = m.rec.region + m.rec.digits.slice(0, 64); let A = rows.get(key);
+        if (!A) { A = rowAddr(BM, m.rec, m.books); rows.set(key, A); }
+        const x = new Uint8Array(N); x.set(BM.addU(BM.trim(A), m.j)); const c = BM.addrToCoords(x, LAY), content = m.content ? BM.scramble(x.slice()) : null;
+        post({ id, ok: true, coords: pub(c), content, why: summary(x, c), ms: performance.now() - t0 }, content ? [content.buffer] : []);
+        return;
+      }
       case 'addr': { // address from a recipe: random / end
         const A = new Uint8Array(N);
         if (m.kind === 'end') A.fill(94);
@@ -196,12 +204,12 @@ self.onmessage = function (e) {
         post({ id, ok: true, coords: pub(c), edge: m.kind === 'end' ? edgeInfo(c.floor, c.seg) : null });
         return;
       }
-      case 'peek': { // first characters of some books on one shelf, one at a time so other jobs can cut in
+      case 'peek': { // how some books on one shelf begin (BM.textStart, of the first page), one at a time so other jobs can cut in
         const tok = ++peekToken; let i = 0; const vols = m.vols;
         const step = () => {
           if (tok !== peekToken || i >= vols.length) return;
           const A = BM.coordsToAddr(Object.assign({}, m.c, { vol: vols[i] }), LAY);
-          const text = A ? BM.textOf(BM.scramble(A), 0, m.chars || 24) : null;
+          const text = A ? BM.textStart(BM.textOf(BM.scramble(A), 0, BM.PAGE), m.chars || 24) : null;
           post({ id, ok: true, partial: true, vol: vols[i], text });
           i++; if (i >= vols.length) post({ id, ok: true }); else setTimeout(step, 0);
         };

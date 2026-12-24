@@ -1,0 +1,329 @@
+// =====================================================================
+// the fast fall ("Speed up"): from terminal speed to the bottom of the library in seconds.
+// The distance fallen grows first by ordinary doubling, then the number of digits of the speed doubles every 0.6 s, then the same
+// backwards: the remaining height shrinks until the last floors go by and the fall ends standing on the lowest floor.
+// The floor is always exactly start floor minus distance fallen (or lowest floor plus what is left). For huge distances the digits
+// below the leading ones come from a small seeded generator, so a stop is an ordinary place with a short recipe (kind 'd', fallPlace).
+// While floors pass faster than the screen can show, the library is not drawn: a few flat walls carry streaks made from the far
+// view's pictures of the real gallery, with a faded real floor going by now and then.
+// =====================================================================
+const FF = {
+  on: false, k: 0, show: false, hold: 0, phase: 'acc', speed: 1, stats: null,
+  V0: 40 / 4.3, DIGITS: 0.6, BRAKE: 0.36, NOMINAL: 29,      // floors/s at the start; seconds in which the digits of the speed double, and halve again
+  seg: null, bottom: null, asking: null, ui: null, gl: null, gen: 0
+};
+const FF_L95 = Math.log10(95);
+const ffCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+// ---------- big whole numbers (digit arrays, base 95) ----------
+function ffAddU(a, b) { if (a.length < b.length) { const t = a; a = b; b = t; } const out = new Uint8Array(a.length + 1); let c = 0; for (let i = 0; i < a.length; i++) { let v = a[i] + (i < b.length ? b[i] : 0) + c; c = v >= 95 ? 1 : 0; out[i] = v - c * 95; } out[a.length] = c; return BM.trim(out); }
+function ffSubU(a, b) { const out = a.slice(); let br = 0; for (let i = 0; i < out.length; i++) { let v = out[i] - (i < b.length ? b[i] : 0) - br; br = v < 0 ? 1 : 0; out[i] = v + br * 95; } return BM.trim(out); }
+function ffAdd(a, b) { if (a.neg === b.neg) return BM.sNorm({ neg: a.neg, d: ffAddU(a.d, b.d) }); const c = BM.cmpU(a.d, b.d); return BM.sNorm(c >= 0 ? { neg: a.neg, d: ffSubU(a.d, b.d) } : { neg: b.neg, d: ffSubU(b.d, a.d) }); }
+const ffNeg = a => ({ neg: !a.neg && a.d.length > 0, d: a.d });
+function ffLog(d) { const n = BM.tlen(d); if (n <= 6) return n ? Math.log10(BM.numOf(d.subarray(0, n))) : -Infinity; return Math.log10(BM.numOf(d.subarray(n - 6, n))) + (n - 6) * FF_L95; }
+// an amount of floors: m x 95^e, the e digits below m from the seeded generator. Only whole numbers, so every device builds the same one
+function ffDigits(e, m, sd) { const d = new Uint8Array(e + 8), rnd = BM.mulberry(sd); for (let i = 0; i < e; i++) d[i] = Math.floor(rnd() * 95); for (let i = e, v = m; v > 0; i++) { d[i] = v % 95; v = Math.floor(v / 95); } return { neg: false, d: BM.trim(d) }; }
+function ffEncode(x) { if (x < 12) return { e: 0, m: Math.max(0, Math.round(Math.pow(10, x))) }; const y = x / FF_L95, e = Math.floor(y) - 3; return { e, m: Math.floor(Math.pow(95, y - e)) }; }
+// ---------- the recipe ----------
+// the lowest floor of the column of segment s
+async function ffBottom(f, s) { const r = await call('goto', { f: plain(f), s: plain(s), side: 0, snapF: -1, snapS: 0 }); return BM.sNorm(r.f); }
+async function fallPlace(b) {
+  if (!(b.e >= 0 && b.e < 7e5 && b.m >= 0 && b.m < 2 ** 50)) throw new Error('this fall cannot be read');
+  const q = await resolveRecipe(b.from), a = ffDigits(b.e, b.m, b.sd), floor = b.up ? ffAdd(await ffBottom(q.floor, q.seg), a) : ffAdd(q.floor, ffNeg(a));
+  return { floor, seg: q.seg };
+}
+function ffRecipe(from, x, up, exact) { // from: recipe of the place the amount counts from (up: any place of the column); x: log10 of the amount, exact: the amount itself when small
+  const q = exact != null ? { e: 0, m: Math.round(exact) } : ffEncode(x), sd = q.e ? (nextSeed() >>> 0) : 0;
+  if (up) { let ds = 0, r = from; while (r.b.k === 'd' && r.b.up) { ds += r.ds || 0; r = r.b.from; } from = { b: r.b, df: r.df || 0, ds: (r.ds || 0) + ds }; }   // only the segment matters then: no chain of falls
+  return { b: { k: 'd', from, sd, e: q.e, m: q.m, up: !!up }, df: 0, ds: 0 };
+}
+// ---------- the ground below, asked for in good time ----------
+function ffAskBottom() {
+  if (FF.seg === st.seg && (FF.bottom || FF.asking)) return; const seg = FF.seg = st.seg; FF.bottom = null;
+  FF.asking = ffBottom(st.floor, seg).then(f => { if (FF.seg === seg) { FF.bottom = f; FF.asking = null; } }, e => { if (FF.seg === seg) { FF.asking = null; if (!e.cancelled) logError('Could not find the bottom of the library: ' + e.message); } });
+}
+// ---------- start, step, stop ----------
+function ffStart() {
+  if (FF.on || !pl.falling || !FF.bottom || FF.seg !== st.seg) return false;
+  const shift = fallQ.shift || 0, S = shift ? BM.sAdd(st.floor, shift) : st.floor, B = FF.bottom, R = ffAdd(S, ffNeg(B));
+  if (R.neg || R.d.length === 0) return false;
+  const Rn = R.d.length <= 6 ? BM.numOf(R.d) : Infinity; if (Rn < 8) return false;
+  const frac = Math.max(0, Math.min(0.99, st.y / G.floorH));
+  Object.assign(FF, {
+    on: true, show: false, phase: 'acc', gen: FF.gen + 1, t: 0, v: FF.V0, L: Math.log10(FF.V0), D: 0, lD: -Infinity, r: 0, lr: 0, S, B, Rn: isFinite(Rn) ? Rn + frac : Infinity, lR: ffLog(R.d), lS: ffLog(S.d), lB: ffLog(B.d),
+    anchored: true, anchor: st.floor, pending: null, ready: null, blur: false, from: { b: st.recipe.b, df: (st.recipe.df || 0) + shift, ds: st.recipe.ds || 0 }, npcOff: NPC.off, seg: st.seg, toWalk: null
+  });
+  NPC.off = true; NPC.dirty = true; pl.vx = pl.vz = 0; pl.chose = true; lensTo(1); ffTextures(); recEvent('fall', 'fast'); ffUi(true);
+  return true;
+}
+function ffEnd(how) {
+  if (!FF.on) return; FF.on = false; FF.gen++; FF.hold = 0; FF.show = false; FF.blur = false; NPC.off = FF.npcOff; NPC.dirty = true; if (STILL) STILL.kept = false; recEvent('fall', 'fast end ' + how); ffUi(false); updateHud(true);
+}
+// the exact floor now, and its recipe, for a stop while the library is not drawn
+function ffPlaceNow() {
+  if (FF.phase === 'acc') {
+    const small = FF.D < 1e12, x = small ? Math.log10(Math.max(1, FF.D)) : FF.lD, rec = ffRecipe(FF.from, x, false, small ? Math.floor(FF.D) : null), a = ffDigits(rec.b.e, rec.b.m, rec.b.sd);
+    return { f: ffAdd(FF.S, ffNeg(a)), rec };
+  }
+  const small = FF.r < 1e12, rec = ffRecipe(FF.from, small ? 0 : FF.lr, true, small ? Math.ceil(FF.r) : null), a = ffDigits(rec.b.e, rec.b.m, rec.b.sd);
+  return { f: ffAdd(FF.B, a), rec };
+}
+// put the world at floor f (recipe rec) while he goes on falling. The edges are asked for first, so arriving does not wait
+async function ffArrive(f, rec) { const s = st.seg, m = await call('edgeInfo', { f: plain(f), s: plain(s) }); return { f, s, rec, info: m.info }; }
+function ffSet(p) { fallQ.shift = 0; setFallOffset(0); edgePrime(p.f, p.s, p.info); setPlace(p.f, p.s, p.rec); FF.anchored = true; FF.anchor = st.floor; }
+function ffResume() { pl.vy = -PH.TERM; pl.vx = pl.vz = 0; pl.falling = true; pl.chose = true; }
+function ffStop(then) { // 'Slow down' and the railing: back to an ordinary fall where he is
+  if (!FF.on || FF.phase === 'stop' || FF.phase === 'land') { return false; }
+  if (FF.anchored) { ffResume(); ffEnd('stop'); if (then) then(); return true; }
+  const gen = FF.gen; FF.phase0 = FF.phase; let p; try { p = ffPlaceNow(); } catch (e) { logError('Slow down: ' + e.message); return false; }
+  FF.phase = 'stop'; FF.stopT = 0; FF.stopL = FF.L; FF.arrived = null; FF.then = then;
+  ffArrive(p.f, p.rec).then(a => { if (FF.gen === gen) FF.arrived = a; }, e => { if (FF.gen !== gen) return; FF.phase = FF.phase0; if (!e.cancelled) logError('Could not stop here: ' + e.message); });
+  return true;
+}
+function ffStep(dt) {
+  if (!pl.falling || st.fly || ed.on || (!FF.anchored && st.floor !== FF.anchor) || st.seg !== FF.seg) { ffEnd('elsewhere'); return; }   // woke in a bed, teleported, ...
+  pl.fallT += dt; pl.vx = pl.vz = 0; pl.vy = -PH.TERM;
+  if (FF.phase === 'stop') return;                            // see ffStopping
+  const h = dt * FF.speed; FF.t += h; const H = G.floorH; let dy = 0;
+  if (FF.phase === 'acc') {
+    let rate;                                                   // of L = log10 of the speed, per second
+    if (FF.L < 4.3) rate = Math.log10(2) / Math.max(0.25, 0.8 - 0.15 * FF.t); else rate = FF.L * Math.LN2 / FF.DIGITS;
+    FF.L += rate * h;
+    if (FF.D < 1e12) { FF.v = Math.pow(10, FF.L); const step = FF.v * h; FF.D += step; dy = step; FF.lD = Math.log10(Math.max(1, FF.D)); }
+    else FF.lD = Math.max(FF.lD, FF.L - Math.log10(Math.max(1, rate * Math.LN10)));
+    const half = isFinite(FF.Rn) ? FF.D >= FF.Rn / 2 : FF.lD >= FF.lR - 0.30103;
+    if (half) {
+      FF.phase = 'dec';
+      if (isFinite(FF.Rn)) { FF.D = Math.min(FF.D, FF.Rn / 2); dy = Math.min(dy, FF.D); FF.r = FF.Rn - FF.D; FF.lr = Math.log10(FF.r); }
+      else { FF.lr = FF.lR - 0.30103; FF.r = FF.lr < 12 ? Math.pow(10, FF.lr) : Infinity; }
+      FF.v = FF.D < 1e12 ? FF.v : Infinity;
+    }
+  } else if (FF.phase === 'dec') {
+    const k = 1.6, rateAt = lr => k / Math.LN10 + Math.max(0, lr - 4) * Math.LN2 / FF.BRAKE;
+    if (FF.r === Infinity || FF.r > 1e4) {
+      const rate = rateAt(FF.lr); FF.lr -= rate * h; if (FF.lr < 4) FF.lr = 4;
+      FF.r = FF.lr < 12 ? Math.pow(10, FF.lr) : Infinity; FF.L = FF.lr + Math.log10(rate * Math.LN10); FF.v = FF.L < 12 ? Math.pow(10, FF.L) : Infinity;
+    } else {
+      const want = k * FF.r + 0.8, was = isFinite(FF.v) && FF.v > 0 ? FF.v : want; FF.v = Math.min(want, was * Math.pow(2, h / 0.25));
+      let step = Math.min(FF.r, FF.v * h); if (!FF.anchored && FF.r - step < 13) step = Math.max(0, FF.r - 13);   // wait there for the place
+      FF.r -= step; dy = FF.anchored ? step : 0; FF.lr = Math.log10(Math.max(1, FF.r)); FF.L = Math.log10(Math.max(0.3, FF.v));
+    }
+    // the last floors are real again: the lowest floor and what is left above it
+    if (!FF.anchored && !FF.pending && FF.r <= 90) { const gen = FF.gen; FF.pending = ffArrive(BM.sAdd(FF.B, 14), ffRecipe(FF.from, 0, true, 14)).then(a => { if (FF.gen === gen) FF.ready = a; }, e => { if (FF.gen === gen) { FF.pending = null; if (!e.cancelled) logError('Could not reach the bottom: ' + e.message); } }); }
+    if (!FF.anchored && FF.ready && FF.r <= 14) { ffSet(FF.ready); st.y = (FF.r - 14) * H; FF.blur = false; }
+  }
+  // the real floors: move down, and end on the lowest one
+  if (FF.anchored && !FF.blur) {
+    st.y -= dy * H;
+    if (FF.phase === 'dec' && FF.r <= 90) {
+      const below = edgeScan(-1, 0); if (isFinite(below)) { const real = below + st.y / H; if (Math.abs(real - FF.r) < 3) FF.r = Math.max(0, real); }   // what the galleries themselves say
+      if (FF.r < 9) { const w = FF.toWalk || (FF.toWalk = walkwaySpot()), u = 1 - Math.exp(-dt * FF.v * 0.5); st.x += (w.x - st.x) * u; st.z += (w.z - st.z) * u; }   // and drift over to the walkway
+      if (FF.r <= 0.02 || (below === 0 && st.y <= 0.05)) ffLand();
+    }
+  }
+}
+function ffLand() {
+  const w = FF.toWalk || walkwaySpot(); FF.phase = 'land';
+  st.y = 0.03; st.x = w.x; st.z = w.z; pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.ground = true; pl.fallFrom = null; pl.fallT = 0; pl.settle = 20;
+  if (fallQ.shift) { const k = fallQ.shift; fallQ.shift = 0; setFallOffset(0); stepPlace(k, 0); }
+  ffEnd('bottom'); ensureSafe(); toast('You reached the bottom of the library.', 4000);
+}
+// stopping: the numbers hold, the speed runs down, then the place appears. Also with a panel open, when the fall itself rests
+function ffStopping(dt) {
+  FF.stopT += dt; const u = Math.min(1, FF.stopT / 0.7); FF.L = FF.stopL + (Math.log10(FF.V0) - FF.stopL) * u * (2 - u);
+  if (FF.arrived && u >= 1) { ffSet(FF.arrived); st.y = G.floorH * 0.5; ffResume(); const then = FF.then; ffEnd('stop'); if (then) then(); }
+}
+// once every picture, before it is drawn
+function ffTick(dt) {
+  const term = pl.falling && !st.fly && !ed.on && !pl.dead && -pl.vy >= PH.TERM - 0.5;
+  if (!FF.on) {
+    FF.hold = term ? FF.hold + dt : 0;
+    if (FF.hold > 0.5) ffAskBottom();
+    const show = FF.hold >= 3 && !!FF.bottom && FF.seg === st.seg && !sheetOpen() && edgeScan(-1, 0) > (FF.show ? 10 : 30);   // never for only a moment: it comes with a couple of seconds left to press it
+    if (show !== FF.show) { FF.show = show; if (show) ffPictures(); ffUi(false); }
+    if (FF.hold > 3.3) ffTextures(true);     // one piece of the streaks' preparation at a time, before it is wanted
+  } else {
+    if (!pl.falling) { ffEnd('elsewhere'); return; }
+    if (sheetOpen() && !FF.anchored && FF.phase !== 'stop') ffStop();   // the map, the menu: they speak of the floor where he is
+    if (FF.phase === 'stop') { ffStopping(dt); if (!FF.on) return; }
+    const fpsNow = fps > 5 ? fps : 30, limit = Math.max(10, Math.min(22, fpsNow / 3));
+    if (!FF.blur && FF.phase !== 'stop' && FF.v > limit && (FF.phase === 'acc' || FF.r > 20)) { if (ffTextures()) { FF.blur = true; FF.anchored = false; fallQ.shift = 0; setFallOffset(0); FF.anchor = st.floor; FF.flashT = 0.7; } }
+    ffUi(true);
+  }
+  FF.k = Math.max(0, Math.min(1, FF.k + (FF.on && FF.blur && !(FF.phase === 'stop' && FF.arrived && FF.stopT > 0.45) ? dt / 0.4 : -dt / 0.3)));
+  if (FF.on && audio && audio.g) { const s = ffStrength(); soundRamp(audio.g, T.sound ? SND_WIND * (1 + 0.5 * s) : 0); audio.f.frequency.value = 1200 + 1400 * s; }
+}
+const ffStrength = () => FF.on ? Math.max(0, Math.min(1, (FF.L - 1) / 3.5)) : 0;
+// ---------- the streaks ----------
+// Pictures of the real gallery (FAR.pics: rest area, shelf bay, railing, in plain light) are read back once, then turned into small textures.
+function ffPictures() { if (!FF.raw) FF.raw = {}; FF.raw.want = ['rest', 'bay', 'rail'].filter(k => !FF.raw[k]); FF.made = false; }
+function ffTextures(step) { // step: do one piece only. true: the textures are ready
+  if (FF.made) return true; if (!FF.gl) return false; if (!FF.raw) ffPictures();
+  while (FF.raw.want.length) {
+    const k = FF.raw.want.shift(), rt = !SAFE.on && FAR.pics && FAR.pics[k];
+    if (rt) { const w = rt.width, h = rt.height, a = new Uint8Array(w * h * 4); try { renderer.readRenderTargetPixels(rt, 0, 0, w, h, a); FF.raw[k] = { w, h, a }; } catch (e) { safeLog('fall: ' + e.message); } }
+    if (step) return false;
+  }
+  ffPaint(); FF.made = true; return true;
+}
+function ffColumn(pic, u, light) { // the mean of one column of a picture: [r, g, b, share covered], linear light
+  if (!pic) return [0.55 * light[0], 0.5 * light[1], 0.44 * light[2], 0.6];
+  const x = Math.max(0, Math.min(pic.w - 1, Math.floor(u * pic.w))); let r = 0, g = 0, b = 0, n = 0, c = 0;
+  for (let y = 1; y < pic.h; y += 4) { const i = (y * pic.w + x) * 4, a = pic.a[i + 3] / 255; c++; if (a < 0.02) continue; const k = 2 / (a * a * 65025); r += pic.a[i] * pic.a[i] * k * a; g += pic.a[i + 1] * pic.a[i + 1] * k * a; b += pic.a[i + 2] * pic.a[i + 2] * k * a; n += a; }
+  return n ? [r / n * light[0], g / n * light[1], b / n * light[2], n / c] : [0, 0, 0, 0];
+}
+function ffPaint() {
+  const U = LK.U, day = U.uDay.value, night = U.uNight.value, lamp = U.uLampC.value[0], light = [day.x + night.x * 0.75, day.y + night.y * 0.75, day.z + night.z * 0.75];
+  const lay = FAR.lay, L = G.segLen, H = G.floorH, shX0 = lay ? lay.shX0 : 3.3, shX1 = lay ? lay.shX1 : L - 0.1, raw = FF.raw || {};
+  const dusk = 1 - Math.max(0, Math.min(1, U.uGS.value.w)), tone = c => { const l = 0.3 * c[0] + 0.5 * c[1] + 0.2 * c[2], k = 0.75 * dusk * Math.max(0, 1 - 2.5 * Math.max(0, c[0] - c[2])); return [c[0] * (1 - k) + l * 0.55 * k * 1.5, c[1] * (1 - k) + l * 0.85 * k * 1.5, c[2] * (1 - k) + l * 2.1 * k * 1.5]; };   // at night all is bluish, but not the lamp light
+  const W = 512, R = 256, wall = new Uint8Array(W * R * 4), rail = new Uint8Array(W * R * 4), flat = new Uint8Array(W * 64 * 4), rnd = BM.mulberry(4177), calm = ffCalm(), sq = v => Math.max(0, Math.min(255, Math.round(Math.sqrt(Math.max(0, v)) * 255)));
+  const books = [[0.16, 0.05, 0.035], [0.05, 0.08, 0.05], [0.04, 0.05, 0.11], [0.2, 0.12, 0.05], [0.09, 0.055, 0.03], [0.3, 0.24, 0.16], [0.025, 0.022, 0.02]];
+  const noise = n => { const p = []; for (let i = 0; i < n; i++) p.push(rnd() * 2 - 1); return y => { const t = y / R * n, i = Math.floor(t), f = (1 - Math.cos((t - i) * Math.PI)) / 2; return p[i % n] * (1 - f) + p[(i + 1) % n] * f; }; };
+  const mean = [0, 0, 0]; let bk = books[0], bkk = 1, left = 0, soft = 0;
+  for (let x = 0; x < W; x++) {
+    const m = (x + 0.5) / W * L, shelf = m > shX0 && m < shX1;
+    let c;
+    if (shelf) { // runs of bindings between the uprights of the bays
+      const bay = (m - shX0) % 3.048, q = ffColumn(raw.bay, bay / 3.048, light); if (--left < 0) { bk = books[Math.floor(rnd() * books.length)]; bkk = 0.45 + rnd() * 1.1; left = 1 + Math.floor(rnd() * 4); } soft = 0.6 * soft + 0.4 * (rnd() - 0.5);
+      c = [0, 1, 2].map(i => bay < 0.13 ? q[i] * 0.95 + 0.2 * light[i] : (q[i] * 0.2 + bk[i] * bkk * light[i] * 0.95) * (1 + soft) + 0.17 * light[i]); }      // with the white of the floor edges mixed in
+    else { const u = ((m > L / 2 ? m - L : m) - (-0.2)) / 3.65, q = ffColumn(raw.rest, Math.max(0, Math.min(0.999, u)), light); const open = 1 - q[3]; c = [0, 1, 2].map(i => q[i] * q[3] + [0.07, 0.055, 0.045][i] * open * light[i]); const d = Math.abs((m > L / 2 ? m - L : m) - 1.6) / 1.9, g = 1 / (1 + d * d * d * d * 0.2), lc = [lamp.x, lamp.y, lamp.z], warm = [1, 0.86, 0.6]; c = c.map((v, i) => v * (1 + 0.35 * g) + lc[i] * g * 0.7 + day.getComponent(i) * warm[i] * g * 0.45); }      // the rest areas stand one above the other: a column of light
+    c = tone(c); if (!shelf) { const d = Math.abs((m > L / 2 ? m - L : m) - 1.6) / 2.4, g = dusk / (1 + d * d * d * d); c = [c[0] + 0.22 * g, c[1] + 0.13 * g, c[2] + 0.04 * g]; }
+    for (let i = 0; i < 3; i++) mean[i] += c[i] / W;
+    const a = noise(8), b = noise(16), amp = (shelf ? 0.5 + 0.35 * dusk : 0.18) * (calm ? 0.45 : 1);
+    for (let y = 0; y < R; y++) { const k = 1 + amp * (0.7 * a(y) + 0.45 * b(y)), i = (y * W + x) * 4; wall[i] = sq(c[0] * k); wall[i + 1] = sq(c[1] * k); wall[i + 2] = sq(c[2] * k); wall[i + 3] = 255; }
+  }
+  for (let x = 0; x < W; x++) { // the railing: uprights give lines, floor edges and rails an even veil
+    const q = ffColumn(raw.rail, (x + 0.5) / W, light), tc = tone([q[0] * 1.15 + 0.06 * light[0], q[1] * 1.15 + 0.06 * light[1], q[2] * 1.15 + 0.06 * light[2]]), alpha = Math.max(0.1, Math.min(0.75, q[3] * 2.4 / H * 1.9)), a = noise(8), amp = calm ? 0.12 : 0.28;
+    for (let y = 0; y < R; y++) { const k = 1 + amp * a(y), i = (y * W + x) * 4; rail[i] = sq(tc[0] * k); rail[i + 1] = sq(tc[1] * k); rail[i + 2] = sq(tc[2] * k); rail[i + 3] = Math.round(alpha * 255 * Math.min(1, k)); }
+  }
+  // one real floor, to flash past: the floor edge, shelves with their books, the rest area
+  for (let y = 0; y < 64; y++) { const m2 = y / 64 * H; let spine = [0.1, 0.05, 0.03], left = 0;
+    for (let x = 0; x < W; x++) { const m = (x + 0.5) / W * L, i = (y * W + x) * 4; let c, alpha = 1;
+      const pick = (p, u) => { if (!p) return [0.5, 0.45, 0.4, 1]; const px = Math.max(0, Math.min(p.w - 1, Math.floor(u * p.w))), py = Math.max(0, Math.min(p.h - 1, Math.floor(m2 / (H - 0.3) * p.h))), j = (py * p.w + px) * 4, a = p.a[j + 3] / 255; if (a < 0.02) return [0.03, 0.025, 0.02, 0]; const k = 2 / (a * a * 65025); return [p.a[j] * p.a[j] * k, p.a[j + 1] * p.a[j + 1] * k, p.a[j + 2] * p.a[j + 2] * k, a]; };
+      if (m2 > H - 0.3) c = m2 > H - 0.08 || m2 < H - 0.22 ? [0.8, 0.78, 0.72] : [0.3, 0.22, 0.12];
+      else if (m > shX0 && m < shX1) { if (--left < 0) { const bk = books[Math.floor(rnd() * books.length)], k = 0.7 + rnd() * 0.7; spine = bk.map(v => v * k); left = 1; } c = ((m2 - 0.1) % 0.457 + 0.457) % 0.457 < 0.33 && m2 > 0.1 && m2 < 3.75 ? spine : pick(raw.bay, ((m - shX0) % 3.048) / 3.048); }
+      else { const u = ((m > L / 2 ? m - L : m) + 0.2) / 3.65; c = u >= 0 && u < 1 ? pick(raw.rest, u) : [0.4, 0.37, 0.33]; }
+      const t = tone([c[0] * light[0], c[1] * light[1], c[2] * light[2]]); flat[i] = sq(t[0]); flat[i + 1] = sq(t[1]); flat[i + 2] = sq(t[2]); flat[i + 3] = Math.round(alpha * 255);
+    }
+  }
+  const g = FF.gl; FF.haze = new THREE.Color(Math.sqrt(mean[0] * 0.8), Math.sqrt(mean[1] * 0.8), Math.sqrt(mean[2] * 0.8));
+  for (const [t, a] of [[g.wall, wall], [g.rail, rail], [g.flat, flat]]) { t.image.data.set(a); t.needsUpdate = true; if (renderer.initTexture) renderer.initTexture(t); }
+}
+// the few surfaces, made at the start so that their one shader is prepared with all others (start.js: warmList)
+function ffInit() {
+  if (FF.gl || typeof THREE === 'undefined' || !scene) return;
+  const tex = (w, h) => { const t = new THREE.DataTexture(new Uint8Array(w * h * 4), w, h, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; };
+  const g = FF.gl = { group: new THREE.Group(), wall: tex(512, 256), rail: tex(512, 256), flat: tex(512, 64) };
+  const geo = (width, ylo, yhi, ny, period, fade, vscale) => { // a long upright strip, u in periods, v in metres (or once over its height), fading into the depth
+    const nx = 10, pos = [], uv = [], col = [], idx = [];
+    for (let j = 0; j <= ny; j++) { const t = j / ny * 2 - 1, y = fade ? Math.sign(t) * t * t * yhi : ylo + (yhi - ylo) * j / ny;
+      for (let i = 0; i <= nx; i++) { const x = (i / nx - 0.5) * width; pos.push(x, y, 0); uv.push(x / period, vscale ? (y - ylo) / vscale : y); col.push(1, 1, 1, fade ? Math.exp(-Math.abs(y) / 130) * Math.exp(-Math.max(0, Math.abs(x) - 60) / 90) : Math.exp(-Math.max(0, Math.abs(x) - 30) / 60)); } }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; idx.push(a, a + 1, b + 1, a, b + 1, b); }
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); q.setIndex(idx); return q;
+  };
+  const mat = t => new THREE.MeshBasicMaterial({ map: t, vertexColors: true, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const mesh = (q, m, order) => { const o = new THREE.Mesh(q, m); o.frustumCulled = false; o.renderOrder = order; o.raycast = () => { }; g.group.add(o); return o; };
+  const L = G.segLen, H = G.floorH, gw = geo(640, -320, 320, 24, L, true), gr = geo(640, -320, 320, 24, 16, true), gf = geo(640, 0, H, 1, L, false, H), mw = mat(g.wall), mr = mat(g.rail), mf = mat(g.flat);
+  g.walls = [mesh(gw, mw, 1), mesh(gw, mw, 1)]; g.rails = [mesh(gr, mr, 3), mesh(gr, mr, 3)]; g.flats = [mesh(gf, mf, 2), mesh(gf, mf, 2)]; g.group.visible = false; scene.add(g.group);
+}
+function ffDraw(dt) { // over (or instead of) the library's picture, straight to the screen: four walls, at most two more with a floor on them
+  const g = FF.gl; if (!g || !FF.made || !camera) return false; const now = performance.now(), d = Math.min(0.1, (now - (FF.drawn || now)) / 1000); FF.drawn = now;
+  const full = FF.k >= 1, calm = ffCalm(), s = ffStrength(), L = G.segLen;
+  if (full) camera.position.set(st.x, st.y + pl.eye, st.z), camera.rotation.set(st.pitch, st.yaw, 0);
+  const fov = T.fov + (calm ? 0 : 15 * s); if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  const len = 30 + 400 * s * s, v = Math.min(0.03, d * (0.6 + 1.5 * s) * (calm ? 0.4 : 1));                  // never more than a small part of a streak per picture: nothing seems to run backwards
+  FF.scroll = ((FF.scroll || 0) + v) % 1; FF.flashT = (FF.flashT || 0) - d;
+  g.wall.repeat.set(1, 1 / len); g.wall.offset.set(0, -FF.scroll); g.rail.repeat.set(1, 1.7 / len); g.rail.offset.set(0.31, -((FF.scroll * 2) % 1));
+  const cy = camera.position.y, x0 = Math.round(camera.position.x / L) * L, x1 = Math.round(camera.position.x / 16) * 16;
+  for (let i = 0; i < 2; i++) { const sg = i ? 1 : -1; g.walls[i].position.set(x0, cy, sg * wallZ()); g.rails[i].position.set(x1, cy, sg * railZ()); }
+  const flash = !calm && FF.on && FF.phase !== 'stop' && FF.flashT < 0.4 && FF.flashT > 0; if (FF.flashT <= 0) FF.flashT = 1.3;
+  for (let i = 0; i < 2; i++) { const sg = i ? 1 : -1, m = g.flats[i]; m.visible = flash; if (flash) { const u = 1 - FF.flashT / 0.4; m.position.set(x0, cy - 26 + 50 * u, sg * (wallZ() - 0.05)); m.material.opacity = 0.85 * Math.sin(Math.PI * u) * FF.k; } }
+  g.walls[0].material.opacity = g.rails[0].material.opacity = FF.k;
+  const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(null);
+  if (full) { renderer.setClearColor(FF.haze, 1); renderer.clear(true, true, true); }
+  camera.updateMatrixWorld(); g.group.visible = true; g.group.updateMatrixWorld(true); renderer.render(g.group, camera); g.group.visible = false; renderer.autoClear = ac;
+  FF.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+  if (full) { LK.stats = { calls: FF.stats.calls, tris: FF.stats.tris, kind: 'blur' }; if (STILL) STILL.kept = false; }
+  return true;
+}
+// ---------- on the screen ----------
+function ffSci(sign, x, html) { // sign x 10^x
+  if (x === -Infinity) return '0'; const neg = sign < 0 ? '\u2212' : '';
+  if (x < 9) return neg + Math.round(Math.pow(10, x)).toLocaleString('en-US');
+  let e = Math.floor(x), m = Math.pow(10, x - e).toFixed(2); if (m === '10.00') { m = '1.00'; e++; }
+  return neg + m + '\u00d710' + (html ? '<sup>' + BM.fmtInt(e) + '</sup>' : '^' + BM.fmtInt(e));
+}
+function ffSum(sa, a, sb, b) { // sa 10^a + sb 10^b as [sign, log10]
+  if (b > a) { const s = sa, x = a; sa = sb; a = b; sb = s; b = x; }
+  if (a === -Infinity) return [1, -Infinity]; if (a - b > 16) return [sa, a]; const m = sa + sb * Math.pow(10, b - a); return m === 0 ? [1, -Infinity] : [Math.sign(m), a + Math.log10(Math.abs(m))];
+}
+function ffSpeedText(L) { // L: log10 of floors per second
+  const ms = L + Math.log10(G.floorH), num = v => v < 100 ? v.toFixed(v < 10 ? 1 : 0) : Math.round(v).toLocaleString('en-US');
+  if (ms < Math.log10(343)) return [num(Math.pow(10, ms) * 3.6), 'km/h'];
+  if (ms < Math.log10(299792458)) return [num(Math.pow(10, ms) / 343), '\u00d7 sound'];
+  const c = ms - Math.log10(299792458); if (c < 6) return [num(Math.pow(10, c)), '\u00d7 light'];
+  return ['10<sup>' + BM.fmtInt(Math.floor(c)) + '</sup>', '\u00d7 light'];
+}
+function ffNumbers() { // floor now, floors passed, how far down on a scale of digits
+  const out = {}, sgn = s => s.neg ? -1 : 1; let lD, floor;
+  if (FF.phase === 'acc' || (FF.phase === 'stop' && FF.phase0 === 'acc')) {
+    const small = FF.D < 1e12; lD = small ? (FF.D >= 1 ? Math.log10(Math.floor(FF.D)) : -Infinity) : FF.lD;
+    if (small && BM.isSmall(FF.S)) floor = (BM.sNum(FF.S) - Math.floor(FF.D)).toLocaleString('en-US').replace('-', '\u2212'); else { const [s, x] = ffSum(sgn(FF.S), FF.lS, -1, lD); floor = ffSci(s, x, true); }
+    out.depth = 0.5 * Math.log1p(Math.max(0, lD)) / Math.log1p(FF.lR);
+  } else {
+    const small = FF.r < 1e12, lr = small ? (FF.r >= 1 ? Math.log10(Math.ceil(FF.r)) : -Infinity) : FF.lr;
+    lD = isFinite(FF.Rn) ? Math.log10(Math.max(1, Math.floor(FF.Rn - FF.r))) : ffSum(1, FF.lR, -1, lr)[1];
+    const [s, x] = ffSum(sgn(FF.B), FF.lB, 1, lr); floor = x < 9 ? (BM.sNum(FF.B) + Math.ceil(FF.r)).toLocaleString('en-US').replace('-', '\u2212') : ffSci(s, x, true);
+    out.depth = 1 - 0.5 * Math.log1p(Math.max(0, lr)) / Math.log1p(FF.lR);
+  }
+  out.floor = floor; out.passed = ffSci(1, lD, true); return out;
+}
+function ffUiMake() {
+  if (FF.ui) return FF.ui;
+  const css = document.createElement('style');
+  css.textContent = '#ffGo,#ffSlow{grid-column:3;transition:opacity .8s}#fallBox #ffGo{color:#1c140a;background:radial-gradient(circle at 40% 0,#fbe9c4,#dcb676 60%,#b98d50);border-color:#fff0cf}' +
+    '#ffPanel{font-variant-numeric:tabular-nums}#ffPanel b{font-weight:600;font-size:15px}#ffPanel sup{font-size:max(9px,.75em);line-height:0}#ffPanel .f{display:none}@media (min-width:700px){#ffPanel .f{display:inline}}#ffBar{height:3px;margin-top:2px;background:rgba(201,160,99,.3)}#ffBar i{display:block;height:100%;width:0;background:#dcb676}' +
+    'body.fastfall #fallInfo,body.fastfall #ctrl,body.fastfall #aim,body.fastfall #cross,body.fastfall #hint{display:none!important}';
+  document.head.appendChild(css);
+  const box = $('fallBox'), mk = (tag, id, cls) => { const e = document.createElement(tag); e.id = id; e.className = cls; if (tag === 'button') e.type = 'button'; return e; };
+  const panel = mk('div', 'ffPanel', 'enamel hidden'), go = mk('button', 'ffGo', 'enamel hidden'), slow = mk('button', 'ffSlow', 'enamel hidden');
+  // one line: the floor itself runs on the sign at the top left, so a narrow screen leaves it out here
+  panel.innerHTML = '<div><b id="ffSpeed"></b> <span id="ffUnit"></span><span class="f"> \u00b7 floor <span id="ffFloor"></span></span> \u00b7 passed <span id="ffPassed"></span> \u00b7 <span id="ffTime"></span></div><div id="ffBar" role="img" aria-label="Depth, on a scale of digits"><i></i></div>';
+  go.innerHTML = 'Speed up<kbd>F</kbd>'; slow.textContent = 'Slow down';
+  box.prepend(panel, slow); box.append(go);   // Speed up comes last: when it fades in, no other button moves
+  go.onclick = () => ffStart(); slow.onclick = () => ffStop();
+  return FF.ui = { panel, go, slow, bar: panel.querySelector('#ffBar i'), at: 0 };
+}
+function ffUi(updating) {
+  const u = ffUiMake(), on = FF.on, sheet = sheetOpen();
+  document.body.classList.toggle('fastfall', on);
+  const show = FF.show && !on && !sheet;
+  if (show && u.go.classList.contains('hidden')) { u.go.style.opacity = 0; u.go.classList.remove('hidden'); void u.go.offsetWidth; u.go.style.opacity = 1; } else if (!show) u.go.classList.add('hidden');
+  u.panel.classList.toggle('hidden', !on || sheet); u.slow.classList.toggle('hidden', !on || sheet || FF.phase === 'stop');
+  if (!on) return; const now = performance.now(); if (now - u.at < 90 && updating) return; u.at = now;
+  const [n, unit] = ffSpeedText(FF.L), q = ffNumbers();
+  $('ffSpeed').innerHTML = n; $('ffUnit').textContent = unit; $('ffFloor').innerHTML = q.floor; $('ffPassed').innerHTML = q.passed; $('ffTime').textContent = Math.round(FF.t / FF.speed) + ' s';
+  u.bar.style.width = (100 * Math.max(0, Math.min(1, q.depth))).toFixed(1) + '%';
+  const el = $('wLine'); if (el && el.firstElementChild) { el.firstElementChild.innerHTML = q.floor; el.classList.toggle('long', el.firstElementChild.textContent.length > 9); }   // a long number gets a line of its own
+}
+window.addEventListener('keydown', e => { // F, or Space while the button shows: speed up. Before the other keys, so that Space does not also catch the railing
+  const k = e.key.toLowerCase(); if (e.repeat || (k !== 'f' && k !== ' ') || !FF.show || FF.on || sheetOpen() || ed.on || (e.target.matches && e.target.matches('input,textarea,select'))) return;
+  if (ffStart()) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+/*@dev*/
+// dev: a fall already at terminal speed, and how long the way down takes
+function ffDevFall() {
+  closeSheet('dev'); teleport(st.floor, st.seg, 0, st.recipe, null); st.x = 20; st.z = -(railZ() - 2); st.y = 2; st.yaw = Math.PI; st.pitch = -0.35;
+  pl.vy = -PH.TERM; pl.falling = true; pl.chose = true; pl.onRail = true; pl.settle = 0; pl.ground = false; pl.fallT = 4; pl.fallFrom = { floor: st.floor, seg: st.seg, recipe: st.recipe, side: 0 };
+}
+{
+  const body = document.querySelector('#dev .sh-body');
+  if (body) {
+    const card = document.createElement('div'); card.className = 'card';
+    card.innerHTML = '<b>Falling</b><div class="row"><button type="button" id="dFall">Fall at terminal speed</button></div><label>Time to the bottom from the middle, seconds<input type="range" id="dFallT" min="8" max="90" step="1" value="' + FF.NOMINAL + '"><span id="dFallTv">' + FF.NOMINAL + '</span></label>';
+    body.insertBefore(card, body.firstElementChild);
+    card.querySelector('#dFall').onclick = ffDevFall;
+    card.querySelector('#dFallT').oninput = e => { FF.speed = FF.NOMINAL / +e.target.value; card.querySelector('#dFallTv').textContent = e.target.value; };
+  }
+}
+window.BabelFall = Object.assign(FF, { start: () => ffStart(), stop: () => ffStop(), devFall: ffDevFall, step: ffStep, place: fallPlace, resolve: resolveRecipe });
+/*@/dev*/

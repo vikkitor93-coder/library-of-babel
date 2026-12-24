@@ -105,7 +105,7 @@ function poseCamera() { // camera position for the current pose (or null)
 }
 $('poseUp').onclick = () => endPose();
 $('poseSleep').onclick = () => sleepUntilDawn();
-function sleepUntilDawn() { const d = Math.floor((st.time - 360) / 1440) + 1; st.time = d * 1440 + 360; checkDawn(); toast('You sleep. Dawn: ' + dayStr(st.time) + '. Everything is back in its place.', 4000); updateHud(true); }
+function sleepUntilDawn() { if (!BabelTime.toDawn()) return toast('You rest. The world clock goes on.', 3000); checkDawn(); toast('You sleep. Dawn: ' + dayStr(st.time) + '. Everything is back in its place.', 4000); updateHud(true); }
 // the novella's rule: at dawn everything goes back where it was (except what you hold)
 let lastDay = null;
 function checkDawn() { const d = Math.floor((st.time - 360) / 1440); if (lastDay === null) lastDay = d; if (d !== lastDay) { lastDay = d; const any = CELLS.size || NB.taken.size; dawnBooks(); if (any) { changed(); recEvent('dawn', d); } if (st.smock) { st.smock = null; $('sleeves').classList.add('hidden'); } } }
@@ -117,7 +117,7 @@ function updateWaterFx(rebuild) {
   if (!scene3) return;
   const list = waterFx.concat(drinking ? [drinking] : []);
   if (waterInst || list.length) waterDraw(list);
-  if (audio && audio.wg) { let near = 0; for (const w of list) { const p = new THREE.Vector3().setFromMatrixPosition(w.cM); near = Math.max(near, 1 - Math.min(1, Math.hypot(p.x + 3 - st.x, p.z - st.z) / 20)); } audio.wg.gain.value = near * 0.12; }
+  if (audio && audio.wg) { let near = 0; for (const w of list) { const p = new THREE.Vector3().setFromMatrixPosition(w.cM); near = Math.max(near, 1 - Math.min(1, Math.hypot(p.x + 3 - st.x, p.z - st.z) / 20)); } soundRamp(audio.wg, near * 0.12); }
 }
 function waterDraw(list) {
   if (!waterInst) {
@@ -148,8 +148,8 @@ function waterDraw(list) {
 let drinking = null;
 function startDrink(r) { drinking = { o: r.o, cM: r.cell.M, kind: 'drink', t: performance.now() }; toast('You drink. The water is cold and clean.'); }
 function stopDrink() { if (drinking && performance.now() - drinking.t < 1500) { const d = drinking; setTimeout(() => { if (drinking === d) drinking = null; }, 1500 - (performance.now() - d.t)); } else drinking = null; }
-function waterSoundInit() { if (!audio || !audio.A || audio.wg) return; const A = audio.A, len = A.sampleRate, b = A.createBuffer(1, len, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; const s = A.createBufferSource(); s.buffer = b; s.loop = true; const f = A.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1800; const g = A.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(A.destination); s.start(); audio.wg = g; }
-function flushSound() { if (!audio || !audio.A) return; const A = audio.A, len = A.sampleRate * 2, b = A.createBuffer(1, len, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / len * 3); const s = A.createBufferSource(); s.buffer = b; const f = A.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const g = A.createGain(); g.gain.value = 0.35; s.connect(f); f.connect(g); g.connect(A.destination); s.start(); }
+function waterSoundInit() { if (!audio || !audio.A || audio.wg) return; const A = audio.A, len = A.sampleRate, b = A.createBuffer(1, len, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; const s = A.createBufferSource(); s.buffer = b; s.loop = true; const f = A.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1800; const g = A.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(audio.bus.water); s.start(); audio.wg = g; }
+function flushSound() { if (!audio || !audio.A) return; const A = audio.A, len = A.sampleRate * 2, b = A.createBuffer(1, len, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / len * 3); const s = A.createBufferSource(); s.buffer = b; const f = A.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const g = A.createGain(); g.gain.value = 0.35; s.connect(f); f.connect(g); g.connect(audio.bus.water); s.start(); }
 // ---------- the mirror: a live reflection while you are in the bathroom ----------
 let mirrorR = null, body = null;
 function inRoomOf(o, pad) { const side = sideOf(st.z), lx = side ? G.segLen - st.x : st.x, lz = side ? -st.z : st.z; const e = eff(o, TPL); return Math.abs(lx - e.p[0]) < e.s[0] / 2 + (pad || 0) && Math.abs(lz - e.p[2]) < e.s[2] / 2 + (pad || 0); }
@@ -205,8 +205,9 @@ function shelfActions(r, A) {
   if (q.gap) {
     if (putBack) A.push(putBack); if (held && held.kind === 'book' && !(back && held.book === back && back.vol === r.slot) && !(q.who && !q.who.lying)) A.push(['Put it here on the shelf', () => putOnShelf(c.si, c.fi, c.side, r.shelf, r.slot)]);
   }
-  A.push(['Browse shelf ' + (r.shelf + 1), () => openShelf({ side: c.side, shelf: r.shelf, floor: numNear(st.floor, c.fi), seg: numNear(st.seg, c.si) }, r.slot)]);
-  if (b) { const n = bookNo(b) + (q.stray ? ' of shelf ' + (b.shelf + 1) : ''); A.push(['Take ' + n + ' with you', () => takeBook(q.stray ? bookAt(c.si, c.fi, c.side, r.shelf, r.slot) : b)], ['Read ' + n, () => openBookAt(b, { page: 0 })]); if (putBack) A.push(putBack); }
+  const browse = ['Browse shelf ' + (r.shelf + 1), () => openShelf({ side: c.side, shelf: r.shelf, floor: numNear(st.floor, c.fi), seg: numNear(st.seg, c.si) }, r.slot)];
+  if (!b) { A.push(browse); return; }
+  const n = bookNo(b) + (q.stray ? ' of shelf ' + (b.shelf + 1) : ''); A.push(['Read ' + n, () => openBookAt(b, { page: 0 })], ['Take ' + n + ' with you', () => takeBook(q.stray ? bookAt(c.si, c.fi, c.side, r.shelf, r.slot) : b)], browse); if (putBack) A.push(putBack);
 }
 // on an empty shelf: where the last book is, as you would walk there
 function lastBookFrom(c) {
@@ -262,9 +263,10 @@ const DRINKS = /coffee|tea|water|juice|milk|wine|beer|soda|cola|lemonade|cocoa|c
 function openKiosk(r) { kioskAt = r; $('kName').value = ''; openSheet('kioskSheet'); setTimeout(() => $('kName').focus(), 50); }
 function serveFood(name) {
   name = String(name || '').trim().slice(0, 40); if (!name || !kioskAt) return; const r = kioskAt; closeAll();
-  const o = r.o, e = eff(o, TPL), M = cellMatrix(r.cell.si, r.cell.fi, r.cell.side), p = new THREE.Vector3(e.p[0] + (Math.random() - 0.5) * 0.4, e.p[1] + e.s[1] / 2 + 0.01, e.p[2]).applyMatrix4(M);
+  const o = r.o, e = eff(o, TPL), M = cellMatrix(r.cell.si, r.cell.fi, r.cell.side), inWall = o.type === 'dispenser';
+  const p = (inWall ? new THREE.Vector3((Math.random() - 0.5) * 0.16, 0.08 - e.s[1] / 2, 0).applyMatrix4(objMatrix(o, TPL)) : new THREE.Vector3(e.p[0] + (Math.random() - 0.5) * 0.4, e.p[1] + e.s[1] / 2 + 0.01, e.p[2])).applyMatrix4(M);
   const hue = (BM.hashRange(new Uint8Array([...name].map(c => c.charCodeAt(0) & 255)), 0, name.length, 1)[0] >>> 0) % 360;
-  dropItem({ kind: 'food', name, drink: DRINKS.test(name), col: new THREE.Color().setHSL(hue / 360, 0.5, 0.55).getHex() }, p); toast('A ' + name.toLowerCase() + ' is on the counter.');
+  dropItem({ kind: 'food', name, drink: DRINKS.test(name), col: new THREE.Color().setHSL(hue / 360, 0.5, 0.55).getHex() }, p); toast('A ' + name.toLowerCase() + (inWall ? ' is in the dispenser.' : ' is on the counter.'));
 }
 $('kGo').onclick = () => serveFood($('kName').value);
 $('kName').addEventListener('keydown', e => { if (e.key === 'Enter') serveFood($('kName').value); });
@@ -276,10 +278,10 @@ function interact() {
   const r = centerHit(); const A = actionsFor(r); recEvent('use', r ? (r.o ? r.o.id : r.person ? 'person' : 'item') : null);
   if (!A.length) { toast('Nothing here. Aim the dot at something.'); return; }
   if (A.length === 1) { A[0][1](); return; }
-  const mine = A.findIndex(a => a[2]), row = (a, i) => `<button type="button" data-act="${i}">${esc(a[0])}<kbd>${i + 1}</kbd></button>`;
+  const mine = A.findIndex(a => a[2]), row = (a, i) => `<button type="button" data-act="${i}" aria-label="${esc(a[0])}">${esc(shortAct(a[0], true))}<kbd>${i + 1}</kbd></button>`;
   $('actList').innerHTML = A.map((a, i) => (i === mine ? `<p class="act-h">In your hand: ${esc(heldName(held))}</p>` : '') + row(a, i)).join('');
   $('actList').querySelectorAll('[data-act]').forEach(b => b.onclick = () => { closeAll(); runAct(A[+b.dataset.act]); });
-  pendingActs = A; openSheet('actSheet'); $('actList').scrollTop = 0;
+  pendingActs = A; shareOffer(r); openSheet('actSheet'); $('actList').scrollTop = 0;
 }
 let pendingActs = null;
 function quickAct(i) { // the number keys, without opening the list
@@ -296,10 +298,62 @@ function aimedBook(r) { // the book itself (its own place, also when it lies abo
   if (r.item && r.item.kind === 'book') { const b = r.item.left; return b ? bookAt(b.si, b.fi, b.side, b.shelf, b.vol) : r.item.book; }
   if (r.books && !r.empty) { const c = r.cell, q = slotState(c.si, c.fi, c.side, r.shelf, r.slot); return q.gap ? null : q.stray || bookAt(c.si, c.fi, c.side, r.shelf, r.slot); } return null;
 }
-function aimNumber(r) { const b = aimedBook(r); return b ? numAimLine(b) + '\n' : ''; }
+// Every book shows how its text begins and its number, by one rule for all. Blank stretches are closed up, so that the first letters written in it show
+const HEADS = new Map(); let headAsk = null, aimKept = null;
+function headOf(b, key) { // asked for once, when you first look at the book; null: not here yet
+  if (HEADS.has(key)) return HEADS.get(key);
+  if (!headAsk || performance.now() - headAsk > 3000) { // one at a time; another peek (the shelf panel) cancels ours without a word, so ask again later
+    headAsk = performance.now();
+    const done = t => { HEADS.set(key, BM.textStart(t, 60)); if (HEADS.size > 300) HEADS.delete(HEADS.keys().next().value); headAsk = null; };
+    const peek = () => call('peek', { c: { side: b.side, shelf: b.shelf, floor: plain(b.floor), seg: plain(b.seg) }, vols: [b.vol], chars: BM.PAGE }, m => done(m.text)).catch(() => done(''));
+    MyB.plantedAt(b).then(o => o ? FP.book(o.id, '').then(B => done(B.str.slice(0, BM.PAGE))) : peek()).catch(() => done(''));   // a book you put there by hand holds your text (mybooks.js)
+  }
+  return null;
+}
+// the aimed book, looked up again only when you look at another one
+function aimedText(r) {
+  const b = r.item ? r.item.book : null, q = r.books && !r.empty ? slotState(r.cell.si, r.cell.fi, r.cell.side, r.shelf, r.slot) : null;
+  const all = r.item ? [r.item, r.item.left, b] : q ? [r.cell.fi, r.cell.si, r.cell.side, r.shelf, r.slot, q.gap, q.stray, st.floor, st.seg] : null; if (!all) return null;
+  if (!aimKept || aimKept.all.length !== all.length || !all.every((x, i) => x === aimKept.all[i])) { const a = aimedBook(r); aimKept = { all, b: a, key: a && keyOf(a.floor, a.seg, a.side) + '|' + a.shelf + '|' + a.vol + '|' + layoutSig() }; }
+  return aimKept.b ? aimKept : null;
+}
+// What can be done, in short words: the label and the list do not say the book's numbers again (screen readers get the whole words). [what it says, label, list]
+const SHORT_ACTS = [[/^Read book /, 'Read'], [/^Take book .* with you$/, 'Take', 'Take with you'], [/^Browse shelf /, 'Browse', 'Browse this shelf'], [/^Pick up (book |the )/, 'Pick up'],
+  [/^Put book .* back$/, 'Put back'], [/^Put it here on the shelf$/, 'Put here', 'Put it here on the shelf'], [/^Greet /, 'Greet']];
+function shortAct(full, list) { const s = SHORT_ACTS.find(x => x[0].test(full)); return s ? list && s[2] || s[1] : full; }
+// the lines above what you can do (HTML). Of a book: how its text begins, shelf and book, number (the floor is on the sign at the top)
+function aimHead(r) {
+  const a = aimedText(r); if (!a) return esc(aimTitle(r)) + '\n';
+  const t = headOf(a.b, a.key), gap = t === '' ? '' : `<span class="tx">${t == null ? '\u2026' : esc(t)}</span>\n`, stray = r.books && slotState(r.cell.si, r.cell.fi, r.cell.side, r.shelf, r.slot).stray;
+  return gap + esc('Shelf ' + (a.b.shelf + 1) + ' \u00b7 Book ' + BM.fmtInt(a.b.vol + 1) + (stray ? ' \u00b7 stray' : '')) + '\n<span class="no">' + esc('No. ' + bookNumText(a.b)) + '</span>\n' + (r.item && r.item.left ? esc('Left by ' + r.item.left.p.name) + '\n' : '');
+}
+// The label of a book, or of a place on a shelf: those lines, then what can be done, in one row. For every room that has books
+// (the lobby calls it with { item: { kind: 'book', book } }). A: [what it says, what it does] each, may be empty
+function bookLabel(r, A) { return (aimHead(r) + actsHTML(A, true)).replace(/\n$/, ''); }
+function actsHTML(A, row) {
+  if (!A.length) return ''; const key = hasKeys(), n = Math.min(4, A.length), more = A.length > n ? ' +' + (A.length - n) : '';
+  const words = A.slice(0, n).map((a, i) => { const w = (key ? (i + 1) + ' ' : '') + shortAct(a[0]); return row ? w.replace(/ /g, '\u00a0') : w; }).join(row ? '\u00a0\u00b7 ' : '\n');
+  return `<span class="acts" data-full="${esc(A.slice(0, n).map(a => a[0]).join(', ') + more)}">${esc(words) + more}</span>`;
+}
+// The mouse pointer, while it is free (not looking about): on a book, the label is that book's and stands by the pointer
+const HOVER = { x: 0, y: 0, on: false };
+(function hover() {
+  const gl = $('gl'), move = e => { HOVER.on = e.pointerType === 'mouse'; HOVER.x = e.clientX; HOVER.y = e.clientY; };
+  gl.addEventListener('pointermove', move); gl.addEventListener('pointerdown', move); gl.addEventListener('pointerleave', () => { HOVER.on = false; });
+})();
+function aimShow() { // play.js calls this a few times a second
+  const el = $('aim'); let hov = null;
+  if (HOVER.on && !input.mouseLook && !pose) { const h = centerHit({ x: HOVER.x / innerWidth * 2 - 1, y: 1 - HOVER.y / innerHeight * 2 }); if (h && aimedBook(h)) hov = h; }
+  aim = centerHit(); const html = hov ? bookLabel(hov, []) : aimLabel(aim);
+  if (el._html !== html) { el.innerHTML = el._html = html; const a = el.querySelector('.acts'); el.setAttribute('role', 'group'); el.setAttribute('aria-label', a ? el.textContent.slice(0, -a.textContent.length) + a.dataset.full : el.textContent); }
+  el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!hov); $('cross').classList.toggle('hot', !hov && !!html);
+  if (hov) { const w = el.offsetWidth, h = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + h > innerHeight - 4 ? HOVER.y - h - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; }
+  else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';
+}
 // what stands under the crosshair: the thing, then what you can do with it (up to four lines). What is in your hand has its own buttons
 function aimLabel(r) {
-  if (pose) return 'Get up'; if (!r) return '';
-  const A = actionsFor(r).filter(a => a[2] !== 'hand'); if (!A.length) return ''; const key = hasKeys(), n = Math.min(4, A.length), own = !A[0][2];
-  return (own ? aimTitle(r) + '\n' + aimNumber(r) : '') + A.slice(0, n).map((a, i) => (key ? (i + 1) + ' ' : '') + a[0]).join('\n') + (A.length > n ? ' +' + (A.length - n) : '');
+  if (pose) return 'Get up'; if (!r) return '';   // HTML
+  const A = actionsFor(r).filter(a => a[2] !== 'hand'); if (!A.length) return ''; const own = !A[0][2], book = r.books && !r.empty || r.item && r.item.kind === 'book';
+  if (own && book) return bookLabel(r, A);   // also an empty place: its row is Put back, Browse
+  return (own ? aimHead(r) : '') + actsHTML(A, false);
 }

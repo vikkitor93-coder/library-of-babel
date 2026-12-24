@@ -307,13 +307,15 @@ var BM = (function () {
     return { log10: n * lq + eps10, oneIn: -eps10, allBut: -lnf / Math.LN10, method: 'pole', starts: n - L + 1 };
   }
   function textOf(x, s, e) { let out = ''; for (let i = s; i < e; i++) out += String.fromCharCode(x[i] + 32); return out; }
+  // how a text begins, one rule wherever a book shows it: leading blanks skipped, runs of blanks closed up
+  function textStart(s, n) { return String(s || '').replace(/\s+/g, ' ').trim().slice(0, n); }
 
   return {
     PAGES, LINES, COLS, PAGE, N, DEF, SIDES, per, ROUNDS, LOG10_95, SIZE, shape, ends, lastQ, cellCodes, codesCell,
     scramble, unscramble, addrToCoords, coordsToAddr, addrToCoordsOld, coordsToAddrOld, rOf, topNum, numInfo, cellNumber, bookNumber,
     S, sNorm, sNum, sAdd, sEq, sDiff, sMod, sShort, sInfo, sDigits, isSmall, zz, unzz, fmtInt,
     trim, tlen, numOf, digitsOf, addU, subU, cmpU, divSmall, modSmall,
-    mulberry, cleanText, layout, layoutPassage, buildBook, buildFromStr, splitVolumes, countContaining, avoidExact, correlation, textOf, hashRange
+    mulberry, cleanText, layout, layoutPassage, buildBook, buildFromStr, splitVolumes, countContaining, avoidExact, correlation, textOf, textStart, hashRange
   };
 })();
 if (typeof module !== 'undefined') module.exports = BM;

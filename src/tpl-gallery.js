@@ -1,4 +1,4 @@
-/* Default template, part 1: the gallery itself (repeats along the whole corridor). Owner: gallery. Shapes: gallery-geo.js.
+/* Default template, part 1: the gallery itself (repeats along the whole corridor). Shapes: gallery-geo.js.
    rail = metres from the railing plane (minus = towards the wall), wall = metres from the wall face, y from the floor. */
 var TPL_GALLERY = function (O, M, K) {
   'use strict';

@@ -124,6 +124,7 @@ function ensureSafe() {
 }
 function grabRail() {
   if (!pl.falling) return false;
+  if (FF.on && canGrab()) return ffStop(grabRail);   // a fast fall first comes to rest at an exact floor
   if (!canGrab()) { toast('Too far from the railing to grab it. Use Wake in a bed.', 3000); return false; }
   const sg = st.z < 0 ? -1 : 1, H = G.floorH;
   st.z = sg * (railZ() + 0.45); st.y = Math.floor((st.y + 1.2) / H) * H + 0.02; pl.vy = 0; pl.vx = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0;
@@ -137,9 +138,9 @@ function wakeInBed(msg) {
   const e = bed ? eff(bed, TPL) : { p: [3.2, 0, -wallZ() - 3], s: [2, 1, 1] }, lx = e.p[0] - e.s[0] / 2 - 0.45, lz = e.p[2]; // standing at the foot of the bed, in the aisle
   st.x = f.side ? G.segLen - lx : lx; st.z = f.side ? -lz : lz; st.y = 0.02; st.yaw = f.side ? Math.PI : 0; st.pitch = 0;
   pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0; pl.crouch = false;
-  const d = Math.floor((st.time - 360) / 1440) + 1; st.time = d * 1440 + 360;
+  const dawn = BabelTime.toDawn();
   ensureSafe();
-  toast((typeof msg === 'string' ? msg + ' ' : 'You wake in a bed at dawn. ') + dayStr(st.time) + '.', 4500); recEvent('fall', 'wake'); updateHud(true);
+  toast((typeof msg === 'string' ? msg + ' ' : dawn ? 'You wake in a bed at dawn. ' : 'You wake in a bed. ') + dayStr(st.time) + '.', 4500); recEvent('fall', 'wake'); updateHud(true);
 }
 function inStairwell() {
   const sw = TPL.objects.filter(o => o.tag === 'stairs' && o.solid); if (!sw.length) return false;   // the solid ones: the linings of the walls are turned, their sizes would reach into the bedroom
@@ -166,7 +167,7 @@ function refreshGlows() {
   }
   const { SR, FR } = radii(), M = new THREE.Matrix4(), col = new THREE.Color(), P = glow.pts.geometry.attributes.position, C = glow.pts.geometry.attributes.color;
   let n = 0; glow.placed = [];
-  const items = (T.glowOn ? glow.list : []).concat(glow.find ? [glow.find] : []);
+  const items = (T.glowOn ? glow.list : []).concat(glow.find ? [glow.find] : [], glow.find && glow.find.more || []);   // more: the other volumes of what was found; those near enough glow too
   for (const b of items) {
     if (n >= 64) break;
     const df = BM.sDiff(b.floor, st.floor), ds = BM.sDiff(b.seg, st.seg);
@@ -174,7 +175,7 @@ function refreshGlows() {
     if (b.shelf >= G.layout.shelves || b.vol >= G.layout.perShelf) continue;
     const p = bookPoint(b.side, b.shelf, b.vol, ds, df);
     M.makeTranslation(p.x, p.y, p.z + (b.side ? 0.036 : -0.036)); glow.mesh.setMatrixAt(n, M);
-    col.set(b.kind === 'find' ? '#ff8a3d' : T.glowColor); glow.mesh.setColorAt(n, col);
+    col.set(b.kind === 'find' || b.kind === 'also' ? '#ff8a3d' : T.glowColor); if (b.kind === 'also') col.lerp(new THREE.Color(1, 1, 1), 0.45); glow.mesh.setColorAt(n, col);
     P.setXYZ(n, p.x, p.y + 0.35, p.z + (b.side ? -0.15 : 0.15)); C.setXYZ(n, col.r, col.g, col.b);
     glow.placed.push({ b, p: p.clone(), ds, df }); n++;
   }

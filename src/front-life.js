@@ -1,4 +1,4 @@
-// "Your Life": the questions, and the book made from the answers; and the curiosities made by a rule (FRONT.md). Owner: tales. No DOM; also loaded by Node.
+// "Your Life": the questions, and the book made from the answers; and the curiosities made by a rule (FRONT.md). No DOM; also loaded by Node.
 // compose() has at least three wordings for everything and picks by the answers themselves: the same answers always give the same book, other answers another one.
 // Whatever somebody types has to work, so an answer stands only at the end of a sentence, after a colon, or alone in the middle of the page, and nothing is ever concluded from it.
 const LIFE = (() => {

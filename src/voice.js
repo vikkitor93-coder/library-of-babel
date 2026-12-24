@@ -260,6 +260,7 @@ const CSS = `.bv{flex:1 1 100%;position:relative;display:flex;align-items:center
 const ICON = { play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>', pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>',
   next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l10-7zM16 5h3v14h-3z"/></svg>', stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5 12 10.5 17.5 5 19 6.5 13.5 12l5.5 5.5-1.5 1.5-5.500-5.500L6.500 19 5 17.500 10.500 12 5 6.500z"/></svg>' };
 const store = { get() { try { return JSON.parse(localStorage.getItem('babel.look2.voice')) || {}; } catch (e) { return {}; } }, set(o) { try { localStorage.setItem('babel.look2.voice', JSON.stringify(o)); } catch (e) { } } };
+const volume = () => (window.BabelSound ? window.BabelSound.level('voice') : 1);
 function silence() { // a tenth of a second of nothing: played at the tap, so that the phone lets this player speak later
   const n = 800, b = new ArrayBuffer(44 + n), d = new DataView(b), s = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
   s(0, 'RIFF'); d.setUint32(4, 36 + n, true); s(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); s(36, 'data'); d.setUint32(40, n, true); new Uint8Array(b, 44).fill(128);
@@ -339,13 +340,13 @@ function attach(bar, getPageText, opts) {
     s.ready = a; if (s.engine === 'phone') speak(s, c); else play(s, a); paint();
   }
   function play(s, a) {
-    if (blobUrl) URL.revokeObjectURL(blobUrl); blobUrl = URL.createObjectURL(new Blob([a.buf], { type: 'audio/wav' })); player.src = blobUrl; player.defaultPlaybackRate = player.playbackRate = rate();
+    if (blobUrl) URL.revokeObjectURL(blobUrl); blobUrl = URL.createObjectURL(new Blob([a.buf], { type: 'audio/wav' })); player.src = blobUrl; player.volume = volume(); player.defaultPlaybackRate = player.playbackRate = rate();
     player.onended = () => step(s); player.onerror = () => { if (S === s) stop('The phone could not play the sound.'); };
     s.waiting = false; if (!s.paused) player.play().catch(e => { if (S === s && !s.paused && e.name === 'NotAllowedError') { s.paused = true; s.shown = hereIs(); note('Press play to start.'); } });
   }
   function speak(s, c) {
     const y = syn(); if (s.paused) return; const u = new SpeechSynthesisUtterance(c.t); let began = false;
-    u.lang = BCP[s.lang] || 'en-US'; u.rate = rate(); const all = y.getVoices(), mine = all.filter(v => v.lang.toLowerCase().replace('_', '-').indexOf(s.lang) === 0); if (mine.length) u.voice = mine.find(v => v.localService && v.default) || mine.find(v => v.localService) || mine[0];
+    u.lang = BCP[s.lang] || 'en-US'; u.rate = rate(); u.volume = volume(); s.vol = u.volume; const all = y.getVoices(), mine = all.filter(v => v.lang.toLowerCase().replace('_', '-').indexOf(s.lang) === 0); if (mine.length) u.voice = mine.find(v => v.localService && v.default) || mine.find(v => v.localService) || mine[0];
     else if (all.length && s.lang !== 'en') note('This phone has no ' + LANGS[s.lang] + ' voice.');
     s.utter = u; u.onstart = () => { began = true; s.waiting = false; paint(); }; u.onend = () => { if (S === s && s.utter === u) { began = true; step(s); } };
     const mute = why => { const lg = s.lang, at = s.page; stop(); choose(lg, at, why); };   // the phone cannot after all: say so and offer the extra voices
@@ -432,6 +433,8 @@ function attach(bar, getPageText, opts) {
   q('.bv-rate').onclick = () => { const c = store.get(); c.rate = RATES[(RATES.indexOf(rate()) + 1) % RATES.length]; store.set(c); player.defaultPlaybackRate = player.playbackRate = c.rate; if (S && S.engine === 'phone' && !S.paused && S.cur) speak(S, S.cur); paint(); };
   q('.bv-voice').onclick = () => { if (!S) return; const at = S.page, lang = S.lang; stop(); choose(lang, at); };
   addEventListener('pagehide', () => stop());
+  // a new level: the downloaded voice takes it as it plays; the phone's own only with its next words, so the sentence starts again
+  let again = 0; addEventListener('babel-volume', () => { player.volume = volume(); clearTimeout(again); again = setTimeout(() => { const s = S; if (s && s.engine === 'phone' && !s.paused && s.cur && s.vol !== volume()) { s.utter = null; syn().cancel(); speak(s, s.cur); } }, 300); });
   return { stop, listen, pause, next: nextPage, player, el: box, get state() { return S ? { page: S.page, paused: S.paused, engine: S.engine, voice: S.voice && S.voice.id, waiting: S.waiting, loading: S.state === 'load' } : null; } };
 }
 

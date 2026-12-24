@@ -3,7 +3,7 @@ const { chromium } = require('../test/node_modules/playwright'); const fs = requ
 const [HTML, OUT, WANT, SIZE] = process.argv.slice(2), NM = path.join(__dirname, '../test/node_modules'), want = n => !WANT || WANT === 'all' || WANT.split(',').includes(n), [W, H] = (SIZE || '412x905').split('x').map(Number);
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  // MINFONT=8: no letters smaller than that, as in the web view of the Claude app on Android. DPR=3 and 360x644 is the owner's phone
+  // MINFONT=8: no letters smaller than that, as in the web view of the Claude app on Android. DPR=3 and 360x644 make a small phone
   const min = +process.env.MINFONT || 0, opt = { executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }, view = { viewport: { width: W, height: H }, deviceScaleFactor: +process.env.DPR || 2.625, isMobile: true, hasTouch: true, timezoneId: 'UTC' }; let b, ctx;
   if (min) { const dir = fs.mkdtempSync('/tmp/minfont-'); fs.mkdirSync(dir + '/Default'); fs.writeFileSync(dir + '/Default/Preferences', JSON.stringify({ webkit: { webprefs: { minimum_font_size: min, minimum_logical_font_size: min } } })); ctx = b = await chromium.launchPersistentContext(dir, Object.assign({}, opt, view)); } else { b = await chromium.launch(opt); ctx = await b.newContext(view); }
   const p = await ctx.newPage(); const errs = [];

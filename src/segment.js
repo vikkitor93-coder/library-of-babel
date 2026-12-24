@@ -32,6 +32,8 @@ var SEGT = (function () {
   const INTERS = ['', 'read', 'lie', 'sit', 'lean', 'blanket', 'pickup', 'wear', 'drink', 'kiosk', 'shower', 'sink', 'toilet', 'mirror', 'light', 'door'];
   const TAGS = ['', 'clock', 'sign', 'rules', 'kiosk', 'door', 'fountain', 'bed', 'stairs', 'bath', 'item'];
   const clone = t => JSON.parse(JSON.stringify(t));
+  // where things stood before 2026-12-23: the food counter at the railing, the light switch, the bedroom's own fountain (gone)
+  const WAS = { kiosk: [2.3, 0.625, -0.55], bedSwitch: [1.57, 1.25, -0.7], fountain: [1.78, 0.45, -1.3], bowl: [1.82, 0.94, -1.3] };
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   const col = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : d);
   const v3 = (a, d) => [0, 1, 2].map(i => num(a && a[i], d[i]));
@@ -51,6 +53,8 @@ var SEGT = (function () {
     t.objects.forEach((o, i) => {
       // saved layouts: the old wide pilasters and the hall fountain stood in front of books
       if (o && o.pos && o.size) { const d = DEFAULT.objects.find(x => x.id === o.id), old = { pil0: [0, 0.36], pil1: [ACC, 0.3], hallFountain: [3.05, 0.4], hallBowl: [3.05, 0.32] }[o.id]; if (d && old && Math.abs(o.pos[0] - old[0]) < 0.001 && Math.abs(o.size[0] - old[1]) < 0.001) o = Object.assign({}, o, { pos: d.pos.slice(), size: d.size.slice() }); }
+      // saved whole layouts from before the dispenser went into the bedroom wall: what still stands where it did moves with it
+      if (o && o.pos && WAS[o.id]) { const w = WAS[o.id]; if (w.every((v, k) => Math.abs(o.pos[k] - v) < 0.001)) { const d = DEFAULT.objects.find(x => x.id === o.id); if (!d) return; o = Object.assign({}, o, clone(d)); } }
       if (!o || typeof o !== 'object' || o.type === 'inlay' || o.type === 'rug') return;   // brass floor lines and the bedroom runner are gone
       const type = TYPES.includes(o.type) ? o.type : 'box';
       if (type === 'shelves') { if (shelvesSeen) return; shelvesSeen = true; }

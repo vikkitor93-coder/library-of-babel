@@ -41,7 +41,7 @@ const V = {
   leaning: { t: 600, npc: ['lean', 'hold', 0.5, { x: 9.3, h: 1.75 }], fly: 1, f: s => window.__cam(s, [1.2, 1.35, 1.9], [0, 1.05, 0]) },
   sleeper: { t: 600, npc: ['sleep', 'hold', 0.5, { bed: 1 }], fly: 1, f: s => window.__cam(s, [-1.75, 1.62, 1.35], [0.25, 0.62, 0]) },
   bottom:   { t: 600, q: 'bottom|mid', fly: 1, f: s => Object.assign(s, { x: 20, z: -3, y: 0.2, yaw: -Math.PI / 2 - 0.3, pitch: 0.16 }) },
-  // the vanishing point (round 3): along, up and down the chasm, day and night. The user's phone: --q low --pr 1
+  // the vanishing point (round 3): along, up and down the chasm, day and night. On a phone: --q low --pr 1
   vpbotnight: { t: 256, q: 'bottom|mid', fly: 1, f: s => Object.assign(s, { x: 2, z: 2.3, y: 0.2, yaw: -Math.PI / 2, pitch: 0.051 }) },
   vpnight: { t: 256, fly: 1, f: s => Object.assign(s, { x: 20, z: 0, y: 2.0, yaw: -Math.PI / 2, pitch: 0 }) },
   vpupnight: { t: 256, fly: 1, f: s => Object.assign(s, { x: 20, z: -6, y: 1.5, yaw: -Math.PI / 2 - 0.35, pitch: 0.95 }) },

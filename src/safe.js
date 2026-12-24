@@ -11,7 +11,7 @@ uniform vec4 uG, uShelf, uGS; uniform vec3 uDay, uNight; uniform vec3 uLampC[4];
 // light for a surface facing n at height y: bright floors, softer walls, darker ceilings; blue at night, warm near the lamps (x = 2.3 m)
 vec3 safeLight(vec3 n, vec3 P) {
   float h = clamp(P.y / uG.y, 0.0, 1.0), l = 0.74 + 0.24 * n.y - 0.12 * h * (1.0 - abs(n.y)); bool room = P.z < -uG.w - 0.05;
-  vec3 day = clamp(uDay, 0.0, 1.2), lamp = room ? (P.x > 1.5 ? uLampC[2] : uLampC[1]) * 0.8 : uLampC[0] * 0.7 * clamp(1.0 - abs(P.x - 2.3) * 0.12, 0.0, 1.0);
+  vec3 day = clamp(uDay, 0.0, 1.2), lamp = room ? (P.x > 1.5 ? uLampC[2] : uLampC[1]) * 0.8 : uLampC[0] * 0.7 * clamp(1.0 - abs(P.x - 2.3) * 0.12, 0.0, 1.0) * clamp((-P.z - uG.z + 4.0) * 0.25, 0.0, 1.0);
   return sqrt(clamp(day * l * (room ? 0.35 : 1.0) + uNight * 2.0 * l + lamp * 0.8, 0.0, 1.0)); }
 `;
 const SAFE_FS = `
@@ -62,20 +62,27 @@ void main() {
 }`;
 // everything further off: floors, shelves and lit ceilings as plain bands, each with its true share of a pixel
 const SAFE_FAR_FS = `
-varying vec2 vNdc; uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec4 uRun;
+varying vec2 vNdc; uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec4 uRun, uBnd;
 ${SAFE_HEAD}
 float share(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
 void main() {
   if (uOn < 0.5) discard;
   vec3 o = cameraPosition, d = uRot * vec3(vNdc * uTan, -1.0); float px = 2.0 * uTan.y / max(uRes.y, 1.0), H = uG.y, R = uG.z, W = uG.w, dz = abs(d.z) < 1e-5 ? 1e-5 : d.z, s = dz > 0.0 ? 1.0 : -1.0, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0;
+  // the ends of the library: a plain bottom, top and end walls; nothing of the galleries past them
+  float tB = 1e30, bk = 0.0; vec3 dd = vec3(abs(d.x) < 1e-6 ? 1e-6 : d.x, abs(d.y) < 1e-6 ? 1e-6 : d.y, dz);
+  if (dd.x < 0.0 && uBnd.x > -1e29) { float u = (uBnd.x - o.x) / dd.x; if (u > 0.0 && u < tB) { tB = u; bk = 3.0; } } if (dd.x > 0.0 && uBnd.y < 1e29) { float u = (uBnd.y - o.x) / dd.x; if (u > 0.0 && u < tB) { tB = u; bk = 3.0; } }
+  if (dd.y < 0.0 && uBnd.z > -1e29) { float u = (uBnd.z - o.y) / dd.y; if (u > 0.0 && u < tB) { tB = u; bk = 1.0; } } if (dd.y > 0.0 && uBnd.w < 1e29) { float u = (uBnd.w - o.y) / dd.y; if (u > 0.0 && u < tB) { tB = u; bk = 2.0; } }
+  vec3 eB = (bk < 1.5 ? vec3(0.86) : vec3(0.80)) * safeLight(bk < 1.5 ? vec3(0.0, 1.0, 0.0) : bk < 2.5 ? vec3(0.0, -1.0, 0.0) : vec3(1.0, 0.0, 0.0), vec3(20.0, 1.5, -R));
   vec3 c = vec3(0.0), marble = vec3(0.90), carpet = vec3(0.40), book = vec3(0.86), gap = vec3(0.32); bool inside = az > R && az < W; float t = 0.0; vec3 up = vec3(0.0, 1.0, 0.0), P0 = vec3(20.0, 0.0, -R - 1.0);
   if (inside) { // along our own gallery first
     float tz = s == so ? (so * W - o.z) / dz : (so * R - o.z) / dz, k = floor(o.y / H), dy = abs(d.y) < 1e-5 ? 1e-5 : d.y, ty = dy > 0.0 ? (k * H + 3.94 - o.y) / dy : (k * H - o.y) / dy;
+    if (tB < min(ty, tz)) { gl_FragColor = vec4(clamp(eB, 0.0, 1.0), 1.0); return; }
     if (ty < tz) { float w = abs(o.z + dz * ty) - R; vec3 q = dy > 0.0 ? (abs(w - 0.5) < 0.05 ? vec3(1.2) : marble * 0.8) : (w > uRun.x && w < uRun.y ? carpet : marble); gl_FragColor = vec4(clamp(q * safeLight(dy > 0.0 ? -up : up, vec3(20.0, dy > 0.0 ? 3.9 : 0.0, -R - w)), 0.0, 1.0), 1.0); return; }
     if (s == so) { float y = o.y + d.y * tz - k * H, f = fract((y - 0.05) / 0.457); vec3 q = f > 0.74 ? gap : book; if (uEmD.z > 0.5 && emAt(vec2(floor((o.x + d.x * tz) / uG.x), k + uEmD.w)) > 0.5) q = vec3(0.62); gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, y, -W)), 0.0, 1.0), 1.0); return; }
     t = tz;
   }
-  float tr = (s * R - o.z) / dz, y = o.y + d.y * tr, yy = y - floor((y + 0.47) / H) * H, f = max(0.5 * px * tr * (1.0 + abs(d.y / dz)), 0.004), wide = clamp(f / H * 2.0, 0.0, 1.0);
+  float tr = (s * R - o.z) / dz; if (tB < tr) { gl_FragColor = vec4(clamp(eB, 0.0, 1.0), 1.0); return; }
+  float y = o.y + d.y * tr, yy = y - floor((y + 0.47) / H) * H, f = max(0.5 * px * tr * (1.0 + abs(d.y / dz)), 0.004), wide = clamp(f / H * 2.0, 0.0, 1.0);
   float m = d.y / abs(dz), back = clamp(yy + m * 2.4, 0.0, 3.9);   // height at which this ray meets the shelves behind the railing
   if (uEmD.z > 0.5) { float e = emShare(vec2((o.x + d.x * (s * W - o.z) / dz) / uG.x, (y + 0.47) / H + uEmD.w), vec2(max(0.5 * px * tr / uG.x, 1e-4), max(f / H, 1e-3))); book = mix(book, vec3(0.62), e); gap = mix(gap, vec3(0.50), e); }
   vec3 books = mix(book, gap, 0.24 + (share(fract((back - 0.05) / 0.457), max(f / 0.457, 0.02), 0.74, 0.96) - 0.24) * (1.0 - smoothstep(0.3, 0.7, 2.0 * f / 0.457))), ceil = marble * 0.88, floo = mix(marble, carpet, clamp((uRun.y - uRun.x) / (W - R), 0.0, 1.0));

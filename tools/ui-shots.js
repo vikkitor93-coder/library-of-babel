@@ -1,5 +1,5 @@
 // Pictures and checks of the interface (every panel, several screen sizes).
-//   tools/locked.sh node tools/ui-shots.js <html> <outdir> [state,state,...|all] [--sizes 412x905,360x740,905x412,1280x800] [--dpr 2] [--check]      MINFONT=8 in front: like the owner's phone (360x644, dpr 3)
+//   tools/locked.sh node tools/ui-shots.js <html> <outdir> [state,state,...|all] [--sizes 412x905,360x740,905x412,1280x800] [--dpr 2] [--check]      MINFONT=8 in front: like a 360x644 phone at DPR 3
 // --check also measures: cut-off or overlapping controls, small touch targets, text contrast, names for screen readers.
 const { chromium } = require('../test/node_modules/playwright'); const fs = require('fs'), path = require('path');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A[i + 1]; };

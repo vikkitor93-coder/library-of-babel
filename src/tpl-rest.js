@@ -1,4 +1,4 @@
-/* Default template, part 2: the rest area (first 3 m of every segment: stairwell, bedroom, bathroom, clock, plaque, kiosk). Owner: look-props. */
+/* Default template, part 2: the rest area (first 3 m of every segment: stairwell, bedroom, bathroom, clock, plaque, kiosk). */
 var TPL_REST = function (O, M, K) {
   'use strict';
   const { MID, ACC, SHELF_LEN, H, HALF, r2 } = K;
@@ -25,7 +25,6 @@ var TPL_REST = function (O, M, K) {
       O('clock', 'Clock', 'clock', { pos: [2.3, 3.3, 0.05], size: [0.6, 0.6, 0.07], color: '#ffffff', tex: 'clock', mat: M({ rough: 0.25 }), tag: 'clock', inter: 'read' }),
       O('daysign', 'Year and day readout', 'daysign', { pos: [2.3, 2.62, 0.02], size: [0.9, 0.16, 1], color: '#ffffff', tex: 'daysign', mat: M({ rough: 0.2 }), tag: 'sign', inter: 'read' }),
       O('rules', 'Rules plaque', 'plaque', { pos: [0.8, 3.04, 0.02], size: [0.95, 1.16, 1], color: '#ffffff', tex: 'rules', mat: M({ rough: 0.3 }), tag: 'rules', inter: 'read' }),
-      O('kiosk', 'Food kiosk', 'kiosk', { anchor: 'rail', pos: [2.3, 0.625, -0.55], size: [1.1, 1.25, 0.7], ...mb, tag: 'kiosk', solid: true, inter: 'kiosk' }),
       O('hallLamp', 'Lamp over the clock', 'globe', { pos: [2.3, 3.8, 1.2], size: [0.2, 0.2, 0.2], ...opal, params: { rod: 0.2 }, light: { kind: 'point', color: LAMP, intensity: 0.8, range: 10, shadow: false } }),
       // stairwell: enclosed switch-back stairs behind the left opening; repeats every floor, so it leads to the same spot above and below
       O('swFloor', 'Stairwell front landing', 'box', { pos: [0.225, -0.1, -0.65], size: [2.45, 0.2, 1.3], ...mb, tag: 'stairs', solid: true }),
@@ -34,10 +33,14 @@ var TPL_REST = function (O, M, K) {
       O('swFlight2', 'Stairs, second flight', 'stairs', { pos: [0.85, HALF + HALF / 2, -2.92], rot: [0, 180, 0], size: [1.2, HALF, 3.24], ...mb, tag: 'stairs', solid: true }),
       O('swRailMid', 'Stairwell middle rail', 'stairrail', { pos: [0.225, 2.15, -2.92], size: [0.06, 4.3, 3.24], ...rp, tag: 'stairs' }),
       O('swWallL', 'Stairwell left wall', 'box', { pos: [-1.05, H / 2, -2.9], size: [0.1, H, 5.6], ...pl, tag: 'stairs', solid: true }),
-      O('swWallR', 'Stairwell right wall', 'box', { pos: [1.5, H / 2, -2.9], size: [0.1, H, 5.6], ...pl, tag: 'stairs', solid: true }),
+      // in four pieces: the food dispenser is set into it from the bedroom side (hole z -0.48 to -0.92, y 0.995 to 1.545)
+      O('swWallR', 'Stairwell right wall', 'box', { pos: [1.5, H / 2, -3.31], size: [0.1, H, 4.78], ...pl, tag: 'stairs', solid: true }),
+      O('swWallRf', 'Stairwell right wall, front', 'box', { pos: [1.5, H / 2, -0.29], size: [0.1, H, 0.38], ...pl, tag: 'stairs', solid: true }),
+      O('swWallRu', 'Stairwell right wall, under the dispenser', 'box', { pos: [1.5, 0.4975, -0.7], size: [0.1, 0.995, 0.44], ...pl, tag: 'stairs', solid: true }),
+      O('swWallRo', 'Stairwell right wall, over the dispenser', 'box', { pos: [1.5, r2((H + 1.545) / 2), -0.7], size: [0.1, r2(H - 1.545), 0.44], ...pl, tag: 'stairs', solid: true }),
       O('swWallB', 'Stairwell back wall', 'box', { pos: [0.225, H / 2, -5.65], size: [2.65, H, 0.1], ...pl, tag: 'stairs', solid: true }),
       O('swLamp', 'Stairwell lamp', 'globe', { pos: [-0.39, 3.95, -5.44], size: [0.18, 0.18, 0.18], ...opal, params: { wall: 0.152 }, light: { kind: 'point', color: LAMP, intensity: 0.9, range: 7, shadow: false }, tag: 'stairs' }),
-      // bedroom: goes straight back from the opening, seven beds on the right-hand wall, a drinking fountain by the entrance
+      // bedroom: goes straight back from the opening, seven beds on the right-hand wall, the food dispenser and the light switch by the entrance
       O('bedFloor', 'Bedroom floor', 'box', { pos: [3.275, -0.1, -5.325], size: [3.6, 0.2, 10.65], ...cp, tag: 'door', solid: true }),
       O('bedWallL', 'Bedroom left wall (back part)', 'box', { pos: [1.5, 1.4, -10.15], size: [0.1, 2.8, 8.9], ...pl, tag: 'door', solid: true }),
       O('bedWallR', 'Bedroom right wall', 'box', { pos: [5.05, 1.4, -7.4], size: [0.1, 2.8, 14.4], ...pl, tag: 'door', solid: true }),
@@ -49,11 +52,10 @@ var TPL_REST = function (O, M, K) {
       O('bedPanel1', 'Bedroom ceiling light', 'ceilpanel', { pos: [3.275, 2.79, -3.0], size: [0.5, 0.02, 1.2], ...opal, params: { group: 1 } }),
       O('bedPanel2', 'Bedroom ceiling light', 'ceilpanel', { pos: [3.275, 2.79, -8.0], size: [0.5, 0.02, 1.2], ...opal, params: { group: 1 } }),
       O('bedSkirt', 'Bedroom skirting', 'box', { pos: [5.0, 0.06, -5.4], size: [0.04, 0.12, 10.5], color: '#ffffff', tex: 'marble', mat: M({ rough: 0.24 }), tag: 'door' }),
-      O('fountain', 'Drinking fountain (bedroom)', 'fountain', { pos: [1.78, 0.45, -1.3], size: [0.45, 0.9, 0.35], rot: [0, 90, 0], ...mb, tag: 'fountain', solid: true, inter: 'drink' }),
-      O('bowl', 'Fountain bowl', 'bowl', { pos: [1.82, 0.94, -1.3], rot: [0, 90, 0], size: [0.34, 0.08, 0.34], ...mb, tag: 'fountain', inter: 'drink' }),
       O('hallFountain', 'Drinking fountain (hall)', 'fountain', { pos: [1.55, 0.45, 0.19], size: [0.4, 0.9, 0.3], ...mb, tag: 'fountain', solid: true, inter: 'drink' }),
       O('hallBowl', 'Hall fountain bowl', 'bowl', { pos: [1.55, 0.94, 0.24], size: [0.32, 0.08, 0.32], ...mb, tag: 'fountain', inter: 'drink' }),
-      O('bedSwitch', 'Bedroom light switch', 'lightswitch', { pos: [1.57, 1.25, -0.7], size: [0.03, 0.12, 0.08], ...st, inter: 'light', params: { group: 1 } }),
+      O('bedSwitch', 'Bedroom light switch', 'lightswitch', { pos: [1.57, 1.25, -1.3], size: [0.03, 0.12, 0.08], ...st, inter: 'light', params: { group: 1 } }),
+      O('kiosk', 'Food dispenser', 'dispenser', { pos: [1.554, 1.27, -0.7], rot: [0, 90, 0], size: [0.44, 0.56, 0.09], ...mb, tag: 'kiosk', solid: true, inter: 'kiosk' }),
       O('bedLamp', 'Bedroom lamp', 'globe', { pos: [3.275, 2.55, -5.4], size: [0.2, 0.2, 0.2], ...opal, light: { kind: 'point', color: LAMP, intensity: 1.5, range: 10, shadow: false }, tag: 'door', params: { group: 1, rod: 0.25 } }),
       ...beds,
       // bathroom at the far end of the bedroom: shower, sink, toilet, and a full-length mirror on the wall opposite the sink
@@ -94,7 +96,7 @@ var TPL_REST = function (O, M, K) {
       O('swHandL', 'Handrail, first flight', 'handrail', { pos: [-0.922, 1.965, -2.65], size: [0.07, HALF, 3.24], ...rp, tag: 'stairs', params: { side: -1 } }),
       O('swHandR', 'Handrail, second flight', 'handrail', { pos: [1.372, 4.115, -3.19], rot: [0, 180, 0], size: [0.07, HALF, 3.24], ...rp, tag: 'stairs', params: { side: -1 } }),
       // bedroom: plaster over a marble dado, carpet wall to wall, hooks for the smocks
-      lin('bedLinL', 'Bedroom left wall finish', 1.554, 1.4, -5.4, 90, 10.4, BH, {}, 'door'),
+      lin('bedLinL', 'Bedroom left wall finish', 1.554, 1.4, -5.4, 90, 10.4, BH, { hx: -4.7, hw: 0.44, hy0: 0.995, hy1: 1.545 }, 'door'),   // one piece with a hole for the dispenser (in several, the baked light shows their edges)
       lin('bedLinR', 'Bedroom right wall finish', 4.996, 1.4, -5.4, -90, 10.4, BH, {}, 'door'),
       lin('bedLinF', 'Bedroom front wall finish', 3.975, 1.4, -0.204, 180, 2.05, BH, {}, 'door'),
       lin('bedLinF2', 'Bedroom front wall, over the doorway', 2.25, 2.5, -0.204, 180, 1.4, 0.6, { y0: 2.2 }, 'door'),

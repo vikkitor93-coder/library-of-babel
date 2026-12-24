@@ -1,4 +1,4 @@
-/* Gallery architecture (railing, posts, balusters, mouldings, ceiling, shelves). Owner: gallery.
+/* Gallery architecture (railing, posts, balusters, mouldings, ceiling, shelves).
    Every shape is drawn as an outline (a real moulding profile) and swept, turned or stacked. See geo.js for the part format.
    Outlines are lists of [a, b] in metres: for sweeps a = z (towards the chasm), b = y; the outside is on the right hand
    of the direction of travel (up the front face, back over the top). Creases get a soft contact shade (attribute `ao`). */
