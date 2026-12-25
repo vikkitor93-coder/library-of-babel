@@ -20,6 +20,7 @@ function shotTick(now) { // after every picture of the game loop (play.js)
   if (now < SHOT.next || SHOT.busy) return; if (!SHOT.next) { SHOT.next = now + 12000; return; }
   if (document.hidden || window.__noRender || SPEED.run || sheetOpen() || START.left > 0 || ed.on || !LOB.on && (pl.falling || pl.dead || FF.on || !scene3)) { SHOT.next = now + 1500; return; }
   if (shotPlace() === SHOT.key) { SHOT.next = now + 15000; return; }
+  const p = LOB.on ? LOB.me : st, pose = p.x + ' ' + p.z + ' ' + p.yaw + ' ' + p.pitch; if (pose !== SHOT.pose) { SHOT.pose = pose; SHOT.since = now; } if (now - SHOT.since < 700 && now < SHOT.next + 90000) return;   // while he stands still for a moment, so that nobody sees the picture being taken
   if (!LK.stats || LK.stats.kind !== 'full' && LK.stats.kind !== 'keep') { if (LOB.on) LOB.bust++; else STILL.dyn = ''; if (LK.stats && LK.stats.kind === 'skip') return; }   // nothing new was drawn: once more next time
   shotGrab(); SHOT.next = now + SHOT.every;
 }
