@@ -293,6 +293,7 @@ async function runFind(copy) {
     <p class="small">Each book is counted once, even if the passage appears in it more than once. A book is treated as one continuous string of 1,312,000 characters; the passage includes the spaces its layout adds.</p>
     <div class="row"><button type="button" id="fCopy">Another copy</button>${many ? '<button type="button" id="fBmAll">Bookmark all volumes</button>' : '<button type="button" id="fBm1">Bookmark</button>'}</div></div>`;
   $('fOut').querySelectorAll('[data-go]').forEach(b => b.onclick = () => goFound(+b.dataset.go));
+  if (window.BabelFound) BabelFound.finder($('fOut'));
   $('fCopy').onclick = () => runFind(true);
   const bmAll = $('fBmAll') || $('fBm1'); bmAll.onclick = () => bookmarkSet(cl.text.slice(0, 30).replace(/\s+/g, ' ').trim() || 'Passage');
   if (!store) $('fOut').insertAdjacentHTML('beforeend', '<p class="small">This text is too long to keep in bookmarks after you close the page. The places are shown above; copy the numbers if you want to keep them.</p>');
