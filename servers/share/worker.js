@@ -7,7 +7,7 @@
 //
 //   POST /s      body = raw bytes, answer {"id":"XXXXXXX"}
 //   GET  /s/<id> the same bytes back
-//   GET  /       status text, says whether the setup is complete
+//   GET  /       status text, says whether the store runs
 //
 //   POST /g                hand in a painting (hangs on the wall at once, or waits, see below)
 //   GET  /g?page=n         the paintings on the wall, pinned first, then newest, 12 a page
@@ -152,13 +152,8 @@ export default {
     }
 
     if (path === "/") {
-      const state = hasStore(env)
-        ? "SHARES binding: present"
-        : "SHARES binding: MISSING (add a KV namespace binding named SHARES)";
-      const key = ownerKey(env)
-        ? "OWNER_KEY: present"
-        : "OWNER_KEY: MISSING or shorter than 16 characters (paintings cannot be approved)";
-      return new Response("Library of Babel share store: ok\n" + state + "\n" + key + "\n", {
+      const state = hasStore(env) ? "ok" : "not set up";
+      return new Response("Library of Babel share store: " + state + "\n", {
         headers: {
           ...cors,
           "Content-Type": "text/plain; charset=utf-8",
@@ -710,11 +705,12 @@ async function owner(path, request, env) {
   const key = ownerKey(env);
   if (!key || !hasStore(env)) return json(500, { error: "setup" }, {});
   const given = request.headers.get("Authorization") || "";
-  if (!(await sameKey(given, "Bearer " + key))) {
-    // Slows down guessing from one address; the right key is never held back.
-    const within = await underLimit(request, "key", 20, HOUR_MS);
-    return within ? json(401, { error: "key" }, {}) : json(429, { error: "slow_down" }, { "Retry-After": "3600" });
-  }
+  // The same counts of wrong keys as the desk. Without a key there is no try to count.
+  if (!given) return json(401, { error: "key" }, {});
+  const right = await sameKey(given, "Bearer " + key);
+  const open = await mayEnter(request, right);
+  if (open === null) return json(429, { error: "slow_down" }, { "Retry-After": "900" });
+  if (!open) return json(401, { error: "key" }, {});
   return ownerCall(path, request, env);
 }
 
@@ -1098,7 +1094,7 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
   "use strict";
   var key = "", busy = false, auto = true, seen = 0, pictures = new Map();
   var $ = function (id) { return document.getElementById(id); };
-  var WHY = { key: "Wrong key.", setup: "The Worker is not set up: check SHARES and OWNER_KEY.", slow_down: "Too many wrong keys. Wait an hour.",
+  var WHY = { key: "Wrong key.", setup: "The Worker is not set up: check SHARES and OWNER_KEY.", slow_down: "Too many wrong keys. Wait 15 minutes.",
     full: "The free daily limit is used up.", busy: "The store is busy. Try again.", wait: "Wait two minutes after the last change, then rebuild.",
     gone: "That painting was already refused or removed.", wall_full: "The wall is full. Remove something first." };
 
@@ -1293,7 +1289,7 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
 // hour, and the code of the desk. After that it sends { t: token, p: call, b: body }
 // for the same calls as /owner makes. Every refusal is the answer of an unknown
 // path. No Authorization header, so the browser asks nothing beforehand.
-// Wrong keys: 5 per visitor and 100 in all, each 15 minutes, kept in the memory
+// Wrong keys, here and at /owner together: 5 per visitor and 100 in all, each 15 minutes, kept in the memory
 // of one running instance (the free KV limits allow too few writes to keep them
 // there). A visitor who has used them up is refused with the right key too.
 const DOOR = "/q";
@@ -1311,27 +1307,28 @@ async function nothing() {
   return json(404, { error: "not_found" }, { "Access-Control-Allow-Origin": "*" });
 }
 
-// Takes one try before the key is looked at, so tries sent together all count.
-// Returns how to give it back (the key was right), or null if none are left.
-async function takeTry(request) {
+// May this caller in, now that its key has been compared? null: no tries are
+// left, whatever the key was. false: a wrong key, and it has been counted. Right
+// keys are not counted. Nothing is awaited between reading and adding, so tries
+// sent together all count.
+async function mayEnter(request, right) {
   if (!salt) salt = crypto.randomUUID();
   const who = await sha(salt + address(request));
   const now = Date.now();
   if (tries.size > 5000) for (const [k, v] of tries) if (now >= v.until) tries.delete(k);
-  const entry = (k) => {
-    let e = tries.get(k);
-    if (!e || now >= e.until) tries.set(k, (e = { until: now + TRIES_MS, count: 0 }));
-    return e;
+  const live = (k) => {
+    const e = tries.get(k);
+    return e && now < e.until ? e : { until: now + TRIES_MS, count: 0 };
   };
-  const mine = entry(who);
-  const all = entry("");
+  const mine = live(who);
+  const all = live("");
   if (mine.count >= TRIES_EACH || all.count >= TRIES_ALL) return null;
+  if (right) return true;
   mine.count++;
   all.count++;
-  return () => {
-    mine.count--;
-    all.count--;
-  };
+  tries.set(who, mine);
+  tries.set("", all);
+  return false;
 }
 
 async function mac(key, text) {
@@ -1364,9 +1361,7 @@ async function door(request, env, origin) {
   const cors = { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
 
   if (typeof body.w === "string") {
-    const giveBack = await takeTry(request);
-    if (!giveBack || !(await sameKey(body.w, key))) return nothing();
-    giveBack();
+    if (!(await mayEnter(request, await sameKey(body.w, key)))) return nothing();
     return json(200, { t: await sign(key, Date.now() + TOKEN_MS), u: TOKEN_MS, c: DESK_CODE }, cors);
   }
 
