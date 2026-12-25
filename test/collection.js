@@ -32,7 +32,7 @@ const GIVER = {
   own: [{ id: 'own1aaa', title: 'A letter home', words: 12, at: 1000 }, { id: 'own3ccc', title: '<img src=x onerror="window.hit=1">', by: 'Somebody', words: 9, at: 2000 }, { id: 'ownsecret', title: 'SECRETTITLE', words: 3, at: 3000 }],
   finds: [{ id: 'find1', name: 'A slip of mine', ref: { w: ['own1aaa', ''], page: 0 }, note: 'Here.' }, { id: 'find2', name: 'SECRETFIND', ref: { w: ['ownsecret', ''], page: 0 }, note: '' }],
   bm: [{ name: 'The first', mv: 2, r: { b: { k: 'n', f: '3', s: '4' }, df: 0, ds: 0 }, side: 0, shelf: 1, vol: 2, page: 3, at: '2001-01-01T00:00:00Z', where: 'Floor 3' }, { name: 'SECRETMARK', mv: 2, r: { b: { k: 'w', id: 'ownsecret', lang: '' }, df: 0, ds: 0 }, side: 0, shelf: 0, vol: 0, page: 0 }],
-  lay: { shelves: [{ id: 'ssec', name: 'SECRETSHELF' }], order: { ssec: ['ownsecret'] }, gone: [], edits: {} }, stored: 1, who: 'Anna', life: { name: 'PRIVATELIFE' }, notes: [{ t: 'PRIVATENOTE' }], tweaks: { glowColor: '#6fd3ff' }, mpMe: { name: 'PRIVATEPLAYER' },
+  lay: { shelves: [{ id: 'ssec', name: 'SECRETSHELF' }], order: { ssec: ['ownsecret'] }, gone: [], edits: {} }, stored: 1, who: 'Anna', life: { name: 'PRIVATELIFE' }, notes: [{ t: '2001-01-01T00:00:00Z', text: 'PRIVATENOTE', where: 'Floor 1' }], tweaks: { glowColor: '#6fd3ff' }, mpMe: { name: 'PRIVATEPLAYER', look: [0, 0, 0, 0] },
   hung: [{ id: 'me1', title: 'A picture', painter: '', across: 1, down: 1, width: 2, height: 2, preview: 'EjQ=', local: true }]
 };
 const TEXTS = { own1aaa: 'Dear you,\n\nthis is the letter.', own3ccc: 'A second text.\n\n<b>not marks</b>', ownsecret: 'SECRETTEXT that nobody gets.' };
@@ -63,7 +63,7 @@ function opened(u) {
   });
   const fresh = async (size, url, old) => {
     const ctx = await browser.newContext({ viewport: { width: size[1], height: size[2] }, hasTouch: size[3], isMobile: size[3], acceptDownloads: true }), p = await ctx.newPage(); p.setDefaultTimeout(150000);
-    p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); }); p.on('pageerror', e => errors.push('pageerror ' + e.message)); await p.route('**/*', route);
+    p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); }); p.on('pageerror', e => { errors.push('pageerror ' + e.message); console.log('pageerror ' + e.message.slice(0, 150)); for (const l of String(e.stack || '').split('\n').slice(1, 4)) console.log('  ' + l.trim().slice(-120)); }); await p.route('**/*', route);
     await p.addInitScript(() => { window.__forcePR = 0.5; window.__noRender = true; window.__noLobby = true; window.__clip = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: s => { window.__clip = s; return Promise.resolve(); } }, configurable: true }); });
     if (old) await p.addInitScript(seed, [old, TEXTS]);
     await p.goto(url); await ready(p); if (old) { await p.evaluate(() => window.__seeded); await p.reload(); await ready(p); } return p;
