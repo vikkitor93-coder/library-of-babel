@@ -1,5 +1,4 @@
-// time: the player's own time is kept and stands still while the game is closed; the shared clock takes over and gives back (in the lobby; the setting
-// and the lobby itself: time-speed.js)
+// time: the player's own time is kept and stands still while the game is closed; the world clock takes over and gives back
 //   tools/locked.sh node test/time.js [html]
 const { chromium } = require('./node_modules/playwright'), fs = require('fs'), path = require('path'); const HTML = process.argv[2] || path.join(__dirname, '../build/index.html'), NM = path.join(__dirname, 'node_modules');
 let bad = 0; const ok = (n, c, i) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? '  ' + JSON.stringify(i) : '')); if (!c) bad++; };
@@ -19,7 +18,7 @@ const route = r => { const u = r.request().url(); if (u.startsWith('http://app.t
   // the stand-in world clock
   await E(() => { BabelTests.st.paused = true; BabelTests.st.time = 2000; window.__seen = []; window.__off = BabelTime.onChange((t, m) => __seen.push(m)); BabelTime.standIn(); }); await W(900); c = await read();
   ok('the world clock takes over', c.mode === 'world' && c.day === 12 && c.clock.startsWith('21:4') && c.sign === 'YEAR 000000, DAY 12' && c.own === 2000, c);
-  ok('the sign has its small mark', c.mark);
+  ok('one plain line says so', /^World time: day 12, 21:4\d\.$/.test(c.toast), c.toast); ok('the sign has its small mark', c.mark);
   const sign = () => E(() => { const w = document.getElementById('where'), r = w.getBoundingClientRect(), s = document.getElementById('wSub').getBoundingClientRect(); const small = []; for (const e of document.querySelectorAll('#hud *, #toast')) { if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || !e.getClientRects().length) continue; const px = parseFloat(getComputedStyle(e).fontSize); if (px < 8) small.push([e.id || e.tagName, px]); } return { fits: s.right <= r.right + 0.5 && w.scrollWidth <= w.clientWidth, sub: Math.round(s.width), box: Math.round(r.width), h: Math.round(r.height), small }; });
   await E(() => { BabelTests.st.z = Math.abs(BabelTests.st.z); }); await W(700); let s = await sign(); ok('the sign fits with the mark (right gallery), no letters under 8 px', s.fits && !s.small.length && s.h <= 72, s);
   await p.screenshot({ path: '/tmp/n-time-world.png' });
@@ -29,10 +28,8 @@ const route = r => { const u = r.request().url(); if (u.startsWith('http://app.t
   ok('nonsense from the network is refused', await E(() => BabelTime.joinWorld({ now: 'x', start: 0, speed: 1 }) === false && BabelTime.joinWorld({ now: 5, start: 9, speed: 1 }) === false && BabelTime.joinWorld(null) === false));
   await E(() => BabelTime.joinWorld({ now: 5e7, start: 0, speed: 1 }, 0)); await E(() => { BabelTests.wakeInBed(); }); c = await read(); ok('waking in a bed does not move the world clock', Math.abs(c.t - 50360) < 8 && /^You wake in a bed\. /.test(c.toast), [c.t, c.toast]);
   await W(900); await E(() => window.dispatchEvent(new Event('pagehide'))); let k = await saved(); ok('what is saved is the own time, not the world clock', k && k.time === 2000, k && k.time);
-  await E(() => BabelTime.leaveWorld()); c = await read(); ok('leaving gives the own time back', c.mode === 'own' && c.t === 2000 && !c.mark && true, c);
-  await E(() => BabelTime.standIn()); await E(() => BabelTime.here(false)); await p.waitForFunction(() => /own time again/.test(document.getElementById('toast').textContent), null, { timeout: 30000 }).catch(() => {}); c = await read(); ok('into the library: one\u2019s own time, said in one line', c.mode === 'own' && c.t === 2000 && /^Your own time again in the library: day 2, 09:20\. The shared lobby keeps its own clock\.$/.test(c.toast), c.toast);
-  await E(() => BabelTime.here(true)); c = await read(); ok('back in the lobby: the shared clock', c.mode === 'world' && c.day === 12, c); await E(() => BabelTime.leaveWorld());
-  await E(() => BabelTime.standIn()); await E(() => BabelTime.leaveWorld()); c = await read(); ok('leaving at once ends on the own time, nothing stops', c.mode === 'own' && c.t === 2000 && await E(() => document.getElementById('fade').style.opacity !== '1'), c.t);
+  await E(() => BabelTime.leaveWorld()); await W(900); c = await read(); ok('leaving gives the own time back', c.mode === 'own' && c.t === 2000 && !c.mark && /^Your own time: day 2, 09:20\.$/.test(c.toast), c);
+  await E(() => BabelTime.standIn()); await E(() => BabelTime.leaveWorld()); await W(900); c = await read(); ok('leaving in the middle of the fade ends on the own time, screen clear', c.mode === 'own' && c.t === 2000 && await E(() => document.getElementById('fade').style.opacity === '0'), c.t);
   // the dev tools
   await E(() => { document.getElementById('dTimeVal').value = '03:15'; document.getElementById('dSetTime').click(); }); c = await read(); ok('dev: set time', c.t === 1440 + 195, c.t);
   await E(() => { document.getElementById('dDayVal').value = '40'; document.getElementById('dSetDay').click(); }); c = await read(); ok('dev: set day', c.day === 40 && c.clock === '03:15', [c.day, c.clock]);

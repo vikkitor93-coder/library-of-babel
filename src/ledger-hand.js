@@ -128,7 +128,7 @@ function watchFrame(dt) {
   WT.g.position.set(0, -tv * d * 0.18 - (1 - u) * tv * d * 1.4 + bob, -d); WT.g.rotation.set(0.12 + Math.sin(t * 0.7) * (ledCalm() ? 0 : 0.03), 0.18, -0.08); WT.g.visible = true;
   WT.rot += (WT.turn - WT.rot) * Math.min(1, dt * 10); WT.crown.rotation.x = WT.rot; WT.g.updateMatrix(); WT.crown.updateMatrix();
   // the dial
-  const s = watchSpeed(), key = ledTick() + '|' + (pl.falling ? Math.round(s.v * (s.fast ? 0.01 : 2)) : 0) + '|' + (s.fast ? Math.round(Math.min(s.lg, 9) * 20) : 0) + '|' + numShort(ledFloor()) + '|' + (pl.falling ? ETA.key : '');
+  const s = watchSpeed(), key = Math.floor(ledTime()) + '|' + (pl.falling ? Math.round(s.v * (s.fast ? 0.01 : 2)) : 0) + '|' + (s.fast ? Math.round(Math.min(s.lg, 9) * 20) : 0) + '|' + numShort(ledFloor()) + '|' + (pl.falling ? ETA.key : '');
   const M = _lq.m.multiplyMatrices(camera.projectionMatrix, WT.g.matrix), r = WT.R * 0.88, q = u > 0.97 ? ledProject(M, [[-r, r, 0.0062], [r, r, 0.0062], [r, -r, 0.0062], [-r, -r, 0.0062]]) : null;
   WT.dial = !!q; if (!q) { ledSetQuad(WT.c, null); return; }
   const span = ledSpan(q); if (key !== WT.ver || Math.abs(span / (WT.c.w || 1) - 1) > 0.2) { WT.ver = key; watchDial(span, s); }

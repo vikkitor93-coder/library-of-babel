@@ -3,7 +3,7 @@
 // 2. Shaders are handed to the driver one after the other, and nobody waits for them on the page's own thread: we look now and then whether they are done (shadersFirst).
 // 3. A start that never got as far as a few pictures leaves a mark (LS 'starting'). The next one then begins with the lightest picture, the one after that with Safe.
 // 4. A fixed quality that is far too heavy for this device is given up by itself, whether at the start or later (startWatch).
-const START = { quick: false, chasmPr: 0, slow: 0, n: 0, note: '', left: 0, log: [] };
+const START = { quick: false, slow: 0, n: 0, note: '', left: 0, log: [] };
 const startPause = () => new Promise(r => { const c = new MessageChannel(); if (document.hidden) { setTimeout(r, 0); return; } let done = false; const go = () => { if (!done) { done = true; c.port1.onmessage = () => r(); c.port2.postMessage(0); } }; requestAnimationFrame(go); setTimeout(go, 100); });   // after the page has had a chance to draw
 { // before anything of the 3D view exists
   const mark = LS.get('starting', null), tries = mark && Date.now() - mark.at < 7 * 864e5 ? mark.n : 0; START.tries = tries; START.was = mark && mark.step;
@@ -40,9 +40,9 @@ function worldGo(quiet) {
 function worldShow() { startWay(null); if (FP.on || !START.want) return; if (LOB.on) { lobOut(); return; } START.been = true; $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); if (scene3) startGoing(); startLoop(); }
 // the two buttons under the picture while he waits: back to the front page, and the simplest picture
 function startWay(now) {
-  let b = $('wayBox'); if (now === null) { if (b) b.remove(); clearTimeout(START.wayT); return; }
+  let b = $('wayBox'); if (now === null) { if (b) b.remove(); clearTimeout(START.wayT); return; } FP.direct = null; $('plFirst').classList.add('hidden');
   if (!b) { b = document.createElement('div'); b.id = 'wayBox'; b.style.cssText = 'position:absolute;z-index:3;left:0;right:0;bottom:calc(var(--sb) + 14px);display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px'; const css = 'font:14px/1.2 Oswald,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;background:#15120e;color:#f4eedf;border:1px solid #c9a063';
-    b.innerHTML = '<button type="button" id="wayBack">Back to the front page</button><button type="button" id="wayEasy">Use the simplest picture</button>'; $('loading').appendChild(b); for (const x of b.children) x.style.cssText = css;
+    b.innerHTML = '<button type="button" id="wayBack">First screen</button><button type="button" id="wayEasy">Use the simplest picture</button>'; $('loading').appendChild(b); for (const x of b.children) x.style.cssText = css;
     $('wayBack').onclick = () => { START.want = false; startWay(null); frontShow(); }; $('wayEasy').onclick = LK.setLight; }
   $('wayEasy').style.display = now ? '' : 'none'; clearTimeout(START.wayT); START.wayT = setTimeout(() => { if ($('wayEasy')) $('wayEasy').style.display = ''; }, 12000);
 }
@@ -81,7 +81,7 @@ async function farStep(to) {
   FAR.tkey = ''; lkUniforms(TPL); farTable(to); await chipDone(60000); const cost = await farCost(M); START.farMs = Math.round(cost * farRays(0) * 10) / 10; const need = LK.quality === 'Auto' ? cost * farRays(0) : cost * farRays(-1);
   if (need > START.farMax) { LS.set('farView', FAR.level ? 'only 1' : 'off'); return no('looking across it would cost ' + Math.round(need) + ' ms a picture'); } if (SAFE.on) return false;
   LK.farCap = farCapOf(cost); if (LK.quality === 'Auto') { LK.auto.i = Math.min(LK.auto.i, LK.farCap); Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); }      // the size of the picture first, then the new view
-  FAR.level = to; FAR.full = to > 1; FAR.mesh.material = mat; START.farN = 0; if (!big) START.lite = Math.round(performance.now() - t0); FAR.fullMs = Math.round(performance.now() - t0); START.farWas = was;
+  FAR.level = to; LK.fit = true; FAR.full = to > 1; FAR.mesh.material = mat; START.farN = 0; if (!big) START.lite = Math.round(performance.now() - t0); FAR.fullMs = Math.round(performance.now() - t0); START.farWas = was;
   while (START.farN <= (window.__farMax ? -1 : 30) && FAR.level === to && !SAFE.on && !(/ok 2/.test(was))) await new Promise(r => setTimeout(r, 200));      // twenty pictures with it before the next step
   if (FAR.level !== to) return false; LS.set('farView', 'ok ' + to); return !SAFE.on;
 }
@@ -130,16 +130,16 @@ async function drawEach() {
 // ---------- when the library is ready, and when he goes in ----------
 async function bootDone() {
   lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
-  // how long does one small picture take here? Only a quick device gets the big picture on the front page
-  let ms = 0; if (!SAFE.on) { const pr = T.pr, q = LK.q; T.pr = Math.min(pr, 0.5); resize(); const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; T.pr = pr; resize(); }
+  // how long does one small picture take here?
+  let ms = 0; if (!SAFE.on) { const pr = T.pr, q = LK.q; T.pr = Math.min(pr, 0.5); LK.outPlain = true; resize(); const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; T.pr = pr; LK.outPlain = false; resize(); }
   if (!SAFE.on) { START.easyCost = await farCost(new THREE.Mesh(FAR.mesh.geometry, FAR.easy)); LK.farCap = START.easyCap = farCapOf(START.easyCost); setTimeout(farFull, 1500); }
-  LS.set('starting', null); START.tries = 0; START.ms = Math.round(ms); START.quick = !SAFE.on && ms < 60; START.chasmPr = Math.sqrt(0.75e6 / (innerWidth * innerHeight));
+  LS.set('starting', null); START.tries = 0; START.ms = Math.round(ms); START.quick = !SAFE.on && ms < 60;
 }
 function startGoing() { startMark('first pictures'); START.left = 6; START.slow = 0; START.t = 0; }      // from the front page into the library
 // Every start begins with the lightest step. A quality he has chosen himself comes on once pictures in motion have been quick enough for it
 LK.stillLight = () => LK.q === LKA[0]; const lightFirst = () => { START.up = { n: 0, sum: 0 }; if (LK.quality === 'Auto') LK.auto.i = 0; if (LK.quality !== 'Safe' && !SAFE.on) lkApplyQ(LKA[0]); };
 const farAcross = () => { const z = camera.position.z; return Math.abs(z) < railZ() || -Math.cos(st.yaw) * (z > 0 ? 1 : -1) < -0.25; };      // does he look towards the other side?
-function farBack(ms) { START.farTop = FAR.level = 0; FAR.full = false; START.farOff = true; FAR.mesh.material = FAR.easy; LK.farCap = START.easyCap; LS.set('farView', 'off'); safeLog('the real far view was too slow here (' + ms + ' ms a picture): the simple one again'); }
+function farBack(ms) { START.farTop = FAR.level = 0; LK.fit = true; FAR.full = false; START.farOff = true; FAR.mesh.material = FAR.easy; LK.farCap = START.easyCap; LS.set('farView', 'off'); safeLog('the real far view was too slow here (' + ms + ' ms a picture): the simple one again'); }
 window.addEventListener('pagehide', () => { if (/^trying/.test(String(LS.get('farView', '')))) LS.set('farView', FAR.level > 1 || START.farWas === 'ok 1' ? 'ok 1' : null); });      // closed before he looked across: no verdict
 function startWatch(dt) {
   // smooth comes first: on Auto, at its lightest step and still under 30 pictures a second with the real far view: back to the simple one

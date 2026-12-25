@@ -24,7 +24,7 @@ const unzip = buf => { const out = new Map(); let i = 0; while (i + 30 < buf.len
   let page = await phone();
   const E = (f, a) => page.evaluate(f, a), W = ms => page.waitForTimeout(ms), tap = async s => { await page.locator(s).first().tap({ timeout: 9000 }); await W(80); };
   const until = (f, a, t = 30000) => page.waitForFunction(f, a, { timeout: t });
-  const ready = () => until(() => window.BabelFront && window.BabelMyB && FP.ready, null, 90000), load = async () => { await page.goto('http://app.test/?seed=7&front=1'); await ready(); await E(() => { window.__noRender = true; FP.on && FP.draw(); }); await W(300); };
+  const ready = () => until(() => window.BabelFront && window.BabelMyB && FP.ready, null, 90000), load = async () => { await page.goto('http://app.test/?seed=7&front=books'); await ready(); await E(() => { window.__noRender = true; FP.on && FP.draw(); }); await W(300); };
   const seen = s => E(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && c.visibility !== 'hidden' && c.display !== 'none'; }, s);
   const txt = s => E(s => (document.querySelector(s) || {}).textContent || '', s), ids = row => E(r => FP.items(r).filter(b => b.kind !== 'new').map(b => b.id), row);
   const open = () => until(() => !document.getElementById('reader').classList.contains('hidden')), shut = async () => { await tap('#reader [data-close]'); await W(150); };
@@ -124,7 +124,7 @@ const unzip = buf => { const out = new Map(); let i = 0; while (i + 30 < buf.len
     await tap('#saveSheet [data-close]'); await shut();
     // a find that he put on the front page
     await E(async () => { BabelFront.frontIn(); document.getElementById('fText').value = 'the clock in the hall had stopped again'; document.getElementById('fPage').value = 12; await BabelTests.runFind(false); await BabelTests.goFound(); }); await open(); await W(300); await tap('#rMoreB'); await tap('#mPut'); await page.fill('#askIn', 'The clock'); await tap('#askYes'); await W(300);
-    ok('Put on the front page: he chooses the shelf', await seen('#placeSheet') && await txt('#placeSheet h2') === 'Which shelf?' && await page.inputValue('#plRow') === 'B'); await tap('#plNext'); await W(300); await shut(); await E(() => BabelFront.frontShow()); await W(500);
+    ok('Put on the front page: he chooses the shelf', await seen('#placeSheet') && await txt('#placeSheet h2') === 'Which shelf?' && await page.inputValue('#plRow') === 'B'); await tap('#plNext'); await W(300); await shut(); await E(() => BabelFront.frontShow('books')); await W(500);
     const fid = await E(() => FP.finds[0] && FP.finds[0].id); ok('it is on the front page', !!fid); await pick(fid); await does('B', 'save'); r = await make('txt'); ok('a found book saved from the front page holds the passage', /the clock in the hall had stopped again/.test(r.u.toString().replace(/\n/g, '')), r.name); await tap('#saveSheet [data-close]');
     await pick(fid); await does('B', 'edit'); ok('a find can be renamed', await seen('#ownSlip') && !(await seen('#ownText'))); await page.fill('#ownSlip', 'Clock \u00de'); await tap('#ownGo'); await W(400); ok('renamed', await txt('#fpB .fc h3') === 'Clock \u00de'); await does('B', 'remove'); ok('taking it off says the book stays in the library', /stays where it is/.test(await txt('#askText'))); await tap('#askYes'); await W(300); ok('gone from the front page', await E(() => FP.finds.length === 0));
   }
@@ -171,7 +171,7 @@ const unzip = buf => { const out = new Map(); let i = 0; while (i + 30 < buf.len
       if (u.startsWith('https://raw.githubusercontent.com/tester/babel/data/') || u.startsWith('https://api.github.com/repos/tester/babel/contents/')) return r.fulfill({ body: JSON.stringify(u.includes('books.json') ? data : null), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
       return route(r); };
     page = await phone(); await page.unroute('**/*'); await page.route('**/*', siteRoute);
-    const go = async q => { await page.goto('http://app.test/' + (q || '') + '?seed=7&front=1'); await until(() => window.FP && FP.ready && window.BabelStore, null, 90000); await E(() => { window.__noRender = true; }); await W(1500); };
+    const go = async q => { await page.goto('http://app.test/' + (q || '') + '?seed=7&front=books'); await until(() => window.FP && FP.ready && window.BabelStore, null, 90000); await E(() => { window.__noRender = true; }); await W(1500); };
     const links = () => E(() => [...document.querySelectorAll('#fpA .fc .more [data-do]')].map(x => x.dataset.do).join()), titles = row => E(r => FP.items(r).filter(b => b.kind !== 'new').map(b => FP.ed(b).title), row);
     const addOne = async (title, text) => { await tap('#fpAdd'); await page.fill('#ownText', text); await page.fill('#ownTitle', title); await tap('#ownGo'); await until(() => !document.getElementById('placeSheet').classList.contains('hidden')); const n = await E(() => FP.own.length); await tap('#plNext'); await tap('#plTrue'); await until(n => FP.own.length === n + 1 && FP.own[n].where, n, 60000); await W(800); };
     await go(); ok('public page: what the owner saved is on the front page', (await titles('A')).includes('Fr\u00e1 eigandanum') && await E(() => BabelStore.kind === 'site' && !FP.dev));

@@ -16,7 +16,7 @@ const route = r => { const u = r.request().url();
     await page.addInitScript(() => { window.__noLobby = true; window.__forcePR = 0.5; });
     const E = (f, a) => page.evaluate(f, a), W = ms => page.waitForTimeout(ms), press = async s => { if (view.hasTouch) await page.locator(s).first().tap(); else await page.locator(s).first().click(); await W(250); };
     const shot = async name => { if (!PICS) return; await E(() => { document.getElementById('toast').style.visibility = 'hidden'; }); await page.screenshot({ path: `${PICS}/wholebook-${sn}-${name}.png` }); await E(() => { document.getElementById('toast').style.visibility = ''; }); };
-    await page.goto('http://app.test/?dev=1&seed=7&front=1'); await page.waitForFunction(() => window.BabelFront && FP.ready); await E(() => BabelFront.frontIn()); await page.waitForFunction(() => BabelStart.done); await E(() => { BabelTests.NPC.off = true; }); await W(500); await E(() => { window.__noRender = true; });
+    await page.goto('http://app.test/?dev=1&seed=7&front=books'); await page.waitForFunction(() => window.BabelFront && FP.ready); await E(() => BabelFront.frontIn()); await page.waitForFunction(() => BabelStart.done); await E(() => { BabelTests.NPC.off = true; }); await W(500); await E(() => { window.__noRender = true; });
     // the drawing: a ring and a slash on 4 x 3 pages (320 x 240 half-height letters), after its cover, as Paint a page lays them
     await E(async () => {
       window.ink = (gx, gy) => { const x = gx - 160, y = gy * 2 - 120, r = Math.hypot(x, y); return (r > 70 && r < 110) || Math.abs(x - y * 1.2) < 14 || (x < -100 && y < -60); };

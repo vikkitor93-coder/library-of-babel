@@ -6,6 +6,11 @@ address           node      5  node test/address.js
 front-type        node      5  node test/front-type.js
 front-tales       node      5  node test/front-tales.js
 door-worker       node      5  node test/door-worker.js
+books-worker      node      5  node test/books-worker.js
+found-worker      node      5  node test/found-worker.js
+store-runtime     node      8  node test/store-runtime.js
+found-phone       shared  170  SIZE=phone node test/found.js
+found-pc          shared  170  SIZE=pc node test/found.js
 smoke             shared   60  node test/smoke.js
 
 lobby-phone-a     shared   90  SIZE=phone ONLY=a node test/lobby.js
@@ -31,6 +36,9 @@ share-pages       shared  150  ONLY=coder,kinds,paste node test/share.js
 share-store       shared  100  ONLY=site,store node test/share.js
 front-read        shared   80  ONLY=read,lang,walk,own node test/front.js
 front-codes       shared   80  ONLY=life,codes,hot,small,sizes node test/front.js
+first-look        shared   90  ONLY=a,s,d node test/first.js $HTML
+first-back        shared   90  ONLY=b node test/first.js $HTML
+first-open        shared  110  ONLY=o,w node test/first.js $HTML
 easyread          shared  150  node test/easyread.js
 easyread-pairs    shared  150  node test/easyread-pairs.js
 ui                shared   35  node test/ui.js
@@ -46,6 +54,8 @@ titles            shared   30  node test/titles.js
 rows              shared   41  node test/rows.js
 numbers           shared   40  node test/numbers.js
 mybooks           shared   90  node test/mybooks.js
+realbooks-phone   shared   90  SIZE=phone node test/realbooks.js
+realbooks-pc      shared   90  SIZE=pc node test/realbooks.js
 site              shared  110  node test/site.js
 door              shared  200  node test/door.js
 paint             shared   60  node test/paint.js
@@ -55,13 +65,12 @@ immersive         shared  225  node test/immersive.js $HTML
 immersive-fall    shared   53  node test/immersive-fall.js $SITE
 railjump          shared   22  node test/railjump.js
 time              shared   35  node test/time.js $HTML
-time-lobby        shared  150  ONLY=lobby,old node test/time-speed.js $HTML
-time-speed        shared   90  ONLY=speed node test/time-speed.js $HTML
 hover             shared   11  node test/hover.js
 npc               shared   31  node test/npc.js
 world             shared   72  node test/world.js
 pop-phone         shared  250  node test/pop.js $HTML phone,phone-easy
 pop-big           shared  250  node test/pop.js $HTML tab,pc
+moire             shared  120  node test/moire.js $HTML
 fallfast-ways     shared  150  node test/fallfast.js stop,near,pc
 
 fallfast-timed    solo    200  node test/fallfast.js phone,top,chip

@@ -211,6 +211,7 @@ function refreshGlows() {
     glow.mesh.frustumCulled = false; glow.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); glow.mesh.count = 0; scene.add(glow.mesh);   // with a colour from the start, or its shader is built without
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(64 * 3), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(64 * 3), 3));
     glow.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 26, sizeAttenuation: false, map: glowTex(), vertexColors: true, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+    glow.pts.onBeforeRender = r => { glow.pts.material.size = 26 * T.pr / r.getPixelRatio(); };      // the picture is not as fine as the canvas
     glow.pts.frustumCulled = false; glow.pts.renderOrder = 5; scene.add(glow.pts);
   }
   const { SR, FR } = radii(), M = new THREE.Matrix4(), col = new THREE.Color(), P = glow.pts.geometry.attributes.position, C = glow.pts.geometry.attributes.color;

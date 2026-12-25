@@ -7,9 +7,6 @@
 // must touch something (rail, shelf, book, floor). Drawn with one instanced mesh per body part.
 // Time: plans are in game minutes; at the default clock (60x) one game minute is one real second, so the walking
 // speed WALK (metres per game minute) is the real walking speed in m/s.
-// Other speeds (time.js): what a body does takes real seconds, so every walk and every getting up or down is that many times longer or
-// shorter in game minutes (npcScale). Above NPC_MAX the days fly past faster than anyone could live them: people then keep a clock of
-// their own at that speed, and nobody runs.
 // =====================================================================
 const NPC = { frozen: false, frozenAt: 0, extra: new Map(), why: false, cache: new Map(), list: [], parts: null, frame: 0, bathBusy: false, greet: new Map(), demo: null, ms: 0, posed: 0 };
 const SYL = ['an', 'be', 'cor', 'da', 'el', 'fen', 'ga', 'hal', 'in', 'jo', 'ka', 'li', 'mar', 'no', 'ol', 'pe', 'ra', 'sa', 'ti', 'ul', 've', 'wen', 'ya', 'zo', 'ri', 'mi', 'th', 'ast', 'ber', 'son'];
@@ -34,10 +31,7 @@ function valSeedRaw(s, k) {
 function strSeed(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); return h >>> 0; }
 function hash01(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; }
 let _sigMemo = null;
-const NPC_MAX = 4;
-function npcRate() { return Math.min(BabelTime.rate, NPC_MAX); }   // game minutes a real second, for people
-function npcScale() { const r = npcRate(); if (r > 0) NPC.scale = Math.max(1 / 60, r); return NPC.scale || 1; }   // (time standing still: as they last were)
-function npcSig() { const k = npcScale(); if (_sigMemo && _sigMemo.t === TPL && _sigMemo.g === G && _sigMemo.k === k) return _sigMemo.v; _sigMemo = { t: TPL, g: G, k, v: TPL.objects.length + '|' + G.segLen + '|' + G.walkway + '|' + G.chasm + '|' + k }; return _sigMemo.v; }
+function npcSig() { if (_sigMemo && _sigMemo.t === TPL && _sigMemo.g === G) return _sigMemo.v; _sigMemo = { t: TPL, g: G, v: TPL.objects.length + '|' + G.segLen + '|' + G.walkway + '|' + G.chasm }; return _sigMemo.v; }
 function peopleAt(fi, si, side) { // the residents of one rest area (same every visit)
   const key = valSeed(st.floor, fi) + '|' + valSeed(st.seg, si) + '|' + side, low = edgeLowA(fi, si); let p = NPC.cache.get(key); if (p) { if (p.length && p[0].room.low !== low) { p[0].room.low = low; p[0].room.days.clear(); }   // the edges were not known yet when they were made
     if (NPC.cache.size > 600) { NPC.cache.delete(key); NPC.cache.set(key, p); } return p; }   // kept in the order of use (the far figures ask for many)
@@ -249,14 +243,14 @@ const ACT_LIST = Object.keys(ACTS).filter(k => ACTS[k].w > 0), ACT_TOT = ACT_LIS
 function keysDur(K) { return K.reduce((a, k) => a + k[0], 0); }
 function mkEntry(p, act, from, A, t, stay, r) {
   const D = ACTS[act], P = route(from, [A.x, A.z, A.y || 0]), C = [0]; for (let i = 1; i < P.length; i++) C.push(C[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]));
-  const k = npcScale(), L = C[C.length - 1], walk = L > 0.05 ? (L / NK.WALK + NK.ACC) * k : 0, toss = D.toss != null && r() < D.toss, out = toss ? D.outToss : D.out;
-  const e = { act, t0: t, tA: t + walk, L, A: { x: A.x, z: A.z, y: A.y || 0, yaw: A.yaw }, yaw0: from[3] != null ? from[3] : A.yaw, toss, k, dIn: keysDur(D.in) * k, dOut: keysDur(out) * k };
+  const L = C[C.length - 1], walk = L > 0.05 ? L / NK.WALK + NK.ACC : 0, toss = D.toss != null && r() < D.toss, out = toss ? D.outToss : D.out;
+  const e = { act, t0: t, tA: t + walk, L, A: { x: A.x, z: A.z, y: A.y || 0, yaw: A.yaw }, yaw0: from[3] != null ? from[3] : A.yaw, toss, dIn: keysDur(D.in), dOut: keysDur(out) };
   e.t1 = e.tA + e.dIn + stay + e.dOut;
   if (toss) { setToss(e); const a = r() * 6.283, dist = 0.5 + r() * 0.5; e.tossAt = [A.x + Math.sin(a) * dist * 0.8, Math.min(spots().R - 0.3, Math.max(spots().W + 0.45, A.z + 0.45 + Math.abs(Math.cos(a)) * dist))]; e.tossR = r() * 3; }
   Object.defineProperty(e, 'P', { value: P, enumerable: false }); Object.defineProperty(e, 'C', { value: C, enumerable: false }); Object.defineProperty(e, 'out', { value: out, enumerable: false }); Object.defineProperty(e, 'js', { value: [], enumerable: false });
   return e;
 }
-function setToss(e) { if (!e.toss) return; const out = ACTS[e.act].outToss, ks = e.t1 - e.dOut + (out[0][0] + (out.length > 3 ? out[1][0] : 0)) * e.k; e.tRel = ks + 0.45 * e.k; e.tLand = e.tRel + NK.FLY * e.k; }
+function setToss(e) { if (!e.toss) return; const out = ACTS[e.act].outToss, ks = e.t1 - e.dOut + out[0][0] + (out.length > 3 ? out[1][0] : 0); e.tRel = ks + 0.45; e.tLand = e.tRel + NK.FLY; }
 // the day plans of all people of one rest area, made together so they take turns at the kiosk, fountain and bathroom
 function roomDay(room, day) {
   const sig = npcSig(); if (room.sig !== sig) { room.days.clear(); room.sig = sig; }
@@ -300,21 +294,21 @@ function standJS(p, A, out) { return walkJS(p.d, out, A.x, A.y || 0, A.z, A.yaw,
 function poseAt(p, time, js, detail) {
   const { e, m } = npcFind(p, time), D = ACTS[e.act], d = p.d, st0 = { x: 0, y: 0, z: 0, yaw: 0, pose: D.pose, act: e.act, s: e, speed: 0 };
   if (m < e.tA) { // walking along the path: speed up, cruise, slow down
-    const T = e.tA - e.t0, ta = Math.min(NK.ACC * e.k, T / 2), v = e.L / Math.max(1e-6, T - ta), tau = m - e.t0;
+    const T = e.tA - e.t0, ta = Math.min(NK.ACC, T / 2), v = e.L / Math.max(1e-6, T - ta), tau = m - e.t0;
     let f, sp; if (tau < ta) { f = 0.5 * v / ta * tau * tau; sp = v * tau / ta; } else if (tau < T - ta) { f = 0.5 * v * ta + v * (tau - ta); sp = v; } else { const rem = T - tau; f = e.L - 0.5 * v / ta * rem * rem; sp = v * rem / ta; }
     f = Math.max(0, Math.min(e.L, f)); pathAt(e, f, _pt); pathAt(e, Math.min(e.L, f + 0.35), _pt2); pathAt(e, Math.max(0, f - 0.15), _pt3);
     let yaw = Math.atan2(-(_pt2[0] - _pt3[0]), -(_pt2[1] - _pt3[1]));
     yaw = angLerp(e.yaw0, yaw, smooth(f / 0.55)); yaw = angLerp(e.A.yaw, yaw, smooth((e.L - f) / 0.55));
     const stepLen = 2 * (d.thigh + d.shin) * Math.sin(NK.AMP);
-    walkJS(d, js, _pt[0], _pt[2], _pt[1], yaw, f / stepLen * Math.PI + p.i, NK.AMP * Math.min(1, sp * e.k / NK.WALK));
+    walkJS(d, js, _pt[0], _pt[2], _pt[1], yaw, f / stepLen * Math.PI + p.i, NK.AMP * Math.min(1, sp / NK.WALK));
     st0.pose = 'walk'; st0.speed = sp;
   } else {
     if (js !== _jsS) st0.sec = actSec(e, m);   // seconds, for the movements (npc-acts.js); asking where someone is (npcState) does not touch it
     const u = m - e.tA, K = D.in, O = e.out, hold0 = e.dIn, hold1 = e.t1 - e.tA - e.dOut;
-    if (u < hold0) { let a = 0, i = 0; while (i < K.length - 1 && u >= a + K[i][0] * e.k) { a += K[i][0] * e.k; i++; } const from = i ? keyJS(p, e, K, i - 1) : standJS(p, e.A, _jsA); blendJS(js, from, keyJS(p, e, K, i), smooth((u - a) / (K[i][0] * e.k))); }
+    if (u < hold0) { let a = 0, i = 0; while (i < K.length - 1 && u >= a + K[i][0]) { a += K[i][0]; i++; } const from = i ? keyJS(p, e, K, i - 1) : standJS(p, e.A, _jsA); blendJS(js, from, keyJS(p, e, K, i), smooth((u - a) / K[i][0])); }
     else if (u < hold1 || !O.length) { st0.until = e.t1 - e.dOut; if (D.alt && detail) actHold(p, e, js, st0.sec || 0, secLeft(e, m)); else copyJS(js, holdJS(p, e, false)); }
-    else { const v = u - hold1; let a = 0, i = 0; while (i < O.length - 1 && v >= a + O[i][0] * e.k) { a += O[i][0] * e.k; i++; } const from = i ? keyJS(p, e, O, i - 1) : restJS(p, e); const to = keyJS(p, e, O, i); blendJS(js, from, to, smooth((v - a) / (O[i][0] * e.k))); }
-    if (e.toss) { if (m >= e.tRel && m < e.tLand + 0.2 * e.k) { js.book = 3; js.fly = Math.min(1, (m - e.tRel) / (NK.FLY * e.k)); } else if (m >= e.tLand) js.book = 0; }
+    else { const v = u - hold1; let a = 0, i = 0; while (i < O.length - 1 && v >= a + O[i][0]) { a += O[i][0]; i++; } const from = i ? keyJS(p, e, O, i - 1) : restJS(p, e); const to = keyJS(p, e, O, i); blendJS(js, from, to, smooth((v - a) / O[i][0])); }
+    if (e.toss) { if (m >= e.tRel && m < e.tLand + 0.2) { js.book = 3; js.fly = Math.min(1, (m - e.tRel) / NK.FLY); } else if (m >= e.tLand) js.book = 0; }
   }
   st0.x = js.x; st0.y = js.y; st0.z = js.z; st0.yaw = js.yaw; st0.m = m;
   return st0;
@@ -331,7 +325,7 @@ function npcState(p, time) { const s = poseAt(p, time, _jsS, false); return { x:
 const NB = { out: [], ver: 0, from: 0, next: -1, t: 0, key: [], late: false, slots: new Map(), taken: new Set() };
 const unSmooth = y => 0.5 - Math.sin(Math.asin(1 - 2 * y) / 3);   // smooth(u) = y
 function bookTimes(p, e) { // minutes of the day's plan: on = pulled from the shelf, off = back in it (never, when it is tossed)
-  if (e.bt) return e.bt; const D = ACTS[e.act], first = (K, want, t) => { for (let i = 0; i < K.length; i++) { const j = keyJS(p, e, K, i); if (j.book > 0 === want) return t + unSmooth(j.sw) * K[i][0] * e.k; t += K[i][0] * e.k; } return Infinity; };
+  if (e.bt) return e.bt; const D = ACTS[e.act], first = (K, want, t) => { for (let i = 0; i < K.length; i++) { const j = keyJS(p, e, K, i); if (j.book > 0 === want) return t + unSmooth(j.sw) * K[i][0]; t += K[i][0]; } return Infinity; };
   return e.bt = { on: first(D.in, true, e.tA), off: e.toss ? Infinity : first(e.out, false, e.t1 - e.dOut) };
 }
 function handSlot(p, e) { // shelf and place of the book that is in the right hand when it pulls (the arms as drawPerson() draws them)
@@ -557,8 +551,8 @@ function npcPickables() { return NPC.parts ? NPC.parts.filter(m => m.userData.np
 function npcFromHit(h) { const e = (NPC.bySlot || [])[h.instanceId]; return e ? e.p : null; }
 function npcGreet(p) { NPC.greet.set(p.key + '|' + p.i, performance.now()); toast(p.name + ' nods at you, and says nothing. (Rule 1.)'); recEvent('greet', p.name); }
 let npcT = 0;
-function npcTick(dt) { npcT += dt; if (NPC.own != null && !st.paused) NPC.own += dt * NPC_MAX; }
-function npcTime() { if (NPC.frozen) return NPC.frozenAt; if (!BabelTime.quick) { NPC.own = null; return st.time; } if (NPC.own == null) NPC.own = st.time; return NPC.own; }
+function npcTick(dt) { npcT += dt; }
+function npcTime() { return NPC.frozen ? NPC.frozenAt : st.time; }
 // matrices
 const _M = Array.from({ length: 16 }, () => new THREE.Matrix4()), _Z = new THREE.Matrix4().makeScale(0, 0, 0), _P = V3(), _S = V3(), _Q = Q4(), _Qb = Q4(), _js = newJS(), _frus = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere();
 function setPart(k, i, m) { NPC.parts[PI_[k]].setMatrixAt(i, m); }
@@ -589,7 +583,7 @@ function drawPerson(e, js, s) {
   _Q.setFromEuler(_eu.set(js.pitch, js.yaw, 0, 'YXZ'));
   R.multiplyMatrices(e.cM, _M[14].compose(_P.set(js.x, js.y, js.z), _Q, ONE));
   // step aside smoothly (at most 0.25 m/s) when the player is in the way
-  const push = s ? pushFor(e, s, R) : null, tx = push ? push[0] : 0, tz = push ? push[1] : 0, dtp = e.t >= 0 && s ? Math.max(0, s.m - (e.lastM == null ? s.m : e.lastM)) / npcScale() : 1;   // seconds
+  const push = s ? pushFor(e, s, R) : null, tx = push ? push[0] : 0, tz = push ? push[1] : 0, dtp = e.t >= 0 && s ? Math.max(0, s.m - (e.lastM == null ? s.m : e.lastM)) : 1;
   if (e.px == null || dtp > 0.5) { e.px = tx; e.pz = tz; } else { const mx = 0.25 * dtp, ddx = tx - e.px, ddz = tz - e.pz, dl = Math.hypot(ddx, ddz); if (dl > mx) { e.px += ddx / dl * mx; e.pz += ddz / dl * mx; } else { e.px = tx; e.pz = tz; } }
   if (s) e.lastM = s.m; R.elements[12] += e.px; R.elements[14] += e.pz;
   const S0 = spots(), rz = js.z - S0.R; if (rz > -2.4 && rz < -.3 && (!s || !s.s || !s.s.A.y || js.y < 1.4)) R.elements[13] += .012 * smooth((rz + 2.385) / .07) * smooth((-.325 - rz) / .07);   // the carpet (rail z -0.36 .. -2.35) is 12 mm thick: stand on it, not in it

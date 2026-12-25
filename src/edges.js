@@ -32,7 +32,7 @@ function edgeRequest(keep) {
 }
 // called by setPlace: a step of (df, ds) keeps the answer; anything else (teleport, wake, load) asks again
 function edgeMoved(step) {
-  if (step) { EDGE.nF += step[0]; EDGE.nS += step[1]; }       // running numbers of floor and segment, never set back: the far pass groups floors by them
+  if (step) { EDGE.nF += step[0]; EDGE.nS += step[1]; }       // running numbers of floor and segment, never set back: the time to the bottom is counted with them (fall-fast.js)
   if (step && (EDGE.info || EDGE.req)) {
     EDGE.key = ''; EDGE.oF += step[0]; EDGE.oS += step[1]; if (EDGE.req) { EDGE.req.oF += step[0]; EDGE.req.oS += step[1]; }
     if (EDGE.info && !EDGE.req && (Math.abs(EDGE.oF) > 150000 || Math.abs(EDGE.oS) > 150000)) edgeRequest(true);

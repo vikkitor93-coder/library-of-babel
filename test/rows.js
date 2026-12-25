@@ -33,7 +33,7 @@ async function phone(dir, seen, errors) {
   const ctx = await chromium.launchPersistentContext(tmp, { executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], viewport: { width: 360, height: 644 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, timezoneId: 'UTC' });
   const page = await ctx.newPage(); page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); }); page.on('pageerror', e => errors.push('pageerror ' + e.message)); await page.route('**/*', serve(dir, seen));
   await page.addInitScript(() => { window.__noLobby = true; window.__forcePR = 0.5; try { if (!localStorage.getItem('babel.look2.paper')) { localStorage.setItem('babel.look2.paper', '"light"'); localStorage.setItem('babel.look2.quality', '"Low"'); } } catch (e) { } });
-  await page.goto('http://app.test/?seed=7&front=1'); await page.waitForFunction(d => (d || window.BabelFront) && window.FP && FP.ready && FP.on, !!dir, { timeout: 120000 }); await page.evaluate(() => FP.draw()); return { ctx, page };
+  await page.goto('http://app.test/?seed=7&front=books'); await page.waitForFunction(d => (d || window.BabelFront) && window.FP && FP.ready && FP.on, !!dir, { timeout: 120000 }); await page.evaluate(() => FP.draw()); return { ctx, page };
 }
 
 (async () => {
@@ -71,7 +71,7 @@ async function phone(dir, seen, errors) {
       r = await E(() => { const B = BabelTests, g = B.glow.find, col = v => { const i = B.glow.placed.findIndex(p => p.b.shelf === g.shelf && p.b.vol === v && p.b.side === g.side && B.BM.sEq(p.b.floor, g.floor) && B.BM.sEq(p.b.seg, g.seg)); return i < 0 ? null : Array.from(B.glow.mesh.instanceColor.array.slice(i * 3, i * 3 + 3)).map(x => +x.toFixed(2)); }; return { one: col(g.vol), two: col(g.vol + 1), more: (g.more || []).length }; });
       ok(P.id + ': both volumes glow, the second softer', r.one && r.two && r.two[2] > r.one[2] && r.more === 1, r);
       if (process.env.SHOTS) await page.screenshot({ path: path.join(ROOT, 'build', 'rows-walk-' + P.id + '.png') });
-      await quiet(true); await E(() => BabelFront.frontShow()); await W(300);
+      await quiet(true); await E(() => BabelFront.frontShow('books')); await W(300);
     }
     // the finder
     await E(() => { BabelFront.frontIn(); document.getElementById('bFind').click(); }); await W(300);

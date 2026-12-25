@@ -70,7 +70,7 @@ async function pairs({ E, ok, press, open, shut }) {
   await page.addInitScript(() => { window.__noLobby = true; window.__forcePR = 0.5; });
   const E = (f, a) => page.evaluate(f, a), press = s => page.locator(s).first().tap(), shut = () => E(() => BabelFront.t.closeAll());
   const open = () => page.waitForFunction(() => !document.getElementById('reader').classList.contains('hidden') && BabelTests.st.book && !/Looking up/.test(document.getElementById('rWhere').textContent));
-  await page.goto('http://app.test/?dev=1&seed=7&front=1'); await page.waitForFunction(() => window.BabelFront && FP.ready); await E(() => BabelFront.frontIn()); await page.waitForFunction(() => BabelStart.done); await E(() => { BabelTests.NPC.off = true; window.__noRender = true; });
+  await page.goto('http://app.test/?dev=1&seed=7&front=books'); await page.waitForFunction(() => window.BabelFront && FP.ready); await E(() => BabelFront.frontIn()); await page.waitForFunction(() => BabelStart.done); await E(() => { BabelTests.NPC.off = true; window.__noRender = true; });
   await pairs({ E, ok, press, open, shut });
   ok('no errors', !errors.length, errors.slice(0, 3).join(' | ') || undefined); await browser.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })();

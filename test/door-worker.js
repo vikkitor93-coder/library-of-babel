@@ -79,6 +79,7 @@ const memory = require('./door-kv.js');
   worker = await load();
   const rush = await Promise.all(Array.from({ length: 40 }, () => own('guess', '10.6.1.1'))); ok('guesses sent at once there: only five are answered as wrong', rush.filter(r => r.status === 401).length === 5 && (await own(KEY, '10.6.1.1')).status === 429, rush.filter(r => r.status === 401).length);
   await Promise.all(Array.from({ length: 100 }, (_, i) => own('guess', '10.5.' + (i >> 2) + '.1'))); ok('after 100 wrong ones from everybody the old page waits too', (await own(KEY, '10.4.0.1')).status === 429);
+  worker = await load(); for (let i = 0; i < 5; i++) await send('/q', { w: 'no' }, { ip: '2001:db8:0:7::' + (i + 1) }); ok('IPv6 addresses of one connection are one visitor', (await send('/q', { w: KEY }, { ip: '2001:db8:0:7:1:2:3:4' })).status === 404 && (await send('/q', { w: KEY }, { ip: '2001:db8:0:8::1' })).status === 200);
   const front = await send('/', null, { method: 'GET' }); ok('the status page only says that the store runs', front.text === 'Library of Babel share store: ok\n', front.text);
   console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })();

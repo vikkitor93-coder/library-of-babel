@@ -13,7 +13,7 @@ const route = r => { const u = r.request().url(); if (u.startsWith('http://app.t
     const press = async (p, s) => { if (view.hasTouch) await p.locator(s).first().tap(); else await p.locator(s).first().click(); await p.waitForTimeout(200); };
     try {
       // the front page and the lobby
-      let p = await open('http://app.test/'); await p.waitForFunction(() => window.FP && FP.ready); await p.evaluate(() => document.getElementById('fpIn').click()); await p.waitForFunction(() => window.BabelLobby && BabelLobby.on); ok(tag + 'the front page leads into the lobby', true);
+      let p = await open('http://app.test/'); await p.waitForFunction(() => window.FP && FP.ready); await p.evaluate(() => document.getElementById('fpLobby').click()); await p.waitForFunction(() => window.BabelLobby && BabelLobby.on); ok(tag + 'the first screen leads into the lobby', true);
       await p.evaluate(() => { const L = BabelLobby.LOB; L.glide = null; Object.assign(L.me, { x: 0, z: 5.75, yaw: 0, pitch: 0 }); }); await p.keyboard.down('w'); ok(tag + 'walking in the lobby', await p.waitForFunction(() => BabelLobby.LOB.me.z < 5.2, null, { timeout: 20000 }).then(() => true, () => false)); await p.keyboard.up('w'); await p.close();
       // the library
       p = await open('http://app.test/?seed=7', true); await p.waitForFunction(() => window.BabelTests && window.BabelStart && BabelStart.done && document.getElementById('loading').classList.contains('hidden')); await p.waitForTimeout(500);

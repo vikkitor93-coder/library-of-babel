@@ -5,7 +5,7 @@
 //   __pop.lag(dx)                                the same picture from the same eye, but with the levels of detail still where they were dx metres of walking ago
 //   __pop.follow(what, dists)                    walk towards one upright or one post and measure how strongly it stands out from what is beside it
 const { chromium } = require('./node_modules/playwright'), fs = require('fs'), path = require('path'); const NM = path.join(__dirname, 'node_modules');
-const SIZES = { phone: { w: 360, h: 644, dpr: 3, pr: 1.2, level: 3 }, tab: { w: 1400, h: 876, dpr: 2, pr: 0, level: 3 }, pc: { w: 1920, h: 1080, dpr: 1, pr: 0, level: 5 } };
+const SIZES = { phone: { w: 360, h: 644, dpr: 3, pr: 1.2, level: 4 }, tab: { w: 1400, h: 876, dpr: 2, pr: 0, level: 4 }, pc: { w: 1920, h: 1080, dpr: 1, pr: 0, level: 6 } };
 const route = html => r => { const u = r.request().url(); if (u.startsWith('http://app.test/')) return r.fulfill({ body: fs.readFileSync(html), contentType: 'text/html' }); if (u.includes('three.min.js')) return r.fulfill({ body: fs.readFileSync(path.join(NM, 'three/build/three.min.js')), contentType: 'text/javascript' }); if (u.startsWith('blob:') || u.startsWith('data:')) return r.continue(); return r.abort(); };
 function inPage(level) {
   const B = BabelTests, W = BabelWorld, st = B.st, K = window.__pop = {}; window.__noRender = true; ['hint', 'toast', 'devbtn', 'devhud'].forEach(i => { const e = document.getElementById(i); if (e) e.style.display = 'none'; });

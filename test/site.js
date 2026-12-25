@@ -162,7 +162,7 @@ function route(r) {
   const reload = async p => { await p.reload(); await p.waitForFunction(() => window.FP && FP.ready, null, { timeout: 120000 }); await W(p, 800); };
   const titles = p => p.evaluate(() => FP.own.map(b => b.title));
   await tap(dev, '#bMenu'); await tap(dev, '#bFront'); await dev.waitForFunction(() => FP.on);
-  await tap(dev, '#fpAdd'); await dev.fill('#ownText', 'A tale of the site.\n\n' + 'One sentence after another. '.repeat(60)); await dev.fill('#ownTitle', 'Site Tale'); await tap(dev, '#ownGo');
+  await tap(dev, '#fhAdd'); await dev.fill('#ownText', 'A tale of the site.\n\n' + 'One sentence after another. '.repeat(60)); await dev.fill('#ownTitle', 'Site Tale'); await tap(dev, '#ownGo');
   await dev.waitForFunction(() => !document.getElementById('placeSheet').classList.contains('hidden')); await tap(dev, '#plList [data-before]'); await tap(dev, '#plNext'); await tap(dev, '#plSay');
   await dev.fill('#plFloor', '2'); await dev.fill('#plSeg', '1'); await dev.fill('#plShelfNo', '1'); await dev.fill('#plVol', '3'); await tap(dev, '#plPut');
   await dev.waitForFunction(() => FP.own.length === 1, null, { timeout: 60000 }); await W(dev, 1500);
@@ -173,12 +173,12 @@ function route(r) {
   ok('Save to site puts the book and its text on the site', r === true && /One sentence after another/.test(readFile(gh.head, 'books.json') || ''), r);
   await reload(dev); r = await dev.evaluate(() => BabelStore.changed()); ok('after saving and opening again there is nothing left to save', !r.length, r);
   const guest = await context(), g = await open(guest, ''); await W(g, 800);
-  r = await g.evaluate(() => { const b = FP.own.find(x => x.title === 'Site Tale'); return b ? { can: !!FP.can(FP.item(b.id)), shown: document.getElementById('fpRows').textContent.includes('Site Tale'), buttons: [...document.querySelectorAll('[data-do="remove"], [data-do="edit"]')].length, where: b.where } : null; });
-  ok('a visitor sees it on the front page, with its place, and cannot change or delete it', r && !r.can && /floor 2, segment 1/.test(r.where), r);
-  await dev.evaluate(() => { const b = FP.own.find(x => x.title === 'Site Tale'); FP.pick('A', b.id, true); }); await tap(dev, '#fpA [data-do="remove"]'); await tap(dev, '#askYes'); await W(dev, 1500);
+  r = await g.evaluate(() => { FP.page('books'); const b = FP.own.find(x => x.title === 'Site Tale'); return b ? { can: !!FP.can(FP.item(b.id)), shown: document.getElementById('fpRows').textContent.includes('Site Tale'), buttons: [...document.querySelectorAll('[data-do="remove"], [data-do="edit"]')].length, where: b.where } : null; });
+  ok('a visitor sees it among the books worth reading, with its place, and cannot change or delete it', r && !r.can && /floor 2, segment 1/.test(r.where), r);
+  await dev.evaluate(() => { FP.page('books'); const b = FP.own.find(x => x.title === 'Site Tale'); FP.pick('A', b.id, true); }); await tap(dev, '#fpA [data-do="remove"]'); await tap(dev, '#askYes'); await W(dev, 1500);
   await dev.waitForSelector('#pubBar', { state: 'visible', timeout: 8000 }); await tap(dev, '#pubBar'); r = await msg(GOOD, /Saved your books\./); await tap(dev, '#pubForget'); await tap(dev, '#pubSheet [data-close]');
   await reload(g); const left = await titles(g); ok('Delete and save: it is gone for the visitor too', r === true && !left.includes('Site Tale'), { r, left }); await g.close();
-  await tap(dev, '#fpIn'); await dev.waitForFunction(() => !FP.on); await W(dev, 300);
+  await tap(dev, '#fpHome'); await dev.waitForFunction(() => FP.view === 'home'); await tap(dev, '#fpIn'); await dev.waitForFunction(() => !FP.on); await W(dev, 300);
 
   // ---------- books, and two places saving at once ----------
   const lib = (...ids) => ({ v: 1, own: ids.map(([id, title]) => ({ id, title, src: title + '\n\nA few words.' })), finds: [], shelves: [], order: { A: ids.map(x => x[0]) }, gone: [], edits: {} });

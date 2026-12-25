@@ -8,6 +8,9 @@
                                   the quick check of that commit (what it changed since it left main), on up to 4 runners, branch test-quick-<name>
                                   (name: your worktree's). --only: just these entries. Entries that depend on this computer's time are named for you to run here.
   tools/gh-test.sh wait <sha>     for a quick run too (or: wait --name <name>): ok/FAIL per entry, the last lines of a failure
+  tools/gh-test.sh accept <sha> [commit] [--dry]
+                                  let the passes of a finished run count here (.test-cache), if the tree tested and the pages built are those of
+                                  the commit (default HEAD). Never timing entries. Refused otherwise.
 Ends with 0: all passed, 1: something failed (named, with its log lines), 3: still running."""
 import importlib.util, json, math, os, pathlib, re, subprocess, sys, tempfile, time, urllib.request, datetime as D
 
@@ -219,6 +222,95 @@ def wait(sha, limit=80, branch='test-fast'):
     if code == 3: print('still running. Look again in a few minutes: %s wait %s' % (HERE / 'gh-test.sh', sha or ('' if branch == 'test-fast' else '--name ' + branch[11:])))
     return code
 
+# ---------- accept: the passes of a finished run count here ----------
+# Only for the very same thing: the snapshot that was tested holds the same files as the local commit and builds the same pages.
+# Never the entries that measure time on this computer. world alone may pass the way it does there: as the released page does.
+SAME = ('src', 'books', 'bake', 'vendor', 'build.py', 'test', 'tools')
+NOT_COMPARED = ('test/node_modules', 'tools/gh-test.py', 'tools/test-accept.py', 'tools/PROCESS.md')   # not part of a page or of a test's run
+PUB = ROOT.parent / 'library-of-babel'
+
+def local_only():
+    m = re.search(r'^LOCAL="([^"]*)"', (HERE / 'release.sh').read_text(), re.M)
+    return tuple('tools/' + f for f in m.group(1).split())
+
+def files_of(repo, rev):
+    """{path: blob} of what a test run is made of"""
+    out = git('ls-tree', '-r', '-z', '--full-tree', rev, '--', *SAME, cwd=repo)
+    skip = NOT_COMPARED + local_only()
+    got = {l.split('\t', 1)[1]: l.split()[2] for l in out.split('\0') if l}
+    return {p: b for p, b in got.items() if p not in skip}
+
+def differ(there, here):
+    return sorted(p for p in set(there) | set(here) if there.get(p) != here.get(p))
+
+def unpack(repo, rev, into):
+    tar = git('archive', rev, cwd=repo, raw=True)
+    into.mkdir(); subprocess.run(['tar', '-x', '--exclude=test/node_modules', '-C', str(into)], input=tar, check=True)
+
+def check_of(d):
+    spec = importlib.util.spec_from_file_location('check_of_%s' % d.name, d / 'tools' / 'check.py'); k = importlib.util.module_from_spec(spec)
+    sys.dont_write_bytecode = True; spec.loader.exec_module(k); return k
+
+def built(d):
+    """(check.py of that folder, one-file page, site page, md5 of the three pages)"""
+    k = check_of(d); html, site = k.build(None)
+    return k, html, site, k.md5(html.read_bytes(), site.read_bytes(), (site.parent / 'dev' / 'index.html').read_bytes())
+
+def passed(lines):
+    """entries whose log line says ok (and no line says FAIL), without the timing ones"""
+    good, bad = [], set()
+    for l in lines:
+        w = l.split()
+        if len(w) < 2 or w[0] not in ('ok', 'FAIL'): continue
+        n = w[1]
+        if w[0] == 'FAIL': bad.add(n)
+        elif 'passed before' in l: continue
+        elif 'as the released page does' in l and n != 'world': continue
+        elif n not in HERE_ONLY and not n.startswith('pop-'): good.append(n)
+    return [n for n in dict.fromkeys(good) if n not in bad]
+
+def run_lines(sha):
+    runs = get(API + '/actions/runs?per_page=1&head_sha=' + sha)['workflow_runs']
+    if not runs: sys.exit('accept: GitHub has no run for ' + sha)
+    run = runs[0]
+    if run['status'] != 'completed' or run['conclusion'] == 'cancelled': sys.exit('accept: the run is not finished (%s %s)' % (run['status'], run['conclusion']))
+    if not (run['head_branch'] == 'test-fast' or run['head_branch'].startswith('test-quick-')): sys.exit('accept: not a test run: ' + run['head_branch'])
+    lines = []
+    for j in get(API + '/actions/runs/%d/jobs?per_page=40' % run['id'])['jobs']:
+        for a in get(API + '/check-runs/%d/annotations' % j['id']):
+            if a['annotation_level'] == 'notice': lines += a['message'].replace('%0A', '\n').split('\n')
+    return run['html_url'], lines
+
+def accept(sha, commit='HEAD', dry=False):
+    if git('status', '--porcelain', '--untracked-files=no'): sys.exit('accept: there are changes that are not committed')
+    c = git('rev-parse', '--verify', commit + '^{commit}')
+    if git('cat-file', '-t', sha, cwd=PUB, check=False) != 'commit': git('fetch', '-q', 'origin', sha, cwd=PUB)
+    sha = git('rev-parse', '--verify', sha + '^{commit}', cwd=PUB)
+    d = differ(files_of(PUB, sha), files_of(ROOT, c))
+    if d: print('accept: REFUSED, the tree that was tested is not this one: ' + ' '.join(d[:20])); return 1
+    url, lines = run_lines(sha)
+    with tempfile.TemporaryDirectory(prefix='rel-accept.', dir=ROOT.parent) as tmp:
+        unpack(PUB, sha, pathlib.Path(tmp) / 'there'); unpack(ROOT, c, pathlib.Path(tmp) / 'here')
+        there = built(pathlib.Path(tmp) / 'there')[3]; k, html, site, here = built(pathlib.Path(tmp) / 'here')
+        if there != here: print('accept: REFUSED, another page: tested %s, here %s' % (there, here)); return 1
+        n_ok = write(k, html, site, here, passed(lines), url, dry)
+    print('accept: %d passes of %s %s (page %s)' % (n_ok, url, 'would count' if dry else 'now count here', here[:8])); return 0
+
+def write(k, html, site, pages, names, url, dry):
+    """the same keys as check.py makes for a pass of its own"""
+    R = k.ROOT; k.servers_now()
+    helpers = k.md5(*[(R / 'test' / h).read_bytes() for h in ('slow.js', 'fbloop.js', 'door-kv.js', 'front-care.js', 'places.js', 'offline.js')])
+    servers = k.md5(*[k.tree_hash(os.environ[e]) if os.environ.get(e) else '-' for e in ('WORKER', 'STORE_WORKER', 'LIVE_JS')])
+    sources = k.md5(k.tree_hash(R / 'src'), k.tree_hash(R / 'books'), k.tree_hash(R / 'build.py'))
+    n_ok = 0
+    for n in names:
+        if n not in k.TESTS or n == 'comments': continue
+        lane, _, cmd = k.TESTS[n]; f = re.search(r'test/[\w-]+\.js', cmd).group(0)
+        key = k.md5(pages, (R / f).read_bytes(), helpers, cmd, servers, sources if lane == 'node' else '')
+        print('  %s' % n); n_ok += 1
+        if not dry: k.CACHE.mkdir(parents=True, exist_ok=True); (k.CACHE / key).write_text('%s passed on GitHub, run %s\n' % (n, url))
+    return n_ok
+
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ('-h', '--help'): print(__doc__); return 2
@@ -226,6 +318,10 @@ def main():
         if a[1:2] == ['--name']: return wait(None, branch='test-quick-' + a[2])
         return wait(a[1] if len(a) > 1 else None)
     if a[0] == 'quick': return quick(a[1:])
+    if a[0] == 'accept':
+        dry = '--dry' in a
+        if dry: a.remove('--dry')
+        return accept(a[1], a[2] if len(a) > 2 else 'HEAD', dry)
     if a[0] == 'put': print(put(a[1])); return 0
     c = put(a[0])
     full = push(c, 'test-fast', 'test run of %s' % git('rev-parse', '--short', a[0]))

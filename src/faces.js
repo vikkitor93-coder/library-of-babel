@@ -41,7 +41,7 @@ FACES.hatch = function (g, w, h) {
 };
 // a plain office wall clock: white face, black figures and hands
 FACES.clock = function (g, w, h) {
-  const m = Math.floor(window.BabelTime ? BabelTime.hands() : st.time) % 1440; faceMM(g, w, h, 512, 512, () => {
+  const m = Math.floor(st.time) % 1440; faceMM(g, w, h, 512, 512, () => {
     const C = 256, ink = '#17181a'; g.fillStyle = '#f7f7f5'; g.fillRect(0, 0, 512, 512);
     g.strokeStyle = ink; g.lineCap = 'butt'; for (let i = 0; i < 60; i++) { const a = i * Math.PI / 30, h5 = i % 5 === 0, r0 = h5 ? 208 : 224; g.lineWidth = h5 ? 10 : 3; g.beginPath(); g.moveTo(C + Math.sin(a) * r0, C - Math.cos(a) * r0); g.lineTo(C + Math.sin(a) * 236, C - Math.cos(a) * 236); g.stroke(); }
     g.fillStyle = ink; g.font = `500 56px ${BLOCKY}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';

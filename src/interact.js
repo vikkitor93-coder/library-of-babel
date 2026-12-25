@@ -22,8 +22,7 @@ function doorOpenAt(o, si, fi, side) { const e = REL.get(si + '|' + fi + '|' + s
 function lightFactor(o) {
   const g = o.params.group; if (g == null) return 1;
   const e = hereEntry(false); if (e && e.lights[g]) return 0;
-  const m = Math.floor(st.time) % 1440; if (g === 1 && BabelTime.quick && LK.day != null) return 0.3 + 0.7 * LK.day;   // days fly: they dim with the daylight, not at a stroke
-  return g === 1 && (m >= 22 * 60 || m < 6 * 60) ? 0.3 : 1;  // bedroom lights dim at night
+  const m = Math.floor(st.time) % 1440; return g === 1 && (m >= 22 * 60 || m < 6 * 60) ? 0.3 : 1;  // bedroom lights dim at night
 }
 function changed() { stateVer++; COL.key = ''; refreshOverlays(); }
 // ---------- drawing the changes ----------
@@ -106,10 +105,10 @@ function poseCamera() { // camera position for the current pose (or null)
 }
 $('poseUp').onclick = () => endPose();
 $('poseSleep').onclick = () => sleepUntilDawn();
-function sleepUntilDawn() { if (!BabelTime.toDawn()) return toast(BabelTime.real ? 'You rest. The shared clock runs in real time (UTC) and cannot be moved.' : 'You rest. The shared clock goes on and cannot be moved.', 4000); checkDawn(); toast('You sleep. Dawn: ' + dayStr(st.time) + '. Everything is back in its place.', 4000); updateHud(true); }
+function sleepUntilDawn() { if (!BabelTime.toDawn()) return toast('You rest. The world clock goes on.', 3000); checkDawn(); toast('You sleep. Dawn: ' + dayStr(st.time) + '. Everything is back in its place.', 4000); updateHud(true); }
 // the novella's rule: at dawn everything goes back where it was (except what you hold)
 let lastDay = null;
-function checkDawn() { if (BabelTime.mode === 'world' && typeof LOB !== 'undefined' && LOB.on) return; /* the shared clock's dawn puts nothing back in one's own library */ const d = Math.floor((st.time - 360) / 1440); if (lastDay === null) lastDay = d; if (d !== lastDay) { lastDay = d; const any = CELLS.size || NB.taken.size; dawnBooks(); if (any) { changed(); recEvent('dawn', d); } if (st.smock) { st.smock = null; $('sleeves').classList.add('hidden'); } } }
+function checkDawn() { const d = Math.floor((st.time - 360) / 1440); if (lastDay === null) lastDay = d; if (d !== lastDay) { lastDay = d; const any = CELLS.size || NB.taken.size; dawnBooks(); if (any) { changed(); recEvent('dawn', d); } if (st.smock) { st.smock = null; $('sleeves').classList.add('hidden'); } } }
 // ---------- water: shower, sink and fountains ----------
 // thin streaks and drops, one draw: the rain head, the tap's stream and the arc of a fountain
 const lerpN = (a, b, u) => a + (b - a) * u;
