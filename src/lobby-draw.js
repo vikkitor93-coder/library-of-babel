@@ -5,13 +5,14 @@
 // =====================================================================
 const LD = { ready: false, S: 4, day: 1, U: null, batches: [], mats: {}, fans: {}, leaves: [], tex: {}, scene: null, cam: null, B: null, gi: null, stats: { tris: 0, calls: 0, programs: 0, bytes: 0 } };
 const LD_VS = `
-attribute vec2 luv; attribute vec3 col; attribute vec4 mat; attribute vec2 li; uniform float uMode;
+attribute vec2 luv; attribute vec3 col; attribute vec4 mat; attribute vec2 li; uniform float uMode; uniform vec2 uOff;   // uOff: which small frame of a GIF's picture is shown (lobby-wall.js)
+
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal;
   if (uMode > 1.5) { vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), f = normalize(cameraPosition - w.xyz); w.xyz += (r * normal.x + u * normal.y) * uv.x + f * uv.y; vN = normal; }     // a halo: a sheet that always faces you
-  vP = w.xyz; vC = lin(col); vU = vec4(uv, luv); vM = mat; vE = li; gl_Position = projectionMatrix * viewMatrix * w;
+  vP = w.xyz; vC = lin(col); vU = vec4(uv + uOff, luv); vM = mat; vE = li; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
@@ -91,7 +92,7 @@ function ldGeometry(list) { // pieces -> one shape
   g.computeBoundingBox(); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
 }
 function ldMaterial(tex, room, o) {
-  const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uWay: U.uWay }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
+  const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uOff: { value: new THREE.Vector2() }, uWay: U.uWay }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
   const m = new THREE.ShaderMaterial(Object.assign({ uniforms: u, vertexShader: LD_VS, fragmentShader: low ? LD_FS.replace('textureCubeLodEXT(tE, vP + R * d - uBC, rough < 0.12 ? 2.3 : rough * 7.0)', 'textureCube(tE, vP + R * d - uBC)') : LD_FS, extensions: { shaderTextureLOD: true } }, o && o.m)); return m;
 }
 // ---------- building, in steps ----------

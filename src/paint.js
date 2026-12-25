@@ -398,7 +398,8 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   // ---------- the draft, kept on the device while unfinished: one record a page ----------
   let saveT = 0, loaded = null, touched = false; const savedKeys = new Set();
   function changed() { touched = true; buttons(); later(); }
-  const galShow = () => $('ptGal').classList.toggle('hidden', isBlank(D));   // there is something to hang
+  let galWanted = false;
+  const galShow = () => $('ptGal').classList.toggle('hidden', isBlank(D) && !galWanted);   // there is something to hang
   function later() { clearTimeout(saveT); saveT = setTimeout(save, 300); }
   function save() {
     clearTimeout(saveT); saveT = 0; if (!touched) return; const jobs = [];
@@ -429,7 +430,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     '<div class="pt-bar"><button type="button" id="ptPages">Size 1x1</button><button type="button" id="ptPaste">Paste</button><button type="button" id="ptPhoto">Photo</button><button type="button" id="ptLines" aria-pressed="true">Page lines</button></div>' +
     '<div id="ptNote" class="hidden" role="status"></div><div id="ptBox">' + /*@dev*/ '<button type="button" id="ptSample" class="hidden">Sample</button>' + /*@/dev*/ '</div>' +
     '<textarea id="ptKeys" rows="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type here"></textarea>' +
-    '<div class="pt-bar" id="ptFind"><label><span>Page</span><input id="ptPage" type="number" inputmode="numeric" min="1" max="410" value="1"></label><label><span>Other pages</span><select id="ptRest"><option value="page">noise</option><option value="blank">blank</option></select></label><button type="button" class="pri" id="ptGo">Find this book</button><button type="button" id="ptGal" class="hidden">Put in the gallery</button></div>' +
+    '<div class="pt-bar" id="ptFind"><label><span>Page</span><input id="ptPage" type="number" inputmode="numeric" min="1" max="410" value="1"></label><label><span>Other pages</span><select id="ptRest"><option value="page">noise</option><option value="blank">blank</option></select></label><button type="button" class="pri" id="ptGo">Find this book</button><button type="button" id="ptGal" class="hidden">To the gallery</button></div>' +
     '<div class="pt-bar hidden" id="ptPlaceBar"><button type="button" id="ptNo">Cancel</button><button type="button" id="ptShrink">Shrink to one page</button><button type="button" class="pri" id="ptPut">Place it here</button></div>');
   sheet('paintSym', 'Choose a symbol', head('Brush symbol') + '<div class="sh-body"><div id="ptSyms"></div></div>', 'half', true);
   sheet('paintOut', 'Your book', head('Your book') + '<div class="sh-body" id="ptOut"></div>');
@@ -563,10 +564,10 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       'Each page is one piece of the picture, ' + PC + ' letters wide and ' + PL + ' lines high.', 'Lay the pages in reading order: ' + nx + ' in the top row from left to right,', 'then the next ' + nx + ' under them, and so on for ' + ny + (ny > 1 ? ' rows.' : ' row.')];
     return Array.from({ length: PL }, (_, i) => (lines[i] || '').padEnd(PC)).join('');
   }
-  let shown = null, wholeView = null, wholeFlat = null, shownName = '';
-  sheet('paintWhole', 'Whole picture', head('Whole picture') + '<div id="ptWholeBox"></div><div class="pt-bar"><button type="button" id="ptWFit">See all</button><button type="button" id="ptWLines" aria-pressed="true">Page lines</button><button type="button" id="ptWPng">Save as picture</button><button type="button" id="ptWCopy">Copy as text</button></div><div id="ptWSaved"></div>');
-  async function whole(s, name) {
-    shown = s; shownName = name || ''; openSheet('paintWhole'); $('paintWhole').querySelector('h2').textContent = shownName || 'Whole picture'; $('ptWSaved').innerHTML = '';
+  let shownBook = null, shown = null, wholeView = null, wholeFlat = null, shownName = '';
+  sheet('paintWhole', 'Whole picture', head('Whole picture') + '<div id="ptWholeBox"></div><div class="pt-bar"><button type="button" id="ptWFit">See all</button><button type="button" id="ptWLines" aria-pressed="true">Page lines</button><button type="button" id="ptWPng">Save as picture</button><button type="button" id="ptWCopy">Copy as text</button><button type="button" id="ptWGal">To the gallery</button></div><div id="ptWSaved"></div>');
+  async function whole(s, name, book) { // book: where its cover stands, for the gallery
+    shownBook = book || null; $('ptWGal').classList.toggle('hidden', !book); shown = s; shownName = name || ''; openSheet('paintWhole'); $('paintWhole').querySelector('h2').textContent = shownName || 'Whole picture'; $('ptWSaved').innerHTML = '';
     await window.FONTS_READY; glyphs();
     wholeFlat = BabelLetters.flat(s); if (!wholeView) wholeView = BabelLetters.view($('ptWholeBox'), () => wholeFlat, { tap: p => { if (wholeView.fit) wholeView.zoom(Math.max(4 / wholeView.k / 8, 2.5), p.x, p.y); else wholeView.refit(); } });   // the letters themselves, as in the Whole book view
     wholeView.refit();
@@ -586,7 +587,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   const wholeDoor = document.createElement('button'); wholeDoor.type = 'button'; wholeDoor.id = 'rWhole'; wholeDoor.className = 'hidden'; $('why').before(wholeDoor);
   function look(b) {
     const c = b && !b.fb && b.content ? paintCoverIn(b.content) : null; wholeDoor.classList.toggle('hidden', !c); if (!c) return;
-    wholeDoor.textContent = 'Whole picture (' + c.nx + ' x ' + c.ny + ' pages)'; wholeDoor.onclick = () => whole(fromBook(b.content, c), c.title);
+    wholeDoor.textContent = 'Whole picture (' + c.nx + ' x ' + c.ny + ' pages)'; wholeDoor.onclick = () => whole(fromBook(b.content, c), c.title, () => coverBook(b, c));
   }
 
   // ---------- finding the book ----------
@@ -616,9 +617,11 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       <button type="button" class="pri wide" id="ptOpen">Open at page ${page + 1}</button>
       ${n > 1 ? '<button type="button" class="wide" id="ptWhole">Whole picture</button>' : ''}
       <div class="row two"><button type="button" id="ptWalk">Walk to it</button><button type="button" id="ptShare">Share</button></div>
+      <button type="button" class="wide" id="ptOutGal">To the gallery</button>
       <div class="row two"><button type="button" id="ptPng">Save as picture</button><button type="button" id="ptCopy">Copy as text</button></div><div id="ptSaved"></div></div>`;
+    $('ptOutGal').onclick = () => $('ptGal').click();
     $('ptOpen').onclick = () => openBookAt(found.c, { content: found.content, why: found.why, page: found.page, recipe: found.recipe });
-    if (n > 1) $('ptWhole').onclick = () => whole(found.surf, title);
+    if (n > 1) $('ptWhole').onclick = () => whole(found.surf, title, asBook);
     $('ptWalk').onclick = () => { if (!FP.ready) { toast('One moment, the library is still being built.'); return; } standBefore(found.c, n > 1 ? 'Your picture' : 'Your book'); };
     $('ptShare').onclick = share; $('ptPng').onclick = () => picture(found.surf, 'babel-page-' + (found.page + 1), $('ptSaved')); $('ptCopy').onclick = () => copyText(rowsOf(found.surf).join('\n'), found.pages > 1 ? 'Picture' : 'Page ' + (found.page + 1));
     openSheet('paintOut'); $('ptOut').scrollTop = 0; recEvent('paint', { page, pages: n });
@@ -635,9 +638,9 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     try { const s = await codeOf(refOf(b)); if (await copyText(s, 'Place', () => ask({ head: 'Copy this code', text: 'Copying is blocked here. Hold a finger on the code, choose all of it and copy it.', value: s, yes: 'Done' }))) toast('Place copied: ' + s.length + ' letters. Whoever gets them can paste them under Map, Type numbers.', 4500); }
     catch (e) { toast(found.long ? 'A picture this large is too long for a code. Its number can still be copied.' : e.message || 'No code could be made.', 5000); }
   }
-  // ---------- the gallery: the drawing's letters and where its book stands go to the owner's queue. A photo it was made from never does ----------
+  // ---------- the gallery: the letters and where their book stands go to the owner's queue. A photo or GIF they were made from never does ----------
   const GAL_MAX = 400, HANG_MAX = 100;   // pages: the store's limit, and what the device's small storage can keep
-  sheet('paintGal', 'Put in the gallery', head('Put in the gallery') + '<div class="sh-body"><div id="pgPic"></div><p id="pgWhat"></p><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (may be left empty)<input id="pgName" maxlength="16" autocomplete="off"></label><button type="button" class="pri wide" id="pgSend"></button><p id="pgMsg" role="status"></p></div>', '', true);
+  sheet('paintGal', 'Put in the gallery', head('Put in the gallery') + '<div class="sh-body"><div id="pgPic"></div><p id="pgWhat"></p><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (may be left empty)<input id="pgName" maxlength="16" autocomplete="off"></label><button type="button" class="pri wide" id="pgSend"></button><p id="pgMsg" role="status"></p><button type="button" class="pri wide hidden" id="pgFix"></button></div>', '', true);
   const galUp = () => !!wallStore() && shareStoreUp();
   // what goes to the gallery: the drawing without the empty pages on its right and at its bottom
   function galCut() {
@@ -652,41 +655,64 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     : f === 'code' ? 'The place of this book cannot be written down, so the gallery cannot take it.'
     : f === 'across' || f === 'down' ? 'The drawing has too many pages: the gallery takes at most ' + GAL_MAX + '.'
     : 'Something went wrong with the small picture (' + String(f || 'unknown').slice(0, 20) + ').';
+  const GAL_SAYS = { origin: 'The gallery takes pictures only from the public web page.', slow_down: 'That is enough for today: five pictures a day. Try again tomorrow.', full: 'The gallery is full for today. Try again tomorrow.', busy: 'The gallery is busy. Try again in a moment.', setup: 'The gallery is not set up yet.' };
+  // what the sheet sends: { title, el (its picture), what, across, down, limit: null | { msg, label, fix() }, hang() -> the frame's fields and small picture,
+  // local(hang) -> kept on this device, code() -> the book's line, or null when it was not found; extra() -> further fields (a GIF's moving picture) }
+  let gal = null, galTurn = 0;
+  function galOpen(src) {
+    gal = src; galTurn++; const up = galUp() && !src.here; $('pgPic').innerHTML = ''; $('pgPic').appendChild(src.el);
+    $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = LS.get('painter', ''); $('pgWhat').textContent = src.what;
+    $('pgSend').textContent = up ? 'Send to the gallery' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit;
+    $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && (async () => { $('pgFix').disabled = true; $('pgMsg').textContent = 'Changing it\u2026'; try { await src.limit.fix(); } catch (e) { $('pgMsg').textContent = 'That did not work: ' + e.message + '.'; } $('pgFix').disabled = false; }));
+    if (navStack[navStack.length - 1] !== 'paintGal') openSheet('paintGal'); $('paintGal').querySelector('.sh-body').scrollTop = 0;
+  }
+  function galFix(label, act) { const b = $('pgFix'); b.classList.toggle('hidden', !label); b.textContent = label || ''; b.onclick = act || null; }
+  // a picture that stands still: the surface s. book() -> what the sharing wants of the book that holds it, or null
+  function still(s, name, book) {
+    const up = galUp(), size = s.nx * s.ny, rows = () => rowsOf(s); let q = null;
+    return {
+      title: name, el: pictureCanvas(s).c, across: s.nx, down: s.ny,
+      what: up ? 'What gets sent: the letters of this picture and where its book stands. A photo you used stays on your device. It hangs in the lobby where everyone can see it.' : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.',
+      limit: size > (up ? GAL_MAX : HANG_MAX) ? { msg: up ? 'The gallery takes at most ' + GAL_MAX + ' pages; this one has ' + size + '.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall; this one has ' + size + '.', label: 'Shrink it to one page', fix: async () => { const cols = s.nx * PC, lines = s.ny * PL, chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = charOf(s, x, y); const r = PT.shrink({ w: cols, h: lines, chars, changed: 0 }), one = surface(1, 1), t = newTile(); t.chars.set(r.chars); one.tiles.set(pkey(0, 0), t); galOpen(still(one, name, async () => { const text = String.fromCharCode.apply(null, r.chars); await workerUp; const v = (await call('find', { text, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 })).vols[0], c = v.coords; c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg); const content = new Uint8Array(BM.N); for (let i = 0; i < text.length; i++) content[i] = text.charCodeAt(i) - 32; c.r = { b: { k: 'f', t: text, st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 }, df: 0, ds: 0 }; return { c, page: 0, runs: [], content, recipe: c.r }; })); } } : null,
+      hang: () => { q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny); return { across: s.nx, down: s.ny, width: q.width, height: q.height, preview: q.preview }; },
+      local: hang => wallHang(Object.assign({ rows: rows() }, hang)),
+      code: async () => { const b = await book(); if (!b) return null; const p = await sharePlan(b); if (p.code) return p.code; try { return await shareStore(p); } catch (e) { if (!p.spare) throw e; return p.spare; } },
+      extra: () => ({})
+    };
+  }
+  const coverBook = async (b, c) => { if (!b.c && b.where) await b.where; return { c: b.c, page: c.page, runs: [], content: b.content, recipe: b.recipe }; };
+  // a book that was kept: its whole picture where it has one, else the page it was kept at
+  function galBook(got, name) {
+    const cover = paintCoverIn(got.content), book = async () => ({ c: got.c, page: cover ? cover.page : got.page, runs: [], content: got.content, recipe: got.c.r });
+    let s; if (cover) s = fromBook(got.content, cover); else { s = surface(1, 1); const t = newTile(), at = got.page * PN; for (let j = 0; j < PN; j++) t.chars[j] = got.content[at + j] + 32; s.tiles.set(pkey(0, 0), t); }
+    galOpen(still(s, (cover && cover.title) || name, book));
+  }
   $('ptGal').onclick = () => {
     unplace(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
-    const up = galUp(), s = galCut(), size = s.nx * s.ny, made = pictureCanvas(s); $('pgPic').innerHTML = ''; $('pgPic').appendChild(made.c);
-    $('pgTitle').value = (title || 'Untitled').slice(0, 40); $('pgName').value = LS.get('painter', '');
-    $('pgWhat').textContent = up ? 'What gets sent: the letters of this drawing and where its book stands. A photo you used stays on your device. It shows in the lobby after the owner approves it.'
-      : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.';
-    $('pgSend').textContent = up ? 'Send to the gallery' : 'Hang it in my lobby'; $('pgSend').disabled = size > (up ? GAL_MAX : HANG_MAX);
-    $('pgMsg').textContent = $('pgSend').disabled ? (up ? 'The gallery takes at most ' + GAL_MAX + ' pages.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall.') : '';
-    openSheet('paintGal');
+    const s = galCut(); galOpen(still(s, title, async () => await locate([s.nx, s.ny]) ? asBook() : null));
   };
-  const GAL_SAYS = { origin: 'The gallery takes pictures only from the public web page.', slow_down: 'That is enough for today: five pictures a day. Try again tomorrow.', full: 'The gallery is full for today. Try again tomorrow.', busy: 'The gallery is busy. Try again in a moment.', setup: 'The gallery is not set up yet.' };
+  $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook)); };
   $('pgSend').onclick = async () => {
-    const btn = $('pgSend'), msg = t => { $('pgMsg').textContent = t; }; if (btn.disabled) return;
-    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(); if (!name) { msg('Give it a title first.'); return; }
-    if (galUp()) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); return; } if (t === null || galText(painter, 16) === null) { msg(galField(t === null ? 'title' : 'painter')); return; } }
+    const btn = $('pgSend'), src = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !src) return;
+    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !src.here; if (!name) { msg('Give it a title first.'); return; }
+    if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); return; } if (t === null || galText(painter, 16) === null) { msg(galField(t === null ? 'title' : 'painter')); return; } }
     btn.disabled = true; msg('Getting it ready\u2026'); LS.set('painter', painter); let done = false;
     try {
-      const s = galCut();
-      const q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny), hang = { title: name, painter, across: s.nx, down: s.ny, width: q.width, height: q.height };
-      if (!galUp()) {
-        if (!wallHang(Object.assign({ preview: q.preview, rows: rowsOf(s) }, hang))) throw new Error('it could not be kept on this device');
+      const hang = Object.assign({ title: name, painter }, src.hang());
+      if (!up) {
+        if (!await src.local(hang)) throw new Error('it could not be kept on this device');
         msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
       } else {
-        if (!await locate([s.nx, s.ny])) { msg('Not sent.'); return; }
-        const p = await sharePlan(asBook()); let code = p.code;
-        if (!code) try { code = await shareStore(p); } catch (e) { if (!p.spare) throw e; code = p.spare; }
-        let bytes = ''; for (const v of q.preview) bytes += String.fromCharCode(v);
+        const code = await src.code(); if (code == null) { msg('Not sent.'); return; }
+        let bytes = ''; for (const v of hang.preview) bytes += String.fromCharCode(v);
         if (!galCode(code)) { msg(galField('code')); return; }
-        msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000); let r, j = {};
-        try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code, preview: btoa(bytes) }, hang)) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
+        msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000); let r, j = {};
+        try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, hang, { preview: btoa(bytes) }, src.extra())) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
         if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
-        msg(j.status === 'shown' ? 'This picture already hangs in the gallery.' : j.status === 'refused' || j.status === 'hidden' ? 'The owner has already decided not to show this picture.' : 'Sent. It shows in the lobby after the owner approves it.'); done = true;
+        if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'The owner has already decided not to show this picture.' : 'Sent. It shows in the lobby after the owner approves it.'); done = true;
       }
     } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
-    finally { btn.disabled = done; }
+    finally { if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', () => closeAll()); } } }
   };
   // the drawing as a PNG: letters as large as a phone's memory allows (4,000 pixels a side at most)
   function pictureCanvas(s) {
@@ -707,8 +733,10 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
 
   // ---------- opening; the buttons that lead here ----------
   async function ready() { await Promise.all([window.FONTS_READY, load()]); glyphs(); }
-  async function open() {
-    openSheet('paint'); buttons(); view.queue(); await ready(); /*@dev*/ $('ptSample').classList.toggle('hidden', !devOn); /*@/dev*/ view.all();
+  // for the gallery: its button is then the main one, on every screen of the painter
+  function galGoal(on) { galWanted = on === true; for (const [yes, no] of [['ptGal', 'ptGo'], ['phGal', 'phUse'], ['gfGal', 'gfGo']]) if ($(yes)) { $(yes).classList.toggle('pri', galWanted); $(no).classList.toggle('pri', !galWanted); } galShow(); }
+  async function open(forGallery) {
+    galGoal(forGallery); openSheet('paint'); buttons(); view.queue(); await ready(); /*@dev*/ $('ptSample').classList.toggle('hidden', !devOn); /*@/dev*/ view.all();
     if (PT.opened) PT.opened();
   }
   const door = (id, html) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'paintDoor'; b.innerHTML = html; b.onclick = open; return b; };
@@ -716,7 +744,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   $('bFront').after(door('mPaint', '<b>Paint a page</b><span>Draw, and find the book that holds your drawing.</span>'));
 
   Object.assign(PT, {
-    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view
+    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view, galShow: galOpen, galBook, galUp
   });
   Object.defineProperties(PT, Object.getOwnPropertyDescriptors({   // looked up each time (Object.assign would copy what they are now: the sheet from before the kept drawing was read)
     get D() { return D; }, get title() { return title; }, set title(v) { title = String(v); touched = true; later(); }, get raw() { glyphs(); return raw; }, get dens() { return dens; }, get place() { return place; }, get found() { return found; }

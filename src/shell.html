@@ -150,6 +150,7 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 #stairs button+button{border-top:1px solid rgba(201,160,99,.4);border-radius:0}#stairs .i,#backBox .i{width:20px;height:20px;color:var(--brass2)}
 .bar:not(.hidden)~#stairs{bottom:calc(var(--sb) + 262px);flex-direction:row}.bar:not(.hidden)~#stairs button+button{border-top:0;border-left:1px solid rgba(201,160,99,.4)}
 #backBox{position:fixed;left:calc(var(--sl) + 8px);top:calc(var(--st) + 80px);z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+body.hinting:has(.sheet:not(.hidden)) #toast{visibility:hidden}
 body:has(#bReturn:not(.hidden)):not(:has(.sheet:not(.hidden))) #toast{top:calc(var(--st) + 184px)}
 /* falling: the middle of the view stays free. The buttons in one row at the bottom, each in its own place; one line of words at the top (at the bottom with a mouse) */
 #fallBox{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 10px);z-index:6;display:grid;grid-template-columns:repeat(3,minmax(0,160px));justify-content:center;align-items:end;gap:6px;padding:0 8px;pointer-events:none}

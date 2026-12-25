@@ -23,7 +23,7 @@ window.addEventListener('unhandledrejection', ev => logError('Promise: ' + (ev.r
 $('errClose').onclick = () => $('errbar').classList.add('hidden');
 
 let toastT = 0;
-function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; document.body.classList.add('said'); clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; document.body.classList.remove('said'); }, ms || 2200); }   // while falling a message takes the readout's line (class said)
+function toast(msg, ms, hint) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; document.body.classList.add('said'); document.body.classList.toggle('hinting', !!hint); clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; document.body.classList.remove('said'); }, ms || 2200); }   // while falling a message takes the readout's line (class said); a hint (how to walk) is not shown over an open sheet
 async function copyText(s, what, blocked) {
   let ok = false; try { await navigator.clipboard.writeText(s); ok = true; } catch (e) { ok = copyOld(s); }
   if (ok) { toast((what || 'Text') + ' copied'); return true; } if (blocked) blocked(); else showCopy(s); return false;

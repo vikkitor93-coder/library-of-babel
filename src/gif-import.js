@@ -96,7 +96,7 @@
     '</div></div>' +
     '<div id="gfFiles" class="sh-body"><div class="row two"><button type="button" class="pri" id="gfPick">Choose a GIF</button>' + /*@dev*/ '<button type="button" id="gfTest" class="hidden">Test GIF</button>' + /*@/dev*/ '</div><input id="gfFile" type="file" accept="image/gif,.gif" hidden>' +
     '<p class="small" id="gfHello" role="status"></p></div>' +
-    '<div id="gfBar" class="lp-bar hidden"><p id="gfMsg" role="status"></p><progress id="gfProg" max="1" value="0" class="hidden"></progress><button type="button" class="pri wide" id="gfGo">Find the books</button><button type="button" class="wide hidden" id="gfStop">Cancel</button></div></div>', 'lp', false);
+    '<div id="gfBar" class="lp-bar hidden"><p id="gfMsg" role="status"></p><progress id="gfProg" max="1" value="0" class="hidden"></progress><div class="lp-row" id="gfDo"><button type="button" id="gfGal">To the gallery</button><button type="button" class="pri" id="gfGo">Find the book</button></div><button type="button" class="wide hidden" id="gfStop">Cancel</button></div></div>', 'lp', false);
   P.sheet('gifOut', 'The books of the GIF', P.head('Your flipbook') + '<div class="sh-body" id="gfOut"></div>');
   document.head.insertAdjacentHTML('beforeend', '<style>#gfSrc{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);object-fit:contain}#gfStage[data-see=book] #gfSrcBox,#gfStage[data-see=gif] #gfBox{display:none}' +
     '#gfView .lp-keys>button{flex:0 0 46px;padding:2px;font-size:14px}#gfView .lp-keys>#gfPlayB{flex-basis:58px}#gfView .lp-keys>[data-see]{flex-basis:56px}#gfView:not(.broad) button[data-see=book],#gfView:not(.broad) button[data-see=both]{display:none}.gf-at{flex:1 1 0;min-width:60px;position:relative;height:48px;font:400 13px/16px var(--cond)}.gf-at>span{position:absolute;left:4px;top:0;white-space:nowrap;pointer-events:none}.lp-main .gf-at>input{display:block;height:48px;width:100%;padding-top:16px;box-sizing:border-box}#gfFiles.hidden{display:none}</style>');
@@ -162,7 +162,7 @@
   const toStep = UI.stepper('gfTo', () => S.to + 1, v => { S.to = v - 1; S.from = Math.min(S.from, S.to); cur = S.to; changed(false); }, () => [1, G ? G.frames.length : 1]);
   function summary() {
     const ms = delays().reduce((a, b) => a + b, 0), many = books(), over = many > MAXBOOKS; if (!busy) $('gfMsg').textContent = UI.plural(count(), 'frame') + ', ' + S.w + ' x ' + S.h + ', ' + UI.plural(pages(), 'page') + ' in ' + UI.plural(many, 'book') + ', ' + (ms / 1000).toFixed(1) + ' s a round';
-    $('gfGo').disabled = over || busy; $('gfGo').textContent = over ? 'Over ' + MAXBOOKS + ' books: fewer frames or pages' : many > 1 ? 'Find the ' + many + ' books' : 'Find the book';
+    $('gfGo').disabled = $('gfGal').disabled = over || busy; $('gfGo').textContent = over ? 'Over ' + MAXBOOKS + ' books: fewer frames or pages' : many > 1 ? 'Find the ' + many + ' books' : 'Find the book';
   }
   function values() {
     $('gfLook').value = S.look; $('gfInvert').classList.toggle('on', S.invert); $('gfZoom').value = pos.zoom; $('gfZoomSays').textContent = 'Zoom ' + pos.zoom.toFixed(2) + 'x'; $('gfSpeed').value = S.speed; $('gfSpeedSays').textContent = 'Speed ' + +rate().toFixed(2) + 'x'; $('gfUndo').disabled = !mover.undos;
@@ -194,10 +194,17 @@
 
   // ---------- all frames into letters, then their books ----------
   let result = null;
-  function done_() { busy = false; $('gfProg').classList.add('hidden'); $('gfStop').classList.add('hidden'); $('gfGo').classList.remove('hidden'); if (G) summary(); }
+  function done_() { busy = false; $('gfProg').classList.add('hidden'); $('gfStop').classList.add('hidden'); $('gfGo').classList.remove('hidden'); $('gfGal').classList.remove('hidden'); if (G) summary(); }
   function stop() { job++; done_(); }
-  async function go() {
-    if (!G || busy || books() > MAXBOOKS) return; if (result) { shown(); return; } const mine = ++job; busy = true; if (failed === gen) failed = -1; summary(); $('gfGo').classList.add('hidden'); $('gfStop').classList.remove('hidden'); const bar = $('gfProg'); bar.classList.remove('hidden'); bar.value = 0;
+  // the GIF's frames to the gallery: its books are found first, then the sheet that sends it. A frame too large: the size is made smaller here, and it goes on
+  const after = (gal, o) => gal ? toGallery(o) : shown();
+  async function toGallery(o) {
+    const R = result; if (!R) return; const nx = R.meta.w, ny = R.meta.h;
+    const smaller = async () => { let best = [1, 1]; for (let w = 1; w <= nx; w++) for (let h = 1; h <= ny; h++) if (w * h <= 400 && Math.abs(Math.log(w / h / (nx / ny))) < 0.2 && w * h > best[0] * best[1]) best = [w, h]; S.w = best[0]; S.h = best[1]; size.own = true; goBack(); changed(); await go(true, o); };
+    await BabelGal.flip(R.vols, R.meta, R.name, Object.assign({ shrink: smaller }, o));
+  }
+  async function go(gal, o) {
+    gal = gal === true; if (!G || busy || books() > MAXBOOKS) return; if (result) { await after(gal, o); return; } const mine = ++job; busy = true; if (failed === gen) failed = -1; summary(); $('gfGo').classList.add('hidden'); $('gfGal').classList.add('hidden'); $('gfStop').classList.remove('hidden'); const bar = $('gfProg'); bar.classList.remove('hidden'); bar.value = 0;
     const nx = S.w, ny = S.h, from = S.from, n = count(), meta = { w: nx, h: ny, n, d: BabelFlip.pack(delays()) }, t0 = performance.now(); let text = '';
     // the letters the preview shows; the frames it has not come to yet are made now, by the same hand
     for (;;) { if (mine !== job) return; if (failed === gen) { stop(); $('gfMsg').textContent = 'The frames could not be turned into letters.'; return; } const k = ready(); if (k === n) break; bar.value = k / n * 0.2; $('gfMsg').textContent = 'Frame ' + (k + 1) + ' of ' + n + ' into letters\u2026'; front(); behind(); await new Promise(r => setTimeout(r, 30)); }
@@ -216,15 +223,15 @@
     }
     BabelFlip.remember(meta, vols, keys);
     result = { meta, vols, keys, name: G.name.replace(/\.gif$/i, '').slice(0, 40), ms: performance.now() - t0, letters, finding };
-    done_(); shown();
+    done_(); await after(gal, o);
   }
   function shown() {
     const R = result, many = R.vols.length;
-    $('gfOut').innerHTML = `<div class="card"><div class="big">${many > 1 ? 'Found: ' + many + ' volumes' : 'Found: one book'}</div><p>${UI.plural(R.meta.n, 'frame')}, ${R.meta.w} x ${R.meta.h} ${R.meta.w * R.meta.h > 1 ? 'pages' : 'page'} each, on ${UI.plural(R.meta.n * R.meta.w * R.meta.h, 'page')}.</p><button type="button" class="pri wide" id="gfPlay">Play</button><button type="button" class="wide" id="gfKeep">Keep in My books</button><button type="button" class="wide" id="gfShare">Share</button></div>` +
+    $('gfOut').innerHTML = `<div class="card"><div class="big">${many > 1 ? 'Found: ' + many + ' volumes' : 'Found: one book'}</div><p>${UI.plural(R.meta.n, 'frame')}, ${R.meta.w} x ${R.meta.h} ${R.meta.w * R.meta.h > 1 ? 'pages' : 'page'} each, on ${UI.plural(R.meta.n * R.meta.w * R.meta.h, 'page')}.</p><button type="button" class="pri wide" id="gfPlay">Play</button><button type="button" class="wide" id="gfOutGal">To the gallery</button><button type="button" class="wide" id="gfKeep">Keep in My books</button><button type="button" class="wide" id="gfShare">Share</button></div>` +
       R.vols.map((v, k) => `<div class="card vol"><b>${many > 1 ? 'Volume ' + (k + 1) + ' of ' + many : 'The book'}</b><div>Floor ${numLink(v.c.floor, 'Floor')}<br>Segment ${numLink(v.c.seg, 'Segment')}</div><div>${esc(placeLine(v.c).replace(/ \u00b7 /g, ', '))}<br>Frames from page 1${many > 1 ? ' (book ' + (k + 1) + ')' : ''}</div><button type="button" class="wide" data-open="${k}">Open this book</button></div>`).join('');
     $('gfPlay').onclick = () => BabelFlip.open({ vols: R.vols, meta: R.meta, name: R.name });
     $('gfShare').onclick = () => BabelFlip.shareGif(R.vols, R.meta, 0);
-    $('gfKeep').onclick = keep;
+    $('gfKeep').onclick = keep; $('gfOutGal').onclick = () => toGallery();
     $('gfOut').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const v = R.vols[+b.dataset.open]; openBookAt(v.c, { content: v.content, page: 0, recipe: v.c.r }); });
     openSheet('gifOut'); $('gfOut').scrollTop = 0;
   }
@@ -247,7 +254,7 @@
   $('gfPrevB').onclick = () => G && step(-1); $('gfNext').onclick = () => G && step(1); $('gfPlayB').onclick = () => G && play(!playing);
   $('gfAt').oninput = () => { if (!G) return; const k = +$('gfAt').value; play(false); show(k); };
   $('gfView').querySelectorAll('button[data-see]').forEach(b => b.onclick = () => see(b.dataset.see === $('gfStage').dataset.see ? 'book' : b.dataset.see));
-  $('gfGo').onclick = go; $('gfStop').onclick = () => { stop(); $('gfMsg').textContent = 'Cancelled.'; };
+  $('gfGo').onclick = () => go(); $('gfGal').onclick = () => go(true); $('gfStop').onclick = () => { stop(); $('gfMsg').textContent = 'Cancelled.'; };
   $('gfPick').onclick = $('gfOther').onclick = () => $('gfFile').click();
   $('gfFile').onchange = async () => { const f = $('gfFile').files[0]; $('gfFile').value = ''; if (!f) return; if (f.size > 30e6) { if (G) toast('That file is over 30 MB.'); else hello('That file is over 30 MB.'); return; } stop(); load(await f.arrayBuffer(), f.name); };
   const door = document.createElement('button'); door.type = 'button'; door.id = 'ptGif'; door.textContent = 'GIF'; door.onclick = open; $('ptPhoto').after(door);

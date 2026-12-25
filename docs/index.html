@@ -290,6 +290,7 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 #stairs button+button{border-top:1px solid rgba(201,160,99,.4);border-radius:0}#stairs .i,#backBox .i{width:20px;height:20px;color:var(--brass2)}
 .bar:not(.hidden)~#stairs{bottom:calc(var(--sb) + 262px);flex-direction:row}.bar:not(.hidden)~#stairs button+button{border-top:0;border-left:1px solid rgba(201,160,99,.4)}
 #backBox{position:fixed;left:calc(var(--sl) + 8px);top:calc(var(--st) + 80px);z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+body.hinting:has(.sheet:not(.hidden)) #toast{visibility:hidden}
 body:has(#bReturn:not(.hidden)):not(:has(.sheet:not(.hidden))) #toast{top:calc(var(--st) + 184px)}
 /* falling: the middle of the view stays free. The buttons in one row at the bottom, each in its own place; one line of words at the top (at the bottom with a mouse) */
 #fallBox{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 10px);z-index:6;display:grid;grid-template-columns:repeat(3,minmax(0,160px));justify-content:center;align-items:end;gap:6px;padding:0 8px;pointer-events:none}
@@ -1595,7 +1596,7 @@ const FP = (function () {
     const b = fp.item(fp.sel[row]), box = $('fp' + row).querySelector('.fc'); if (!b) { box.innerHTML = ''; return; } if (b.kind === 'series') return serCard(b, box); const e = fp.ed(b), key = b.id + '|' + e.lang, a = kept(b, e), life = b.kind === 'life' && !fp.life, pg = fp.pages.get(key), real = /^(book|life|own)$/.test(b.kind) && !life;
     const by = [e.by, e.year].filter(Boolean).join(', '), spot = b.kind !== 'new' && !life, sig = spot ? String(spotSig(b, e)) : '', kn = fp.nums[key];
     const act = (what, cls, text) => `<button type="button" class="${cls}" data-do="${what}">${text}</button>`;
-    const go = b.kind === 'new' ? act('paste', 'rd', 'Paste a text') + act('file', 'wk2', 'Choose a file') : life ? act('life', 'rd', 'Answer the questions') : act('read', 'rd', a && a.end ? 'Read again' : a && a.p > 0 ? 'Go on, page ' + (a.p + 1) : 'Read') + act('walk', 'wk', 'Walk to it');
+    const go = b.kind === 'new' ? act('paste', 'rd', 'Paste a text') + act('file', 'wk2', 'Choose a file') : life ? act('life', 'rd', 'Answer the questions') : act('read', 'rd', a && a.end ? 'Read again' : a && a.p > 0 ? 'Go on, page ' + (a.p + 1) : 'Read') + act('walk', 'wk', 'Walk to it') + (b.kind === 'find' ? act('gal', 'wk', 'To the gallery') : '');
     const can = fp.can(b), more = (a && a.p > 0 && !a.end ? act('start', 'ln', 'From the start') : '') + (b.kind === 'life' && fp.life ? act('life', 'ln', 'Change my answers') : '') + (b.kind !== 'new' && !life ? act('save', 'ln', 'Save as a file') : '')
       + (can ? (b.kind !== 'life' ? act('edit', 'ln', 'Edit') : '') + act('move', 'ln', 'Move') + (b.kind === 'own' ? act('place', 'ln', 'Change its place') : '') + act('remove', 'ln', b.kind === 'find' ? 'Take it off' : 'Delete') : '');
     const note = b.kind === 'life' && fp.life ? LIFE.care(fp.life) ? 'A page for you.' : 'The book about you, as far as it goes. It stood on its shelf before you were born.' : e.note;
@@ -4726,7 +4727,7 @@ window.addEventListener('unhandledrejection', ev => logError('Promise: ' + (ev.r
 $('errClose').onclick = () => $('errbar').classList.add('hidden');
 
 let toastT = 0;
-function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; document.body.classList.add('said'); clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; document.body.classList.remove('said'); }, ms || 2200); }   // while falling a message takes the readout's line (class said)
+function toast(msg, ms, hint) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; document.body.classList.add('said'); document.body.classList.toggle('hinting', !!hint); clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; document.body.classList.remove('said'); }, ms || 2200); }   // while falling a message takes the readout's line (class said); a hint (how to walk) is not shown over an open sheet
 async function copyText(s, what, blocked) {
   let ok = false; try { await navigator.clipboard.writeText(s); ok = true; } catch (e) { ok = copyOld(s); }
   if (ok) { toast((what || 'Text') + ' copied'); return true; } if (blocked) blocked(); else showCopy(s); return false;
@@ -11898,7 +11899,7 @@ function frontAct(what, id) {
   let it = FP.item(id); if (it && it.kind === 'series' && /^(read|start|walk|number)$/.test(what)) { it = FP.serTarget(it, what); id = it.id; }   // the card of a pair: its first volume, or the one he is in
   const lang = it && FP.ed(it).lang;
   if (what === 'in') frontIn(); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
-  else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else MyB.act(what, id);
+  else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else MyB.act(what, id);
 }
 function frontPlace() { const f = numParts(st.floor), s = numParts(st.seg), side = sideName(sideOf(st.z)); return f.plain && s.plain && (f.text + s.text).length < 16 ? 'Floor ' + esc(f.text) + ', segment ' + esc(s.text) + ', ' + side.toLowerCase() : side + ', floor ' + (f.plain ? esc(f.text) : f.sign + f.m.slice(0, 4) + '\u00d710<sup>' + f.e + '</sup>'); }
 function frontDone(saved) { // the library is ready: the bar at the bottom becomes the way in
@@ -13117,7 +13118,8 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   // ---------- the draft, kept on the device while unfinished: one record a page ----------
   let saveT = 0, loaded = null, touched = false; const savedKeys = new Set();
   function changed() { touched = true; buttons(); later(); }
-  const galShow = () => $('ptGal').classList.toggle('hidden', isBlank(D));   // there is something to hang
+  let galWanted = false;
+  const galShow = () => $('ptGal').classList.toggle('hidden', isBlank(D) && !galWanted);   // there is something to hang
   function later() { clearTimeout(saveT); saveT = setTimeout(save, 300); }
   function save() {
     clearTimeout(saveT); saveT = 0; if (!touched) return; const jobs = [];
@@ -13148,7 +13150,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     '<div class="pt-bar"><button type="button" id="ptPages">Size 1x1</button><button type="button" id="ptPaste">Paste</button><button type="button" id="ptPhoto">Photo</button><button type="button" id="ptLines" aria-pressed="true">Page lines</button></div>' +
     '<div id="ptNote" class="hidden" role="status"></div><div id="ptBox">' +  '</div>' +
     '<textarea id="ptKeys" rows="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type here"></textarea>' +
-    '<div class="pt-bar" id="ptFind"><label><span>Page</span><input id="ptPage" type="number" inputmode="numeric" min="1" max="410" value="1"></label><label><span>Other pages</span><select id="ptRest"><option value="page">noise</option><option value="blank">blank</option></select></label><button type="button" class="pri" id="ptGo">Find this book</button><button type="button" id="ptGal" class="hidden">Put in the gallery</button></div>' +
+    '<div class="pt-bar" id="ptFind"><label><span>Page</span><input id="ptPage" type="number" inputmode="numeric" min="1" max="410" value="1"></label><label><span>Other pages</span><select id="ptRest"><option value="page">noise</option><option value="blank">blank</option></select></label><button type="button" class="pri" id="ptGo">Find this book</button><button type="button" id="ptGal" class="hidden">To the gallery</button></div>' +
     '<div class="pt-bar hidden" id="ptPlaceBar"><button type="button" id="ptNo">Cancel</button><button type="button" id="ptShrink">Shrink to one page</button><button type="button" class="pri" id="ptPut">Place it here</button></div>');
   sheet('paintSym', 'Choose a symbol', head('Brush symbol') + '<div class="sh-body"><div id="ptSyms"></div></div>', 'half', true);
   sheet('paintOut', 'Your book', head('Your book') + '<div class="sh-body" id="ptOut"></div>');
@@ -13282,10 +13284,10 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       'Each page is one piece of the picture, ' + PC + ' letters wide and ' + PL + ' lines high.', 'Lay the pages in reading order: ' + nx + ' in the top row from left to right,', 'then the next ' + nx + ' under them, and so on for ' + ny + (ny > 1 ? ' rows.' : ' row.')];
     return Array.from({ length: PL }, (_, i) => (lines[i] || '').padEnd(PC)).join('');
   }
-  let shown = null, wholeView = null, wholeFlat = null, shownName = '';
-  sheet('paintWhole', 'Whole picture', head('Whole picture') + '<div id="ptWholeBox"></div><div class="pt-bar"><button type="button" id="ptWFit">See all</button><button type="button" id="ptWLines" aria-pressed="true">Page lines</button><button type="button" id="ptWPng">Save as picture</button><button type="button" id="ptWCopy">Copy as text</button></div><div id="ptWSaved"></div>');
-  async function whole(s, name) {
-    shown = s; shownName = name || ''; openSheet('paintWhole'); $('paintWhole').querySelector('h2').textContent = shownName || 'Whole picture'; $('ptWSaved').innerHTML = '';
+  let shownBook = null, shown = null, wholeView = null, wholeFlat = null, shownName = '';
+  sheet('paintWhole', 'Whole picture', head('Whole picture') + '<div id="ptWholeBox"></div><div class="pt-bar"><button type="button" id="ptWFit">See all</button><button type="button" id="ptWLines" aria-pressed="true">Page lines</button><button type="button" id="ptWPng">Save as picture</button><button type="button" id="ptWCopy">Copy as text</button><button type="button" id="ptWGal">To the gallery</button></div><div id="ptWSaved"></div>');
+  async function whole(s, name, book) { // book: where its cover stands, for the gallery
+    shownBook = book || null; $('ptWGal').classList.toggle('hidden', !book); shown = s; shownName = name || ''; openSheet('paintWhole'); $('paintWhole').querySelector('h2').textContent = shownName || 'Whole picture'; $('ptWSaved').innerHTML = '';
     await window.FONTS_READY; glyphs();
     wholeFlat = BabelLetters.flat(s); if (!wholeView) wholeView = BabelLetters.view($('ptWholeBox'), () => wholeFlat, { tap: p => { if (wholeView.fit) wholeView.zoom(Math.max(4 / wholeView.k / 8, 2.5), p.x, p.y); else wholeView.refit(); } });   // the letters themselves, as in the Whole book view
     wholeView.refit();
@@ -13305,7 +13307,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   const wholeDoor = document.createElement('button'); wholeDoor.type = 'button'; wholeDoor.id = 'rWhole'; wholeDoor.className = 'hidden'; $('why').before(wholeDoor);
   function look(b) {
     const c = b && !b.fb && b.content ? paintCoverIn(b.content) : null; wholeDoor.classList.toggle('hidden', !c); if (!c) return;
-    wholeDoor.textContent = 'Whole picture (' + c.nx + ' x ' + c.ny + ' pages)'; wholeDoor.onclick = () => whole(fromBook(b.content, c), c.title);
+    wholeDoor.textContent = 'Whole picture (' + c.nx + ' x ' + c.ny + ' pages)'; wholeDoor.onclick = () => whole(fromBook(b.content, c), c.title, () => coverBook(b, c));
   }
 
   // ---------- finding the book ----------
@@ -13335,9 +13337,11 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       <button type="button" class="pri wide" id="ptOpen">Open at page ${page + 1}</button>
       ${n > 1 ? '<button type="button" class="wide" id="ptWhole">Whole picture</button>' : ''}
       <div class="row two"><button type="button" id="ptWalk">Walk to it</button><button type="button" id="ptShare">Share</button></div>
+      <button type="button" class="wide" id="ptOutGal">To the gallery</button>
       <div class="row two"><button type="button" id="ptPng">Save as picture</button><button type="button" id="ptCopy">Copy as text</button></div><div id="ptSaved"></div></div>`;
+    $('ptOutGal').onclick = () => $('ptGal').click();
     $('ptOpen').onclick = () => openBookAt(found.c, { content: found.content, why: found.why, page: found.page, recipe: found.recipe });
-    if (n > 1) $('ptWhole').onclick = () => whole(found.surf, title);
+    if (n > 1) $('ptWhole').onclick = () => whole(found.surf, title, asBook);
     $('ptWalk').onclick = () => { if (!FP.ready) { toast('One moment, the library is still being built.'); return; } standBefore(found.c, n > 1 ? 'Your picture' : 'Your book'); };
     $('ptShare').onclick = share; $('ptPng').onclick = () => picture(found.surf, 'babel-page-' + (found.page + 1), $('ptSaved')); $('ptCopy').onclick = () => copyText(rowsOf(found.surf).join('\n'), found.pages > 1 ? 'Picture' : 'Page ' + (found.page + 1));
     openSheet('paintOut'); $('ptOut').scrollTop = 0; recEvent('paint', { page, pages: n });
@@ -13354,9 +13358,9 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     try { const s = await codeOf(refOf(b)); if (await copyText(s, 'Place', () => ask({ head: 'Copy this code', text: 'Copying is blocked here. Hold a finger on the code, choose all of it and copy it.', value: s, yes: 'Done' }))) toast('Place copied: ' + s.length + ' letters. Whoever gets them can paste them under Map, Type numbers.', 4500); }
     catch (e) { toast(found.long ? 'A picture this large is too long for a code. Its number can still be copied.' : e.message || 'No code could be made.', 5000); }
   }
-  // ---------- the gallery: the drawing's letters and where its book stands go to the owner's queue. A photo it was made from never does ----------
+  // ---------- the gallery: the letters and where their book stands go to the owner's queue. A photo or GIF they were made from never does ----------
   const GAL_MAX = 400, HANG_MAX = 100;   // pages: the store's limit, and what the device's small storage can keep
-  sheet('paintGal', 'Put in the gallery', head('Put in the gallery') + '<div class="sh-body"><div id="pgPic"></div><p id="pgWhat"></p><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (may be left empty)<input id="pgName" maxlength="16" autocomplete="off"></label><button type="button" class="pri wide" id="pgSend"></button><p id="pgMsg" role="status"></p></div>', '', true);
+  sheet('paintGal', 'Put in the gallery', head('Put in the gallery') + '<div class="sh-body"><div id="pgPic"></div><p id="pgWhat"></p><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (may be left empty)<input id="pgName" maxlength="16" autocomplete="off"></label><button type="button" class="pri wide" id="pgSend"></button><p id="pgMsg" role="status"></p><button type="button" class="pri wide hidden" id="pgFix"></button></div>', '', true);
   const galUp = () => !!wallStore() && shareStoreUp();
   // what goes to the gallery: the drawing without the empty pages on its right and at its bottom
   function galCut() {
@@ -13371,41 +13375,64 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     : f === 'code' ? 'The place of this book cannot be written down, so the gallery cannot take it.'
     : f === 'across' || f === 'down' ? 'The drawing has too many pages: the gallery takes at most ' + GAL_MAX + '.'
     : 'Something went wrong with the small picture (' + String(f || 'unknown').slice(0, 20) + ').';
+  const GAL_SAYS = { origin: 'The gallery takes pictures only from the public web page.', slow_down: 'That is enough for today: five pictures a day. Try again tomorrow.', full: 'The gallery is full for today. Try again tomorrow.', busy: 'The gallery is busy. Try again in a moment.', setup: 'The gallery is not set up yet.' };
+  // what the sheet sends: { title, el (its picture), what, across, down, limit: null | { msg, label, fix() }, hang() -> the frame's fields and small picture,
+  // local(hang) -> kept on this device, code() -> the book's line, or null when it was not found; extra() -> further fields (a GIF's moving picture) }
+  let gal = null, galTurn = 0;
+  function galOpen(src) {
+    gal = src; galTurn++; const up = galUp() && !src.here; $('pgPic').innerHTML = ''; $('pgPic').appendChild(src.el);
+    $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = LS.get('painter', ''); $('pgWhat').textContent = src.what;
+    $('pgSend').textContent = up ? 'Send to the gallery' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit;
+    $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && (async () => { $('pgFix').disabled = true; $('pgMsg').textContent = 'Changing it\u2026'; try { await src.limit.fix(); } catch (e) { $('pgMsg').textContent = 'That did not work: ' + e.message + '.'; } $('pgFix').disabled = false; }));
+    if (navStack[navStack.length - 1] !== 'paintGal') openSheet('paintGal'); $('paintGal').querySelector('.sh-body').scrollTop = 0;
+  }
+  function galFix(label, act) { const b = $('pgFix'); b.classList.toggle('hidden', !label); b.textContent = label || ''; b.onclick = act || null; }
+  // a picture that stands still: the surface s. book() -> what the sharing wants of the book that holds it, or null
+  function still(s, name, book) {
+    const up = galUp(), size = s.nx * s.ny, rows = () => rowsOf(s); let q = null;
+    return {
+      title: name, el: pictureCanvas(s).c, across: s.nx, down: s.ny,
+      what: up ? 'What gets sent: the letters of this picture and where its book stands. A photo you used stays on your device. It hangs in the lobby where everyone can see it.' : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.',
+      limit: size > (up ? GAL_MAX : HANG_MAX) ? { msg: up ? 'The gallery takes at most ' + GAL_MAX + ' pages; this one has ' + size + '.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall; this one has ' + size + '.', label: 'Shrink it to one page', fix: async () => { const cols = s.nx * PC, lines = s.ny * PL, chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = charOf(s, x, y); const r = PT.shrink({ w: cols, h: lines, chars, changed: 0 }), one = surface(1, 1), t = newTile(); t.chars.set(r.chars); one.tiles.set(pkey(0, 0), t); galOpen(still(one, name, async () => { const text = String.fromCharCode.apply(null, r.chars); await workerUp; const v = (await call('find', { text, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 })).vols[0], c = v.coords; c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg); const content = new Uint8Array(BM.N); for (let i = 0; i < text.length; i++) content[i] = text.charCodeAt(i) - 32; c.r = { b: { k: 'f', t: text, st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 }, df: 0, ds: 0 }; return { c, page: 0, runs: [], content, recipe: c.r }; })); } } : null,
+      hang: () => { q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny); return { across: s.nx, down: s.ny, width: q.width, height: q.height, preview: q.preview }; },
+      local: hang => wallHang(Object.assign({ rows: rows() }, hang)),
+      code: async () => { const b = await book(); if (!b) return null; const p = await sharePlan(b); if (p.code) return p.code; try { return await shareStore(p); } catch (e) { if (!p.spare) throw e; return p.spare; } },
+      extra: () => ({})
+    };
+  }
+  const coverBook = async (b, c) => { if (!b.c && b.where) await b.where; return { c: b.c, page: c.page, runs: [], content: b.content, recipe: b.recipe }; };
+  // a book that was kept: its whole picture where it has one, else the page it was kept at
+  function galBook(got, name) {
+    const cover = paintCoverIn(got.content), book = async () => ({ c: got.c, page: cover ? cover.page : got.page, runs: [], content: got.content, recipe: got.c.r });
+    let s; if (cover) s = fromBook(got.content, cover); else { s = surface(1, 1); const t = newTile(), at = got.page * PN; for (let j = 0; j < PN; j++) t.chars[j] = got.content[at + j] + 32; s.tiles.set(pkey(0, 0), t); }
+    galOpen(still(s, (cover && cover.title) || name, book));
+  }
   $('ptGal').onclick = () => {
     unplace(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
-    const up = galUp(), s = galCut(), size = s.nx * s.ny, made = pictureCanvas(s); $('pgPic').innerHTML = ''; $('pgPic').appendChild(made.c);
-    $('pgTitle').value = (title || 'Untitled').slice(0, 40); $('pgName').value = LS.get('painter', '');
-    $('pgWhat').textContent = up ? 'What gets sent: the letters of this drawing and where its book stands. A photo you used stays on your device. It shows in the lobby after the owner approves it.'
-      : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.';
-    $('pgSend').textContent = up ? 'Send to the gallery' : 'Hang it in my lobby'; $('pgSend').disabled = size > (up ? GAL_MAX : HANG_MAX);
-    $('pgMsg').textContent = $('pgSend').disabled ? (up ? 'The gallery takes at most ' + GAL_MAX + ' pages.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall.') : '';
-    openSheet('paintGal');
+    const s = galCut(); galOpen(still(s, title, async () => await locate([s.nx, s.ny]) ? asBook() : null));
   };
-  const GAL_SAYS = { origin: 'The gallery takes pictures only from the public web page.', slow_down: 'That is enough for today: five pictures a day. Try again tomorrow.', full: 'The gallery is full for today. Try again tomorrow.', busy: 'The gallery is busy. Try again in a moment.', setup: 'The gallery is not set up yet.' };
+  $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook)); };
   $('pgSend').onclick = async () => {
-    const btn = $('pgSend'), msg = t => { $('pgMsg').textContent = t; }; if (btn.disabled) return;
-    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(); if (!name) { msg('Give it a title first.'); return; }
-    if (galUp()) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); return; } if (t === null || galText(painter, 16) === null) { msg(galField(t === null ? 'title' : 'painter')); return; } }
+    const btn = $('pgSend'), src = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !src) return;
+    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !src.here; if (!name) { msg('Give it a title first.'); return; }
+    if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); return; } if (t === null || galText(painter, 16) === null) { msg(galField(t === null ? 'title' : 'painter')); return; } }
     btn.disabled = true; msg('Getting it ready\u2026'); LS.set('painter', painter); let done = false;
     try {
-      const s = galCut();
-      const q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny), hang = { title: name, painter, across: s.nx, down: s.ny, width: q.width, height: q.height };
-      if (!galUp()) {
-        if (!wallHang(Object.assign({ preview: q.preview, rows: rowsOf(s) }, hang))) throw new Error('it could not be kept on this device');
+      const hang = Object.assign({ title: name, painter }, src.hang());
+      if (!up) {
+        if (!await src.local(hang)) throw new Error('it could not be kept on this device');
         msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
       } else {
-        if (!await locate([s.nx, s.ny])) { msg('Not sent.'); return; }
-        const p = await sharePlan(asBook()); let code = p.code;
-        if (!code) try { code = await shareStore(p); } catch (e) { if (!p.spare) throw e; code = p.spare; }
-        let bytes = ''; for (const v of q.preview) bytes += String.fromCharCode(v);
+        const code = await src.code(); if (code == null) { msg('Not sent.'); return; }
+        let bytes = ''; for (const v of hang.preview) bytes += String.fromCharCode(v);
         if (!galCode(code)) { msg(galField('code')); return; }
-        msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000); let r, j = {};
-        try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code, preview: btoa(bytes) }, hang)) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
+        msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000); let r, j = {};
+        try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, hang, { preview: btoa(bytes) }, src.extra())) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
         if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
-        msg(j.status === 'shown' ? 'This picture already hangs in the gallery.' : j.status === 'refused' || j.status === 'hidden' ? 'The owner has already decided not to show this picture.' : 'Sent. It shows in the lobby after the owner approves it.'); done = true;
+        if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'The owner has already decided not to show this picture.' : 'Sent. It shows in the lobby after the owner approves it.'); done = true;
       }
     } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
-    finally { btn.disabled = done; }
+    finally { if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', () => closeAll()); } } }
   };
   // the drawing as a PNG: letters as large as a phone's memory allows (4,000 pixels a side at most)
   function pictureCanvas(s) {
@@ -13426,8 +13453,10 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
 
   // ---------- opening; the buttons that lead here ----------
   async function ready() { await Promise.all([window.FONTS_READY, load()]); glyphs(); }
-  async function open() {
-    openSheet('paint'); buttons(); view.queue(); await ready();  view.all();
+  // for the gallery: its button is then the main one, on every screen of the painter
+  function galGoal(on) { galWanted = on === true; for (const [yes, no] of [['ptGal', 'ptGo'], ['phGal', 'phUse'], ['gfGal', 'gfGo']]) if ($(yes)) { $(yes).classList.toggle('pri', galWanted); $(no).classList.toggle('pri', !galWanted); } galShow(); }
+  async function open(forGallery) {
+    galGoal(forGallery); openSheet('paint'); buttons(); view.queue(); await ready();  view.all();
     if (PT.opened) PT.opened();
   }
   const door = (id, html) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'paintDoor'; b.innerHTML = html; b.onclick = open; return b; };
@@ -13435,7 +13464,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   $('bFront').after(door('mPaint', '<b>Paint a page</b><span>Draw, and find the book that holds your drawing.</span>'));
 
   Object.assign(PT, {
-    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view
+    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view, galShow: galOpen, galBook, galUp
   });
   Object.defineProperties(PT, Object.getOwnPropertyDescriptors({   // looked up each time (Object.assign would copy what they are now: the sheet from before the kept drawing was read)
     get D() { return D; }, get title() { return title; }, set title(v) { title = String(v); touched = true; later(); }, get raw() { glyphs(); return raw; }, get dens() { return dens; }, get place() { return place; }, get found() { return found; }
@@ -13831,13 +13860,13 @@ const BabelFlip = (function () {
     '<div id="flCtl"><div class="row fl-keys"><button type="button" id="flPrev" aria-label="One frame back">&#9664;&#10073;</button><button type="button" id="flPlay" class="pri">Play</button><button type="button" id="flNext" aria-label="One frame on">&#10073;&#9654;</button><button type="button" id="flLoop" aria-pressed="true">Loop</button></div>' +
     '<label class="fl-line"><span id="flAt">Frame 1</span><input id="flSeek" type="range" min="0" max="0" step="1" aria-label="Frame"></label>' +
     '<label class="fl-line"><span id="flSpeedSays">Speed 1x</span><input id="flSpeed" type="range" min="-2" max="2" step="0.25" value="0" aria-label="Speed">' + BabelStage.inkSel('flInk') + '</label>' +
-    '<div class="row fl-nums"><label>Pages a frame<input id="flPer" type="number" inputmode="numeric" min="1" max="1640"></label><label>Pages across<input id="flAcross" type="number" inputmode="numeric" min="1" max="410"></label><label>Frames<input id="flN" type="number" inputmode="numeric" min="1"></label><button type="button" id="flShare">Share</button></div>' +
+    '<div class="row fl-nums"><label>Pages a frame<input id="flPer" type="number" inputmode="numeric" min="1" max="1640"></label><label>Pages across<input id="flAcross" type="number" inputmode="numeric" min="1" max="410"></label><label>Frames<input id="flN" type="number" inputmode="numeric" min="1"></label><button type="button" id="flShare">Share</button><button type="button" id="flGal">To the gallery</button><button type="button" id="flAbout" class="hidden">About this picture</button></div>' +
     '<p class="small" id="flSays" role="status"></p></div>', 'flip', false);
   document.head.insertAdjacentHTML('beforeend', '<style>#flipSheet{display:flex;flex-direction:column;padding-bottom:calc(var(--sb) + 4px)}#flipSheet.hidden{display:none}' +
     '#flBox{position:relative;flex:1;min-height:120px;margin:2px 4px;overflow:hidden;background:#cbbfa8}#flWait{position:absolute;left:8px;top:8px;z-index:3;font:14px var(--cond);background:var(--enamel);color:var(--ivory);padding:3px 8px;border-radius:3px}#flWait.hidden{display:none}' +
     '#flCtl{flex:none;margin:0 calc(var(--sr) + 8px) 0 calc(var(--sl) + 8px)}#flCtl .row{display:flex;gap:4px;margin:4px 0}#flCtl button{min-height:48px;min-width:44px;flex:1 1 0;padding:2px}' +
     '.fl-line{display:flex;align-items:center;gap:8px;font:14px/1.2 var(--cond)}.fl-line span{flex:0 0 7.5em}.fl-line input{flex:1;min-width:0;min-height:44px}.fl-line select{flex:0 0 104px;min-height:44px;padding:2px 6px;font:400 15px/1.2 var(--cond)}' +
-    '.fl-nums label{flex:1 1 0;min-width:0;display:flex;flex-direction:column;font:12px/1.3 var(--cond);color:var(--mute)}.fl-nums input{width:100%;min-height:44px;padding:4px 6px}.fl-nums button{align-self:flex-end}#flSays{margin:2px 0}' +
+    '.fl-nums label{flex:1 1 0;min-width:0;display:flex;flex-direction:column;font:12px/1.3 var(--cond);color:var(--mute)}.fl-nums input{width:100%;min-height:44px;padding:4px 6px}.fl-nums button{align-self:flex-end}#flCtl .fl-nums{flex-wrap:nowrap}#flCtl .fl-nums button.hidden{display:none}#flCtl #flGal,#flCtl #flAbout{flex:1.25 1 0;font-size:14px;line-height:1.15;white-space:normal}#flSays{margin:2px 0}' +
     '#rFlip{flex:none;min-height:44px;margin:2px 10px}#rFlip.hidden{display:none}' +
     '@media (min-width:900px) and (min-height:521px) and (hover:hover) and (pointer:fine){#flipSheet{width:min(900px,calc(100vw - 48px));margin-left:max(-450px,calc(24px - 50vw))}}</style>');
 
@@ -13876,7 +13905,7 @@ const BabelFlip = (function () {
   const step = d => { pause(); show((F.k + d + F.n) % F.n); };
   function settings(per, across, n) {
     F.per = Math.max(1, Math.min(F.vols.length * PAGES, Math.round(per) || 1)); F.across = Math.max(1, Math.min(F.per, Math.round(across) || 1)); F.n = Math.max(1, Math.min(Math.ceil(F.vols.length * PAGES / F.per), Math.round(n) || 1));
-    $('flPer').value = F.per; $('flAcross').value = F.across; $('flN').value = F.n; $('flSeek').max = F.n - 1; joined.clear(); says(); if (view) view.fit = true; show(Math.min(F.k, F.n - 1));
+    $('flPer').value = F.per; $('flAcross').value = F.across; $('flN').value = F.n; $('flGal').classList.toggle('hidden', F.n < 2 || !!F.about); $('flSeek').max = F.n - 1; joined.clear(); says(); if (view) view.fit = true; show(Math.min(F.k, F.n - 1));
   }
   // o: { vols: [{ content } | { c } | { ref }], meta: { w, h, n, d } or null, name }
   async function open(o) {
@@ -13884,8 +13913,8 @@ const BabelFlip = (function () {
     if (!m) { // nothing known: a page a frame, up to the last page that has anything on it
       const last = await contentOf(vols[vols.length - 1]); let i = BM.N - 1; while (i > 0 && !last[i]) i--; m = { w: 1, h: 1, n: (vols.length - 1) * PAGES + (i / PN | 0) + 1, d: 100 };
     }
-    pause(); F = { vols, meta: m, gif: !!o.meta, name: o.name || '', k: 0, shown: -1, loop: true, playing: false, per: 1, across: 1, n: 1, sight: null, due: 0 };
-    openSheet('flipSheet'); $('flipSheet').querySelector('h2').textContent = F.name || 'Flipbook'; $('flShare').classList.toggle('hidden', !F.gif); $('flSpeed').value = 0; $('flWait').textContent = 'Opening the book\u2026';
+    pause(); F = { vols, meta: m, gif: !!o.meta, name: o.name || '', about: o.about || null, k: 0, shown: -1, loop: true, playing: false, per: 1, across: 1, n: 1, sight: null, due: 0 };
+    openSheet('flipSheet'); $('flipSheet').querySelector('h2').textContent = F.name || 'Flipbook'; $('flShare').classList.toggle('hidden', !F.gif); $('flAbout').classList.toggle('hidden', !F.about); $('flGal').classList.toggle('hidden', F.n < 2 || !!F.about); $('flSpeed').value = 0; $('flWait').textContent = 'Opening the book\u2026';
     await P.ready(); BabelStage.inkTick(); if (!view) view = LP.view($('flBox'), () => F && F.sight, { lines: false, tap: p => { if (view.fit) view.zoom(Math.max(4 / view.k / 8, 2.5), p.x, p.y); else view.refit(); },  });
     settings(m.w * m.h, m.w, m.n); const want = F; await need(0); if (F !== want) return; play();
     for (let v = 1; v < vols.length; v++) { try { await contentOf(vols[v]); } catch (e) { break; } }   // the other volumes, quietly, so that the first round does not wait
@@ -13906,6 +13935,8 @@ const BabelFlip = (function () {
     const recipe = { b: { k: 'f', t: short ? text : '', st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: k, flip: meta }, df: 0, ds: 0 }; if (!short) { recipe.b.big = true; longText = { sd: 0, t: text }; }
     await shareBook({ c, page: 0, runs: [], content, recipe });
   }
+  $('flGal').onclick = () => { if (!F) return; pause(); if (F.per % F.across) { toast('To send it, the pages of a frame have to fill whole rows.', 4000); return; } BabelGal.flip(F.vols, { w: F.across, h: F.per / F.across, n: F.n, d: F.meta.d }, F.name); };
+  $('flAbout').onclick = () => { if (F && F.about) { pause(); F.about(); } };
   $('flShare').onclick = () => { if (!F) return; pause(); shareGif(F.vols, F.meta, 0); };
   // a shared link that came with a frame size and timing (share-app.js)
   function shared(flip, b, found) {
@@ -13927,7 +13958,7 @@ const BabelFlip = (function () {
   $('mText').insertAdjacentHTML('afterend', '<button type="button" id="mFlip" class="wide">Play as flipbook</button>');
   $('mFlip').onclick = () => { const b = st.book; goBack(); if (b) openFor(b); };
 
-  const api = { open, play, pause, step, clean, lengthOf, pack, hashOf, remember, known, shareGif, shared, contentOf, stats, delayOf,
+  const api = { open, play, pause, step, clean, lengthOf, pack, hashOf, remember, known, shareGif, shared, contentOf, stats, delayOf, found,
     get state() { return F && { k: F.k, shown: F.shown, n: F.n, per: F.per, across: F.across, playing: F.playing, loop: F.loop, speed: speed(), vols: F.vols.length, delays: F.meta.d, gif: F.gif }; },
     get view() { return view; }, get surface() { return F && F.sight; } };
   window.BabelFlip = api; return api;
@@ -14031,7 +14062,7 @@ const BabelFlip = (function () {
     '</div></div>' +
     '<div id="gfFiles" class="sh-body"><div class="row two"><button type="button" class="pri" id="gfPick">Choose a GIF</button>' +  '</div><input id="gfFile" type="file" accept="image/gif,.gif" hidden>' +
     '<p class="small" id="gfHello" role="status"></p></div>' +
-    '<div id="gfBar" class="lp-bar hidden"><p id="gfMsg" role="status"></p><progress id="gfProg" max="1" value="0" class="hidden"></progress><button type="button" class="pri wide" id="gfGo">Find the books</button><button type="button" class="wide hidden" id="gfStop">Cancel</button></div></div>', 'lp', false);
+    '<div id="gfBar" class="lp-bar hidden"><p id="gfMsg" role="status"></p><progress id="gfProg" max="1" value="0" class="hidden"></progress><div class="lp-row" id="gfDo"><button type="button" id="gfGal">To the gallery</button><button type="button" class="pri" id="gfGo">Find the book</button></div><button type="button" class="wide hidden" id="gfStop">Cancel</button></div></div>', 'lp', false);
   P.sheet('gifOut', 'The books of the GIF', P.head('Your flipbook') + '<div class="sh-body" id="gfOut"></div>');
   document.head.insertAdjacentHTML('beforeend', '<style>#gfSrc{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);object-fit:contain}#gfStage[data-see=book] #gfSrcBox,#gfStage[data-see=gif] #gfBox{display:none}' +
     '#gfView .lp-keys>button{flex:0 0 46px;padding:2px;font-size:14px}#gfView .lp-keys>#gfPlayB{flex-basis:58px}#gfView .lp-keys>[data-see]{flex-basis:56px}#gfView:not(.broad) button[data-see=book],#gfView:not(.broad) button[data-see=both]{display:none}.gf-at{flex:1 1 0;min-width:60px;position:relative;height:48px;font:400 13px/16px var(--cond)}.gf-at>span{position:absolute;left:4px;top:0;white-space:nowrap;pointer-events:none}.lp-main .gf-at>input{display:block;height:48px;width:100%;padding-top:16px;box-sizing:border-box}#gfFiles.hidden{display:none}</style>');
@@ -14097,7 +14128,7 @@ const BabelFlip = (function () {
   const toStep = UI.stepper('gfTo', () => S.to + 1, v => { S.to = v - 1; S.from = Math.min(S.from, S.to); cur = S.to; changed(false); }, () => [1, G ? G.frames.length : 1]);
   function summary() {
     const ms = delays().reduce((a, b) => a + b, 0), many = books(), over = many > MAXBOOKS; if (!busy) $('gfMsg').textContent = UI.plural(count(), 'frame') + ', ' + S.w + ' x ' + S.h + ', ' + UI.plural(pages(), 'page') + ' in ' + UI.plural(many, 'book') + ', ' + (ms / 1000).toFixed(1) + ' s a round';
-    $('gfGo').disabled = over || busy; $('gfGo').textContent = over ? 'Over ' + MAXBOOKS + ' books: fewer frames or pages' : many > 1 ? 'Find the ' + many + ' books' : 'Find the book';
+    $('gfGo').disabled = $('gfGal').disabled = over || busy; $('gfGo').textContent = over ? 'Over ' + MAXBOOKS + ' books: fewer frames or pages' : many > 1 ? 'Find the ' + many + ' books' : 'Find the book';
   }
   function values() {
     $('gfLook').value = S.look; $('gfInvert').classList.toggle('on', S.invert); $('gfZoom').value = pos.zoom; $('gfZoomSays').textContent = 'Zoom ' + pos.zoom.toFixed(2) + 'x'; $('gfSpeed').value = S.speed; $('gfSpeedSays').textContent = 'Speed ' + +rate().toFixed(2) + 'x'; $('gfUndo').disabled = !mover.undos;
@@ -14129,10 +14160,17 @@ const BabelFlip = (function () {
 
   // ---------- all frames into letters, then their books ----------
   let result = null;
-  function done_() { busy = false; $('gfProg').classList.add('hidden'); $('gfStop').classList.add('hidden'); $('gfGo').classList.remove('hidden'); if (G) summary(); }
+  function done_() { busy = false; $('gfProg').classList.add('hidden'); $('gfStop').classList.add('hidden'); $('gfGo').classList.remove('hidden'); $('gfGal').classList.remove('hidden'); if (G) summary(); }
   function stop() { job++; done_(); }
-  async function go() {
-    if (!G || busy || books() > MAXBOOKS) return; if (result) { shown(); return; } const mine = ++job; busy = true; if (failed === gen) failed = -1; summary(); $('gfGo').classList.add('hidden'); $('gfStop').classList.remove('hidden'); const bar = $('gfProg'); bar.classList.remove('hidden'); bar.value = 0;
+  // the GIF's frames to the gallery: its books are found first, then the sheet that sends it. A frame too large: the size is made smaller here, and it goes on
+  const after = (gal, o) => gal ? toGallery(o) : shown();
+  async function toGallery(o) {
+    const R = result; if (!R) return; const nx = R.meta.w, ny = R.meta.h;
+    const smaller = async () => { let best = [1, 1]; for (let w = 1; w <= nx; w++) for (let h = 1; h <= ny; h++) if (w * h <= 400 && Math.abs(Math.log(w / h / (nx / ny))) < 0.2 && w * h > best[0] * best[1]) best = [w, h]; S.w = best[0]; S.h = best[1]; size.own = true; goBack(); changed(); await go(true, o); };
+    await BabelGal.flip(R.vols, R.meta, R.name, Object.assign({ shrink: smaller }, o));
+  }
+  async function go(gal, o) {
+    gal = gal === true; if (!G || busy || books() > MAXBOOKS) return; if (result) { await after(gal, o); return; } const mine = ++job; busy = true; if (failed === gen) failed = -1; summary(); $('gfGo').classList.add('hidden'); $('gfGal').classList.add('hidden'); $('gfStop').classList.remove('hidden'); const bar = $('gfProg'); bar.classList.remove('hidden'); bar.value = 0;
     const nx = S.w, ny = S.h, from = S.from, n = count(), meta = { w: nx, h: ny, n, d: BabelFlip.pack(delays()) }, t0 = performance.now(); let text = '';
     // the letters the preview shows; the frames it has not come to yet are made now, by the same hand
     for (;;) { if (mine !== job) return; if (failed === gen) { stop(); $('gfMsg').textContent = 'The frames could not be turned into letters.'; return; } const k = ready(); if (k === n) break; bar.value = k / n * 0.2; $('gfMsg').textContent = 'Frame ' + (k + 1) + ' of ' + n + ' into letters\u2026'; front(); behind(); await new Promise(r => setTimeout(r, 30)); }
@@ -14151,15 +14189,15 @@ const BabelFlip = (function () {
     }
     BabelFlip.remember(meta, vols, keys);
     result = { meta, vols, keys, name: G.name.replace(/\.gif$/i, '').slice(0, 40), ms: performance.now() - t0, letters, finding };
-    done_(); shown();
+    done_(); await after(gal, o);
   }
   function shown() {
     const R = result, many = R.vols.length;
-    $('gfOut').innerHTML = `<div class="card"><div class="big">${many > 1 ? 'Found: ' + many + ' volumes' : 'Found: one book'}</div><p>${UI.plural(R.meta.n, 'frame')}, ${R.meta.w} x ${R.meta.h} ${R.meta.w * R.meta.h > 1 ? 'pages' : 'page'} each, on ${UI.plural(R.meta.n * R.meta.w * R.meta.h, 'page')}.</p><button type="button" class="pri wide" id="gfPlay">Play</button><button type="button" class="wide" id="gfKeep">Keep in My books</button><button type="button" class="wide" id="gfShare">Share</button></div>` +
+    $('gfOut').innerHTML = `<div class="card"><div class="big">${many > 1 ? 'Found: ' + many + ' volumes' : 'Found: one book'}</div><p>${UI.plural(R.meta.n, 'frame')}, ${R.meta.w} x ${R.meta.h} ${R.meta.w * R.meta.h > 1 ? 'pages' : 'page'} each, on ${UI.plural(R.meta.n * R.meta.w * R.meta.h, 'page')}.</p><button type="button" class="pri wide" id="gfPlay">Play</button><button type="button" class="wide" id="gfOutGal">To the gallery</button><button type="button" class="wide" id="gfKeep">Keep in My books</button><button type="button" class="wide" id="gfShare">Share</button></div>` +
       R.vols.map((v, k) => `<div class="card vol"><b>${many > 1 ? 'Volume ' + (k + 1) + ' of ' + many : 'The book'}</b><div>Floor ${numLink(v.c.floor, 'Floor')}<br>Segment ${numLink(v.c.seg, 'Segment')}</div><div>${esc(placeLine(v.c).replace(/ \u00b7 /g, ', '))}<br>Frames from page 1${many > 1 ? ' (book ' + (k + 1) + ')' : ''}</div><button type="button" class="wide" data-open="${k}">Open this book</button></div>`).join('');
     $('gfPlay').onclick = () => BabelFlip.open({ vols: R.vols, meta: R.meta, name: R.name });
     $('gfShare').onclick = () => BabelFlip.shareGif(R.vols, R.meta, 0);
-    $('gfKeep').onclick = keep;
+    $('gfKeep').onclick = keep; $('gfOutGal').onclick = () => toGallery();
     $('gfOut').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const v = R.vols[+b.dataset.open]; openBookAt(v.c, { content: v.content, page: 0, recipe: v.c.r }); });
     openSheet('gifOut'); $('gfOut').scrollTop = 0;
   }
@@ -14182,7 +14220,7 @@ const BabelFlip = (function () {
   $('gfPrevB').onclick = () => G && step(-1); $('gfNext').onclick = () => G && step(1); $('gfPlayB').onclick = () => G && play(!playing);
   $('gfAt').oninput = () => { if (!G) return; const k = +$('gfAt').value; play(false); show(k); };
   $('gfView').querySelectorAll('button[data-see]').forEach(b => b.onclick = () => see(b.dataset.see === $('gfStage').dataset.see ? 'book' : b.dataset.see));
-  $('gfGo').onclick = go; $('gfStop').onclick = () => { stop(); $('gfMsg').textContent = 'Cancelled.'; };
+  $('gfGo').onclick = () => go(); $('gfGal').onclick = () => go(true); $('gfStop').onclick = () => { stop(); $('gfMsg').textContent = 'Cancelled.'; };
   $('gfPick').onclick = $('gfOther').onclick = () => $('gfFile').click();
   $('gfFile').onchange = async () => { const f = $('gfFile').files[0]; $('gfFile').value = ''; if (!f) return; if (f.size > 30e6) { if (G) toast('That file is over 30 MB.'); else hello('That file is over 30 MB.'); return; } stop(); load(await f.arrayBuffer(), f.name); };
   const door = document.createElement('button'); door.type = 'button'; door.id = 'ptGif'; door.textContent = 'GIF'; door.onclick = open; $('ptPhoto').after(door);
@@ -14194,19 +14232,137 @@ const BabelFlip = (function () {
 }
 
 // =====================================================================
+// To the gallery, from wherever a picture is in hand. The sheet that sends it is paint.js's (PT.galShow); here: what a GIF sends (its books' letters,
+// and a small moving picture made from them), a kept book of My books, and the lobby wall's "Hang your own". The wall that plays them: lobby-wall.js.
+// =====================================================================
+const BabelGal = (function () {
+  const P = PT, PN = BM.PAGE, PAGES = BM.PAGES, rest = () => new Promise(r => setTimeout(r, 0));
+  // the store's limits (servers/share/worker.js): a GIF's books packed, a frame's pages, the small frames
+  const ENTRY_MAX = 1300000, FRAME_PAGES = 400, FILM_MAX = 200000, SHOTS = 48, SIDE = 96;
+  const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+  const sum = (d, a, z) => { let t = 0; for (let k = a; k < z; k++) t += Array.isArray(d) ? d[k % d.length] : d; return t; };
+  const lettersAt = (text, w, h, k) => (x, y) => text.charCodeAt((k * w * h + (y / 40 | 0) * w + (x / 80 | 0)) * PN + (y % 40) * 80 + x % 80) - 32;
+
+  // ---------- the small moving picture: width, height, how many, a time each, then 4 bits a dot (each small frame from a whole byte on) ----------
+  function filmPlan(meta) {
+    const m = Math.max(meta.w, meta.h), fw = Math.max(8, Math.round(SIDE * meta.w / m)), fh = Math.max(8, Math.round(SIDE * meta.h / m)), bytes = Math.ceil(fw * fh / 2);
+    return { fw, fh, bytes, shots: Math.min(SHOTS, meta.n, Math.floor(FILM_MAX / bytes)) };
+  }
+  async function film(text, meta) {
+    const { fw, fh, bytes, shots } = filmPlan(meta), dots = new Uint8Array(shots * bytes), times = []; let t = performance.now();
+    for (let s = 0; s < shots; s++) {
+      const a = Math.floor(s * meta.n / shots), z = Math.floor((s + 1) * meta.n / shots); times.push(Math.max(20, Math.min(60000, Math.round(sum(meta.d, a, z)))));
+      const o = wallShade(lettersAt(text, meta.w, meta.h, a), meta.w * 80, meta.h * 40, fw, fh);
+      for (let i = 0; i < fw * fh; i++) { const v = Math.round(15 * (1 - o[i])); dots[s * bytes + (i >> 1)] |= i & 1 ? v : v << 4; }
+      if (performance.now() - t > 12) { await rest(); t = performance.now(); }
+    }
+    return { fw, fh, shots, times, dots, bytes, total: times.reduce((a, b) => a + b, 0) };
+  }
+  function filmPack(f) { const at = 6 + 2 * f.shots, u = new Uint8Array(at + f.dots.length), v = new DataView(u.buffer); v.setUint16(0, f.fw); v.setUint16(2, f.fh); v.setUint16(4, f.shots); f.times.forEach((t, i) => v.setUint16(6 + 2 * i, t)); u.set(f.dots, at); return u; }
+  function filmRead(u) { // -> { fw, fh, shots, times, dots, bytes (a frame), total (ms) }, or null if it makes no sense
+    if (!u || u.length < 6) return null; const v = new DataView(u.buffer, u.byteOffset, u.byteLength), fw = v.getUint16(0), fh = v.getUint16(2), shots = v.getUint16(4), bytes = Math.ceil(fw * fh / 2), at = 6 + 2 * shots;
+    if (fw < 1 || fh < 1 || fw > 128 || fh > 128 || shots < 1 || shots > 64 || u.length !== at + shots * bytes) return null; const times = []; let total = 0; for (let i = 0; i < shots; i++) { const t = Math.max(20, v.getUint16(6 + 2 * i)); times.push(t); total += t; }
+    return { fw, fh, shots, times, total, bytes, dots: u.subarray(at) };
+  }
+  const shotAt = (f, ms) => { let t = ms % f.total, i = 0; while (i < f.shots - 1 && t >= f.times[i]) t -= f.times[i++]; return i; };
+  // it moves in the sheet, until it is taken out of the page
+  function moving(f) {
+    const c = document.createElement('canvas'); c.width = f.fw; c.height = f.fh; c.className = 'gal-film'; c.style.width = f.fw >= f.fh ? '240px' : Math.round(240 * f.fw / f.fh) + 'px'; const g = c.getContext('2d'), id = g.createImageData(f.fw, f.fh); let shown = -1, born = false;
+    const draw = now => {
+      if (born && !c.isConnected) return; born = born || c.isConnected; const k = shotAt(f, now);
+      if (k !== shown) { shown = k; c.dataset.shot = k; for (let i = 0; i < f.fw * f.fh; i++) { const b = f.dots[k * f.bytes + (i >> 1)], v = 20 + 235 * (i & 1 ? b & 15 : b >> 4) / 15; id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); }
+      requestAnimationFrame(draw);
+    };
+    draw(performance.now()); return c;
+  }
+
+  // ---------- the books of a GIF ----------
+  async function lettersOf(vols, meta) { // the frames' letters, one after another, as characters
+    const out = [], pages = meta.w * meta.h * meta.n;
+    for (let p = 0; p < pages; p++) { const C = await BabelFlip.contentOf(vols[p / PAGES | 0]), at = (p % PAGES) * PN; out.push(String.fromCharCode.apply(null, C.subarray(at, at + PN).map(d => d + 32))); if (p % 40 === 39) await rest(); }
+    return out.join('');
+  }
+  const headOf = meta => ({ st: 0, md: 'unbroken', fl: 'blank', sd: 0, flip: meta });
+  // fewer frames: n of them, spread evenly, each lasting as long as the ones it stands for
+  function fewer(text, meta, n) {
+    const per = meta.w * meta.h * PN, parts = [], d = [];
+    for (let k = 0; k < n; k++) { const a = Math.floor(k * meta.n / n), z = Math.floor((k + 1) * meta.n / n); parts.push(text.substr(a * per, per)); d.push(Math.max(20, Math.min(60000, Math.round(sum(meta.d, a, z))))); }
+    return { text: parts.join(''), meta: { w: meta.w, h: meta.h, n, d: BabelFlip.pack(d) } };
+  }
+  async function smaller(text, meta) { // one page a frame
+    const parts = [], cols = meta.w * 80, lines = meta.h * 40;
+    for (let k = 0; k < meta.n; k++) { const at = lettersAt(text, meta.w, meta.h, k), chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = at(x, y) + 32; const r = P.shrink({ w: cols, h: lines, chars, changed: 0 }); parts.push(String.fromCharCode.apply(null, r.chars)); await rest(); }
+    return { text: parts.join(''), meta: { w: 1, h: 1, n: meta.n, d: meta.d } };
+  }
+  // the letters and their frame size and timing -> the sheet. o.shrink: how to make the frames smaller where the GIF itself is at hand (gif-import.js)
+  async function send(text, meta, name, o) {
+    o = o || {}; const up = P.galUp() && !o.here, f = await film(text, meta), packed = await BabelShare.packEntry(BabelShare.FOUND, headOf(meta), text), per = meta.w * meta.h;
+    const q = wallPreview(lettersAt(text, meta.w, meta.h, 0), meta.w, meta.h), mb = v => (v / 1e6).toFixed(1) + ' MB';
+    let limit = null;
+    if (per > FRAME_PAGES) limit = { msg: 'A frame is ' + meta.w + ' x ' + meta.h + ' = ' + per + ' pages. The gallery takes at most ' + FRAME_PAGES + ' pages a frame.', label: 'Make the frames smaller', fix: o.shrink || (async () => { const s = await smaller(text, meta); await send(s.text, s.meta, name, o); }) };
+    else if (up && packed.length > ENTRY_MAX) { const n = Math.max(2, Math.min(meta.n - 1, Math.floor(meta.n * ENTRY_MAX * 0.95 / packed.length))); limit = { msg: 'Its books are ' + mb(packed.length) + ' even packed. The gallery takes at most ' + mb(ENTRY_MAX) + '.', label: meta.n > 2 ? 'Send ' + n + ' of its ' + meta.n + ' frames' : 'Make the frames smaller', fix: async () => { const s = meta.n > 2 ? fewer(text, meta, n) : await smaller(text, meta); await send(s.text, s.meta, name, o); } }; }
+    P.galShow({
+      title: name, here: o.here, limit, el: moving(f), across: meta.w, down: meta.h,
+      what: up ? 'What gets sent: the letters of the ' + meta.n + ' frames, their timing and a small moving picture. The GIF itself stays on your device. It hangs in the lobby where everyone can see it.' : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.',
+      hang: () => ({ across: meta.w, down: meta.h, width: q.width, height: q.height, preview: q.preview }),
+      local: async hang => {
+        const id = 'me' + Date.now().toString(36), extra = meta.n > 1 ? { frames: meta.n, shots: f.shots, fw: f.fw, fh: f.fh } : {};
+        if (!await IDB.put('gal-' + id, { film: filmPack(f), text: packed })) wallMemory.set(id, { film: filmPack(f), text: packed });
+        return wallHang(Object.assign({ id, local: true }, extra, hang));
+      },
+      code: async () => {
+        const extra = { at: true, page: 0, df: 0, ds: 0, v: 0, own: true };
+        return shareStore({ found: Object.assign(headOf(meta), { t: text }), extra });
+      },
+      extra: () => meta.n > 1 ? { frames: meta.n, fw: f.fw, fh: f.fh, times: f.times, film: b64(f.dots) } : {}
+    });
+  }
+  async function flip(vols, meta, name, o) { // the books of a GIF, or of any flipbook
+    meta = BabelFlip.clean(meta); if (!meta) return;
+    try { await withWork('Getting it ready\u2026', async () => { await P.ready(); await send(await lettersOf(vols, meta), meta, name || 'Flipbook', o); }, 120000); }
+    catch (e) { if (!e.cancelled) toast('It could not be made ready: ' + e.message, 4000); }
+  }
+
+  // ---------- a book kept in My books: its GIF, its whole picture, or its page ----------
+  async function kept(id) {
+    const it = FP.item(id), f = it && it.find; if (!it) return;
+    if (f && f.flip && Array.isArray(f.flip.vols)) return flip(f.flip.vols.map(ref => ({ ref })), f.flip, f.name, {});
+    try {
+      const got = await withWork('Finding the book\u2026', async () => { await workerUp; await P.ready(); const ref = await refFor(it); if (ref.w) return null; const c = await frontCoords(id), r = await call('open', { c: { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) } }); return { c, content: r.content, page: ref.page || 0 }; }, 60000);
+      if (!got) { toast('Open it, then send a picture from its page.', 4000); return; }
+      P.galBook(got, (it.ed && it.ed[0].title) || it.slip);
+    } catch (e) { if (!e.cancelled) toast('This book could not be opened: ' + e.message, 4000); }
+  }
+
+  // ---------- "Hang your own", from the gallery ----------
+  P.sheet('hangSheet', 'Hang your own', P.head('Hang your own') + '<div class="sh-body"><p>Make a picture for the gallery. At the end, press \u201cTo the gallery\u201d.</p><button type="button" class="big2" id="hgDraw"><b>Draw</b><span>Paint it with a finger or the mouse</span></button><button type="button" class="big2" id="hgPhoto"><b>Photo</b><span>A photo, turned into letters</span></button><button type="button" class="big2" id="hgGif"><b>GIF</b><span>A moving picture: it moves on the wall, too</span></button></div>', 'half', true);
+  const choose = () => openSheet('hangSheet');
+  const start = () => { closeAll(); P.open(true); };
+  $('hgDraw').onclick = start;
+  $('hgPhoto').onclick = () => { start(); $('ptPhoto').click(); };
+  $('hgGif').onclick = () => { start(); BabelPaint.gif.open(); $('gfFile').click(); };
+  document.head.insertAdjacentHTML('beforeend', '<style>.gal-film{display:block;margin:0 auto;max-width:100%;image-rendering:auto;box-shadow:0 0 0 1px var(--brass)}#hangSheet .big2{margin-top:8px}#bHang{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 116px);z-index:3;display:none;min-height:44px;padding:0 18px;font:500 16px/1 var(--cond);white-space:nowrap}body.inlobby.ingal:not(.photo) #bHang{display:block}body.said #bHang{visibility:hidden}</style>');
+  { const b = document.createElement('button'); b.type = 'button'; b.id = 'bHang'; b.className = 'enamel'; b.textContent = 'Hang your own'; b.onclick = choose; document.body.appendChild(b); }
+  
+  return { send, flip, kept, choose, film, filmPack, filmRead, shotAt, filmPlan, fewer };
+})();
+window.BabelGal = BabelGal;
+
+// =====================================================================
 // The lobby's picture: one small shader for everything in it (a hundredth of the library's), its pictures (marble, carpet, a sheet with the slips, a sheet with the
 // signs, the gallery's drawings), the light worked out beforehand (lobby-bake.js) and a small picture of the room itself for what the polished stone mirrors.
 // Nothing here knows the library; LOB (lobby.js) decides what stands on the shelves and hangs on the walls.
 // =====================================================================
 const LD = { ready: false, S: 4, day: 1, U: null, batches: [], mats: {}, fans: {}, leaves: [], tex: {}, scene: null, cam: null, B: null, gi: null, stats: { tris: 0, calls: 0, programs: 0, bytes: 0 } };
 const LD_VS = `
-attribute vec2 luv; attribute vec3 col; attribute vec4 mat; attribute vec2 li; uniform float uMode;
+attribute vec2 luv; attribute vec3 col; attribute vec4 mat; attribute vec2 li; uniform float uMode; uniform vec2 uOff;   // uOff: which small frame of a GIF's picture is shown (lobby-wall.js)
+
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal;
   if (uMode > 1.5) { vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), f = normalize(cameraPosition - w.xyz); w.xyz += (r * normal.x + u * normal.y) * uv.x + f * uv.y; vN = normal; }     // a halo: a sheet that always faces you
-  vP = w.xyz; vC = lin(col); vU = vec4(uv, luv); vM = mat; vE = li; gl_Position = projectionMatrix * viewMatrix * w;
+  vP = w.xyz; vC = lin(col); vU = vec4(uv + uOff, luv); vM = mat; vE = li; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
@@ -14286,7 +14442,7 @@ function ldGeometry(list) { // pieces -> one shape
   g.computeBoundingBox(); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
 }
 function ldMaterial(tex, room, o) {
-  const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uWay: U.uWay }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
+  const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uOff: { value: new THREE.Vector2() }, uWay: U.uWay }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
   const m = new THREE.ShaderMaterial(Object.assign({ uniforms: u, vertexShader: LD_VS, fragmentShader: low ? LD_FS.replace('textureCubeLodEXT(tE, vP + R * d - uBC, rough < 0.12 ? 2.3 : rough * 7.0)', 'textureCube(tE, vP + R * d - uBC)') : LD_FS, extensions: { shaderTextureLOD: true } }, o && o.m)); return m;
 }
 // ---------- building, in steps ----------
@@ -14346,6 +14502,8 @@ const wallStore = () => String(BUILD.store || '').replace(/\/+$/, '');
 const wallHung = () => LS.get('hung', []).filter(x => x && x.title != null && x.preview), wallNope = () => LS.get('reported', []);
 function wallInit() { const A = LOBBY.ART; WALL.d = new Uint8Array(A.W * A.H).fill(236); const t = LD.tex.art = new THREE.DataTexture(WALL.d, A.W, A.H, THREE.LuminanceFormat), full = renderer.capabilities.isWebGL2; Object.assign(t, { magFilter: THREE.LinearFilter, minFilter: full ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: full, unpackAlignment: 1, anisotropy: 4 }); for (let i = 0; i < 12; i++) wallPut(i, null); t.needsUpdate = true; }
 const wallMore = () => WALL.pages > 1, wallNext = () => WALL.pages > 1 ? 'The next 12' : 'More pictures';
+const wallMemory = new Map();   // a GIF of your own where the device keeps nothing: until the page is closed
+const wallKeptGif = async id => wallMemory.get(id) || await IDB.get('gal-' + id);
 
 // ---------- small grey pictures ----------
 const wallBytes = s => { if (typeof s !== 'string') return new Uint8Array(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); return u; };
@@ -14359,20 +14517,24 @@ function wallPut(i, w) { // one frame: the picture, and its plate. w: an entry o
   const [lx, ly, lw, lh] = A.label(i), c = WALL.lc || (WALL.lc = document.createElement('canvas')); c.width = lw; c.height = lh; const q = c.getContext('2d', { willReadFrequently: true }); q.fillStyle = '#fbfbf9'; q.fillRect(0, 0, lw, lh); q.fillStyle = '#1b1a19'; q.textAlign = 'center'; const [a, b] = wallPlate(w), F = '500 $px Oswald, "Arial Narrow", sans-serif';
   const px = ldFit(q, a, lw - 14, b ? 44 : 50, F); q.fillText(a, lw / 2, b ? 28 + px * 0.36 : lh / 2 + px * 0.36); if (b) { q.fillStyle = '#4b463d'; ldFit(q, b, lw - 14, 29, F.replace('500', '400')); q.fillText(b, lw / 2, 79); } const id = q.getImageData(0, 0, lw, lh).data; for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) D[row(ly + y) + lx + x] = id[(y * lw + x) * 4];
 }
-function wallPlate(w) { if (!w) return WALL.state === 'loading' ? ['', ''] : WALL.state === 'error' ? ['The gallery does not answer', 'Come back later'] : [WALL.total || wallHung().length ? 'Paint the next one' : 'Paint the first one', '']; if (w.bad) return ['Taken down', 'It is not what stands in its book']; return [w.title || 'Without a title', w.painter ? 'by ' + w.painter : w.mine ? 'by you' : '']; }
+function wallPlate(w) { if (!w) return WALL.state === 'loading' ? ['', ''] : WALL.state === 'error' ? ['The gallery does not answer', 'Come back later'] : ['Hang your own', WALL.total || wallHung().length ? '' : 'Be the first']; if (w.bad) return ['Taken down', 'It is not what stands in its book']; return [w.title || 'Without a title', w.painter ? 'by ' + w.painter : w.mine ? 'by you' : '']; }
 function wallShow() { for (let i = 0; i < 12; i++) wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; LOB.bust++; if (WALL.sharp) wallDull(); }
 function wallHangAll(list) { WALL.list.fill(null); list.slice(0, 12).forEach((w, k) => { WALL.list[WALLORD[k]] = w; }); wallShow(); }
 
 // ---------- the list ----------
 function wallEntry(o) { // from the store or from this device -> what a frame needs, or null if it makes no sense
-  const n = (v, m) => Number.isInteger(v) && v >= 1 && v <= m, w = { id: String(o.id || ''), code: String(o.code || ''), title: String(o.title || '').slice(0, 40), painter: String(o.painter || '').slice(0, 16), across: o.across, down: o.down, w: o.width, h: o.height, p: null, mine: !!o.mine, rows: o.rows || null }; if (!n(w.across, 400) || !n(w.down, 400) || w.across * w.down > 400) return null; return w;
+  const n = (v, m) => Number.isInteger(v) && v >= 1 && v <= m, w = { id: String(o.id || ''), code: String(o.code || ''), title: String(o.title || '').slice(0, 40), painter: String(o.painter || '').slice(0, 16), across: o.across, down: o.down, w: o.width, h: o.height, p: null, mine: !!o.mine, rows: o.rows || null }; if (!n(w.across, 400) || !n(w.down, 400) || w.across * w.down > 400) return null;
+  // a GIF moves: its small frames come from the store (film) or from this device (local)
+  if (n(o.frames, 100000) && n(o.shots, 64) && n(o.fw, 128) && n(o.fh, 128)) w.anim = { frames: o.frames, shots: o.shots, url: typeof o.film === 'string' && /^\/g\/film\/[\w?=&.-]+$/.test(o.film) ? o.film : '' }; if (o.local) w.local = w.id; return w;
 }
 const wallMine = () => wallHung().map(o => { const w = wallEntry(Object.assign({ mine: true }, o)); if (w) try { w.p = wallBytes(o.preview); if (w.p.length < Math.ceil(w.w * w.h / 2)) return null; } catch (e) { return null; } return w; }).filter(Boolean);
+// A picture of the visitor's was just hung in the shared gallery: the list is read again, past the browser's kept copy of it (the store lets it be kept a minute).
+function wallFresh() { WALL.fresh = true; if (LOB.built) wallLoad(1); else WALL.state = 'new'; }
 async function wallLoad(page) {
   const at = wallStore(), mine = page === 1 ? wallMine() : [], turn = WALL.turn = {}; WALL.page = page; if (!at) { WALL.state = 'none'; WALL.pages = 1; WALL.total = 0; wallHangAll(mine); return; }
-  WALL.state = 'loading'; wallHangAll(mine); let j = null; const get = async (u, f) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { signal: c.signal, credentials: 'omit' }); if (!r.ok) throw new Error('HTTP ' + r.status); return await f(r); } finally { clearTimeout(t); } };
+  WALL.state = 'loading'; wallHangAll(mine); let j = null; const get = async (u, f) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { signal: c.signal, credentials: 'omit', cache: WALL.fresh ? 'reload' : 'default' }); if (!r.ok) throw new Error('HTTP ' + r.status); return await f(r); } finally { clearTimeout(t); } };
   try { j = await get(at + '/g?page=' + page, r => r.json()); } catch (e) { if (WALL.turn !== turn) return; WALL.state = 'error'; WALL.retry = performance.now() + 60000; wallHangAll(mine); lobSigns(); return; } if (WALL.turn !== turn) return;
-  WALL.pages = Math.max(1, j.pages | 0); WALL.total = j.total | 0; const no = wallNope(), L = mine.concat((Array.isArray(j.paintings) ? j.paintings : []).filter(o => o && !no.includes(o.id)).map(wallEntry).filter(Boolean)).slice(0, 12); WALL.state = 'ok'; wallHangAll(L); lobSigns();
+  WALL.pages = Math.max(1, j.pages | 0); WALL.total = j.total | 0; const no = wallNope(), L = mine.concat((Array.isArray(j.paintings) ? j.paintings : []).filter(o => o && !no.includes(o.id)).map(wallEntry).filter(Boolean)).slice(0, 12); WALL.state = 'ok'; WALL.fresh = false; wallHangAll(L); lobSigns();
   await Promise.all(L.map(async w => { if (w.p || !/^[2-9A-HJKMNP-Z]{4,32}$/.test(w.id)) return; try { const o = (j.paintings.find(q => q.id === w.id) || {}).preview, u = typeof o === 'string' && /^\/g\/preview\/[\w?=&.-]+$/.test(o) ? o : '/g/preview/' + w.id, b = new Uint8Array(await get(at + u, r => r.arrayBuffer())); w.w = b[0] << 8 | b[1]; w.h = b[2] << 8 | b[3]; if (w.w < 1 || w.h < 1 || w.w > 320 || w.h > 320 || b.length < 4 + Math.ceil(w.w * w.h / 2)) return; w.p = b.subarray(4); } catch (e) { return; } if (WALL.turn !== turn) return; const i = WALL.list.indexOf(w); if (i >= 0) { wallPut(i, w); LD.tex.art.needsUpdate = true; LOB.bust++; } }));
 }
 async function wallTurn(d, walked) { // through the door at the end: the same wing with the next twelve
@@ -14380,8 +14542,8 @@ async function wallTurn(d, walked) { // through the door at the end: the same wi
 }
 // what the painter (or anybody) hangs here: { title, painter, across, down, width, height, preview (4 bits a dot, base64 or bytes), code } and, if there is no code yet, rows: the lines of letters. It stays on this device
 function wallHang(o) {
-  if (!o) return false; const b = wallBytes(o.preview || []), e = { id: o.id || 'me' + Date.now().toString(36), title: String(o.title || '').slice(0, 40), painter: String(o.painter || '').slice(0, 16), across: o.across | 0, down: o.down | 0, width: o.width | 0, height: o.height | 0, code: o.code || '' }; if (!wallEntry(Object.assign({}, e)) || b.length < Math.ceil(e.width * e.height / 2) || !b.length) return false;
-  let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); e.preview = btoa(s); if (o.rows) e.rows = o.rows; const L = wallHung().filter(x => x.id !== e.id); L.unshift(e); while (L.length && !LS.set('hung', L.slice(0, 12))) L.pop(); if (LOB.built) { if (WALL.page === 1) wallLoad(1); } else WALL.state = 'new'; return true;
+  if (!o) return false; const b = wallBytes(o.preview || []), had = wallHung(), e = { id: o.id || 'me' + Date.now().toString(36), title: String(o.title || '').slice(0, 40), painter: String(o.painter || '').slice(0, 16), across: o.across | 0, down: o.down | 0, width: o.width | 0, height: o.height | 0, code: o.code || '' }; if (!wallEntry(Object.assign({}, e)) || b.length < Math.ceil(e.width * e.height / 2) || !b.length) return false;
+  let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); e.preview = btoa(s); if (o.rows) e.rows = o.rows; if (o.local) { e.local = true; for (const k of ['frames', 'shots', 'fw', 'fh']) if (o[k]) e[k] = o[k]; } const L = had.filter(x => x.id !== e.id); L.unshift(e); while (L.length && !LS.set('hung', L.slice(0, 12))) L.pop(); const kept = L.slice(0, 12).map(x => x.id); for (const x of had) if (x.local && !kept.includes(x.id)) IDB.del('gal-' + x.id); if (!kept.includes(e.id)) return false; if (LOB.built) { if (WALL.page === 1) wallLoad(1); } else WALL.state = 'new'; return true;
 }
 
 // ---------- the real pages ----------
@@ -14400,11 +14562,15 @@ const wallKept = new Map();
 function wallPages(w) { // the letters of a painting out of its book: { at(x, y), c, page, open() }
   let p = wallKept.get(w); if (p) return p;
   p = (async () => {
+    if (w.local) { const k = await wallKeptGif(w.local); if (!k) throw new Error('it is no longer on this device'); const data = await BabelShare.unpackEntry(k.text), meta = BabelFlip.clean(data.head.flip), text = data.text; if (!meta) throw new Error('it cannot be read');
+      const vols = []; for (let v = 0; v * BM.N < text.length; v++) { const c = new Uint8Array(BM.N), at = v * BM.N, len = Math.min(BM.N, text.length - at); for (let i = 0; i < len; i++) c[i] = text.charCodeAt(at + i) - 32; vols.push({ content: c }); }
+      return { at: (x, y) => vols[0].content[((y / 40 | 0) * w.across + (x / 80 | 0)) * BM.PAGE + (y % 40) * 80 + x % 80], page: 0, meta, vols, find: async () => { await workerUp; const q = await call('find', { text, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 }), c = q.vols[0].coords; c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg); c.r = placeRecipe(c.floor, c.seg); vols[0].c = c; return c; } }; }
     if (w.rows) { const R = w.rows; return { at: (x, y) => { const v = R[y] ? R[y].charCodeAt(x) - 32 : 0; return v >= 0 && v < 95 ? v : 0; }, page: 0, find: async () => { const t = []; for (let j = 0; j < w.down; j++) for (let i = 0; i < w.across; i++) for (let l = 0; l < 40; l++) t.push((R[j * 40 + l] || '').slice(i * 80, i * 80 + 80).padEnd(80)); await workerUp; const text = t.join(''), q = await call('find', { text, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 }), c = q.vols ? q.vols[0].coords : q.coords, floor = BM.sNorm(c.floor), seg = BM.sNorm(c.seg); return { side: c.side, shelf: c.shelf, vol: c.vol, floor, seg, r: { b: { k: 'f', t: text.length <= MAXSTORE ? text : '', st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0, big: text.length > MAXSTORE || undefined }, df: 0, ds: 0 } }; } }; }
     const got = BabelShare.find('#' + w.code); if (!got) throw new Error('its line cannot be read'); const ref = await shareRead(got); let c, content, runs;
     if (ref.head) { const o = await shareOwn(ref); c = o.c; content = o.b.content; } else { [c, runs] = await sharePlace(ref); content = (await call('open', { c: { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) } })).content; }
     let page = ref.page || 0, n = w.across * w.down; if (n > 1) { const q = wallCover(content, page); if (q && q[0] === w.across && q[1] === w.down) page++; } if (page + n > BM.PAGES) page = Math.max(0, BM.PAGES - n);
-    return { at: (x, y) => content[(page + (y / 40 | 0) * w.across + (x / 80 | 0)) * BM.PAGE + (y % 40) * 80 + x % 80], page: ref.page || 0, c, runs, ref, find: async () => c };
+    const flip = w.anim && !ref.head && BabelFlip.found({ c, content });
+    return { at: (x, y) => content[(page + (y / 40 | 0) * w.across + (x / 80 | 0)) * BM.PAGE + (y % 40) * 80 + x % 80], page: ref.page || 0, c, runs, ref, content, meta: flip ? flip.meta : null, vols: flip ? flip.vols.map((v, i) => Object.assign(v, i === flip.k ? { content } : null)) : null, find: async () => c };
   })(); wallKept.set(w, p); p.catch(() => wallKept.delete(w)); while (wallKept.size > 3) wallKept.delete(wallKept.keys().next().value); return p;
 }
 // does the small picture show what stands in the book? Both as 40 x 40 dots: they have to rise and fall together
@@ -14419,29 +14585,88 @@ function* wallDraw(cv, at, nx, ny) { // the whole picture in letters, as fine as
 }
 async function wallSlow(gen) { let t = performance.now(), r; do { r = gen.next(); if (performance.now() - t > 8) { await startPause(); t = performance.now(); } } while (!r.done); }
 
+// the picture part of frame i alone, as a sheet just before the wall's. uvOf(u, v): where in its texture a point of the picture (0..1, v from below) lies
+function wallFace(i, w, t, uvOf) {
+  const p = LOB.B.parts.find(q => q.art === i && !q.label), k = (LOBBY.ART.P - 12) / LOBBY.ART.P, B = LOB.B, white = [(B.LM.W - 1.5) / B.LM.W, (B.LM.H - 1.5) / B.LM.H], q = ldPiece(p, LOB.light.V, white), A = LOBBY.ART.pic(i), uv = new Float32Array(q.uv), m = Math.max(w.across, w.down);
+  const fx = k * w.across / m, fy = k * w.down / m; for (let j = 0; j < uv.length; j += 2) { const u = (uv[j] * LOBBY.ART.W - A[0] - 0.5) / (A[2] - 1), v = 1 - ((1 - uv[j + 1]) * LOBBY.ART.H - A[1] - 0.5) / (A[3] - 1), o = uvOf(u, v); uv[j] = o[0]; uv[j + 1] = o[1]; } q.uv = uv; const pos = new Float32Array(q.position), n = p.g.attributes.normal.array, U = LOB.B.picks.find(x => x.what === 'picture' && x.n === i), cx = U.x, cz = U.z, cy = LOBBY.PICY; for (let j = 0; j < pos.length; j += 3) { const dx = pos[j] - cx, dz = pos[j + 2] - cz, a = dx * U.c - dz * U.s, b = dx * U.s + dz * U.c; pos[j] = cx + a * fx * U.c + b * U.s + n[j] * 0.0015; pos[j + 2] = cz - a * fx * U.s + b * U.c + n[j + 2] * 0.0015; pos[j + 1] = cy + (pos[j + 1] - cy) * fy; } q.position = pos;
+  const mesh = new THREE.Mesh(ldGeometry([q]), ldMaterial(t, 'gal')); mesh.renderOrder = 1; return mesh;
+}
+
+// ---------- GIFs move ----------
+// The small frames of each lie side by side in one picture (the atlas), made once, in small slices, when you come near; playing only moves the place read
+// in it. Only those near and in view play. What is far away is given back.
+const FILM = new Map(), FILMBYTES = new Map();   // entry of the wall -> { state, film, mesh, tex, shot }; address -> bytes, once fetched
+const filmStats = { built: 0, slices: 0, worst: 0, steps: 0 };
+function wallFilmDrop(w) { const f = FILM.get(w); if (!f) return; FILM.delete(w); f.dead = true; if (f.mesh) { LD.scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mesh.material.dispose(); f.tex.dispose(); if (f.mesh.visible) LOB.bust++; } }
+async function filmBytes(w) {
+  if (w.local) { const k = await wallKeptGif(w.local); return k && k.film; }
+  const u = w.anim.url; if (!u) return null; let b = FILMBYTES.get(u); if (b) return b; const c = new AbortController(), t = setTimeout(() => c.abort(), 30000);
+  try { const r = await fetch(wallStore() + u, { signal: c.signal, credentials: 'omit' }); if (!r.ok) throw new Error('HTTP ' + r.status); b = new Uint8Array(await r.arrayBuffer()); } finally { clearTimeout(t); }
+  if (b.length > 210000) return null; FILMBYTES.set(u, b); while (FILMBYTES.size > 24) FILMBYTES.delete(FILMBYTES.keys().next().value); return b;
+}
+async function filmMake(i, w, f) {
+  const film = BabelGal.filmRead(await filmBytes(w)); if (!film || film.shots !== w.anim.shots || f.dead) return;
+  const { fw, fh, shots, bytes, dots } = film, cols = Math.ceil(Math.sqrt(shots)), rows = Math.ceil(shots / cols), W = cols * fw, H = rows * fh, D = new Uint8Array(W * H).fill(250); let t = performance.now(), a = t;
+  for (let k = 0; k < shots; k++) {
+    const x0 = (k % cols) * fw, y0 = (k / cols | 0) * fh; for (let y = 0; y < fh; y++) { const row = (H - 1 - y0 - y) * W + x0; for (let x = 0; x < fw; x++) { const o = y * fw + x, v = dots[k * bytes + (o >> 1)]; D[row + x] = 18 + 232 * (o & 1 ? v & 15 : v >> 4) / 15; } }
+    const now = performance.now(); if (now - t > 4) { filmStats.worst = Math.max(filmStats.worst, now - a); filmStats.slices++; await startPause(); if (f.dead) return; t = a = performance.now(); }
+  }
+  const tex = new THREE.DataTexture(D, W, H, THREE.LuminanceFormat); Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false, unpackAlignment: 1 }); tex.needsUpdate = true; await startPause(); if (f.dead || !LOB.on) { tex.dispose(); return; }
+  a = performance.now(); renderer.initTexture(tex); const mesh = wallFace(i, w, tex, (u, v) => [(0.5 + Math.max(0, Math.min(1, u)) * (fw - 1)) / W, (H - fh + 0.5 + Math.max(0, Math.min(1, v)) * (fh - 1)) / H]); mesh.visible = false; LD.scene.add(mesh); Object.assign(f, { film, tex, mesh, cols, W, H, shot: -1, state: 'ok' }); filmStats.built++; filmStats.worst = Math.max(filmStats.worst, performance.now() - a);
+}
+function wallFilms() {
+  const m = LOB.me, here = lobRoom(m) === 'gal', now = performance.now(); let making = 0; for (const [w, f] of FILM) { if (!here || w.bad || !WALL.list.includes(w)) wallFilmDrop(w); else if (f.state === 'making') making++; } if (!here) return;
+  const fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
+  for (const p of LOB.B.picks) {
+    if (p.what !== 'picture') continue; const w = WALL.list[p.n]; if (!w || !w.anim || w.bad) continue; const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz), front = -dx * p.s - dz * p.c > 0.15; let f = FILM.get(w);
+    if (f && d > 11) { wallFilmDrop(w); continue; }
+    if (!f) { if (d < 8 && front && making < 2 && !(w.retry > now)) { FILM.set(w, f = { state: 'making' }); making++; filmMake(p.n, w, f).then(() => { if (!f.mesh) f.state = 'none'; }, () => { if (FILM.get(w) === f) FILM.delete(w); w.retry = performance.now() + 20000; }); } continue; }
+    if (f.state !== 'ok') continue; const see = front && d < 7 && (d < 1.6 || (dx * fx + dz * fz) / d > 0.3);
+    if (see !== f.mesh.visible) { f.mesh.visible = see; LOB.bust++; }
+    if (!see) continue; const k = BabelGal.shotAt(f.film, now); if (k !== f.shot) { f.shot = k; f.mesh.material.uniforms.uOff.value.set((k % f.cols) * f.film.fw / f.W, -(k / f.cols | 0) * f.film.fh / f.H); filmStats.steps++; LOB.bust++; }
+  }
+}
+// do the small frames show what stands in the books? A few of them are looked at
+async function wallFilmSame(w, P) {
+  const meta = P.meta, f = BabelGal.filmRead(await filmBytes(w)); if (!meta || !f) return false; if (meta.w !== w.across || meta.h !== w.down || meta.n !== w.anim.frames || f.shots !== w.anim.shots) return false; const per = meta.w * meta.h;
+  for (const s of [0, f.shots >> 1, f.shots - 1]) { const first = Math.floor(s * meta.n / f.shots) * per; for (let p = first; p < first + per; p++) if (P.vols[p / BM.PAGES | 0]) await BabelFlip.contentOf(P.vols[p / BM.PAGES | 0]);
+    const at = (x, y) => { const p = first + (y / 40 | 0) * w.across + (x / 80 | 0); const v = P.vols[p / BM.PAGES | 0]; return v && v.content ? v.content[(p % BM.PAGES) * BM.PAGE + (y % 40) * 80 + x % 80] : 0; };
+    if (!wallSame({ across: w.across, down: w.down, w: f.fw, h: f.fh, p: f.dots.subarray(s * f.bytes, (s + 1) * f.bytes) }, at)) return false; }
+  return true;
+}
+// tap or E on a GIF: the flipbook player, on its books
+async function wallPlay(w) {
+  try {
+    const got = await withWork('Opening its book\u2026', async () => { const P = await wallPages(w); if (!P.meta || !P.vols) throw new Error('its frames are not written down'); return { P, same: wallSame(w, P.at) && await wallFilmSame(w, P) }; }, 60000);
+    if (!got.same) { wallBad(w); toast('The picture on the wall is not what stands in its book, so it is not shown.', 4500); return; }
+    await BabelFlip.open({ vols: got.P.vols, meta: got.P.meta, name: w.title || 'GIF', about: () => wallOpen(w) });
+  } catch (e) { if (!e.cancelled) toast('Its book cannot be opened: ' + e.message, 4500); }
+}
+
 // ---------- closer is sharper: the picture one stands before, from the pages themselves ----------
 function wallDull() { const s = WALL.sharp; WALL.sharp = null; if (!s) return; LD.scene.remove(s.m); s.m.geometry.dispose(); s.t.dispose(); LOB.bust++; }
 async function wallSharpen(i) {
   const w = WALL.list[i], me = WALL.job = {}; if (!w || !w.p || w.bad) return; try {
-    const P = await wallPages(w); if (WALL.job !== me) return; if (!wallSame(w, P.at)) { wallBad(w); return; } const m = Math.max(w.across, w.down), S = renderer.capabilities.maxTextureSize >= 4096 ? 1024 : 512, cv = document.createElement('canvas'); cv.width = Math.round(S * w.across / m); cv.height = Math.round(S * w.down / m); await wallSlow(wallDraw(cv, P.at, w.across, w.down)); if (WALL.job !== me || !LOB.on || WALL.list[i] !== w) return;
-    const p = LOB.B.parts.find(q => q.art === i && !q.label), t = ldTexture(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: renderer.capabilities.isWebGL2, minFilter: renderer.capabilities.isWebGL2 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter }), k = (LOBBY.ART.P - 12) / LOBBY.ART.P, B = LOB.B, white = [(B.LM.W - 1.5) / B.LM.W, (B.LM.H - 1.5) / B.LM.H], q = ldPiece(p, LOB.light.V, white), A = LOBBY.ART.pic(i), uv = new Float32Array(q.uv);
-    const fx = k * w.across / m, fy = k * w.down / m; for (let j = 0; j < uv.length; j += 2) { const u = (uv[j] * LOBBY.ART.W - A[0] - 0.5) / (A[2] - 1), v = 1 - ((1 - uv[j + 1]) * LOBBY.ART.H - A[1] - 0.5) / (A[3] - 1); uv[j] = u; uv[j + 1] = v; } q.uv = uv; const pos = new Float32Array(q.position), n = p.g.attributes.normal.array, U = LOB.B.picks.find(x => x.what === 'picture' && x.n === i), cx = U.x, cz = U.z, cy = LOBBY.PICY; for (let j = 0; j < pos.length; j += 3) { const dx = pos[j] - cx, dz = pos[j + 2] - cz, a = dx * U.c - dz * U.s, b = dx * U.s + dz * U.c; pos[j] = cx + a * fx * U.c + b * U.s + n[j] * 0.0015; pos[j + 2] = cz - a * fx * U.s + b * U.c + n[j + 2] * 0.0015; pos[j + 1] = cy + (pos[j + 1] - cy) * fy; } q.position = pos;
-    wallDull(); const mesh = new THREE.Mesh(ldGeometry([q]), ldMaterial(t, 'gal')); mesh.renderOrder = 1; LD.scene.add(mesh); WALL.sharp = { i, m: mesh, t }; LOB.bust++;
+    const P = await wallPages(w); if (WALL.job !== me) return; if (!wallSame(w, P.at)) { wallBad(w); return; } if (w.anim) { if (!await wallFilmSame(w, P)) wallBad(w); return; }   /* a GIF is not replaced by a still: it goes on moving */ const m = Math.max(w.across, w.down), S = renderer.capabilities.maxTextureSize >= 4096 ? 1024 : 512, cv = document.createElement('canvas'); cv.width = Math.round(S * w.across / m); cv.height = Math.round(S * w.down / m); await wallSlow(wallDraw(cv, P.at, w.across, w.down)); if (WALL.job !== me || !LOB.on || WALL.list[i] !== w) return;
+    const t = ldTexture(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: renderer.capabilities.isWebGL2, minFilter: renderer.capabilities.isWebGL2 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter });
+    wallDull(); const mesh = wallFace(i, w, t, (u, v) => [u, v]); LD.scene.add(mesh); WALL.sharp = { i, m: mesh, t }; LOB.bust++;
   } catch (e) { if (WALL.job === me) WALL.dead = i; }
 }
-function wallBad(w) { w.bad = true; const i = WALL.list.indexOf(w); if (i >= 0) { wallPut(i, w); LD.tex.art.needsUpdate = true; LOB.bust++; } }
+function wallBad(w) { w.bad = true; wallFilmDrop(w); const i = WALL.list.indexOf(w); if (i >= 0) { wallPut(i, w); LD.tex.art.needsUpdate = true; LOB.bust++; } }
 function wallTick() {
+  wallFilms(); document.body.classList.toggle('ingal', lobRoom(LOB.me) === 'gal' && !LOB.leaving);
   const m = LOB.me, close = m.x > 2.4 && Math.abs(m.z) < 4.5 || lobRoom(m) === 'gal'; if (close && (WALL.state === 'new' || WALL.state === 'error' && performance.now() > WALL.retry)) wallLoad(1).then(() => lobSigns());
   let best = -1, bd = 2.9; if (lobRoom(m) === 'gal') for (const p of LOB.B.picks) if (p.what === 'picture' && WALL.list[p.n]) { const d = Math.hypot(p.x - m.x, p.z - m.z), v = (m.x - p.x) * p.s + (m.z - p.z) * p.c; if (v > 0.3 && d < bd) { bd = d; best = p.n; } }
   if (best !== WALL.near) { WALL.near = best; WALL.nearT = performance.now(); WALL.job = null; if (WALL.sharp && WALL.sharp.i !== best && best >= 0) wallDull(); } else if (best >= 0 && WALL.nearT && performance.now() - WALL.nearT > 500 && !(WALL.sharp && WALL.sharp.i === best)) { WALL.nearT = 0; wallSharpen(best); }
 }
 // ---------- one picture for itself ----------
 function wallWhat(p) {
-  const w = WALL.list[p.n]; if (!w) return { title: wallPlate(null)[0], acts: [['Paint', () => { if (window.BabelPaint) BabelPaint.open(); else toast('The painter is not in this version yet.', 3000); }]], near: 4, d: 2.0 };
+  const w = WALL.list[p.n]; if (!w) return { title: 'An empty frame', acts: [['Hang your own', () => BabelGal.choose()]], near: 4, d: 2.0 };
+  if (w.anim && !w.bad) return { title: w.title || 'Without a title', sub: (w.painter ? 'by ' + w.painter + ', ' : w.mine ? 'by you, ' : '') + 'a GIF of ' + w.anim.frames + ' frames', acts: [['Play', () => wallPlay(w)]], near: 3.6, d: 2.0 };
   return { title: w.title || 'Without a title', sub: w.bad ? 'It is not what stands in its book' : (w.painter ? 'by ' + w.painter + ', ' : w.mine ? 'by you, ' : '') + (w.across * w.down === 1 ? 'one page' : w.across + ' x ' + w.down + ' pages'), acts: w.bad ? [] : [['See it whole', () => wallOpen(w)]], near: 3.6, d: 2.0 };
 }
 async function wallOpen(w) {
-  WALL.open = w; const s = $('lobPic'); s.querySelector('h2').textContent = w.title || 'Without a title'; $('lpSub').textContent = wallPlateLine(w); $('lpMsg').textContent = 'Opening its pages\u2026'; $('lpBox').innerHTML = ''; $('lpBox').classList.remove('big'); $('lpBox').classList.remove('hidden'); for (const i of ['lpRead', 'lpWalk']) $(i).disabled = true; $('lpReport').classList.toggle('hidden', !w.id || w.mine); $('lpDown').classList.toggle('hidden', !w.mine); openSheet('lobPic');
+  WALL.open = w; const s = $('lobPic'); s.querySelector('h2').textContent = w.title || 'Without a title'; $('lpSub').textContent = wallPlateLine(w); $('lpMsg').textContent = 'Opening its pages\u2026'; $('lpBox').innerHTML = ''; $('lpBox').classList.remove('big'); $('lpBox').classList.remove('hidden'); for (const i of ['lpRead', 'lpWalk']) $(i).disabled = true; $('lpPlay').classList.toggle('hidden', !w.anim); $('lpReport').classList.toggle('hidden', !w.id || w.mine); $('lpDown').classList.toggle('hidden', !w.mine); openSheet('lobPic');
   const small = document.createElement('canvas'); if (w.p) { small.width = w.w; small.height = w.h; const g = small.getContext('2d'), id = g.createImageData(w.w, w.h); for (let i = 0; i < w.w * w.h; i++) { const v = 20 + 235 * wallGrey(w.p, i); id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); $('lpBox').appendChild(small); small.style.aspectRatio = w.across + '/' + w.down; }
   try {
     const P = await wallPages(w); if (WALL.open !== w) return; if (w.p && !wallSame(w, P.at)) { wallBad(w); $('lpBox').innerHTML = ''; $('lpBox').classList.add('hidden'); $('lpMsg').textContent = 'The small picture on the wall is not what stands in this book, so it is not shown.'; return; }
@@ -14452,16 +14677,18 @@ const wallPlateLine = w => [w.painter ? 'by ' + w.painter : w.mine ? 'by you' : 
 async function wallBook(fn) { const w = WALL.open; if (!w) return; try { const [P, c] = await withWork('Finding the book\u2026', async () => { const q = await wallPages(w); return [q, await q.find()]; }, 60000); await fn(P, c, w); } catch (e) { if (!e.cancelled) toast('Its book could not be found: ' + e.message, 4500); } }
 {
   const s = document.createElement('section'); s.id = 'lobPic'; s.className = 'sheet hidden'; s.setAttribute('aria-label', 'A picture of the gallery');
-  s.innerHTML = '<div class="sh-head"><h2></h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="lpSub"></p><div id="lpBox"></div><p class="small" id="lpMsg" role="status"></p><div class="row two"><button type="button" class="pri" id="lpRead">Read</button><button type="button" id="lpWalk">Walk to the real book</button></div><div class="row"><button type="button" id="lpReport">Report this picture</button><button type="button" id="lpDown">Take it down</button></div></div>';
+  s.innerHTML = '<div class="sh-head"><h2></h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="lpSub"></p><div id="lpBox"></div><p class="small" id="lpMsg" role="status"></p><button type="button" class="pri wide hidden" id="lpPlay">Play</button><div class="row two"><button type="button" class="pri" id="lpRead">Read</button><button type="button" id="lpWalk">Walk to the real book</button></div><div class="row"><button type="button" id="lpHang">Hang your own</button><button type="button" id="lpReport">Report this picture</button><button type="button" id="lpDown">Take it down</button></div></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => goBack();
   $('lpBox').onclick = e => { const b = $('lpBox'), c = b.querySelector('canvas'); if (!c) return; const r = c.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height; b.classList.toggle('big'); const q = c.getBoundingClientRect(), a = b.getBoundingClientRect(); b.scrollLeft = u * q.width - a.width / 2; b.scrollTop = v * q.height - a.height / 2; };
   $('lpRead').onclick = () => wallBook(async (P, c, w) => { await openBookAt(c, { page: P.page, recipe: P.ref && P.ref.w ? null : c.r, runs: P.runs, start: true }); if (st.book && w.title) { st.book.name = w.title; readerHead(); } });
   $('lpWalk').onclick = () => wallBook(async (P, c, w) => { lobKeep(); standBefore(c, w.title); });
-  $('lpDown').onclick = () => { const w = WALL.open; LS.set('hung', LS.get('hung', []).filter(x => x.id !== w.id)); goBack(); wallLoad(1); };
+  $('lpPlay').onclick = () => WALL.open && wallPlay(WALL.open);
+  $('lpHang').onclick = () => { closeAll(); BabelGal.choose(); };
+  $('lpDown').onclick = () => { const w = WALL.open; if (w.local) { IDB.del('gal-' + w.local); wallMemory.delete(w.local); } LS.set('hung', LS.get('hung', []).filter(x => x.id !== w.id)); goBack(); wallLoad(1); };
   $('lpReport').onclick = async () => {
     const w = WALL.open; if (!w || !await ask({ head: 'Report this picture?', text: 'Its painter is not told. It disappears from this wall for you, and the owner of the site looks at it.', yes: 'Report it', no: 'Keep it' })) return;
     let why = ''; try { const r = await fetch(wallStore() + '/g/report/' + encodeURIComponent(w.id), { method: 'POST', credentials: 'omit' }); if (!r.ok) { try { why = (await r.json()).error; } catch (e) { why = 'other'; } } } catch (e) { why = 'offline'; }
-    if (why === 'offline' || why === 'busy' || why === 'full') { toast('The report could not be sent just now. Try again later.', 4000); return; } LS.set('reported', wallNope().concat(w.id).slice(-200)); const i = WALL.list.indexOf(w); if (i >= 0) { WALL.list[i] = null; wallPut(i, null); LD.tex.art.needsUpdate = true; LOB.bust++; } wallDull(); goBack(); toast(why ? 'It is hidden for you. This page may not send reports.' : 'Thank you. It is hidden for you, and the owner will look at it.', 4500);
+    if (why === 'offline' || why === 'busy' || why === 'full') { toast('The report could not be sent just now. Try again later.', 4000); return; } LS.set('reported', wallNope().concat(w.id).slice(-200)); const i = WALL.list.indexOf(w); if (i >= 0) { WALL.list[i] = null; wallPut(i, null); LD.tex.art.needsUpdate = true; LOB.bust++; wallFilms(); } wallDull(); goBack(); toast(why ? 'It is hidden for you. This page may not send reports.' : 'Thank you. It is hidden for you, and the owner will look at it.', 4500);
   };
 }
 
@@ -14541,7 +14768,7 @@ async function lobGo() {
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
   if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
   lobFrame(performance.now(), 0); mpEnter(); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
-  if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500); }
+  if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500, true); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
 }
 function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: -0.02 }); LOB.vy = 0; }
