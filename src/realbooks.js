@@ -33,6 +33,7 @@ const RealBooks = (function () {
         const r = await fetch(url, { signal: c.signal, credentials: 'omit', referrerPolicy: url === direct ? 'no-referrer' : 'strict-origin-when-cross-origin' });
         if (!r.ok) {
           let e = ''; try { e = (await r.json()).error; } catch (x) { }
+          if (url !== direct && e === 'not_found') throw fail('down', who + ' could not be reached. Try again later.');   // a store without these addresses
           if (r.status === 404 || r.status === 410) throw fail('gone', who + ' has nothing at that address.');
           if (r.status === 413 || e === 'too_big') throw fail('big', 'That file is over 10 MB, more than can be fetched.');
           if (r.status === 415 || e === 'not_text') throw fail('type', 'That address has no text that can be made into a book.');
