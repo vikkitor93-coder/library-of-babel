@@ -256,7 +256,7 @@ new MutationObserver(() => { if ($('askSheet').classList.contains('hidden') && a
 const OWN = new Map();
 async function ownPut(id, src) { OWN.set(id, src); if (await IDB.put('own:' + id, src) && await IDB.get('own:' + id) === src) return true; return LS.set('own.' + id, src); }
 FP.ownText = async id => { let s = OWN.get(id); if (s == null) s = await IDB.get('own:' + id); if (s == null) s = LS.get('own.' + id, null); if (s == null) throw new Error('the text is no longer on this phone'); OWN.set(id, s); return s; };
-function ownDrop(id) { OWN.delete(id); IDB.del('own:' + id); try { localStorage.removeItem('babel.look2.own.' + id); } catch (e) { } }
+function ownDrop(id) { OWN.delete(id); IDB.del('own:' + id); try { if (!BabelKeys.frozen) localStorage.removeItem(BabelKeys.ls('own.' + id)); } catch (e) { } }
 FP.editText = (id, lang) => FP.ownText(id + ':' + lang);   // a book of the page whose text he changed
 
 // ---------- Your Life ----------
@@ -277,7 +277,7 @@ function frontAct(what, id) {
   let it = FP.item(id); if (it && it.kind === 'series' && /^(read|start|walk|number)$/.test(what)) { it = FP.serTarget(it, what); id = it.id; }   // the card of a pair: its first volume, or the one he is in
   const lang = it && FP.ed(it).lang;
   if (what === 'in') frontIn(); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
-  else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else MyB.act(what, id);
+  else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else if (what === 'show') BabelFound.front(id); else MyB.act(what, id);
 }
 function frontPlace() { const f = numParts(st.floor), s = numParts(st.seg), side = sideName(sideOf(st.z)); return f.plain && s.plain && (f.text + s.text).length < 16 ? 'Floor ' + esc(f.text) + ', segment ' + esc(s.text) + ', ' + side.toLowerCase() : side + ', floor ' + (f.plain ? esc(f.text) : f.sign + f.m.slice(0, 4) + '\u00d710<sup>' + f.e + '</sup>'); }
 function frontDone(saved) { // the library is ready: the bar at the bottom becomes the way in

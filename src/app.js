@@ -6,8 +6,8 @@ const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = {
-  get(k, d) { try { const v = localStorage.getItem('babel.look2.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('babel.look2.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  get(k, d) { try { const v = localStorage.getItem(BabelKeys.ls(k)); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { if (BabelKeys.frozen) return true; try { localStorage.setItem(BabelKeys.ls(k), JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
 
 // ---------- errors: shown on screen and kept ----------
@@ -89,9 +89,9 @@ function withWork(msg, fn, limitMs) {
 // huge places (picked on the map or typed) are saved on this device in IndexedDB, not in the small local storage
 const MEMP = new Map();
 const IDB = { db: null,
-  open() { if (this.db) return Promise.resolve(this.db); return new Promise((res, rej) => { try { const r = indexedDB.open('babel-look2', 1); r.onupgradeneeded = () => r.result.createObjectStore('places'); r.onsuccess = () => res(this.db = r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); },
-  async put(k, v) { try { const db = await this.open(); await new Promise((res, rej) => { const t = db.transaction('places', 'readwrite'); t.objectStore('places').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); return true; } catch (e) { return false; } },
-  async del(k) { try { const db = await this.open(); db.transaction('places', 'readwrite').objectStore('places').delete(k); } catch (e) { } },
+  open() { if (this.db) return Promise.resolve(this.db); return new Promise((res, rej) => { try { const r = indexedDB.open(BabelKeys.db, 1); r.onupgradeneeded = () => r.result.createObjectStore('places'); r.onsuccess = () => res(this.db = r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); },
+  async put(k, v) { if (BabelKeys.frozen) return true; try { const db = await this.open(); await new Promise((res, rej) => { const t = db.transaction('places', 'readwrite'); t.objectStore('places').put(v, k); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); }); return true; } catch (e) { return false; } },
+  async del(k) { if (BabelKeys.frozen) return; try { const db = await this.open(); db.transaction('places', 'readwrite').objectStore('places').delete(k); } catch (e) { } },
   async get(k) { try { const db = await this.open(); return await new Promise((res, rej) => { const q = db.transaction('places').objectStore('places').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch (e) { return null; } } };
 function placeRecipe(f, s) {
   if (BM.isSmall(f) && BM.isSmall(s)) return { b: { k: 'n', f: String(BM.sNum(f)), s: String(BM.sNum(s)) }, df: 0, ds: 0 };
@@ -299,7 +299,7 @@ function zoomScene(z) {
   st.yaw = Math.atan2(-dx, -dz); st.pitch = Math.atan2(dy, Math.hypot(dx, dz)); lensTo(z, true); return far ? far.p.name + ', ' + far.p.doing : '';
 }
 async function scene_(name) {
-  closeSheet('dev'); recEvent('scene', name);
+  closeSheet('dev'); recEvent('scene', name); pl.railShow = false;
   if (name === 'front') { frontShow(); }
   else if (name === 'origin') { teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, 40); }
   else if (name === 'find') { $('fText').value = 'hello world'; $('fFill').value = 'random'; openSheet('finder'); await runFind(false); await goFound(); }
@@ -311,7 +311,7 @@ async function scene_(name) {
   else if (name === 'zoom') { zoomScene(4); }
   else if (name === 'stairwell') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 0.9; st.z = -(wallZ() + 0.6); st.yaw = 0; st.pitch = 0.05; toast('In the stairwell. Walk up the left flight, turn at the landing.'); }
   else if (name === 'railing') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() + 0.4); st.yaw = Math.PI; st.pitch = -0.2; toast('At the railing. Jump to get up on it.'); }
-  else if (name === 'railwalk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 8; st.z = -(railZ() + 0.7); st.y = 0.02; st.yaw = Math.PI; st.pitch = -0.35; ensureSafe(); if (!devHud) $('dHud').click(); toast('Jump to get up on the rail. Turn and walk along it.', 3500); }
+  else if (name === 'railwalk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 8; st.z = -(railZ() + 0.7); st.y = 0.02; st.yaw = Math.PI; st.pitch = -0.35; ensureSafe(); if (!devHud) $('dHud').click(); pl.railShow = true; toast('Jump to get up on the rail. Turn and walk along it.', 3500); }
   else if (name === 'falling') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() - 0.6); st.y = 1.5; st.yaw = Math.PI; st.pitch = -0.5; }
   else if (name === 'zero') { teleport(BM.S(-1), BM.S(0), 0, null, null); toast('Floor \u22121. The stairwell is behind the left opening by the clock.'); }
 }
