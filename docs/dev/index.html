@@ -16938,7 +16938,8 @@ function wordsDraw(first) {
 $('fw').addEventListener('click', e => {
   const b = e.target.closest('[data-w]'), w = WORDS.at; if (!b) return; const k = b.dataset.w; if (k === 'home') { WORDS.n++; FP.goHome(); } else if (k === 'again') { $('fhText').value = w.str; FP.goHome(); setTimeout(() => $('fhText').select(), 60); }
   else if (k === 'walk') standBefore(w.c, 'Your book'); else if (k === 'read') openBookAt(w.c, { content: w.content, why: w.why, runs: w.runs, page: w.p.page, passage: w.str, recipe: w.c.r, start: true });
-  else if (k === 'more') { $('fClearFile').click(); $('fText').value = w.str; openSheet('finder'); }
+  else if (k === 'more') { $('fClearFile').click(); if ($('fTabAny')) $('fTabAny').click();   // not the tab of the real books, if that was up last
+    $('fText').value = w.str; openSheet('finder'); }
 });
 window.addEventListener('resize', () => { if (FP.on && FP.view === 'words') wordsDraw(false); });
 /*@dev*/
