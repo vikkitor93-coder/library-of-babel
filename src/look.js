@@ -151,6 +151,7 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   tLeather: { value: LKX.flat }, tGap: { value: LKX.black },          // leather grain; which places on the shelves near by are empty
   // people come and go softly (npc.js): where you stand (x, feet), [x: gone, 1 / fade length, y: gone, 1 / fade length], the clock for those who appear
   uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 },
+  uLowY: { value: -1e9 },   // the ground of the library, when it is near: nothing of the building goes below it (world.js, render)
   uRealK: { value: new THREE.Vector4(1, 0, 0, 0) }   // how much of the real gallery around you is drawn (world.js, render): x out over the chasm it gives way to the far view, as a fine dither; y your height in floors, z beside your own gallery the floors over and under you fade by their distance
 });
 
@@ -214,7 +215,7 @@ vec3 giGallery(vec3 n, vec3 P) {
   }
   vec3 o = lkFill(e) * uDay; float a = lum(e);
   o += uNight * (0.45 + 0.55 * min(1.5, a));
-  vec3 la = pb * (pr.g * uLampC[0] + pr.b * uLampC[1] + pr.a * uLampC[2]); if (abs(X - uLampP[0].x) < uLampP[0].w) la += (lampAt(vec3(X, P.yz), n, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * step(uG.z - 1.0, -P.z)) * (1.0 - pb);
+  vec3 la = pb * (pr.g * uLampC[0] + pr.b * uLampC[1] + pr.a * uLampC[2]); if (abs(X - uLampP[0].x) < uLampP[0].w) la += (lampAt(vec3(X, P.yz), n, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * smoothstep(uG.z - 8.0, uG.z - 0.3, -P.z)) * (1.0 - pb);
   return o + lkSoft(la);
 }
 vec3 giRoom(vec3 n, vec3 P) { // rooms behind the wall: a coarse 3D grid
@@ -251,7 +252,7 @@ varying vec3 vCol;
 varying vec3 vRp, vRn;
 #endif
 attribute vec4 gi; attribute float occ;
-uniform vec4 uG; uniform vec4 uFin2;
+uniform vec4 uG; uniform vec4 uFin2; uniform float uLowY;
 #ifdef FADES
 uniform vec2 uPRef; uniform vec4 uPFade; uniform float uPT; varying float vFade;
 #endif
@@ -284,7 +285,11 @@ void main() {
     vFade = clamp((uPFade.x - abs(mx.x - uPRef.x)) * uPFade.y, 0.0, 1.0) * clamp((uPFade.z - abs(floor((mx.y + 0.31) / uG.y) * uG.y - uPRef.y)) * uPFade.w, 0.0, 1.0);
     if (born > 0.0) vFade *= clamp((uPT - born) * 2.0, 0.0, 1.0);
   #endif
-  vec4 w = modelMatrix * vec4(p, 1.0); vWp = w.xyz;
+  vec4 w = modelMatrix * vec4(p, 1.0);
+  #if defined(USE_INSTANCING) && !defined(PEOPLE)
+    w.y = max(w.y, uLowY);   // the lowest floor lies level with the ground: the front of its edge, 42 cm high, would show through that (the far pass draws the ground behind everything real)
+  #endif
+  vWp = w.xyz;
   vec3 wn = (vec4(normalMatrix * n, 0.0) * viewMatrix).xyz; vWn = wn / max(length(wn), 1e-6);
   // which segment and floor this object belongs to (from its own place, so patterns never slide or tear)
   vCell = vec2(floor((mx.x + (turned < -0.5 ? -0.5 : 0.5)) / uG.x), floor((mx.y + 0.31) / uG.y));
@@ -495,7 +500,7 @@ LK.snapTime = () => { lkSnap = true; };
 function lkDayLevel(min) { const m = ((min % 1440) + 1440) % 1440, up = (m - 350) / 20, dn = (1330 - m) / 20; return Math.max(0, Math.min(1, Math.min(up, dn))); }   // 05:50-06:10 on, 21:50-22:10 off
 function lkUniforms(t, editor) {
   const U = LK.U, g = t.g, D = LK.DAY; lkLight(g); if (LK.lampTpl !== t) { LK.lampTpl = t; lkLampSlots(t); }
-  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > 60) LK.day = want; else LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false; lkLastT = st.time;
+  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false; lkLastT = st.time;
   const day = LK.day * LK.day * (3 - 2 * LK.day);
   U.uG.value.set(g.segLen, g.floorH, g.chasm / 2, g.chasm / 2 + g.walkway);
   const strip = t.objects.find(o => o.id === 'strip'), sd = SEGT.DEFAULT.objects.find(o => o.id === 'strip'), sc = strip ? strip.mat.emissive : '#000000', se = strip ? Math.min(3, strip.mat.emi) : 0;

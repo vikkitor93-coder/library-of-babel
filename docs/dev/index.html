@@ -138,7 +138,7 @@ The Listen button. It reads with the phone's own voice. None of what follows is 
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0c0e15">
 <meta name="robots" content="noindex">
-<title>DEV: Library of Babel: New Look</title>
+<title>DEV: Library of Babel</title>
 <meta name="claude:search" content="A walkable Library of Babel in the style of A Short Stay in Hell: two white marble galleries face each other across a chasm, with grey carpet, painted metal rails and endless shelves of identical white leather books that run on to a vanishing point. Every possible 410-page book exists once, placed by a reversible formula. Read any book, take up to eight with you, throw them or put them back, use the map to go to any floor and segment, or type a passage and travel to a book that contains it. First-person 3D with touch controls, by day and by night.">
 <style>
 /* made by tools/fonts.py: Oswald, Cinzel and Xanh Mono (SIL Open Font License 1.1) */
@@ -297,7 +297,7 @@ body:has(#bReturn:not(.hidden)):not(:has(.sheet:not(.hidden))) #toast{top:calc(v
 #fallBox{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 10px);z-index:6;display:grid;grid-template-columns:repeat(3,minmax(0,160px));justify-content:center;align-items:end;gap:6px;padding:0 8px;pointer-events:none}
 #fallBox button{grid-row:1;pointer-events:auto}#fallBox #bGrab{grid-column:1}#fallBox #bWake{grid-column:2}
 #fallInfo,#ffPanel,body.falling #toast{position:fixed;left:50%;top:calc(var(--st) + 86px)!important;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);padding:3px 10px;font:400 13px/1.35 var(--cond);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.82}
-body.falling.said #fallInfo,body.falling.said #ffPanel{visibility:hidden}
+body.falling.said #fallInfo,body.falling.said #ffPanel{visibility:hidden}#fallInfo,#ffPanel{text-align:center;font-variant-numeric:tabular-nums}#fallInfo .left,#ffPanel .left{overflow:hidden;text-overflow:ellipsis}#fallInfo sup{font-size:max(9px,.75em);line-height:0}
 body.falling #hint,body.falling #aim,body.falling #cross,body.falling #backBox,body.falling #ctrl button:not(#bZoom){display:none!important}
 @media (hover:hover) and (pointer:fine){#fallBox{grid-template-columns:repeat(3,minmax(0,200px));bottom:14px}#fallInfo,#ffPanel,body.falling #toast{top:auto!important;bottom:72px}}
 #fallBox button{min-width:0;min-height:48px;padding:4px 6px;line-height:1.15;color:var(--ivory);font-size:15px;font-weight:500;letter-spacing:.02em}
@@ -319,7 +319,7 @@ body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.
   <div id="hudbtns" class="enamel"><button id="bMap" type="button"><svg class="i"><use href="#i-map"/></svg>Map</button><button id="bFind" type="button"><svg class="i"><use href="#i-find"/></svg>Find</button><button id="bMenu" type="button"><svg class="i"><use href="#i-menu"/></svg>Menu</button></div>
 </div>
 <div id="ctrl"><button id="bZoom" type="button" aria-label="Zoom in"><svg class="i"><use href="#i-zoom"/></svg><span id="zStep"></span></button><button id="bSprint" type="button" aria-label="Sprint"><svg class="i"><use href="#i-sprint"/></svg></button><button id="bCrouch" type="button" aria-label="Crouch"><svg class="i"><use href="#i-crouch"/></svg></button><button id="bJump" type="button" aria-label="Jump"><svg class="i"><use href="#i-jump"/></svg></button><button id="bUse" type="button"><svg class="i"><use href="#i-use"/></svg>Use</button></div>
-<div id="fallBox"><div id="fallInfo" class="enamel hidden"></div><button id="bGrab" type="button" class="enamel hidden">Grab the railing</button><button id="bWake" type="button" class="enamel hidden">Wake in a bed<kbd>R</kbd></button></div>
+<div id="fallBox"><div id="fallInfo" class="enamel hidden"><div id="fallNow"></div><div class="left">To the bottom: <span id="fallLeft">–</span></div></div><button id="bGrab" type="button" class="enamel hidden">Grab the railing</button><button id="bWake" type="button" class="enamel hidden">Wake in a bed<kbd>R</kbd></button></div>
 <div id="heldBox" class="bar enamel hidden"><button type="button" id="hBooks" class="hidden" aria-label="Your books"><svg class="i"><use href="#i-books"/></svg><span id="hCount">0</span></button><span id="heldName"><span id="heldText"></span><small id="heldNum" class="hidden"></small></span><button type="button" id="hRead" class="hidden">Read it</button><button type="button" id="hEat" class="hidden">Eat it</button><button type="button" id="hDrop">Drop<kbd>Q</kbd></button><button type="button" id="hThrow">Throw<kbd>T</kbd></button></div>
 <div id="poseBox" class="bar enamel hidden"><span id="poseName"></span><button type="button" id="poseUp">Get up</button><button type="button" id="poseSleep">Sleep until dawn</button></div>
 <div id="stairs" class="enamel hidden"><button id="bUp" type="button"><svg class="i"><use href="#i-up"/></svg>Up a floor</button><button id="bDown" type="button"><svg class="i"><use href="#i-down"/></svg>Down a floor</button></div>
@@ -5037,7 +5037,7 @@ function stepPlace(df, ds) {
 // ---------- persistence ----------
 let saveT = 0;
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 600); }
-function snapshotState(own) { return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: FF.on && !FF.anchored ? ffPlaceNow().rec : st.recipe, pose: { x: +st.x.toFixed(3), y: +st.y.toFixed(3), z: +st.z.toFixed(3), yaw: +st.yaw.toFixed(4), pitch: +st.pitch.toFixed(4) }, time: Math.floor(BabelTime.own()), fly: st.fly, been: !!START.been, lob: LOB.on || FP.on && FP.goal === 'lobby', ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
+function snapshotState(own) { return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: FF.on && !FF.anchored ? ffPlaceNow().rec : st.recipe, pose: { x: +st.x.toFixed(3), y: +st.y.toFixed(3), z: +st.z.toFixed(3), yaw: +st.yaw.toFixed(4), pitch: +st.pitch.toFixed(4) }, time: Math.floor(BabelTime.own() * 100) / 100, fly: st.fly, been: !!START.been, lob: LOB.on || FP.on && FP.goal === 'lobby', ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
 function elsewhere(c) { if (c.floor === st.floor && c.seg === st.seg) return undefined; const [df, ds] = offsetOf(c); return !df && !ds ? undefined : c.r || (isFinite(df) && isFinite(ds) ? recipeAt(df, ds) : undefined); }   // the place of a book that does not belong here
 function saveNow() { LS.set('state', snapshotState(true)); }   // the books you carry have their own entry (carry.js)
 window.addEventListener('pagehide', saveNow);
@@ -5187,7 +5187,7 @@ FACES.hatch = function (g, w, h) {
 };
 // a plain office wall clock: white face, black figures and hands
 FACES.clock = function (g, w, h) {
-  const m = Math.floor(st.time) % 1440; faceMM(g, w, h, 512, 512, () => {
+  const m = Math.floor(window.BabelTime ? BabelTime.hands() : st.time) % 1440; faceMM(g, w, h, 512, 512, () => {
     const C = 256, ink = '#17181a'; g.fillStyle = '#f7f7f5'; g.fillRect(0, 0, 512, 512);
     g.strokeStyle = ink; g.lineCap = 'butt'; for (let i = 0; i < 60; i++) { const a = i * Math.PI / 30, h5 = i % 5 === 0, r0 = h5 ? 208 : 224; g.lineWidth = h5 ? 10 : 3; g.beginPath(); g.moveTo(C + Math.sin(a) * r0, C - Math.cos(a) * r0); g.lineTo(C + Math.sin(a) * 236, C - Math.cos(a) * 236); g.stroke(); }
     g.fillStyle = ink; g.font = `500 56px ${BLOCKY}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
@@ -5367,6 +5367,7 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   tLeather: { value: LKX.flat }, tGap: { value: LKX.black },          // leather grain; which places on the shelves near by are empty
   // people come and go softly (npc.js): where you stand (x, feet), [x: gone, 1 / fade length, y: gone, 1 / fade length], the clock for those who appear
   uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 },
+  uLowY: { value: -1e9 },   // the ground of the library, when it is near: nothing of the building goes below it (world.js, render)
   uRealK: { value: new THREE.Vector4(1, 0, 0, 0) }   // how much of the real gallery around you is drawn (world.js, render): x out over the chasm it gives way to the far view, as a fine dither; y your height in floors, z beside your own gallery the floors over and under you fade by their distance
 });
 
@@ -5430,7 +5431,7 @@ vec3 giGallery(vec3 n, vec3 P) {
   }
   vec3 o = lkFill(e) * uDay; float a = lum(e);
   o += uNight * (0.45 + 0.55 * min(1.5, a));
-  vec3 la = pb * (pr.g * uLampC[0] + pr.b * uLampC[1] + pr.a * uLampC[2]); if (abs(X - uLampP[0].x) < uLampP[0].w) la += (lampAt(vec3(X, P.yz), n, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * step(uG.z - 1.0, -P.z)) * (1.0 - pb);
+  vec3 la = pb * (pr.g * uLampC[0] + pr.b * uLampC[1] + pr.a * uLampC[2]); if (abs(X - uLampP[0].x) < uLampP[0].w) la += (lampAt(vec3(X, P.yz), n, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * smoothstep(uG.z - 8.0, uG.z - 0.3, -P.z)) * (1.0 - pb);
   return o + lkSoft(la);
 }
 vec3 giRoom(vec3 n, vec3 P) { // rooms behind the wall: a coarse 3D grid
@@ -5467,7 +5468,7 @@ varying vec3 vCol;
 varying vec3 vRp, vRn;
 #endif
 attribute vec4 gi; attribute float occ;
-uniform vec4 uG; uniform vec4 uFin2;
+uniform vec4 uG; uniform vec4 uFin2; uniform float uLowY;
 #ifdef FADES
 uniform vec2 uPRef; uniform vec4 uPFade; uniform float uPT; varying float vFade;
 #endif
@@ -5500,7 +5501,11 @@ void main() {
     vFade = clamp((uPFade.x - abs(mx.x - uPRef.x)) * uPFade.y, 0.0, 1.0) * clamp((uPFade.z - abs(floor((mx.y + 0.31) / uG.y) * uG.y - uPRef.y)) * uPFade.w, 0.0, 1.0);
     if (born > 0.0) vFade *= clamp((uPT - born) * 2.0, 0.0, 1.0);
   #endif
-  vec4 w = modelMatrix * vec4(p, 1.0); vWp = w.xyz;
+  vec4 w = modelMatrix * vec4(p, 1.0);
+  #if defined(USE_INSTANCING) && !defined(PEOPLE)
+    w.y = max(w.y, uLowY);   // the lowest floor lies level with the ground: the front of its edge, 42 cm high, would show through that (the far pass draws the ground behind everything real)
+  #endif
+  vWp = w.xyz;
   vec3 wn = (vec4(normalMatrix * n, 0.0) * viewMatrix).xyz; vWn = wn / max(length(wn), 1e-6);
   // which segment and floor this object belongs to (from its own place, so patterns never slide or tear)
   vCell = vec2(floor((mx.x + (turned < -0.5 ? -0.5 : 0.5)) / uG.x), floor((mx.y + 0.31) / uG.y));
@@ -5711,7 +5716,7 @@ LK.snapTime = () => { lkSnap = true; };
 function lkDayLevel(min) { const m = ((min % 1440) + 1440) % 1440, up = (m - 350) / 20, dn = (1330 - m) / 20; return Math.max(0, Math.min(1, Math.min(up, dn))); }   // 05:50-06:10 on, 21:50-22:10 off
 function lkUniforms(t, editor) {
   const U = LK.U, g = t.g, D = LK.DAY; lkLight(g); if (LK.lampTpl !== t) { LK.lampTpl = t; lkLampSlots(t); }
-  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > 60) LK.day = want; else LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false; lkLastT = st.time;
+  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false; lkLastT = st.time;
   const day = LK.day * LK.day * (3 - 2 * LK.day);
   U.uG.value.set(g.segLen, g.floorH, g.chasm / 2, g.chasm / 2 + g.walkway);
   const strip = t.objects.find(o => o.id === 'strip'), sd = SEGT.DEFAULT.objects.find(o => o.id === 'strip'), sc = strip ? strip.mat.emissive : '#000000', se = strip ? Math.min(3, strip.mat.emi) : 0;
@@ -6251,10 +6256,10 @@ function baseTex(name, o) {
   TX[name] = { c, t, name }; return t;
 }
 let texMinute = -1;
-let texDay = -1;
+let texDay = -1, texT = 0;
 function updateDynamicTex(all) { // the clock once a minute, but only while one is in sight (all: before the far view takes its picture); the sign once a day
   const m = Math.floor(st.time), d = Math.floor(st.time / 1440), go = n => { const x = TX[n]; if (x) { drawTex(n, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; } };
-  if (d !== texDay && TX.daysign) { texDay = d; go('daysign'); } if (m !== texMinute && (all || CULL.clock || !CULL.on || SAFE.on || (mirrorR && mirrorR.visible))) { texMinute = m; go('clock'); }
+  if (d !== texDay && TX.daysign) { texDay = d; go('daysign'); } if (m !== texMinute && (all || CULL.clock || !CULL.on || SAFE.on || (mirrorR && mirrorR.visible)) && !(BabelTime.quick && !all && performance.now() - texT < 100)) { texMinute = m; texT = performance.now(); go('clock'); }
 }
 function redrawAllTex() { texDay = texMinute = -1;  Object.values(TX).forEach(x => { drawTex(x.name, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; }); }
 // ---------- geometry ----------
@@ -6326,6 +6331,8 @@ function doorBoxes(t) {
     return { o, closed: box(objMatrix(o, t, false)), open: box(objMatrix(o, t, true)) };
   });
 }
+// what belongs to the railing: the lowest floor has none of it (edges.js, edgeLow)
+const isRailing = o => o.anchor === 'rail' && ['rail', 'railstone', 'balusters', 'posts'].includes(o.type);
 // solid boxes (axis-aligned, segment-local, gallery side 0) for walking physics
 function solidBoxes(t) {
   const out = [], v = new THREE.Vector3();
@@ -6334,7 +6341,7 @@ function solidBoxes(t) {
   t.objects.forEach(o => {
     if (!o.solid || o.inter === 'door') return; const M = objMatrix(o, t), s = eff(o, t).s;
     if (o.type === 'stairs') { const n = stepCount(s), h = s[1] / n, d = s[2] / n; for (let i = 0; i < n; i++) { const zc = s[2] / 2 - (i + 0.5) * d; addBox(M, [-s[0] / 2, -s[1] / 2, zc - d / 2], [s[0] / 2, -s[1] / 2 + (i + 1) * h, zc + d / 2]); } }
-    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); if (o.type === 'rail') out[out.length - 1].rail = 1; p.geo.dispose(); }); }
+    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); const b = out[out.length - 1]; if (o.type === 'rail') b.rail = 1; if (isRailing(o)) b.railing = 1; p.geo.dispose(); }); }
   });
   return out;
 }
@@ -6396,7 +6403,7 @@ function repTick() {
   for (const q of REP.list) {
     const a = q.mesh.instanceMatrix.array, r = q.repeat; let n = 0;
     if (!ROOM.out) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) {
-      if (typeof edgeAt === 'function' && EDGE.gR && edgeAt(fi, si) === 0) continue;
+      if (typeof edgeAt === 'function' && EDGE.gR && (edgeAt(fi, si) === 0 || (q.railing && edgeLow(fi, si)))) continue;
       const dy = Math.abs(fi * H - 1.05 - st.y), near = (m, d) => Math.sqrt(Math.max(0, m * m - d * d)), far = repReach(r, fi, rr) + (r.behind && soft ? 0.3 : 0), lo = r.min ? Math.max(0, near(r.min - NF, dy + M) - M) / r.dx : 0, mx = r.max ? Math.min(r.max, far) : 0, reach = mx ? near(mx, Math.max(0, dy - M)) + M : far + M, ox = side ? si * L + L : si * L, sg = side ? -1 : 1;
       // piece i sits at ox + sg * (x0 + i dx): only the ones within reach of the player
       const c = ((st.x - ox) * sg - r.x0 - q.px) / r.dx, w = reach / r.dx, i0 = Math.max(0, Math.ceil(c - w)), i1 = Math.min(r.n - 1, Math.floor(c + w));
@@ -6418,12 +6425,12 @@ function* libSteps(first) {
   for (const o of TPL.objects) {
     if (++nth % 4 === 0) yield; const om = objMatrix(o, TPL), inside = isInterior(o, TPL), stairs = o.tag === 'stairs';
     lkBaked(o, SEGT.matSrc(o, TPL), partsFor(o, TPL, true)).forEach(p => {
-      if (p.repeat) { REP.list.push({ geo: p.geo.applyMatrix4(om), mat: p.mat, repeat: p.repeat, o, px: om.elements[12] }); return; }
+      if (p.repeat) { REP.list.push({ geo: p.geo.applyMatrix4(om), mat: p.mat, repeat: p.repeat, o, px: om.elements[12], railing: isRailing(o) }); return; }
       if (p.books) { singles.push({ geo: p.geo, mat: lkShelfMaterial(), ud: { obj: o, books: true, om } }); return; }
       if (isStateful(o)) { singles.push({ geo: p.geo, mat: p.mat, ud: { obj: o, om, single: true, interior: inside, stairs } }); return; }
       p.geo.applyMatrix4(om);
-      const key = p.key + (inside ? stairs ? '|st' : '|in' : '');
-      let b = batches.get(key); if (!b) batches.set(key, b = { mat: p.mat, geos: [], items: [], inside, stairs });
+      const railing = isRailing(o), key = p.key + (inside ? stairs ? '|st' : '|in' : railing ? '|rail' : '');      // the railing by itself: the lowest floor has none
+      let b = batches.get(key); if (!b) batches.set(key, b = { mat: p.mat, geos: [], items: [], inside, stairs, railing });
       b.geos.push(p.geo); b.items.push({ o, box: aabbOf(p.geo), n: triCount(p.geo) * 3 });
     });
   }
@@ -6434,7 +6441,7 @@ function* libSteps(first) {
   };
   // books: picking needs the object's own frame. Stateful things keep one instance per cell so their state can hide or move them
   singles.forEach(sg => { const g = sg.geo.clone().applyMatrix4(sg.ud.om); sg.geo.dispose(); add(g, sg.mat, sg.ud, sg.ud.interior ? inner : real); });
-  batches.forEach(b => { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs }, b.inside ? inner : real); b.geos.forEach(g => g.dispose()); });
+  batches.forEach(b => { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs, railing: b.railing }, b.inside ? inner : real); b.geos.forEach(g => g.dispose()); });
   REP.list.forEach(q => { q.cap = Math.min(4000, q.repeat.n * 9); q.mesh = new THREE.InstancedMesh(q.geo, q.mat, q.cap); q.mesh.count = 0; q.mesh.frustumCulled = false; q.mesh.userData = { rep: true, obj: q.o, cells: [] }; q.mesh.raycast = () => { }; lib.add(q.mesh); calls++; tris += triCount(q.geo) * Math.min(q.cap, 60); });
   lib.matrixAutoUpdate = false; lib.children.forEach(m => { m.matrixAutoUpdate = false; });   // nothing in it ever moves as a whole
   scene.add(lib); lib.userData.tris = tris; lib.userData.calls = calls; applySky(TPL, scene);
@@ -6519,7 +6526,7 @@ function resize() {
 }
 function render() {
   if (!scene3 || window.__noRender || START.hold3D) return;
-  if (ed.on) { edRender(); return; }
+  if (ed.on) { LK.U.uLowY.value = -1e9; edRender(); return; }
   if (FF.k >= 1 && ffDraw()) return;   // a fast fall: the streaks alone (fall-fast.js)
   const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (LENS.k > 1 && !pc) lensEye(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
@@ -6528,6 +6535,7 @@ function render() {
   // Beside your own gallery (falling, flying) the real floors over and under you fade by their distance, so the next one comes in softly when you pass a floor (it was a switch of a whole floor)
   const az = Math.abs(camera.position.z), free = SAFE.on || ROOM.keep, rk = free ? 1 : Math.min(1, Math.max(0, az - (railZ() - 6.5))), rg = free ? 0 : Math.min(1, Math.max(0, (railZ() - az) / 0.8));
   LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, LOD.pops ? 1 : 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
+  LK.U.uLowY.value = EDGE.any && EDGE.plain && isFinite(EDGE.far.fLo) ? EDGE.far.fLo * G.floorH : -1e9;
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
   preRender(); updateWaterFx(); npcRender(); lkDust(performance.now());
   lkRender(scene, camera);
@@ -6618,11 +6626,11 @@ function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to t
   const w = box[1] - box[0], h = box[3] - box[2], cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.001, Math.abs(zf - zn));
   if (dir === 'up') { cam.position.set(cx, zn, cy); cam.up.set(0, 0, -1); cam.lookAt(cx, zn + 1, cy); }   // image top = towards the wall
   else { cam.position.set(cx, cy, zn); cam.lookAt(cx, cy, zn + (dir === 'back' ? 1 : -1)); }
-  cam.updateMatrixWorld(); const shoot = () => { made.forEach(m => scn.add(m)); const U = LK.U, was = { d: U.uDay.value.clone(), n: U.uNight.value.clone(), l: U.uLampC.value.map(v => v.clone()), z: U.uGS.value.z, nd: U.uNDyn.value, w: U.uGS.value.w };
-  U.uDay.value.set(1, 1, 1); U.uNight.value.set(0, 0, 0); U.uLampC.value.forEach(v => v.set(0, 0, 0)); U.uGS.value.z = 1; U.uGS.value.w = 1; U.uNDyn.value = 0;
+  cam.updateMatrixWorld(); const shoot = () => { made.forEach(m => scn.add(m)); const U = LK.U, was = { d: U.uDay.value.clone(), n: U.uNight.value.clone(), l: U.uLampC.value.map(v => v.clone()), z: U.uGS.value.z, nd: U.uNDyn.value, w: U.uGS.value.w, y: U.uLowY.value };
+  U.uDay.value.set(1, 1, 1); U.uNight.value.set(0, 0, 0); U.uLampC.value.forEach(v => v.set(0, 0, 0)); U.uGS.value.z = 1; U.uGS.value.w = 1; U.uNDyn.value = 0; U.uLowY.value = -1e9;
   const cc = renderer.getClearColor(new THREE.Color()).clone(), ca = renderer.getClearAlpha(), prt = renderer.getRenderTarget();
   renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scn, cam); renderer.setRenderTarget(prt); renderer.setClearColor(cc, ca);
-  U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd;
+  U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd; U.uLowY.value = was.y;
   made.forEach(m => scn.remove(m)); };
   FAR.shots = (FAR.shots || 0) + 1; shoot(); if (keep) { if (keep.old) keep.old.forEach(m => m.geometry.dispose()); keep.old = made; return shoot; } made.forEach(m => m.geometry.dispose()); return null;
 }
@@ -6642,6 +6650,9 @@ function* farPicSteps(t, lay) {
   const ce = PIC.ceil, cb = [ce[0], ce[0] + ce[1], -W, -R]; farPicture(P.ceil, pick(cb[0], cb[1], H - 0.7, H - 0.29, -W, -R + 0.05).filter(o => along(o) && o.fit !== 'segwalk').concat(t.objects.filter(o => o.fit === 'segwalk' && o.solid).map(o => Object.assign({}, o, { pos: [o.pos[0], o.pos[1] + H, o.pos[2]] }))), t, cb, H - 0.62, H + 0.05, 'up');
 }
 
+// the lowest floor has no railing (edges.js, edgeLow). uEdge.zw: from where on, and which way, the floor above it is the lowest
+const FAR_LOW = `float lowest(float x) { return uBnd.z + ((x - uEdge.z) * uEdge.w > 0.0 ? uG.y : 0.0) + 0.1; }
+`;
 const FAR_LIB = `
 #define MARB ${LK.FINISH.marble.m.toFixed(4)}
 #define MARBN vec3(${new THREE.Color(LK.FINISH.marble.tint).multiplyScalar(LK.FINISH.marble.gain).toArray().map(v => (v * (v * (v * 0.305306011 + 0.682171111) + 0.012522878)).toFixed(4)).join(', ')})
@@ -6743,7 +6754,7 @@ uniform sampler2D tFac;
 uniform float uOn, uFade, uSeam;
 uniform sampler2D tKio;                          // the lettering of the kiosk
 uniform vec4 uTab;                               // x: 1 = drawing the table, y: rays per pixel, z: filter width, w: pixels per CSS pixel (lines stay equally far apart on the screen at every quality)
-uniform vec4 uEdge;                              // start of the slabs of the outer walls (x, y), so they stay with the library
+uniform vec4 uEdge;                              // start of the slabs of the outer walls (x, y), so they stay with the library; zw: FAR_LOW
 #define FARSHELF
 #ifdef FARTAB
 #define inTab true
@@ -6751,7 +6762,7 @@ uniform vec4 uEdge;                              // start of the slabs of the ou
 #define inTab false
 #endif
 ${LK.GLSL}${LK.ENV}${FAR_LIB}${LK.SHELF}
-#define NOSE 0.235
+${FAR_LOW}#define NOSE 0.235
 #define UPFAR mix(0.70, 0.56, clamp(uGS.w, 0.0, 1.0))
 #define OWNCEIL ((uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4))
 #define FRZ 0.07
@@ -6909,7 +6920,7 @@ void trace(float t0) {
   // go: 0 at the railing plane across the chasm, 1 .. 5 its parts from the front to the back, 10 in a gallery, 11 its lamp, 12 the kiosk, 13 where the ray leaves it or ends, 14 what stands behind a frame or an opening, 15 the edge of the library
   lK = -1; lF = 0.0; lB = vec3(0.0); bool last = false; int go = region == 0 ? 0 : 10, op = 0;
   if (az > W) { if (s == so) { layer(4, cRoomWall, vec3(0.0, 0.0, 1.0), vec3(mod(o.x, L), 1.5, -W - 5.0), 1.0); last = true; } else t = (so * W - o.z) / gD.z; }
-  float yy = 0.0, xl = 0.0, f = 0.0, near = 0.0, k = 0.0, y0 = 0.0, yc = 0.0, ty = 0.0, tz = 0.0, tn = 1.0, si = 0.0; vec2 a2 = vec2(0.0), b2 = a2; vec3 D = gD, P = vec3(0.0), gx = P, gy = P; bool away = false;
+  float yy = 0.0, xl = 0.0, f = 0.0, near = 0.0, k = 0.0, y0 = 0.0, yc = 0.0, ty = 0.0, tz = 0.0, tn = 1.0, si = 0.0; vec2 a2 = vec2(0.0), b2 = a2; vec3 D = gD, P = vec3(0.0), gx = P, gy = P; bool away = false, low = false;      // low: the lowest floor of the library, level with the ground: it has no railing
   for (int it = 0; it < 22; it++) {
     if (last) { }
     else if (go == 0) { // over the chasm to the next railing plane
@@ -6917,6 +6928,7 @@ void trace(float t0) {
       k = floor((p.y - uPRail.z) / H); yy = p.y - k * H; si = floor(p.x / L); xl = p.x - si * L; if (side > 0.0) xl = L - xl;
       grads(t, gD.z, gDX.z, gDY.z, gx, gy); float fy = length(vec2(gx.y, gy.y)), lod = 0.0; if (!inTab) { float a = mix(0.07, 0.028 / uTab.w, smoothstep(0.9, 2.2, m) * smoothstep(25.0, 45.0, t * gL)); lod = smoothstep(a, 1.85 * a, fy / soft / H); }    // looking up steeply the table takes over early (not next to you): the cross beams of the ceilings would line up in arcs
       float px = length(vec2(gx.x, gy.x)) / L * (side * W - o.z) / (side * R - o.z); lpH = 0.5 * px * L; if (!inTab) lod = max(lod, smoothstep(0.7, 1.0, px / soft * 14.0 * uTab.w));    // rest areas closer than 14 pixels: the table at every height, so a column never ends halfway up
+      low = !inTab && k * H < lowest(p.x); if (low) lod = smoothstep(0.3, 0.6, fy / soft / H);      // the table knows only floors with a railing
       if (lod > 0.0) { vec3 q = facade(yy, xl, k, si, side, m, fy / H, px) * dimK; acc += T * lod * q; T *= 1.0 - lod; if (T < 0.02) return; }
       bool real = !inTab && t0 <= 0.0 && side == own && abs(si) <= uReal.x && abs(k) <= uReal.y; a2 = vec2(tn * gx.x, gx.y); b2 = vec2(tn * gy.x, gy.y); f = 0.5 * fy + 1e-4; near = inTab ? 0.0 : smoothstep(28.0, 12.0, t * gL);
       go = real ? 10 : 1;
@@ -6924,13 +6936,13 @@ void trace(float t0) {
       float yf = go == 2 ? yy - FRZ * m : yy; if (go == 2 && yf > 3.0) yf -= H;                          // the front of the floor edge stands a little before the railing
       if (go == 2 || go == 5) { if (go == 2 ? yf < 0.0 && yf > uPRail.z : yy >= 0.0 && yy < uPRail.z + 1.0 / uPRail.w) { vec4 c = railPic(xl, yf, a2, b2, 0.0); layer(2, c.rgb * dimK, vec3(0.0, 0.0, 1.0), vec3(xl, yf, -R), c.a); } }
       else relief(go, yy, xl, m, f, near);
-      go = go == 5 ? 10 : go + 1;
+      go = go == 5 || (low && go == 2) ? 10 : go + 1;
     } else if (go == 10) { // inside a gallery, between a floor and the ceiling over it
       vec3 p = o + gD * t; tn = side > 0.0 ? -1.0 : 1.0; D = vec3(tn * gD.x, gD.y, tn * gD.z);
       k = floor(p.y / H); y0 = k * H; yc = y0 + H - 0.36; away = s == side;
       ty = gD.y > 1e-7 ? (yc - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30; tz = away ? (side * uShelf.x - o.z) / gD.z : (side * R - o.z) / gD.z;
       if (tz < t) tz = t; if (ty < t) ty = t;
-      if (min(ty, tz) > tB) { go = 15; continue; }
+      if (min(ty, tz) > tB * 1.0001) { go = 15; continue; }      // a hair of room: the lowest floor lies in the very plane of the ground, and rounding showed now one, now the other while falling
       dimK = inTab ? vec3(1.0) : lkDim(min(ty, tz) * gL); go = 11;
     } else if (go == 11) { // the lamp of the rest area: a small bright globe
       go = 12; float tl = (side * -uLampP[0].z - o.z) / gD.z;
@@ -6951,7 +6963,7 @@ void trace(float t0) {
       vec3 pB = o + gD * min(tB, 1e7); dimK = lkDim(tB * gL); float w = min(abs(pB.z), W - 0.1);
       if (bk < 1.5) { // the ground, and seen at a low angle a soft mirror
         grads(tB, gD.y, gDX.y, gDY.y, gx, gy); float F = 0.5 * pow(1.0 - clamp(abs(gD.y) / gL, 0.0, 1.0), 5.0); mir = T * F; T *= 1.0 - F;
-        layer(3, ground(pB, gx, gy) * dimK, vec3(0.0, 1.0, 0.0), vec3(20.0, 0.02, -w), 1.0);
+        xl = mod(pB.x, L); layer(3, ground(pB, gx, gy) * dimK, vec3(0.0, 1.0, 0.0), vec3(pB.z > 0.0 ? L - xl : xl, 0.02, -w), 1.0);      // at its true place along the gallery: at night the lamps of the lowest rest areas shine out onto it
       } else { // an end wall or the top. The light falls in from the galleries on both sides
         vec2 q, a, b; vec3 n; if (bk > 2.5) { grads(tB, gD.x, gDX.x, gDY.x, gx, gy); q = vec2(pB.z + R, pB.y + uEdge.y); a = gx.zy; b = gy.zy; n = vec3(gD.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); } else { grads(tB, gD.y, gDX.y, gDY.y, gx, gy); q = vec2(pB.x + uEdge.x, pB.z + R); a = gx.xz; b = gy.xz; n = vec3(0.0, -1.0, 0.0); }
         float g = max(length(vec2(length(a), length(b))) * 0.7, 0.002);
@@ -6964,7 +6976,7 @@ void trace(float t0) {
     } else if (!away) { // out over the chasm through our own railing
       t = tz; vec3 p = o + gD * t; float kk = floor((p.y - uPRail.z) / H); yy = p.y - kk * H; si = floor(p.x / L); xl = p.x - si * L; if (side > 0.0) xl = L - xl;
       bool real = t0 <= 0.0 && side == own && abs(si) <= uReal.x && abs(kk) <= uReal.y;
-      if (yy < uPRail.z + 1.0 / uPRail.w && !real) { grads(t, gD.z, gDX.z, gDY.z, gx, gy); vec4 c = railOwn(xl, yy, vec2(tn * gx.x, gx.y), vec2(tn * gy.x, gy.y), D, vec3(1.0)); layer(2, c.rgb * dimK, vec3(0.0, 0.0, -1.0), vec3(xl, yy, -R), c.a); }
+      if (yy < uPRail.z + 1.0 / uPRail.w && !real && (inTab || kk * H > lowest(p.x))) { grads(t, gD.z, gDX.z, gDY.z, gx, gy); vec4 c = railOwn(xl, yy, vec2(tn * gx.x, gx.y), vec2(tn * gy.x, gy.y), D, vec3(1.0)); layer(2, c.rgb * dimK, vec3(0.0, 0.0, -1.0), vec3(xl, yy, -R), c.a); }
       go = 0;
     } else { // the wall: first the pilasters, which stand as far out as the shelves, then the shelves, or the wall of the rest area with its openings
       vec3 q = o + gD * tz; float tw = tz; si = floor(q.x / L); xl = q.x - si * L; if (side > 0.0) xl = L - xl; float xp = xl > L * 0.5 ? xl - L : xl; vec4 c = vec4(0.0);
@@ -7022,7 +7034,7 @@ ${LK.GLSL}${FAR_LIB}
 float cov(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
 float lnE(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }
 uniform vec4 uOct, uBnd, uEdge;      // uOct: running number of the player's floor and segment; the library's ends: x low / high, y low / high (as in the full view), and where the slabs of the end walls begin
-void main() {
+${FAR_LOW}void main() {
   if (uOn < 0.5) discard;
   if (uFade < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= uFade) discard;
   vec3 o = cameraPosition; gD = uRot * vec3(vNdc * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0); gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0); if (abs(gD.z) < 1e-6) gD.z = 1e-6; shx = slt = 0.0;
@@ -7042,7 +7054,7 @@ void main() {
     t = (side * R - o.z) / gD.z; vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0; slant(vec3(tn * gD.x, gD.yz)); vec3 gx = t * (gDX - gD * (gDX.z / gD.z)), gy = t * (gDY - gD * (gDY.z / gD.z)); lpH = 0.5 * length(vec2(gx.x, gy.x));
     float k = floor((p.y - uPRail.z) / H), yy = p.y - k * H, x = mod(p.x, L), f = 0.5 * length(vec2(gx.y, gy.y)) + 1e-4; if (side > 0.0) x = L - x; vec2 a = vec2(tn * gx.x, gx.y), b = vec2(tn * gy.x, gy.y);
     bool real = side == (uReal.z > 0.5 ? 1.0 : -1.0) && abs(floor(p.x / L)) <= uReal.x && abs(k) <= uReal.y; far = smoothstep(0.10, 0.45, 2.0 * f / H); xr = x;
-    if (!real && yy < uPRail.z + 1.0 / uPRail.w) rail = railPic(x, yy, a, b, 0.0);
+    if (!real && yy < uPRail.z + 1.0 / uPRail.w && k * H > lowest(p.x)) rail = railPic(x, yy, a, b, 0.0);      // the lowest floor has no railing
     float ed = m < 0.0 ? cov(yy > 0.0 ? H - yy : -yy, f, 0.0, 0.235 * -m) : cov(yy, f, -0.06 + 0.07 * m, -0.06 + 0.235 * m) + cov(yy + H, f, -0.06 + 0.07 * m, -0.06 + 0.235 * m); if (!real) rail = mix(rail, vec4(vec3(m < 0.0 ? 0.40 : 0.55), 1.0), min(ed, 1.0));      // the edge of the floor from above or below
   }
   // where it ends in the gallery on that side
@@ -7061,7 +7073,7 @@ void main() {
     if (stop) c *= 1.0 - 0.32 * min((0.026 + 0.08 * S) / (uShelf2.z * uShelf2.w), 1.0);      // along our own gallery one sees the sides of the uprights between the books, as the full view draws them one by one
   }
   vec3 E;
-  if (endFirst || tB < te) { // past this point there is no library: its plain bottom, top or end wall, lit as the full view lights them (the baked light at the edge of the gallery, without the lamps)
+  if (endFirst || tB * 1.0001 < te) { // past this point there is no library: its plain bottom, top or end wall, lit as the full view lights them (the baked light at the edge of the gallery, without the lamps)
     vec3 pB = o + gD * tB, ge = tB * (gDX - gD * ((bk > 2.5 ? gDX.x : gDX.y) / (bk > 2.5 ? gD.x : gD.y))), he = tB * (gDY - gD * ((bk > 2.5 ? gDY.x : gDY.y) / (bk > 2.5 ? gD.x : gD.y))); float w = min(abs(pB.z), W - 0.1); vec2 qq, sz; vec3 nn; float yl = 0.02, kk = 1.0;
     if (bk < 1.5) { qq = vec2(mod(pB.x, L) / L * 40.0, pB.z / R * 10.0); sz = vec2(L / 40.0, R / 10.0); nn = vec3(0.0, 1.0, 0.0); }
     else if (bk < 2.5) { qq = vec2(pB.x + uEdge.x, pB.z + R) / vec2(6.1, 4.3); sz = vec2(6.1, 4.3); nn = vec3(0.0, -1.0, 0.0); kk = 1.7; }
@@ -7070,7 +7082,9 @@ void main() {
     float jt = max(lnE(ej.x, bk < 1.5 ? 0.003 : 0.005, fe), lnE(ej.y, bk < 1.5 ? 0.003 : 0.005, fe));
     c = bk < 1.5 ? vec3(0.80, 0.79, 0.73) * MARBN * 0.8 * (1.0 - 0.38 * jt) : vec3(0.80, 0.80, 0.795) * (1.0 - 0.12 * jt);
     if (bk > 1.5) yl = mix(mod(pB.y, H), 1.9, smoothstep(0.4, 1.6, fe));
-    vec3 e = giRaw(nn, w, yl, 0.0); E = (lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e)))) * kk; c *= E * lkDim(tB * length(gD)); far = 0.0;
+    vec3 e = giRaw(nn, w, yl, 0.0); E = (lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e)))) * kk;
+    if (bk < 1.5) { float X = mod(pB.x, L); if (pB.z > 0.0) X = L - X; if (X > 0.5 * L) X -= L; if (abs(X - uLampP[0].x) < uLampP[0].w) E += lkSoft(lampAt(vec3(X, 0.02, -w), nn, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * smoothstep(R - 8.0, R - 0.3, w)); }      // the lamps of the lowest rest areas shine out onto the ground
+    c *= E * lkDim(tB * length(gD)); far = 0.0;
   } else { E = relight(vec3(1.0), P, n); c = c * E + add; }
   // many floors in one pixel: their average, or the lines would weave patterns
   if (far > 0.0) { float z = cov(xr > 0.5 * L ? xr - L : xr, max(lpH, 0.01), 0.0, uShelf.z); c = mix(c, mix(vec3(0.52), vec3(0.50), z) * E, far * 0.6); }
@@ -7154,7 +7168,7 @@ function* farSteps() {
       const E = EDGE.far, LL = G.segLen, HH = G.floorH, ok = n => isFinite(n) && Math.abs(n) < 1e5;
       U.uBnd.value.set(E && ok(E.sLo) ? E.sLo * LL : -1e30, E && ok(E.sHi) ? (E.sHi + 1) * LL : 1e30, E && ok(E.fLo) ? E.fLo * HH : -1e30, E && ok(E.fHi) ? (E.fHi + 1) * HH - 0.3 : 1e30);
       const o16 = v => ((v % 65536) + 65536) % 65536; U.uOct.value.set(o16(EDGE.nF + edgeShift() + 21845), o16(EDGE.nS + 21845), 0, 0);   // + 0101..01: straight ahead, up and down the groups then never begin, but lie a third or two thirds in
-      const md = v => ((v % 4.3) + 4.3) % 4.3; U.uEdge.value.set(md((EDGE.oS || 0) * LL), md(((EDGE.oF || 0) + edgeShift()) * HH), 0, 0);
+      const md = v => ((v % 4.3) + 4.3) % 4.3; U.uEdge.value.set(md((EDGE.oS || 0) * LL), md(((EDGE.oF || 0) + edgeShift()) * HH), E && E.step ? E.step[0] * LL : 0, E && E.step ? E.step[1] : 0);
       const rt = r.getRenderTarget(); if (rt) U.uRes.value.set(rt.width, rt.height); else { r.getDrawingBufferSize(v); U.uRes.value.copy(v); }
       U.uFade.value = FAR.fadeV == null ? 1 : FAR.fadeV; U.uSeam.value = LOD.seams || LOD.pops ? 1 : 0;
     };
@@ -7206,7 +7220,7 @@ function farTick() {
   // the clocks and day signs across the chasm go on too: once every five game minutes (five seconds)
   const m5 = Math.floor(st.time / 5); if (FAR.restAgain && !SAFE.on && m5 !== FAR.restMin && performance.now() - (FAR.restT || 0) > 4000) { FAR.restMin = m5; FAR.restT = performance.now(); updateDynamicTex(true); LK.U.tBack.value = LKX.black; FAR.shots++; FAR.restAgain(); LK.U.tBack.value = FAR.pics.back.texture; }
   if (!FAR.occ) return; const K = LK.U.uRealK.value, dith = K.x < 1 || K.z > 0, key = EDGE.key + '|' + ROOM.side + ROOM.out + dith; LK.U.uReal.value.set(ROOM.out || dith ? -1 : REAL.SR, REAL.FR, ROOM.side, 1); if (key === FAR.key) return; FAR.key = key;   // dith: the real gallery is fading (look.js, uRealK): the far view draws it all, and the unseen solids hide people behind its walls there too
-  for (const m of [FAR.occ, FAR.rails]) { m.userData.cells.forEach((c, i) => { const gone = EDGE.gR && edgeAt(c.fi, c.si) === 0; const part = m === FAR.occ && !dith && realCell(c); m.setMatrixAt(i, gone || (part && (!c.si || SAFE.on)) ? ZM0 : c.M); if (part && c.si && !gone && !SAFE.on) m.instanceMatrix.array[i * 16 + 3] = 1; }); m.instanceMatrix.needsUpdate = true; }
+  for (const m of [FAR.occ, FAR.rails]) { m.userData.cells.forEach((c, i) => { const gone = EDGE.gR && (edgeAt(c.fi, c.si) === 0 || (m === FAR.rails && edgeLow(c.fi, c.si))); const part = m === FAR.occ && !dith && realCell(c); m.setMatrixAt(i, gone || (part && (!c.si || SAFE.on)) ? ZM0 : c.M); if (part && c.si && !gone && !SAFE.on) m.instanceMatrix.array[i * 16 + 3] = 1; }); m.instanceMatrix.needsUpdate = true; }
 }
 if (window.BabelWorld) { window.BabelWorld.far = FAR; window.BabelWorld.lod = LOD; }
 /*@dev*/
@@ -7288,9 +7302,9 @@ void main() {
 }`;
 // everything further off: floors, shelves and lit ceilings as plain bands, each with its true share of a pixel
 const SAFE_FAR_FS = `
-varying vec2 vNdc; uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec4 uRun, uBnd;
+varying vec2 vNdc; uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec4 uRun, uBnd, uEdge;
 ${SAFE_HEAD}
-float share(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
+${FAR_LOW}float share(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
 void main() {
   if (uOn < 0.5) discard;
   vec3 o = cameraPosition, d = uRot * vec3(vNdc * uTan, -1.0); float px = 2.0 * uTan.y / max(uRes.y, 1.0), H = uG.y, R = uG.z, W = uG.w, dz = abs(d.z) < 1e-5 ? 1e-5 : d.z, s = dz > 0.0 ? 1.0 : -1.0, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0;
@@ -7302,7 +7316,7 @@ void main() {
   vec3 c = vec3(0.0), marble = vec3(0.90), carpet = vec3(0.40), book = vec3(0.86), gap = vec3(0.32); bool inside = az > R && az < W; float t = 0.0; vec3 up = vec3(0.0, 1.0, 0.0), P0 = vec3(20.0, 0.0, -R - 1.0);
   if (inside) { // along our own gallery first
     float tz = s == so ? (so * W - o.z) / dz : (so * R - o.z) / dz, k = floor(o.y / H), dy = abs(d.y) < 1e-5 ? 1e-5 : d.y, ty = dy > 0.0 ? (k * H + 3.94 - o.y) / dy : (k * H - o.y) / dy;
-    if (tB < min(ty, tz)) { gl_FragColor = vec4(clamp(eB, 0.0, 1.0), 1.0); return; }
+    if (tB * 1.0001 < min(ty, tz)) { gl_FragColor = vec4(clamp(eB, 0.0, 1.0), 1.0); return; }
     if (ty < tz) { float w = abs(o.z + dz * ty) - R; vec3 q = dy > 0.0 ? (abs(w - 0.5) < 0.05 ? vec3(1.2) : marble * 0.8) : (w > uRun.x && w < uRun.y ? carpet : marble); gl_FragColor = vec4(clamp(q * safeLight(dy > 0.0 ? -up : up, vec3(20.0, dy > 0.0 ? 3.9 : 0.0, -R - w)), 0.0, 1.0), 1.0); return; }
     if (s == so) { float y = o.y + d.y * tz - k * H, f = fract((y - 0.05) / 0.457); vec3 q = f > 0.74 ? gap : book; if (uEmD.z > 0.5 && emAt(vec2(floor((o.x + d.x * tz) / uG.x), k + uEmD.w)) > 0.5) q = vec3(0.62); gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, y, -W)), 0.0, 1.0), 1.0); return; }
     t = tz;
@@ -7312,7 +7326,7 @@ void main() {
   float m = d.y / abs(dz), back = clamp(yy + m * 2.4, 0.0, 3.9);   // height at which this ray meets the shelves behind the railing
   if (uEmD.z > 0.5) { float e = emShare(vec2((o.x + d.x * (s * W - o.z) / dz) / uG.x, (y + 0.47) / H + uEmD.w), vec2(max(0.5 * px * tr / uG.x, 1e-4), max(f / H, 1e-3))); book = mix(book, vec3(0.62), e); gap = mix(gap, vec3(0.50), e); }
   vec3 books = mix(book, gap, 0.24 + (share(fract((back - 0.05) / 0.457), max(f / 0.457, 0.02), 0.74, 0.96) - 0.24) * (1.0 - smoothstep(0.3, 0.7, 2.0 * f / 0.457))), ceil = marble * 0.88, floo = mix(marble, carpet, clamp((uRun.y - uRun.x) / (W - R), 0.0, 1.0));
-  vec3 q = yy + m * 2.4 > 3.9 ? ceil : yy + m * 2.4 < 0.0 ? floo : books; float ent = share(yy, f, -0.47, 0.0) + share(yy, f, 3.83, 4.3), rail = share(yy, f, 0.0, 1.1) * 0.62;
+  vec3 q = yy + m * 2.4 > 3.9 ? ceil : yy + m * 2.4 < 0.0 ? floo : books; float ent = share(yy, f, -0.47, 0.0) + share(yy, f, 3.83, 4.3), rail = floor((y + 0.47) / H) * H < lowest(o.x + d.x * tr) ? 0.0 : share(yy, f, 0.0, 1.1) * 0.62;      // the lowest floor has none
   q = mix(q, marble * 0.92, clamp(ent + rail, 0.0, 1.0)); q = mix(q, m > 0.0 ? marble * 0.82 : mix(marble, floo, 0.4) * 0.92, wide);
   gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, 1.5, -R)) * 1.06, 0.0, 1.0), 1.0);
 }`;
@@ -7560,69 +7574,123 @@ window.BabelSpeed = { test: speedTest, SPEED };
 // ---------- the time of the library ----------
 // st.time is what everything draws from, in game minutes (minute 0 = 00:00 of day 1). It has one of two sources:
 //   own    the player's own time, kept with his place (app.js, 'state'). It goes on only while the game runs; teleporting leaves it alone.
-//   world  one clock for everybody in multiplayer. It is not counted here: the server says once when the clock started and how fast it goes
-//          (["c",{now,start,speed}], PROTOCOL.md of babel-live), and every page works the time out from that.
+//   world  one clock for everybody in the shared lobby: real time (UTC), one game minute a real minute, day 1 = 24 December 2026 (live.js of
+//          babel-live). It is not counted here: the server says on joining when the clock started and how fast it goes (["c",{now,start,speed}],
+//          PROTOCOL.md), and every page works the time out from that, so a device with a wrong clock agrees with everybody. It is up only in
+//          the lobby: in the library the own time goes on where it stood, though one stays joined.
 // For the multiplayer code and for other clocks: window.BabelTime
 //   now() minutes   day() counted from 1   onChange(fn(now, mode)) once a game minute and at every switch, gives back a function that stops it
-//   mode 'own'|'world'   joinWorld({now,start,speed}, rttMs) on every join and rejoin   leaveWorld()
-const WORLD_DAWN = 360;   // the world clock starts at 06:00 of day 1, as a new player's does
+//   mode 'own'|'world'   joinWorld({now,start,speed}, rttMs) on every join and rejoin   leaveWorld()   here(inLobby) on entering and leaving it
+//   rate game minutes a real second   quick (days fly: redraw and ease with care)   hands() what the dials show (they glide after joining)
+const WORLD_DAWN = 360;   // the server's `start` is 06:00 of day 1 (the pages of before add this too, so the server sends it that way)
+const REAL_RATE = 1 / 60, TIME_MAX = 144;   // game minutes a real second: real time; the fastest the setting goes (a day in 10 seconds)
 const BabelTime = window.BabelTime = (() => {
-  let mode = 'own', W = null, held = null, mult = 1, fading = 0, seq = 0, since = 0, told = '';   // held: the own time, while st.time is not it
-  const subs = new Set(), worldNow = () => W.t0 + (Date.now() - W.at) / 1000 * W.speed * mult;
-  const now = () => (mode === 'world' && !fading ? worldNow() : st.time);
+  let mode = 'own', W = null, held = null, mult = 1, away = false, since = 0, told = '', glide = null, slid = -1e9, sayT = 0;   // held: the own time, while st.time is not it. away: in the library, the shared clock not up
+  const subs = new Set(), worldNow = () => W.t0 + (performance.now() - W.at) / 1000 * W.speed * mult;   // counted by the page's stopwatch, never by the device's clock
+  const now = () => (mode === 'world' ? worldNow() : st.time);
+  const real = () => !!W && Math.abs(W.speed - REAL_RATE) < 1e-6;
+  function hands() {   // for the dials: after joining the hands go the short way round in a second
+    if (!glide) return st.time; const u = (performance.now() - glide.at) / 1000; if (u >= 1) { glide = null; return st.time; }
+    const d = (((st.time - glide.from + 360) % 720) + 720) % 720 - 360; return ((glide.from + d * u * u * (3 - 2 * u)) % 1440 + 1440) % 1440;
+  }
   const own = () => (held == null ? st.time : held);
   const day = () => Math.floor(now() / 1440) + 1;
   const line = t => { const d = Math.floor(t / 1440), y = Math.floor(d / 365); return (y ? 'year ' + y + ', ' : '') + 'day ' + (d % 365 + 1) + ', ' + clockStr(t); };
   function changed() { const k = mode + Math.floor(now()); if (k === told) return; told = k; subs.forEach(f => { try { f(now(), mode); } catch (e) { logError('A clock: ' + e.message); } }); }
   function show() { LK.snapTime(); if (typeof NPC !== 'undefined') NPC.dirty = true; updateHud(true); changed(); }
-  function swap() {   // the other clock takes over. Changing clocks is not a new dawn (checkDawn): nothing is put back for it
-    fading = 0;
-    if (mode === 'world') st.time = worldNow(); else if (held != null) { st.time = held; held = null; }
-    lastDay = null; $('wWorld').classList.toggle('hidden', mode !== 'world'); show();
+  function swap(m) {   // the other clock takes over. Changing clocks is not a new dawn (checkDawn): nothing is put back for it
+    mode = m; if (m === 'world') { if (held == null) held = st.time; st.time = worldNow(); } else if (held != null) { st.time = held; held = null; }
+    lastDay = null; $('wWorld').classList.toggle('hidden', m !== 'world'); $('wWorld').setAttribute('aria-label', real() ? 'Real time (UTC)' : 'Shared time'); $('wWorld').querySelector('title').textContent = real() ? 'Real time (UTC)' : 'Shared time';
+    show(); sayOnce(m);
   }
-  function switchTo(m, words) {
-    mode = m; const n = ++seq, say = () => toast(words + line(m === 'world' ? worldNow() : own()) + '.', 3500);
-    const lobby = typeof LOB !== 'undefined' && LOB.on;   // there the sign shows the clock itself: a line about it would push away what is being said
-    if (lobby || FP.on || !scene3 || document.hidden) { swap(); if (!lobby) say(); return; }
-    fading = 1; const f = $('fade'); f.style.opacity = 1;
-    setTimeout(() => { if (n !== seq) return; swap(); say(); f.style.opacity = 0; }, 240);
+  // one line the first time each way, after whatever is being said, and nothing stops for it
+  function sayOnce(m, tries) {
+    clearTimeout(sayT); const said = LS.get('timeSaid', {}); if (said[m]) return;
+    sayT = setTimeout(() => {
+      if (mode !== m) return; if (document.body.classList.contains('said') || document.hidden) { if ((tries || 0) < 40) sayOnce(m, (tries || 0) + 1); return; }
+      LS.set('timeSaid', Object.assign(LS.get('timeSaid', {}), { [m]: 1 }));
+      toast(m === 'own' ? 'Your own time again: ' + line(st.time) + '.' : (real() ? 'The shared lobby runs on real time (UTC): ' : 'The shared lobby has its own clock: ') + line(st.time) + '.', 4500);
+    }, tries ? 700 : 60);
   }
+  function slide(from) { if (typeof LOB === 'undefined' || !LOB.on || document.hidden || Math.abs(st.time - from) < 0.5) return; glide = { from, at: performance.now() }; slid = glide.at; }
   function enter(clock) {
-    if (held == null) held = st.time; W = clock;
-    if (mode === 'world') { if (!fading) { st.time = worldNow(); show(); } } else switchTo('world', 'World time: ');
+    W = clock; if (away) return;
+    const from = hands(); if (mode === 'world') { st.time = worldNow(); show(); } else swap('world'); slide(from);
   }
+  // a phone that slept may have stopped the stopwatch: on coming back, what the device's clock says has passed beyond it is added
+  document.addEventListener('visibilitychange', () => { if (document.hidden || !W) return; const lost = (Date.now() - W.date) - (performance.now() - W.at); if (lost > 30000 && lost < 43200000) { W.at -= lost; if (mode === 'world') { st.time = worldNow(); show(); } } });
   return {
-    get mode() { return mode; }, now, own, day,
+    get mode() { return mode; }, now, own, day, hands,
+    get rate() { return mode === 'world' && W ? W.speed * mult : T.timeScale / 60 * mult; },   // game minutes a real second
+    get quick() { return this.rate > 4.001; }, get real() { return real(); },
+    get gliding() { return performance.now() - slid < 1300; },
     onChange(f) { subs.add(f); return () => subs.delete(f); },
     // c = what the server sent; rttMs = from sending "hi" to getting it (half of that has passed since the server wrote its time)
     joinWorld(c, rttMs) {
       if (!c || ![c.now, c.start, c.speed].every(Number.isFinite) || c.speed < 0 || c.speed > 1000 || c.now < c.start) return false;
       const late = Math.max(0, Math.min(10000, +rttMs || 0)) / 2;
-      enter({ t0: WORLD_DAWN + (c.now + late - c.start) / 1000 * c.speed, at: Date.now(), speed: c.speed }); return true;
+      enter({ t0: WORLD_DAWN + (c.now + late - c.start) / 1000 * c.speed, at: performance.now(), date: Date.now(), speed: c.speed }); return true;
     },
-    leaveWorld() { if (mode !== 'world') return; switchTo('own', 'Your own time: '); },
+    leaveWorld() { W = null; glide = null; if (mode === 'world') swap('own'); },
+    // lobby.js, on entering and on leaving the lobby
+    here(inLobby) { away = !inLobby; glide = null; if (inLobby && W && mode !== 'world') swap('world'); else if (!inLobby && mode === 'world') swap('own'); },
     // a saved state is being put back (app.js)
     restore(t) { if (held == null) st.time = t; else held = t; },
     // sleeping or waking: on to the next dawn. false: it is the world's time, and nobody can sleep it forward
     toDawn() { if (held != null) return false; st.time = (Math.floor((st.time - 360) / 1440) + 1) * 1440 + 360; return true; },
     // a step of the game (play.js)
     tick(dt) {
-      if (fading) return;
       if (mode === 'world') st.time = worldNow();
       else if (!st.paused) { st.time += dt * T.timeScale / 60 * mult; since += dt; if (since > 20) { since = 0; saveSoon(); } }   // now and then, in case the game is killed without a word
       changed();
     },
     /*@dev*/
     // the tools of the site author: they change what this page shows, never the server's clock
-    set(t) { if (!Number.isFinite(t) || t < 0 || fading) return; if (mode === 'world') { W = { t0: t, at: Date.now(), speed: W.speed }; st.time = worldNow(); } else st.time = t; show(); },
-    setSpeed(x) { if (W && mode === 'world') W = { t0: worldNow(), at: Date.now(), speed: W.speed }; mult = x; },
+    set(t) { if (!Number.isFinite(t) || t < 0) return; if (mode === 'world') { W = Object.assign({}, W, { t0: t, at: performance.now(), date: Date.now() }); st.time = worldNow(); } else st.time = t; show(); },
+    setSpeed(x) { if (W && mode === 'world') W = Object.assign({}, W, { t0: worldNow(), at: performance.now(), date: Date.now() }); mult = x; },
     get speed() { return mult; },
     standIn() { if (mode === 'world') return this.leaveWorld(); const t = Date.now(); this.joinWorld({ now: t, start: t - (11 * 1440 + 21 * 60 + 40 - WORLD_DAWN) * 1000, speed: 1 }, 0); },   // a world clock without a server: day 12, 21:40
     /*@/dev*/
   };
 })();
+// ---------- the setting: how fast the time goes when one plays alone ----------
+const TIME_STEPS = [['Real time', REAL_RATE], ['Slow', 0.2], ['As now', 1], ['Fast', 4], ['Very fast', 24]];
+function timeWords(r) {   // how long a day lasts at r game minutes a second
+  if (!(r > 0)) return 'Time stands still.'; const s = 1440 / r, n = (v, one) => { const k = v < 10 ? Math.round(v * 10) / 10 : Math.round(v); return k + ' ' + one + (k === 1 ? '' : 's'); };
+  return 'A day lasts ' + (s < 100 ? n(s, 'second') : s < 6000 ? n(s / 60, 'minute') : s <= 172800.5 ? n(s / 3600, 'hour') : n(s / 86400, 'day')) + (Math.abs(r - REAL_RATE) < 1e-6 ? ', as long as a real one.' : '.');
+}
+// the slider: 0 stands still, then evenly by times from a day in ten days to a day in ten seconds
+const TIME_LO = Math.log(1 / 600), TIME_SPAN = Math.log(TIME_MAX) - TIME_LO;
+const timeAt = p => (p <= 0 ? 0 : Math.exp(TIME_LO + (p - 1) / 999 * TIME_SPAN)), timePos = r => (r <= 0 ? 0 : Math.max(1, Math.min(1000, Math.round(1 + (Math.log(r) - TIME_LO) / TIME_SPAN * 999))));
+function timeRate(r) {   // r: game minutes a second, kept on the device; 1 is as it always was
+  r = Math.max(0, Math.min(TIME_MAX, +r)); if (!Number.isFinite(r)) return; T.timeScale = r * 60; LS.set('timeRate', Math.abs(r - 1) < 1e-9 ? null : r);
+  const w = LS.get('tweaks', {}); if ('timeScale' in w) { delete w.timeScale; LS.set('tweaks', w); }
+  const t = $('tw_timeScale'); if (t) { t.value = T.timeScale; $('tv_timeScale').textContent = Math.round(T.timeScale * 10) / 10; }
+  timeShow();
+}
+function timeShow() {
+  const r = T.timeScale / 60; $('sTime').value = timePos(r); $('sTime').setAttribute('aria-valuetext', timeWords(r)); $('timeWords').textContent = timeWords(r) + (BabelTime.mode === 'world' ? ' The shared lobby keeps ' + (BabelTime.real ? 'real time (UTC)' : 'its own clock') + ' whatever this says.' : '');
+  document.querySelectorAll('[data-trate]').forEach(b => { const on = Math.abs(+b.dataset.trate - r) < 1e-6; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+}
+(function timeSetting() {
+  const kept = LS.get('timeRate', null); if (Number.isFinite(kept) && kept >= 0 && kept <= TIME_MAX) T.timeScale = kept * 60;
+  const d = document.createElement('div'); d.id = 'timeSet';
+  d.innerHTML = '<p class="small" style="margin:14px 0 6px">Speed of time, playing alone</p><div class="row" role="group" aria-label="Speed of time" style="margin-top:0">' + TIME_STEPS.map(([n, r]) => '<button type="button" data-trate="' + r + '">' + n + '</button>').join('') + '</div><input type="range" id="sTime" min="0" max="1000" step="1" aria-label="Any speed, from standing still to a day in ten seconds" style="width:100%;min-height:44px"><p class="small" id="timeWords" role="status" style="margin:0"></p>';
+  $('sndBox').after(d);
+  d.querySelectorAll('[data-trate]').forEach(b => b.onclick = () => timeRate(+b.dataset.trate));
+  $('sTime').oninput = e => { const p = +e.target.value, near = TIME_STEPS.find(x => Math.abs(timePos(x[1]) - p) <= 9); timeRate(near ? near[1] : timeAt(p)); };
+  document.addEventListener('input', e => { if (e.target.id === 'tw_timeScale') { LS.set('timeRate', null); setTimeout(timeShow, 0); } });   // the dev tweak of the same thing
+  BabelTime.onChange((t, mode) => { if (d.dataset.mode !== mode) { d.dataset.mode = mode; timeShow(); } });
+  timeShow();
+})();
 /*@dev*/
 (function timeTools() {
+  const card = $('dWorld').closest('.card'), row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = '<button type="button" id="dStill">Stand still</button><button type="button" id="dDay10">A day in 10 s</button><input type="datetime-local" id="dSrvDate" value="2026-12-25T21:40" aria-label="Server date and time, UTC"><button type="button" id="dSrv">Server time (UTC)</button><button type="button" id="dWrong">Device clock +1 day</button>';
+  card.appendChild(row);
+  $('dStill').onclick = () => { timeRate(0); toast(timeWords(0)); }; $('dDay10').onclick = () => { timeRate(TIME_MAX); toast(timeWords(TIME_MAX)); };
+  $('dSrv').onclick = () => { const t = Date.parse($('dSrvDate').value + 'Z'), one = Date.UTC(2026, 11, 24); if (!(t >= one + 360 * 60000)) return toast('Choose 24 December 2026, 06:00, or later'); BabelTime.joinWorld({ now: t, start: one + 360 * 60000, speed: REAL_RATE }, 0); toast(dayStr(BabelTime.now()) + ' ' + clockStr(BabelTime.now())); };
+  const dateNow = Date.now.bind(Date); let off = 0; $('dWrong').onclick = () => { off = off ? 0 : 86400000; Date.now = off ? () => dateNow() + off : dateNow; $('dWrong').classList.toggle('on', !!off); toast(off ? 'This page now thinks it is a day later' : 'The device clock is right again'); };
   const said = () => { updateHud(true); toast(dayStr(BabelTime.now()) + ' ' + clockStr(BabelTime.now())); };
   $('dSetTime').onclick = () => { const m = /^(\d\d):(\d\d)/.exec($('dTimeVal').value); if (!m) return toast('Choose a time first'); BabelTime.set((BabelTime.day() - 1) * 1440 + +m[1] * 60 + +m[2]); said(); };
   $('dSetDay').onclick = () => { const d = Math.floor(+$('dDayVal').value); if (!(d >= 1)) return toast('Type a day, 1 or later'); BabelTime.set((d - 1) * 1440 + Math.floor(BabelTime.now()) % 1440); said(); };
@@ -7640,7 +7708,7 @@ const BabelTime = window.BabelTime = (() => {
 // Which cells exist: far from every edge the page knows at once (edgeFarAway); near one the worker works it out
 // (edgeInfo) once per teleport. After that each test is a few additions, exact within 400,000 cells.
 // =====================================================================
-const EDGE = { nF: 0, nS: 0, info: null, oF: 0, oS: 0, req: null, ver: 0, key: '', grid: null, gR: null, any: false, shown: false, far: null, grp: null, em: null, ckey: '', prime: null, dim: null };
+const EDGE = { nF: 0, nS: 0, info: null, oF: 0, oS: 0, req: null, ver: 0, key: '', grid: null, gR: null, any: false, shown: false, far: null, grp: null, em: null, ckey: '', prime: null, dim: null, place: 0, safe: false };
 function edgeShift() { return typeof fallQ !== 'undefined' ? fallQ.shift || 0 : 0; }
 // true when every place within 500,000 floors and segments of (f, s) certainly exists. Nearly every place in the library passes, so an
 // ordinary teleport never waits for the worker. It looks at the top digits only: a code is 2 |v| or 2 |v| - 1, the numbers above digit m
@@ -7655,7 +7723,7 @@ function edgeLastBook() {
 function edgePrime(f, s, info) { if (info) EDGE.prime = { f, s, info }; }
 // find out where the library ends around the place we are at; keep = use the old answer until the new one comes (a long walk)
 function edgeRequest(keep) {
-  const r = { oF: 0, oS: 0 }, done = info => { EDGE.info = info; EDGE.oF = r.oF; EDGE.oS = r.oS; EDGE.req = null; EDGE.ver++; EDGE.key = ''; if (typeof NPC !== 'undefined') NPC.dirty = true; edgeComeIn(); };
+  const r = { oF: 0, oS: 0 }, done = info => { EDGE.info = info; EDGE.oF = r.oF; EDGE.oS = r.oS; EDGE.req = null; EDGE.ver++; EDGE.key = ''; if (typeof NPC !== 'undefined') NPC.dirty = true; edgeComeIn(); if (EDGE.safe) { EDGE.safe = false; ensureSafe(); } };
   if (!keep) { EDGE.info = null; EDGE.oF = EDGE.oS = 0; EDGE.key = ''; EDGE.any = false; EDGE.ckey = ''; }
   const p = EDGE.prime; EDGE.prime = null;
   if (p && p.f === st.floor && p.s === st.seg) { done(p.info); return; }
@@ -7673,6 +7741,7 @@ function edgeMoved(step) {
     if (EDGE.info && !EDGE.req && (Math.abs(EDGE.oF) > 150000 || Math.abs(EDGE.oS) > 150000)) edgeRequest(true);
     return;
   }
+  if (!step) EDGE.place++;                                     // counts the jumps from place to place
   pl.dead = null; edgeRequest(false);
 }
 const edgeReady = () => !!EDGE.info;
@@ -7708,6 +7777,10 @@ function edgeUniforms() {
 }
 const edgeStat = (fi, si) => edgeStatAbs(EDGE.oF + edgeShift() + fi, EDGE.oS + si);   // from where the player really is (falls included)
 const edgeStatA = (fi, si) => edgeStatAbs(EDGE.oF + fi, EDGE.oS + si);                // from the anchor floor (people)
+// The lowest floor, wherever it is: a place with only the ground under it. Its walkway lies level with the ground of the chasm, so it has no railing: none drawn, near
+// (edgeMask, repTick) or far (the far shaders, farTick), nothing to bump into, climb, catch (physics.js) or lean on (npc.js). You walk from the gallery onto the ground
+const edgeLow = (fi, si) => !!EDGE.info && !EDGE.info.all && edgeAt(fi, si) !== 0 && edgeAt(fi - 1, si) === 0;
+const edgeLowA = (fi, si) => !!EDGE.info && !EDGE.info.all && edgeStatA(fi, si) !== 0 && edgeStatA(fi - 1, si) === 0;
 // how many books a shelf really holds: all its places, except in the last segment (and none after it or past an edge)
 function edgeBooksOn(v, side, shelf) {
   const L = G.layout; if (v === 1) return L.perShelf; if (v !== 2) return 0;
@@ -7735,7 +7808,9 @@ function edgeScan(df, ds, bF, bS) {
 function edgeFar(SR, FR) {
   const so = [0, SR + 1, -SR - 1], fo = [0, FR + 1, -FR - 1], mx = (a) => a.reduce((x, y) => Math.max(x, y), -1);
   const fHi = mx(so.map(s => edgeScan(1, 0, 0, s))), fLo = mx(so.map(s => edgeScan(-1, 0, 0, s))), sHi = mx(fo.map(f => edgeScan(0, 1, f, 0))), sLo = mx(fo.map(f => edgeScan(0, -1, f, 0)));
-  return { fLo: -fLo, fHi, sLo: -sLo, sHi };
+  // the last floor, which is the lowest one, is closed off long after its last book (EMPTY_SEGS): there the lowest floor is the one above it. [segment, direction] where that begins
+  let step = null; const row = isFinite(fLo) ? so.find(s => edgeStat(-fLo, s) > 0) : null; if (row != null) { const a = edgeScan(0, 1, -fLo, row), b = edgeScan(0, -1, -fLo, row); if (Math.min(a, b) < Infinity) step = a < b ? [row + a + 1, 1] : [row - b, -1]; }
+  return { fLo: -fLo, fHi, sLo: -sLo, sHi, step };
 }
 // ---------- each frame: when the cells around us change, hide the ones that do not exist and build the stone ----------
 const EZ = typeof THREE !== 'undefined' ? new THREE.Matrix4().makeScale(0, 0, 0) : null;
@@ -7757,7 +7832,7 @@ function edgeMask() {
   for (const m of lib.children) {
     if (!m.isInstancedMesh || m.userData.rep) continue; const list = m.userData.cells || lib.userData.cells;
     for (let i = 0; i < list.length; i++) {
-      const c = list[i], M = edgeAt(c.fi, c.si) === 0 || !cellShown(m, c) ? EZ : c.M;
+      const c = list[i], M = edgeAt(c.fi, c.si) === 0 || !cellShown(m, c) || (m.userData.railing && edgeLow(c.fi, c.si)) ? EZ : c.M;
       const h = hiddenInst.find(x => x[0] === m && x[1] === i); if (h) { h[2] = M.clone(); continue; }   // something the player moved: stays hidden, comes back right
       m.setMatrixAt(i, M);
     }
@@ -7844,10 +7919,12 @@ function edgeOutside() { return edgeAt(Math.floor(st.y / G.floorH + 0.0001), Mat
 const PH = { R: 0.24, HS: 1.75, HC: 1.1, STEP: 0.4, GRAV: 9.81, JUMP: 4.9, TERM: 40, EYE_S: 1.62, EYE_C: 1.0 };
 const pl = { vx: 0, vy: 0, vz: 0, ground: false, crouch: false, sprint: false, jumpQ: false, fallT: 0, falling: false, fallFrom: null, eye: PH.EYE_S };
 let CB = new Float64Array(0), CBkey = '';
-// the balustrade's handrail can be stood on. RL: the rails near by, [x0, x1, z, top]; CBrail marks their boxes in CB.
-// CAP: how far off the rail's middle your middle may be and still stand; CATCH: how far below the top a jump still gets up;
-// LOCK: after getting up, a push across the rail does nothing this long (or until the stick is let go or turned along it), so a run-up does not carry you over
-const RAIL = { CAP: 0.16, CATCH: 0.15, LOCK: 1.2, OFF: 0.31 };
+// the top of the balustrade is a narrow floor. RL: the rails near by, [x0, x1, z, top]; CBrail marks their boxes in CB.
+// HALF: how far off the rail's middle your middle may be and still stand (30 cm in all, as wide as the posts; the drawn pipe is 7 cm, the
+// marble under it 14); CATCH: how far below the top a jump still gets up; GRACE: this long after landing, the far edge holds what the run-up
+// still pushes with; OUT and PUSH: stepping off to the walkway / to the chasm, the body drifts at least this fast until it is this far out,
+// clear of the stone under the edge
+const RAIL = { HALF: 0.15, CATCH: 0.15, GRACE: 0.25, OUT: [0.31, 0.56], PUSH: [0.35, 0.6] };
 let RL = [], CBrail = new Set();
 // solid boxes of the 3 x 3 neighbouring cells, both galleries, in the anchor frame
 function cellBoxes() {
@@ -7855,6 +7932,7 @@ function cellBoxes() {
   if (key === CBkey && COL.key === 'ok') return CB;
   const L = G.segLen, H = G.floorH, out = []; RL = []; CBrail = new Set();
   for (let si = -1; si <= 1; si++) for (let fi = -1; fi <= 1; fi++) for (let side = 0; side < 2; side++) for (const b of COL.boxes) {
+    if (b.railing && edgeLow(fi, si)) continue;   // the lowest floor has no railing
     const n = out.length;
     if (!side) out.push(b[0] + si * L, b[1] + fi * H, b[2], b[3] + si * L, b[4] + fi * H, b[5]);
     else out.push(L - b[3] + si * L, b[1] + fi * H, -b[5], L - b[0] + si * L, b[4] + fi * H, -b[2]);
@@ -7872,9 +7950,18 @@ function cellBoxes() {
 }
 function hitAt(x, y, z, h) { // index of a solid box the player's box would overlap, or -1
   const B = CB, R = PH.R;
-  for (let i = 0; i < B.length; i += 6) if (x + R > B[i] && x - R < B[i + 3] && y + h > B[i + 1] && y < B[i + 4] && z + R > B[i + 2] && z - R < B[i + 5]) return i;
+  for (let i = 0; i < B.length; i += 6) if (x + R > B[i] && x - R < B[i + 3] && y + h > B[i + 1] && y < B[i + 4] && z + R > B[i + 2] && z - R < B[i + 5] && !(pl.slip && slipPass(i))) return i;
   return -1;
 }
+// stepping off the rail: your middle is past the edge but your box still reaches over the rail, so for you it is not there until you are clear.
+// Towards the chasm the floor's lip under it is not there either, or it would catch you
+const slipChasm = S => S.dir * S.z < 0 ? 1 : 0;
+function slipPass(i) {
+  const S = pl.slip;
+  if (CBrail.has(i) && Math.abs((CB[i + 2] + CB[i + 5]) / 2 - S.z) < 0.01) return true;
+  return !!slipChasm(S) && (S.z < 0 ? -CB[i + 5] : CB[i + 2]) >= Math.abs(S.z) - 0.32;
+}
+function slipOff(z, dir) { pl.rail = null; pl.ground = false; pl.slip = { z, dir }; }
 const plH = () => (pl.crouch ? PH.HC : PH.HS);
 function moveH(axis, d) {
   if (!d) return;
@@ -7914,28 +8001,26 @@ function tryClimb() { // climb onto something in front: railing, kiosk, bed
   return false;
 }
 const railFind = (z, reach, lo, hi) => RL.find(r => st.x >= r[0] - 1e-6 && st.x <= r[1] + 1e-6 && Math.abs(z - r[2]) <= reach && r[3] >= lo && r[3] <= hi);
-function railStand(r, off) { // feet onto the rail's top; the eye follows smoothly
-  const y = r[3] + 1e-4; pl.eye -= y - st.y; st.y = y; st.z = r[2] + Math.max(-RAIL.CAP, Math.min(RAIL.CAP, off)); pl.vy = pl.vz = 0; pl.ground = true; pl.rail = { z: r[2], top: r[3], lock: RAIL.LOCK };
+function railStand(r, off, dir) { // feet onto the rail's top, where they are or just inside the edge; the eye follows smoothly
+  const y = r[3] + 1e-4, W = RAIL.HALF - 0.01; pl.eye -= y - st.y; st.y = y; if (Math.abs(off) > RAIL.HALF) off = Math.sign(off) * W; st.z = r[2] + off; pl.vy = 0; pl.ground = true; pl.rail = { z: r[2], top: r[3], grace: RAIL.GRACE, dir };
 }
-// standing on the rail: along it you walk, held to its middle; a push nearly straight across it steps off (gallery side: down to the floor; chasm side: the fall)
-function railWalk(dt, wx, wz) {
-  const R = pl.rail, l = Math.hypot(wx, wz);
-  R.lock = l < 0.1 || Math.abs(wz) <= 0.85 * l ? 0 : R.lock - dt;   // let go, or turned along the rail: a push across counts again
-  const across = l >= 0.1 && Math.abs(wz) > 0.85 * l && R.lock <= 0;   // within about 30 degrees of straight across
-  moveH(0, pl.vx * dt); pl.vy = 0;
-  if (across) { st.z += pl.vz * dt; if (Math.abs(st.z - R.z) > RAIL.CAP) { st.z = R.z + Math.sign(st.z - R.z) * RAIL.OFF; pl.rail = null; pl.ground = false; return; } }
-  else { pl.vz = 0; st.z += (R.z - st.z) * Math.min(1, dt * 8); }
-  if (!railFind(R.z, 0.01, R.top - 0.05, R.top + 0.05)) { pl.rail = null; pl.ground = false; } else pl.ground = true;
+// on the rail you walk as on any floor; when your middle passes an edge you step off
+function railWalk(dt) {
+  const R = pl.rail; moveH(0, pl.vx * dt); pl.vy = 0; R.grace -= dt;
+  let z = st.z + pl.vz * dt;
+  if (R.grace > 0 && R.dir * (z - R.z) > RAIL.HALF) z = R.z + R.dir * RAIL.HALF * 0.999;
+  st.z = z;
+  if (Math.abs(z - R.z) > RAIL.HALF) slipOff(R.z, Math.sign(z - R.z));
+  else if (!railFind(R.z, 0.01, R.top - 0.05, R.top + 0.05)) { pl.rail = null; pl.ground = false; } else pl.ground = true;
 }
 // after a step through the air: does this jump end on the rail?
 function railCatch(z0) {
+  if (pl.slip) return;
   const r = railFind(st.z, 0.6, st.y - 0.1, st.y + RAIL.CATCH); if (!r) return;
-  const d0 = z0 - r[2], d = st.z - r[2];
-  const coming = Math.abs(d0) > RAIL.CAP && (d0 * d <= 0 || (Math.abs(d) <= RAIL.OFF + 0.01 && pl.vz * d0 < -0.05));
-  if (!pl.falling && (coming || (pl.vy <= 0 && Math.abs(d) <= RAIL.CAP))) { railStand(r, coming ? d0 : d); return; }
-  // its box would hold you up to 30 cm out: that is standing on air, so slip past it
-  if (pl.ground && Math.abs(st.y - r[3]) < 0.01 && Math.abs(d) > RAIL.CAP && Math.abs(d) < RAIL.OFF) { st.z = r[2] + Math.sign(d) * RAIL.OFF; pl.ground = false; }
-  else if (pl.ground && Math.abs(st.y - r[3]) < 0.01 && Math.abs(d) <= RAIL.CAP) railStand(r, d);
+  const d0 = z0 - r[2], d = st.z - r[2], onTop = pl.ground && Math.abs(st.y - r[3]) < 0.01;
+  const coming = Math.abs(d0) > RAIL.HALF && (d0 * d <= 0 || (Math.abs(d) <= 0.31 && pl.vz * d0 < -0.05));
+  if (!pl.falling && (coming || (pl.vy <= 0 && Math.abs(d) <= RAIL.HALF))) railStand(r, d, coming ? -Math.sign(d0) : Math.sign(pl.vz));
+  else if (onTop && Math.abs(d) > RAIL.HALF && Math.abs(d) < 0.31) slipOff(r[2], Math.sign(d));   // its box would hold you up beside it: that is standing on air
 }
 function setCrouch(on) {
   if (!on && pl.crouch && hitAt(st.x, st.y, st.z, PH.HS) >= 0) { toast('No room to stand up here.'); return; }
@@ -7955,7 +8040,8 @@ function physicsStep(dt, mx, my) {
   if (!edgeReady() || pl.dead) { pl.vx = pl.vy = pl.vz = 0; return; }   // just teleported next to an edge: wait until we know where the library ends
   edgeTick(); if (edgeAt(0, 0) === 0) { edgeComeIn(); pl.vx = pl.vy = pl.vz = 0; return; }   // never walk about outside the library, whatever brought you there
   cellBoxes();
-  if (pl.rail && (st.fly || !(Math.abs(st.y - pl.rail.top) < 0.05 && Math.abs(st.z - pl.rail.z) <= RAIL.CAP + 0.01))) pl.rail = null;   // moved away by something else
+  if (pl.rail && (st.fly || !(Math.abs(st.y - pl.rail.top) < 0.05 && Math.abs(st.z - pl.rail.z) <= RAIL.HALF + 0.005))) pl.rail = null;   // moved away by something else
+  if (pl.slip) { const d = pl.slip.dir * (st.z - pl.slip.z); if (st.fly || d < -0.01 || d >= RAIL.OUT[slipChasm(pl.slip)]) pl.slip = null; }
   if (pl.rail) pl.ground = true;
   const sp = (pl.crouch ? 0.9 : pl.sprint ? 4.6 : 1.6) * T.speed / 1.5;
   const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), rx = Math.cos(st.yaw), rz = -Math.sin(st.yaw);
@@ -7964,8 +8050,8 @@ function physicsStep(dt, mx, my) {
   else { const k = Math.min(1, 0.8 * dt); pl.vx += (wx * sp - pl.vx) * k; pl.vz += (wz * sp - pl.vz) * k; }
   if (pl.jumpQ) { pl.jumpQ = false; if (pl.ground && (pl.rail || !tryClimb())) { if (!pl.crouch) { pl.vy = PH.JUMP; pl.ground = false; pl.rail = null; } } }
   if (pl.settle > 0 && !COL.boxes.length) { pl.vy = 0; return; }   // wait for collision before gravity
-  if (pl.rail) railWalk(dt, wx, wz);
-  const onIt = !!pl.rail;
+  if (pl.slip) { const S = pl.slip, v = RAIL.PUSH[slipChasm(S)]; if (pl.vz * S.dir < v) pl.vz = S.dir * v; }
+  const onIt = !!pl.rail; if (onIt) railWalk(dt);
   if (!onIt) pl.vy = Math.max(-PH.TERM, pl.vy - PH.GRAV * dt);
   const vyIn = pl.vy;
   if (!onIt) { const z0 = st.z; moveH(0, pl.vx * dt); moveH(2, pl.vz * dt); moveV(pl.vy * dt); railCatch(z0); }
@@ -7983,15 +8069,16 @@ function physicsStep(dt, mx, my) {
 }
 // Grab catches the railing of the floor you are passing (or the next one down), at any speed, within reach of the edge
 const GRAB_REACH = 3.5;
-function canGrab() { const a = Math.abs(st.z); return pl.falling && a > railZ() - GRAB_REACH && a < railZ() + 0.4; }
+function canGrab() { const a = Math.abs(st.z); return pl.falling && a > railZ() - GRAB_REACH && a < railZ() + 0.4 && !edgeLow(Math.floor((st.y + 1.2) / G.floorH), 0); }   // the lowest floor has none
 // standing spot on the walkway nearest to (x, side), at floor level y=0 of the current anchor floor
 function walkwaySpot() { const sg = st.z < 0 ? -1 : 1, x = Math.min(Math.max(st.x, 0.5), G.segLen - 0.5); return { x: isFinite(x) ? x : 5, z: sg * (railZ() + Math.min(1.2, G.walkway / 2)) }; }
-function rescue(msg) { const w = walkwaySpot(); st.x = w.x; st.z = w.z; st.y = 0.03; pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0; pl.chose = false; pl.settle = 20; if (msg) toast(msg, 3000); recEvent('fall', 'rescue'); }
+function rescue(msg) { pl.slip = null; const w = walkwaySpot(); st.x = w.x; st.z = w.z; st.y = 0.03; pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0; pl.chose = false; pl.settle = 20; if (msg) toast(msg, 3000); recEvent('fall', 'rescue'); }
 // after any teleport or restore: hold still until the collision boxes exist, then make sure there is floor under the player
 function ensureSafe() {
   if (typeof fallQ !== 'undefined' && fallQ.shift) { fallQ.shift = 0; setFallOffset(0); }   // a new place replaces any floors still pending from a fall
-  pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallT = 0; pl.settle = 20;
+  pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallT = 0; pl.settle = 20; pl.slip = null;
   if (!COL.boxes.length || st.fly) return;
+  if (Math.abs(st.z) < railZ()) { if (!edgeReady()) { EDGE.safe = true; return; } edgeTick(); }   // out over the chasm, as after a fall to the bottom: whether there is ground is known when the edges are (edges.js, edgeRequest)
   cellBoxes(); const h = plH();
   const stuck = hitAt(st.x, st.y, st.z, h) >= 0;
   let floor = false; for (let d = 0; d <= 1.2 && !floor; d += 0.1) if (hitAt(st.x, st.y - d - 0.02, st.z, 0.02) >= 0) floor = true;
@@ -8002,7 +8089,7 @@ function grabRail() {
   if (FF.on && canGrab()) return ffStop(grabRail);   // a fast fall first comes to rest at an exact floor
   if (!canGrab()) { toast('Too far from the railing to grab it. Use Wake in a bed.', 3000); return false; }
   const sg = st.z < 0 ? -1 : 1, H = G.floorH;
-  st.z = sg * (railZ() + 0.45); st.y = Math.floor((st.y + 1.2) / H) * H + 0.02; pl.vy = 0; pl.vx = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0;
+  pl.slip = null; st.z = sg * (railZ() + 0.45); st.y = Math.floor((st.y + 1.2) / H) * H + 0.02; pl.vy = 0; pl.vx = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0;
   toast('You caught the railing and pulled yourself up.'); recEvent('fall', 'grab'); return true;
 }
 // the novella's rule: you wake in a bed at the next dawn, on the floor you fell from
@@ -8095,7 +8182,8 @@ function doorOpenAt(o, si, fi, side) { const e = REL.get(si + '|' + fi + '|' + s
 function lightFactor(o) {
   const g = o.params.group; if (g == null) return 1;
   const e = hereEntry(false); if (e && e.lights[g]) return 0;
-  const m = Math.floor(st.time) % 1440; return g === 1 && (m >= 22 * 60 || m < 6 * 60) ? 0.3 : 1;  // bedroom lights dim at night
+  const m = Math.floor(st.time) % 1440; if (g === 1 && BabelTime.quick && LK.day != null) return 0.3 + 0.7 * LK.day;   // days fly: they dim with the daylight, not at a stroke
+  return g === 1 && (m >= 22 * 60 || m < 6 * 60) ? 0.3 : 1;  // bedroom lights dim at night
 }
 function changed() { stateVer++; COL.key = ''; refreshOverlays(); }
 // ---------- drawing the changes ----------
@@ -8178,10 +8266,10 @@ function poseCamera() { // camera position for the current pose (or null)
 }
 $('poseUp').onclick = () => endPose();
 $('poseSleep').onclick = () => sleepUntilDawn();
-function sleepUntilDawn() { if (!BabelTime.toDawn()) return toast('You rest. The world clock goes on.', 3000); checkDawn(); toast('You sleep. Dawn: ' + dayStr(st.time) + '. Everything is back in its place.', 4000); updateHud(true); }
+function sleepUntilDawn() { if (!BabelTime.toDawn()) return toast(BabelTime.real ? 'You rest. The shared clock runs in real time (UTC) and cannot be moved.' : 'You rest. The shared clock goes on and cannot be moved.', 4000); checkDawn(); toast('You sleep. Dawn: ' + dayStr(st.time) + '. Everything is back in its place.', 4000); updateHud(true); }
 // the novella's rule: at dawn everything goes back where it was (except what you hold)
 let lastDay = null;
-function checkDawn() { const d = Math.floor((st.time - 360) / 1440); if (lastDay === null) lastDay = d; if (d !== lastDay) { lastDay = d; const any = CELLS.size || NB.taken.size; dawnBooks(); if (any) { changed(); recEvent('dawn', d); } if (st.smock) { st.smock = null; $('sleeves').classList.add('hidden'); } } }
+function checkDawn() { if (BabelTime.mode === 'world' && typeof LOB !== 'undefined' && LOB.on) return; /* the shared clock's dawn puts nothing back in one's own library */ const d = Math.floor((st.time - 360) / 1440); if (lastDay === null) lastDay = d; if (d !== lastDay) { lastDay = d; const any = CELLS.size || NB.taken.size; dawnBooks(); if (any) { changed(); recEvent('dawn', d); } if (st.smock) { st.smock = null; $('sleeves').classList.add('hidden'); } } }
 // ---------- water: shower, sink and fountains ----------
 // thin streaks and drops, one draw: the rain head, the tap's stream and the arc of a fountain
 const lerpN = (a, b, u) => a + (b - a) * u;
@@ -9077,6 +9165,9 @@ const PN = (function () {
 // must touch something (rail, shelf, book, floor). Drawn with one instanced mesh per body part.
 // Time: plans are in game minutes; at the default clock (60x) one game minute is one real second, so the walking
 // speed WALK (metres per game minute) is the real walking speed in m/s.
+// Other speeds (time.js): what a body does takes real seconds, so every walk and every getting up or down is that many times longer or
+// shorter in game minutes (npcScale). Above NPC_MAX the days fly past faster than anyone could live them: people then keep a clock of
+// their own at that speed, and nobody runs.
 // =====================================================================
 const NPC = { frozen: false, frozenAt: 0, extra: new Map(), why: false, cache: new Map(), list: [], parts: null, frame: 0, bathBusy: false, greet: new Map(), demo: null, ms: 0, posed: 0 };
 const SYL = ['an', 'be', 'cor', 'da', 'el', 'fen', 'ga', 'hal', 'in', 'jo', 'ka', 'li', 'mar', 'no', 'ol', 'pe', 'ra', 'sa', 'ti', 'ul', 've', 'wen', 'ya', 'zo', 'ri', 'mi', 'th', 'ast', 'ber', 'son'];
@@ -9101,12 +9192,16 @@ function valSeedRaw(s, k) {
 function strSeed(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); return h >>> 0; }
 function hash01(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; }
 let _sigMemo = null;
-function npcSig() { if (_sigMemo && _sigMemo.t === TPL && _sigMemo.g === G) return _sigMemo.v; _sigMemo = { t: TPL, g: G, v: TPL.objects.length + '|' + G.segLen + '|' + G.walkway + '|' + G.chasm }; return _sigMemo.v; }
+const NPC_MAX = 4;
+function npcRate() { return Math.min(BabelTime.rate, NPC_MAX); }   // game minutes a real second, for people
+function npcScale() { const r = npcRate(); if (r > 0) NPC.scale = Math.max(1 / 60, r); return NPC.scale || 1; }   // (time standing still: as they last were)
+function npcSig() { const k = npcScale(); if (_sigMemo && _sigMemo.t === TPL && _sigMemo.g === G && _sigMemo.k === k) return _sigMemo.v; _sigMemo = { t: TPL, g: G, k, v: TPL.objects.length + '|' + G.segLen + '|' + G.walkway + '|' + G.chasm + '|' + k }; return _sigMemo.v; }
 function peopleAt(fi, si, side) { // the residents of one rest area (same every visit)
-  const key = valSeed(st.floor, fi) + '|' + valSeed(st.seg, si) + '|' + side; let p = NPC.cache.get(key); if (p) { if (NPC.cache.size > 600) { NPC.cache.delete(key); NPC.cache.set(key, p); } return p; }   // kept in the order of use (the far figures ask for many)
+  const key = valSeed(st.floor, fi) + '|' + valSeed(st.seg, si) + '|' + side, low = edgeLowA(fi, si); let p = NPC.cache.get(key); if (p) { if (p.length && p[0].room.low !== low) { p[0].room.low = low; p[0].room.days.clear(); }   // the edges were not known yet when they were made
+    if (NPC.cache.size > 600) { NPC.cache.delete(key); NPC.cache.set(key, p); } return p; }   // kept in the order of use (the far figures ask for many)
   const r = BM.mulberry(strSeed(key)), mn = G.peopleMin != null ? G.peopleMin : 2, mx = Math.max(mn, G.peopleMax != null ? G.peopleMax : 4);
   const n = Math.max(0, mn + Math.floor(r() * (mx - mn + 1)) + (NPC.extra.get(key) || 0));
-  p = []; const room = { key, people: p, days: new Map() };
+  p = []; const room = { key, low, people: p, days: new Map() };   // low: the lowest floor, without a railing
   for (let i = 0; i < n; i++) {
     const nm = SYL[Math.floor(r() * SYL.length)] + SYL[Math.floor(r() * SYL.length)] + (r() < 0.4 ? SYL[Math.floor(r() * SYL.length)] : '');
     const q = { i, key, name: nm[0].toUpperCase() + nm.slice(1), h: 1.55 + r() * 0.35, w: 0.85 + r() * 0.35, skin: SKIN[Math.floor(r() * SKIN.length)], hair: HAIR[Math.floor(r() * HAIR.length)], cloth: r() < 0.4 ? '#efe8d8' : CLOTH[Math.floor(r() * CLOTH.length)], bed: i % 7, seed: Math.floor(r() * 2 ** 31), side };
@@ -9276,16 +9371,16 @@ const TURN = (ry) => d => Object.assign(STAND(d), { ryaw: ry });
 const LOOK = d => Object.assign(STAND(d), { neck: [0.05, 0.7, 0] });
 // [duration (game minutes), pose spec]; enter keys start from STAND at the approach point, exit keys end there
 const ACTS = {
-  stand: { w: 3, pose: 'stand', in: [], hold: STAND, alt: LOOK, altW: m => smooth(0.5 + 0.5 * Math.sin(m * 0.4)) * 0.8 - 0.4, out: [], stay: [8, 30] },
+  stand: { w: 3, pose: 'stand', in: [], hold: STAND, alt: LOOK, altW: s => smooth(0.5 + 0.5 * Math.sin(s * 0.4)) * 0.8 - 0.4,   /* altW: s is in seconds (npc-acts.js) */ out: [], stay: [8, 30] },
   read: { w: 4, pose: 'read', in: [[1.1, d => SH_REACH(d, -0.4)], [0.8, SH_PULL], [0.8, SH_READ]], hold: SH_READ, out: [[0.7, SH_PULL], [1.0, d => Object.assign(SH_REACH(d, -0.4), { book: 1 })], [0.9, d => Object.assign(STAND(d), { sw: 0.03 })]],
     outToss: [[0.7, SH_PULL], [0.8, TOSS], [0.8, STAND]], toss: 0.5, stay: [60, 240] },
   readSit: { w: 3, pose: 'readSit', in: [[1.1, d => SH_REACH(d, -0.5)], [0.8, SH_PULL], [1.0, d => Object.assign(SQUAT(-0.2, Math.PI)(d), { book: 1 })], [1.0, SIT_READ]], hold: SIT_READ,
     out: [[1.0, d => Object.assign(SQUAT(-0.2, Math.PI)(d), { book: 1, sw: 0.05 })], [1.0, d => Object.assign(SH_PULL(d), { sw: 0.5 })], [1.0, d => Object.assign(SH_REACH(d, -0.5), { book: 1 })], [0.9, d => Object.assign(STAND(d), { sw: 0.03 })]],
     outToss: [[1.0, d => Object.assign(SQUAT(-0.2, Math.PI)(d), { book: 1, sw: 0.05 })], [1.0, d => Object.assign(SH_PULL(d), { sw: 0.5 })], [0.8, TOSS], [0.8, STAND]], toss: 0.5, stay: [90, 300] },
-  kiosk: { w: 2, pose: 'eat', in: [[1.0, EAT_REACH(1)], [0.9, EAT(0)]], hold: EAT(0), alt: EAT(1), altW: m => { const u = (m % 0.12) / 0.12; return u < 0.5 ? smooth(u * 2) : smooth(2 - u * 2); }, out: [[1.0, EAT_REACH(-1)], [0.8, d => Object.assign(STAND(d), { sw: 0.02 })]], stay: [40, 90], res: 'kiosk' },
+  kiosk: { w: 2, pose: 'eat', in: [[1.0, EAT_REACH(1)], [0.9, EAT(0)]], hold: EAT(0), alt: EAT(1), out: [[1.0, EAT_REACH(-1)], [0.8, d => Object.assign(STAND(d), { sw: 0.02 })]], stay: [40, 90], res: 'kiosk' },
   fountain: { w: 1.5, pose: 'drink', in: [[1.2, DRINK]], hold: DRINK, out: [[1.1, STAND]], stay: [8, 20], res: 'fountain' },
   bath: { w: 1.5, pose: 'toilet', in: [[0.9, TURN(Math.PI)], [1.4, TOILET]], hold: TOILET, out: [[1.3, TURN(Math.PI)], [0.8, STAND]], stay: [40, 120], res: 'toilet' },
-  sink: { w: 0, pose: 'sink', in: [[1.0, SINK(0)]], hold: SINK(0), alt: SINK(0.05), altW: m => 0.5 + 0.5 * Math.sin(m * 30), out: [[0.9, STAND]], stay: [10, 20], res: 'sink' },
+  sink: { w: 0, pose: 'sink', in: [[1.0, SINK(0)]], hold: SINK(0), alt: SINK(0.05), altW: s => 0.5 + 0.5 * Math.sin(s * 9.4),   /* rubbing hands, one and a half times a second */ out: [[0.9, STAND]], stay: [10, 20], res: 'sink' },
   dangle: { w: 2, pose: 'dangle', in: [[1.6, SQUAT(-0.12)], [1.0, DANGLE_SIT], [1.2, DANGLE_OUT], [1.3, DANGLE(0)]], hold: DANGLE(-1), alt: DANGLE(1), altW: m => 0.5 + 0.5 * Math.sin(m * 2.5), out: [[1.3, DANGLE_OUT], [1.2, DANGLE_SIT], [1.0, SQUAT(-0.12)], [1.2, STAND]], stay: [60, 240] },
   lean: { w: 2, pose: 'lean', in: [[1.5, LEAN]], hold: LEAN, alt: d => Object.assign(LEAN(d), { neck: [-0.3, 0.6, 0] }), altW: m => 0.5 + 0.5 * Math.sin(m * 0.3), out: [[1.3, STAND]], stay: [30, 120] },
   stairs: { w: 0.6, pose: 'sitStair', in: [[0.9, TURN(Math.PI)], [1.0, d => Object.assign(SQUAT(0.2, Math.PI)(d), { legL: { t: [-0.12, -0.11 + d.ankle, -0.3], f: 'floor', pole: [0, 1, -0.5] }, legR: { t: [0.12, -0.11 + d.ankle, -0.3], f: 'floor', pole: [0, 1, -0.5] } })], [1.0, STAIR_SIT]], hold: STAIR_SIT, out: [[1.2, TURN(Math.PI)], [0.9, STAND]], stay: [60, 180] },
@@ -9312,14 +9407,14 @@ const ACT_LIST = Object.keys(ACTS).filter(k => ACTS[k].w > 0), ACT_TOT = ACT_LIS
 function keysDur(K) { return K.reduce((a, k) => a + k[0], 0); }
 function mkEntry(p, act, from, A, t, stay, r) {
   const D = ACTS[act], P = route(from, [A.x, A.z, A.y || 0]), C = [0]; for (let i = 1; i < P.length; i++) C.push(C[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]));
-  const L = C[C.length - 1], walk = L > 0.05 ? L / NK.WALK + NK.ACC : 0, toss = D.toss != null && r() < D.toss, out = toss ? D.outToss : D.out;
-  const e = { act, t0: t, tA: t + walk, L, A: { x: A.x, z: A.z, y: A.y || 0, yaw: A.yaw }, yaw0: from[3] != null ? from[3] : A.yaw, toss, dIn: keysDur(D.in), dOut: keysDur(out) };
+  const k = npcScale(), L = C[C.length - 1], walk = L > 0.05 ? (L / NK.WALK + NK.ACC) * k : 0, toss = D.toss != null && r() < D.toss, out = toss ? D.outToss : D.out;
+  const e = { act, t0: t, tA: t + walk, L, A: { x: A.x, z: A.z, y: A.y || 0, yaw: A.yaw }, yaw0: from[3] != null ? from[3] : A.yaw, toss, k, dIn: keysDur(D.in) * k, dOut: keysDur(out) * k };
   e.t1 = e.tA + e.dIn + stay + e.dOut;
   if (toss) { setToss(e); const a = r() * 6.283, dist = 0.5 + r() * 0.5; e.tossAt = [A.x + Math.sin(a) * dist * 0.8, Math.min(spots().R - 0.3, Math.max(spots().W + 0.45, A.z + 0.45 + Math.abs(Math.cos(a)) * dist))]; e.tossR = r() * 3; }
   Object.defineProperty(e, 'P', { value: P, enumerable: false }); Object.defineProperty(e, 'C', { value: C, enumerable: false }); Object.defineProperty(e, 'out', { value: out, enumerable: false }); Object.defineProperty(e, 'js', { value: [], enumerable: false });
   return e;
 }
-function setToss(e) { if (!e.toss) return; const out = ACTS[e.act].outToss, ks = e.t1 - e.dOut + out[0][0] + (out.length > 3 ? out[1][0] : 0); e.tRel = ks + 0.45; e.tLand = e.tRel + NK.FLY; }
+function setToss(e) { if (!e.toss) return; const out = ACTS[e.act].outToss, ks = e.t1 - e.dOut + (out[0][0] + (out.length > 3 ? out[1][0] : 0)) * e.k; e.tRel = ks + 0.45 * e.k; e.tLand = e.tRel + NK.FLY * e.k; }
 // the day plans of all people of one rest area, made together so they take turns at the kiosk, fountain and bathroom
 function roomDay(room, day) {
   const sig = npcSig(); if (room.sig !== sig) { room.days.clear(); room.sig = sig; }
@@ -9331,6 +9426,7 @@ function roomDay(room, day) {
     let t = wakeAt(p, day), pos = [bedA.x, bedA.z, 0, bedA.yaw];
     while (t < 16 * 60 - 10) {
       let u = r() * ACT_TOT, act = ACT_LIST[0]; for (const a of ACT_LIST) { u -= ACTS[a].w; if (u <= 0) { act = a; break; } }
+      if (room.low && (act === 'lean' || act === 'dangle')) act = 'stand';      // no railing there to lean on, no edge to sit on
       const D = ACTS[act]; let A = approach(act, S, r, p), stay = D.stay[0] + r() * (D.stay[1] - D.stay[0]);
       let e = mkEntry(p, act, pos, A, t, stay, r);
       if (D.res && !free(D.res, e.tA, e.t1)) { act = 'stand'; A = approach(act, S, r, p); stay = 8 + r() * 20; e = mkEntry(p, act, pos, A, t, stay, r); }
@@ -9362,20 +9458,21 @@ function standJS(p, A, out) { return walkJS(p.d, out, A.x, A.y || 0, A.z, A.yaw,
 function poseAt(p, time, js, detail) {
   const { e, m } = npcFind(p, time), D = ACTS[e.act], d = p.d, st0 = { x: 0, y: 0, z: 0, yaw: 0, pose: D.pose, act: e.act, s: e, speed: 0 };
   if (m < e.tA) { // walking along the path: speed up, cruise, slow down
-    const T = e.tA - e.t0, ta = Math.min(NK.ACC, T / 2), v = e.L / Math.max(1e-6, T - ta), tau = m - e.t0;
+    const T = e.tA - e.t0, ta = Math.min(NK.ACC * e.k, T / 2), v = e.L / Math.max(1e-6, T - ta), tau = m - e.t0;
     let f, sp; if (tau < ta) { f = 0.5 * v / ta * tau * tau; sp = v * tau / ta; } else if (tau < T - ta) { f = 0.5 * v * ta + v * (tau - ta); sp = v; } else { const rem = T - tau; f = e.L - 0.5 * v / ta * rem * rem; sp = v * rem / ta; }
     f = Math.max(0, Math.min(e.L, f)); pathAt(e, f, _pt); pathAt(e, Math.min(e.L, f + 0.35), _pt2); pathAt(e, Math.max(0, f - 0.15), _pt3);
     let yaw = Math.atan2(-(_pt2[0] - _pt3[0]), -(_pt2[1] - _pt3[1]));
     yaw = angLerp(e.yaw0, yaw, smooth(f / 0.55)); yaw = angLerp(e.A.yaw, yaw, smooth((e.L - f) / 0.55));
     const stepLen = 2 * (d.thigh + d.shin) * Math.sin(NK.AMP);
-    walkJS(d, js, _pt[0], _pt[2], _pt[1], yaw, f / stepLen * Math.PI + p.i, NK.AMP * Math.min(1, sp / NK.WALK));
+    walkJS(d, js, _pt[0], _pt[2], _pt[1], yaw, f / stepLen * Math.PI + p.i, NK.AMP * Math.min(1, sp * e.k / NK.WALK));
     st0.pose = 'walk'; st0.speed = sp;
   } else {
+    if (js !== _jsS) st0.sec = actSec(e, m);   // seconds, for the movements (npc-acts.js); asking where someone is (npcState) does not touch it
     const u = m - e.tA, K = D.in, O = e.out, hold0 = e.dIn, hold1 = e.t1 - e.tA - e.dOut;
-    if (u < hold0) { let a = 0, i = 0; while (i < K.length - 1 && u >= a + K[i][0]) { a += K[i][0]; i++; } const from = i ? keyJS(p, e, K, i - 1) : standJS(p, e.A, _jsA); blendJS(js, from, keyJS(p, e, K, i), smooth((u - a) / K[i][0])); }
-    else if (u < hold1 || !O.length) { st0.until = e.t1 - e.dOut; const h = holdJS(p, e, false); if (D.alt && detail) blendJS(js, h, holdJS(p, e, true), Math.max(0, Math.min(1, D.altW(m + p.i * 1.7)))); else copyJS(js, h); }
-    else { const v = u - hold1; let a = 0, i = 0; while (i < O.length - 1 && v >= a + O[i][0]) { a += O[i][0]; i++; } const from = i ? keyJS(p, e, O, i - 1) : holdJS(p, e, false); const to = keyJS(p, e, O, i); blendJS(js, from, to, smooth((v - a) / O[i][0])); }
-    if (e.toss) { if (m >= e.tRel && m < e.tLand + 0.2) { js.book = 3; js.fly = Math.min(1, (m - e.tRel) / NK.FLY); } else if (m >= e.tLand) js.book = 0; }
+    if (u < hold0) { let a = 0, i = 0; while (i < K.length - 1 && u >= a + K[i][0] * e.k) { a += K[i][0] * e.k; i++; } const from = i ? keyJS(p, e, K, i - 1) : standJS(p, e.A, _jsA); blendJS(js, from, keyJS(p, e, K, i), smooth((u - a) / (K[i][0] * e.k))); }
+    else if (u < hold1 || !O.length) { st0.until = e.t1 - e.dOut; if (D.alt && detail) actHold(p, e, js, st0.sec || 0, secLeft(e, m)); else copyJS(js, holdJS(p, e, false)); }
+    else { const v = u - hold1; let a = 0, i = 0; while (i < O.length - 1 && v >= a + O[i][0] * e.k) { a += O[i][0] * e.k; i++; } const from = i ? keyJS(p, e, O, i - 1) : restJS(p, e); const to = keyJS(p, e, O, i); blendJS(js, from, to, smooth((v - a) / (O[i][0] * e.k))); }
+    if (e.toss) { if (m >= e.tRel && m < e.tLand + 0.2 * e.k) { js.book = 3; js.fly = Math.min(1, (m - e.tRel) / (NK.FLY * e.k)); } else if (m >= e.tLand) js.book = 0; }
   }
   st0.x = js.x; st0.y = js.y; st0.z = js.z; st0.yaw = js.yaw; st0.m = m;
   return st0;
@@ -9392,7 +9489,7 @@ function npcState(p, time) { const s = poseAt(p, time, _jsS, false); return { x:
 const NB = { out: [], ver: 0, from: 0, next: -1, t: 0, key: [], late: false, slots: new Map(), taken: new Set() };
 const unSmooth = y => 0.5 - Math.sin(Math.asin(1 - 2 * y) / 3);   // smooth(u) = y
 function bookTimes(p, e) { // minutes of the day's plan: on = pulled from the shelf, off = back in it (never, when it is tossed)
-  if (e.bt) return e.bt; const D = ACTS[e.act], first = (K, want, t) => { for (let i = 0; i < K.length; i++) { const j = keyJS(p, e, K, i); if (j.book > 0 === want) return t + unSmooth(j.sw) * K[i][0]; t += K[i][0]; } return Infinity; };
+  if (e.bt) return e.bt; const D = ACTS[e.act], first = (K, want, t) => { for (let i = 0; i < K.length; i++) { const j = keyJS(p, e, K, i); if (j.book > 0 === want) return t + unSmooth(j.sw) * K[i][0] * e.k; t += K[i][0] * e.k; } return Infinity; };
   return e.bt = { on: first(D.in, true, e.tA), off: e.toss ? Infinity : first(e.out, false, e.t1 - e.dOut) };
 }
 function handSlot(p, e) { // shelf and place of the book that is in the right hand when it pulls (the arms as drawPerson() draws them)
@@ -9618,8 +9715,8 @@ function npcPickables() { return NPC.parts ? NPC.parts.filter(m => m.userData.np
 function npcFromHit(h) { const e = (NPC.bySlot || [])[h.instanceId]; return e ? e.p : null; }
 function npcGreet(p) { NPC.greet.set(p.key + '|' + p.i, performance.now()); toast(p.name + ' nods at you, and says nothing. (Rule 1.)'); recEvent('greet', p.name); }
 let npcT = 0;
-function npcTick(dt) { npcT += dt; }
-function npcTime() { return NPC.frozen ? NPC.frozenAt : st.time; }
+function npcTick(dt) { npcT += dt; if (NPC.own != null && !st.paused) NPC.own += dt * NPC_MAX; }
+function npcTime() { if (NPC.frozen) return NPC.frozenAt; if (!BabelTime.quick) { NPC.own = null; return st.time; } if (NPC.own == null) NPC.own = st.time; return NPC.own; }
 // matrices
 const _M = Array.from({ length: 16 }, () => new THREE.Matrix4()), _Z = new THREE.Matrix4().makeScale(0, 0, 0), _P = V3(), _S = V3(), _Q = Q4(), _Qb = Q4(), _js = newJS(), _frus = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere();
 function setPart(k, i, m) { NPC.parts[PI_[k]].setMatrixAt(i, m); }
@@ -9650,7 +9747,7 @@ function drawPerson(e, js, s) {
   _Q.setFromEuler(_eu.set(js.pitch, js.yaw, 0, 'YXZ'));
   R.multiplyMatrices(e.cM, _M[14].compose(_P.set(js.x, js.y, js.z), _Q, ONE));
   // step aside smoothly (at most 0.25 m/s) when the player is in the way
-  const push = s ? pushFor(e, s, R) : null, tx = push ? push[0] : 0, tz = push ? push[1] : 0, dtp = e.t >= 0 && s ? Math.max(0, s.m - (e.lastM == null ? s.m : e.lastM)) : 1;
+  const push = s ? pushFor(e, s, R) : null, tx = push ? push[0] : 0, tz = push ? push[1] : 0, dtp = e.t >= 0 && s ? Math.max(0, s.m - (e.lastM == null ? s.m : e.lastM)) / npcScale() : 1;   // seconds
   if (e.px == null || dtp > 0.5) { e.px = tx; e.pz = tz; } else { const mx = 0.25 * dtp, ddx = tx - e.px, ddz = tz - e.pz, dl = Math.hypot(ddx, ddz); if (dl > mx) { e.px += ddx / dl * mx; e.pz += ddz / dl * mx; } else { e.px = tx; e.pz = tz; } }
   if (s) e.lastM = s.m; R.elements[12] += e.px; R.elements[14] += e.pz;
   const S0 = spots(), rz = js.z - S0.R; if (rz > -2.4 && rz < -.3 && (!s || !s.s || !s.s.A.y || js.y < 1.4)) R.elements[13] += .012 * smooth((rz + 2.385) / .07) * smooth((-.325 - rz) / .07);   // the carpet (rail z -0.36 .. -2.35) is 12 mm thick: stand on it, not in it
@@ -9686,7 +9783,7 @@ function drawPerson(e, js, s) {
   e.dtp = dtp; if (e.near2) nearPose(e, js, s);
   // book: open between the hands, closed in the right hand, or flying to where it lands
   if (js.book === 2) {
-    setPart('book', i, _bookM); const tp = ((e.state ? e.state.m : 0) + p.i * 3.1) % 9, turn = tp < 0.8 ? smooth(tp / 0.8) : -1; // a page turns every 9 game minutes (seconds)
+    setPart('book', i, _bookM); const tp = (((e.state && e.state.sec || 0) + p.i * 3.1) % 9 + 9) % 9, turn = tp < 0.8 ? smooth(tp / 0.8) : -1; // a page turns every 9 seconds
     if (turn >= 0) { child(_M[12], _bookM, 0, 0, 0.012, _qq[3].setFromAxisAngle(_v[0].set(0, 1, 0), -.40 - (Math.PI - .80) * turn)); _M[12].scale(_S.set(1, 1, 1 - 2 * turn || .01)); setPart('page', i, _M[12]); } else setPart('page', i, _Z);
   } else { setPart('book', i, _Z); setPart('page', i, _Z); }
   const cb = _B[5]; // the right hand
@@ -9854,6 +9951,76 @@ window.NPCDev = NPCDev;
   const go = () => { const r = NPCDev.show(document.getElementById('dNpcAct').value, document.getElementById('dNpcPh').value, +document.getElementById('dNpcU').value); toast('Pose viewer: ' + r.e.act + ' — walk to x ' + r.A.x.toFixed(1)); };
   document.getElementById('dNpcShow').onclick = go; document.getElementById('dNpcU').oninput = () => { if (NPC.demo) go(); };
   document.getElementById('dNpcOff').onclick = () => NPCDev.clear();
+})();
+/*@/dev*/
+
+// =====================================================================
+// what people do with their hands and heads while they stay at something (eating, looking about, washing hands...).
+// Plans are in game minutes (npc.js), but a movement has its own speed: it is timed in seconds, so it is the same at every
+// frame rate and however fast the library's clock runs.
+// =====================================================================
+// seconds into the stay of one plan step: added up from the game time that has passed, at the clock's speed. It is kept with
+// the step, so asking twice moves nothing on. After a jump in time it is worked out afresh.
+function actSec(e, m) {
+  if (e.gm === m) return e.gs; const r = npcRate(), d = (m - e.gm) / r;
+  if (!(r > 0)) { if (e.gs == null) e.gs = 0; } else if (d >= 0 && d < 2) e.gs += d; else e.gs = (m - e.tA - e.dIn) / r;
+  e.gm = m; return e.gs;
+}
+const secLeft = (e, m) => { const r = npcRate(); return r > 0 ? (e.t1 - e.tA - e.dOut - (m - e.tA)) / r : 1e9; };
+// one bite after another: up to the mouth, a short stop, down, then chewing with the hand at rest; now and then a look around.
+// s seconds into the stay, len: how long the stay is (no bite is started that would not be finished). Returns how far the hand
+// is up (0..1) and how the head moves
+const _bite = { w: 0, nod: 0, turn: 0, n: 0 };
+function eatAt(p, s, len) {
+  const h = (k, j) => hash01(p.seed + k * 977, 7200 + j), pace = 0.85 + 0.3 * h(0, 0), o = _bite; o.w = o.nod = o.turn = 0; o.n = 0;
+  let t = 0.5 + 1.5 * h(0, 1);
+  for (let k = 1; k < 2000 && s >= t; k++) {
+    const up = 1.05 + 0.35 * h(k, 2), stop = 0.3 + 0.3 * h(k, 3), down = 1.0 + 0.35 * h(k, 4), move = up + stop + down, look = h(k, 5) < 0.18;
+    const chew = Math.max(look ? 5.5 : 4, Math.min(10, (4 + 4.5 * h(k, 6)) * pace + (look ? 2 : 0))), x = s - t;
+    if (t + move <= len) { o.n = k; if (x < move) { o.w = x < up ? smooth(x / up) : x < up + stop ? 1 : smooth((move - x) / down); return o; } }
+    const c = x - move; if (c >= 0 && c < chew) {
+      o.nod = 0.03 * Math.sin(c * 6.9) * smooth(c / 0.6) * smooth((chew - c) / 1.2);
+      if (look) o.turn = (h(k, 7) < 0.5 ? -0.6 : 0.6) * smooth((c - 0.6) / 1.1) * smooth((chew - 0.4 - c) / 1.1);
+      return o; }
+    t += move + chew;
+  }
+  return o;
+}
+ACTS.kiosk.anim = (p, e, js, sec, left) => {
+  const b = eatAt(p, sec, sec + left), f = smooth(left / 0.7);
+  blendJS(js, holdJS(p, e, false), holdJS(p, e, true), b.w * f);
+  js.q[0].multiply(_qq[2].setFromEuler(_eu.set(b.nod * f, b.turn * f, 0, 'YXZ')));
+};
+// the others that move while they last: the same swing as before, in seconds, and eased in and out so that nobody's head or
+// legs jump when they start or stop. rest: where the swing starts and ends (0 the first pose, 1 the second)
+ACTS.dangle.rest = 0.5;
+function actHold(p, e, js, sec, left) {
+  const D = ACTS[e.act]; if (D.anim) return D.anim(p, e, js, sec, left);
+  const rest = D.rest || 0, w = Math.max(0, Math.min(1, D.altW(sec + p.i * 1.7)));
+  blendJS(js, holdJS(p, e, false), holdJS(p, e, true), rest + (w - rest) * smooth(sec) * smooth(left));
+}
+// the pose a stay ends on, from which getting up starts
+function restJS(p, e) {
+  const D = ACTS[e.act]; if (!D.rest) return holdJS(p, e, false);
+  return e.js.hr || (e.js.hr = blendJS(newJS(), holdJS(p, e, false), holdJS(p, e, true), D.rest));
+}
+/*@dev*/
+// dev: one press, one person in front of you doing the next activity, live (the pose viewer above holds them still)
+const ACT_SHOW = ['kiosk', 'walk', 'stand', 'read', 'readSit', 'fountain', 'bath', 'sink', 'dangle', 'lean', 'stairs', 'sleep'];
+NPCDev.live = act => {
+  const walk = act === 'walk', S = spots(), r = NPCDev.show(walk ? 'stand' : act, 'hold', 0, walk ? { from: [20, S.laneA, 0], x: 30 } : {}), e = r.e;
+  const shift = ((st.time - 360) % 1440 + 1440) % 1440 - (walk ? e.t0 : e.tA); e.t0 += shift; e.tA += shift; e.t1 += shift + 600; NPC.frozen = false;
+  const x = walk ? 24 : e.A.x, y = walk ? 0 : e.A.y, z = walk ? S.laneA : r.pos[2];
+  // where you stand and what you look at, from where they are: [dx, dz, look dx, how far down]
+  const [dx, dz, ax, down] = { kiosk: [0.25, 1.25, -0.1, 0.45], sink: [-0.9, 1.0, 0.1, 0.45], bath: [1.1, 0.8, 0, 0.45], sleep: [0.3, 1.5, 1.4, 1.1], dangle: [1.6, -0.5, 0, 1], lean: [1.6, -0.5, 0, 0.45], stairs: [1.6, 0.8, 0, 1] }[act] || [1.6, 0.8, 0, 0.45];
+  st.x = x + dx; st.z = z + dz; st.y = y + 0.02; st.yaw = Math.atan2(dx - ax, dz); st.pitch = -Math.atan2(down, Math.hypot(dx - ax, dz));
+  return r;
+};
+(function () {
+  const ref = typeof document !== 'undefined' && document.getElementById('dNpcFreeze'); if (!ref) return;
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'dNpcNext'; b.textContent = 'Show me a person: next activity'; let k = 0;
+  b.onclick = () => { const a = ACT_SHOW[k++ % ACT_SHOW.length]; NPCDev.live(a); toast(a === 'walk' ? 'walking' : DOING[ACTS[a].pose]); };
+  ref.parentNode.appendChild(b);
 })();
 /*@/dev*/
 
@@ -10370,6 +10537,7 @@ function streaks(dt, k) {
   for (let i = 0; i < streak.n; i++) { const s = streak.seed[i], y = ((s[2] + streak.t) % 40 + 40) % 40 - 20; P.setXYZ(i * 2, cx + s[0], cy + y, cz + s[1]); P.setXYZ(i * 2 + 1, cx + s[0], cy + y - len, cz + s[1]); }
   P.needsUpdate = true; streak.mesh.material.opacity = k * 0.5;
 }
+let fallNowLast = '';
 function fallFx(dt) {
   const sp = pl.falling ? Math.min(1, -pl.vy / PH.TERM) : 0;
   const w = $('wind'); if (w && w.style.display !== 'none') w.style.display = 'none';
@@ -10378,7 +10546,7 @@ function fallFx(dt) {
   document.body.classList.toggle('falling', fallUi);
   $('bGrab').classList.toggle('hidden', !fallUi); $('bGrab').textContent = canGrab() ? 'Grab the railing' + (hasKeys() ? ' (G)' : '') : 'Too far to grab'; $('bGrab').disabled = !canGrab(); $('bWake').classList.toggle('hidden', !fallUi);
   $('fallInfo').classList.toggle('hidden', !fallUi);
-  if (fallUi) $('fallInfo').textContent = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s';
+  if (fallUi) { const t = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s'; if (t !== fallNowLast) $('fallNow').textContent = fallNowLast = t; }      // under it the time to the bottom: fall-fast.js, etaTick
   if (camera) { const want = T.fov + sp * 18; if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
   if (audio && audio.g && !FF.on) { soundRamp(audio.g, T.sound ? sp * sp * SND_WIND : 0); audio.f.frequency.value = 300 + sp * 900; }   // the speed squared: it comes up gently
 }
@@ -10410,14 +10578,33 @@ function updateHud(force) {
   $('wClock').textContent = clockStr(st.time); $('wDay').textContent = dayStr(st.time);
   $('stairs').classList.toggle('hidden', !inStairwell() || !!pose || sheetOpen() || ed.on || st.fly);
   /*@dev*/
+  if (railMark || pl.railShow) railMarks(devOn && devHud && pl.railShow);
   if (devOn && devHud) {
     const info = renderer ? renderer.info.render : { calls: 0, triangles: 0 };
     const w = st.lastWhy;
-    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nfeet ${Math.round(st.y * 100)} cm  rail top ${Math.round(((RL.find(r => r[3] > 0 && r[3] < G.floorH) || [])[3] || 0) * 100)} cm${pl.rail ? '  ON RAIL' : ''}\nlayout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
+    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nfeet ${Math.round(st.y * 100)} cm  rail top ${Math.round(((RL.find(r => r[3] > 0 && r[3] < G.floorH) || [])[3] || 0) * 100)} cm${pl.rail ? '  ON RAIL' : ''}\n${pl.railShow ? railNote() : ''}layout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
       (w ? `book A: ${w.alen} digits, top [${w.ahi.join(',')}] low [${w.alo.join(',')}]\nr=${w.r} Q ${w.qlen}d floor code ${w.flen}d seg code ${w.slen}d` : 'book A: none open');
   }
   /*@/dev*/
 }
+/*@dev*/
+// the "Rail walk" scene: two lines on the edges of where you can stand, and how far you are from them
+let railMark = null;
+const railHere = () => RL.find(r => r[3] > 0 && r[3] < G.floorH && Math.abs(Math.abs(st.z) - Math.abs(r[2])) < 2 && r[2] * st.z > 0);
+function railMarks(on) {
+  const r = on && railHere();
+  if (!railMark) {
+    if (!r) return; const p = []; for (const s of [-1, 1]) p.push(-200, 0, s * RAIL.HALF, 264, 0, s * RAIL.HALF);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    railMark = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x00c853, depthTest: false, fog: false })); railMark.renderOrder = 9; railMark.frustumCulled = false; scene.add(railMark);
+  }
+  railMark.visible = !!r; if (r) railMark.position.set(0, r[3] + 0.005, r[2]);
+}
+function railNote() {
+  const r = railHere(); if (!r) return ''; const d = (Math.abs(st.z) - Math.abs(r[2])) * 100, w = RAIL.HALF * 100;
+  return `edges ${-w}..+${w} cm (+ walkway side)\nyou ${d >= 0 ? '+' : ''}${d.toFixed(1)}  ${Math.abs(d) <= w ? (w - Math.abs(d)).toFixed(1) + ' cm to the nearer edge' : 'off it'}\n`;
+}
+/*@/dev*/
 function stairsJump(dir) { // phone shortcut inside the stairwell: the same spot one floor up or down
   const fade = $('fade'); fade.style.opacity = 1; recEvent('stairs', dir);
   setTimeout(() => { stepPlace(dir, 0); st.y = Math.max(st.y, 0.02); pl.vy = 0; toast((dir > 0 ? 'Up to floor ' : 'Down to floor ') + numShort(st.floor), 1400); fade.style.opacity = 0; }, 220);
@@ -10522,7 +10709,8 @@ window.BabelSound = { level: soundLevel, apply: soundApply, state: () => ({ on: 
 // =====================================================================
 // the fast fall ("Speed up"): from terminal speed to the bottom of the library in seconds.
 // The distance fallen grows first by ordinary doubling, then the number of digits of the speed doubles every 0.6 s, then the same
-// backwards: the remaining height shrinks until the last floors go by and the fall ends standing on the lowest floor.
+// backwards: the remaining height shrinks until the last floors go by and the fall ends standing on the ground of the chasm. The whole way he stays where he is over
+// the ground: once he was steered over to a walkway for the last nine floors, and that went through the floors and railings of those nine.
 // The floor is always exactly start floor minus distance fallen (or lowest floor plus what is left). For huge distances the digits
 // below the leading ones come from a small seeded generator, so a stop is an ordinary place with a short recipe (kind 'd', fallPlace).
 // While floors pass faster than the screen can show, the library is not drawn: a few flat walls carry streaks made from the far
@@ -10562,6 +10750,43 @@ function ffAskBottom() {
   if (FF.seg === st.seg && (FF.bottom || FF.asking)) return; const seg = FF.seg = st.seg; FF.bottom = null;
   FF.asking = ffBottom(st.floor, seg).then(f => { if (FF.seg === seg) { FF.bottom = f; FF.asking = null; } }, e => { if (FF.seg === seg) { FF.asking = null; if (!e.cancelled) logError('Could not find the bottom of the library: ' + e.message); } });
 }
+// ---------- how long it still takes to the bottom ----------
+// An ordinary fall: the height left at terminal speed, and before that the run-up. How many floors are left is worked out once, as soon as the lowest floor is known;
+// after that only the floors that have gone by are taken off. With Speed up the whole way down is gone through once in advance (etaAhead), and then the seconds are taken off
+// place, seg, n, lg, nF: where the floors were counted, how many there are below (or their log10), and the running number of the floor then; left: the end on the clock of the fast fall
+const ETA = { place: -1, seg: null, n: 0, lg: 0, nF: 0, left: null, t: 0, q: -2, key: '\u2013', html: '\u2013', dial: null };
+function ffGap(a, b) { // how many floors a lies above b. Only the top digits that make a difference are read, not a million of them. n: exact below 1e13, else Infinity; lg: log10
+  const p = a.d, q = b.d, sum = a.neg !== b.neg, at = (d, i) => i < d.length ? d[i] : 0; let v = 0, i = Math.max(p.length, q.length) - 1;
+  for (; i >= 0 && v < 1e13; i--) v = v * 95 + (sum ? at(p, i) + at(q, i) : a.neg ? at(q, i) - at(p, i) : at(p, i) - at(q, i));
+  return { n: i < 0 ? v : Infinity, lg: Math.log10(Math.max(v, 1e-9)) + (i + 1) * FF_L95 };
+}
+function etaAhead() { // the seconds from here to the landing, on the clock of the fast fall
+  const q = { phase: FF.phase, t: FF.t, v: FF.v, L: FF.L, D: FF.D, lD: FF.lD, r: FF.r, lr: FF.lr, Rn: FF.Rn, lR: FF.lR, anchored: true }, h = FF.speed / 60, end = 0.05 / G.floorH;
+  for (let i = 0; i < 20000 && !(q.phase === 'dec' && q.r <= end); i++) ffMove(q, h);
+  ETA.left = q.t;
+}
+function etaNow() { // [seconds, log10 of them] from here to the ground, or null when it is not known (yet)
+  if (!pl.falling || pl.dead) return null;
+  if (FF.on) { if (FF.phase === 'stop' || ETA.left == null) return null; const s = Math.max(0, ETA.left - FF.t) / FF.speed; return [s, Math.log10(s)]; }
+  if (FF.bottom && FF.seg === st.seg && (ETA.place !== EDGE.place || ETA.seg !== st.seg)) { const g = ffGap(st.floor, FF.bottom); ETA.n = g.n; ETA.lg = g.lg; ETA.nF = EDGE.nF; ETA.place = EDGE.place; ETA.seg = st.seg; }
+  if (ETA.place !== EDGE.place) return null;
+  if (!isFinite(ETA.n)) return [Infinity, ETA.lg + Math.log10(G.floorH / PH.TERM)];
+  const h = Math.max(0, (ETA.n + EDGE.nF - ETA.nF + (fallQ.shift || 0)) * G.floorH + st.y), v = Math.max(0, -pl.vy), g = PH.GRAV, t1 = Math.max(0, PH.TERM - v) / g, d1 = v * t1 + g * t1 * t1 / 2;
+  const s = h <= d1 ? (Math.sqrt(v * v + 2 * g * h) - v) / g : t1 + (h - d1) / PH.TERM; return [s, Math.log10(s)];
+}
+function etaWords(e) { // [amount, unit]: 42 s, 2 min 10 s, 3 h 12 min, 5 days 4 h, about 4.2 years, about 4.20 x 10^12 years (as [mantissa, exponent] for the power)
+  const s = Math.round(e[0]), two = (a, b, u, w) => a + ' ' + u + (b ? ' ' + b + ' ' + w : '');
+  if (e[0] < 59.5) return [s + ' s', '']; if (e[0] < 3599.5) return [two(Math.floor(s / 60), s % 60, 'min', 's'), ''];
+  const m = Math.round(e[0] / 60), h = Math.round(e[0] / 3600); if (m < 1440) return [two(Math.floor(m / 60), m % 60, 'h', 'min'), '']; if (h < 8766) return [two(Math.floor(h / 24), h % 24, h < 48 ? 'day' : 'days', 'h'), ''];
+  const y = e[1] - Math.log10(31557600), v = Math.pow(10, y); if (y < 2) return [v.toFixed(1), 'years']; if (y < 6) { const r = Math.pow(10, Math.max(0, Math.floor(y) - 2)); return [(Math.round(v / r) * r).toLocaleString('en-US'), 'years']; }
+  let x = Math.floor(y), q = Math.pow(10, y - x).toFixed(2); if (q === '10.00') { q = '1.00'; x++; } return [[q, BM.fmtInt(x)], 'years'];
+}
+function etaTick(dt) { // once every picture: the words are made anew when another whole second is left, for more than an hour four times a second, and put in only when they change
+  const e = etaNow(), q = e ? e[0] < 3600 ? Math.round(e[0]) : -1 : -2; ETA.t += dt; if (q === ETA.q && (q >= 0 || ETA.t < 0.25)) return; ETA.t = 0; ETA.q = q;
+  const w = e ? etaWords(e) : null, big = w && Array.isArray(w[0]), about = w && w[1] ? 'about ' : '', key = w ? about + (big ? w[0].join('^') : w[0]) + ' ' + w[1] : '\u2013'; if (key === ETA.key) return; ETA.key = key;
+  ETA.html = w ? about + (big ? w[0][0] + '\u00d710<sup>' + w[0][1] + '</sup>' : w[0]) + (w[1] ? ' ' + w[1] : '') : key; ETA.dial = w ? [big ? w[0][0] + ' x 10^' + w[0][1] : w[0], w[1]] : null;
+  for (const id of ['fallLeft', 'ffLeft']) { const el = $(id); if (el) el.innerHTML = ETA.html; }
+}
 // ---------- start, step, stop ----------
 function ffStart() {
   if (FF.on || !pl.falling || !FF.bottom || FF.seg !== st.seg) return false;
@@ -10571,9 +10796,9 @@ function ffStart() {
   const frac = Math.max(0, Math.min(0.99, st.y / G.floorH));
   Object.assign(FF, {
     on: true, show: false, phase: 'acc', gen: FF.gen + 1, t: 0, v: FF.V0, L: Math.log10(FF.V0), D: 0, lD: -Infinity, r: 0, lr: 0, S, B, Rn: isFinite(Rn) ? Rn + frac : Infinity, lR: ffLog(R.d), lS: ffLog(S.d), lB: ffLog(B.d),
-    anchored: true, anchor: st.floor, pending: null, ready: null, blur: false, from: { b: st.recipe.b, df: (st.recipe.df || 0) + shift, ds: st.recipe.ds || 0 }, npcOff: NPC.off, seg: st.seg, toWalk: null
+    anchored: true, anchor: st.floor, pending: null, ready: null, blur: false, from: { b: st.recipe.b, df: (st.recipe.df || 0) + shift, ds: st.recipe.ds || 0 }, npcOff: NPC.off, seg: st.seg
   });
-  NPC.off = true; NPC.dirty = true; pl.vx = pl.vz = 0; pl.chose = true; lensTo(1); ffTextures(); recEvent('fall', 'fast'); ffUi(true);
+  NPC.off = true; NPC.dirty = true; pl.vx = pl.vz = 0; pl.chose = true; lensTo(1); ffTextures(); recEvent('fall', 'fast'); etaAhead(); ffUi(true); etaTick(0);
   return true;
 }
 function ffEnd(how) {
@@ -10600,35 +10825,41 @@ function ffStop(then) { // 'Slow down' and the railing: back to an ordinary fall
   ffArrive(p.f, p.rec).then(a => { if (FF.gen === gen) FF.arrived = a; }, e => { if (FF.gen !== gen) return; FF.phase = FF.phase0; if (!e.cancelled) logError('Could not stop here: ' + e.message); });
   return true;
 }
+// the numbers of one step of h seconds, in q (FF, or a copy that runs ahead: etaAhead): the speed, what has been fallen or is left. Gives back how many floors he has come down
+function ffMove(q, h) {
+  q.t += h; let dy = 0;
+  if (q.phase === 'acc') {
+    let rate;                                                   // of L = log10 of the speed, per second
+    if (q.L < 4.3) rate = Math.log10(2) / Math.max(0.25, 0.8 - 0.15 * q.t); else rate = q.L * Math.LN2 / FF.DIGITS;
+    q.L += rate * h;
+    if (q.D < 1e12) { q.v = Math.pow(10, q.L); const step = q.v * h; q.D += step; dy = step; q.lD = Math.log10(Math.max(1, q.D)); }
+    else q.lD = Math.max(q.lD, q.L - Math.log10(Math.max(1, rate * Math.LN10)));
+    const half = isFinite(q.Rn) ? q.D >= q.Rn / 2 : q.lD >= q.lR - 0.30103;
+    if (half) {
+      q.phase = 'dec';
+      if (isFinite(q.Rn)) { q.D = Math.min(q.D, q.Rn / 2); dy = Math.min(dy, q.D); q.r = q.Rn - q.D; q.lr = Math.log10(q.r); }
+      else { q.lr = q.lR - 0.30103; q.r = q.lr < 12 ? Math.pow(10, q.lr) : Infinity; }
+      q.v = q.D < 1e12 ? q.v : Infinity;
+    }
+  } else if (q.phase === 'dec') {
+    const k = 1.6, rateAt = lr => k / Math.LN10 + Math.max(0, lr - 4) * Math.LN2 / FF.BRAKE;
+    if (q.r === Infinity || q.r > 1e4) {
+      const rate = rateAt(q.lr); q.lr -= rate * h; if (q.lr < 4) q.lr = 4;
+      q.r = q.lr < 12 ? Math.pow(10, q.lr) : Infinity; q.L = q.lr + Math.log10(rate * Math.LN10); q.v = q.L < 12 ? Math.pow(10, q.L) : Infinity;
+    } else {
+      const want = k * q.r + 0.8, was = isFinite(q.v) && q.v > 0 ? q.v : want; q.v = Math.min(want, was * Math.pow(2, h / 0.25));
+      let step = Math.min(q.r, q.v * h); if (!q.anchored && q.r - step < 13) step = Math.max(0, q.r - 13);   // wait there for the place
+      q.r -= step; dy = q.anchored ? step : 0; q.lr = Math.log10(Math.max(1, q.r)); q.L = Math.log10(Math.max(0.3, q.v));
+    }
+  }
+  return dy;
+}
 function ffStep(dt) {
   if (!pl.falling || st.fly || ed.on || (!FF.anchored && st.floor !== FF.anchor) || st.seg !== FF.seg) { ffEnd('elsewhere'); return; }   // woke in a bed, teleported, ...
   pl.fallT += dt; pl.vx = pl.vz = 0; pl.vy = -PH.TERM;
   if (FF.phase === 'stop') return;                            // see ffStopping
-  const h = dt * FF.speed; FF.t += h; const H = G.floorH; let dy = 0;
-  if (FF.phase === 'acc') {
-    let rate;                                                   // of L = log10 of the speed, per second
-    if (FF.L < 4.3) rate = Math.log10(2) / Math.max(0.25, 0.8 - 0.15 * FF.t); else rate = FF.L * Math.LN2 / FF.DIGITS;
-    FF.L += rate * h;
-    if (FF.D < 1e12) { FF.v = Math.pow(10, FF.L); const step = FF.v * h; FF.D += step; dy = step; FF.lD = Math.log10(Math.max(1, FF.D)); }
-    else FF.lD = Math.max(FF.lD, FF.L - Math.log10(Math.max(1, rate * Math.LN10)));
-    const half = isFinite(FF.Rn) ? FF.D >= FF.Rn / 2 : FF.lD >= FF.lR - 0.30103;
-    if (half) {
-      FF.phase = 'dec';
-      if (isFinite(FF.Rn)) { FF.D = Math.min(FF.D, FF.Rn / 2); dy = Math.min(dy, FF.D); FF.r = FF.Rn - FF.D; FF.lr = Math.log10(FF.r); }
-      else { FF.lr = FF.lR - 0.30103; FF.r = FF.lr < 12 ? Math.pow(10, FF.lr) : Infinity; }
-      FF.v = FF.D < 1e12 ? FF.v : Infinity;
-    }
-  } else if (FF.phase === 'dec') {
-    const k = 1.6, rateAt = lr => k / Math.LN10 + Math.max(0, lr - 4) * Math.LN2 / FF.BRAKE;
-    if (FF.r === Infinity || FF.r > 1e4) {
-      const rate = rateAt(FF.lr); FF.lr -= rate * h; if (FF.lr < 4) FF.lr = 4;
-      FF.r = FF.lr < 12 ? Math.pow(10, FF.lr) : Infinity; FF.L = FF.lr + Math.log10(rate * Math.LN10); FF.v = FF.L < 12 ? Math.pow(10, FF.L) : Infinity;
-    } else {
-      const want = k * FF.r + 0.8, was = isFinite(FF.v) && FF.v > 0 ? FF.v : want; FF.v = Math.min(want, was * Math.pow(2, h / 0.25));
-      let step = Math.min(FF.r, FF.v * h); if (!FF.anchored && FF.r - step < 13) step = Math.max(0, FF.r - 13);   // wait there for the place
-      FF.r -= step; dy = FF.anchored ? step : 0; FF.lr = Math.log10(Math.max(1, FF.r)); FF.L = Math.log10(Math.max(0.3, FF.v));
-    }
-    // the last floors are real again: the lowest floor and what is left above it
+  const was = FF.phase, dy = ffMove(FF, dt * FF.speed), H = G.floorH; if (FF.phase !== was) etaAhead();
+  if (FF.phase === 'dec') { // the last floors are real again: the lowest floor and what is left above it
     if (!FF.anchored && !FF.pending && FF.r <= 90) { const gen = FF.gen; FF.pending = ffArrive(BM.sAdd(FF.B, 14), ffRecipe(FF.from, 0, true, 14)).then(a => { if (FF.gen === gen) FF.ready = a; }, e => { if (FF.gen === gen) { FF.pending = null; if (!e.cancelled) logError('Could not reach the bottom: ' + e.message); } }); }
     if (!FF.anchored && FF.ready && FF.r <= 14) { ffSet(FF.ready); st.y = (FF.r - 14) * H; FF.blur = false; }
   }
@@ -10637,14 +10868,12 @@ function ffStep(dt) {
     st.y -= dy * H;
     if (FF.phase === 'dec' && FF.r <= 90) {
       const below = edgeScan(-1, 0); if (isFinite(below)) { const real = below + st.y / H; if (Math.abs(real - FF.r) < 3) FF.r = Math.max(0, real); }   // what the galleries themselves say
-      if (FF.r < 9) { const w = FF.toWalk || (FF.toWalk = walkwaySpot()), u = 1 - Math.exp(-dt * FF.v * 0.5); st.x += (w.x - st.x) * u; st.z += (w.z - st.z) * u; }   // and drift over to the walkway
       if (FF.r <= 0.02 || (below === 0 && st.y <= 0.05)) ffLand();
     }
   }
 }
 function ffLand() {
-  const w = FF.toWalk || walkwaySpot(); FF.phase = 'land';
-  st.y = 0.03; st.x = w.x; st.z = w.z; pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.ground = true; pl.fallFrom = null; pl.fallT = 0; pl.settle = 20;
+  FF.phase = 'land'; st.y = 0.03; pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.ground = true; pl.fallFrom = null; pl.fallT = 0; pl.settle = 20;
   if (fallQ.shift) { const k = fallQ.shift; fallQ.shift = 0; setFallOffset(0); stepPlace(k, 0); }
   ffEnd('bottom'); ensureSafe(); toast('You reached the bottom of the library.', 4000);
 }
@@ -10658,7 +10887,7 @@ function ffTick(dt) {
   const term = pl.falling && !st.fly && !ed.on && !pl.dead && -pl.vy >= PH.TERM - 0.5;
   if (!FF.on) {
     FF.hold = term ? FF.hold + dt : 0;
-    if (FF.hold > 0.5) ffAskBottom();
+    if (pl.falling && pl.fallT > 0.25 && !st.fly && !ed.on && !pl.dead) ffAskBottom();      // for the time to the bottom, and for the button
     const show = FF.hold >= 3 && !!FF.bottom && FF.seg === st.seg && !sheetOpen() && edgeScan(-1, 0) > (FF.show ? 10 : 30);   // never for only a moment: it comes with a couple of seconds left to press it
     if (show !== FF.show) { FF.show = show; if (show) ffPictures(); ffUi(false); }
     if (FF.hold > 3.3) ffTextures(true);     // one piece of the streaks' preparation at a time, before it is wanted
@@ -10670,6 +10899,7 @@ function ffTick(dt) {
     if (!FF.blur && FF.phase !== 'stop' && FF.v > limit && (FF.phase === 'acc' || FF.r > 20)) { if (ffTextures()) { FF.blur = true; FF.anchored = false; fallQ.shift = 0; setFallOffset(0); FF.anchor = st.floor; FF.flashT = 0.7; } }
     ffUi(true);
   }
+  etaTick(dt);
   FF.k = Math.max(0, Math.min(1, FF.k + (FF.on && FF.blur && !(FF.phase === 'stop' && FF.arrived && FF.stopT > 0.45) ? dt / 0.4 : -dt / 0.3)));
   if (FF.on && audio && audio.g) { const s = ffStrength(); soundRamp(audio.g, T.sound ? SND_WIND * (1 + 0.5 * s) : 0); audio.f.frequency.value = 1200 + 1400 * s; }
 }
@@ -10761,8 +10991,10 @@ function ffDraw(dt) { // over (or instead of) the library's picture, straight to
   g.walls[0].material.opacity = g.rails[0].material.opacity = FF.k;
   const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(null);
   if (full) { renderer.setClearColor(FF.haze, 1); renderer.clear(true, true, true); }
-  camera.updateMatrixWorld(); g.group.visible = true; g.group.updateMatrixWorld(true); renderer.render(g.group, camera); g.group.visible = false; renderer.autoClear = ac;
-  FF.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+  camera.updateMatrixWorld(); g.group.visible = true; g.group.updateMatrixWorld(true); renderer.render(g.group, camera); g.group.visible = false; const calls = renderer.info.render.calls, tris = renderer.info.render.triangles;
+  if (full && WT.g && WT.g.visible) renderer.render(WT.g, camera);      // the watch in your hand, in immersive mode: over the streaks there was only the print of its dial
+  renderer.autoClear = ac;
+  FF.stats = { calls, tris };
   if (full) { LK.stats = { calls: FF.stats.calls, tris: FF.stats.tris, kind: 'blur' }; if (STILL) STILL.kept = false; }
   return true;
 }
@@ -10808,7 +11040,7 @@ function ffUiMake() {
   const box = $('fallBox'), mk = (tag, id, cls) => { const e = document.createElement(tag); e.id = id; e.className = cls; if (tag === 'button') e.type = 'button'; return e; };
   const panel = mk('div', 'ffPanel', 'enamel hidden'), go = mk('button', 'ffGo', 'enamel hidden'), slow = mk('button', 'ffSlow', 'enamel hidden');
   // one line: the floor itself runs on the sign at the top left, so a narrow screen leaves it out here
-  panel.innerHTML = '<div><b id="ffSpeed"></b> <span id="ffUnit"></span><span class="f"> \u00b7 floor <span id="ffFloor"></span></span> \u00b7 passed <span id="ffPassed"></span> \u00b7 <span id="ffTime"></span></div><div id="ffBar" role="img" aria-label="Depth, on a scale of digits"><i></i></div>';
+  panel.innerHTML = '<div><b id="ffSpeed"></b> <span id="ffUnit"></span><span class="f"> \u00b7 floor <span id="ffFloor"></span></span> \u00b7 passed <span id="ffPassed"></span> \u00b7 <span id="ffTime"></span></div><div class="left">To the bottom: <span id="ffLeft">' + ETA.html + '</span></div><div id="ffBar" role="img" aria-label="Depth, on a scale of digits"><i></i></div>';
   go.innerHTML = 'Speed up<kbd>F</kbd>'; slow.textContent = 'Slow down';
   box.prepend(panel, slow); box.append(go);   // Speed up comes last: when it fades in, no other button moves
   go.onclick = () => ffStart(); slow.onclick = () => ffStop();
@@ -10838,17 +11070,26 @@ function ffDevFall() {
   closeSheet('dev'); teleport(st.floor, st.seg, 0, st.recipe, null); st.x = 20; st.z = -(railZ() - 2); st.y = 2; st.yaw = Math.PI; st.pitch = -0.35;
   pl.vy = -PH.TERM; pl.falling = true; pl.chose = true; pl.onRail = true; pl.settle = 0; pl.ground = false; pl.fallT = 4; pl.fallFrom = { floor: st.floor, seg: st.seg, recipe: st.recipe, side: 0 };
 }
+// dev: the lowest floor of this column of galleries, or so many floors above it, falling (fast: with Speed up). off: metres from the railing, out over the chasm
+async function ffDevBottom(up, fast, off) {
+  closeSheet('dev'); settleAnchor(); const s = st.seg, side = sideOf(st.z), rec = st.recipe, B = await ffBottom(st.floor, s); if (st.seg !== s) return false;
+  teleport(BM.sAdd(B, up || 0), s, side, ffRecipe(rec, 0, true, up || 0), null); const sg = side ? 1 : -1; st.x = 20; st.yaw = side ? 0 : Math.PI;
+  if (!up) { st.z = sg * (railZ() + 1.2); st.y = 0.03; st.pitch = -0.2; ensureSafe(); toast('The lowest floor.'); return true; }
+  for (let i = 0; i < 100 && !edgeReady(); i++) await new Promise(r => setTimeout(r, 30));   // where the library ends must be known, or he waits in the air
+  st.z = sg * (railZ() - (off || 2)); st.y = 2; st.pitch = -0.6; Object.assign(pl, { vx: 0, vy: -PH.TERM, vz: 0, falling: true, chose: true, onRail: true, settle: 0, ground: false, fallT: 4, fallFrom: { floor: st.floor, seg: st.seg, recipe: st.recipe, side } });
+  if (fast) { FF.seg = st.seg; FF.bottom = B; FF.asking = null; ffStart(); } return true;
+}
 {
   const body = document.querySelector('#dev .sh-body');
   if (body) {
     const card = document.createElement('div'); card.className = 'card';
-    card.innerHTML = '<b>Falling</b><div class="row"><button type="button" id="dFall">Fall at terminal speed</button></div><label>Time to the bottom from the middle, seconds<input type="range" id="dFallT" min="8" max="90" step="1" value="' + FF.NOMINAL + '"><span id="dFallTv">' + FF.NOMINAL + '</span></label>';
+    card.innerHTML = '<b>Falling</b><div class="row"><button type="button" id="dFall">Fall at terminal speed</button><button type="button" id="dFall40">Fall to the bottom, last 40 floors</button><button type="button" id="dFall40f">The same with Speed up</button><button type="button" id="dLowest">To the lowest floor</button></div><label>Time to the bottom from the middle, seconds<input type="range" id="dFallT" min="8" max="90" step="1" value="' + FF.NOMINAL + '"><span id="dFallTv">' + FF.NOMINAL + '</span></label>';
     body.insertBefore(card, body.firstElementChild);
-    card.querySelector('#dFall').onclick = ffDevFall;
+    card.querySelector('#dFall').onclick = ffDevFall; const go = (id, up, fast) => { card.querySelector(id).onclick = () => ffDevBottom(up, fast).catch(e => { if (!e.cancelled) logError('The lowest floor: ' + e.message); }); }; go('#dFall40', 40); go('#dFall40f', 40, true); go('#dLowest', 0);
     card.querySelector('#dFallT').oninput = e => { FF.speed = FF.NOMINAL / +e.target.value; card.querySelector('#dFallTv').textContent = e.target.value; };
   }
 }
-Object.assign(window.BabelFall, { devFall: ffDevFall, step: ffStep, place: fallPlace, resolve: resolveRecipe });   // dev helpers only in the dev page
+Object.assign(window.BabelFall, { eta: Object.assign(ETA, { tick: fresh => { ETA.q = null; if (fresh) ETA.place = -1; etaTick(0); }, now: etaNow }), devFall: ffDevFall, devBottom: ffDevBottom, step: ffStep, place: fallPlace, resolve: resolveRecipe });   // dev helpers only in the dev page
 /*@/dev*/
 
 // =====================================================================
@@ -15374,7 +15615,7 @@ async function lobGo() {
   if (front) { FP.skip(); document.body.classList.remove('infront'); const l = $('loading'); l.classList.remove('gone', 'hidden', 'still', 'real'); startSay('Opening the lobby\u2026'); if (!LOB.built) startWay(); } else { settleAnchor(); if (!LOB.built) toast('Opening the lobby\u2026', 4000); }
   try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; toast('The lobby cannot be shown on this device. Its books are on the front page.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
-  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
+  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; BabelTime.here(true); LOB.going = null; LOB.glide = null; if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
   lobFrame(performance.now(), 0); mpEnter(); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500, true); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
@@ -15395,7 +15636,7 @@ async function lobOut() { // called when the library is ready, too (worldShow, s
   $('loading').classList.add('gone', 'hidden'); LK.snapTime(); updateHud(true); startGoing(); if (typeof NEAR !== 'undefined') NEAR.first = false; lastT = performance.now(); acc = 0; startLoop(); render(); saveSoon(); requestAnimationFrame(() => requestAnimationFrame(() => lobFade(0))); recEvent('lobby', 'out');   // the people near the door get their detailed bodies one a frame, not all in the first picture
 }
 function lobClose() { // the room is put away (its shapes and pictures stay in memory; the large picture it is drawn into does not)
-  LOB.on = false; LOB.going = null; LOB.glide = null; document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
+  LOB.on = false; BabelTime.here(false); LOB.going = null; LOB.glide = null; document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
 }
 
 // ---------- the picture ----------
@@ -15471,7 +15712,7 @@ function lobSigns(all) { // draws again what has changed
   const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
 function lobClock(force) { // the wall clock and the day under it, once a minute of the library's time
-  const m = Math.floor(st.time); if (!force && m === LOB.min) return; LOB.min = m; const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
+  const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
 }
 
 // ---------- the books on the shelves: the ones of the front page, as they stand there (front-page.js) ----------
@@ -15590,7 +15831,8 @@ function lobFrame(now, dt) {
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   BabelTime.tick(dt); checkDawn(); lensTick(dt); const shut = sheetCovers(), half = sheetOpen();
   if (!half && !LOB.leaving) lobWalk(dt); lobDoors(dt); mpFrame(now, dt); lobClock(); wallTick(dt);
-  const day = lkDayLevel(st.time); if (Math.abs(day - LD.day) > 0.004 || (day === 0 || day === 1) && day !== LD.day) { ldTime(day); LOB.bust++; } if (Math.abs(day - LOB.env) > 0.2 || (day === 0 || day === 1) && day !== LOB.env) { if (!LOB.envT) { LOB.env = day; LOB.envT = ldMirror(); } } if (LOB.envT && LOB.envT.next().done) LOB.envT = null;
+  let day = lkDayLevel(st.time); if (dt > 0 && (BabelTime.gliding || BabelTime.quick)) day = LD.day + Math.max(-dt / 1.2, Math.min(dt / 1.2, day - LD.day));   // eased: joining, and days that fly
+  if (Math.abs(day - LD.day) > 0.004 || (day === 0 || day === 1) && day !== LD.day) { ldTime(day); LOB.bust++; } if (Math.abs(day - LOB.env) > 0.2 || (day === 0 || day === 1) && day !== LOB.env) { if (!LOB.envT) { LOB.env = day; LOB.envT = ldMirror(); } } if (LOB.envT && LOB.envT.next().done) LOB.envT = null;
   if (START.done !== LOB.told) { LOB.told = START.done; lobSigns(); } if (now - (LOB.aimT || 0) > 120 && !half) { LOB.aimT = now; lobAim(); } if (half && $('aim')._html) { $('aim').classList.add('hidden'); $('aim')._html = ''; }
   lobHand(); if (!shut && !window.__noRender) lobDraw(now); lobAuto(dt); LK.stats = { calls: LD.stats.calls, tris: LD.stats.tris, kind: LOB.kind === 'full' ? 'full' : 'skip' };
 }
@@ -15618,7 +15860,7 @@ window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.buil
 /*@dev*/
 // dev: buttons of the dev tools
 document.querySelectorAll('[data-lob]').forEach(b => b.onclick = async () => {
-  const w = b.dataset.lob; closeAll(); if (w === 'day' || w === 'night') { st.time = Math.floor(st.time / 1440) * 1440 + (w === 'day' ? 690 : 1410); LK.snapTime(); updateHud(true); return; }
+  const w = b.dataset.lob; closeAll(); if (w === 'day' || w === 'night') { BabelTime.set(Math.floor(BabelTime.now() / 1440) * 1440 + (w === 'day' ? 690 : 1410)); if (BabelTime.mode === 'world') toast('On this page only: the shared clock is the server\u2019s'); return; }
   if (w === 'shared') { const S = BabelShare; lobShared({ code: S.clean(S.encode({ w: ['bottle', 'en'], page: 4 }, layoutSig())) }, 'The Bottle Imp'); }
   if (!LOB.on) { if (FP.on) FP.goal = 'lobby'; await lobGo(); } if (!LOB.on) return; if (w === 'shared') { lobGlide(0.25, -0.75, 0, -0.55); toast('It lies on the table.'); }
   if (w === 'gallery') { toast('Drawing twelve pictures\u2026'); await wallSample(); lobSpawn([7.4, 0, -Math.PI / 2]); toast('Twelve sample drawings hang in the gallery.'); } if (w === 'people') { if (!START.done) { toast('The library is still getting ready: they come with it.'); return; } lobPeopleSample(); lobSpawn(); } if (w === 'edit') lobEdit();
@@ -15781,7 +16023,7 @@ function mpShow() {
 {
   const b = lobEl('button', 'mpB', 'Join others', 'enamel'); document.body.appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
   const s = document.createElement('section'); s.id = 'mpSheet'; s.className = 'sheet half hidden'; s.setAttribute('aria-label', 'Others in the lobby');
-  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><p class="small">Joined, others see your figure, its name and where it stands, and everybody has the same clock. No account; nothing about you is sent.</p></div>';
+  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><p class="small">Joined, others see your figure, its name and where it stands, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent.</p></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
   b.onclick = () => { $('mpNameIn').value = mpMe().name; mpShow(); openSheet('mpSheet'); };
   $('mpJoin').onclick = () => { closeAll(); LS.set('mpAlone', false); MP.stopped = false; MP.notBefore = 0; if (MP.state !== 'on') mpJoin(); };
@@ -16643,11 +16885,12 @@ function pgWrap(g, P, s, x, y, size, maxW, lh, o) { // wrapped handwriting; retu
   for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > maxW && line) { pgT(g, P, line, x, y, size, o); y += lh; line = wd; } else line = t; }
   if (line) { pgT(g, P, line, x, y, size, o); y += lh; } return y;
 }
+const ledTick = () => { const t = ledTime(), r = window.BabelTime ? BabelTime.rate : 1; return Math.floor(t / (r > 4 ? Math.ceil(r / 8) : 1)); };   // when a slip with the time is written again
 const ledTime = () => window.BabelTime && typeof BabelTime.now === 'function' ? BabelTime.now() : st.time;
 function ledDay(t) { const d = Math.floor(t / 1440), y = Math.floor(d / 365); return (y ? 'Year ' + y + ', day ' + (d % 365 + 1) : 'Day ' + (d + 1)) + ', ' + clockStr(t); }
 const ledFloor = () => typeof fallQ !== 'undefined' && fallQ.shift ? numNear(st.floor, fallQ.shift) : st.floor;
 const ledShortNum = s => { const p = numParts(s); return (p.plain ? p.text : p.sign + p.m.slice(0, 4) + 'x10^' + p.e).replace(/\u2212/g, '-'); };   // short enough for a slip
-function ledHereKey() { return numShort(ledFloor()) + '|' + numShort(st.seg) + '|' + sideOf(st.z) + '|' + Math.floor(ledTime()); }
+function ledHereKey() { return numShort(ledFloor()) + '|' + numShort(st.seg) + '|' + sideOf(st.z) + '|' + ledTick(); }
 
 const LDP = {
   contents(g, P) {
@@ -17002,7 +17245,7 @@ function watchFrame(dt) {
   WT.g.position.set(0, -tv * d * 0.18 - (1 - u) * tv * d * 1.4 + bob, -d); WT.g.rotation.set(0.12 + Math.sin(t * 0.7) * (ledCalm() ? 0 : 0.03), 0.18, -0.08); WT.g.visible = true;
   WT.rot += (WT.turn - WT.rot) * Math.min(1, dt * 10); WT.crown.rotation.x = WT.rot; WT.g.updateMatrix(); WT.crown.updateMatrix();
   // the dial
-  const s = watchSpeed(), key = Math.floor(ledTime()) + '|' + (pl.falling ? Math.round(s.v * (s.fast ? 0.01 : 2)) : 0) + '|' + (s.fast ? Math.round(Math.min(s.lg, 9) * 20) : 0) + '|' + numShort(ledFloor());
+  const s = watchSpeed(), key = ledTick() + '|' + (pl.falling ? Math.round(s.v * (s.fast ? 0.01 : 2)) : 0) + '|' + (s.fast ? Math.round(Math.min(s.lg, 9) * 20) : 0) + '|' + numShort(ledFloor()) + '|' + (pl.falling ? ETA.key : '');
   const M = _lq.m.multiplyMatrices(camera.projectionMatrix, WT.g.matrix), r = WT.R * 0.88, q = u > 0.97 ? ledProject(M, [[-r, r, 0.0062], [r, r, 0.0062], [r, -r, 0.0062], [-r, -r, 0.0062]]) : null;
   WT.dial = !!q; if (!q) { ledSetQuad(WT.c, null); return; }
   const span = ledSpan(q); if (key !== WT.ver || Math.abs(span / (WT.c.w || 1) - 1) > 0.2) { WT.ver = key; watchDial(span, s); }
@@ -17021,6 +17264,7 @@ function watchDial(size, s) {
   const f = ledFloor(), p = numParts(f), txt = p.plain ? p.text.replace(/\u2212/g, '-') : (p.sign.replace(/\u2212/g, '-') + p.m.slice(0, 4)); g.fillStyle = '#15120f'; g.fillRect(-46, 52, 92, 28); g.fillStyle = '#f4eee0'; g.fillRect(-44, 54, 88, 24);
   pgT(g, P, txt, 0, 73, 19, { f: 'sign', c: blk, a: 'center', max: 84, min: 12 }); pgT(g, P, 'floor', 0, 46, 16.5, { f: 'sign', w: 400, c: blk, a: 'center' }); if (!p.plain) pgT(g, P, 'x 10^' + p.e, 0, 98, 16.5, { f: 'sign', w: 400, c: blk, a: 'center' });
   pgT(g, P, 'metres a second', 0, p.plain ? 111 : 120, 16.5, { f: 'sign', w: 400, c: red, a: 'center' });
+  WT.left = pl.falling && ETA.dial; if (WT.left) { pgT(g, P, 'to the bottom' + (WT.left[1] ? ', ' + WT.left[1] : ''), 0, -31, 15, { f: 'sign', w: 400, c: red, a: 'center', max: 110, min: 14.2 }); pgT(g, P, WT.left[0], 0, -12, 19, { f: 'sign', w: 600, c: red, a: 'center', max: 134, min: 14.2 }); }      // how long the fall still takes: under it, between the 9 and the 3, there is room for the longest number
   // the hands: hours and minutes in black, the speed in red
   const t = ledTime(), mi = t % 60, ho = (t / 60) % 12, hand = (a, l, wd, c) => { g.save(); g.rotate(a * Math.PI / 180); g.fillStyle = c; g.beginPath(); g.moveTo(-wd, 10); g.lineTo(-wd * 0.6, -l); g.lineTo(0, -l - 6); g.lineTo(wd * 0.6, -l); g.lineTo(wd, 10); g.closePath(); g.fill(); g.restore(); };
   hand(ho * 30, 52, 4, blk); hand(mi * 6, 80, 2.8, blk);
@@ -17291,7 +17535,7 @@ function zoomScene(z) {
   st.yaw = Math.atan2(-dx, -dz); st.pitch = Math.atan2(dy, Math.hypot(dx, dz)); lensTo(z, true); return far ? far.p.name + ', ' + far.p.doing : '';
 }
 async function scene_(name) {
-  closeSheet('dev'); recEvent('scene', name);
+  closeSheet('dev'); recEvent('scene', name); pl.railShow = false;
   if (name === 'front') { frontShow(); }
   else if (name === 'origin') { teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, 40); }
   else if (name === 'find') { $('fText').value = 'hello world'; $('fFill').value = 'random'; openSheet('finder'); await runFind(false); await goFound(); }
@@ -17303,7 +17547,7 @@ async function scene_(name) {
   else if (name === 'zoom') { zoomScene(4); }
   else if (name === 'stairwell') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 0.9; st.z = -(wallZ() + 0.6); st.yaw = 0; st.pitch = 0.05; toast('In the stairwell. Walk up the left flight, turn at the landing.'); }
   else if (name === 'railing') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() + 0.4); st.yaw = Math.PI; st.pitch = -0.2; toast('At the railing. Jump to get up on it.'); }
-  else if (name === 'railwalk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 8; st.z = -(railZ() + 0.7); st.y = 0.02; st.yaw = Math.PI; st.pitch = -0.35; ensureSafe(); if (!devHud) $('dHud').click(); toast('Jump to get up on the rail. Turn and walk along it.', 3500); }
+  else if (name === 'railwalk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 8; st.z = -(railZ() + 0.7); st.y = 0.02; st.yaw = Math.PI; st.pitch = -0.35; ensureSafe(); if (!devHud) $('dHud').click(); pl.railShow = true; toast('Jump to get up on the rail. Turn and walk along it.', 3500); }
   else if (name === 'falling') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() - 0.6); st.y = 1.5; st.yaw = Math.PI; st.pitch = -0.5; }
   else if (name === 'zero') { teleport(BM.S(-1), BM.S(0), 0, null, null); toast('Floor \u22121. The stairwell is behind the left opening by the clock.'); }
 }
@@ -17377,7 +17621,7 @@ async function selfTests(quick) {
   return rep;
 }
 $('dTest').onclick = async () => { $('testOut').textContent = 'Running…'; const rep = await selfTests(false); $('testOut').innerHTML = `<b>${rep.passed}/${rep.total} passed</b> in ${rep.ms} ms<br>` + rep.tests.map(t => (t.pass ? 'PASS ' : 'FAIL ') + esc(t.name) + (t.info ? ' (' + esc(t.info) + ')' : '')).join('<br>'); };
-window.BabelTests = { lensTo, lensStep, LENS, zoomScene, get EDGE() { return EDGE; }, edgeAt, edgeStat, edgeBookExists, edgeShelfCount, edgeTick, edgeFacts, edgeDims, setPlace, slotXof: slotX, render, quickGo, quickBook, faceEdge, teleAt, get fallQ() { return fallQ; }, npcRender, get held() { return held; }, get pose() { return pose; }, actionsFor, CELLS, NPC, npcState, peopleAt, spots, route, serveFood, openKiosk, takeBook, checkDawn, refreshOverlays, doorOpenAt, cellIndex, inRoomOf, get mirrorR() { return mirrorR; }, setSpeed: v => { T.speed = v; }, COL, withWork, restartWorker, pickAtAsync: async (x, y, s) => { await powReady(mp.z); return pickAt(x, y, s); }, get pl() { return pl; }, sim: (n, mx, my, yaw) => { if (yaw != null) st.yaw = yaw; input.mx = mx || 0; input.my = my || 0; for (let i = 0; i < n; i++) update(1 / 60); input.mx = input.my = 0; }, jump: () => { pl.jumpQ = true; }, interact, centerHit, grabRail, wakeInBed, inStairwell, canGrab, numText, openFullNumber, goBack, get navStack() { return navStack; }, mp, pickAt, teleBig, toBigs, zoomAt, get glow() { return glow; }, get bookmarks() { return bookmarks; }, addBookmark, saveBookmarks, loadGlowList, bookPoint, setCrouch, wallZ, railZ, get G() { return G; }, eff, bmSlotsOn, run: selfTests, get ed() { return ed; }, enterEditor, exitEditor, edSelect, edApply, get TPL() { return TPL; }, SEGT, call, st, BM, teleport, openBookAt, runFind, goFound, scene: scene_, openMap, openShelf };
+window.BabelTests = { lensTo, lensStep, LENS, zoomScene, get EDGE() { return EDGE; }, edgeAt, edgeStat, edgeBookExists, edgeShelfCount, edgeTick, edgeFacts, edgeDims, setPlace, slotXof: slotX, render, quickGo, quickBook, faceEdge, teleAt, get fallQ() { return fallQ; }, get lightDay() { return LK.day; }, npcRender, get held() { return held; }, get pose() { return pose; }, actionsFor, CELLS, NPC, npcState, peopleAt, spots, route, serveFood, openKiosk, takeBook, checkDawn, refreshOverlays, doorOpenAt, cellIndex, inRoomOf, get mirrorR() { return mirrorR; }, setSpeed: v => { T.speed = v; }, COL, withWork, restartWorker, pickAtAsync: async (x, y, s) => { await powReady(mp.z); return pickAt(x, y, s); }, get pl() { return pl; }, sim: (n, mx, my, yaw) => { if (yaw != null) st.yaw = yaw; input.mx = mx || 0; input.my = my || 0; for (let i = 0; i < n; i++) update(1 / 60); input.mx = input.my = 0; }, jump: () => { pl.jumpQ = true; }, interact, centerHit, grabRail, wakeInBed, inStairwell, canGrab, numText, openFullNumber, goBack, get navStack() { return navStack; }, mp, pickAt, teleBig, toBigs, zoomAt, get glow() { return glow; }, get bookmarks() { return bookmarks; }, addBookmark, saveBookmarks, loadGlowList, bookPoint, setCrouch, wallZ, railZ, get G() { return G; }, eff, bmSlotsOn, run: selfTests, get ed() { return ed; }, enterEditor, exitEditor, edSelect, edApply, get TPL() { return TPL; }, SEGT, call, st, BM, teleport, openBookAt, runFind, goFound, scene: scene_, openMap, openShelf };
 /*@/dev*/
 
 // =====================================================================
