@@ -6,22 +6,13 @@
 const LD = { ready: false, S: 4, day: 1, U: null, batches: [], mats: {}, fans: {}, leaves: [], tex: {}, scene: null, cam: null, B: null, gi: null, stats: { tris: 0, calls: 0, programs: 0, bytes: 0 } };
 const LD_VS = `
 attribute vec2 luv; attribute vec3 col; attribute vec4 mat; attribute vec2 li; uniform float uMode; uniform vec2 uOff;   // uOff: which small frame of a GIF's picture is shown (lobby-wall.js)
-#ifdef USE_SKINNING
-#include <skinning_pars_vertex>
-uniform vec2 uLi;   // people (lobby-people.js): their bones are in a small picture, the light is that of the floor they stand on
-#endif
 
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 void main() {
-#ifdef USE_SKINNING
-  vec4 sw = skinWeight / max(dot(skinWeight, vec4(1.0)), 1e-3); mat4 sm = getBoneMatrix(skinIndex.x) * sw.x + getBoneMatrix(skinIndex.y) * sw.y + getBoneMatrix(skinIndex.z) * sw.z + getBoneMatrix(skinIndex.w) * sw.w;
-  vec4 w = modelMatrix * (sm * vec4(position, 1.0)); vN = normalize(mat3(sm) * normal); vE = uLi * ((0.80 + 0.20 * vN.y) * (0.86 + 0.14 * clamp(w.y - modelMatrix[3].y, 0.0, 1.0)));
-#else
-  vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal; vE = li;
-#endif
+  vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal;
   if (uMode > 1.5) { vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), f = normalize(cameraPosition - w.xyz); w.xyz += (r * normal.x + u * normal.y) * uv.x + f * uv.y; vN = normal; }     // a halo: a sheet that always faces you
-  vP = w.xyz; vC = lin(col); vU = vec4(uv + uOff, luv); vM = mat; gl_Position = projectionMatrix * viewMatrix * w;
+  vP = w.xyz; vC = lin(col); vU = vec4(uv + uOff, luv); vM = mat; vE = li; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;

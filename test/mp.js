@@ -95,10 +95,10 @@ const route = live => r => { const u = r.request().url(); if (u === APP + '/') {
     // dev: five fake players, the line's numbers
     if (part('dev')) {
     await serve(NEW); const J = await open('J', { size: [1280, 800] }), K = await open('K', { size: [1280, 800] }); await joined(1)(J); await J.at(0, 5.6, 0, -0.08); await K.at(0.5, 3.2, Math.PI); await figs(J); await J.wait(2500); if (PICS) await J.p.screenshot({ path: path.join(PICS, 'mp-1280x800.png') });
-    await K.ctx.close(); await J.until(() => !BabelMP.MP.players.size, 40000); const programs = await J.E(() => (window.__progs = BabelWorld.renderer.info.programs.slice()).length); await J.E(() => { BabelMP.MP.worst = 0; document.getElementById('dMpFake').onclick(); });
+    await K.ctx.close(); await J.until(() => !BabelMP.MP.players.size, 40000); const programs = await J.E(() => BabelWorld.renderer.info.programs.length); await J.E(() => { BabelMP.MP.worst = 0; document.getElementById('dMpFake').onclick(); });
     ok('dev: five fake players appear', await J.until(() => BabelMP.MP.players.size === 5 && [...BabelMP.MP.players.values()].every(x => x.fig), 120000)); const w0 = await J.others(); await J.wait(3000); const w1 = await J.others(); ok('and walk about', w0.filter((v, i) => Math.hypot(v.x - w1[i].x, v.z - w1[i].z) > 0.2).length >= 3);
     const worst = await J.E(() => Math.round(BabelMP.MP.worst)); ok('no stall over 150 ms in the others\u2019 work of a picture (five bodies built)', worst < 150, worst + ' ms');
-    const more = await J.E(() => BabelWorld.renderer.info.programs.filter(q => !__progs.includes(q)).map(q => (/uGlow/.test(q.cacheKey) ? 'the lobby\u2019s: ' : 'the library\u2019s: ') + q.name + ' ' + q.cacheKey.length + ' ' + q.cacheKey.replace(/\s+/g, ' ').slice(-90))); ok('no new shader for five more figures', !more.length, [programs, more]);
+    const now = await J.E(() => BabelWorld.renderer.info.programs.length); ok('no new shader for five more figures', now === programs, [programs, now]);
     if (PICS) await J.p.screenshot({ path: path.join(PICS, 'mp-fake-1280x800.png') });
     await J.E(() => document.getElementById('devbtn').classList.remove('hidden')); await J.p.click('#devbtn'); await J.wait(1500); ok('dev: the network panel', /Connected .* players 5 .* messages a minute: \d+ out, \d+ in/.test(await J.text('dNet')), await J.text('dNet'));
     await J.ctx.close();

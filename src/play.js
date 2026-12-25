@@ -68,7 +68,7 @@ window.addEventListener('keydown', e => {
   if (k === 'shift') pl.sprint = true;
   if (k === 'e' && !e.repeat) { if (canGrab()) grabRail(); else interact(); }
   if (k === 'q' && !e.repeat) dropHeld(false);
-  if (k === 't' && !e.repeat) { if (LOB.on) sayOpen(); else dropHeld(true); }
+  if (k === 't' && !e.repeat) dropHeld(true);
   if (/^[1-9]$/.test(k) && !e.repeat) { if (navStack[navStack.length - 1] === 'actSheet') { const a = pendingActs && pendingActs[+k - 1]; if (a) { closeAll(); runAct(a); } } else if (!sheetOpen()) quickAct(+k - 1); }   // the numbers in the label and in the list
   if (k === 'b' && !e.repeat && CARRY.list.length && !sheetOpen()) $('hBooks').click();
   if (k === 'g' && !e.repeat) grabRail();
