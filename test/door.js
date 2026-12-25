@@ -145,7 +145,6 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
     const all = await E(() => document.documentElement.outerHTML + [...document.scripts].map(x => x.textContent).join(''));
     ok(T + 'before the right code nothing in the DOM or its scripts gives the desk away', !DESK_WORDS.some(w => all.toLowerCase().includes(w.toLowerCase())) && !all.includes('/owner'));
 
-    if (phone) await longer();
     await hold(); await p.keyboard.type(KEY.slice(0, -1) + 'x'); await p.keyboard.press('Backspace'); await enter(KEY.slice(-1));
     await p.waitForFunction(() => window.__roots.some(r => r.host.isConnected && r.root.querySelector('.card'))); await W(1500);
     const D = (f, a) => p.evaluate(([src, a]) => { const r = window.__roots.filter(x => x.host.isConnected).pop(); return new Function('root', 'a', 'return (' + src + ')(root, a)')(r && r.root, a); }, [f.toString(), a]);
@@ -177,6 +176,7 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
     ok(T + 'nothing is kept in the browser or the address', await E(k => { const all = JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + location.href + document.cookie; return !all.includes(k) && !/\d{13}\.[0-9a-f]{64}/.test(all); }, KEY));
     await tapIn('#desk .top button:last-child'); await W(400);
     ok(T + 'Lock takes it all away', (await desks()) === 0 && await E(() => !window.__roots.some(r => r.host.isConnected) && getComputedStyle(document.querySelector('#menu .sh-body')).display !== 'none'));
+    if (phone) await longer();
     await hold(); await enter(KEY); await p.waitForFunction(() => window.__roots.some(r => r.host.isConnected)); ok(T + 'it can be opened again', (await desks()) === 1);
     await hold(); await enter(KEY); await W(1500); ok(T + 'a second time it replaces the first', (await desks()) === 1);
     await p.reload(); await p.waitForFunction(() => window.FP && FP.ready); if (await E(() => FP.on)) await E(() => document.getElementById('fpIn').click()); await p.waitForFunction(() => !FP.on); await W(1500); await menu(); ok(T + 'after a reload it is locked', (await desks()) === 0 && await E(() => window.__roots.length === 0));
