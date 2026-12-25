@@ -284,7 +284,7 @@ void main(){
   // the same picture on a canvas of its own (saved pictures, tests)
   function copy(o, W, H) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(byHand(o, W, H), 0, 0); return c; }
 
-  // ---------- a view: the pages in a box, fitted, zoomed and moved about; one finger or the left button is the owner's if he wants it ----------
+  // ---------- a view: the pages in a box, fitted, zoomed and moved about; one finger or the left button is the caller's if it wants it ----------
   // src(): { nx, ny, data, base, first, count, lead, ver }, or null. opt: down, move, up, cancel, hover (places in dots of the pages), over (g, V) to draw on top, pinch (f, x, y, dx, dy) -> true if taken, margin(): the share of the box left free around the pages
   function view(box, src, opt) {
     opt = opt || {}; const L = layer(box), over = document.createElement('canvas'); over.className = 'lpv lpo'; L.cv.after(over); const og = over.getContext('2d'), V = { cv: over, k: 0.5, x: 0, y: 0, fit: true, lines: opt.lines !== false, get letters() { return V.k * DOT * (window.devicePixelRatio || 1); } };
@@ -311,22 +311,22 @@ void main(){
     V.refit = () => { V.fit = true; V.all(); };
     V.at = e => { const r = over.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     V.dots = p => ({ x: (p.x - V.x) / V.k, y: (p.y - V.y) / V.k });
-    const pts = new Map(); let owner = null, pinch = null, pan = null, blocked = false;
+    const pts = new Map(); let held = null, pinch = null, pan = null, blocked = false;
     const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }, own = () => opt.down && (!opt.mine || opt.mine());
     let tap = null;
     over.addEventListener('pointerdown', e => {
       e.preventDefault(); try { over.setPointerCapture(e.pointerId); } catch (err) { } const p = V.at(e); pts.set(e.pointerId, p); tap = pts.size === 1 && (e.pointerType !== 'mouse' || e.button === 0) ? p : null;
-      if (pts.size === 2) { if (owner != null && opt.cancel) opt.cancel(); owner = null; pan = null; pinch = two(); blocked = true; return; }
+      if (pts.size === 2) { if (held != null && opt.cancel) opt.cancel(); held = null; pan = null; pinch = two(); blocked = true; return; }
       if (pts.size > 2 || blocked) return; if (e.pointerType === 'mouse' && e.button !== 0 || !own()) { pan = { id: e.pointerId, p }; return; }
-      owner = e.pointerId; opt.down(V.dots(p), p);
+      held = e.pointerId; opt.down(V.dots(p), p);
     });
     over.addEventListener('pointermove', e => {
       const p = V.at(e); if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, p); if (tap && Math.hypot(p.x - tap.x, p.y - tap.y) > 9) tap = null;
       if (pinch && pts.size === 2) { const n = two(), f = n.d / (pinch.d || n.d); if (!(opt.pinch && opt.pinch(f, n.x, n.y, n.x - pinch.x, n.y - pinch.y))) { V.zoom(f, n.x, n.y); if (!V.fit) V.pan(n.x - pinch.x, n.y - pinch.y); } pinch = n; }
       else if (pan && pan.id === e.pointerId) { if (!V.fit && !tap) V.pan(p.x - pan.p.x, p.y - pan.p.y); if (!tap) pan.p = p; }   // all of it in sight: there is nothing to move
-      else if (owner === e.pointerId && opt.move && !tap) opt.move(V.dots(p), p);
+      else if (held === e.pointerId && opt.move && !tap) opt.move(V.dots(p), p);
     });
-    const up = e => { if (!pts.delete(e.pointerId)) return; const t = tap; tap = null; if (owner === e.pointerId) { owner = null; if (opt.up) opt.up(); } if (pan && pan.id === e.pointerId) pan = null; if (pts.size < 2) { if (pinch && opt.pinched) opt.pinched(); pinch = null; } if (!pts.size) { blocked = false; if (t && e.type === 'pointerup' && opt.tap) opt.tap(t, V.dots(t)); } };
+    const up = e => { if (!pts.delete(e.pointerId)) return; const t = tap; tap = null; if (held === e.pointerId) { held = null; if (opt.up) opt.up(); } if (pan && pan.id === e.pointerId) pan = null; if (pts.size < 2) { if (pinch && opt.pinched) opt.pinched(); pinch = null; } if (!pts.size) { blocked = false; if (t && e.type === 'pointerup' && opt.tap) opt.tap(t, V.dots(t)); } };
     over.addEventListener('pointerup', up); over.addEventListener('pointercancel', up); over.addEventListener('contextmenu', e => e.preventDefault());
     over.addEventListener('wheel', e => { e.preventDefault(); const p = V.at(e), f = Math.exp(-e.deltaY * 0.0016); if (opt.pinch && opt.pinch(f, p.x, p.y, 0, 0)) { if (opt.pinched) opt.pinched(true); return; } V.zoom(f, p.x, p.y); }, { passive: false });
     new ResizeObserver(() => { if (over.clientWidth) V.now(); }).observe(box); watchers.add(() => { if (isIn(over)) V.all(); });

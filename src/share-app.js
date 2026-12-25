@@ -7,7 +7,7 @@ const shareIds = () => [...new Set([...FRONT_BOOKS.map(b => b.id), ...FRONT_CURI
 // the address of the public page, or '' where there is none (inside an app, or a file, with no repository given to build.py)
 function shareBase() {
   const l = location; if (BUILD.kind !== 'app' && /^https?:$/.test(l.protocol) && !/^(localhost$|127\.|\[)/.test(l.hostname)) return l.origin + l.pathname.replace(/\/dev\/(index\.html)?$/, '/').replace(/index\.html$/, '');
-  if (!BUILD.repo) return ''; const [owner, name] = BUILD.repo.split('/'), host = owner.toLowerCase() + '.github.io'; return 'https://' + host + '/' + (name.toLowerCase() === host ? '' : name + '/');
+  if (!BUILD.repo) return ''; const [user, name] = BUILD.repo.split('/'), host = user.toLowerCase() + '.github.io'; return 'https://' + host + '/' + (name.toLowerCase() === host ? '' : name + '/');
 }
 // new entries are taken from the public site only: not from inside an app or from a file, where long ones get the plain message
 const shareStoreUp = () => !!BabelShare.store && BUILD.kind !== 'app' && /^https?:$/.test(location.protocol);

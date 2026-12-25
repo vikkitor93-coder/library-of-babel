@@ -194,9 +194,9 @@ async function wallBook(fn) { const w = WALL.open; if (!w) return; try { const [
   $('lpHang').onclick = () => { closeAll(); BabelGal.choose(); };
   $('lpDown').onclick = () => { const w = WALL.open; if (w.local) { IDB.del('gal-' + w.local); wallMemory.delete(w.local); } LS.set('hung', LS.get('hung', []).filter(x => x.id !== w.id)); goBack(); wallLoad(1); };
   $('lpReport').onclick = async () => {
-    const w = WALL.open; if (!w || !await ask({ head: 'Report this picture?', text: 'Its painter is not told. It disappears from this wall for you, and the owner of the site looks at it.', yes: 'Report it', no: 'Keep it' })) return;
+    const w = WALL.open; if (!w || !await ask({ head: 'Report this picture?', text: 'Its painter is not told. It disappears from this wall for you, and it gets looked at.', yes: 'Report it', no: 'Keep it' })) return;
     let why = ''; try { const r = await fetch(wallStore() + '/g/report/' + encodeURIComponent(w.id), { method: 'POST', credentials: 'omit' }); if (!r.ok) { try { why = (await r.json()).error; } catch (e) { why = 'other'; } } } catch (e) { why = 'offline'; }
-    if (why === 'offline' || why === 'busy' || why === 'full') { toast('The report could not be sent just now. Try again later.', 4000); return; } LS.set('reported', wallNope().concat(w.id).slice(-200)); const i = WALL.list.indexOf(w); if (i >= 0) { WALL.list[i] = null; wallPut(i, null); LD.tex.art.needsUpdate = true; LOB.bust++; wallFilms(); } wallDull(); goBack(); toast(why ? 'It is hidden for you. This page may not send reports.' : 'Thank you. It is hidden for you, and the owner will look at it.', 4500);
+    if (why === 'offline' || why === 'busy' || why === 'full') { toast('The report could not be sent just now. Try again later.', 4000); return; } LS.set('reported', wallNope().concat(w.id).slice(-200)); const i = WALL.list.indexOf(w); if (i >= 0) { WALL.list[i] = null; wallPut(i, null); LD.tex.art.needsUpdate = true; LOB.bust++; wallFilms(); } wallDull(); goBack(); toast(why ? 'It is hidden for you. This page may not send reports.' : 'Thank you. It is hidden for you, and it gets looked at.', 4500);
   };
 }
 /*@dev*/

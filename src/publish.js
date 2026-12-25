@@ -76,7 +76,7 @@ async function publishSite(token, repo, say) {
   const sheet = document.createElement('section'); sheet.id = 'pubSheet'; sheet.className = 'sheet hidden'; sheet.setAttribute('aria-label', 'Save to site');
   sheet.innerHTML = `<div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2>Save to site</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
   <div class="sh-body"><div class="card"><p id="pubWhat" style="margin-top:0"></p>
-    <label class="f">Repository (owner/name)<input id="pubRepo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="f">Repository (account/name)<input id="pubRepo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="f" style="display:block;margin-top:12px">GitHub token<input id="pubTok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <div class="row"><label class="chk"><input type="checkbox" id="pubKeep"> Keep the token on this phone</label></div>
     <div class="row"><button type="button" class="pri" id="pubGo" style="flex:1 1 100%;min-height:50px;font-size:18px">Save to site</button></div>
@@ -112,7 +112,7 @@ async function publishSite(token, repo, say) {
   $('pubGo').onclick = async () => {
     if (PUB.busy) return;
     const typed = $('pubTok').value.trim(), token = typed || pubToken(), repo = $('pubRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, '');
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { say('Type the repository as owner/name, for example yourname/library.'); return; }
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { say('Type the repository as account/name, for example yourname/library.'); return; }
     if (!token) { say('Paste your GitHub token first.'); return; }
     if (!/^github_pat_\w+$/.test(token)) { say(/^gh[a-z]_/.test(token) ? 'That is another kind of token, which can reach far more than this site. Make a fine-grained one (it starts with github_pat_).' : 'That does not look like a fine-grained token (it starts with github_pat_).'); return; }
     PUB.busy = true; $('pubGo').disabled = true;

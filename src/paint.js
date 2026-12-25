@@ -230,7 +230,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       } else for (const k of cells) put(k % 32768, k / 32768 | 0, charOf(s, k % 32768, k / 32768 | 0));
       cells.clear(); overlay(); keep(stats.redraw, performance.now() - t0);
     }
-    function overlay() { // page borders, edges, and whatever the owner adds (brush ring, caret, a block being placed)
+    function overlay() { // page borders, edges, and whatever the caller adds (brush ring, caret, a block being placed)
       const dpr = window.devicePixelRatio || 1, s = surf(), { W, H } = size();
       og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, cv.clientWidth, cv.clientHeight);
       if (V.lines && (s.nx > 1 || s.ny > 1)) { og.strokeStyle = opt.edge || 'rgba(110,26,28,.28)'; og.lineWidth = 1; og.beginPath(); for (let i = 1; i < s.nx; i++) { const x = Math.round(V.x + i * PC * CW * V.k) + 0.5; og.moveTo(x, V.y); og.lineTo(x, V.y + H * V.k); } for (let j = 1; j < s.ny; j++) { const y = Math.round(V.y + j * PL * CH * V.k) + 0.5; og.moveTo(V.x, y); og.lineTo(V.x + W * V.k, y); } og.stroke(); }
@@ -244,24 +244,24 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     V.refit = () => { V.fit = true; V.all(); };
     V.at = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     V.dots = p => ({ x: (p.x - V.x) / V.k, y: (p.y - V.y) / V.k });
-    // one finger or the left button is the owner's (down, move, up); two fingers, the wheel and the other buttons zoom and move
-    const pts = new Map(); let owner = null, pinch = null, pan = null, blocked = false;
+    // one finger or the left button is the caller's (down, move, up); two fingers, the wheel and the other buttons zoom and move
+    const pts = new Map(); let held = null, pinch = null, pan = null, blocked = false;
     const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
     cv.addEventListener('pointerdown', e => {
       e.preventDefault(); if (!big) return; try { cv.setPointerCapture(e.pointerId); } catch (err) { } const p = V.at(e); pts.set(e.pointerId, p);
-      if (pts.size === 2) { if (owner != null && opt.cancel) opt.cancel(); owner = null; pan = null; pinch = two(); blocked = true; return; }
+      if (pts.size === 2) { if (held != null && opt.cancel) opt.cancel(); held = null; pan = null; pinch = two(); blocked = true; return; }
       if (pts.size > 2 || blocked) return;
       if (e.pointerType === 'mouse' && e.button !== 0 || !opt.down) { pan = { id: e.pointerId, p }; return; }
-      owner = e.pointerId; opt.down(V.dots(p), e);
+      held = e.pointerId; opt.down(V.dots(p), e);
     });
     cv.addEventListener('pointermove', e => {
       const p = V.at(e); if (e.pointerType === 'mouse' && opt.hover) opt.hover(V.dots(p));
       if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, p);
       if (pinch && pts.size === 2) { const n = two(); V.zoom(n.d / (pinch.d || n.d), n.x, n.y); if (!V.fit) V.pan(n.x - pinch.x, n.y - pinch.y); pinch = n; }
       else if (pan && pan.id === e.pointerId) { V.pan(p.x - pan.p.x, p.y - pan.p.y); pan.p = p; }
-      else if (owner === e.pointerId && opt.move) { const t0 = performance.now(), list = e.getCoalescedEvents ? e.getCoalescedEvents() : []; opt.move((list.length ? list : [e]).map(q => V.dots(V.at(q)))); keep(stats.move, performance.now() - t0); }
+      else if (held === e.pointerId && opt.move) { const t0 = performance.now(), list = e.getCoalescedEvents ? e.getCoalescedEvents() : []; opt.move((list.length ? list : [e]).map(q => V.dots(V.at(q)))); keep(stats.move, performance.now() - t0); }
     });
-    const up = e => { if (!pts.delete(e.pointerId)) return; if (owner === e.pointerId) { owner = null; if (opt.up) opt.up(); } if (pan && pan.id === e.pointerId) pan = null; if (pts.size < 2) pinch = null; if (!pts.size) blocked = false; if (e.pointerType !== 'mouse' && opt.hover) opt.hover(null); };
+    const up = e => { if (!pts.delete(e.pointerId)) return; if (held === e.pointerId) { held = null; if (opt.up) opt.up(); } if (pan && pan.id === e.pointerId) pan = null; if (pts.size < 2) pinch = null; if (!pts.size) blocked = false; if (e.pointerType !== 'mouse' && opt.hover) opt.hover(null); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { if (!pts.size && opt.hover) opt.hover(null); });
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('wheel', e => { e.preventDefault(); const p = V.at(e); V.zoom(Math.exp(-e.deltaY * 0.0016), p.x, p.y); }, { passive: false });
@@ -709,7 +709,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
         msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000); let r, j = {};
         try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, hang, { preview: btoa(bytes) }, src.extra())) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
         if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
-        if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'The owner has already decided not to show this picture.' : 'Sent. It shows in the lobby after the owner approves it.'); done = true;
+        if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
     } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
     finally { if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', () => closeAll()); } } }

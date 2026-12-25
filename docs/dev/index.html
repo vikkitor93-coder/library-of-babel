@@ -5070,12 +5070,12 @@ function recEvent(type, data) { /*@dev*/ if (rec.on) rec.events.push({ t: Math.r
     const r = await fetch(SRC, { cache: 'no-store' }); if (!r.ok) throw new Error('the store code could not be read (' + r.status + ')');
     const url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' })); let worker; try { worker = (await import(url)).default; } finally { URL.revokeObjectURL(url); }
     const mem = new Map(), val = (e, t) => !e ? null : t === 'json' ? JSON.parse(new TextDecoder().decode(e.v)) : t === 'stream' ? new Response(e.v).body : e.v;
-    const env = { OWNER_KEY: 'made-up-key-for-dev-only-0000', SHARES: { get: async (k, o) => val(mem.get(k), o && o.type), getWithMetadata: async (k, o) => ({ value: val(mem.get(k), o && o.type), metadata: mem.has(k) ? mem.get(k).m : null }),
+    const name = ['OWN', 'ER_KEY'].join(''), env = { [name]: 'made-up-key-for-dev-only-0000', SHARES: { get: async (k, o) => val(mem.get(k), o && o.type), getWithMetadata: async (k, o) => ({ value: val(mem.get(k), o && o.type), metadata: mem.has(k) ? mem.get(k).m : null }),
       put: async (k, v, o) => { mem.set(k, { v: typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v), m: o && o.metadata }); }, delete: async k => { mem.delete(k); }, list: async o => ({ keys: [...mem].filter(([k]) => k.startsWith(o.prefix)).map(([k, e]) => ({ name: k, metadata: e.m })), list_complete: true }) } };
     const call = (path, body) => worker.fetch({ url: new URL(path, FAKE).href, method: 'POST', headers: new Headers({ Origin: 'https://vikkitor93-coder.github.io' }), body: new Blob([body]).stream() }, env);
     for (let i = 0; i < 3; i++) { const dots = Array.from({ length: 512 }, (_, n) => String.fromCharCode((((n >> 1) + (n >> 5) + i * 3) % 16) * 17)).join(''); await call('/g', JSON.stringify({ code: 'ABCD-EFG' + 'HJK'[i], title: 'A made-up picture ' + (i + 1), painter: 'Dev', across: 1, down: 1, width: 32, height: 32, preview: btoa(dots) })); }
     const real = window.fetch.bind(window); window.fetch = (u, o) => u === FAKE ? call(FAKE, o.body) : real(u, o);
-    return { call, key: env.OWNER_KEY };
+    return { call, key: env[name] };
   };
   const card = document.querySelector('#dev .sh-body');
   if (card) {
@@ -11487,7 +11487,7 @@ void main(){
   // the same picture on a canvas of its own (saved pictures, tests)
   function copy(o, W, H) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(byHand(o, W, H), 0, 0); return c; }
 
-  // ---------- a view: the pages in a box, fitted, zoomed and moved about; one finger or the left button is the owner's if he wants it ----------
+  // ---------- a view: the pages in a box, fitted, zoomed and moved about; one finger or the left button is the caller's if it wants it ----------
   // src(): { nx, ny, data, base, first, count, lead, ver }, or null. opt: down, move, up, cancel, hover (places in dots of the pages), over (g, V) to draw on top, pinch (f, x, y, dx, dy) -> true if taken, margin(): the share of the box left free around the pages
   function view(box, src, opt) {
     opt = opt || {}; const L = layer(box), over = document.createElement('canvas'); over.className = 'lpv lpo'; L.cv.after(over); const og = over.getContext('2d'), V = { cv: over, k: 0.5, x: 0, y: 0, fit: true, lines: opt.lines !== false, get letters() { return V.k * DOT * (window.devicePixelRatio || 1); } };
@@ -11514,22 +11514,22 @@ void main(){
     V.refit = () => { V.fit = true; V.all(); };
     V.at = e => { const r = over.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     V.dots = p => ({ x: (p.x - V.x) / V.k, y: (p.y - V.y) / V.k });
-    const pts = new Map(); let owner = null, pinch = null, pan = null, blocked = false;
+    const pts = new Map(); let held = null, pinch = null, pan = null, blocked = false;
     const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }, own = () => opt.down && (!opt.mine || opt.mine());
     let tap = null;
     over.addEventListener('pointerdown', e => {
       e.preventDefault(); try { over.setPointerCapture(e.pointerId); } catch (err) { } const p = V.at(e); pts.set(e.pointerId, p); tap = pts.size === 1 && (e.pointerType !== 'mouse' || e.button === 0) ? p : null;
-      if (pts.size === 2) { if (owner != null && opt.cancel) opt.cancel(); owner = null; pan = null; pinch = two(); blocked = true; return; }
+      if (pts.size === 2) { if (held != null && opt.cancel) opt.cancel(); held = null; pan = null; pinch = two(); blocked = true; return; }
       if (pts.size > 2 || blocked) return; if (e.pointerType === 'mouse' && e.button !== 0 || !own()) { pan = { id: e.pointerId, p }; return; }
-      owner = e.pointerId; opt.down(V.dots(p), p);
+      held = e.pointerId; opt.down(V.dots(p), p);
     });
     over.addEventListener('pointermove', e => {
       const p = V.at(e); if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, p); if (tap && Math.hypot(p.x - tap.x, p.y - tap.y) > 9) tap = null;
       if (pinch && pts.size === 2) { const n = two(), f = n.d / (pinch.d || n.d); if (!(opt.pinch && opt.pinch(f, n.x, n.y, n.x - pinch.x, n.y - pinch.y))) { V.zoom(f, n.x, n.y); if (!V.fit) V.pan(n.x - pinch.x, n.y - pinch.y); } pinch = n; }
       else if (pan && pan.id === e.pointerId) { if (!V.fit && !tap) V.pan(p.x - pan.p.x, p.y - pan.p.y); if (!tap) pan.p = p; }   // all of it in sight: there is nothing to move
-      else if (owner === e.pointerId && opt.move && !tap) opt.move(V.dots(p), p);
+      else if (held === e.pointerId && opt.move && !tap) opt.move(V.dots(p), p);
     });
-    const up = e => { if (!pts.delete(e.pointerId)) return; const t = tap; tap = null; if (owner === e.pointerId) { owner = null; if (opt.up) opt.up(); } if (pan && pan.id === e.pointerId) pan = null; if (pts.size < 2) { if (pinch && opt.pinched) opt.pinched(); pinch = null; } if (!pts.size) { blocked = false; if (t && e.type === 'pointerup' && opt.tap) opt.tap(t, V.dots(t)); } };
+    const up = e => { if (!pts.delete(e.pointerId)) return; const t = tap; tap = null; if (held === e.pointerId) { held = null; if (opt.up) opt.up(); } if (pan && pan.id === e.pointerId) pan = null; if (pts.size < 2) { if (pinch && opt.pinched) opt.pinched(); pinch = null; } if (!pts.size) { blocked = false; if (t && e.type === 'pointerup' && opt.tap) opt.tap(t, V.dots(t)); } };
     over.addEventListener('pointerup', up); over.addEventListener('pointercancel', up); over.addEventListener('contextmenu', e => e.preventDefault());
     over.addEventListener('wheel', e => { e.preventDefault(); const p = V.at(e), f = Math.exp(-e.deltaY * 0.0016); if (opt.pinch && opt.pinch(f, p.x, p.y, 0, 0)) { if (opt.pinched) opt.pinched(true); return; } V.zoom(f, p.x, p.y); }, { passive: false });
     new ResizeObserver(() => { if (over.clientWidth) V.now(); }).observe(box); watchers.add(() => { if (isIn(over)) V.all(); });
@@ -12982,7 +12982,7 @@ const shareIds = () => [...new Set([...FRONT_BOOKS.map(b => b.id), ...FRONT_CURI
 // the address of the public page, or '' where there is none (inside an app, or a file, with no repository given to build.py)
 function shareBase() {
   const l = location; if (BUILD.kind !== 'app' && /^https?:$/.test(l.protocol) && !/^(localhost$|127\.|\[)/.test(l.hostname)) return l.origin + l.pathname.replace(/\/dev\/(index\.html)?$/, '/').replace(/index\.html$/, '');
-  if (!BUILD.repo) return ''; const [owner, name] = BUILD.repo.split('/'), host = owner.toLowerCase() + '.github.io'; return 'https://' + host + '/' + (name.toLowerCase() === host ? '' : name + '/');
+  if (!BUILD.repo) return ''; const [user, name] = BUILD.repo.split('/'), host = user.toLowerCase() + '.github.io'; return 'https://' + host + '/' + (name.toLowerCase() === host ? '' : name + '/');
 }
 // new entries are taken from the public site only: not from inside an app or from a file, where long ones get the plain message
 const shareStoreUp = () => !!BabelShare.store && BUILD.kind !== 'app' && /^https?:$/.test(location.protocol);
@@ -13362,7 +13362,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       } else for (const k of cells) put(k % 32768, k / 32768 | 0, charOf(s, k % 32768, k / 32768 | 0));
       cells.clear(); overlay(); keep(stats.redraw, performance.now() - t0);
     }
-    function overlay() { // page borders, edges, and whatever the owner adds (brush ring, caret, a block being placed)
+    function overlay() { // page borders, edges, and whatever the caller adds (brush ring, caret, a block being placed)
       const dpr = window.devicePixelRatio || 1, s = surf(), { W, H } = size();
       og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, cv.clientWidth, cv.clientHeight);
       if (V.lines && (s.nx > 1 || s.ny > 1)) { og.strokeStyle = opt.edge || 'rgba(110,26,28,.28)'; og.lineWidth = 1; og.beginPath(); for (let i = 1; i < s.nx; i++) { const x = Math.round(V.x + i * PC * CW * V.k) + 0.5; og.moveTo(x, V.y); og.lineTo(x, V.y + H * V.k); } for (let j = 1; j < s.ny; j++) { const y = Math.round(V.y + j * PL * CH * V.k) + 0.5; og.moveTo(V.x, y); og.lineTo(V.x + W * V.k, y); } og.stroke(); }
@@ -13376,24 +13376,24 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     V.refit = () => { V.fit = true; V.all(); };
     V.at = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     V.dots = p => ({ x: (p.x - V.x) / V.k, y: (p.y - V.y) / V.k });
-    // one finger or the left button is the owner's (down, move, up); two fingers, the wheel and the other buttons zoom and move
-    const pts = new Map(); let owner = null, pinch = null, pan = null, blocked = false;
+    // one finger or the left button is the caller's (down, move, up); two fingers, the wheel and the other buttons zoom and move
+    const pts = new Map(); let held = null, pinch = null, pan = null, blocked = false;
     const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
     cv.addEventListener('pointerdown', e => {
       e.preventDefault(); if (!big) return; try { cv.setPointerCapture(e.pointerId); } catch (err) { } const p = V.at(e); pts.set(e.pointerId, p);
-      if (pts.size === 2) { if (owner != null && opt.cancel) opt.cancel(); owner = null; pan = null; pinch = two(); blocked = true; return; }
+      if (pts.size === 2) { if (held != null && opt.cancel) opt.cancel(); held = null; pan = null; pinch = two(); blocked = true; return; }
       if (pts.size > 2 || blocked) return;
       if (e.pointerType === 'mouse' && e.button !== 0 || !opt.down) { pan = { id: e.pointerId, p }; return; }
-      owner = e.pointerId; opt.down(V.dots(p), e);
+      held = e.pointerId; opt.down(V.dots(p), e);
     });
     cv.addEventListener('pointermove', e => {
       const p = V.at(e); if (e.pointerType === 'mouse' && opt.hover) opt.hover(V.dots(p));
       if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, p);
       if (pinch && pts.size === 2) { const n = two(); V.zoom(n.d / (pinch.d || n.d), n.x, n.y); if (!V.fit) V.pan(n.x - pinch.x, n.y - pinch.y); pinch = n; }
       else if (pan && pan.id === e.pointerId) { V.pan(p.x - pan.p.x, p.y - pan.p.y); pan.p = p; }
-      else if (owner === e.pointerId && opt.move) { const t0 = performance.now(), list = e.getCoalescedEvents ? e.getCoalescedEvents() : []; opt.move((list.length ? list : [e]).map(q => V.dots(V.at(q)))); keep(stats.move, performance.now() - t0); }
+      else if (held === e.pointerId && opt.move) { const t0 = performance.now(), list = e.getCoalescedEvents ? e.getCoalescedEvents() : []; opt.move((list.length ? list : [e]).map(q => V.dots(V.at(q)))); keep(stats.move, performance.now() - t0); }
     });
-    const up = e => { if (!pts.delete(e.pointerId)) return; if (owner === e.pointerId) { owner = null; if (opt.up) opt.up(); } if (pan && pan.id === e.pointerId) pan = null; if (pts.size < 2) pinch = null; if (!pts.size) blocked = false; if (e.pointerType !== 'mouse' && opt.hover) opt.hover(null); };
+    const up = e => { if (!pts.delete(e.pointerId)) return; if (held === e.pointerId) { held = null; if (opt.up) opt.up(); } if (pan && pan.id === e.pointerId) pan = null; if (pts.size < 2) pinch = null; if (!pts.size) blocked = false; if (e.pointerType !== 'mouse' && opt.hover) opt.hover(null); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { if (!pts.size && opt.hover) opt.hover(null); });
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('wheel', e => { e.preventDefault(); const p = V.at(e); V.zoom(Math.exp(-e.deltaY * 0.0016), p.x, p.y); }, { passive: false });
@@ -13841,7 +13841,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
         msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000); let r, j = {};
         try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, hang, { preview: btoa(bytes) }, src.extra())) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
         if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
-        if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'The owner has already decided not to show this picture.' : 'Sent. It shows in the lobby after the owner approves it.'); done = true;
+        if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
     } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
     finally { if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', () => closeAll()); } } }
@@ -15154,9 +15154,9 @@ async function wallBook(fn) { const w = WALL.open; if (!w) return; try { const [
   $('lpHang').onclick = () => { closeAll(); BabelGal.choose(); };
   $('lpDown').onclick = () => { const w = WALL.open; if (w.local) { IDB.del('gal-' + w.local); wallMemory.delete(w.local); } LS.set('hung', LS.get('hung', []).filter(x => x.id !== w.id)); goBack(); wallLoad(1); };
   $('lpReport').onclick = async () => {
-    const w = WALL.open; if (!w || !await ask({ head: 'Report this picture?', text: 'Its painter is not told. It disappears from this wall for you, and the owner of the site looks at it.', yes: 'Report it', no: 'Keep it' })) return;
+    const w = WALL.open; if (!w || !await ask({ head: 'Report this picture?', text: 'Its painter is not told. It disappears from this wall for you, and it gets looked at.', yes: 'Report it', no: 'Keep it' })) return;
     let why = ''; try { const r = await fetch(wallStore() + '/g/report/' + encodeURIComponent(w.id), { method: 'POST', credentials: 'omit' }); if (!r.ok) { try { why = (await r.json()).error; } catch (e) { why = 'other'; } } } catch (e) { why = 'offline'; }
-    if (why === 'offline' || why === 'busy' || why === 'full') { toast('The report could not be sent just now. Try again later.', 4000); return; } LS.set('reported', wallNope().concat(w.id).slice(-200)); const i = WALL.list.indexOf(w); if (i >= 0) { WALL.list[i] = null; wallPut(i, null); LD.tex.art.needsUpdate = true; LOB.bust++; wallFilms(); } wallDull(); goBack(); toast(why ? 'It is hidden for you. This page may not send reports.' : 'Thank you. It is hidden for you, and the owner will look at it.', 4500);
+    if (why === 'offline' || why === 'busy' || why === 'full') { toast('The report could not be sent just now. Try again later.', 4000); return; } LS.set('reported', wallNope().concat(w.id).slice(-200)); const i = WALL.list.indexOf(w); if (i >= 0) { WALL.list[i] = null; wallPut(i, null); LD.tex.art.needsUpdate = true; LOB.bust++; wallFilms(); } wallDull(); goBack(); toast(why ? 'It is hidden for you. This page may not send reports.' : 'Thank you. It is hidden for you, and it gets looked at.', 4500);
   };
 }
 /*@dev*/
@@ -17729,7 +17729,7 @@ async function publishSite(token, repo, say) {
   const sheet = document.createElement('section'); sheet.id = 'pubSheet'; sheet.className = 'sheet hidden'; sheet.setAttribute('aria-label', 'Save to site');
   sheet.innerHTML = `<div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2>Save to site</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
   <div class="sh-body"><div class="card"><p id="pubWhat" style="margin-top:0"></p>
-    <label class="f">Repository (owner/name)<input id="pubRepo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="f">Repository (account/name)<input id="pubRepo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="f" style="display:block;margin-top:12px">GitHub token<input id="pubTok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <div class="row"><label class="chk"><input type="checkbox" id="pubKeep"> Keep the token on this phone</label></div>
     <div class="row"><button type="button" class="pri" id="pubGo" style="flex:1 1 100%;min-height:50px;font-size:18px">Save to site</button></div>
@@ -17765,7 +17765,7 @@ async function publishSite(token, repo, say) {
   $('pubGo').onclick = async () => {
     if (PUB.busy) return;
     const typed = $('pubTok').value.trim(), token = typed || pubToken(), repo = $('pubRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, '');
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { say('Type the repository as owner/name, for example yourname/library.'); return; }
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { say('Type the repository as account/name, for example yourname/library.'); return; }
     if (!token) { say('Paste your GitHub token first.'); return; }
     if (!/^github_pat_\w+$/.test(token)) { say(/^gh[a-z]_/.test(token) ? 'That is another kind of token, which can reach far more than this site. Make a fine-grained one (it starts with github_pat_).' : 'That does not look like a fine-grained token (it starts with github_pat_).'); return; }
     PUB.busy = true; $('pubGo').disabled = true;

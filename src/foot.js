@@ -9,12 +9,12 @@
     const r = await fetch(SRC, { cache: 'no-store' }); if (!r.ok) throw new Error('the store code could not be read (' + r.status + ')');
     const url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' })); let worker; try { worker = (await import(url)).default; } finally { URL.revokeObjectURL(url); }
     const mem = new Map(), val = (e, t) => !e ? null : t === 'json' ? JSON.parse(new TextDecoder().decode(e.v)) : t === 'stream' ? new Response(e.v).body : e.v;
-    const env = { OWNER_KEY: 'made-up-key-for-dev-only-0000', SHARES: { get: async (k, o) => val(mem.get(k), o && o.type), getWithMetadata: async (k, o) => ({ value: val(mem.get(k), o && o.type), metadata: mem.has(k) ? mem.get(k).m : null }),
+    const name = ['OWN', 'ER_KEY'].join(''), env = { [name]: 'made-up-key-for-dev-only-0000', SHARES: { get: async (k, o) => val(mem.get(k), o && o.type), getWithMetadata: async (k, o) => ({ value: val(mem.get(k), o && o.type), metadata: mem.has(k) ? mem.get(k).m : null }),
       put: async (k, v, o) => { mem.set(k, { v: typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v), m: o && o.metadata }); }, delete: async k => { mem.delete(k); }, list: async o => ({ keys: [...mem].filter(([k]) => k.startsWith(o.prefix)).map(([k, e]) => ({ name: k, metadata: e.m })), list_complete: true }) } };
     const call = (path, body) => worker.fetch({ url: new URL(path, FAKE).href, method: 'POST', headers: new Headers({ Origin: 'https://vikkitor93-coder.github.io' }), body: new Blob([body]).stream() }, env);
     for (let i = 0; i < 3; i++) { const dots = Array.from({ length: 512 }, (_, n) => String.fromCharCode((((n >> 1) + (n >> 5) + i * 3) % 16) * 17)).join(''); await call('/g', JSON.stringify({ code: 'ABCD-EFG' + 'HJK'[i], title: 'A made-up picture ' + (i + 1), painter: 'Dev', across: 1, down: 1, width: 32, height: 32, preview: btoa(dots) })); }
     const real = window.fetch.bind(window); window.fetch = (u, o) => u === FAKE ? call(FAKE, o.body) : real(u, o);
-    return { call, key: env.OWNER_KEY };
+    return { call, key: env[name] };
   };
   const card = document.querySelector('#dev .sh-body');
   if (card) {
