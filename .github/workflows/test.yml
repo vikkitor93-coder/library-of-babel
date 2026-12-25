@@ -4,7 +4,7 @@ name: tests
 on:
   workflow_dispatch:
   push:
-    branches: ['test-*']
+    branches: ['test-*', '!test-quick-*']      # quick checks bring their own workflow (tools/gh-quick.yml)
 permissions:
   contents: read
 concurrency:

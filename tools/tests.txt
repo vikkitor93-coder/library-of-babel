@@ -39,6 +39,8 @@ r3                shared   34  node test/r3.js
 carry             shared   72  node test/carry.js
 fall              shared   43  node test/fall.js
 ends              shared   52  node test/ends.js $HTML
+bottom-near       shared   60  node test/bottom.js $HTML fall,eta,walk,people,rail,dev
+bottom-far        shared   90  node test/bottom.js $HTML far
 books-clear       shared   20  node test/books-clear.js
 titles            shared   30  node test/titles.js
 rows              shared   41  node test/rows.js

@@ -52,7 +52,7 @@ const route = r => { const u = r.request().url();
     for (let i = 0; i < 5; i++) up(); const top = B.BM.sNum(s.floor); for (let i = 0; i < 5; i++) down(); return { fell, top: top - f0, back: B.BM.sNum(s.floor) - f0 }; });
   ok('stairwell 5 floors up and 5 down: never falls', r.fell === 0 && r.top === 5 && r.back === 0, JSON.stringify(r));
   // 4. deliberate jump over the railing, reach terminal speed, Grab works
-  r = await page.evaluate(() => { const B = BabelTests, s = B.st; B.teleport(B.BM.S(0), B.BM.S(0), 0, null, 300); s.z = -(B.railZ() + 0.45); s.yaw = Math.PI; B.sim(5, 0, 0); B.jump(); B.sim(2, 0, 0); B.sim(120, 0, -1); B.sim(400, 0, 0);
+  r = await page.evaluate(() => { const B = BabelTests, s = B.st; B.teleport(B.BM.S(0), B.BM.S(0), 0, null, 300); s.z = -(B.railZ() + 0.45); s.yaw = Math.PI; B.sim(5, 0, 0); B.jump(); B.sim(2, 0, 0); B.sim(60, 0, -1); B.sim(400, 0, 0);
     const v = -B.pl.vy, chose = B.pl.chose, can = B.canGrab(), g = B.grabRail(); B.sim(60, 0, 0); return { v: +v.toFixed(1), chose, can, g, ground: B.pl.ground, falling: B.pl.falling }; });
   ok('jump over the railing, fall at terminal speed, Grab catches a railing', r.v > 35 && r.chose && r.can && r.g && r.ground && !r.falling, JSON.stringify(r));
   r = await page.evaluate(() => { const B = BabelTests, s = B.st; s.z = -(B.railZ() - 6); s.y = 1; B.pl.chose = true; B.pl.onRail = true; B.sim(120, 0, 0); const far = !B.canGrab() && B.pl.falling; B.wakeInBed(); B.sim(60, 0, 0); return { far, ground: B.pl.ground, inRoom: s.z < -B.wallZ() }; });

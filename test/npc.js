@@ -73,6 +73,49 @@ const perfOnly = process.argv.includes('--perf');
     NPCDev.clear(); window.__noRender = false; return res; });
   for (const k of ['dangle', 'lean', 'sleep', 'readSit', 'read']) ok('pose "' + k + '" clear of railing / bed frame / shelves / floor (3 heights, 4 moments)', r[k].bad === 0, JSON.stringify(r[k]));
   ok('asleep: head on the pillow end, lying along the bed, blanket on', r.bed.head[0] > 4.45 && r.bed.head[0] < 4.9 && Math.abs(r.bed.head[2] - r.bed.bedZ) < 0.1 && r.bed.head[1] > 0.68 && r.bed.head[1] < 0.9 && r.bed.cover, JSON.stringify(r.bed));
+  // 3d. how fast people move. One person of each activity, drawn picture by picture; the library's clock is stepped by hand.
+  // Hands and hips are read from the drawn parts, the hands from the trunk
+  const mv = await E(() => { const B = BabelTests, s = B.st; window.__noRender = true; NPCDev.clear(); B.teleport(B.BM.S(0), B.BM.S(0), 0, null, 600);
+    const set = (act, h, pseed, stay) => { const r = NPCDev.show(act, 'hold', 0, { h, pseed }), e = r.e; e.t1 += stay - 30; s.x = r.pos[0] + 1.5; s.z = r.pos[2]; s.y = r.pos[1]; const c = NPCDev.cam; c.position.set(s.x, s.y + 1.62, s.z); c.rotation.set(0, Math.PI / 2, 0); c.updateMatrixWorld(true); return e; };
+    const draw = m => { B.NPC.frozenAt = 360 + m; B.npcRender(); }, at = k => NPCDev.partPos(k), rel = k => { const a = at(k), t = at('torso'); return [a[0] - t[0], a[1] - t[1], a[2] - t[2]]; }, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    // a trace of the stay of one person: n seconds at fps pictures a second, the clock at speed times its usual rate
+    const trace = (act, h, pseed, sec, fps, speed, f) => { BabelTime.setSpeed(speed || 1); const e = set(act, h, pseed, (sec + 5) * (speed || 1)), m0 = e.tA + e.dIn, out = []; for (let i = 0; i <= sec * fps; i++) { draw(m0 + i / fps * (speed || 1)); out.push(f()); } BabelTime.setSpeed(1); return out; };
+    // how often a value swings up: passes above 70% of its range after having been below 30%
+    const swings = (a, least) => { const lo = Math.min(...a), hi = Math.max(...a); let n = 0, up = true; if (hi - lo < (least || 0.005)) return 0; for (const v of a) { if (!up && v > lo + 0.7 * (hi - lo)) { up = true; n++; } else if (up && v < lo + 0.3 * (hi - lo)) up = false; } return n; };
+    const res = { bites: [] }, NPC_ = B.NPC;
+    for (const [h, seed] of [[1.55, 1], [1.7, 2], [1.75, 3], [1.82, 4], [1.9, 5], [1.65, 6]]) res.bites.push(+(swings(trace('kiosk', h, seed, 180, 20, 1, () => at('handR')[1])) / 3).toFixed(1));
+    // the same movement at any frame rate and clock speed: compared every half second
+    const hand = (fps, speed) => trace('kiosk', 1.75, 3, 40, fps, speed, () => rel('handR')).filter((v, i) => i % (fps / 2) === 0), ref = hand(60), differ = a => Math.max(...a.map((v, i) => dist(v, ref[i])));
+    res.fps = { f20: differ(hand(20)), f30: differ(hand(30)), clock10: differ(hand(30, 10)), clockHalf: differ(hand(30, 0.5)) };
+    // the fastest hand (from the trunk) and hips, from getting into the activity to getting out of it again
+    res.hand = {}; res.stay = {}; res.hips = {}; for (const act of ['stand', 'read', 'readSit', 'kiosk', 'fountain', 'bath', 'sink', 'dangle', 'lean', 'stairs', 'sleep']) { const e = set(act, 1.75, 1, 30); let prev = null, vh = 0, vs = 0, vp = 0;
+      for (let m = e.tA; m < e.t1; m += 1 / 60) { draw(m); const now = [rel('handL'), rel('handR'), at('torso')]; if (prev) { const v = Math.max(dist(now[0], prev[0]), dist(now[1], prev[1])) * 60; vh = Math.max(vh, v); if (m > e.tA + e.dIn + 0.02 && m < e.t1 - e.dOut) vs = Math.max(vs, v); vp = Math.max(vp, dist(now[2], prev[2]) * 60); } prev = now; }
+      res.hand[act] = +vh.toFixed(2); res.stay[act] = +vs.toFixed(2); res.hips[act] = +vp.toFixed(2); }
+    res.rub = swings(trace('sink', 1.75, 1, 10, 60, 1, () => at('handL')[0] + at('handL')[2])) / 10;
+    { const a = trace('read', 1.75, 1, 90, 20, 1, () => at('page')[3]); let last = -99, n = 0; a.forEach((v, i) => { if (v && i - last > 40) n++; if (v) last = i; }); res.turns = +(n / 1.5).toFixed(1); }   /* a turn: the page shows after 2 s without */   // a minute
+    res.legs = swings(trace('dangle', 1.75, 1, 60, 20, 1, () => { const a = rel('footL'); return a[0] + a[1] + a[2]; }));   // a minute
+    res.looks = swings(trace('stand', 1.75, 1, 120, 10, 1, () => { const m = new THREE.Matrix4(); NPC_.parts[1].getMatrixAt(NPC_.list.find(x => x.p === B.NPC.demo.p).idx, m); return Math.atan2(m.elements[8], m.elements[10]); })) / 2;   // a minute
+    // breathing, asleep: the chest of the near body, the real clock stepped by hand
+    { const real = performance.now.bind(performance); let t = real(); performance.now = () => t; const y = trace('sleep', 1.75, 1, 0, 1, 1, () => 0) && [], e = set('sleep', 1.75, 1, 90);
+      B.NPC.frozen = false; for (let i = 0; i < 600; i++) { t += 100; s.time = 360 + e.tA + e.dIn + 5; B.npcRender();   // not frozen: frozen people do not breathe
+        const q = NPCDev.body(); if (q) { const o = q.bones, b = q.B.CHE * 16 + 12, a = q.B.TOR * 16 + 12; y.push(o[b] - o[a] + o[b + 1] - o[a + 1] + o[b + 2] - o[a + 2]); } } performance.now = real; res.breaths = y.length ? swings(y, 0.0005) : 0; }
+    // walking: steps a second, and the distance covered a step
+    { const r = NPCDev.show('stand', 'walk', 0, { from: [20, NPCDev.spots().laneA, 0], x: 40 }), e = r.e, T = e.tA - e.t0; let n = 0, side = 0, path = 0, prev = null, secs = 0;
+      for (let m = e.t0 + 2; m < e.t0 + T - 2; m += 1 / 60) { draw(m); const l = at('footL'), rt = at('footR'), t = at('torso'); s.x = t[0] + 1.5; s.z = t[2]; const c = NPCDev.cam; c.position.set(s.x, s.y + 1.62, s.z); c.updateMatrixWorld(true); const d = (l[0] - rt[0]) * Math.sign(40 - 20), k = d > 0.15 ? 1 : d < -0.15 ? -1 : side; if (side && k !== side) n++; side = k; if (prev) { path += Math.hypot(t[0] - prev[0], t[2] - prev[2]); secs += 1 / 60; } prev = t; }
+      res.walk = { stepsPerS: +(n / secs).toFixed(2), m_per_s: +(path / secs).toFixed(2) }; }
+    NPCDev.clear(); window.__noRender = false; return res; });
+  out.push('INFO rates: ' + JSON.stringify(mv)); console.log(out[out.length - 1]);
+  ok('eating: 5 to 12 bites a minute (6 people, 3 minutes each)', mv.bites.every(v => v >= 5 && v <= 12), mv.bites.join(','));
+  ok('no hand faster than 1 m/s from the trunk while someone stays at something (11 activities)', Object.values(mv.stay).every(v => v <= 1), JSON.stringify(mv.stay));
+  ok('no hand faster than 2.2 m/s from the trunk getting into an activity or out of it', Object.values(mv.hand).every(v => v <= 2.2), JSON.stringify(mv.hand));
+  ok('no hips faster than 1.5 m/s sitting down, lying down and getting up', Object.values(mv.hips).every(v => v <= 1.5), JSON.stringify(mv.hips));
+  ok('the same movement at 20, 30 and 60 pictures a second and with the clock at 10x and 0.5x (hand within 1 cm)', Object.values(mv.fps).every(v => v <= 0.01), JSON.stringify(mv.fps));
+  ok('washing hands: 0.5 to 3 rubs a second', mv.rub >= 0.5 && mv.rub <= 3, mv.rub);
+  ok('reading: 2 to 10 page turns a minute', mv.turns >= 2 && mv.turns <= 10, mv.turns);
+  ok('sitting at the edge: legs swing 5 to 40 times a minute', mv.legs >= 5 && mv.legs <= 40, mv.legs);
+  ok('standing: a look around 1 to 8 times a minute', mv.looks >= 1 && mv.looks <= 8, mv.looks);
+  ok('asleep: 12 to 16 breaths a minute', mv.breaths >= 12 && mv.breaths <= 16, mv.breaths);
+  ok('walking: 1.4 to 2.5 steps a second, 0.45 to 0.85 m a step', mv.walk.stepsPerS >= 1.4 && mv.walk.stepsPerS <= 2.5 && mv.walk.m_per_s / mv.walk.stepsPerS >= 0.45 && mv.walk.m_per_s / mv.walk.stepsPerS <= 0.85, JSON.stringify(mv.walk));
   }
   // 3b. the smocks of the real people near you stay on them. Measured right after a jump, when their bodies are taken over from other people, and in the next frames
   const cl = await E(async () => { const B = BabelTests, s = B.st, ready = async () => { for (let i = 0; i < 400 && (B.EDGE.req || !B.EDGE.info); i++) await new Promise(r => setTimeout(r, 10)); }; if (!window.NPCDev || !NPCDev.cloth) return null; NPCDev.clear(); window.__noRender = true; let n = 0, bad = 0, worst = { d: 0 };

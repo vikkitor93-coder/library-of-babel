@@ -5,7 +5,7 @@
 // Which cells exist: far from every edge the page knows at once (edgeFarAway); near one the worker works it out
 // (edgeInfo) once per teleport. After that each test is a few additions, exact within 400,000 cells.
 // =====================================================================
-const EDGE = { nF: 0, nS: 0, info: null, oF: 0, oS: 0, req: null, ver: 0, key: '', grid: null, gR: null, any: false, shown: false, far: null, grp: null, em: null, ckey: '', prime: null, dim: null };
+const EDGE = { nF: 0, nS: 0, info: null, oF: 0, oS: 0, req: null, ver: 0, key: '', grid: null, gR: null, any: false, shown: false, far: null, grp: null, em: null, ckey: '', prime: null, dim: null, place: 0, safe: false };
 function edgeShift() { return typeof fallQ !== 'undefined' ? fallQ.shift || 0 : 0; }
 // true when every place within 500,000 floors and segments of (f, s) certainly exists. Nearly every place in the library passes, so an
 // ordinary teleport never waits for the worker. It looks at the top digits only: a code is 2 |v| or 2 |v| - 1, the numbers above digit m
@@ -20,7 +20,7 @@ function edgeLastBook() {
 function edgePrime(f, s, info) { if (info) EDGE.prime = { f, s, info }; }
 // find out where the library ends around the place we are at; keep = use the old answer until the new one comes (a long walk)
 function edgeRequest(keep) {
-  const r = { oF: 0, oS: 0 }, done = info => { EDGE.info = info; EDGE.oF = r.oF; EDGE.oS = r.oS; EDGE.req = null; EDGE.ver++; EDGE.key = ''; if (typeof NPC !== 'undefined') NPC.dirty = true; edgeComeIn(); };
+  const r = { oF: 0, oS: 0 }, done = info => { EDGE.info = info; EDGE.oF = r.oF; EDGE.oS = r.oS; EDGE.req = null; EDGE.ver++; EDGE.key = ''; if (typeof NPC !== 'undefined') NPC.dirty = true; edgeComeIn(); if (EDGE.safe) { EDGE.safe = false; ensureSafe(); } };
   if (!keep) { EDGE.info = null; EDGE.oF = EDGE.oS = 0; EDGE.key = ''; EDGE.any = false; EDGE.ckey = ''; }
   const p = EDGE.prime; EDGE.prime = null;
   if (p && p.f === st.floor && p.s === st.seg) { done(p.info); return; }
@@ -38,6 +38,7 @@ function edgeMoved(step) {
     if (EDGE.info && !EDGE.req && (Math.abs(EDGE.oF) > 150000 || Math.abs(EDGE.oS) > 150000)) edgeRequest(true);
     return;
   }
+  if (!step) EDGE.place++;                                     // counts the jumps from place to place
   pl.dead = null; edgeRequest(false);
 }
 const edgeReady = () => !!EDGE.info;
@@ -73,6 +74,10 @@ function edgeUniforms() {
 }
 const edgeStat = (fi, si) => edgeStatAbs(EDGE.oF + edgeShift() + fi, EDGE.oS + si);   // from where the player really is (falls included)
 const edgeStatA = (fi, si) => edgeStatAbs(EDGE.oF + fi, EDGE.oS + si);                // from the anchor floor (people)
+// The lowest floor, wherever it is: a place with only the ground under it. Its walkway lies level with the ground of the chasm, so it has no railing: none drawn, near
+// (edgeMask, repTick) or far (the far shaders, farTick), nothing to bump into, climb, catch (physics.js) or lean on (npc.js). You walk from the gallery onto the ground
+const edgeLow = (fi, si) => !!EDGE.info && !EDGE.info.all && edgeAt(fi, si) !== 0 && edgeAt(fi - 1, si) === 0;
+const edgeLowA = (fi, si) => !!EDGE.info && !EDGE.info.all && edgeStatA(fi, si) !== 0 && edgeStatA(fi - 1, si) === 0;
 // how many books a shelf really holds: all its places, except in the last segment (and none after it or past an edge)
 function edgeBooksOn(v, side, shelf) {
   const L = G.layout; if (v === 1) return L.perShelf; if (v !== 2) return 0;
@@ -100,7 +105,9 @@ function edgeScan(df, ds, bF, bS) {
 function edgeFar(SR, FR) {
   const so = [0, SR + 1, -SR - 1], fo = [0, FR + 1, -FR - 1], mx = (a) => a.reduce((x, y) => Math.max(x, y), -1);
   const fHi = mx(so.map(s => edgeScan(1, 0, 0, s))), fLo = mx(so.map(s => edgeScan(-1, 0, 0, s))), sHi = mx(fo.map(f => edgeScan(0, 1, f, 0))), sLo = mx(fo.map(f => edgeScan(0, -1, f, 0)));
-  return { fLo: -fLo, fHi, sLo: -sLo, sHi };
+  // the last floor, which is the lowest one, is closed off long after its last book (EMPTY_SEGS): there the lowest floor is the one above it. [segment, direction] where that begins
+  let step = null; const row = isFinite(fLo) ? so.find(s => edgeStat(-fLo, s) > 0) : null; if (row != null) { const a = edgeScan(0, 1, -fLo, row), b = edgeScan(0, -1, -fLo, row); if (Math.min(a, b) < Infinity) step = a < b ? [row + a + 1, 1] : [row - b, -1]; }
+  return { fLo: -fLo, fHi, sLo: -sLo, sHi, step };
 }
 // ---------- each frame: when the cells around us change, hide the ones that do not exist and build the stone ----------
 const EZ = typeof THREE !== 'undefined' ? new THREE.Matrix4().makeScale(0, 0, 0) : null;
@@ -122,7 +129,7 @@ function edgeMask() {
   for (const m of lib.children) {
     if (!m.isInstancedMesh || m.userData.rep) continue; const list = m.userData.cells || lib.userData.cells;
     for (let i = 0; i < list.length; i++) {
-      const c = list[i], M = edgeAt(c.fi, c.si) === 0 || !cellShown(m, c) ? EZ : c.M;
+      const c = list[i], M = edgeAt(c.fi, c.si) === 0 || !cellShown(m, c) || (m.userData.railing && edgeLow(c.fi, c.si)) ? EZ : c.M;
       const h = hiddenInst.find(x => x[0] === m && x[1] === i); if (h) { h[2] = M.clone(); continue; }   // something the player moved: stays hidden, comes back right
       m.setMatrixAt(i, M);
     }

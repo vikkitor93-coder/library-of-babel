@@ -8,16 +8,17 @@
 ^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp
 ^src/lobby-mp\.js$                     : mp
 ^src/lobby\.css$                       : lobby-phone lobbyclick
-^src/(world|world-far)\.js$            : world ends lod turn speed pop
+^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop
 ^src/look\.js$                         : world speed turn lod start
 ^src/(faces|foot)\.js$                 : world ends
 ^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
 ^test/popkit\.js$                       : pop
-^src/(npc|people-mesh|people-geo)\.js$ : npc r3 lod
+^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc r3 lod
 ^src/npc-far\.js$                      : lod
-^src/edges\.js$                        : edges ends
-^src/physics\.js$                      : fall railjump edges-walls run
-^src/fall-fast\.js$                    : fallfast immersive-fall
+^src/edges\.js$                        : edges ends bottom
+^src/physics\.js$                      : fall railjump bottom-near edges-walls run
+^src/fall-fast\.js$                    : fallfast bottom-near immersive-fall
+^src/safe\.js$                         : bottom-far
 ^src/interact\.js$                     : run books-clear lens carry
 ^src/carry\.js$                        : carry
 ^src/play\.js$                         : ui run lens
