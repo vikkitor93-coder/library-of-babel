@@ -25,7 +25,7 @@ const LBODY = (function () {
   const _a = [0, 0], _f = [0, 0, 0], _g = { sw: 0 };
 
   function make(d, seed) {
-    const foot = s => ({ s, x: 0, y: 0, z: 0, w: 0, p: 0, sw: false, u: 0, u0: 0, dur: 0.3, fx: 0, fy: 0, fz: 0, fw: 0, fp: 0, lp: 0, lift: 0.05 });
+    const foot = s => ({ s, x: 0, y: 0, z: 0, w: 0, p: 0, sw: false, u: 0, ph: null, dur: 0.3, fx: 0, fy: 0, fz: 0, fw: 0, fp: 0, lp: 0, lift: 0.05 });
     return { d, seed: seed || 1, on: false, t: rnd(seed || 1, 5) * 40, acc: 0, q: null, p0: new Float64Array(NC), p1: new Float64Array(NC), p: new Float64Array(NC), s: new Float64Array(NC).fill(NaN), F: [foot(-1), foot(1)], vx: 0, vz: 0, ax: 0, yaw: 0, wv: 0, y: 0, hy: HIP * d.h, ly: 0, pw: 0, cw: 0, cr: 0, run: 0, go: 0, gait: false, ph: 0, still: 9, back: false, air: false, at: 0, ga: 0, y0: 0, jump: false, re: 0, fv: 0, hit: 0, ht: 9, lead: 1, si: 0, seat: null, sx: 0, sy: 0, sz: 0, sw: 0, kn: -9, gx: 0, gz: 0, dip: 0 };
   }
   const want = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, air: false, pre: 0, crouch: false, sprint: false, sit: null, gesture: null };
@@ -67,18 +67,17 @@ const LBODY = (function () {
     if (!b.air) for (let i = 0; i < 2; i++) {
       const f = F[i], o = F[1 - i], ph = frac(b.ph + (i ? 0 : 0.5));
       if (b.gait) {
-        if (f.sw && ph < beta && f.u > 0.4) { f.sw = false; f.p = f.lp = mix(-0.20, -0.04, r) * (b.back || k > 0.5 ? 0.3 : 1); if (f.tx != null) { f.x = f.tx; f.y = f.ty; f.z = f.tz; f.w = f.fw + wrap(f.tw - f.fw); f.tx = null; } } // it is down
         const reach = hypot(f.x - X, f.z - Z);
-        if (!f.sw && (ph >= beta && (ph - beta) / (1 - beta) < 0.6 || reach > 0.72 * h && (!o.sw || r > 0.5))) { swing(f, mix(0.055, 0.16, r) + 0.02 * k); f.u0 = ph >= beta ? (ph - beta) / (1 - beta) : 0; f.free = ph < beta; f.dur = (1 - beta) / freq; }
+        if (!f.sw && (ph >= beta && (ph - beta) / (1 - beta) < 0.6 || reach > mix(0.78, 0.95, r) * h && ph < beta && (!o.sw || r > 0.5))) { swing(f, mix(0.055, 0.16, r) + 0.02 * k); f.ph = ph; f.dur = (1 - beta) / freq; }
       } else if (!f.sw && !o.sw) { // standing: a step where the body has turned or shifted away from its feet
-        const a = off(b, q, f), c = off(b, q, o), n = a > 1 || b.still > 0.30 && a > 0.30; if (n && (a > c || a === c && (b.wv > 0) === (f.s < 0))) { swing(f, 0.05); f.dur = 0.30; f.free = true; }
+        const a = off(b, q, f), c = off(b, q, o), n = a > 1 || b.still > 0.30 && a > 0.30; if (n && (a > c || a === c && (b.wv > 0) === (f.s < 0))) { swing(f, 0.05); f.dur = 0.30; }
       }
       if (f.sw) {
-        if (b.gait && !f.free) { f.u = max(f.u, lim(((ph - beta) / (1 - beta) - f.u0) / (1 - f.u0), 0, 1)); if (ph < beta) f.u = 1; } else f.u = min(1, f.u + H / f.dur);
-        let tx, tz, tw; if (b.gait) { const T = (1 - f.u) * f.dur, ts = beta / freq * fore, w = mix(mix(0.078, 0.12, k), 0.055, r) * h * f.s, sx = b.vx * (T + ts), sz = b.vz * (T + ts); tx = X + sx + rx * w; tz = Z + sz + rz * w; tw = b.ly; } else { const m = home(b, q, f, _f); tx = m[0]; tz = m[1]; tw = m[2] + (sit ? 0 : lim(b.wv * 0.12, -0.5, 0.5)); }
+        if (b.gait) { if (f.ph == null) f.ph = beta; f.u = ph < f.ph - 0.05 ? 1 : max(f.u, (ph - f.ph) / (1 - f.ph)); } else f.u = min(1, f.u + H / f.dur);   // on the way it is down when its turn in the stride begins
+        let tx, tz, tw; if (b.gait) { const T = f.u < 1 ? (1 - ph) / freq : 0, ts = beta / freq * fore, w = mix(mix(0.078, 0.12, k), 0.055, r) * h * f.s, sx = b.vx * (T + ts), sz = b.vz * (T + ts); tx = X + sx + rx * w; tz = Z + sz + rz * w; tw = b.ly; } else { const m = home(b, q, f, _f); tx = m[0]; tz = m[1]; tw = m[2] + (sit ? 0 : lim(b.wv * 0.12, -0.5, 0.5)); }
         // the last part of a step no longer changes its aim
         if (f.u < 0.72 || f.tx == null) { f.tx = tx; f.tz = tz; f.tw = tw; const g_ = A.foot ? A.foot(tx, tz, b.y + 0.26, X, Z, _f) : null; if (g_) { f.tx = g_[0]; f.ty = g_[1]; f.tz = g_[2]; } else f.ty = 0; }
-        const u = f.u, s0 = b.gait ? 0.9 * (1 - beta) : 0, e = u * (s0 + u * (3 - 2 * s0 + u * (s0 - 2))); f.x = mix(f.fx, f.tx, e);   /* on the way it leaves with the body, and comes down at rest */ f.z = mix(f.fz, f.tz, e); f.w = f.fw + wrap(f.tw - f.fw) * e; f.y = mix(f.fy, f.ty, e) + f.lift * h * sin(Math.PI * Math.pow(u, mix(1, 0.8, r))) + max(0, f.ty - f.fy) * 0.5 * sin(Math.PI * u);
+        const u = f.u, s0 = b.gait ? 0.9 * (1 - (f.ph || beta)) : 0, e = u * (s0 + u * (3 - 2 * s0 + u * (s0 - 2))); f.x = mix(f.fx, f.tx, e);   /* on the way it leaves with the body, and comes down at rest */ f.z = mix(f.fz, f.tz, e); f.w = f.fw + wrap(f.tw - f.fw) * e; f.y = mix(f.fy, f.ty, e) + f.lift * h * sin(Math.PI * Math.pow(u, mix(1, 0.8, r))) + max(0, f.ty - f.fy) * 0.5 * sin(Math.PI * u);
         const hp = b.gait ? mix(b.back ? 0.45 : 0.85, 1.25, r) * min(1, 0.3 + sp / 1.6) : 0.35, dn = b.gait ? mix(-0.20, -0.04, r) * (b.back || k > 0.5 ? 0.3 : 1) : 0; f.p = mix(mix(f.fp, hp, smo(u / mix(0.22, 0.5, r))), dn, smo((u - mix(0.18, 0.35, r)) / mix(0.68, 0.6, r)));
         if (u >= 1) { f.sw = false; f.lp = f.p; f.y = f.ty; f.tx = null; }
       } else { // it stands: the toes come down, later the heel comes up
@@ -133,7 +132,7 @@ const LBODY = (function () {
     for (let i = 0; i < 2; i++) { const f = F[i], o = FT[i]; P[o] = f.x; P[o + 1] = f.y; P[o + 2] = f.z; P[o + 3] = near(f.w, yaw); P[o + 4] = f.p; }
   }
   const pow2 = v => v * v, SOFT = soft(0.028), ease = (b, i, v) => { const s = b.s; return s[i] = s[i] === s[i] ? s[i] + (v - s[i]) * SOFT : v; };        // the last roughness off: 28 thousandths of a second
-  function swing(f, lift) { f.sw = true; f.u = 0; f.u0 = 0; f.free = false; f.lift = lift; f.fx = f.x; f.fy = f.y; f.fz = f.z; f.fw = f.w; f.fp = f.p; f.tx = null; }
+  function swing(f, lift) { f.sw = true; f.u = 0; f.ph = null; f.lift = lift; f.fx = f.x; f.fy = f.y; f.fz = f.z; f.fw = f.w; f.fp = f.p; f.tx = null; }
   function off(b, q, f) { const o = home(b, q, f, _f); return max(hypot(f.x - o[0], f.z - o[1]) / 0.13, abs(wrap(f.w - o[2])) / 0.48); } // 1: time for a step
   // standing about: the weight goes from one leg to the other every few seconds (-1 .. 1), and now and then a look to the side
   function idle(b, t) { const T = 6.5, n = Math.floor(t / T), e = (t / T - n) * T, v = i => (i % 2 ? 1 : -1) * (0.45 + 0.55 * rnd(b.seed, i)) * (rnd(b.seed, i + 50) < 0.18 ? 0 : 1); return mix(v(n - 1), v(n), smo((e - 2.5 * rnd(b.seed, n + 90)) / 1.5)); }
