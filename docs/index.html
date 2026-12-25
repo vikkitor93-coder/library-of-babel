@@ -683,7 +683,7 @@ body.inlobby #hint{display:none}body.said #mpB{visibility:hidden}
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "858b392660"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "7a0f1b5569"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -6819,15 +6819,34 @@ vec3 endLight(float y, float w, float z) {
     if (v > 0.002) q += v * lampAt(vec3(0.0, y, -w), n, vec4(uLampP[0].x, ly + k * H, uLampP[0].zw), uLampC[0], 0.25) * 1.6; }
   return E + lkSoft(q + uLampC[0] * 0.05 * exp(-uLampP[0].x * 0.35) * smoothstep(R - 8.0, R - 0.3, w));
 }
+// the stone itself. q: metres along a course and across the courses, a, b: its change from pixel to pixel, B: length and height of a block. Every other course is moved by half a block
+float slot(float d, float f) { return clamp((SLOT - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * SLOT / f); }      // a single joint, true to its width however far off
+vec3 endStone(vec2 q, vec2 a, vec2 b, vec2 B, float edge) {
+  vec2 f = vec2(length(vec2(a.x, b.x)), length(vec2(a.y, b.y))) + 1e-5, n = f / B, u = q / B; float c = floor(u.y), o = 0.5 * mod(c, 2.0), h = SLOT / B.x, fade = smoothstep(0.15, 0.45, max(n.x, n.y));
+  float jx = mix(band(u.x + o, n.x, -h, h), 0.5 * (band(u.x, n.x, -h, h) + band(u.x + 0.5, n.x, -h, h)), smoothstep(0.2, 0.45, n.y)), jy = band(u.y, n.y, -SLOT / B.y, SLOT / B.y);
+  vec2 id = mod(vec2(floor(u.x + o), c), vec2(20.0, 128.0)); a /= MARB; b /= MARB; lim(a, b); vec3 mean = toLin(texture2DLodEXT(tMarble, vec2(0.5), 12.0).rgb), m = mean;      // every block is cut from another place; far off only its mean tone is left
+  if (fade < 0.999) m = mix(mix(toLin(texture2DGradEXT(tMarble, q / MARB + fract(vec2(dot(id, vec2(0.37, 0.73)), dot(id, vec2(0.59, 0.21)))), a, b).rgb), mean, 0.8 * smoothstep(0.008, 0.05, 0.7 * length(f))) * (1.0 + 0.10 * (fract(dot(id, vec2(0.754, 0.569))) - 0.5)), mean, fade);      // the veins go first, as in the ground: from across the chasm they would look like rough plaster
+  return m * MARBN * (1.0 - 0.45 * (1.0 - (1.0 - jx) * (1.0 - jy) * (1.0 - edge)));
+}
 vec3 endWall(vec3 p, vec3 gx, vec3 gy, float s) {
-  float H = uG.y, ch = 0.5 * H, cb = 0.2 * uG.z, y = p.y + uEdge.y, z = p.z * s, fz = length(vec2(gx.z, gy.z)), fy = length(vec2(gx.y, gy.y)), nz = fz / cb, ny = fy / ch;
-  float v = y / ch, c = floor(v), o = 0.5 * mod(c, 2.0), u = z / cb, fade = smoothstep(0.15, 0.45, max(nz, ny)), jz = mix(band(u + o, nz, -SLOT / cb, SLOT / cb), 0.5 * (band(u, nz, -SLOT / cb, SLOT / cb) + band(u + 0.5, nz, -SLOT / cb, SLOT / cb)), smoothstep(0.2, 0.45, ny)), jy = band(v, ny, -SLOT / ch, SLOT / ch);
-  vec2 id = vec2(floor(u + o), mod(c, 128.0)), a = vec2(s * gx.z, gx.y) / MARB, b = vec2(s * gy.z, gy.y) / MARB; lim(a, b); vec3 mean = toLin(texture2DLodEXT(tMarble, vec2(0.5), 12.0).rgb), m = mean;      // every block is cut from another place; far off only its mean tone is left
-  if (fade < 0.999) m = mix(mix(toLin(texture2DGradEXT(tMarble, vec2(z, y) / MARB + fract(vec2(dot(id, vec2(0.37, 0.73)), dot(id, vec2(0.59, 0.21)))), a, b).rgb), mean, 0.8 * smoothstep(0.008, 0.05, 0.7 * length(vec2(fz, fy)))) * (1.0 + 0.10 * (fract(dot(id, vec2(0.754, 0.569))) - 0.5)), mean, fade);      // the veins go first, as in the ground: from across the chasm they would look like rough plaster
-  m *= MARBN * (1.0 - 0.45 * (1.0 - (1.0 - jy) * (1.0 - jz)));
+  float H = uG.y, z = p.z * s, fy = length(vec2(gx.y, gy.y)) + 1e-5; vec3 m = endStone(vec2(z, p.y + uEdge.y), vec2(s * gx.z, gx.y), vec2(s * gy.z, gy.y), vec2(0.2 * uG.z, 0.5 * H), max(slot(p.y - uBnd.w, fy), slot(p.y - uBnd.z, fy)));      // a joint also where it meets the top and the ground
   float w = min(abs(z), uG.w - 0.1), yl = p.y - floor(p.y / H) * H, l = lines(fy / H); vec3 E = vec3(0.0); if (l > 0.01) E = l * endLight(yl, w, z);
   if (l < 0.99) { vec3 q = vec3(0.0); for (int i = 0; i < 4; i++) q += endLight(H * (0.125 + 0.25 * float(i)), w, z); E += (1.0 - l) * 0.25 * q; }
   return lkDusk(m, E) * E;
+}
+// The ceiling over the topmost floor, seen from below: courses along the galleries, twenty blocks to a segment, so one of their joints lies where the end wall stands. No lamp shines on it from itself, their own ceilings
+// are in the way; at night it has the warm light that comes back up from the lit floors of the last rest areas, X: along the gallery from the start of one, z: that gallery at negative z
+vec3 roofPool(float X, float z) {
+  float H = uG.y, R = uG.z; vec3 P = vec3(X, H - 0.3, z), n = vec3(0.0, -1.0, 0.0); vec4 l = vec4(uLampP[0].x, 0.3, -R - 1.2, 15.0);
+  return lampAt(P, n, l, uLampC[0], 0.1) * 1.1 + lampAt(P, n, l - vec4(0.0, H, 0.0, 0.0), uLampC[0], 0.1) * 1.1 * smoothstep(R - 1.0, R - 3.0, -z);      // those of the floor below only past the edge of this one
+}
+vec3 endRoof(vec3 p, vec3 gx, vec3 gy) {
+  float L = uG.x, w = min(abs(p.z), uG.w - 0.1), fx = length(vec2(gx.x, gy.x)) + 1e-5, l = lines(fx / L); vec3 m = endStone(p.xz, gx.xz, gy.xz, vec2(L / 20.0, 0.2 * uG.z), max(slot(p.x - uBnd.x, fx), slot(p.x - uBnd.y, fx)));
+  vec3 e = giRaw(vec3(0.0, -1.0, 0.0), w, uG.y - 0.4, 0.0), E = (lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e)))) * 1.7, q = vec3(0.0);
+  if (uLampP[0].w > 0.0 && lum(uLampC[0]) > 1e-3) {
+    if (l > 0.01) { float x = mod(p.x, L), y = L - x; q = l * (roofPool(x > 0.5 * L ? x - L : x, p.z) + roofPool(y > 0.5 * L ? y - L : y, -p.z)); }
+    if (l < 0.99) for (int i = -3; i < 4; i++) { float x = uLampP[0].x + 4.0 * float(i); q += (1.0 - l) * 4.0 / L * (roofPool(x, p.z) + roofPool(x, -p.z)); } }
+  E += lkSoft(q); return lkDusk(m, E) * E;
 }
 `;
 const FAR_VS = `varying vec2 vNdc; void main() { vNdc = position.xy; gl_Position = vec4(position.xy, 0.999999, 1.0); }`;
@@ -6846,7 +6865,7 @@ uniform vec4 uBnd;                               // the library's edges: x low /
 uniform float uOn, uFade, uSeam;
 uniform sampler2D tKio;                          // the lettering of the kiosk
 uniform vec4 uTab;                               // x: 1 = drawing the table, -1 = the reference (no table; dev, tests), y: rays per pixel, w: pixels per CSS pixel (lines stay equally far apart on the screen at every quality)
-uniform vec4 uEdge;                              // start of the slabs of the top (x) and of the courses of the end walls (y), so they stay with the library; zw: FAR_LOW
+uniform vec4 uEdge;                              // y: start of the courses of the end walls, so they stay with the library; zw: FAR_LOW
 #define FARSHELF
 #ifdef FARTAB
 #define inTab true
@@ -6937,7 +6956,7 @@ void relief(int q, float yy, float xl, float m, float f, float near) { // near 0
   else { c = cover(yy, f, 0.95 - 0.07 * M, 0.95 + 0.07 * M); layer(1, cm * 0.8, up, vec3(xl, 0.9, -R - 0.05), c); }
   if (c <= 0.003) { lK = -1; lB = vec3(0.0); }
 }
-${FAR_LINES}${FAR_END}// the bottom and the top of the library are plain on purpose. f: size of a pixel in metres
+${FAR_LINES}${FAR_END}// the bottom of the library is plain on purpose. f: size of a pixel in metres
 float ln(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }    // a line, true to its width even when finer than a pixel
 // the bottom: marble slabs of 1.6 x 1.5 m with thin joints, every slab cut from another place of the block
 vec3 ground(vec3 p, vec3 gx, vec3 gy) {
@@ -6947,15 +6966,6 @@ vec3 ground(vec3 p, vec3 gx, vec3 gy) {
   float f = max(length(vec2(length(gx.xz), length(gy.xz))) * 0.7, 0.002); vec2 a = gx.xz / MARB, b = gy.xz / MARB, s = vec2(mod(p.x, uG.x) / uG.x * 40.0, p.z / uG.z * 10.0), i = floor(s), e = (0.5 - abs(fract(s) - 0.5)) * vec2(uG.x / 40.0, uG.z / 10.0); lim(a, b);
   vec3 m = toLin(texture2DGradEXT(tMarble, p.xz / MARB + fract(vec2(dot(i, vec2(0.37, 0.73)), dot(i, vec2(0.59, 0.21)))), a, b).rgb); m = mix(m, vec3(0.80, 0.79, 0.73), 0.8 * smoothstep(0.012, 0.09, f));   // from high above only its white is left of the veins, or they look like rough plaster
   return m * MARBN * 0.8 * (1.0 - 0.38 * max(ln(e.x, 0.003, f), ln(e.y, 0.003, f)));
-#endif
-}
-// the top of the library: flat, pale, painted. Only the hair-thin joints of the large slabs, one floor high, give away how big it is
-vec3 plainWall(vec2 q, float f) {
-#ifdef FARLITE
-  return vec3(0.80, 0.80, 0.795);
-#else
-  vec2 s = q / vec2(6.1, 4.3), e = (0.5 - abs(fract(s) - 0.5)) * vec2(6.1, 4.3); float t = fract(dot(floor(s), vec2(0.37, 0.73))) - 0.5;
-  return vec3(0.80, 0.80, 0.795) * (1.0 + 0.02 * t * smoothstep(3.0, 1.0, f)) * (1.0 - 0.12 * max(ln(e.x, 0.005, f), ln(e.y, 0.005, f)));
 #endif
 }
 // the kiosk behind the railing: a marble box with grey painted panels, 0.7 m deep. The ray is between t and te on the walkway; D: its direction in the frame of the left gallery
@@ -7035,10 +7045,7 @@ void trace(float t0) {
         grads(tB, gD.y, gDX.y, gDY.y, gx, gy); float F = 0.5 * pow(1.0 - clamp(abs(gD.y) / gL, 0.0, 1.0), 5.0); mir = T * F; T *= 1.0 - F;
         xl = mod(pB.x, L); layer(3, ground(pB, gx, gy) * dimK, vec3(0.0, 1.0, 0.0), vec3(pB.z > 0.0 ? L - xl : xl, 0.02, -w), 1.0);      // at its true place along the gallery: at night the lamps of the lowest rest areas shine out onto it
       } else if (bk > 2.5) { grads(tB, gD.x, gDX.x, gDY.x, gx, gy); layer(0, endWall(pB, gx, gy, gD.x < 0.0 ? 1.0 : -1.0) * dimK, vec3(0.0), vec3(0.0), 1.0); }      // an end wall
-      else { // the top. The light falls in from the galleries on both sides
-        grads(tB, gD.y, gDX.y, gDY.y, gx, gy); float g = max(length(vec2(length(gx.xz), length(gy.xz))) * 0.7, 0.002);
-        layer(3, plainWall(vec2(pB.x + uEdge.x, pB.z + R), g) * 1.7 * dimK, vec3(0.0, -1.0, 0.0), vec3(20.0, mix(mod(pB.y, H), 1.9, smoothstep(0.4, 1.6, g)), -w), 1.0);
-      }
+      else { grads(tB, gD.y, gDX.y, gDY.y, gx, gy); layer(0, endRoof(pB, gx, gy) * dimK, vec3(0.0), vec3(0.0), 1.0); }      // the top
     } else if (ty < tz) { // the ceiling or the floor
       vec3 q = o + gD * ty; grads(ty, gD.y, gDX.y, gDY.y, gx, gy); si = floor(q.x / L); xl = q.x - si * L; if (side > 0.0) xl = L - xl; P = vec3(xl, q.y - y0, q.z * tn); vec3 a = vec3(tn * gx.x, gx.y, tn * gx.z), b = vec3(tn * gy.x, gy.y, tn * gy.z);
       if (uEmD.z > 0.5 || emT > 0.5) emR = inTab ? max(emT, 0.0) : emAt(vec2(si, k + uEmD.w));
@@ -7145,16 +7152,11 @@ ${FAR_LOW}${FAR_END}void main() {
   }
   vec3 E;
   if (endFirst || tB * 1.0001 < te) { // past this point there is no library: its plain bottom, top or end wall, lit as the full view lights them (the baked light at the edge of the gallery, without the lamps)
-    vec3 pB = o + gD * tB, ge = tB * (gDX - gD * ((bk > 2.5 ? gDX.x : gDX.y) / (bk > 2.5 ? gD.x : gD.y))), he = tB * (gDY - gD * ((bk > 2.5 ? gDY.x : gDY.y) / (bk > 2.5 ? gD.x : gD.y))); float w = min(abs(pB.z), W - 0.1); vec2 qq, sz; vec3 nn; float yl = 0.02, kk = 1.0;
-    if (bk < 1.5) { qq = vec2(mod(pB.x, L) / L * 40.0, pB.z / R * 10.0); sz = vec2(L / 40.0, R / 10.0); nn = vec3(0.0, 1.0, 0.0); }
-    else { qq = vec2(pB.x + uEdge.x, pB.z + R) / vec2(6.1, 4.3); sz = vec2(6.1, 4.3); nn = vec3(0.0, -1.0, 0.0); kk = 1.7; }
-    float fe = max(length(vec2(length(ge.xz), length(he.xz))) * 0.7, 0.002); vec2 ej = (0.5 - abs(fract(qq) - 0.5)) * sz;
-    float jt = max(lnE(ej.x, bk < 1.5 ? 0.003 : 0.005, fe), lnE(ej.y, bk < 1.5 ? 0.003 : 0.005, fe));
-    c = bk < 1.5 ? vec3(0.80, 0.79, 0.73) * MARBN * 0.8 * (1.0 - 0.38 * jt) : vec3(0.80, 0.80, 0.795) * (1.0 - 0.12 * jt);
-    if (bk > 1.5) yl = mix(mod(pB.y, H), 1.9, smoothstep(0.4, 1.6, fe));
-    vec3 e = giRaw(nn, w, yl, 0.0); E = (lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e)))) * kk;
+    vec3 pB = o + gD * tB, ge = tB * (gDX - gD * ((bk > 2.5 ? gDX.x : gDX.y) / (bk > 2.5 ? gD.x : gD.y))), he = tB * (gDY - gD * ((bk > 2.5 ? gDY.x : gDY.y) / (bk > 2.5 ? gD.x : gD.y))); float w = min(abs(pB.z), W - 0.1);
+    vec2 qq = vec2(mod(pB.x, L) / L * 40.0, pB.z / R * 10.0), ej = (0.5 - abs(fract(qq) - 0.5)) * vec2(L / 40.0, R / 10.0); vec3 nn = vec3(0.0, 1.0, 0.0); float fe = max(length(vec2(length(ge.xz), length(he.xz))) * 0.7, 0.002), jt = max(lnE(ej.x, 0.003, fe), lnE(ej.y, 0.003, fe));
+    c = vec3(0.80, 0.79, 0.73) * MARBN * 0.8 * (1.0 - 0.38 * jt); vec3 e = giRaw(nn, w, 0.02, 0.0); E = lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e)));
     if (bk < 1.5) { float X = mod(pB.x, L); if (pB.z > 0.0) X = L - X; if (X > 0.5 * L) X -= L; if (abs(X - uLampP[0].x) < uLampP[0].w) E += lkSoft(lampAt(vec3(X, 0.02, -w), nn, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * smoothstep(R - 8.0, R - 0.3, w)); }      // the lamps of the lowest rest areas shine out onto the ground
-    if (bk > 2.5) { c = endWall(pB, ge, he, gD.x < 0.0 ? 1.0 : -1.0); E = vec3(1.0); }
+    if (bk > 1.5) { c = bk > 2.5 ? endWall(pB, ge, he, gD.x < 0.0 ? 1.0 : -1.0) : endRoof(pB, ge, he); E = vec3(1.0); }
     c *= E * lkDim(tB * length(gD)); far = 0.0; add = vec3(0.0); two = vec3(0.0, 1.0, 1.0);
   } else { E = relight(vec3(1.0), P, n); c *= E; }
   c = tone2(c, add, two);
@@ -7172,9 +7174,9 @@ const FTAB_FS = `uniform sampler2D t; void main() {
   s /= max(w, 1e-4); gl_FragColor = vec4(sqrt(max(s.rgb, 0.0)), s.a); }`;
 // draw the table again when the light or the segment has changed
 // the wall as a real one, near you. Behind it lies what of the last stairwell reaches past the end of the library
-const END_FS = `varying vec3 vWp; uniform vec4 uEdge;
+const END_FS = `varying vec3 vWp; uniform vec4 uEdge, uBnd;
 ${LK.GLSL}${FAR_LIB}${FAR_END}void main() { gl_FragColor = lkOut(endWall(vWp, dFdx(vWp), dFdy(vWp), normalize(cross(dFdx(vWp), dFdy(vWp))).x > 0.0 ? 1.0 : -1.0) * lkDim(length(cameraPosition - vWp)), 0.0); }`;
-function farEndMat() { return new THREE.ShaderMaterial({ uniforms: Object.assign({}, LK.U, { uEdge: FAR.U.uEdge }), vertexShader: 'varying vec3 vWp; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: farSource(END_FS, {}), extensions: { derivatives: true, shaderTextureLOD: true } }); }
+function farEndMat() { return new THREE.ShaderMaterial({ uniforms: Object.assign({}, LK.U, { uEdge: FAR.U.uEdge, uBnd: FAR.U.uBnd }), vertexShader: 'varying vec3 vWp; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: farSource(END_FS, {}), extensions: { derivatives: true, shaderTextureLOD: true } }); }
 // one of the far shaders. What a version leaves out and all remarks are taken out here, so the driver gets only what it needs
 function farSource(src, defs) {
   const known = new Set(Object.keys(defs)), on = [true], out = [];
@@ -7247,7 +7249,7 @@ function* farSteps() {
       if (P[8] || P[9]) { const m = U.uRot.value.elements, a = P[8] / P[0], b = P[9] / P[5]; for (let i = 0; i < 3; i++) m[6 + i] -= a * m[i] + b * m[3 + i]; }      // a camera that looks past its middle (a piece of a picture, or one moved by a part of a pixel)
       const E = EDGE.far, LL = G.segLen, HH = G.floorH, ok = n => isFinite(n) && Math.abs(n) < 1e5;
       U.uBnd.value.set(E && ok(E.sLo) ? E.sLo * LL : -1e30, E && ok(E.sHi) ? (E.sHi + 1) * LL : 1e30, E && ok(E.fLo) ? E.fLo * HH : -1e30, E && ok(E.fHi) ? (E.fHi + 1) * HH - 0.3 : 1e30);
-      const md = v => ((v % 4.3) + 4.3) % 4.3; U.uEdge.value.set(md((EDGE.oS || 0) * LL), ((((EDGE.oF || 0) + edgeShift()) % 64) + 64) % 64 * HH, E && E.step ? E.step[0] * LL : 0, E && E.step ? E.step[1] : 0);
+      U.uEdge.value.set(0, ((((EDGE.oF || 0) + edgeShift()) % 64) + 64) % 64 * HH, E && E.step ? E.step[0] * LL : 0, E && E.step ? E.step[1] : 0);
       const rt = r.getRenderTarget(); if (rt) U.uRes.value.set(rt.width, rt.height); else { r.getDrawingBufferSize(v); U.uRes.value.copy(v); } if (FAR.truth) U.uRes.value.multiplyScalar(FAR.truth);      // the reference: each of its samples is as narrow as their distance
       U.uFade.value = FAR.fadeV == null ? 1 : FAR.fadeV; U.uSeam.value = LOD.seams || LOD.pops ? 1 : 0;
     };
@@ -7982,7 +7984,7 @@ function edgeBlocks(R, top, cells) { // the stone of every missing cell that tou
   return out;
 }
 // The far pass draws the ground, the top and the end walls (world-far.js). These solids only write depth, so that nothing beyond them shows through; should an
-// edge near you ever not be one straight line, they show, and look the same: white marble underfoot, elsewhere flat pale paint, softly and evenly lit. Behind the gallery walls the far pass draws nothing, so there their floors and ceilings always show (the bottom and the top of the stairwells), in the light of the room.
+// edge near you ever not be one straight line, they show, and look the same: white marble underfoot, elsewhere pale stone without joints, softly and evenly lit. Behind the gallery walls the far pass draws nothing, so there their floors and ceilings always show (the bottom and the top of the stairwells), in the light of the room.
 // The ends of the galleries are real walls near you, wherever a cell stands beside one that does not exist: 'end' (world-far.js, FAR_END). They are drawn before the building, so what reaches past the end of the
 // library behind them (the last stairwell, by 1.1 m) is never seen from the walkway or the chasm.
 const EMAT = {}, EGI = { ground: 125, wall: 95, ceil: 89 };   // that light, stored like the baked one: 255 * sqrt(light / 6)

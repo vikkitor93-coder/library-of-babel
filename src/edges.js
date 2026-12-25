@@ -168,7 +168,7 @@ function edgeBlocks(R, top, cells) { // the stone of every missing cell that tou
   return out;
 }
 // The far pass draws the ground, the top and the end walls (world-far.js). These solids only write depth, so that nothing beyond them shows through; should an
-// edge near you ever not be one straight line, they show, and look the same: white marble underfoot, elsewhere flat pale paint, softly and evenly lit. Behind the gallery walls the far pass draws nothing, so there their floors and ceilings always show (the bottom and the top of the stairwells), in the light of the room.
+// edge near you ever not be one straight line, they show, and look the same: white marble underfoot, elsewhere pale stone without joints, softly and evenly lit. Behind the gallery walls the far pass draws nothing, so there their floors and ceilings always show (the bottom and the top of the stairwells), in the light of the room.
 // The ends of the galleries are real walls near you, wherever a cell stands beside one that does not exist: 'end' (world-far.js, FAR_END). They are drawn before the building, so what reaches past the end of the
 // library behind them (the last stairwell, by 1.1 m) is never seen from the walkway or the chasm.
 const EMAT = {}, EGI = { ground: 125, wall: 95, ceil: 89 };   // that light, stored like the baked one: 255 * sqrt(light / 6)
