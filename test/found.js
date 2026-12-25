@@ -31,7 +31,8 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
 (async () => {
   // the real store code where it has the collection; where it does not, a stand-in that answers as PROTOCOL says (the desk needs the real one)
   const REAL = fs.existsSync(WORKER) && fs.readFileSync(WORKER, 'utf8').includes('"/f"');
-  const worker = REAL ? (await import('data:text/javascript;base64,' + fs.readFileSync(WORKER).toString('base64'))).default : standIn();
+  const load = async () => REAL ? (await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(WORKER, 'utf8') + '\n// ' + Math.random()).toString('base64'))).default : standIn();
+  let worker = await load();
   console.log(REAL ? 'with the real store code' : 'with a stand-in store: the store code here does not have the collection yet, so the desk is left out');
   const env = { OWNER_KEY: KEY, SHARES: memory() }; let visitor = 0, mode = 'up', asked = [];
   const call = async (p, body, h) => { const a = await worker.fetch(new Request(STORE + p, { method: body === undefined ? 'GET' : 'POST', headers: Object.assign({ Origin: WEB, 'CF-Connecting-IP': '10.0.' + (visitor >> 8) + '.' + (visitor++ & 255), Authorization: 'Bearer ' + KEY }, h), body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), env); return a.json(); };
@@ -61,8 +62,9 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
   const E = (p, f, a) => p.evaluate(f, a), until = (p, f, a) => p.waitForFunction(f, a), wait = ms => new Promise(r => setTimeout(r, ms));
   const shot = async (p, name, size) => { if (PICS) await p.screenshot({ path: path.join(PICS, 'found-' + name + '-' + size[0] + '.png') }); };
   const text = (p, sel) => E(p, s => { const e = document.querySelector(s); return e && e.offsetParent !== null ? e.textContent : null; }, sel);
+  const emptied = async () => { env.SHARES = memory(); worker = await load(); };   // (a running store remembers what it wrote)
   const seed = async () => {
-    env.SHARES = memory();
+    await emptied();
     await call('/owner/fadd', { kind: 'place', title: 'The map of a town that is not there', line: 'Page three has street names. All of them are words.', name: 'Ann', code: place(1) });
     await call('/f', { kind: 'source', src: 'gutenberg', id: '1342', title: 'Pride and Prejudice', author: 'Jane Austen', year: 1813, lang: 'en', line: 'A real one, to set beside the noise.' });
     for (let i = 2; i < 16; i++) await call('/f', { kind: 'place', title: 'A book with <b>marks</b> ' + i, line: 'Sent in by the test, number ' + i + '.', name: 'Ben', code: place(i) });
@@ -72,7 +74,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
   for (const size of SIZES) {
     const n = size[0] + ': '; mode = 'up';
     if (part('page')) {
-      env.SHARES = memory(); let p = await fresh(size);
+      await emptied(); let p = await fresh(size);
       await wait(1500); ok(n + 'an empty collection shows no row, and the game is ready', await E(p, () => !document.getElementById('fnRow') && FP.ready));
       await seed(); await p.reload(); await until(p, () => window.FP && FP.ready && document.querySelector('#fnRow .fb'));
       const row = await E(p, () => { const r = document.getElementById('fnRow'); return { last: [...document.querySelectorAll('#fpRows>.fs')].pop() === r, books: r.querySelectorAll('.fb[data-id]:not(.none)').length, head: r.querySelector('h2').textContent, chosen: r.querySelector('.fb').classList.contains('chosen'), title: r.querySelector('.fc h3').textContent, tags: r.querySelectorAll('.fc b.x, .slip b').length }; });
@@ -99,7 +101,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
     if (part('send')) {
       await seed(); const p = await fresh(size); await until(p, () => BabelFound.can());
       // from an open book's More
-      await E(p, () => BabelTests.openBookAt({ side: 0, shelf: 2, vol: 40, floor: BabelTests.BM.sNorm(7), seg: BabelTests.BM.sNorm(9) }, {}));
+      await E(p, () => BabelTests.openBookAt({ side: 0, shelf: 2, vol: 40, floor: BabelTests.BM.S(7), seg: BabelTests.BM.S(9) }, {}));
       await until(p, () => !document.getElementById('reader').classList.contains('hidden')); await p.click('#rMoreB'); await p.click('#mShow');
       await p.fill('#fnTitle', 'Found on floor seven'); await p.fill('#fnLine', 'It was on the third shelf.'); await p.fill('#fnName', 'Cleo');
       ok(n + 'the form says that everyone will see it', /Everyone will see it\./.test(await text(p, '#fnAll'))); await shot(p, 'form', size);
