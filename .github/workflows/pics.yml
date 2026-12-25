@@ -1,0 +1,43 @@
+# Pictures of the game taken on GitHub: a template, filled in by tools/gh-test.py. The pictures of a public repository's run are public.
+name: pics
+on:
+  push:
+    branches: ['test-quick-pics-*']
+permissions:
+  contents: read
+concurrency:
+  group: pics-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: what the pictures need
+        run: cd test && npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.66.1 three@0.128.0
+      - name: the real servers cannot be reached
+        run: echo "0.0.0.0 babel-live.vikkitor93.workers.dev babel-share.vikkitor93.workers.dev" | sudo tee -a /etc/hosts >/dev/null
+      - name: build
+        run: mkdir -p build /tmp/pics && python3 build.py build/index.html && python3 build.py --site /tmp/site --store '' --live ''
+      - name: pictures
+        shell: bash
+        env:
+          RENDER_LOCKED: '1'
+        run: timeout -k 10 1500 node tools/frontshoot.js build/index.html /tmp/pics 2>&1 | tee /tmp/run.out
+      - name: what went wrong
+        if: failure()
+        shell: bash
+        run: echo "::error title=tail run::$(tail -n 12 /tmp/run.out | cut -c1-200 | sed 's/%/%25/g' | awk 'NR>1{printf "%%0A"}{printf "%s",$0}')"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: pics
+          path: /tmp/pics
+          retention-days: 1
+          if-no-files-found: warn
