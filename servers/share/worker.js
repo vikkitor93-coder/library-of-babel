@@ -9,12 +9,19 @@
 //   GET  /s/<id> the same bytes back
 //   GET  /       status text, says whether the setup is complete
 //
-//   POST /g                hand in a painting (waits until the owner approves it)
-//   GET  /g?page=n         approved paintings, pinned first, then newest, 12 a page
-//   GET  /g/preview/<id>   small grey picture of an approved painting
+//   POST /g                hand in a painting (hangs on the wall at once, or waits, see below)
+//   GET  /g?page=n         the paintings on the wall, pinned first, then newest, 12 a page
+//   GET  /g/preview/<id>   small grey picture of a painting on the wall
 //   POST /g/report/<id>    report a painting; 3 visitors hide it
 //   GET  /owner            the owner's page (and /owner/... calls, which need the key)
 //   GET  /owner/limits     today's use of the free limits (needs the key)
+//
+// New pictures: "show at once" (the default) or "wait for me", switched on the
+// owner's page. While they are shown at once, a picture handed in hangs on the
+// wall immediately, and pictures already waiting are hung too. Pictures the
+// owner refused or removed, and pictures hidden by reports, stay off the wall. A
+// removed picture that is handed in again always waits for the owner. Switching
+// to "wait for me" only affects new pictures.
 //
 // What the protections below can NOT stop:
 // - The origin check only binds web browsers. A script can send any Origin
@@ -28,11 +35,14 @@
 //   rest of the data is a real share.
 // - "3 different visitors" means 3 different addresses. One person with several
 //   connections can hide a painting, until the owner approves it again.
-// - KV has no locking and may show old values for about a minute. Owner changes
-//   made at the same moment from two places can lose one of them on the wall;
-//   the owner page says so and can rebuild the wall from the saved paintings.
-// - Painting titles and names are only filtered for links. The approval queue is
-//   what keeps other unwanted content off the wall.
+// - KV has no locking and may show old values for about a minute. Changes made
+//   at the same moment from two places (two senders, or the owner) can lose one
+//   of them on the wall; the owner page says so and can rebuild the wall from
+//   the saved paintings. A switch of the setting can also take a minute to be
+//   seen everywhere.
+// - Painting titles and names are only filtered for links. While new pictures
+//   are shown at once, only reports and the owner take other unwanted content
+//   off the wall, after it has been up. "Wait for me" keeps it off.
 // - When the Workers daily request limit is used up, Cloudflare answers with its
 //   own error page before this code runs.
 
@@ -56,10 +66,14 @@ let salt = null;
 //   g:<id>   one record per painting, the source of truth (value and metadata)
 //   gp:<id>  its preview: width, height (2 bytes each), then 4 bits a pixel
 //   gr:<id>  who reported it
-//   gw       the wall: the records of the approved paintings, in display order
+//   gw       the wall: the records of the paintings on it, in display order
+//            (s: 1 once the paintings that were waiting have been dealt with)
+//   gs       the owner's setting (auto) and when the owner last marked all seen
 // The waiting queue is not stored: the owner page lists the g: keys.
 const PER_PAGE = 12;
 const WALL_MAX = 1000;
+const SWEEP_MAX = 100; // waiting paintings hung in one go
+const SWEEP_AGAIN_MS = 60000; // after a failed try
 const PAINTINGS_PER_DAY = 5;
 const REPORTS_PER_DAY = 20;
 const REPORTS_TO_HIDE = 3;
@@ -71,6 +85,9 @@ const SETTLE_MS = 120000; // older than this, KV shows the same everywhere
 let wallCopy = null; // { wall, read }: the newest wall this instance has seen
 let wallTurn = Promise.resolve();
 const written = new Map(); // id -> record this instance wrote last
+let settingsCopy = null; // the settings this instance wrote last
+let sweeping = null; // the sweep that is running now
+let sweepTried = 0;
 
 export default {
   async fetch(request, env) {
@@ -374,9 +391,10 @@ async function handIn(request, env, cors) {
 
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code + " " + across + "x" + down)));
   const id = idChars(digest).slice(0, 10);
+  if (!(await readWall(env)).s) await sweep(env);
   const old = await getRecord(env, id);
   // The same painting is one entry. A removed one may be handed in again.
-  if (old && old.state !== "removed") return json(200, { id, status: old.state }, cors);
+  if (old && old.state !== "removed") return json(200, { id, status: await handedBefore(env, old) }, cors);
 
   if (!(await underLimit(request, "paint", PAINTINGS_PER_DAY, DAY_MS))) {
     return json(429, { error: "slow_down" }, { ...cors, "Retry-After": "86400" });
@@ -388,8 +406,81 @@ async function handIn(request, env, cors) {
   for (let i = 0; i < size; i++) picture[4 + i] = pixels.charCodeAt(i);
   await env.SHARES.put("gp:" + id, picture);
   const now = Date.now();
-  await putRecord(env, { id, state: "waiting", code, title, painter, across, down, at: now, shown: 0, pin: 0, kept: 0, u: now });
-  return json(200, { id, status: "waiting" }, cors);
+  let record = { id, state: "waiting", code, title, painter, across, down, at: now, shown: 0, pin: 0, kept: 0, u: now };
+  // What the owner once removed waits for the owner, whatever the setting.
+  if (old) record.held = 1;
+  else if ((await readSettings(env)).auto && (await readWall(env)).list.length < WALL_MAX) record = hung(record, now);
+  await putRecord(env, record);
+  if (record.state === "shown") await changeWall(env, (list) => [...without(list, id), record]);
+  return json(200, { id, status: record.state }, cors);
+}
+
+// The record of a painting put on the wall without the owner having seen it.
+const hung = (record, when) => ({ ...record, state: "shown", shown: when, auto: 1, u: Date.now() });
+
+// A painting that is here already is handed in again: the status to answer.
+async function handedBefore(env, old) {
+  if (old.state === "waiting" && !old.held && (await readSettings(env)).auto && (await readWall(env)).list.length < WALL_MAX) {
+    const next = hung(old, Date.now());
+    await putRecord(env, next);
+    await changeWall(env, (list) => [...without(list, old.id), next]);
+    return next.state;
+  }
+  // Hung, but the wall was never written (the store failed just then).
+  if (old.state === "shown" && old.auto && !old.looked && old.u < Date.now() - SETTLE_MS) {
+    await changeWall(env, (list) => (list.some((p) => p.id === old.id) || list.length >= WALL_MAX ? null : [...list, old]));
+  }
+  return old.state;
+}
+
+async function readSettings(env) {
+  const stored = await env.SHARES.get("gs", { type: "json" });
+  const newest = settingsCopy && (!stored || settingsCopy.u > stored.u) ? settingsCopy : stored;
+  return { auto: true, seen: 0, u: 0, ...newest }; // nothing stored: show at once
+}
+
+async function writeSettings(env, change) {
+  const old = await readSettings(env);
+  const next = { ...old, ...change, u: Math.max(Date.now(), old.u + 1) };
+  await patient(() => env.SHARES.put("gs", JSON.stringify(next)));
+  settingsCopy = next;
+}
+
+// Hangs the paintings that were waiting before "show at once" came into force.
+// Only called while the wall is not marked, so it lists no more after that.
+async function sweep(env) {
+  try {
+    if (!sweeping) {
+      if (Date.now() - sweepTried < SWEEP_AGAIN_MS) return;
+      sweepTried = Date.now();
+      sweeping = showWaiting(env).then(() => { sweepTried = 0; }).finally(() => { sweeping = null; });
+    }
+    await sweeping;
+  } catch (e) {
+    // The wall and new paintings must work anyway; tried again later.
+  }
+}
+
+async function showWaiting(env) {
+  if (!(await readSettings(env)).auto) return;
+  const waiting = (await allRecords(env)).filter((r) => r.state === "waiting" && !r.held).sort((a, b) => a.at - b.at);
+  const room = Math.max(0, WALL_MAX - (await readWall(env)).list.length);
+  const added = [];
+  let done = false;
+  try {
+    for (const listed of waiting.slice(0, Math.min(room, SWEEP_MAX))) {
+      // The list can be older than the record.
+      const record = (await getRecord(env, listed.id)) || listed;
+      if (record.state !== "waiting" || record.held) continue;
+      const next = hung(record, record.at);
+      await putRecord(env, next);
+      added.push(next);
+    }
+    done = waiting.length <= SWEEP_MAX;
+  } finally {
+    const ids = new Set(added.map((p) => p.id));
+    await changeWall(env, (list) => (added.length || done ? [...list.filter((p) => !ids.has(p.id)), ...added] : null), done);
+  }
 }
 
 // A place code, or "~storeid" with an optional "~code", as after the # of a link.
@@ -453,13 +544,14 @@ async function readWall(env, maxAge = 0) {
 
 // One change to the wall at a time within this instance. change(list) returns the
 // new list, or null to write nothing.
-function changeWall(env, change) {
+function changeWall(env, change, swept) {
   const run = wallTurn.then(async () => {
     const wall = await readWall(env);
     const list = change(wall.list);
     if (!list) return;
     list.sort((a, b) => b.pin - a.pin || b.shown - a.shown);
     const next = { v: Math.max(Date.now(), wall.v + 1), list };
+    if (swept || wall.s) next.s = 1;
     await patient(() => env.SHARES.put("gw", JSON.stringify(next)));
     wallCopy = { wall: next, read: Date.now() };
   });
@@ -478,7 +570,12 @@ function publicFields(p) {
 
 async function wallPage(wanted, env, cors) {
   const page = /^[1-9]\d{0,5}$/.test(wanted || "") ? Number(wanted) : 1;
-  const { list } = await readWall(env);
+  let wall = await readWall(env);
+  if (!wall.s) {
+    await sweep(env);
+    wall = await readWall(env);
+  }
+  const { list } = wall;
   const paintings = list.slice((page - 1) * PER_PAGE, page * PER_PAGE).map(publicFields);
   const body = { page, pages: Math.max(1, Math.ceil(list.length / PER_PAGE)), total: list.length, paintings };
   const response = json(200, body, cors);
@@ -566,6 +663,11 @@ async function owner(path, request, env) {
   }
   if (path === "/owner/rebuild" && method === "POST") return rebuild(env);
   if (path === "/owner/act" && method === "POST") return act(request, env);
+  if (path === "/owner/setting" && method === "POST") return setting(request, env);
+  if (path === "/owner/seen" && method === "POST") {
+    await writeSettings(env, { seen: Date.now() });
+    return json(200, { ok: true }, {});
+  }
   return json(404, { error: "not_found" }, {});
 }
 
@@ -584,7 +686,25 @@ async function allRecords(env) {
   return [...records.values()];
 }
 
+// The switch: show new pictures at once, or keep them until the owner approves.
+async function setting(request, env) {
+  const raw = await readLimited(request.body, 100);
+  let body = null;
+  try {
+    body = JSON.parse(new TextDecoder().decode(raw));
+  } catch (e) {}
+  const auto = body && body.auto;
+  if (typeof auto !== "boolean") return json(400, { error: "bad_data" }, {});
+  await writeSettings(env, { auto });
+  if (auto) await showWaiting(env);
+  // What waits now keeps waiting: no sweep is due any more.
+  else if (!(await readWall(env)).s) await changeWall(env, (list) => list, true);
+  return json(200, { ok: true, auto }, {});
+}
+
 async function ownerList(env) {
+  if (!(await readWall(env)).s) await sweep(env);
+  const settings = await readSettings(env);
   const records = await allRecords(env);
   const wall = await readWall(env);
   const onWall = new Set(wall.list.map((p) => p.id));
@@ -592,10 +712,13 @@ async function ownerList(env) {
   const wrong = records.filter((r) => r.u < settled && wall.v < settled && (r.state === "shown") !== onWall.has(r.id)).length;
   const byId = new Map(records.map((r) => [r.id, r]));
   return json(200, {
-    waiting: records.filter((r) => r.state === "waiting").sort((a, b) => a.at - b.at),
-    reported: records.filter((r) => r.state === "hidden").sort((a, b) => a.u - b.u),
+    auto: settings.auto,
+    seen: settings.seen,
+    // Newest first everywhere; on the wall the pinned ones stay in front.
+    waiting: records.filter((r) => r.state === "waiting").sort((a, b) => b.at - a.at),
+    reported: records.filter((r) => r.state === "hidden").sort((a, b) => b.at - a.at),
     // The wall as visitors see it, leaving out what this instance knows has changed.
-    shown: wall.list.filter((p) => !byId.has(p.id) || byId.get(p.id).state === "shown"),
+    shown: wall.list.filter((p) => !byId.has(p.id) || byId.get(p.id).state === "shown").sort((a, b) => b.pin - a.pin || b.at - a.at),
     wrong,
   }, {});
 }
@@ -639,6 +762,7 @@ async function act(request, env) {
     next = { ...record, state: action === "refuse" ? "refused" : "removed", pin: 0, shown: 0, kept: 0, u: now };
   }
 
+  next.looked = 1;
   await putRecord(env, next);
   if (next.state === "shown") {
     await changeWall(env, (list) => [...without(list, id), next]);
@@ -863,7 +987,9 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
 .bar i{display:block;height:100%;background:#7fa66a}
 .warn{color:#f0b040}.warn .bar i{background:#e0982a}
 .bad{color:#ff7b6b}.bad .bar i{background:#e0503f}
-#relimit{width:100%;margin-top:10px}
+#relimit,#switch,#seen{width:100%;margin-top:10px}
+#mode{border:1px solid #4a3f2e;border-radius:10px;padding:10px;margin-bottom:12px}
+.new{display:inline-block;margin-right:6px;padding:0 6px;border-radius:5px;background:#f0b040;color:#15120e;font-size:13px}
 [hidden]{display:none!important}
 </style></head><body><main>
 <h1>Painting wall</h1>
@@ -873,6 +999,12 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
 </div>
 <p id="say" role="status"></p>
 <div id="panel" hidden>
+<section id="mode">
+<div id="now"></div>
+<div class="info" id="nowmore"></div>
+<button id="switch" type="button"></button>
+<button id="seen" type="button" hidden></button>
+</section>
 <section id="limits">
 <h3>Free limits today</h3>
 <div class="info" id="reset"></div>
@@ -892,7 +1024,7 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
 <script nonce="NONCE">
 (function () {
   "use strict";
-  var key = "", busy = false, pictures = new Map();
+  var key = "", busy = false, auto = true, seen = 0, pictures = new Map();
   var $ = function (id) { return document.getElementById(id); };
   var WHY = { key: "Wrong key.", setup: "The Worker is not set up: check SHARES and OWNER_KEY.", slow_down: "Too many wrong keys. Wait an hour.",
     full: "The free daily limit is used up.", busy: "The store is busy. Try again.", wait: "Wait two minutes after the last change, then rebuild.",
@@ -947,7 +1079,9 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
     var box = el("div", "card"), canvas = el("canvas"), row = el("div", "row");
     box.dataset.id = p.id;
     paint(canvas, p.id);
-    box.append(canvas, el("div", "title", p.title),
+    var title = el("div", "title", p.title);
+    if (p.auto && !p.looked && p.at > seen) { title.prepend(el("span", "new", "NEW")); box.dataset.fresh = "1"; }
+    box.append(canvas, title,
       el("div", "info", (p.painter || "no name") + ", " + p.across + " x " + p.down + " pages" + (p.pin ? ", pinned" : "")),
       el("div", "info", p.code));
     if (kind !== "shown") row.append(button("Approve", "approve", p), button("Refuse", "refuse", p, true));
@@ -959,11 +1093,20 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
 
   function load() {
     return call("/owner/list").then(function (r) { return r.json(); }).then(function (data) {
+      auto = data.auto; seen = data.seen;
+      $("now").textContent = "New pictures: " + (auto ? "show at once" : "wait for me");
+      $("nowmore").textContent = auto
+        ? "They hang on the wall as soon as they are sent. NEW marks those you have not looked at."
+        : "They stay off the wall until you approve them.";
+      $("switch").textContent = auto ? "Make them wait for me" : "Show them at once";
       [["waiting", "hw", "Waiting"], ["reported", "hr", "Reported and hidden"], ["shown", "hs", "On the wall"]].forEach(function (s) {
         var list = data[s[0]];
         $(s[1]).textContent = s[2] + " (" + list.length + ")";
         $(s[0]).replaceChildren.apply($(s[0]), list.map(function (p) { return card(p, s[0]); }));
       });
+      var fresh = document.querySelectorAll(".card[data-fresh]").length;
+      $("seen").hidden = !fresh;
+      $("seen").textContent = "Mark all " + fresh + " NEW as seen";
       $("rebuild").hidden = !data.wrong;
       say(data.wrong ? "The wall does not match the saved paintings (" + data.wrong + "). Rebuild it." : "");
       var first = $("panel").hidden;
@@ -1039,6 +1182,8 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
   };
   $("key").onkeydown = function (e) { if (e.key === "Enter") $("open").click(); };
   $("refresh").onclick = function () { run(); };
+  $("switch").onclick = function () { run(function () { return call("/owner/setting", { auto: !auto }); }); };
+  $("seen").onclick = function () { run(function () { return call("/owner/seen", {}); }); };
   $("rebuild").onclick = function () { run(function () { return call("/owner/rebuild", {}); }); };
 })();
 </script></body></html>`;
