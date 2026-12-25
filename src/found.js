@@ -182,8 +182,9 @@ const BabelFound = (function () {
       if (r.status !== 200) say(WHY[j.field] || WHY[j.error] || (r.status === 404 ? 'The collection is not there yet.' : 'It was not taken. Try again later.'));
       else {
         LS.set('fname', name); draft = null; $('fnForm').classList.add('hidden');
+        if (j.status === 'shown') await load(true);   // so that the list and the row hold it already
         say(j.status === 'shown' ? (j.again ? 'It is on the shelf already.' : 'It is on the shelf.') : (j.again ? 'It was sent in before, and waits for a look.' : 'It waits for a look first.'));
-        if (j.status === 'shown') { $('fnSee').classList.remove('hidden'); $('fnSee').onclick = async () => { await load(true); goBack(); list(j.id); }; }
+        if (j.status === 'shown') { $('fnSee').classList.remove('hidden'); $('fnSee').onclick = () => { goBack(); list(j.id); }; }
       }
     } catch (e) { say(e.why || (e.store ? e.message : 'The collection could not be reached. Try again later.')); }
     busy = false; $('fnGo').disabled = false;
