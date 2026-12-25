@@ -71,7 +71,7 @@ async function phone(dir, seen, errors) {
       r = await E(() => { const B = BabelTests, g = B.glow.find, col = v => { const i = B.glow.placed.findIndex(p => p.b.shelf === g.shelf && p.b.vol === v && p.b.side === g.side && B.BM.sEq(p.b.floor, g.floor) && B.BM.sEq(p.b.seg, g.seg)); return i < 0 ? null : Array.from(B.glow.mesh.instanceColor.array.slice(i * 3, i * 3 + 3)).map(x => +x.toFixed(2)); }; return { one: col(g.vol), two: col(g.vol + 1), more: (g.more || []).length }; });
       ok(P.id + ': both volumes glow, the second softer', r.one && r.two && r.two[2] > r.one[2] && r.more === 1, r);
       if (process.env.SHOTS) await page.screenshot({ path: path.join(ROOT, 'build', 'rows-walk-' + P.id + '.png') });
-      await quiet(true); await E(() => BabelFront.frontShow()); await W(300);
+      await quiet(true); await E(() => BabelFront.frontShow('books')); await W(300);
     }
     // the finder
     await E(() => { BabelFront.frontIn(); document.getElementById('bFind').click(); }); await W(300);

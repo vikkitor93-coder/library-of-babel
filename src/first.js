@@ -39,7 +39,7 @@
   $('fhWrite').onsubmit = e => { e.preventDefault(); const t = $('fhText'), s = t.value.trim() || t.placeholder; t.blur(); $('fw').innerHTML = '<p class="busy" role="status">Looking for it\u2026</p>'; fp.page('words'); fp.do('words', s); };
   // ---------- what is up when the page is opened ----------
   // straight to the chosen place: the picture of the start stays, with one button that leads here after all
-  fp.toFirst = () => { fp.direct = null; $('plFirst').classList.add('hidden'); fp.startView = 'home'; if (fp.leave) fp.leave(); else { document.body.classList.add('infront'); fp.show(); } };
+  fp.toFirst = () => { fp.direct = null; $('plFirst').classList.add('hidden'); fp.startView = 'home'; if (fp.leave) fp.leave(); else fp.show(); };
   $('plFirst').onclick = () => fp.toFirst();
   const q = new URLSearchParams(location.search), hot = window.claude && window.claude.hot, d = hot && hot.data, ask = q.get('front'), sent = window.BabelShare && BabelShare.pending || $('shNote'), own = ask === 'books' ? 'books' : sent ? 'first' : fp.openWith();
   // a page that was updated while he plays goes straight back to where he was; the news may come a moment later (app.js, boot)

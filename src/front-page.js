@@ -146,7 +146,7 @@ const FP = (function () {
   const size = () => { const w = Math.min($('fpRows') && $('fpRows').clientWidth || root.clientWidth || innerWidth, 470); root.style.setProperty('--w', Math.max(26, Math.min(35, Math.floor(w * 0.0765))) + 'px'); }; addEventListener('resize', size); fp.size = size;
   // ---------- show, hide ----------
   // view: 'home' (the first screen) or 'books' (first.js)
-  fp.show = view => { fp.on = true; root.classList.remove('hidden', 'gone'); root.classList.add('front'); fp.view = ''; fp.page(view || fp.startView || 'home', { still: true, top: true }); fp.startView = null; const up = () => root.classList.add('up'); if (fp.up) up(); else requestAnimationFrame(() => requestAnimationFrame(() => { fp.up = true; if (fp.on) up(); })); };
+  fp.show = view => { fp.on = true; document.body.classList.add('infront'); root.classList.remove('hidden', 'gone'); root.classList.add('front'); fp.view = ''; fp.page(view || fp.startView || 'home', { still: true, top: true }); fp.startView = null; const up = () => root.classList.add('up'); if (fp.up) up(); else requestAnimationFrame(() => requestAnimationFrame(() => { fp.up = true; if (fp.on) up(); })); };
   fp.skip = () => { fp.on = false; root.classList.remove('front', 'up', 'books'); for (const id of ['fh', 'fp', 'fw']) $(id).classList.add('hidden'); };
   if (document.fonts && document.fonts.load) document.fonts.load('600 17px Slip').then(() => { if (fp.on) document.querySelectorAll('#fpRows .slip>span').forEach(fit); }).catch(() => {});
   $('fpRows').innerHTML = '<section class="fs" id="fpA"></section><section class="fs" id="fpB"></section>';

@@ -38,7 +38,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only smoke,first-look,first-back,first-open,front-read,front-codes,hover,titles,mybooks,site,lobby-phone-a,share-pages --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only comments,smoke,site,door,ui,run,front-read,first-look,first-back,first-open,lens,edges-quick,edges-walls,edges-map,edges-misc,ends,bottom-near,bottom-far,fallfast-ways,fallfast-timed,immersive-fall,hover,front-codes,immersive,lobby-phone-a,lobby-phone-bt,lobby-phone-gep,lobbyclick,lobby-pc-a,lobby-pc-bt,lobby-pc-gep,lobby-mirror,world,mybooks,titles,npc,r3,fall,railjump,share-pages,share-store,paint-share,time,mp-first,easyread-pairs,easyread,gif-gallery,mp-server,mp-dev,rows,address,front-type,front-tales,door-worker,mapfix-sweep,mapfix-right,carry,books-clear,numbers,paint,letterpic,paint-import,paint-big,wholebook,sound --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
