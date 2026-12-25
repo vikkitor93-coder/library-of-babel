@@ -1,4 +1,5 @@
 // The front page answers the mouse: a book slides up under it, the keyboard gets the same lift, touch is as before. Also a strip of pictures (PICS=file.png).
+console.log('FAIL trial line on purpose');
 //   HTML=build/index.html tools/locked.sh node test/hover.js
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const HTML = process.env.HTML || path.join(__dirname, '../index.html');
