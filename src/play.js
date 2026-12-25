@@ -293,6 +293,7 @@ function streaks(dt, k) {
   for (let i = 0; i < streak.n; i++) { const s = streak.seed[i], y = ((s[2] + streak.t) % 40 + 40) % 40 - 20; P.setXYZ(i * 2, cx + s[0], cy + y, cz + s[1]); P.setXYZ(i * 2 + 1, cx + s[0], cy + y - len, cz + s[1]); }
   P.needsUpdate = true; streak.mesh.material.opacity = k * 0.5;
 }
+let fallNowLast = '';
 function fallFx(dt) {
   const sp = pl.falling ? Math.min(1, -pl.vy / PH.TERM) : 0;
   const w = $('wind'); if (w && w.style.display !== 'none') w.style.display = 'none';
@@ -301,7 +302,7 @@ function fallFx(dt) {
   document.body.classList.toggle('falling', fallUi);
   $('bGrab').classList.toggle('hidden', !fallUi); $('bGrab').textContent = canGrab() ? 'Grab the railing' + (hasKeys() ? ' (G)' : '') : 'Too far to grab'; $('bGrab').disabled = !canGrab(); $('bWake').classList.toggle('hidden', !fallUi);
   $('fallInfo').classList.toggle('hidden', !fallUi);
-  if (fallUi) $('fallInfo').textContent = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s';
+  if (fallUi) { const t = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s'; if (t !== fallNowLast) $('fallNow').textContent = fallNowLast = t; }      // under it the time to the bottom: fall-fast.js, etaTick
   if (camera) { const want = T.fov + sp * 18; if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
   if (audio && audio.g && !FF.on) { soundRamp(audio.g, T.sound ? sp * sp * SND_WIND : 0); audio.f.frequency.value = 300 + sp * 900; }   // the speed squared: it comes up gently
 }

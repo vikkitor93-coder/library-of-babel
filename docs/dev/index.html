@@ -297,7 +297,7 @@ body:has(#bReturn:not(.hidden)):not(:has(.sheet:not(.hidden))) #toast{top:calc(v
 #fallBox{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 10px);z-index:6;display:grid;grid-template-columns:repeat(3,minmax(0,160px));justify-content:center;align-items:end;gap:6px;padding:0 8px;pointer-events:none}
 #fallBox button{grid-row:1;pointer-events:auto}#fallBox #bGrab{grid-column:1}#fallBox #bWake{grid-column:2}
 #fallInfo,#ffPanel,body.falling #toast{position:fixed;left:50%;top:calc(var(--st) + 86px)!important;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);padding:3px 10px;font:400 13px/1.35 var(--cond);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.82}
-body.falling.said #fallInfo,body.falling.said #ffPanel{visibility:hidden}
+body.falling.said #fallInfo,body.falling.said #ffPanel{visibility:hidden}#fallInfo,#ffPanel{text-align:center;font-variant-numeric:tabular-nums}#fallInfo .left,#ffPanel .left{overflow:hidden;text-overflow:ellipsis}#fallInfo sup{font-size:max(9px,.75em);line-height:0}
 body.falling #hint,body.falling #aim,body.falling #cross,body.falling #backBox,body.falling #ctrl button:not(#bZoom){display:none!important}
 @media (hover:hover) and (pointer:fine){#fallBox{grid-template-columns:repeat(3,minmax(0,200px));bottom:14px}#fallInfo,#ffPanel,body.falling #toast{top:auto!important;bottom:72px}}
 #fallBox button{min-width:0;min-height:48px;padding:4px 6px;line-height:1.15;color:var(--ivory);font-size:15px;font-weight:500;letter-spacing:.02em}
@@ -319,7 +319,7 @@ body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.
   <div id="hudbtns" class="enamel"><button id="bMap" type="button"><svg class="i"><use href="#i-map"/></svg>Map</button><button id="bFind" type="button"><svg class="i"><use href="#i-find"/></svg>Find</button><button id="bMenu" type="button"><svg class="i"><use href="#i-menu"/></svg>Menu</button></div>
 </div>
 <div id="ctrl"><button id="bZoom" type="button" aria-label="Zoom in"><svg class="i"><use href="#i-zoom"/></svg><span id="zStep"></span></button><button id="bSprint" type="button" aria-label="Sprint"><svg class="i"><use href="#i-sprint"/></svg></button><button id="bCrouch" type="button" aria-label="Crouch"><svg class="i"><use href="#i-crouch"/></svg></button><button id="bJump" type="button" aria-label="Jump"><svg class="i"><use href="#i-jump"/></svg></button><button id="bUse" type="button"><svg class="i"><use href="#i-use"/></svg>Use</button></div>
-<div id="fallBox"><div id="fallInfo" class="enamel hidden"></div><button id="bGrab" type="button" class="enamel hidden">Grab the railing</button><button id="bWake" type="button" class="enamel hidden">Wake in a bed<kbd>R</kbd></button></div>
+<div id="fallBox"><div id="fallInfo" class="enamel hidden"><div id="fallNow"></div><div class="left">To the bottom: <span id="fallLeft">–</span></div></div><button id="bGrab" type="button" class="enamel hidden">Grab the railing</button><button id="bWake" type="button" class="enamel hidden">Wake in a bed<kbd>R</kbd></button></div>
 <div id="heldBox" class="bar enamel hidden"><button type="button" id="hBooks" class="hidden" aria-label="Your books"><svg class="i"><use href="#i-books"/></svg><span id="hCount">0</span></button><span id="heldName"><span id="heldText"></span><small id="heldNum" class="hidden"></small></span><button type="button" id="hRead" class="hidden">Read it</button><button type="button" id="hEat" class="hidden">Eat it</button><button type="button" id="hDrop">Drop<kbd>Q</kbd></button><button type="button" id="hThrow">Throw<kbd>T</kbd></button></div>
 <div id="poseBox" class="bar enamel hidden"><span id="poseName"></span><button type="button" id="poseUp">Get up</button><button type="button" id="poseSleep">Sleep until dawn</button></div>
 <div id="stairs" class="enamel hidden"><button id="bUp" type="button"><svg class="i"><use href="#i-up"/></svg>Up a floor</button><button id="bDown" type="button"><svg class="i"><use href="#i-down"/></svg>Down a floor</button></div>
@@ -5367,6 +5367,7 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   tLeather: { value: LKX.flat }, tGap: { value: LKX.black },          // leather grain; which places on the shelves near by are empty
   // people come and go softly (npc.js): where you stand (x, feet), [x: gone, 1 / fade length, y: gone, 1 / fade length], the clock for those who appear
   uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 },
+  uLowY: { value: -1e9 },   // the ground of the library, when it is near: nothing of the building goes below it (world.js, render)
   uRealK: { value: new THREE.Vector4(1, 0, 0, 0) }   // how much of the real gallery around you is drawn (world.js, render): x out over the chasm it gives way to the far view, as a fine dither; y your height in floors, z beside your own gallery the floors over and under you fade by their distance
 });
 
@@ -5430,7 +5431,7 @@ vec3 giGallery(vec3 n, vec3 P) {
   }
   vec3 o = lkFill(e) * uDay; float a = lum(e);
   o += uNight * (0.45 + 0.55 * min(1.5, a));
-  vec3 la = pb * (pr.g * uLampC[0] + pr.b * uLampC[1] + pr.a * uLampC[2]); if (abs(X - uLampP[0].x) < uLampP[0].w) la += (lampAt(vec3(X, P.yz), n, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * step(uG.z - 1.0, -P.z)) * (1.0 - pb);
+  vec3 la = pb * (pr.g * uLampC[0] + pr.b * uLampC[1] + pr.a * uLampC[2]); if (abs(X - uLampP[0].x) < uLampP[0].w) la += (lampAt(vec3(X, P.yz), n, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * smoothstep(uG.z - 8.0, uG.z - 0.3, -P.z)) * (1.0 - pb);
   return o + lkSoft(la);
 }
 vec3 giRoom(vec3 n, vec3 P) { // rooms behind the wall: a coarse 3D grid
@@ -5467,7 +5468,7 @@ varying vec3 vCol;
 varying vec3 vRp, vRn;
 #endif
 attribute vec4 gi; attribute float occ;
-uniform vec4 uG; uniform vec4 uFin2;
+uniform vec4 uG; uniform vec4 uFin2; uniform float uLowY;
 #ifdef FADES
 uniform vec2 uPRef; uniform vec4 uPFade; uniform float uPT; varying float vFade;
 #endif
@@ -5500,7 +5501,11 @@ void main() {
     vFade = clamp((uPFade.x - abs(mx.x - uPRef.x)) * uPFade.y, 0.0, 1.0) * clamp((uPFade.z - abs(floor((mx.y + 0.31) / uG.y) * uG.y - uPRef.y)) * uPFade.w, 0.0, 1.0);
     if (born > 0.0) vFade *= clamp((uPT - born) * 2.0, 0.0, 1.0);
   #endif
-  vec4 w = modelMatrix * vec4(p, 1.0); vWp = w.xyz;
+  vec4 w = modelMatrix * vec4(p, 1.0);
+  #if defined(USE_INSTANCING) && !defined(PEOPLE)
+    w.y = max(w.y, uLowY);   // the lowest floor lies level with the ground: the front of its edge, 42 cm high, would show through that (the far pass draws the ground behind everything real)
+  #endif
+  vWp = w.xyz;
   vec3 wn = (vec4(normalMatrix * n, 0.0) * viewMatrix).xyz; vWn = wn / max(length(wn), 1e-6);
   // which segment and floor this object belongs to (from its own place, so patterns never slide or tear)
   vCell = vec2(floor((mx.x + (turned < -0.5 ? -0.5 : 0.5)) / uG.x), floor((mx.y + 0.31) / uG.y));
@@ -6326,6 +6331,8 @@ function doorBoxes(t) {
     return { o, closed: box(objMatrix(o, t, false)), open: box(objMatrix(o, t, true)) };
   });
 }
+// what belongs to the railing: the lowest floor has none of it (edges.js, edgeLow)
+const isRailing = o => o.anchor === 'rail' && ['rail', 'railstone', 'balusters', 'posts'].includes(o.type);
 // solid boxes (axis-aligned, segment-local, gallery side 0) for walking physics
 function solidBoxes(t) {
   const out = [], v = new THREE.Vector3();
@@ -6334,7 +6341,7 @@ function solidBoxes(t) {
   t.objects.forEach(o => {
     if (!o.solid || o.inter === 'door') return; const M = objMatrix(o, t), s = eff(o, t).s;
     if (o.type === 'stairs') { const n = stepCount(s), h = s[1] / n, d = s[2] / n; for (let i = 0; i < n; i++) { const zc = s[2] / 2 - (i + 0.5) * d; addBox(M, [-s[0] / 2, -s[1] / 2, zc - d / 2], [s[0] / 2, -s[1] / 2 + (i + 1) * h, zc + d / 2]); } }
-    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); if (o.type === 'rail') out[out.length - 1].rail = 1; p.geo.dispose(); }); }
+    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); const b = out[out.length - 1]; if (o.type === 'rail') b.rail = 1; if (isRailing(o)) b.railing = 1; p.geo.dispose(); }); }
   });
   return out;
 }
@@ -6396,7 +6403,7 @@ function repTick() {
   for (const q of REP.list) {
     const a = q.mesh.instanceMatrix.array, r = q.repeat; let n = 0;
     if (!ROOM.out) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) {
-      if (typeof edgeAt === 'function' && EDGE.gR && edgeAt(fi, si) === 0) continue;
+      if (typeof edgeAt === 'function' && EDGE.gR && (edgeAt(fi, si) === 0 || (q.railing && edgeLow(fi, si)))) continue;
       const dy = Math.abs(fi * H - 1.05 - st.y), near = (m, d) => Math.sqrt(Math.max(0, m * m - d * d)), far = repReach(r, fi, rr) + (r.behind && soft ? 0.3 : 0), lo = r.min ? Math.max(0, near(r.min - NF, dy + M) - M) / r.dx : 0, mx = r.max ? Math.min(r.max, far) : 0, reach = mx ? near(mx, Math.max(0, dy - M)) + M : far + M, ox = side ? si * L + L : si * L, sg = side ? -1 : 1;
       // piece i sits at ox + sg * (x0 + i dx): only the ones within reach of the player
       const c = ((st.x - ox) * sg - r.x0 - q.px) / r.dx, w = reach / r.dx, i0 = Math.max(0, Math.ceil(c - w)), i1 = Math.min(r.n - 1, Math.floor(c + w));
@@ -6418,12 +6425,12 @@ function* libSteps(first) {
   for (const o of TPL.objects) {
     if (++nth % 4 === 0) yield; const om = objMatrix(o, TPL), inside = isInterior(o, TPL), stairs = o.tag === 'stairs';
     lkBaked(o, SEGT.matSrc(o, TPL), partsFor(o, TPL, true)).forEach(p => {
-      if (p.repeat) { REP.list.push({ geo: p.geo.applyMatrix4(om), mat: p.mat, repeat: p.repeat, o, px: om.elements[12] }); return; }
+      if (p.repeat) { REP.list.push({ geo: p.geo.applyMatrix4(om), mat: p.mat, repeat: p.repeat, o, px: om.elements[12], railing: isRailing(o) }); return; }
       if (p.books) { singles.push({ geo: p.geo, mat: lkShelfMaterial(), ud: { obj: o, books: true, om } }); return; }
       if (isStateful(o)) { singles.push({ geo: p.geo, mat: p.mat, ud: { obj: o, om, single: true, interior: inside, stairs } }); return; }
       p.geo.applyMatrix4(om);
-      const key = p.key + (inside ? stairs ? '|st' : '|in' : '');
-      let b = batches.get(key); if (!b) batches.set(key, b = { mat: p.mat, geos: [], items: [], inside, stairs });
+      const railing = isRailing(o), key = p.key + (inside ? stairs ? '|st' : '|in' : railing ? '|rail' : '');      // the railing by itself: the lowest floor has none
+      let b = batches.get(key); if (!b) batches.set(key, b = { mat: p.mat, geos: [], items: [], inside, stairs, railing });
       b.geos.push(p.geo); b.items.push({ o, box: aabbOf(p.geo), n: triCount(p.geo) * 3 });
     });
   }
@@ -6434,7 +6441,7 @@ function* libSteps(first) {
   };
   // books: picking needs the object's own frame. Stateful things keep one instance per cell so their state can hide or move them
   singles.forEach(sg => { const g = sg.geo.clone().applyMatrix4(sg.ud.om); sg.geo.dispose(); add(g, sg.mat, sg.ud, sg.ud.interior ? inner : real); });
-  batches.forEach(b => { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs }, b.inside ? inner : real); b.geos.forEach(g => g.dispose()); });
+  batches.forEach(b => { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs, railing: b.railing }, b.inside ? inner : real); b.geos.forEach(g => g.dispose()); });
   REP.list.forEach(q => { q.cap = Math.min(4000, q.repeat.n * 9); q.mesh = new THREE.InstancedMesh(q.geo, q.mat, q.cap); q.mesh.count = 0; q.mesh.frustumCulled = false; q.mesh.userData = { rep: true, obj: q.o, cells: [] }; q.mesh.raycast = () => { }; lib.add(q.mesh); calls++; tris += triCount(q.geo) * Math.min(q.cap, 60); });
   lib.matrixAutoUpdate = false; lib.children.forEach(m => { m.matrixAutoUpdate = false; });   // nothing in it ever moves as a whole
   scene.add(lib); lib.userData.tris = tris; lib.userData.calls = calls; applySky(TPL, scene);
@@ -6519,7 +6526,7 @@ function resize() {
 }
 function render() {
   if (!scene3 || window.__noRender || START.hold3D) return;
-  if (ed.on) { edRender(); return; }
+  if (ed.on) { LK.U.uLowY.value = -1e9; edRender(); return; }
   if (FF.k >= 1 && ffDraw()) return;   // a fast fall: the streaks alone (fall-fast.js)
   const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (LENS.k > 1 && !pc) lensEye(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
@@ -6528,6 +6535,7 @@ function render() {
   // Beside your own gallery (falling, flying) the real floors over and under you fade by their distance, so the next one comes in softly when you pass a floor (it was a switch of a whole floor)
   const az = Math.abs(camera.position.z), free = SAFE.on || ROOM.keep, rk = free ? 1 : Math.min(1, Math.max(0, az - (railZ() - 6.5))), rg = free ? 0 : Math.min(1, Math.max(0, (railZ() - az) / 0.8));
   LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, LOD.pops ? 1 : 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
+  LK.U.uLowY.value = EDGE.any && EDGE.plain && isFinite(EDGE.far.fLo) ? EDGE.far.fLo * G.floorH : -1e9;
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
   preRender(); updateWaterFx(); npcRender(); lkDust(performance.now());
   lkRender(scene, camera);
@@ -6618,11 +6626,11 @@ function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to t
   const w = box[1] - box[0], h = box[3] - box[2], cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.001, Math.abs(zf - zn));
   if (dir === 'up') { cam.position.set(cx, zn, cy); cam.up.set(0, 0, -1); cam.lookAt(cx, zn + 1, cy); }   // image top = towards the wall
   else { cam.position.set(cx, cy, zn); cam.lookAt(cx, cy, zn + (dir === 'back' ? 1 : -1)); }
-  cam.updateMatrixWorld(); const shoot = () => { made.forEach(m => scn.add(m)); const U = LK.U, was = { d: U.uDay.value.clone(), n: U.uNight.value.clone(), l: U.uLampC.value.map(v => v.clone()), z: U.uGS.value.z, nd: U.uNDyn.value, w: U.uGS.value.w };
-  U.uDay.value.set(1, 1, 1); U.uNight.value.set(0, 0, 0); U.uLampC.value.forEach(v => v.set(0, 0, 0)); U.uGS.value.z = 1; U.uGS.value.w = 1; U.uNDyn.value = 0;
+  cam.updateMatrixWorld(); const shoot = () => { made.forEach(m => scn.add(m)); const U = LK.U, was = { d: U.uDay.value.clone(), n: U.uNight.value.clone(), l: U.uLampC.value.map(v => v.clone()), z: U.uGS.value.z, nd: U.uNDyn.value, w: U.uGS.value.w, y: U.uLowY.value };
+  U.uDay.value.set(1, 1, 1); U.uNight.value.set(0, 0, 0); U.uLampC.value.forEach(v => v.set(0, 0, 0)); U.uGS.value.z = 1; U.uGS.value.w = 1; U.uNDyn.value = 0; U.uLowY.value = -1e9;
   const cc = renderer.getClearColor(new THREE.Color()).clone(), ca = renderer.getClearAlpha(), prt = renderer.getRenderTarget();
   renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scn, cam); renderer.setRenderTarget(prt); renderer.setClearColor(cc, ca);
-  U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd;
+  U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd; U.uLowY.value = was.y;
   made.forEach(m => scn.remove(m)); };
   FAR.shots = (FAR.shots || 0) + 1; shoot(); if (keep) { if (keep.old) keep.old.forEach(m => m.geometry.dispose()); keep.old = made; return shoot; } made.forEach(m => m.geometry.dispose()); return null;
 }
@@ -6642,6 +6650,9 @@ function* farPicSteps(t, lay) {
   const ce = PIC.ceil, cb = [ce[0], ce[0] + ce[1], -W, -R]; farPicture(P.ceil, pick(cb[0], cb[1], H - 0.7, H - 0.29, -W, -R + 0.05).filter(o => along(o) && o.fit !== 'segwalk').concat(t.objects.filter(o => o.fit === 'segwalk' && o.solid).map(o => Object.assign({}, o, { pos: [o.pos[0], o.pos[1] + H, o.pos[2]] }))), t, cb, H - 0.62, H + 0.05, 'up');
 }
 
+// the lowest floor has no railing (edges.js, edgeLow). uEdge.zw: from where on, and which way, the floor above it is the lowest
+const FAR_LOW = `float lowest(float x) { return uBnd.z + ((x - uEdge.z) * uEdge.w > 0.0 ? uG.y : 0.0) + 0.1; }
+`;
 const FAR_LIB = `
 #define MARB ${LK.FINISH.marble.m.toFixed(4)}
 #define MARBN vec3(${new THREE.Color(LK.FINISH.marble.tint).multiplyScalar(LK.FINISH.marble.gain).toArray().map(v => (v * (v * (v * 0.305306011 + 0.682171111) + 0.012522878)).toFixed(4)).join(', ')})
@@ -6743,7 +6754,7 @@ uniform sampler2D tFac;
 uniform float uOn, uFade, uSeam;
 uniform sampler2D tKio;                          // the lettering of the kiosk
 uniform vec4 uTab;                               // x: 1 = drawing the table, y: rays per pixel, z: filter width, w: pixels per CSS pixel (lines stay equally far apart on the screen at every quality)
-uniform vec4 uEdge;                              // start of the slabs of the outer walls (x, y), so they stay with the library
+uniform vec4 uEdge;                              // start of the slabs of the outer walls (x, y), so they stay with the library; zw: FAR_LOW
 #define FARSHELF
 #ifdef FARTAB
 #define inTab true
@@ -6751,7 +6762,7 @@ uniform vec4 uEdge;                              // start of the slabs of the ou
 #define inTab false
 #endif
 ${LK.GLSL}${LK.ENV}${FAR_LIB}${LK.SHELF}
-#define NOSE 0.235
+${FAR_LOW}#define NOSE 0.235
 #define UPFAR mix(0.70, 0.56, clamp(uGS.w, 0.0, 1.0))
 #define OWNCEIL ((uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4))
 #define FRZ 0.07
@@ -6909,7 +6920,7 @@ void trace(float t0) {
   // go: 0 at the railing plane across the chasm, 1 .. 5 its parts from the front to the back, 10 in a gallery, 11 its lamp, 12 the kiosk, 13 where the ray leaves it or ends, 14 what stands behind a frame or an opening, 15 the edge of the library
   lK = -1; lF = 0.0; lB = vec3(0.0); bool last = false; int go = region == 0 ? 0 : 10, op = 0;
   if (az > W) { if (s == so) { layer(4, cRoomWall, vec3(0.0, 0.0, 1.0), vec3(mod(o.x, L), 1.5, -W - 5.0), 1.0); last = true; } else t = (so * W - o.z) / gD.z; }
-  float yy = 0.0, xl = 0.0, f = 0.0, near = 0.0, k = 0.0, y0 = 0.0, yc = 0.0, ty = 0.0, tz = 0.0, tn = 1.0, si = 0.0; vec2 a2 = vec2(0.0), b2 = a2; vec3 D = gD, P = vec3(0.0), gx = P, gy = P; bool away = false;
+  float yy = 0.0, xl = 0.0, f = 0.0, near = 0.0, k = 0.0, y0 = 0.0, yc = 0.0, ty = 0.0, tz = 0.0, tn = 1.0, si = 0.0; vec2 a2 = vec2(0.0), b2 = a2; vec3 D = gD, P = vec3(0.0), gx = P, gy = P; bool away = false, low = false;      // low: the lowest floor of the library, level with the ground: it has no railing
   for (int it = 0; it < 22; it++) {
     if (last) { }
     else if (go == 0) { // over the chasm to the next railing plane
@@ -6917,6 +6928,7 @@ void trace(float t0) {
       k = floor((p.y - uPRail.z) / H); yy = p.y - k * H; si = floor(p.x / L); xl = p.x - si * L; if (side > 0.0) xl = L - xl;
       grads(t, gD.z, gDX.z, gDY.z, gx, gy); float fy = length(vec2(gx.y, gy.y)), lod = 0.0; if (!inTab) { float a = mix(0.07, 0.028 / uTab.w, smoothstep(0.9, 2.2, m) * smoothstep(25.0, 45.0, t * gL)); lod = smoothstep(a, 1.85 * a, fy / soft / H); }    // looking up steeply the table takes over early (not next to you): the cross beams of the ceilings would line up in arcs
       float px = length(vec2(gx.x, gy.x)) / L * (side * W - o.z) / (side * R - o.z); lpH = 0.5 * px * L; if (!inTab) lod = max(lod, smoothstep(0.7, 1.0, px / soft * 14.0 * uTab.w));    // rest areas closer than 14 pixels: the table at every height, so a column never ends halfway up
+      low = !inTab && k * H < lowest(p.x); if (low) lod = smoothstep(0.3, 0.6, fy / soft / H);      // the table knows only floors with a railing
       if (lod > 0.0) { vec3 q = facade(yy, xl, k, si, side, m, fy / H, px) * dimK; acc += T * lod * q; T *= 1.0 - lod; if (T < 0.02) return; }
       bool real = !inTab && t0 <= 0.0 && side == own && abs(si) <= uReal.x && abs(k) <= uReal.y; a2 = vec2(tn * gx.x, gx.y); b2 = vec2(tn * gy.x, gy.y); f = 0.5 * fy + 1e-4; near = inTab ? 0.0 : smoothstep(28.0, 12.0, t * gL);
       go = real ? 10 : 1;
@@ -6924,13 +6936,13 @@ void trace(float t0) {
       float yf = go == 2 ? yy - FRZ * m : yy; if (go == 2 && yf > 3.0) yf -= H;                          // the front of the floor edge stands a little before the railing
       if (go == 2 || go == 5) { if (go == 2 ? yf < 0.0 && yf > uPRail.z : yy >= 0.0 && yy < uPRail.z + 1.0 / uPRail.w) { vec4 c = railPic(xl, yf, a2, b2, 0.0); layer(2, c.rgb * dimK, vec3(0.0, 0.0, 1.0), vec3(xl, yf, -R), c.a); } }
       else relief(go, yy, xl, m, f, near);
-      go = go == 5 ? 10 : go + 1;
+      go = go == 5 || (low && go == 2) ? 10 : go + 1;
     } else if (go == 10) { // inside a gallery, between a floor and the ceiling over it
       vec3 p = o + gD * t; tn = side > 0.0 ? -1.0 : 1.0; D = vec3(tn * gD.x, gD.y, tn * gD.z);
       k = floor(p.y / H); y0 = k * H; yc = y0 + H - 0.36; away = s == side;
       ty = gD.y > 1e-7 ? (yc - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30; tz = away ? (side * uShelf.x - o.z) / gD.z : (side * R - o.z) / gD.z;
       if (tz < t) tz = t; if (ty < t) ty = t;
-      if (min(ty, tz) > tB) { go = 15; continue; }
+      if (min(ty, tz) > tB * 1.0001) { go = 15; continue; }      // a hair of room: the lowest floor lies in the very plane of the ground, and rounding showed now one, now the other while falling
       dimK = inTab ? vec3(1.0) : lkDim(min(ty, tz) * gL); go = 11;
     } else if (go == 11) { // the lamp of the rest area: a small bright globe
       go = 12; float tl = (side * -uLampP[0].z - o.z) / gD.z;
@@ -6951,7 +6963,7 @@ void trace(float t0) {
       vec3 pB = o + gD * min(tB, 1e7); dimK = lkDim(tB * gL); float w = min(abs(pB.z), W - 0.1);
       if (bk < 1.5) { // the ground, and seen at a low angle a soft mirror
         grads(tB, gD.y, gDX.y, gDY.y, gx, gy); float F = 0.5 * pow(1.0 - clamp(abs(gD.y) / gL, 0.0, 1.0), 5.0); mir = T * F; T *= 1.0 - F;
-        layer(3, ground(pB, gx, gy) * dimK, vec3(0.0, 1.0, 0.0), vec3(20.0, 0.02, -w), 1.0);
+        xl = mod(pB.x, L); layer(3, ground(pB, gx, gy) * dimK, vec3(0.0, 1.0, 0.0), vec3(pB.z > 0.0 ? L - xl : xl, 0.02, -w), 1.0);      // at its true place along the gallery: at night the lamps of the lowest rest areas shine out onto it
       } else { // an end wall or the top. The light falls in from the galleries on both sides
         vec2 q, a, b; vec3 n; if (bk > 2.5) { grads(tB, gD.x, gDX.x, gDY.x, gx, gy); q = vec2(pB.z + R, pB.y + uEdge.y); a = gx.zy; b = gy.zy; n = vec3(gD.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); } else { grads(tB, gD.y, gDX.y, gDY.y, gx, gy); q = vec2(pB.x + uEdge.x, pB.z + R); a = gx.xz; b = gy.xz; n = vec3(0.0, -1.0, 0.0); }
         float g = max(length(vec2(length(a), length(b))) * 0.7, 0.002);
@@ -6964,7 +6976,7 @@ void trace(float t0) {
     } else if (!away) { // out over the chasm through our own railing
       t = tz; vec3 p = o + gD * t; float kk = floor((p.y - uPRail.z) / H); yy = p.y - kk * H; si = floor(p.x / L); xl = p.x - si * L; if (side > 0.0) xl = L - xl;
       bool real = t0 <= 0.0 && side == own && abs(si) <= uReal.x && abs(kk) <= uReal.y;
-      if (yy < uPRail.z + 1.0 / uPRail.w && !real) { grads(t, gD.z, gDX.z, gDY.z, gx, gy); vec4 c = railOwn(xl, yy, vec2(tn * gx.x, gx.y), vec2(tn * gy.x, gy.y), D, vec3(1.0)); layer(2, c.rgb * dimK, vec3(0.0, 0.0, -1.0), vec3(xl, yy, -R), c.a); }
+      if (yy < uPRail.z + 1.0 / uPRail.w && !real && (inTab || kk * H > lowest(p.x))) { grads(t, gD.z, gDX.z, gDY.z, gx, gy); vec4 c = railOwn(xl, yy, vec2(tn * gx.x, gx.y), vec2(tn * gy.x, gy.y), D, vec3(1.0)); layer(2, c.rgb * dimK, vec3(0.0, 0.0, -1.0), vec3(xl, yy, -R), c.a); }
       go = 0;
     } else { // the wall: first the pilasters, which stand as far out as the shelves, then the shelves, or the wall of the rest area with its openings
       vec3 q = o + gD * tz; float tw = tz; si = floor(q.x / L); xl = q.x - si * L; if (side > 0.0) xl = L - xl; float xp = xl > L * 0.5 ? xl - L : xl; vec4 c = vec4(0.0);
@@ -7022,7 +7034,7 @@ ${LK.GLSL}${FAR_LIB}
 float cov(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
 float lnE(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }
 uniform vec4 uOct, uBnd, uEdge;      // uOct: running number of the player's floor and segment; the library's ends: x low / high, y low / high (as in the full view), and where the slabs of the end walls begin
-void main() {
+${FAR_LOW}void main() {
   if (uOn < 0.5) discard;
   if (uFade < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= uFade) discard;
   vec3 o = cameraPosition; gD = uRot * vec3(vNdc * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0); gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0); if (abs(gD.z) < 1e-6) gD.z = 1e-6; shx = slt = 0.0;
@@ -7042,7 +7054,7 @@ void main() {
     t = (side * R - o.z) / gD.z; vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0; slant(vec3(tn * gD.x, gD.yz)); vec3 gx = t * (gDX - gD * (gDX.z / gD.z)), gy = t * (gDY - gD * (gDY.z / gD.z)); lpH = 0.5 * length(vec2(gx.x, gy.x));
     float k = floor((p.y - uPRail.z) / H), yy = p.y - k * H, x = mod(p.x, L), f = 0.5 * length(vec2(gx.y, gy.y)) + 1e-4; if (side > 0.0) x = L - x; vec2 a = vec2(tn * gx.x, gx.y), b = vec2(tn * gy.x, gy.y);
     bool real = side == (uReal.z > 0.5 ? 1.0 : -1.0) && abs(floor(p.x / L)) <= uReal.x && abs(k) <= uReal.y; far = smoothstep(0.10, 0.45, 2.0 * f / H); xr = x;
-    if (!real && yy < uPRail.z + 1.0 / uPRail.w) rail = railPic(x, yy, a, b, 0.0);
+    if (!real && yy < uPRail.z + 1.0 / uPRail.w && k * H > lowest(p.x)) rail = railPic(x, yy, a, b, 0.0);      // the lowest floor has no railing
     float ed = m < 0.0 ? cov(yy > 0.0 ? H - yy : -yy, f, 0.0, 0.235 * -m) : cov(yy, f, -0.06 + 0.07 * m, -0.06 + 0.235 * m) + cov(yy + H, f, -0.06 + 0.07 * m, -0.06 + 0.235 * m); if (!real) rail = mix(rail, vec4(vec3(m < 0.0 ? 0.40 : 0.55), 1.0), min(ed, 1.0));      // the edge of the floor from above or below
   }
   // where it ends in the gallery on that side
@@ -7061,7 +7073,7 @@ void main() {
     if (stop) c *= 1.0 - 0.32 * min((0.026 + 0.08 * S) / (uShelf2.z * uShelf2.w), 1.0);      // along our own gallery one sees the sides of the uprights between the books, as the full view draws them one by one
   }
   vec3 E;
-  if (endFirst || tB < te) { // past this point there is no library: its plain bottom, top or end wall, lit as the full view lights them (the baked light at the edge of the gallery, without the lamps)
+  if (endFirst || tB * 1.0001 < te) { // past this point there is no library: its plain bottom, top or end wall, lit as the full view lights them (the baked light at the edge of the gallery, without the lamps)
     vec3 pB = o + gD * tB, ge = tB * (gDX - gD * ((bk > 2.5 ? gDX.x : gDX.y) / (bk > 2.5 ? gD.x : gD.y))), he = tB * (gDY - gD * ((bk > 2.5 ? gDY.x : gDY.y) / (bk > 2.5 ? gD.x : gD.y))); float w = min(abs(pB.z), W - 0.1); vec2 qq, sz; vec3 nn; float yl = 0.02, kk = 1.0;
     if (bk < 1.5) { qq = vec2(mod(pB.x, L) / L * 40.0, pB.z / R * 10.0); sz = vec2(L / 40.0, R / 10.0); nn = vec3(0.0, 1.0, 0.0); }
     else if (bk < 2.5) { qq = vec2(pB.x + uEdge.x, pB.z + R) / vec2(6.1, 4.3); sz = vec2(6.1, 4.3); nn = vec3(0.0, -1.0, 0.0); kk = 1.7; }
@@ -7070,7 +7082,9 @@ void main() {
     float jt = max(lnE(ej.x, bk < 1.5 ? 0.003 : 0.005, fe), lnE(ej.y, bk < 1.5 ? 0.003 : 0.005, fe));
     c = bk < 1.5 ? vec3(0.80, 0.79, 0.73) * MARBN * 0.8 * (1.0 - 0.38 * jt) : vec3(0.80, 0.80, 0.795) * (1.0 - 0.12 * jt);
     if (bk > 1.5) yl = mix(mod(pB.y, H), 1.9, smoothstep(0.4, 1.6, fe));
-    vec3 e = giRaw(nn, w, yl, 0.0); E = (lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e)))) * kk; c *= E * lkDim(tB * length(gD)); far = 0.0;
+    vec3 e = giRaw(nn, w, yl, 0.0); E = (lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e)))) * kk;
+    if (bk < 1.5) { float X = mod(pB.x, L); if (pB.z > 0.0) X = L - X; if (X > 0.5 * L) X -= L; if (abs(X - uLampP[0].x) < uLampP[0].w) E += lkSoft(lampAt(vec3(X, 0.02, -w), nn, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * smoothstep(R - 8.0, R - 0.3, w)); }      // the lamps of the lowest rest areas shine out onto the ground
+    c *= E * lkDim(tB * length(gD)); far = 0.0;
   } else { E = relight(vec3(1.0), P, n); c = c * E + add; }
   // many floors in one pixel: their average, or the lines would weave patterns
   if (far > 0.0) { float z = cov(xr > 0.5 * L ? xr - L : xr, max(lpH, 0.01), 0.0, uShelf.z); c = mix(c, mix(vec3(0.52), vec3(0.50), z) * E, far * 0.6); }
@@ -7154,7 +7168,7 @@ function* farSteps() {
       const E = EDGE.far, LL = G.segLen, HH = G.floorH, ok = n => isFinite(n) && Math.abs(n) < 1e5;
       U.uBnd.value.set(E && ok(E.sLo) ? E.sLo * LL : -1e30, E && ok(E.sHi) ? (E.sHi + 1) * LL : 1e30, E && ok(E.fLo) ? E.fLo * HH : -1e30, E && ok(E.fHi) ? (E.fHi + 1) * HH - 0.3 : 1e30);
       const o16 = v => ((v % 65536) + 65536) % 65536; U.uOct.value.set(o16(EDGE.nF + edgeShift() + 21845), o16(EDGE.nS + 21845), 0, 0);   // + 0101..01: straight ahead, up and down the groups then never begin, but lie a third or two thirds in
-      const md = v => ((v % 4.3) + 4.3) % 4.3; U.uEdge.value.set(md((EDGE.oS || 0) * LL), md(((EDGE.oF || 0) + edgeShift()) * HH), 0, 0);
+      const md = v => ((v % 4.3) + 4.3) % 4.3; U.uEdge.value.set(md((EDGE.oS || 0) * LL), md(((EDGE.oF || 0) + edgeShift()) * HH), E && E.step ? E.step[0] * LL : 0, E && E.step ? E.step[1] : 0);
       const rt = r.getRenderTarget(); if (rt) U.uRes.value.set(rt.width, rt.height); else { r.getDrawingBufferSize(v); U.uRes.value.copy(v); }
       U.uFade.value = FAR.fadeV == null ? 1 : FAR.fadeV; U.uSeam.value = LOD.seams || LOD.pops ? 1 : 0;
     };
@@ -7206,7 +7220,7 @@ function farTick() {
   // the clocks and day signs across the chasm go on too: once every five game minutes (five seconds)
   const m5 = Math.floor(st.time / 5); if (FAR.restAgain && !SAFE.on && m5 !== FAR.restMin && performance.now() - (FAR.restT || 0) > 4000) { FAR.restMin = m5; FAR.restT = performance.now(); updateDynamicTex(true); LK.U.tBack.value = LKX.black; FAR.shots++; FAR.restAgain(); LK.U.tBack.value = FAR.pics.back.texture; }
   if (!FAR.occ) return; const K = LK.U.uRealK.value, dith = K.x < 1 || K.z > 0, key = EDGE.key + '|' + ROOM.side + ROOM.out + dith; LK.U.uReal.value.set(ROOM.out || dith ? -1 : REAL.SR, REAL.FR, ROOM.side, 1); if (key === FAR.key) return; FAR.key = key;   // dith: the real gallery is fading (look.js, uRealK): the far view draws it all, and the unseen solids hide people behind its walls there too
-  for (const m of [FAR.occ, FAR.rails]) { m.userData.cells.forEach((c, i) => { const gone = EDGE.gR && edgeAt(c.fi, c.si) === 0; const part = m === FAR.occ && !dith && realCell(c); m.setMatrixAt(i, gone || (part && (!c.si || SAFE.on)) ? ZM0 : c.M); if (part && c.si && !gone && !SAFE.on) m.instanceMatrix.array[i * 16 + 3] = 1; }); m.instanceMatrix.needsUpdate = true; }
+  for (const m of [FAR.occ, FAR.rails]) { m.userData.cells.forEach((c, i) => { const gone = EDGE.gR && (edgeAt(c.fi, c.si) === 0 || (m === FAR.rails && edgeLow(c.fi, c.si))); const part = m === FAR.occ && !dith && realCell(c); m.setMatrixAt(i, gone || (part && (!c.si || SAFE.on)) ? ZM0 : c.M); if (part && c.si && !gone && !SAFE.on) m.instanceMatrix.array[i * 16 + 3] = 1; }); m.instanceMatrix.needsUpdate = true; }
 }
 if (window.BabelWorld) { window.BabelWorld.far = FAR; window.BabelWorld.lod = LOD; }
 /*@dev*/
@@ -7288,9 +7302,9 @@ void main() {
 }`;
 // everything further off: floors, shelves and lit ceilings as plain bands, each with its true share of a pixel
 const SAFE_FAR_FS = `
-varying vec2 vNdc; uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec4 uRun, uBnd;
+varying vec2 vNdc; uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec4 uRun, uBnd, uEdge;
 ${SAFE_HEAD}
-float share(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
+${FAR_LOW}float share(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
 void main() {
   if (uOn < 0.5) discard;
   vec3 o = cameraPosition, d = uRot * vec3(vNdc * uTan, -1.0); float px = 2.0 * uTan.y / max(uRes.y, 1.0), H = uG.y, R = uG.z, W = uG.w, dz = abs(d.z) < 1e-5 ? 1e-5 : d.z, s = dz > 0.0 ? 1.0 : -1.0, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0;
@@ -7302,7 +7316,7 @@ void main() {
   vec3 c = vec3(0.0), marble = vec3(0.90), carpet = vec3(0.40), book = vec3(0.86), gap = vec3(0.32); bool inside = az > R && az < W; float t = 0.0; vec3 up = vec3(0.0, 1.0, 0.0), P0 = vec3(20.0, 0.0, -R - 1.0);
   if (inside) { // along our own gallery first
     float tz = s == so ? (so * W - o.z) / dz : (so * R - o.z) / dz, k = floor(o.y / H), dy = abs(d.y) < 1e-5 ? 1e-5 : d.y, ty = dy > 0.0 ? (k * H + 3.94 - o.y) / dy : (k * H - o.y) / dy;
-    if (tB < min(ty, tz)) { gl_FragColor = vec4(clamp(eB, 0.0, 1.0), 1.0); return; }
+    if (tB * 1.0001 < min(ty, tz)) { gl_FragColor = vec4(clamp(eB, 0.0, 1.0), 1.0); return; }
     if (ty < tz) { float w = abs(o.z + dz * ty) - R; vec3 q = dy > 0.0 ? (abs(w - 0.5) < 0.05 ? vec3(1.2) : marble * 0.8) : (w > uRun.x && w < uRun.y ? carpet : marble); gl_FragColor = vec4(clamp(q * safeLight(dy > 0.0 ? -up : up, vec3(20.0, dy > 0.0 ? 3.9 : 0.0, -R - w)), 0.0, 1.0), 1.0); return; }
     if (s == so) { float y = o.y + d.y * tz - k * H, f = fract((y - 0.05) / 0.457); vec3 q = f > 0.74 ? gap : book; if (uEmD.z > 0.5 && emAt(vec2(floor((o.x + d.x * tz) / uG.x), k + uEmD.w)) > 0.5) q = vec3(0.62); gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, y, -W)), 0.0, 1.0), 1.0); return; }
     t = tz;
@@ -7312,7 +7326,7 @@ void main() {
   float m = d.y / abs(dz), back = clamp(yy + m * 2.4, 0.0, 3.9);   // height at which this ray meets the shelves behind the railing
   if (uEmD.z > 0.5) { float e = emShare(vec2((o.x + d.x * (s * W - o.z) / dz) / uG.x, (y + 0.47) / H + uEmD.w), vec2(max(0.5 * px * tr / uG.x, 1e-4), max(f / H, 1e-3))); book = mix(book, vec3(0.62), e); gap = mix(gap, vec3(0.50), e); }
   vec3 books = mix(book, gap, 0.24 + (share(fract((back - 0.05) / 0.457), max(f / 0.457, 0.02), 0.74, 0.96) - 0.24) * (1.0 - smoothstep(0.3, 0.7, 2.0 * f / 0.457))), ceil = marble * 0.88, floo = mix(marble, carpet, clamp((uRun.y - uRun.x) / (W - R), 0.0, 1.0));
-  vec3 q = yy + m * 2.4 > 3.9 ? ceil : yy + m * 2.4 < 0.0 ? floo : books; float ent = share(yy, f, -0.47, 0.0) + share(yy, f, 3.83, 4.3), rail = share(yy, f, 0.0, 1.1) * 0.62;
+  vec3 q = yy + m * 2.4 > 3.9 ? ceil : yy + m * 2.4 < 0.0 ? floo : books; float ent = share(yy, f, -0.47, 0.0) + share(yy, f, 3.83, 4.3), rail = floor((y + 0.47) / H) * H < lowest(o.x + d.x * tr) ? 0.0 : share(yy, f, 0.0, 1.1) * 0.62;      // the lowest floor has none
   q = mix(q, marble * 0.92, clamp(ent + rail, 0.0, 1.0)); q = mix(q, m > 0.0 ? marble * 0.82 : mix(marble, floo, 0.4) * 0.92, wide);
   gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, 1.5, -R)) * 1.06, 0.0, 1.0), 1.0);
 }`;
@@ -7640,7 +7654,7 @@ const BabelTime = window.BabelTime = (() => {
 // Which cells exist: far from every edge the page knows at once (edgeFarAway); near one the worker works it out
 // (edgeInfo) once per teleport. After that each test is a few additions, exact within 400,000 cells.
 // =====================================================================
-const EDGE = { nF: 0, nS: 0, info: null, oF: 0, oS: 0, req: null, ver: 0, key: '', grid: null, gR: null, any: false, shown: false, far: null, grp: null, em: null, ckey: '', prime: null, dim: null };
+const EDGE = { nF: 0, nS: 0, info: null, oF: 0, oS: 0, req: null, ver: 0, key: '', grid: null, gR: null, any: false, shown: false, far: null, grp: null, em: null, ckey: '', prime: null, dim: null, place: 0, safe: false };
 function edgeShift() { return typeof fallQ !== 'undefined' ? fallQ.shift || 0 : 0; }
 // true when every place within 500,000 floors and segments of (f, s) certainly exists. Nearly every place in the library passes, so an
 // ordinary teleport never waits for the worker. It looks at the top digits only: a code is 2 |v| or 2 |v| - 1, the numbers above digit m
@@ -7655,7 +7669,7 @@ function edgeLastBook() {
 function edgePrime(f, s, info) { if (info) EDGE.prime = { f, s, info }; }
 // find out where the library ends around the place we are at; keep = use the old answer until the new one comes (a long walk)
 function edgeRequest(keep) {
-  const r = { oF: 0, oS: 0 }, done = info => { EDGE.info = info; EDGE.oF = r.oF; EDGE.oS = r.oS; EDGE.req = null; EDGE.ver++; EDGE.key = ''; if (typeof NPC !== 'undefined') NPC.dirty = true; edgeComeIn(); };
+  const r = { oF: 0, oS: 0 }, done = info => { EDGE.info = info; EDGE.oF = r.oF; EDGE.oS = r.oS; EDGE.req = null; EDGE.ver++; EDGE.key = ''; if (typeof NPC !== 'undefined') NPC.dirty = true; edgeComeIn(); if (EDGE.safe) { EDGE.safe = false; ensureSafe(); } };
   if (!keep) { EDGE.info = null; EDGE.oF = EDGE.oS = 0; EDGE.key = ''; EDGE.any = false; EDGE.ckey = ''; }
   const p = EDGE.prime; EDGE.prime = null;
   if (p && p.f === st.floor && p.s === st.seg) { done(p.info); return; }
@@ -7673,6 +7687,7 @@ function edgeMoved(step) {
     if (EDGE.info && !EDGE.req && (Math.abs(EDGE.oF) > 150000 || Math.abs(EDGE.oS) > 150000)) edgeRequest(true);
     return;
   }
+  if (!step) EDGE.place++;                                     // counts the jumps from place to place
   pl.dead = null; edgeRequest(false);
 }
 const edgeReady = () => !!EDGE.info;
@@ -7708,6 +7723,10 @@ function edgeUniforms() {
 }
 const edgeStat = (fi, si) => edgeStatAbs(EDGE.oF + edgeShift() + fi, EDGE.oS + si);   // from where the player really is (falls included)
 const edgeStatA = (fi, si) => edgeStatAbs(EDGE.oF + fi, EDGE.oS + si);                // from the anchor floor (people)
+// The lowest floor, wherever it is: a place with only the ground under it. Its walkway lies level with the ground of the chasm, so it has no railing: none drawn, near
+// (edgeMask, repTick) or far (the far shaders, farTick), nothing to bump into, climb, catch (physics.js) or lean on (npc.js). You walk from the gallery onto the ground
+const edgeLow = (fi, si) => !!EDGE.info && !EDGE.info.all && edgeAt(fi, si) !== 0 && edgeAt(fi - 1, si) === 0;
+const edgeLowA = (fi, si) => !!EDGE.info && !EDGE.info.all && edgeStatA(fi, si) !== 0 && edgeStatA(fi - 1, si) === 0;
 // how many books a shelf really holds: all its places, except in the last segment (and none after it or past an edge)
 function edgeBooksOn(v, side, shelf) {
   const L = G.layout; if (v === 1) return L.perShelf; if (v !== 2) return 0;
@@ -7735,7 +7754,9 @@ function edgeScan(df, ds, bF, bS) {
 function edgeFar(SR, FR) {
   const so = [0, SR + 1, -SR - 1], fo = [0, FR + 1, -FR - 1], mx = (a) => a.reduce((x, y) => Math.max(x, y), -1);
   const fHi = mx(so.map(s => edgeScan(1, 0, 0, s))), fLo = mx(so.map(s => edgeScan(-1, 0, 0, s))), sHi = mx(fo.map(f => edgeScan(0, 1, f, 0))), sLo = mx(fo.map(f => edgeScan(0, -1, f, 0)));
-  return { fLo: -fLo, fHi, sLo: -sLo, sHi };
+  // the last floor, which is the lowest one, is closed off long after its last book (EMPTY_SEGS): there the lowest floor is the one above it. [segment, direction] where that begins
+  let step = null; const row = isFinite(fLo) ? so.find(s => edgeStat(-fLo, s) > 0) : null; if (row != null) { const a = edgeScan(0, 1, -fLo, row), b = edgeScan(0, -1, -fLo, row); if (Math.min(a, b) < Infinity) step = a < b ? [row + a + 1, 1] : [row - b, -1]; }
+  return { fLo: -fLo, fHi, sLo: -sLo, sHi, step };
 }
 // ---------- each frame: when the cells around us change, hide the ones that do not exist and build the stone ----------
 const EZ = typeof THREE !== 'undefined' ? new THREE.Matrix4().makeScale(0, 0, 0) : null;
@@ -7757,7 +7778,7 @@ function edgeMask() {
   for (const m of lib.children) {
     if (!m.isInstancedMesh || m.userData.rep) continue; const list = m.userData.cells || lib.userData.cells;
     for (let i = 0; i < list.length; i++) {
-      const c = list[i], M = edgeAt(c.fi, c.si) === 0 || !cellShown(m, c) ? EZ : c.M;
+      const c = list[i], M = edgeAt(c.fi, c.si) === 0 || !cellShown(m, c) || (m.userData.railing && edgeLow(c.fi, c.si)) ? EZ : c.M;
       const h = hiddenInst.find(x => x[0] === m && x[1] === i); if (h) { h[2] = M.clone(); continue; }   // something the player moved: stays hidden, comes back right
       m.setMatrixAt(i, M);
     }
@@ -7855,6 +7876,7 @@ function cellBoxes() {
   if (key === CBkey && COL.key === 'ok') return CB;
   const L = G.segLen, H = G.floorH, out = []; RL = []; CBrail = new Set();
   for (let si = -1; si <= 1; si++) for (let fi = -1; fi <= 1; fi++) for (let side = 0; side < 2; side++) for (const b of COL.boxes) {
+    if (b.railing && edgeLow(fi, si)) continue;   // the lowest floor has no railing
     const n = out.length;
     if (!side) out.push(b[0] + si * L, b[1] + fi * H, b[2], b[3] + si * L, b[4] + fi * H, b[5]);
     else out.push(L - b[3] + si * L, b[1] + fi * H, -b[5], L - b[0] + si * L, b[4] + fi * H, -b[2]);
@@ -7983,7 +8005,7 @@ function physicsStep(dt, mx, my) {
 }
 // Grab catches the railing of the floor you are passing (or the next one down), at any speed, within reach of the edge
 const GRAB_REACH = 3.5;
-function canGrab() { const a = Math.abs(st.z); return pl.falling && a > railZ() - GRAB_REACH && a < railZ() + 0.4; }
+function canGrab() { const a = Math.abs(st.z); return pl.falling && a > railZ() - GRAB_REACH && a < railZ() + 0.4 && !edgeLow(Math.floor((st.y + 1.2) / G.floorH), 0); }   // the lowest floor has none
 // standing spot on the walkway nearest to (x, side), at floor level y=0 of the current anchor floor
 function walkwaySpot() { const sg = st.z < 0 ? -1 : 1, x = Math.min(Math.max(st.x, 0.5), G.segLen - 0.5); return { x: isFinite(x) ? x : 5, z: sg * (railZ() + Math.min(1.2, G.walkway / 2)) }; }
 function rescue(msg) { const w = walkwaySpot(); st.x = w.x; st.z = w.z; st.y = 0.03; pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0; pl.chose = false; pl.settle = 20; if (msg) toast(msg, 3000); recEvent('fall', 'rescue'); }
@@ -7992,6 +8014,7 @@ function ensureSafe() {
   if (typeof fallQ !== 'undefined' && fallQ.shift) { fallQ.shift = 0; setFallOffset(0); }   // a new place replaces any floors still pending from a fall
   pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallT = 0; pl.settle = 20;
   if (!COL.boxes.length || st.fly) return;
+  if (!edgeReady() && Math.abs(st.z) < railZ()) { EDGE.safe = true; return; }   // out over the chasm, as after a fall to the bottom: whether there is ground is known when the edges are (edges.js, edgeRequest)
   cellBoxes(); const h = plH();
   const stuck = hitAt(st.x, st.y, st.z, h) >= 0;
   let floor = false; for (let d = 0; d <= 1.2 && !floor; d += 0.1) if (hitAt(st.x, st.y - d - 0.02, st.z, 0.02) >= 0) floor = true;
@@ -9103,10 +9126,11 @@ function hash01(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imu
 let _sigMemo = null;
 function npcSig() { if (_sigMemo && _sigMemo.t === TPL && _sigMemo.g === G) return _sigMemo.v; _sigMemo = { t: TPL, g: G, v: TPL.objects.length + '|' + G.segLen + '|' + G.walkway + '|' + G.chasm }; return _sigMemo.v; }
 function peopleAt(fi, si, side) { // the residents of one rest area (same every visit)
-  const key = valSeed(st.floor, fi) + '|' + valSeed(st.seg, si) + '|' + side; let p = NPC.cache.get(key); if (p) { if (NPC.cache.size > 600) { NPC.cache.delete(key); NPC.cache.set(key, p); } return p; }   // kept in the order of use (the far figures ask for many)
+  const key = valSeed(st.floor, fi) + '|' + valSeed(st.seg, si) + '|' + side, low = edgeLowA(fi, si); let p = NPC.cache.get(key); if (p) { if (p.length && p[0].room.low !== low) { p[0].room.low = low; p[0].room.days.clear(); }   // the edges were not known yet when they were made
+    if (NPC.cache.size > 600) { NPC.cache.delete(key); NPC.cache.set(key, p); } return p; }   // kept in the order of use (the far figures ask for many)
   const r = BM.mulberry(strSeed(key)), mn = G.peopleMin != null ? G.peopleMin : 2, mx = Math.max(mn, G.peopleMax != null ? G.peopleMax : 4);
   const n = Math.max(0, mn + Math.floor(r() * (mx - mn + 1)) + (NPC.extra.get(key) || 0));
-  p = []; const room = { key, people: p, days: new Map() };
+  p = []; const room = { key, low, people: p, days: new Map() };   // low: the lowest floor, without a railing
   for (let i = 0; i < n; i++) {
     const nm = SYL[Math.floor(r() * SYL.length)] + SYL[Math.floor(r() * SYL.length)] + (r() < 0.4 ? SYL[Math.floor(r() * SYL.length)] : '');
     const q = { i, key, name: nm[0].toUpperCase() + nm.slice(1), h: 1.55 + r() * 0.35, w: 0.85 + r() * 0.35, skin: SKIN[Math.floor(r() * SKIN.length)], hair: HAIR[Math.floor(r() * HAIR.length)], cloth: r() < 0.4 ? '#efe8d8' : CLOTH[Math.floor(r() * CLOTH.length)], bed: i % 7, seed: Math.floor(r() * 2 ** 31), side };
@@ -9331,6 +9355,7 @@ function roomDay(room, day) {
     let t = wakeAt(p, day), pos = [bedA.x, bedA.z, 0, bedA.yaw];
     while (t < 16 * 60 - 10) {
       let u = r() * ACT_TOT, act = ACT_LIST[0]; for (const a of ACT_LIST) { u -= ACTS[a].w; if (u <= 0) { act = a; break; } }
+      if (room.low && (act === 'lean' || act === 'dangle')) act = 'stand';      // no railing there to lean on, no edge to sit on
       const D = ACTS[act]; let A = approach(act, S, r, p), stay = D.stay[0] + r() * (D.stay[1] - D.stay[0]);
       let e = mkEntry(p, act, pos, A, t, stay, r);
       if (D.res && !free(D.res, e.tA, e.t1)) { act = 'stand'; A = approach(act, S, r, p); stay = 8 + r() * 20; e = mkEntry(p, act, pos, A, t, stay, r); }
@@ -10370,6 +10395,7 @@ function streaks(dt, k) {
   for (let i = 0; i < streak.n; i++) { const s = streak.seed[i], y = ((s[2] + streak.t) % 40 + 40) % 40 - 20; P.setXYZ(i * 2, cx + s[0], cy + y, cz + s[1]); P.setXYZ(i * 2 + 1, cx + s[0], cy + y - len, cz + s[1]); }
   P.needsUpdate = true; streak.mesh.material.opacity = k * 0.5;
 }
+let fallNowLast = '';
 function fallFx(dt) {
   const sp = pl.falling ? Math.min(1, -pl.vy / PH.TERM) : 0;
   const w = $('wind'); if (w && w.style.display !== 'none') w.style.display = 'none';
@@ -10378,7 +10404,7 @@ function fallFx(dt) {
   document.body.classList.toggle('falling', fallUi);
   $('bGrab').classList.toggle('hidden', !fallUi); $('bGrab').textContent = canGrab() ? 'Grab the railing' + (hasKeys() ? ' (G)' : '') : 'Too far to grab'; $('bGrab').disabled = !canGrab(); $('bWake').classList.toggle('hidden', !fallUi);
   $('fallInfo').classList.toggle('hidden', !fallUi);
-  if (fallUi) $('fallInfo').textContent = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s';
+  if (fallUi) { const t = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s'; if (t !== fallNowLast) $('fallNow').textContent = fallNowLast = t; }      // under it the time to the bottom: fall-fast.js, etaTick
   if (camera) { const want = T.fov + sp * 18; if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
   if (audio && audio.g && !FF.on) { soundRamp(audio.g, T.sound ? sp * sp * SND_WIND : 0); audio.f.frequency.value = 300 + sp * 900; }   // the speed squared: it comes up gently
 }
@@ -10522,7 +10548,8 @@ window.BabelSound = { level: soundLevel, apply: soundApply, state: () => ({ on: 
 // =====================================================================
 // the fast fall ("Speed up"): from terminal speed to the bottom of the library in seconds.
 // The distance fallen grows first by ordinary doubling, then the number of digits of the speed doubles every 0.6 s, then the same
-// backwards: the remaining height shrinks until the last floors go by and the fall ends standing on the lowest floor.
+// backwards: the remaining height shrinks until the last floors go by and the fall ends standing on the ground of the chasm. The whole way he stays where he is over
+// the ground: once he was steered over to a walkway for the last nine floors, and that went through the floors and railings of those nine.
 // The floor is always exactly start floor minus distance fallen (or lowest floor plus what is left). For huge distances the digits
 // below the leading ones come from a small seeded generator, so a stop is an ordinary place with a short recipe (kind 'd', fallPlace).
 // While floors pass faster than the screen can show, the library is not drawn: a few flat walls carry streaks made from the far
@@ -10562,6 +10589,43 @@ function ffAskBottom() {
   if (FF.seg === st.seg && (FF.bottom || FF.asking)) return; const seg = FF.seg = st.seg; FF.bottom = null;
   FF.asking = ffBottom(st.floor, seg).then(f => { if (FF.seg === seg) { FF.bottom = f; FF.asking = null; } }, e => { if (FF.seg === seg) { FF.asking = null; if (!e.cancelled) logError('Could not find the bottom of the library: ' + e.message); } });
 }
+// ---------- how long it still takes to the bottom ----------
+// An ordinary fall: the height left at terminal speed, and before that the run-up. How many floors are left is worked out once, as soon as the lowest floor is known;
+// after that only the floors that have gone by are taken off. With Speed up the whole way down is gone through once in advance (etaAhead), and then the seconds are taken off
+// place, seg, n, lg, nF: where the floors were counted, how many there are below (or their log10), and the running number of the floor then; left: the end on the clock of the fast fall
+const ETA = { place: -1, seg: null, n: 0, lg: 0, nF: 0, left: null, t: 0, q: -2, key: '\u2013', html: '\u2013', dial: null };
+function ffGap(a, b) { // how many floors a lies above b. Only the top digits that make a difference are read, not a million of them. n: exact below 1e13, else Infinity; lg: log10
+  const p = a.d, q = b.d, sum = a.neg !== b.neg, at = (d, i) => i < d.length ? d[i] : 0; let v = 0, i = Math.max(p.length, q.length) - 1;
+  for (; i >= 0 && v < 1e13; i--) v = v * 95 + (sum ? at(p, i) + at(q, i) : a.neg ? at(q, i) - at(p, i) : at(p, i) - at(q, i));
+  return { n: i < 0 ? v : Infinity, lg: Math.log10(Math.max(v, 1e-9)) + (i + 1) * FF_L95 };
+}
+function etaAhead() { // the seconds from here to the landing, on the clock of the fast fall
+  const q = { phase: FF.phase, t: FF.t, v: FF.v, L: FF.L, D: FF.D, lD: FF.lD, r: FF.r, lr: FF.lr, Rn: FF.Rn, lR: FF.lR, anchored: true }, h = FF.speed / 60, end = 0.05 / G.floorH;
+  for (let i = 0; i < 20000 && !(q.phase === 'dec' && q.r <= end); i++) ffMove(q, h);
+  ETA.left = q.t;
+}
+function etaNow() { // [seconds, log10 of them] from here to the ground, or null when it is not known (yet)
+  if (!pl.falling || pl.dead) return null;
+  if (FF.on) { if (FF.phase === 'stop' || ETA.left == null) return null; const s = Math.max(0, ETA.left - FF.t) / FF.speed; return [s, Math.log10(s)]; }
+  if (FF.bottom && FF.seg === st.seg && (ETA.place !== EDGE.place || ETA.seg !== st.seg)) { const g = ffGap(st.floor, FF.bottom); ETA.n = g.n; ETA.lg = g.lg; ETA.nF = EDGE.nF; ETA.place = EDGE.place; ETA.seg = st.seg; }
+  if (ETA.place !== EDGE.place) return null;
+  if (!isFinite(ETA.n)) return [Infinity, ETA.lg + Math.log10(G.floorH / PH.TERM)];
+  const h = Math.max(0, (ETA.n + EDGE.nF - ETA.nF + (fallQ.shift || 0)) * G.floorH + st.y), v = Math.max(0, -pl.vy), g = PH.GRAV, t1 = Math.max(0, PH.TERM - v) / g, d1 = v * t1 + g * t1 * t1 / 2;
+  const s = h <= d1 ? (Math.sqrt(v * v + 2 * g * h) - v) / g : t1 + (h - d1) / PH.TERM; return [s, Math.log10(s)];
+}
+function etaWords(e) { // [amount, unit]: 42 s, 2 min 10 s, 3 h 12 min, 5 days 4 h, about 4.2 years, about 4.20 x 10^12 years (as [mantissa, exponent] for the power)
+  const s = Math.round(e[0]), two = (a, b, u, w) => a + ' ' + u + (b ? ' ' + b + ' ' + w : '');
+  if (e[0] < 59.5) return [s + ' s', '']; if (e[0] < 3599.5) return [two(Math.floor(s / 60), s % 60, 'min', 's'), ''];
+  const m = Math.round(e[0] / 60), h = Math.round(e[0] / 3600); if (m < 1440) return [two(Math.floor(m / 60), m % 60, 'h', 'min'), '']; if (h < 8766) return [two(Math.floor(h / 24), h % 24, h < 48 ? 'day' : 'days', 'h'), ''];
+  const y = e[1] - Math.log10(31557600), v = Math.pow(10, y); if (y < 2) return [v.toFixed(1), 'years']; if (y < 6) { const r = Math.pow(10, Math.max(0, Math.floor(y) - 2)); return [(Math.round(v / r) * r).toLocaleString('en-US'), 'years']; }
+  let x = Math.floor(y), q = Math.pow(10, y - x).toFixed(2); if (q === '10.00') { q = '1.00'; x++; } return [[q, BM.fmtInt(x)], 'years'];
+}
+function etaTick(dt) { // once every picture: the words are made anew when another whole second is left, for more than an hour four times a second, and put in only when they change
+  const e = etaNow(), q = e ? e[0] < 3600 ? Math.round(e[0]) : -1 : -2; ETA.t += dt; if (q === ETA.q && (q >= 0 || ETA.t < 0.25)) return; ETA.t = 0; ETA.q = q;
+  const w = e ? etaWords(e) : null, big = w && Array.isArray(w[0]), about = w && w[1] ? 'about ' : '', key = w ? about + (big ? w[0].join('^') : w[0]) + ' ' + w[1] : '\u2013'; if (key === ETA.key) return; ETA.key = key;
+  ETA.html = w ? about + (big ? w[0][0] + '\u00d710<sup>' + w[0][1] + '</sup>' : w[0]) + (w[1] ? ' ' + w[1] : '') : key; ETA.dial = w ? [big ? w[0][0] + ' x 10^' + w[0][1] : w[0], w[1]] : null;
+  for (const id of ['fallLeft', 'ffLeft']) { const el = $(id); if (el) el.innerHTML = ETA.html; }
+}
 // ---------- start, step, stop ----------
 function ffStart() {
   if (FF.on || !pl.falling || !FF.bottom || FF.seg !== st.seg) return false;
@@ -10571,9 +10635,9 @@ function ffStart() {
   const frac = Math.max(0, Math.min(0.99, st.y / G.floorH));
   Object.assign(FF, {
     on: true, show: false, phase: 'acc', gen: FF.gen + 1, t: 0, v: FF.V0, L: Math.log10(FF.V0), D: 0, lD: -Infinity, r: 0, lr: 0, S, B, Rn: isFinite(Rn) ? Rn + frac : Infinity, lR: ffLog(R.d), lS: ffLog(S.d), lB: ffLog(B.d),
-    anchored: true, anchor: st.floor, pending: null, ready: null, blur: false, from: { b: st.recipe.b, df: (st.recipe.df || 0) + shift, ds: st.recipe.ds || 0 }, npcOff: NPC.off, seg: st.seg, toWalk: null
+    anchored: true, anchor: st.floor, pending: null, ready: null, blur: false, from: { b: st.recipe.b, df: (st.recipe.df || 0) + shift, ds: st.recipe.ds || 0 }, npcOff: NPC.off, seg: st.seg
   });
-  NPC.off = true; NPC.dirty = true; pl.vx = pl.vz = 0; pl.chose = true; lensTo(1); ffTextures(); recEvent('fall', 'fast'); ffUi(true);
+  NPC.off = true; NPC.dirty = true; pl.vx = pl.vz = 0; pl.chose = true; lensTo(1); ffTextures(); recEvent('fall', 'fast'); etaAhead(); ffUi(true); etaTick(0);
   return true;
 }
 function ffEnd(how) {
@@ -10600,35 +10664,41 @@ function ffStop(then) { // 'Slow down' and the railing: back to an ordinary fall
   ffArrive(p.f, p.rec).then(a => { if (FF.gen === gen) FF.arrived = a; }, e => { if (FF.gen !== gen) return; FF.phase = FF.phase0; if (!e.cancelled) logError('Could not stop here: ' + e.message); });
   return true;
 }
+// the numbers of one step of h seconds, in q (FF, or a copy that runs ahead: etaAhead): the speed, what has been fallen or is left. Gives back how many floors he has come down
+function ffMove(q, h) {
+  q.t += h; let dy = 0;
+  if (q.phase === 'acc') {
+    let rate;                                                   // of L = log10 of the speed, per second
+    if (q.L < 4.3) rate = Math.log10(2) / Math.max(0.25, 0.8 - 0.15 * q.t); else rate = q.L * Math.LN2 / FF.DIGITS;
+    q.L += rate * h;
+    if (q.D < 1e12) { q.v = Math.pow(10, q.L); const step = q.v * h; q.D += step; dy = step; q.lD = Math.log10(Math.max(1, q.D)); }
+    else q.lD = Math.max(q.lD, q.L - Math.log10(Math.max(1, rate * Math.LN10)));
+    const half = isFinite(q.Rn) ? q.D >= q.Rn / 2 : q.lD >= q.lR - 0.30103;
+    if (half) {
+      q.phase = 'dec';
+      if (isFinite(q.Rn)) { q.D = Math.min(q.D, q.Rn / 2); dy = Math.min(dy, q.D); q.r = q.Rn - q.D; q.lr = Math.log10(q.r); }
+      else { q.lr = q.lR - 0.30103; q.r = q.lr < 12 ? Math.pow(10, q.lr) : Infinity; }
+      q.v = q.D < 1e12 ? q.v : Infinity;
+    }
+  } else if (q.phase === 'dec') {
+    const k = 1.6, rateAt = lr => k / Math.LN10 + Math.max(0, lr - 4) * Math.LN2 / FF.BRAKE;
+    if (q.r === Infinity || q.r > 1e4) {
+      const rate = rateAt(q.lr); q.lr -= rate * h; if (q.lr < 4) q.lr = 4;
+      q.r = q.lr < 12 ? Math.pow(10, q.lr) : Infinity; q.L = q.lr + Math.log10(rate * Math.LN10); q.v = q.L < 12 ? Math.pow(10, q.L) : Infinity;
+    } else {
+      const want = k * q.r + 0.8, was = isFinite(q.v) && q.v > 0 ? q.v : want; q.v = Math.min(want, was * Math.pow(2, h / 0.25));
+      let step = Math.min(q.r, q.v * h); if (!q.anchored && q.r - step < 13) step = Math.max(0, q.r - 13);   // wait there for the place
+      q.r -= step; dy = q.anchored ? step : 0; q.lr = Math.log10(Math.max(1, q.r)); q.L = Math.log10(Math.max(0.3, q.v));
+    }
+  }
+  return dy;
+}
 function ffStep(dt) {
   if (!pl.falling || st.fly || ed.on || (!FF.anchored && st.floor !== FF.anchor) || st.seg !== FF.seg) { ffEnd('elsewhere'); return; }   // woke in a bed, teleported, ...
   pl.fallT += dt; pl.vx = pl.vz = 0; pl.vy = -PH.TERM;
   if (FF.phase === 'stop') return;                            // see ffStopping
-  const h = dt * FF.speed; FF.t += h; const H = G.floorH; let dy = 0;
-  if (FF.phase === 'acc') {
-    let rate;                                                   // of L = log10 of the speed, per second
-    if (FF.L < 4.3) rate = Math.log10(2) / Math.max(0.25, 0.8 - 0.15 * FF.t); else rate = FF.L * Math.LN2 / FF.DIGITS;
-    FF.L += rate * h;
-    if (FF.D < 1e12) { FF.v = Math.pow(10, FF.L); const step = FF.v * h; FF.D += step; dy = step; FF.lD = Math.log10(Math.max(1, FF.D)); }
-    else FF.lD = Math.max(FF.lD, FF.L - Math.log10(Math.max(1, rate * Math.LN10)));
-    const half = isFinite(FF.Rn) ? FF.D >= FF.Rn / 2 : FF.lD >= FF.lR - 0.30103;
-    if (half) {
-      FF.phase = 'dec';
-      if (isFinite(FF.Rn)) { FF.D = Math.min(FF.D, FF.Rn / 2); dy = Math.min(dy, FF.D); FF.r = FF.Rn - FF.D; FF.lr = Math.log10(FF.r); }
-      else { FF.lr = FF.lR - 0.30103; FF.r = FF.lr < 12 ? Math.pow(10, FF.lr) : Infinity; }
-      FF.v = FF.D < 1e12 ? FF.v : Infinity;
-    }
-  } else if (FF.phase === 'dec') {
-    const k = 1.6, rateAt = lr => k / Math.LN10 + Math.max(0, lr - 4) * Math.LN2 / FF.BRAKE;
-    if (FF.r === Infinity || FF.r > 1e4) {
-      const rate = rateAt(FF.lr); FF.lr -= rate * h; if (FF.lr < 4) FF.lr = 4;
-      FF.r = FF.lr < 12 ? Math.pow(10, FF.lr) : Infinity; FF.L = FF.lr + Math.log10(rate * Math.LN10); FF.v = FF.L < 12 ? Math.pow(10, FF.L) : Infinity;
-    } else {
-      const want = k * FF.r + 0.8, was = isFinite(FF.v) && FF.v > 0 ? FF.v : want; FF.v = Math.min(want, was * Math.pow(2, h / 0.25));
-      let step = Math.min(FF.r, FF.v * h); if (!FF.anchored && FF.r - step < 13) step = Math.max(0, FF.r - 13);   // wait there for the place
-      FF.r -= step; dy = FF.anchored ? step : 0; FF.lr = Math.log10(Math.max(1, FF.r)); FF.L = Math.log10(Math.max(0.3, FF.v));
-    }
-    // the last floors are real again: the lowest floor and what is left above it
+  const was = FF.phase, dy = ffMove(FF, dt * FF.speed), H = G.floorH; if (FF.phase !== was) etaAhead();
+  if (FF.phase === 'dec') { // the last floors are real again: the lowest floor and what is left above it
     if (!FF.anchored && !FF.pending && FF.r <= 90) { const gen = FF.gen; FF.pending = ffArrive(BM.sAdd(FF.B, 14), ffRecipe(FF.from, 0, true, 14)).then(a => { if (FF.gen === gen) FF.ready = a; }, e => { if (FF.gen === gen) { FF.pending = null; if (!e.cancelled) logError('Could not reach the bottom: ' + e.message); } }); }
     if (!FF.anchored && FF.ready && FF.r <= 14) { ffSet(FF.ready); st.y = (FF.r - 14) * H; FF.blur = false; }
   }
@@ -10637,14 +10707,12 @@ function ffStep(dt) {
     st.y -= dy * H;
     if (FF.phase === 'dec' && FF.r <= 90) {
       const below = edgeScan(-1, 0); if (isFinite(below)) { const real = below + st.y / H; if (Math.abs(real - FF.r) < 3) FF.r = Math.max(0, real); }   // what the galleries themselves say
-      if (FF.r < 9) { const w = FF.toWalk || (FF.toWalk = walkwaySpot()), u = 1 - Math.exp(-dt * FF.v * 0.5); st.x += (w.x - st.x) * u; st.z += (w.z - st.z) * u; }   // and drift over to the walkway
       if (FF.r <= 0.02 || (below === 0 && st.y <= 0.05)) ffLand();
     }
   }
 }
 function ffLand() {
-  const w = FF.toWalk || walkwaySpot(); FF.phase = 'land';
-  st.y = 0.03; st.x = w.x; st.z = w.z; pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.ground = true; pl.fallFrom = null; pl.fallT = 0; pl.settle = 20;
+  FF.phase = 'land'; st.y = 0.03; pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.ground = true; pl.fallFrom = null; pl.fallT = 0; pl.settle = 20;
   if (fallQ.shift) { const k = fallQ.shift; fallQ.shift = 0; setFallOffset(0); stepPlace(k, 0); }
   ffEnd('bottom'); ensureSafe(); toast('You reached the bottom of the library.', 4000);
 }
@@ -10658,7 +10726,7 @@ function ffTick(dt) {
   const term = pl.falling && !st.fly && !ed.on && !pl.dead && -pl.vy >= PH.TERM - 0.5;
   if (!FF.on) {
     FF.hold = term ? FF.hold + dt : 0;
-    if (FF.hold > 0.5) ffAskBottom();
+    if (pl.falling && pl.fallT > 0.25 && !st.fly && !ed.on && !pl.dead) ffAskBottom();      // for the time to the bottom, and for the button
     const show = FF.hold >= 3 && !!FF.bottom && FF.seg === st.seg && !sheetOpen() && edgeScan(-1, 0) > (FF.show ? 10 : 30);   // never for only a moment: it comes with a couple of seconds left to press it
     if (show !== FF.show) { FF.show = show; if (show) ffPictures(); ffUi(false); }
     if (FF.hold > 3.3) ffTextures(true);     // one piece of the streaks' preparation at a time, before it is wanted
@@ -10670,6 +10738,7 @@ function ffTick(dt) {
     if (!FF.blur && FF.phase !== 'stop' && FF.v > limit && (FF.phase === 'acc' || FF.r > 20)) { if (ffTextures()) { FF.blur = true; FF.anchored = false; fallQ.shift = 0; setFallOffset(0); FF.anchor = st.floor; FF.flashT = 0.7; } }
     ffUi(true);
   }
+  etaTick(dt);
   FF.k = Math.max(0, Math.min(1, FF.k + (FF.on && FF.blur && !(FF.phase === 'stop' && FF.arrived && FF.stopT > 0.45) ? dt / 0.4 : -dt / 0.3)));
   if (FF.on && audio && audio.g) { const s = ffStrength(); soundRamp(audio.g, T.sound ? SND_WIND * (1 + 0.5 * s) : 0); audio.f.frequency.value = 1200 + 1400 * s; }
 }
@@ -10761,8 +10830,10 @@ function ffDraw(dt) { // over (or instead of) the library's picture, straight to
   g.walls[0].material.opacity = g.rails[0].material.opacity = FF.k;
   const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(null);
   if (full) { renderer.setClearColor(FF.haze, 1); renderer.clear(true, true, true); }
-  camera.updateMatrixWorld(); g.group.visible = true; g.group.updateMatrixWorld(true); renderer.render(g.group, camera); g.group.visible = false; renderer.autoClear = ac;
-  FF.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+  camera.updateMatrixWorld(); g.group.visible = true; g.group.updateMatrixWorld(true); renderer.render(g.group, camera); g.group.visible = false; const calls = renderer.info.render.calls, tris = renderer.info.render.triangles;
+  if (full && WT.g && WT.g.visible) renderer.render(WT.g, camera);      // the watch in your hand, in immersive mode: over the streaks there was only the print of its dial
+  renderer.autoClear = ac;
+  FF.stats = { calls, tris };
   if (full) { LK.stats = { calls: FF.stats.calls, tris: FF.stats.tris, kind: 'blur' }; if (STILL) STILL.kept = false; }
   return true;
 }
@@ -10808,7 +10879,7 @@ function ffUiMake() {
   const box = $('fallBox'), mk = (tag, id, cls) => { const e = document.createElement(tag); e.id = id; e.className = cls; if (tag === 'button') e.type = 'button'; return e; };
   const panel = mk('div', 'ffPanel', 'enamel hidden'), go = mk('button', 'ffGo', 'enamel hidden'), slow = mk('button', 'ffSlow', 'enamel hidden');
   // one line: the floor itself runs on the sign at the top left, so a narrow screen leaves it out here
-  panel.innerHTML = '<div><b id="ffSpeed"></b> <span id="ffUnit"></span><span class="f"> \u00b7 floor <span id="ffFloor"></span></span> \u00b7 passed <span id="ffPassed"></span> \u00b7 <span id="ffTime"></span></div><div id="ffBar" role="img" aria-label="Depth, on a scale of digits"><i></i></div>';
+  panel.innerHTML = '<div><b id="ffSpeed"></b> <span id="ffUnit"></span><span class="f"> \u00b7 floor <span id="ffFloor"></span></span> \u00b7 passed <span id="ffPassed"></span> \u00b7 <span id="ffTime"></span></div><div class="left">To the bottom: <span id="ffLeft">' + ETA.html + '</span></div><div id="ffBar" role="img" aria-label="Depth, on a scale of digits"><i></i></div>';
   go.innerHTML = 'Speed up<kbd>F</kbd>'; slow.textContent = 'Slow down';
   box.prepend(panel, slow); box.append(go);   // Speed up comes last: when it fades in, no other button moves
   go.onclick = () => ffStart(); slow.onclick = () => ffStop();
@@ -10838,17 +10909,26 @@ function ffDevFall() {
   closeSheet('dev'); teleport(st.floor, st.seg, 0, st.recipe, null); st.x = 20; st.z = -(railZ() - 2); st.y = 2; st.yaw = Math.PI; st.pitch = -0.35;
   pl.vy = -PH.TERM; pl.falling = true; pl.chose = true; pl.onRail = true; pl.settle = 0; pl.ground = false; pl.fallT = 4; pl.fallFrom = { floor: st.floor, seg: st.seg, recipe: st.recipe, side: 0 };
 }
+// dev: the lowest floor of this column of galleries, or so many floors above it, falling (fast: with Speed up). off: metres from the railing, out over the chasm
+async function ffDevBottom(up, fast, off) {
+  closeSheet('dev'); settleAnchor(); const s = st.seg, side = sideOf(st.z), rec = st.recipe, B = await ffBottom(st.floor, s); if (st.seg !== s) return false;
+  teleport(BM.sAdd(B, up || 0), s, side, ffRecipe(rec, 0, true, up || 0), null); const sg = side ? 1 : -1; st.x = 20; st.yaw = side ? 0 : Math.PI;
+  if (!up) { st.z = sg * (railZ() + 1.2); st.y = 0.03; st.pitch = -0.2; ensureSafe(); toast('The lowest floor.'); return true; }
+  for (let i = 0; i < 100 && !edgeReady(); i++) await new Promise(r => setTimeout(r, 30));   // where the library ends must be known, or he waits in the air
+  st.z = sg * (railZ() - (off || 2)); st.y = 2; st.pitch = -0.6; Object.assign(pl, { vx: 0, vy: -PH.TERM, vz: 0, falling: true, chose: true, onRail: true, settle: 0, ground: false, fallT: 4, fallFrom: { floor: st.floor, seg: st.seg, recipe: st.recipe, side } });
+  if (fast) { FF.seg = st.seg; FF.bottom = B; FF.asking = null; ffStart(); } return true;
+}
 {
   const body = document.querySelector('#dev .sh-body');
   if (body) {
     const card = document.createElement('div'); card.className = 'card';
-    card.innerHTML = '<b>Falling</b><div class="row"><button type="button" id="dFall">Fall at terminal speed</button></div><label>Time to the bottom from the middle, seconds<input type="range" id="dFallT" min="8" max="90" step="1" value="' + FF.NOMINAL + '"><span id="dFallTv">' + FF.NOMINAL + '</span></label>';
+    card.innerHTML = '<b>Falling</b><div class="row"><button type="button" id="dFall">Fall at terminal speed</button><button type="button" id="dFall40">Fall to the bottom, last 40 floors</button><button type="button" id="dFall40f">The same with Speed up</button><button type="button" id="dLowest">To the lowest floor</button></div><label>Time to the bottom from the middle, seconds<input type="range" id="dFallT" min="8" max="90" step="1" value="' + FF.NOMINAL + '"><span id="dFallTv">' + FF.NOMINAL + '</span></label>';
     body.insertBefore(card, body.firstElementChild);
-    card.querySelector('#dFall').onclick = ffDevFall;
+    card.querySelector('#dFall').onclick = ffDevFall; const go = (id, up, fast) => { card.querySelector(id).onclick = () => ffDevBottom(up, fast).catch(e => { if (!e.cancelled) logError('The lowest floor: ' + e.message); }); }; go('#dFall40', 40); go('#dFall40f', 40, true); go('#dLowest', 0);
     card.querySelector('#dFallT').oninput = e => { FF.speed = FF.NOMINAL / +e.target.value; card.querySelector('#dFallTv').textContent = e.target.value; };
   }
 }
-Object.assign(window.BabelFall, { devFall: ffDevFall, step: ffStep, place: fallPlace, resolve: resolveRecipe });   // dev helpers only in the dev page
+Object.assign(window.BabelFall, { eta: Object.assign(ETA, { tick: fresh => { ETA.q = null; if (fresh) ETA.place = -1; etaTick(0); }, now: etaNow }), devFall: ffDevFall, devBottom: ffDevBottom, step: ffStep, place: fallPlace, resolve: resolveRecipe });   // dev helpers only in the dev page
 /*@/dev*/
 
 // =====================================================================
@@ -17002,7 +17082,7 @@ function watchFrame(dt) {
   WT.g.position.set(0, -tv * d * 0.18 - (1 - u) * tv * d * 1.4 + bob, -d); WT.g.rotation.set(0.12 + Math.sin(t * 0.7) * (ledCalm() ? 0 : 0.03), 0.18, -0.08); WT.g.visible = true;
   WT.rot += (WT.turn - WT.rot) * Math.min(1, dt * 10); WT.crown.rotation.x = WT.rot; WT.g.updateMatrix(); WT.crown.updateMatrix();
   // the dial
-  const s = watchSpeed(), key = Math.floor(ledTime()) + '|' + (pl.falling ? Math.round(s.v * (s.fast ? 0.01 : 2)) : 0) + '|' + (s.fast ? Math.round(Math.min(s.lg, 9) * 20) : 0) + '|' + numShort(ledFloor());
+  const s = watchSpeed(), key = Math.floor(ledTime()) + '|' + (pl.falling ? Math.round(s.v * (s.fast ? 0.01 : 2)) : 0) + '|' + (s.fast ? Math.round(Math.min(s.lg, 9) * 20) : 0) + '|' + numShort(ledFloor()) + '|' + (pl.falling ? ETA.key : '');
   const M = _lq.m.multiplyMatrices(camera.projectionMatrix, WT.g.matrix), r = WT.R * 0.88, q = u > 0.97 ? ledProject(M, [[-r, r, 0.0062], [r, r, 0.0062], [r, -r, 0.0062], [-r, -r, 0.0062]]) : null;
   WT.dial = !!q; if (!q) { ledSetQuad(WT.c, null); return; }
   const span = ledSpan(q); if (key !== WT.ver || Math.abs(span / (WT.c.w || 1) - 1) > 0.2) { WT.ver = key; watchDial(span, s); }
@@ -17021,6 +17101,7 @@ function watchDial(size, s) {
   const f = ledFloor(), p = numParts(f), txt = p.plain ? p.text.replace(/\u2212/g, '-') : (p.sign.replace(/\u2212/g, '-') + p.m.slice(0, 4)); g.fillStyle = '#15120f'; g.fillRect(-46, 52, 92, 28); g.fillStyle = '#f4eee0'; g.fillRect(-44, 54, 88, 24);
   pgT(g, P, txt, 0, 73, 19, { f: 'sign', c: blk, a: 'center', max: 84, min: 12 }); pgT(g, P, 'floor', 0, 46, 16.5, { f: 'sign', w: 400, c: blk, a: 'center' }); if (!p.plain) pgT(g, P, 'x 10^' + p.e, 0, 98, 16.5, { f: 'sign', w: 400, c: blk, a: 'center' });
   pgT(g, P, 'metres a second', 0, p.plain ? 111 : 120, 16.5, { f: 'sign', w: 400, c: red, a: 'center' });
+  WT.left = pl.falling && ETA.dial; if (WT.left) { pgT(g, P, 'to the bottom' + (WT.left[1] ? ', ' + WT.left[1] : ''), 0, -31, 14, { f: 'sign', w: 400, c: red, a: 'center', max: 104, min: 12 }); pgT(g, P, WT.left[0], 0, -12, 19, { f: 'sign', w: 600, c: red, a: 'center', max: 126, min: 13 }); }      // how long the fall still takes: under it, between the 9 and the 3, there is room for the longest number
   // the hands: hours and minutes in black, the speed in red
   const t = ledTime(), mi = t % 60, ho = (t / 60) % 12, hand = (a, l, wd, c) => { g.save(); g.rotate(a * Math.PI / 180); g.fillStyle = c; g.beginPath(); g.moveTo(-wd, 10); g.lineTo(-wd * 0.6, -l); g.lineTo(0, -l - 6); g.lineTo(wd * 0.6, -l); g.lineTo(wd, 10); g.closePath(); g.fill(); g.restore(); };
   hand(ho * 30, 52, 4, blk); hand(mi * 6, 80, 2.8, blk);

@@ -33,10 +33,11 @@ function hash01(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imu
 let _sigMemo = null;
 function npcSig() { if (_sigMemo && _sigMemo.t === TPL && _sigMemo.g === G) return _sigMemo.v; _sigMemo = { t: TPL, g: G, v: TPL.objects.length + '|' + G.segLen + '|' + G.walkway + '|' + G.chasm }; return _sigMemo.v; }
 function peopleAt(fi, si, side) { // the residents of one rest area (same every visit)
-  const key = valSeed(st.floor, fi) + '|' + valSeed(st.seg, si) + '|' + side; let p = NPC.cache.get(key); if (p) { if (NPC.cache.size > 600) { NPC.cache.delete(key); NPC.cache.set(key, p); } return p; }   // kept in the order of use (the far figures ask for many)
+  const key = valSeed(st.floor, fi) + '|' + valSeed(st.seg, si) + '|' + side, low = edgeLowA(fi, si); let p = NPC.cache.get(key); if (p) { if (p.length && p[0].room.low !== low) { p[0].room.low = low; p[0].room.days.clear(); }   // the edges were not known yet when they were made
+    if (NPC.cache.size > 600) { NPC.cache.delete(key); NPC.cache.set(key, p); } return p; }   // kept in the order of use (the far figures ask for many)
   const r = BM.mulberry(strSeed(key)), mn = G.peopleMin != null ? G.peopleMin : 2, mx = Math.max(mn, G.peopleMax != null ? G.peopleMax : 4);
   const n = Math.max(0, mn + Math.floor(r() * (mx - mn + 1)) + (NPC.extra.get(key) || 0));
-  p = []; const room = { key, people: p, days: new Map() };
+  p = []; const room = { key, low, people: p, days: new Map() };   // low: the lowest floor, without a railing
   for (let i = 0; i < n; i++) {
     const nm = SYL[Math.floor(r() * SYL.length)] + SYL[Math.floor(r() * SYL.length)] + (r() < 0.4 ? SYL[Math.floor(r() * SYL.length)] : '');
     const q = { i, key, name: nm[0].toUpperCase() + nm.slice(1), h: 1.55 + r() * 0.35, w: 0.85 + r() * 0.35, skin: SKIN[Math.floor(r() * SKIN.length)], hair: HAIR[Math.floor(r() * HAIR.length)], cloth: r() < 0.4 ? '#efe8d8' : CLOTH[Math.floor(r() * CLOTH.length)], bed: i % 7, seed: Math.floor(r() * 2 ** 31), side };
@@ -261,6 +262,7 @@ function roomDay(room, day) {
     let t = wakeAt(p, day), pos = [bedA.x, bedA.z, 0, bedA.yaw];
     while (t < 16 * 60 - 10) {
       let u = r() * ACT_TOT, act = ACT_LIST[0]; for (const a of ACT_LIST) { u -= ACTS[a].w; if (u <= 0) { act = a; break; } }
+      if (room.low && (act === 'lean' || act === 'dangle')) act = 'stand';      // no railing there to lean on, no edge to sit on
       const D = ACTS[act]; let A = approach(act, S, r, p), stay = D.stay[0] + r() * (D.stay[1] - D.stay[0]);
       let e = mkEntry(p, act, pos, A, t, stay, r);
       if (D.res && !free(D.res, e.tA, e.t1)) { act = 'stand'; A = approach(act, S, r, p); stay = 8 + r() * 20; e = mkEntry(p, act, pos, A, t, stay, r); }
