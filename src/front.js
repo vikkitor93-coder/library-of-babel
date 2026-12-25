@@ -104,9 +104,12 @@ function readerMode(flow) {
   (flow ? $('fHead') : $('reader')).insertBefore($('rWhere'), flow ? null : $('page')); trailShow();
 }
 function flowOff() { RV.b = null; readerMode(false); }
+// #flowText holds one section of one book (RV.drawn, RV.sec). Every move to a place in it comes through here first: the same section and block numbers are in other books, too
+function flowSure(sec, i) { if (RV.drawn !== RV.b || sec !== RV.sec || !flowBlock(i)) flowDraw(sec); }
+function flowForget() { RV.drawn = null; $('flowText').textContent = ''; }   // the book is closed
 // opens the reading view: at a page he asked for, else where he stopped, else at the beginning
 function flowOpen(b, opt) {
-  const B = easyBook(b), at = FP.at[B.key]; RV.b = b; RV.stay = null; if (b.fb && !b.recipe) b.recipe = frontRecipe(B.id, B.lang); const F = flowMake(B); readerMode(true); flowLook();
+  const B = easyBook(b), at = FP.at[B.key]; RV.b = b; RV.stay = null; RV.p = at && !at.end && !opt.start ? at.p : B.first; if (b.fb && !b.recipe) b.recipe = frontRecipe(B.id, B.lang); const F = flowMake(B); readerMode(true); flowLook();
   if (B.raw ? opt.page > 0 : opt.page >= B.first || opt.page && F.sec.length > 1) easyAt(opt.page);
   else if (at && !at.end && !opt.start && at.b < F.blocks.length) { flowDraw(secOf(F, at.b)); flowTo(at.b, at.f); } else { flowDraw(0); flowEl.scrollTop = 0; if (at) { at.end = 0; } flowWhere(); }
 }
@@ -129,14 +132,14 @@ const flowParts = () => [...$('flowText').querySelectorAll(':scope>section')], f
 function flowPut(el, f, gap) { if (!el) return; const go = () => { if (!el.isConnected) return; const r = el.getBoundingClientRect(); flowEl.scrollTop += r.top - paperTop() + (f || 0) * r.height - gap; }; go(); go(); let n = 0; const again = () => { go(); if (++n < 4) requestAnimationFrame(again); else flowWhere(); }; requestAnimationFrame(again); }
 function flowTo(b, f) { flowPut(flowBlock(b), f, f ? 2 : 14); }
 function flowPage(p) { // the top of page p; false when there is no text on it
-  const F = flowMake(easyBook(RV.b)), q = F.pages.find(x => x.p === p); if (!q) return false; const s = secOf(F, q.b); if (s !== RV.sec || !flowBlock(q.b)) flowDraw(s); if (q.b === F.sec[s].b0 && !q.c) { flowEl.scrollTop = s ? 0 : Math.max(0, flowEl.scrollTop + flowBlock(q.b).getBoundingClientRect().top - paperTop() - 14); requestAnimationFrame(flowWhere); } else flowPut($('pm' + p), 0, 16); return true;
+  const F = flowMake(easyBook(RV.b)), q = F.pages.find(x => x.p === p); if (!q) return false; const s = secOf(F, q.b); flowSure(s, q.b); RV.p = p; if (q.b === F.sec[s].b0 && !q.c) { flowEl.scrollTop = s ? 0 : Math.max(0, flowEl.scrollTop + flowBlock(q.b).getBoundingClientRect().top - paperTop() - 14); requestAnimationFrame(flowWhere); } else flowPut($('pm' + p), 0, 16); return true;
 }
 function flowAt(y) { // the block at height y of the panel, and how far into it
   const P = flowParts(); if (!P.length) return null; let a = 0, z = P.length - 1; while (a < z) { const m = (a + z) >> 1; if (P[m].getBoundingClientRect().bottom <= y) a = m + 1; else z = m; }
   let el = P[a].lastElementChild; for (const x of P[a].children) if (x.getBoundingClientRect().bottom > y) { el = x; break; } const r = el.getBoundingClientRect(); return { b: +el.dataset.b, f: Math.max(0, Math.min(1, (y - r.top) / (r.height || 1))) };
 }
 function flowWhere(quiet) { // where he is: the thin line, and the place to come back to
-  RV.tick = 0; const b = RV.b; if (!RV.on || !b || !flowEl.clientHeight) return; const B = easyBook(b), F = B.flow, S = F.sec[RV.sec], t = paperTop(), at = flowAt(t + 4), z = flowAt(t + flowEl.clientHeight), done = flowEl.scrollTop + flowEl.clientHeight > flowEl.scrollHeight - 24; if (!at) return;
+  RV.tick = 0; const b = RV.b; if (!RV.on || !b || RV.drawn !== b || !flowEl.clientHeight) return; const B = easyBook(b), F = B.flow, S = F.sec[RV.sec], t = paperTop(), at = flowAt(t + 4), z = flowAt(t + flowEl.clientHeight), done = flowEl.scrollTop + flowEl.clientHeight > flowEl.scrollHeight - 24; if (!at) return;
   let p = F.blocks[S.b0].p; for (const q of F.pages) if (q.b >= S.b0 && q.b < S.b1 && (q.b < at.b || q.b <= z.b && $('pm' + q.p) && $('pm' + q.p).getBoundingClientRect().top < t + 16 + RV.size * 1.4)) p = q.p; const stay = RV.stay; if (stay) { if (stay.top === undefined) stay.top = flowEl.scrollTop; if (Math.abs(flowEl.scrollTop - stay.top) < 4) p = stay.p; else RV.stay = null; } RV.p = p; const L = i => F.cum[i.b] + i.f * (F.cum[i.b + 1] - F.cum[i.b]), k = done ? 1 : Math.max(0, Math.min(1, (L(z) - F.cum[S.b0]) / (F.cum[S.b1] - F.cum[S.b0])));
   if (document.activeElement !== $('rPage')) $('rPage').value = p + 1; $('rThin').firstElementChild.style.transform = `scaleX(${k.toFixed(4)})`; $('rThin').setAttribute('aria-valuenow', Math.round(k * 100));
   if (quiet) return; FP.at[B.key] = Object.assign({ p, b: at.b, f: +at.f.toFixed(3) }, done && RV.end && flowEl.scrollTop > 40 ? { end: 1 } : {}); flowSave();
@@ -163,7 +166,7 @@ function flipBook(b) { if (flipT) { flipStop(); return; } $('rView').textContent
 // a tapped page number: go there, and remember where he came from
 function followRef(p) { const b = st.book; if (!b) return; zoomOff(); b.trail.push(RV.on ? Object.assign({ flow: 1, sec: RV.sec, p: RV.p }, flowAt(paperTop() + 4)) : { p: b.page }); if (b.trail.length > 200) b.trail.shift(); if (!RV.on) showPage(p, true); else if (!flowPage(p)) { readerMode(false); showPage(p); } trailShow(); }
 function trailShow() { const b = st.book, t = b && b.trail && b.trail[b.trail.length - 1]; $('rTrail').classList.toggle('hidden', !t); if (t) $('rTrailT').textContent = 'Back to page ' + (t.p + 1); }
-$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; zoomOff(); if (t.flow) { if (!RV.on) { RV.b = b; readerMode(true); } if (t.sec !== RV.sec || !flowBlock(t.b)) flowDraw(t.sec); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } trailShow(); };
+$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; zoomOff(); if (t.flow) { if (!RV.on) { RV.b = b; readerMode(true); } flowSure(t.sec, t.b); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } trailShow(); };
 // a finger is wider than a word: the nearest page number within reach counts
 function tapRef(box, e) { let best = null, d = 24; for (const a of box.querySelectorAll('a[data-p]')) for (const r of a.getClientRects()) { const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), k = Math.hypot(dx, dy); if (k < d) { d = k; best = a; } } if (best) followRef(+best.dataset.p); return !!best; }
 flowEl.addEventListener('click', e => { if (e.target.closest('button, a[href]') || String(getSelection()).length) return; tapRef(flowEl, e); }); $('page').addEventListener('click', e => { if (st.book && st.book.fb) tapRef($('page'), e); });
