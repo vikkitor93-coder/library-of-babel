@@ -3,7 +3,7 @@
 // 2. Shaders are handed to the driver one after the other, and nobody waits for them on the page's own thread: we look now and then whether they are done (shadersFirst).
 // 3. A start that never got as far as a few pictures leaves a mark (LS 'starting'). The next one then begins with the lightest picture, the one after that with Safe.
 // 4. A fixed quality that is far too heavy for this device is given up by itself, whether at the start or later (startWatch).
-const START = { quick: false, chasmPr: 0, slow: 0, n: 0, note: '', left: 0, log: [] };
+const START = { quick: false, slow: 0, n: 0, note: '', left: 0, log: [] };
 const startPause = () => new Promise(r => { const c = new MessageChannel(); if (document.hidden) { setTimeout(r, 0); return; } let done = false; const go = () => { if (!done) { done = true; c.port1.onmessage = () => r(); c.port2.postMessage(0); } }; requestAnimationFrame(go); setTimeout(go, 100); });   // after the page has had a chance to draw
 { // before anything of the 3D view exists
   const mark = LS.get('starting', null), tries = mark && Date.now() - mark.at < 7 * 864e5 ? mark.n : 0; START.tries = tries; START.was = mark && mark.step;
@@ -40,9 +40,9 @@ function worldGo(quiet) {
 function worldShow() { startWay(null); if (FP.on || !START.want) return; if (LOB.on) { lobOut(); return; } START.been = true; $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); if (scene3) startGoing(); startLoop(); }
 // the two buttons under the picture while he waits: back to the front page, and the simplest picture
 function startWay(now) {
-  let b = $('wayBox'); if (now === null) { if (b) b.remove(); clearTimeout(START.wayT); return; }
+  let b = $('wayBox'); if (now === null) { if (b) b.remove(); clearTimeout(START.wayT); return; } FP.direct = null; $('plFirst').classList.add('hidden');
   if (!b) { b = document.createElement('div'); b.id = 'wayBox'; b.style.cssText = 'position:absolute;z-index:3;left:0;right:0;bottom:calc(var(--sb) + 14px);display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px'; const css = 'font:14px/1.2 Oswald,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;background:#15120e;color:#f4eedf;border:1px solid #c9a063';
-    b.innerHTML = '<button type="button" id="wayBack">Back to the front page</button><button type="button" id="wayEasy">Use the simplest picture</button>'; $('loading').appendChild(b); for (const x of b.children) x.style.cssText = css;
+    b.innerHTML = '<button type="button" id="wayBack">First screen</button><button type="button" id="wayEasy">Use the simplest picture</button>'; $('loading').appendChild(b); for (const x of b.children) x.style.cssText = css;
     $('wayBack').onclick = () => { START.want = false; startWay(null); frontShow(); }; $('wayEasy').onclick = LK.setLight; }
   $('wayEasy').style.display = now ? '' : 'none'; clearTimeout(START.wayT); START.wayT = setTimeout(() => { if ($('wayEasy')) $('wayEasy').style.display = ''; }, 12000);
 }
@@ -130,10 +130,10 @@ async function drawEach() {
 // ---------- when the library is ready, and when he goes in ----------
 async function bootDone() {
   lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
-  // how long does one small picture take here? Only a quick device gets the big picture on the front page
+  // how long does one small picture take here?
   let ms = 0; if (!SAFE.on) { const pr = T.pr, q = LK.q; T.pr = Math.min(pr, 0.5); resize(); const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; T.pr = pr; resize(); }
   if (!SAFE.on) { START.easyCost = await farCost(new THREE.Mesh(FAR.mesh.geometry, FAR.easy)); LK.farCap = START.easyCap = farCapOf(START.easyCost); setTimeout(farFull, 1500); }
-  LS.set('starting', null); START.tries = 0; START.ms = Math.round(ms); START.quick = !SAFE.on && ms < 60; START.chasmPr = Math.sqrt(0.75e6 / (innerWidth * innerHeight));
+  LS.set('starting', null); START.tries = 0; START.ms = Math.round(ms); START.quick = !SAFE.on && ms < 60;
 }
 function startGoing() { startMark('first pictures'); START.left = 6; START.slow = 0; START.t = 0; }      // from the front page into the library
 // Every start begins with the lightest step. A quality he has chosen himself comes on once pictures in motion have been quick enough for it
