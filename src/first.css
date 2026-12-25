@@ -82,3 +82,6 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .fleaf p span{display:block}
 #loading #fw .ln{display:block;margin:6px auto 0}
+
+/* a message does not lie over the title and the cards of the first screen: it comes at the bottom there */
+body.infront #toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}

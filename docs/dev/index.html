@@ -571,6 +571,9 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .fleaf p span{display:block}
 #loading #fw .ln{display:block;margin:6px auto 0}
+
+/* a message does not lie over the title and the cards of the first screen: it comes at the bottom there */
+body.infront #toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
 /* Paint a page (paint.js) */
 #paint{padding-bottom:calc(var(--sb) + 6px)}
 #paint>.pt-bar{display:flex;gap:4px;margin:3px calc(var(--sr) + 6px) 0 calc(var(--sl) + 6px);flex:none}
@@ -16459,7 +16462,7 @@ function lobClose() { // the room is put away (its shapes and pictures stay in m
 const LOBPX = [0.25e6, 0.45e6, 0.8e6, 1.3e6, 2.1e6, 3.4e6];
 function lobPr() { const q = LK.quality, i = q === 'Low' || q === 'Safe' ? 1 : q === 'Medium' ? 2 : q === 'High' ? 4 : q === 'Ultra' ? 5 : LOB.lv; return Math.min(window.devicePixelRatio || 1, Math.sqrt(LOBPX[i] / (LK.vw() * LK.vh()))); }
 function lobSize() {
-  LK.sized(); const w = LK.vw(), h = LK.vh(), pr = window.__forcePR || lobPr(); LOB.pr = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); LD.cam.aspect = w / h; LD.cam.updateProjectionMatrix(); LOB.key = '';
+  LK.sized(); const w = LK.vw(), h = LK.vh(), pr = LOB.sharp || window.__forcePR || lobPr(); LOB.pr = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); LD.cam.aspect = w / h; LD.cam.updateProjectionMatrix(); LOB.key = '';
   const W = renderer.domElement.width, H = renderer.domElement.height; if (LOB.rt && (LOB.rt.width !== W || LOB.rt.height !== H)) { LOB.rt.dispose(); LOB.rt = null; }
   if (!LOB.rt && renderer.capabilities.isWebGL2 && !SAFE.on && !LOB.flat) { LOB.rt = new THREE.WebGLMultisampleRenderTarget(W, H, { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: true }); LOB.rt.samples = Math.min(4, renderer.capabilities.maxSamples || 4); LOB.rt.texture.generateMipmaps = false; }
 }
@@ -16876,16 +16879,28 @@ const LOBGAL = [7.4, 0, -Math.PI / 2];   // in the lobby: before the pictures of
 const dayLine = t => { const d = Math.floor(t / 1440), y = Math.floor(d / 365); return (y ? 'Year ' + y + ', day ' : 'Day ') + (d % 365 + 1) + ', ' + clockStr(t); };
 function lastLine(lobby) { const f = numParts(st.floor); return ((lobby == null ? FP.goal === 'lobby' : lobby) ? 'The lobby' : 'Floor ' + (f.plain ? esc(f.text) : f.sign + f.m.slice(0, 4) + '\u00d710<sup>' + f.e + '</sup>')) + '. ' + dayLine(BabelTime.own()); }
 // The picture is taken from one that has just been drawn, about every two minutes if he has moved, and when he leaves for the first screen. It is small, and it stays in this browser (LS 'last')
-const SHOT = { next: 0, key: '', busy: false, ms: 0, n: 0, every: 120000 };
+const SHOT = { next: 0, key: '', busy: false, ms: 0, n: 0, every: 120000, ft: 0, prev: 0, sharp: 0, small: !!LS.get('shotSmall', 0) };
+// The picture is wanted about 640 wide. Where the pictures on the screen are smaller, this one is drawn larger, once, and the screen's own size is drawn again right after it.
+// Only where pictures come quickly (the estimate stays well under a stop); a device that was slow with it once keeps its own size from then on
+function shotSharpen(k) {
+  const lob = LOB.on, cur = lob ? LOB.pr : T.pr, pr = Math.min(cur * k * 1.01, Math.max(cur, Math.min(window.devicePixelRatio || 1, 2))), more = (pr / cur) ** 2;
+  if (SHOT.small || SAFE.on || !cur || pr < cur * 1.05 || !window.__shotSharp && !(SHOT.ft && SHOT.ft < 25 && SHOT.ft * more < 80)) return null;
+  const set = lob ? v => { LOB.sharp = v === cur ? 0 : v; lobSize(); lobDraw(performance.now()); } : v => { T.pr = v; resize(); STILL.dyn = ''; render(); };
+  set(pr); SHOT.sharp = pr; return () => set(cur);
+}
 const shotPlace = () => LOB.on ? 'lobby ' + Math.round(LOB.me.x) + ' ' + Math.round(LOB.me.z) + ' ' + Math.round(LOB.me.yaw * 2) : [st.recipe && JSON.stringify(st.recipe).length < 400 ? JSON.stringify(st.recipe) : '', Math.round(st.x), Math.round(st.z), Math.round(st.yaw * 2)].join(' ');
 function shotGrab() {
-  const q = renderer && renderer.domElement; if (!q || q.width < 40 || q.height < 40 || SHOT.busy) return false; const t0 = performance.now(), wide = q.width > q.height, asp = wide ? 1.5 : 1.36, sw = Math.min(q.width, q.height * asp), sh = sw / asp, w = Math.min(600, Math.round(sw)), h = Math.round(w / asp), lob = LOB.on, line = lastLine(lob);
-  const c = SHOT.c || (SHOT.c = document.createElement('canvas')); c.width = w; c.height = h; try { c.getContext('2d').drawImage(q, (q.width - sw) / 2, (q.height - sh) * (wide ? 0.5 : 0.46), sw, sh, 0, 0, w, h); } catch (e) { return false; }
+  const q = renderer && renderer.domElement; if (!q || q.width < 40 || q.height < 40 || SHOT.busy) return false; const t0 = performance.now(), wide = q.width > q.height, asp = wide ? 1.5 : 1.36, sw0 = Math.min(q.width, q.height * asp), back = sw0 < 640 ? shotSharpen(640 / sw0) : null, sw = Math.min(q.width, q.height * asp), sh = sw / asp, w = Math.min(640, Math.round(sw)), h = Math.round(w / asp), lob = LOB.on, line = lastLine(lob);
+  const c = SHOT.c || (SHOT.c = document.createElement('canvas')); c.width = w; c.height = h; try { c.getContext('2d').drawImage(q, (q.width - sw) / 2, (q.height - sh) * (wide ? 0.5 : 0.46), sw, sh, 0, 0, w, h); } catch (e) { if (back) back(); return false; }
+  if (back) { back(); if (performance.now() - t0 > 150 && !window.__shotSharp) { SHOT.small = true; LS.set('shotSmall', 1); } }
   SHOT.busy = true; SHOT.key = shotPlace(); const done = () => { SHOT.busy = false; };
-  c.toBlob(b => { if (!b) { done(); return; } const r = new FileReader(); r.onerror = done; r.onload = () => { done(); if (r.result.length > 160000) return; FP.last = { pic: r.result, lob, line }; LS.set('last', FP.last); SHOT.n++; FP.home(); }; r.readAsDataURL(b); }, 'image/webp', 0.72);
+  // WebP, or JPEG where the browser cannot write WebP (it hands out a PNG then); under about 60 KB
+  const keep = (type, q) => c.toBlob(b => { if (!b) { done(); return; } if (type === 'image/webp' && b.type !== type) { keep('image/jpeg', q); return; } if (b.size > 61000 && q > 0.45) { keep(type, q - 0.15); return; } const r = new FileReader(); r.onerror = done; r.onload = () => { done(); if (r.result.length > 160000) return; FP.last = { pic: r.result, lob, line }; LS.set('last', FP.last); SHOT.n++; FP.home(); }; r.readAsDataURL(b); }, type, q);
+  keep('image/webp', 0.72);
   SHOT.ms = Math.max(SHOT.ms, Math.round((performance.now() - t0) * 10) / 10); return true;
 }
 function shotTick(now) { // after every picture of the game loop (play.js)
+  const gap = now - SHOT.prev; SHOT.prev = now; if (gap > 0 && gap < 250) SHOT.ft = SHOT.ft ? SHOT.ft * 0.95 + gap * 0.05 : gap;   // how quickly pictures come
   if (now < SHOT.next || SHOT.busy) return; if (!SHOT.next) { SHOT.next = now + 12000; return; }
   if (document.hidden || window.__noRender || SPEED.run || sheetOpen() || START.left > 0 || ed.on || !LOB.on && (pl.falling || pl.dead || FF.on || !scene3)) { SHOT.next = now + 1500; return; }
   if (shotPlace() === SHOT.key) { SHOT.next = now + 15000; return; }
