@@ -23,7 +23,7 @@ const route = r => { const u = r.request().url();
   ok('old saved place (now over the chasm) and old layout: player stands on the walkway', r.ground && !r.falling && Math.abs(r.z) > 15.25 && r.tplV >= 2, JSON.stringify(r));
   await page.screenshot({ path: 'shots/fall-1-oldsave.png' });
   await page.evaluate(() => { window.__noRender = true; });
-  // 2. every teleport path ends grounded, no vertical speed after 2 s
+  // 2. every teleport path ends grounded, no vertical speed after 2 s of game time
   const paths = { origin: () => BabelTests.scene('origin'), far: () => BabelTests.scene('far'), end: () => BabelTests.scene('end'), zero: () => BabelTests.scene('zero'), bedroom: () => BabelTests.scene('bedroom'), stairwell: () => BabelTests.scene('stairwell'),
     mapTele: async () => { const B = BabelTests; await B.teleBig(12345678901234567890123n, -98765432109876543210n, 1, -1, -1, 0); },
     mapWhole: async () => { const B = BabelTests; await B.openMap(); document.getElementById('mAll').click(); const s = await B.pickAtAsync(-50, 80, 0); await B.teleBig(s.F, s.S, s.side, -1, -1, 0); },
@@ -32,9 +32,12 @@ const route = r => { const u = r.request().url();
     random: async () => { document.getElementById('mRand').click(); await new Promise(r => setTimeout(r, 3000)); } };
   for (const [n, f] of Object.entries(paths)) {
     await page.evaluate(async f => { await eval('(' + f + ')')(); while (BabelTests.navStack.length) BabelTests.goBack(); }, f.toString()).catch(e => out.push('  (' + n + ': ' + e.message + ')'));
-    await page.waitForTimeout(2000);
+    // game time, not clock time: the loop runs at most 0.25 s of steps a frame, so a slow machine has had fewer
+    // steps after 2 s on the clock. Count frames the way the loop does until it has run 2 s of them.
+    const ran = await page.evaluate(() => new Promise(done => { let last = null, sum = 0; const t0 = performance.now();
+      const tick = now => { if (last !== null) sum += Math.min(0.25, (now - last) / 1000); last = now; if (sum >= 2 || now - t0 > 60000) done(+sum.toFixed(2)); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
     r = await page.evaluate(() => ({ g: BabelTests.pl.ground, vy: +BabelTests.pl.vy.toFixed(3), f: BabelTests.pl.falling, y: +BabelTests.st.y.toFixed(3) }));
-    ok('teleport "' + n + '" lands standing (2 s later, 6x slower CPU)', r.g && Math.abs(r.vy) < 0.01 && !r.f, JSON.stringify(r));
+    ok('teleport "' + n + '" lands standing (2 s of game time later, 6x slower CPU)', ran >= 2 && r.g && Math.abs(r.vy) < 0.01 && !r.f, JSON.stringify({ ...r, ran }));
   }
   // 3. long walks never start a fall: 30 segments each way, 5 floors up and down the stairwell
   r = await page.evaluate(() => { const B = BabelTests, s = B.st; B.scene('origin'); B.sim(30, 0, 0); const T0 = JSON.parse(localStorage.getItem('babel.look2.tweaks') || '{}'); let fell = 0;

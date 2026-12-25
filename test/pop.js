@@ -1,4 +1,4 @@
-// Nothing upright comes and goes while walking: the uprights of the shelves, the posts and balusters of the railing and the beams stood there all at once at a fixed
+// Nothing upright comes and goes while walking: the uprights of the shelves, the posts and balusters of the railing and the beams once stood there all at once at a fixed
 // distance, a new one every few steps.
 //   tools/locked.sh node test/pop.js [html] [phone,phone-easy,tab,pc]      (pictures of a walk: tools/popshoot.js)
 // 1. a walk of a whole bay, along the shelves and along the railing, by day and at night, on both sides of the chasm: the eye stands still and only what depends on the walker moves

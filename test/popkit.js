@@ -1,4 +1,4 @@
-// Shared by test/pop.js and tools/popshoot.js: opens the page at one of the player's three screens, stands it still, and gives the page a small set of
+// Shared by test/pop.js and tools/popshoot.js: opens the page at one of three screen sizes, stands it still, and gives the page a small set of
 // tools (window.__pop) to walk it frame by frame and to look at the upright parts of the shelves and the railing.
 //   __pop.go({x, z, y, yaw, pitch, time})        stand there, on the floor
 //   __pop.draw([out])                            one picture: { w, h, d (grey 0..255), rgb } with the railing, shelves and everything in it, without people
