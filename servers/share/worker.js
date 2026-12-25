@@ -40,8 +40,9 @@
 //   1 GB of storage. Nothing here expires or deletes saved shares.
 // - The 3 byte header check only rejects accidents. It does not prove that the
 //   rest of the data is a real share.
-// - "3 different visitors" means 3 different addresses. One person with several
-//   connections can hide a painting, until the owner approves it again.
+// - "3 different visitors" means 3 different addresses (of IPv6 only the first
+//   half counts, which is one connection). One person with several connections
+//   can hide a painting, until the owner approves it again.
 // - KV has no locking and may show old values for about a minute. Changes made
 //   at the same moment from two places (two senders, or the owner) can lose one
 //   of them on the wall; the owner page says so and can rebuild the wall from
@@ -53,10 +54,12 @@
 // - "Real books": the day's total is counted by each running instance and added
 //   to the store in lumps, so it is approximate. A pasted link's host is looked
 //   up before it is fetched, but its owner could change the answer in between
-//   (Cloudflare itself does not let a Worker reach private networks).
+//   (Cloudflare itself does not let a Worker reach private networks). A script
+//   that sends the game's Origin can fetch public texts through it, within the
+//   limits.
 // - "Found by visitors" is one value: changes made in two places within about a
-//   minute can lose one. A place code with very large numbers can stand for a book
-//   holding any words; reports and the owner are what take such a thing down.
+//   minute can lose one of them. What the owner removed and the owner's switches
+//   are kept apart, so no visitor's change can undo those.
 // - When the Workers daily request limit is used up, Cloudflare answers with its
 //   own error page before this code runs.
 
@@ -310,8 +313,14 @@ function preflight(request, origin) {
   return new Response(null, { status: 204, headers });
 }
 
+// Who asks. One connection has all the IPv6 addresses that share their first four
+// groups to choose from, so those count as one visitor.
 function address(request) {
-  return request.headers.get("CF-Connecting-IP") || "unknown";
+  const ip = (request.headers.get("CF-Connecting-IP") || "unknown").toLowerCase();
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [left, right] = ip.split("::").map((part) => (part ? part.split(":") : []));
+  const groups = right ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
 async function sha(text) {
@@ -584,11 +593,11 @@ function cleanText(value, max) {
   const text = value
     .normalize("NFKC")
     .replace(/\s+/g, " ")
-    .replace(/[\p{C}\u115f\u1160\u3164\uffa0]/gu, "")
+    .replace(/[\p{C}\u115f\u1160\u2800\u3164\uffa0]/gu, "")
     .replace(/(\p{M}{2})\p{M}+/gu, "$1")
     .trim();
   if ([...text].length > max) return null;
-  if (/:\/\/|www\.|https?:|mailto:|@|[\p{L}\p{N}-]\.\p{L}{2,}|\d{1,3}(\.\d{1,3}){3}/iu.test(text)) return null;
+  if (/:\/\/|www\.|https?:|mailto:|@|[\p{L}\p{N}-]\.\p{L}{2,}|[\p{L}\p{N}-]\u3002[a-z]{2,}|\d{1,3}(\.\d{1,3}){3}/iu.test(text)) return null;
   return text;
 }
 
@@ -756,7 +765,7 @@ async function ownerCall(path, request, env) {
   if (path === "/owner/limits" && method === "GET") {
     const answer = await limits(env);
     const board = await readBoard(env);
-    const own = { fToday: sentToday(board), fKept: board.list.filter((e) => e.state !== "gone").length };
+    const own = { fToday: sentToday(board), fKept: board.list.length };
     const extra = LIMITS.filter(([id]) => id in own).map(([id, label, max, kind]) => ({ id, label, max, kind, used: own[id] }));
     return json(200, { ...answer, rows: [...answer.rows, ...extra] }, {});
   }
@@ -886,17 +895,26 @@ async function act(request, env) {
 // ---------- found by visitors ----------
 //
 // Books that visitors send in. One KV value "fb" holds all of it, so the public
-// list costs one read: { v, once: { kind: shown at once }, day, sent, list }.
-// An entry: { id, kind, title, line, name, page, day, state, rank, pin, chosen,
-// kept } and, by kind: "place" and "text" a share code; "source" src, sid,
-// author, year, lang; "link" url. Nothing about the sender is kept but the name
-// typed. state: shown, waiting, hidden (by reports), gone (refused or removed:
-// only the id stays, so that it comes back through the owner). fr:<id>: who
-// reported it (keyed hashes).
+// list costs little: { v, day, sent, hidDay, hid, list } (sent in and hidden by
+// reports on that day). An entry: { id, kind, title, line, name, page, day, at,
+// state, rank, pin, chosen, kept, over } and, by kind: "place" and "text" a share
+// code; "source" src, sid, author, year, lang; "link" url. Nothing about the sender
+// is kept but the name typed. state: shown, waiting, hidden (by reports). over: 1
+// when 3 visitors reported it but enough had been hidden that day.
+// fr:<id>: who reported it (keyed hashes, forgotten after 90 days).
 //
-// The server decides what a book is: a code that carries words somebody typed
-// (a found passage, a text of their own) is "text", whatever was said.
-// Changes made at the same moment in two places can lose one (no locking in KV).
+// A second value "fo" is written by the owner only: { v, once: { kind: shown at
+// once }, gone: { id: when it was refused or removed } }. A visitor's change made
+// from an old copy of "fb" can therefore not bring back what the owner took away,
+// nor turn a switch. What is gone keeps only its id, so that it comes back through
+// the owner. Other changes made at the same moment in two places can lose one (no
+// locking in KV).
+//
+// The server decides what a book is, and by which switch it goes: a code that
+// carries words somebody typed (a found passage, a text of their own) is "text",
+// whatever was said. A place whose number is so large that it can stand for a
+// book of chosen words goes by the switch of texts too, and a Wikisource title
+// with a colon, which can lead to a user's page or another site, by that of links.
 
 const FOUND_KINDS = ["place", "source", "text", "link"];
 const FOUND_ONCE = { place: true, source: true, text: false, link: false };
@@ -907,35 +925,50 @@ const FOUND_SOURCES = {
 };
 const FOUND_MAX = 500; // entries kept
 const FOUND_WAITING_MAX = 150;
-const FOUND_GONE_MAX = 300;
+const FOUND_GONE_MAX = 1000;
 const FOUND_A_DAY = 100; // from everybody: each one costs a write
 const FOUND_EACH = 5;
+const FOUND_TRIES = 40; // an hour, from one visitor, taken or not
 const FOUND_BODY = 4000;
+const FOUND_BIG = 160n; // bits of a place's number: more goes by the switch of texts
+const REPORT_KEEP_S = 90 * 86400;
 const FOUND_ID = /^[2-9A-HJKMNP-Z]{10}$/;
 const FOUND_FIELDS = ["kind", "title", "line", "name", "page", "code", "src", "id", "author", "year", "lang", "url"];
 let boardCopy = null; // { board, read }
+let ownerCopy = null; // "fo" as this instance wrote it last
 let boardTurn = Promise.resolve();
+
+const newer = (mine, stored) => (mine && mine.v > stored.v ? mine : stored);
 
 async function readBoard(env, maxAge = 0) {
   const now = Date.now();
   if (boardCopy && now - boardCopy.read < maxAge) return boardCopy.board;
-  const stored = (await env.SHARES.get("fb", { type: "json" })) || { v: 0, once: {}, day: "", sent: 0, list: [] };
-  const board = boardCopy && boardCopy.board.v > stored.v ? boardCopy.board : stored;
+  const [list, owned] = await Promise.all(["fb", "fo"].map((key) => env.SHARES.get(key, { type: "json" })));
+  const { v, once, gone } = newer(ownerCopy, owned || { v: 0, once: {}, gone: {} });
+  const board = { ...newer(boardCopy && boardCopy.board, list || { v: 0, day: "", sent: 0, list: [] }), ownerV: v, once, gone };
+  board.list = board.list.filter((e) => !(gone[e.id] >= (e.at || 0)));
   boardCopy = { board, read: now };
   return board;
 }
 
 // One change at a time within this instance. change(board) works on its own copy
-// and returns { answer, save }.
+// and returns { answer, save, own }: save writes the list, own the owner's part.
 function changeBoard(env, change) {
   const run = boardTurn.then(async () => {
     const board = structuredClone(await readBoard(env));
-    const { answer, save } = await change(board);
+    const { answer, save, own } = await change(board);
+    if (own) {
+      board.ownerV = Math.max(Date.now(), board.ownerV + 1);
+      const mine = { v: board.ownerV, once: board.once, gone: board.gone };
+      await patient(() => env.SHARES.put("fo", JSON.stringify(mine)));
+      ownerCopy = mine;
+    }
     if (save) {
       board.v = Math.max(Date.now(), board.v + 1);
-      await patient(() => env.SHARES.put("fb", JSON.stringify(board)));
-      boardCopy = { board, read: Date.now() };
+      const { ownerV, once, gone, ...kept } = board;
+      await patient(() => env.SHARES.put("fb", JSON.stringify(kept)));
     }
+    if (own || save) boardCopy = { board, read: Date.now() };
     return answer;
   });
   boardTurn = run.catch(() => {});
@@ -1011,19 +1044,21 @@ async function storedType(env, id) {
   return head[3] || 0;
 }
 
-// What a share code stands for: { kind, key (the same book, whatever the page), page }.
+// What a share code stands for: { kind, key (the same book, whatever the page),
+// page, big }. big: its number is not one that a walk leads to. What the store
+// keeps for a place is any segment there is, so it can be picked for its words.
 async function placeOf(env, code) {
   if (code[0] === "~") {
     const [, id, extra] = code.split("~");
     const at = extra ? openCode(extra) : null;
     if (extra && (!at || at.kind !== CODE_AT)) return null;
     const words = (await storedType(env, id)) !== 3;
-    return { kind: words ? "text" : "place", key: "~" + id + " " + (at ? at.rest : ""), page: at ? at.page : 1 };
+    return { kind: words ? "text" : "place", key: "~" + id + " " + (at ? at.rest : ""), page: at ? at.page : 1, big: true };
   }
   const got = openCode(code);
-  if (!got || got.kind === CODE_AT) return null;
+  if (!got || got.kind === CODE_AT || got.kind > CODE_FALL) return null;
   const words = got.kind === CODE_PASSAGE || got.kind === CODE_FALL;
-  return { kind: words ? "text" : "place", key: got.kind + " " + got.rest, page: got.page };
+  return { kind: words ? "text" : "place", key: got.kind + " " + got.rest, page: got.page, big: got.rest >> FOUND_BIG > 0n };
 }
 
 // A web address as it may be kept, or null.
@@ -1035,11 +1070,11 @@ function cleanUrl(value) {
   } catch (e) {
     return null;
   }
-  if (!/^https?:$/.test(url.protocol) || url.username || url.password || !url.hostname.includes(".")) return null;
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password || !openName(url.hostname)) return null;
   return url.href.length <= 300 ? url.href : null;
 }
 
-// What was sent, checked: { entry, key } or { field } that is wrong.
+// What was sent, checked: { entry, by: the switch it goes by } or { field } that is wrong.
 async function readFound(env, body) {
   if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).every((k) => FOUND_FIELDS.includes(k))) return { field: "" };
   if (!FOUND_KINDS.includes(body.kind)) return { field: "kind" };
@@ -1052,17 +1087,18 @@ async function readFound(env, body) {
   const page = body.page === undefined ? 0 : body.page;
   if (!Number.isInteger(page) || page < 0 || page > 100000) return { field: "page" };
   const entry = { kind: body.kind, title, line, name, page };
-  let key;
+  let key, by = body.kind;
   if (body.kind === "place" || body.kind === "text") {
     const code = cleanCode(body.code);
     const got = code === null ? null : await placeOf(env, code);
     if (!got) return { field: "code" };
     if (got.kind === "text") entry.kind = "text";
+    if (got.kind === "text" || got.big) by = "text";
     entry.code = code;
     entry.page = got.page;
     key = "code " + got.key;
   } else if (body.kind === "source") {
-    const pattern = Object.hasOwn(FOUND_SOURCES, body.src) ? FOUND_SOURCES[body.src] : null;
+    const pattern = typeof body.src === "string" && Object.hasOwn(FOUND_SOURCES, body.src) ? FOUND_SOURCES[body.src] : null;
     if (!pattern) return { field: "src" };
     const sid = typeof body.id === "number" ? String(body.id) : body.id;
     if (typeof sid !== "string" || !pattern.test(sid)) return { field: "id" };
@@ -1073,6 +1109,7 @@ async function readFound(env, body) {
     // An author the filter reads as an address is left out rather than refused.
     const author = cleanText(body.author ?? "", 80) || "";
     Object.assign(entry, { src: body.src, sid, author, year, lang });
+    if (sid.includes(":")) by = "link";
     key = "source " + body.src + " " + sid + (body.src === "wikisource" ? " " + lang : "");
   } else {
     const url = cleanUrl(body.url);
@@ -1081,7 +1118,7 @@ async function readFound(env, body) {
     key = "link " + url;
   }
   const id = idChars(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))).slice(0, 10);
-  return { entry: { id, ...entry } };
+  return { entry: { id, ...entry }, by };
 }
 
 async function readJson(request, limit) {
@@ -1097,45 +1134,42 @@ async function readJson(request, limit) {
 // Later than every entry there is, also for two that arrive in one millisecond.
 const newRank = (board) => board.list.reduce((top, e) => Math.max(top, (e.rank || 0) + 1), Date.now());
 
-// Drops the oldest tombstones beyond their room.
-function trim(board) {
-  const gone = board.list.filter((e) => e.state === "gone");
-  if (gone.length > FOUND_GONE_MAX) {
-    const old = new Set(gone.slice(0, gone.length - FOUND_GONE_MAX).map((e) => e.id));
-    board.list = board.list.filter((e) => !old.has(e.id));
-  }
-}
+// Later than the owner's removal of the same book, also within one millisecond.
+const newAt = (board, id) => Math.max(Date.now(), (board.gone[id] || 0) + 1);
 
 async function sendIn(request, env, cors) {
   if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+  // Before anything is read from the store.
+  if (!(await underLimit(request, "ftry", FOUND_TRIES))) return json(429, { error: "slow_down" }, { ...cors, "Retry-After": "3600" });
   if (Number(request.headers.get("Content-Length") || 0) > FOUND_BODY) return json(413, { error: "too_big" }, cors);
   const body = await readJson(request, FOUND_BODY);
   if (body === undefined) return json(413, { error: "too_big" }, cors);
   if (body === null) return json(400, { error: "bad_data" }, cors);
-  const { entry, field } = await readFound(env, body);
+  const { entry, by, field } = await readFound(env, body);
   if (!entry) return json(400, field ? { error: "bad_field", field } : { error: "bad_data" }, cors);
   return changeBoard(env, async (board) => {
     const old = board.list.find((e) => e.id === entry.id);
-    // The same book or address is one entry.
-    if (old && old.state !== "gone") {
-      return { answer: json(200, { id: old.id, status: old.state === "shown" ? "shown" : "waiting", again: true }, cors) };
-    }
-    const kept = board.list.filter((e) => e.state !== "gone");
-    if (sentToday(board) >= FOUND_A_DAY || kept.length >= FOUND_MAX) return { answer: json(429, { error: "full" }, cors) };
+    // The same book or address is one entry. Nobody is told that one is there that does not show.
+    if (old) return { answer: json(200, old.state === "shown" ? { id: old.id, status: "shown", again: true } : { id: old.id, status: "waiting" }, cors) };
+    if (sentToday(board) >= FOUND_A_DAY || board.list.length >= FOUND_MAX) return { answer: json(429, { error: "full" }, cors) };
     // What the owner once removed waits for the owner, whatever the switch.
-    const state = onceFor(board)[entry.kind] && !old ? "shown" : "waiting";
-    if (state === "waiting" && kept.filter((e) => e.state === "waiting").length >= FOUND_WAITING_MAX) return { answer: json(429, { error: "full" }, cors) };
+    const once = onceFor(board);
+    const state = once[entry.kind] && once[by] && !board.gone[entry.id] ? "shown" : "waiting";
+    if (state === "waiting" && board.list.filter((e) => e.state === "waiting").length >= FOUND_WAITING_MAX) return { answer: json(429, { error: "full" }, cors) };
     if (!(await underLimit(request, "found", FOUND_EACH, DAY_MS))) {
       return { answer: json(429, { error: "slow_down" }, { ...cors, "Retry-After": "86400" }) };
     }
-    board.list = board.list.filter((e) => e.id !== entry.id);
-    board.list.push({ ...entry, day: today(), state, rank: newRank(board), pin: 0, chosen: 0, kept: 0 });
+    board.list.push({ ...entry, day: today(), at: newAt(board, entry.id), state, rank: newRank(board), pin: 0, chosen: 0, kept: 0 });
     board.sent = sentToday(board) + 1;
     board.day = today();
-    trim(board);
     return { save: true, answer: json(200, { id: entry.id, status: state }, cors) };
   });
 }
+
+// Reports hide at most a quarter of what shows in one day (3 to 10 entries), so
+// that a few connections cannot empty the shelf. The owner sees the others marked.
+const hidToday = (board) => (board.hidDay === today() ? board.hid : 0);
+const mayHide = (board) => hidToday(board) < Math.min(10, Math.max(3, Math.ceil((hidToday(board) + board.list.filter((e) => e.state === "shown").length) / 4)));
 
 async function reportFound(id, request, env, cors) {
   if (!hasStore(env)) return json(500, { error: "setup" }, cors);
@@ -1150,12 +1184,19 @@ async function reportFound(id, request, env, cors) {
     if (entry.kept || entry.chosen) return { answer: ok }; // the owner has looked
     const who = (await sha((ownerKey(env) || "") + " f " + id + " " + address(request))).slice(0, 16);
     const reports = (await env.SHARES.get("fr:" + id, { type: "json" })) || [];
-    if (!reports.includes(who)) {
+    if (!reports.includes(who) && reports.length < REPORTS_TO_HIDE) {
       reports.push(who);
-      await patient(() => env.SHARES.put("fr:" + id, JSON.stringify(reports)));
+      await patient(() => env.SHARES.put("fr:" + id, JSON.stringify(reports), { expirationTtl: REPORT_KEEP_S }));
     }
     if (reports.length < REPORTS_TO_HIDE) return { answer: ok };
-    Object.assign(entry, { state: "hidden", pin: 0 });
+    if (!mayHide(board)) {
+      if (entry.over) return { answer: ok };
+      entry.over = 1;
+      return { save: true, answer: ok };
+    }
+    Object.assign(entry, { state: "hidden", pin: 0, over: 0 });
+    board.hid = hidToday(board) + 1;
+    board.hidDay = today();
     return { save: true, answer: ok };
   });
 }
@@ -1180,7 +1221,7 @@ async function foundSwitch(request, env) {
   if (!body || !FOUND_KINDS.includes(body.kind) || typeof body.on !== "boolean") return json(400, { error: "bad_data" }, {});
   return changeBoard(env, async (board) => {
     board.once = { ...onceFor(board), [body.kind]: body.on };
-    return { save: true, answer: json(200, { ok: true, once: board.once }, {}) };
+    return { own: true, answer: json(200, { ok: true, once: board.once }, {}) };
   });
 }
 
@@ -1192,17 +1233,19 @@ async function foundAct(request, env) {
   }
   return changeBoard(env, async (board) => {
     const entry = board.list.find((e) => e.id === id);
-    if (!entry) return { answer: json(404, { error: "not_found" }, {}) };
-    if (entry.state === "gone") return { answer: json(409, { error: "gone" }, {}) };
+    if (!entry) return { answer: board.gone[id] ? json(409, { error: "gone" }, {}) : json(404, { error: "not_found" }, {}) };
     const ok = { save: true, answer: json(200, { ok: true }, {}) };
     if (action === "no" || action === "remove") {
       board.list = board.list.filter((e) => e.id !== id);
-      board.list.push({ id, state: "gone" });
-      trim(board);
+      board.gone[id] = Math.max(Date.now(), entry.at || 0);
+      const all = Object.entries(board.gone);
+      if (all.length > FOUND_GONE_MAX) board.gone = Object.fromEntries(all.sort((a, b) => b[1] - a[1]).slice(0, FOUND_GONE_MAX));
+      ok.own = true;
       await env.SHARES.delete("fr:" + id);
     } else if (action === "yes") {
-      if (entry.state === "hidden") {
+      if (entry.state === "hidden" || entry.over) {
         entry.kept = 1;
+        entry.over = 0;
         await env.SHARES.delete("fr:" + id);
       } else if (entry.state === "waiting") entry.rank = newRank(board);
       entry.state = "shown";
@@ -1231,8 +1274,8 @@ async function foundAdd(request, env) {
   if (!entry) return json(400, field ? { error: "bad_field", field } : { error: "bad_data" }, {});
   return changeBoard(env, async (board) => {
     const rest = board.list.filter((e) => e.id !== entry.id);
-    if (rest.filter((e) => e.state !== "gone").length >= FOUND_MAX) return { answer: json(429, { error: "full" }, {}) };
-    board.list = [...rest, { ...entry, day: today(), state: "shown", rank: newRank(board), pin: 0, chosen: 1, kept: 1 }];
+    if (rest.length >= FOUND_MAX) return { answer: json(429, { error: "full" }, {}) };
+    board.list = [...rest, { ...entry, day: today(), at: newAt(board, entry.id), state: "shown", rank: newRank(board), pin: 0, chosen: 1, kept: 1 }];
     return { save: true, answer: json(200, { ok: true, id: entry.id }, {}) };
   });
 }
@@ -1419,7 +1462,7 @@ async function limits(env) {
 // paste. The visitor's browser asks a source itself where the source lets it;
 // otherwise it asks here. This is not an open relay: GET only, only from the
 // game's page, only the addresses below (or a public https address that was
-// pasted), only text and EPUB answers, at most 10 MB and 20 seconds. Nothing of
+// pasted), only text and EPUB answers, at most 10 MB and two minutes. Nothing of
 // the visitor is passed on, and nothing is kept or logged about who asked for
 // what. Project Gutenberg's own site is for people only and is never fetched;
 // its books come from the copies at the Internet Archive.
@@ -1434,7 +1477,10 @@ const BOOKS_LUMP = 50; // how many an instance counts before it adds them to the
 const BOOK_SEARCHES_PER_HOUR = 60;
 const BOOK_TEXTS_PER_HOUR = 20;
 const BOOK_MAX = 10485760;
-const BOOK_MS = 20000;
+const BOOK_MS = 20000; // until a source answers
+const BOOK_BODY_MS = 120000; // until the whole of it has come
+const BOOK_PIECE = 65536;
+const BOOK_KEEP = 2097152; // no larger text goes to the cache: until it is there it takes memory
 const BOOK_HOPS = 3; // redirects
 const BOOK_AGENT = "LibraryOfBabelGame/1.0 (+https://vikkitor93-coder.github.io/library-of-Babel/)";
 const BOOK_ITEM = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,119}$/;
@@ -1447,7 +1493,8 @@ const BOOK_LANGS = {
 const IA_STORAGE = /^(ia|dn)\d+\.(us|ca)\.archive\.org$/;
 // Names that only mean something inside a network, and hosts this server must not ask.
 const INSIDE_NAMES = /(^|\.)(localhost|local|localdomain|internal|intranet|private|corp|home|lan|arpa|onion|invalid|test)$/;
-const NEVER_ASK = /(^|\.)(gutenberg\.org|gutenberg\.net|pglaf\.org|gutendex\.com)$/;
+// (workers.dev: this Worker itself under its other names, and its neighbours.)
+const NEVER_ASK = /(^|\.)(gutenberg\.org|gutenberg\.net|pglaf\.org|gutendex\.com|workers\.dev)$/;
 
 let bookCount = null; // { day, stored, fresh, asked }
 
@@ -1497,24 +1544,31 @@ class BookProblem extends Error {
   }
 }
 
+// A host written as a name that means the same everywhere: not an address, not a
+// name from inside a network. The URL parser has already turned every way of
+// writing a number (2130706433, 0x7f.1) into four parts.
+function openName(host) {
+  return !host.startsWith("[") && !/^[\d.]+$/.test(host) && host.includes(".") && !host.endsWith(".") && !INSIDE_NAMES.test(host);
+}
+
 function privateAddress(ip) {
   if (ip.includes(":")) {
     // Only ordinary global addresses (2000::/3), without the ranges that carry an IPv4 address inside.
     const a = ip.toLowerCase();
     return !/^[23][0-9a-f]{3}:/.test(a) || /^2002:/.test(a) || /^2001:(0{1,4})?:/.test(a) || /^2001:0?db8:/.test(a);
   }
-  const [a, b] = ip.split(".").map(Number);
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return true;
+  const [a, b, c] = ip.split(".").map(Number);
   return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || b === 0)) || (a === 198 && (b === 18 || b === 19));
+    (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || (b === 0 && (c === 0 || c === 2)) || (b === 88 && c === 99))) ||
+    (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) || (a === 203 && b === 0 && c === 113);
 }
 
 // A pasted address, or one a redirect leads to: public, https, written as a name.
 async function publicAddress(url, own, signal) {
   const host = url.hostname.toLowerCase();
   if (url.protocol !== "https:" || url.username || url.password || url.port) throw new BookProblem(400, "refused");
-  // The URL parser turns every way of writing a number (2130706433, 0x7f.1) into four parts.
-  if (host.startsWith("[") || /^[\d.]+$/.test(host) || !host.includes(".") || host.endsWith(".")) throw new BookProblem(400, "refused");
-  if (INSIDE_NAMES.test(host) || NEVER_ASK.test(host) || host === own) throw new BookProblem(400, "refused");
+  if (!openName(host) || NEVER_ASK.test(host) || host === own) throw new BookProblem(400, "refused");
   let found = 0;
   for (const type of ["A", "AAAA"]) {
     let answer = null;
@@ -1543,7 +1597,7 @@ async function bookAsk(first, check, signal) {
     await check(url);
     let r;
     try {
-      r = await fetch(url.href, { method: "GET", redirect: "manual", signal, headers: { "User-Agent": BOOK_AGENT, Accept: "text/*, application/epub+zip, application/json;q=0.9, */*;q=0.1" } });
+      r = await fetch(url.href, { method: "GET", redirect: "manual", signal, headers: { "User-Agent": BOOK_AGENT, "Accept-Encoding": "identity", Accept: "text/*, application/epub+zip, application/json;q=0.9, */*;q=0.1" } });
     } catch (e) {
       throw new BookProblem(signal.aborted ? 504 : 502, signal.aborted ? "slow" : "down");
     }
@@ -1563,17 +1617,45 @@ function bookType(type, url, json) {
   return (kind === "" || kind === "application/octet-stream" || kind === "application/zip") && BOOK_FILE.test(url.pathname);
 }
 
-// Stops the answer when it grows past the limit (only needed when its length was not told).
-function capped(body) {
-  let total = 0;
-  return body.pipeThrough(new TransformStream({
-    transform(chunk, out) {
-      total += chunk.byteLength;
-      if (total > BOOK_MAX) out.error(new Error("too big"));
-      else out.enqueue(chunk);
-    },
-  }));
+// Every answer goes through here. What a source tells about its length is not
+// proof (it can name one length and send another), and the time limit of the
+// request ends when the answer begins, so length and time are held here. A told
+// length is checked by the platform itself. Without one the bytes are counted in
+// large pieces: small ones would use up the free plan's processor time.
+function guarded(body, length) {
+  const signal = AbortSignal.timeout(BOOK_BODY_MS);
+  if (length && typeof FixedLengthStream === "function") {
+    const gate = new FixedLengthStream(length);
+    body.pipeTo(gate.writable, { signal }).catch(() => {});
+    return gate.readable;
+  }
+  const platform = typeof IdentityTransformStream === "function"; // (not in Node, where the tests run)
+  const gate = platform ? new IdentityTransformStream() : new TransformStream();
+  const reader = platform ? body.getReader({ mode: "byob" }) : body.getReader();
+  const writer = gate.writable.getWriter();
+  const pass = async () => {
+    let room = new ArrayBuffer(BOOK_PIECE);
+    let total = 0;
+    for (;;) {
+      const { value, done } = platform ? await reader.readAtLeast(BOOK_PIECE, new Uint8Array(room)) : await reader.read();
+      if (value && value.byteLength) {
+        total += value.byteLength;
+        if (total > (length || BOOK_MAX)) throw new Error("too big");
+        await writer.write(value);
+        room = value.buffer;
+      }
+      if (done) return writer.close();
+    }
+  };
+  const late = new Promise((_, stop) => signal.addEventListener("abort", () => stop(new Error("slow"))));
+  Promise.race([pass(), late]).catch((err) => {
+    writer.abort(err).catch(() => {});
+    reader.cancel(err).catch(() => {});
+  });
+  return gate.readable;
 }
+
+const toldLength = (headers) => (/^\d{1,15}$/.test(headers.get("Content-Length") || "") ? Number(headers.get("Content-Length")) : 0);
 
 function bookAnswer(body, type, length, cors) {
   const headers = {
@@ -1581,6 +1663,7 @@ function bookAnswer(body, type, length, cors) {
     "Content-Type": "application/octet-stream",
     "Content-Disposition": 'attachment; filename="book"',
     "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
     "Cache-Control": "no-store",
     "X-Book-Type": type.replace(/[^\x20-\x7e]/g, "").slice(0, 100),
     "Access-Control-Expose-Headers": "Content-Length, X-Book-Type",
@@ -1664,7 +1747,7 @@ async function books(request, env, ctx, origin) {
     const key = cache && new Request(url.origin + url.pathname);
     if (cache) {
       const hit = await cache.match(key);
-      if (hit) return bookAnswer(hit.body, hit.headers.get("Content-Type") || "", Number(hit.headers.get("Content-Length")) || 0, cors);
+      if (hit) return bookAnswer(hit.body, hit.headers.get("X-Book-Type") || "", toldLength(hit.headers), cors);
     }
 
     const { r, url: last } = await bookAsk(route.to, route.check, signal);
@@ -1675,14 +1758,17 @@ async function books(request, env, ctx, origin) {
     if (!bookType(type, last, route.json)) await drop(route.json ? 502 : 415, route.json ? "down" : "not_text");
     // A compressed answer is opened on the way, so its told length is not the length that goes out.
     const packed = !["", "identity"].includes(r.headers.get("Content-Encoding") || "");
-    const length = packed ? 0 : Number(r.headers.get("Content-Length")) || 0;
+    const length = packed ? 0 : toldLength(r.headers);
     if (length > BOOK_MAX) await drop(413, "too_big");
 
-    let body = length ? r.body : capped(r.body);
-    if (cache && ctx && length) {
-      const [out, kept] = body.tee();
+    let body = guarded(r.body, length);
+    if (cache && ctx && length && length <= BOOK_KEEP) {
+      const [out, copy] = body.tee();
       body = out;
-      ctx.waitUntil(cache.put(key, new Response(kept, { headers: { "Content-Type": type, "Content-Length": String(length), "Cache-Control": "public, max-age=86400" } })).catch(() => {}));
+      // Kept in the form in which it goes out: a file, never a page.
+      const kept = bookAnswer(copy, type, length, {});
+      kept.headers.set("Cache-Control", "public, max-age=86400");
+      ctx.waitUntil(cache.put(key, kept).catch(() => {}));
     }
     return bookAnswer(body, type, length, cors);
   } catch (err) {
@@ -2157,7 +2243,7 @@ function fcard(e, kind) {
   if (e.chosen) title.prepend(el("span", "new", "CHOSEN"));
   box.append(title);
   if (e.line) box.append(el("div", "info", e.line));
-  box.append(el("div", "info", (e.name || "no name") + ", " + e.kind + ", " + e.day + (e.pin ? ", pinned" : "")),
+  box.append(el("div", "info", (e.name || "no name") + ", " + e.kind + ", " + e.day + (e.pin ? ", pinned" : "") + (e.over ? ", reported by 3 visitors" : "")),
     el("div", "info", e.url || e.code || (e.src + " " + e.sid + (e.author ? ", " + e.author : ""))));
   if (kind !== "shown") row.append(fact("Yes", "yes", e), fact("No", "no", e, true));
   else {
@@ -2165,6 +2251,7 @@ function fcard(e, kind) {
     row2.append(e.chosen ? fact("Not chosen", "unchoose", e) : fact("Choose", "choose", e), fact("Remove", "remove", e, true));
   }
   box.append(row);
+  if (kind === "shown" && e.over) row2.append(fact("Keep", "yes", e));
   if (row2.firstChild) box.append(row2);
   return box;
 }
