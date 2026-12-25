@@ -32,7 +32,7 @@ const GIVER = {
   own: [{ id: 'own1aaa', title: 'A letter home', words: 12, at: 1000 }, { id: 'own3ccc', title: '<img src=x onerror="window.hit=1">', by: 'Somebody', words: 9, at: 2000 }, { id: 'ownsecret', title: 'SECRETTITLE', words: 3, at: 3000 }],
   finds: [{ id: 'find1', name: 'A slip of mine', ref: { w: ['own1aaa', ''], page: 0 }, note: 'Here.' }, { id: 'find2', name: 'SECRETFIND', ref: { w: ['ownsecret', ''], page: 0 }, note: '' }],
   bm: [{ name: 'The first', mv: 2, r: { b: { k: 'n', f: '3', s: '4' }, df: 0, ds: 0 }, side: 0, shelf: 1, vol: 2, page: 3, at: '2001-01-01T00:00:00Z', where: 'Floor 3' }, { name: 'SECRETMARK', mv: 2, r: { b: { k: 'w', id: 'ownsecret', lang: '' }, df: 0, ds: 0 }, side: 0, shelf: 0, vol: 0, page: 0 }],
-  lay: { shelves: [{ id: 'ssec', name: 'SECRETSHELF' }], order: { ssec: ['ownsecret'] }, gone: [], edits: {} }, stored: 1, who: 'Anna', life: { name: 'PRIVATELIFE' }, notes: [{ t: '2001-01-01T00:00:00Z', text: 'PRIVATENOTE', where: 'Floor 1' }], tweaks: { glowColor: '#6fd3ff' }, mpMe: { name: 'PRIVATEPLAYER', look: [0, 0, 0, 0] },
+  lay: { shelves: [{ id: 'ssec', name: 'SECRETSHELF' }], order: { ssec: ['ownsecret'] }, gone: [], edits: {} }, who: 'Anna', life: { name: 'PRIVATELIFE' }, notes: [{ t: '2001-01-01T00:00:00Z', text: 'PRIVATENOTE', where: 'Floor 1' }], tweaks: { glowColor: '#6fd3ff' }, mpMe: { name: 'PRIVATEPLAYER', look: [0, 0, 0, 0] },
   hung: [{ id: 'me1', title: 'A picture', painter: '', across: 1, down: 1, width: 2, height: 2, preview: 'EjQ=', local: true }]
 };
 const TEXTS = { own1aaa: 'Dear you,\n\nthis is the letter.', own3ccc: 'A second text.\n\n<b>not marks</b>', ownsecret: 'SECRETTEXT that nobody gets.' };
