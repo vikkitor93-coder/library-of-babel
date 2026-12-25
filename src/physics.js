@@ -154,7 +154,7 @@ function ensureSafe() {
   if (typeof fallQ !== 'undefined' && fallQ.shift) { fallQ.shift = 0; setFallOffset(0); }   // a new place replaces any floors still pending from a fall
   pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallT = 0; pl.settle = 20;
   if (!COL.boxes.length || st.fly) return;
-  if (!edgeReady() && Math.abs(st.z) < railZ()) { EDGE.safe = true; return; }   // out over the chasm, as after a fall to the bottom: whether there is ground is known when the edges are (edges.js, edgeRequest)
+  if (Math.abs(st.z) < railZ()) { if (!edgeReady()) { EDGE.safe = true; return; } edgeTick(); }   // out over the chasm, as after a fall to the bottom: whether there is ground is known when the edges are (edges.js, edgeRequest)
   cellBoxes(); const h = plH();
   const stuck = hitAt(st.x, st.y, st.z, h) >= 0;
   let floor = false; for (let d = 0; d <= 1.2 && !floor; d += 0.1) if (hitAt(st.x, st.y - d - 0.02, st.z, 0.02) >= 0) floor = true;
