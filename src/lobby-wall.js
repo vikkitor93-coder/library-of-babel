@@ -56,8 +56,8 @@ function wallInk() { // how dark each letter is, and the letters themselves as a
 }
 // letters -> grey dots, 0 white .. 1 black. at(x, y): the letter (0..94) at a column and line of the whole picture
 function wallShade(at, cols, lines, W, H) { const d = wallInk().d, o = new Float32Array(W * H), n = new Float32Array(W * H); if (W >= cols && H >= lines) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) o[y * W + x] = d[at(Math.min(cols - 1, x * cols / W | 0), Math.min(lines - 1, y * lines / H | 0))]; return o; } for (let l = 0; l < lines; l++) { const y0 = l * H / lines, ya = Math.floor(y0), yb = Math.max(ya, Math.ceil((l + 1) * H / lines) - 1); for (let c = 0; c < cols; c++) { const v = d[at(c, l)], xa = Math.floor(c * W / cols), xb = Math.max(xa, Math.ceil((c + 1) * W / cols) - 1); for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { o[y * W + x] += v; n[y * W + x]++; } } } for (let i = 0; i < o.length; i++) if (n[i]) o[i] /= n[i]; return o; }
-function wallPreview(at, nx, ny) { // the small picture that is kept: 320 dots on its longer side, 4 bits each
-  const m = Math.max(nx, ny), W = Math.max(8, Math.round(320 * nx / m)), H = Math.max(8, Math.round(320 * ny / m)), o = wallShade(at, nx * 80, ny * 40, W, H), b = new Uint8Array(Math.ceil(W * H / 2)); for (let i = 0; i < W * H; i++) { const v = Math.round(15 * (1 - o[i])); b[i >> 1] |= i & 1 ? v : v << 4; } return { width: W, height: H, preview: b };
+function wallPreview(at, nx, ny) { // the small picture that is kept, 4 bits a dot: at most 320 dots a side and 40,960 bytes in all (the store's limits)
+  const k = Math.min(320 / Math.max(nx, ny), Math.sqrt(81920 / (nx * ny))), W = Math.max(8, Math.floor(nx * k + 1e-9)), H = Math.max(8, Math.floor(ny * k + 1e-9)), o = wallShade(at, nx * 80, ny * 40, W, H), b = new Uint8Array(Math.ceil(W * H / 2)); for (let i = 0; i < W * H; i++) { const v = Math.round(15 * (1 - o[i])); b[i >> 1] |= i & 1 ? v : v << 4; } return { width: W, height: H, preview: b };
 }
 const wallCover = (t, p) => { const m = /^A picture in letters: (\d{1,3}) across, (\d{1,3}) down/.exec(BM.textOf(t, p * BM.PAGE + 160, p * BM.PAGE + 240)); return m && [+m[1], +m[2]]; };   // the painter's cover of a drawing of several pages (paint.js)
 const wallKept = new Map();
@@ -73,7 +73,7 @@ function wallPages(w) { // the letters of a painting out of its book: { at(x, y)
 }
 // does the small picture show what stands in the book? Both as 40 x 40 dots: they have to rise and fall together
 function wallSame(w, at) {
-  const N = 40, b = wallShade(at, w.across * 80, w.down * 40, N, N), a = new Float32Array(N * N), n = new Float32Array(N * N); for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const i = (y * N / w.h | 0) * N + (x * N / w.w | 0); a[i] += 1 - wallGrey(w.p, y * w.w + x); n[i]++; } for (let i = 0; i < a.length; i++) a[i] = n[i] ? a[i] / n[i] : 0;
+  const N = 40, b = wallShade(at, w.across * 80, w.down * 40, N, N), a = new Float32Array(N * N), n = new Float32Array(N * N); const sw = Math.max(N, w.w), sh = Math.max(N, w.h); for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { const i = (y * N / sh | 0) * N + (x * N / sw | 0); a[i] += 1 - wallGrey(w.p, (y * w.h / sh | 0) * w.w + (x * w.w / sw | 0)); n[i]++; } for (let i = 0; i < a.length; i++) a[i] = n[i] ? a[i] / n[i] : 0;
   const st2 = v => { const m = v.reduce((s, q) => s + q, 0) / v.length; return [m, Math.sqrt(v.reduce((s, q) => s + (q - m) * (q - m), 0) / v.length)]; }, [ma, sa] = st2(a), [mb, sb] = st2(b); if (sa < 0.012 && sb < 0.012) return Math.abs(ma - mb) < 0.35; if (sa < 0.006 || sb < 0.006) return false; let r = 0; for (let i = 0; i < a.length; i++) r += (a[i] - ma) * (b[i] - mb); return r / (a.length * sa * sb) > 0.4;
 }
 function* wallDraw(cv, at, nx, ny) { // the whole picture in letters, as fine as the canvas allows

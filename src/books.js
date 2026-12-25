@@ -186,7 +186,7 @@ function spreadInto(p, u, v) {
 // ---------- the zoom levels: Normal, Both pages, Whole book (wholebook.js: every page in a grid, so that a drawing over many pages shows whole) ----------
 const WB = { on: false, across: 20, cover: null, view: null, r: null, raf: 0, ptr: new Map(), moved: false, pinch: 0 }, wbCv = $('wbCanvas');
 function wholeDraw() {
-  WB.raf = 0; if (!WB.on || !st.book) return; const c = WB.cover, lead = c && WB.across === c.nx ? (WB.across - (c.page + 1) % WB.across) % WB.across : 0;   // a picture's first page begins a row
+  WB.raf = 0; if (!WB.on || !st.book || !wbCv.clientWidth) return; const c = WB.cover, lead = c && WB.across === c.nx ? (WB.across - (c.page + 1) % WB.across) % WB.across : 0;   // a picture's first page begins a row
   if (!WB.view && c && WB.across === c.nx) { // the drawing fills the screen at first; the rest of the book is a drag or a pinch away
     const W = wbCv.clientWidth, H = wbCv.clientHeight, w = c.nx * BM.COLS, h = c.ny * BM.LINES * 2, k = Math.min((W - 8) / w, (H - 8) / h); WB.view = { x: (W - w * k) / 2, y: (H - h * k) / 2 - (c.page + 1 + lead) / c.nx * BM.LINES * 2 * k, k };
   }
@@ -197,11 +197,12 @@ function levelShow() { const n = WB.on ? 2 : SP.on ? 1 : 0; $('reader').classLis
 function wholeShow(on) {
   if (on === WB.on) return; const b = st.book; WB.on = on; $('reader').classList.toggle('whole', on); levelShow(); WB.ptr.clear();
   if (!on) { if (WB.r) WB.r.cancel(); WB.r = null; return; }
-  typeBox(false); flipStop(); if (RV.on) flowWhere(); WB.cover = typeof paintCoverIn === 'function' ? paintCoverIn(b.content) : null; WB.across = b.across || (WB.cover ? WB.cover.nx : 20); WB.view = null; wholeDraw();
+  typeBox(false); flipStop(); if (RV.on) flowWhere(); WB.cover = typeof paintCoverIn === 'function' ? paintCoverIn(b.content) : null; const f = !WB.cover && window.BabelFlip && BabelFlip.known(b.content); if (f && f.k === 0) WB.cover = { page: -1, nx: f.meta.w, ny: f.meta.h }; /* a flipbook: its first frame */ WB.across = b.across || (WB.cover ? WB.cover.nx : 20); WB.view = null; wholeDraw();
 }
 function zoomOff() { wholeShow(false); spreadSet(false); }
 function levelSet(n) { if (!st.book) return; if (n === 0) zoomOff(); else if (n === 1) { wholeShow(false); spreadSet(true); } else { spreadSet(false); wholeShow(true); } }
 function acrossSet(n) { WB.across = st.book.across = Math.max(1, Math.min(40, n)); WB.view = null; wholeDraw(); }
+BabelLetters.watchers.add(() => { if (WB.on) wholeSoon(); }); new ResizeObserver(() => { if (WB.on) wholeSoon(); }).observe($('whole'));   // another ink, or the graphics chip is ready
 $('wbLess').onclick = () => acrossSet(WB.across - 1); $('wbMore').onclick = () => acrossSet(WB.across + 1);
 $('rLevels').onclick = e => { const b = e.target.closest('[data-l]'); if (b) levelSet(+b.dataset.l); };
 $('mWhole').onclick = () => { goBack(); levelSet(2); };

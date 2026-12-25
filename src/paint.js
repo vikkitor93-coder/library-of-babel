@@ -173,9 +173,12 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     const px = g.getImageData(0, 0, big.width, BH).data, kx = BW / CW, ky = BH / CH; raw = new Float32Array(95 * DOTS);
     for (let i = 1; i < 95; i++) for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { let a = 0; for (let v = 0; v < ky; v++) for (let u = 0; u < kx; u++) a += px[((y * ky + v) * BW * 95 + i * BW + x * kx + u) * 4 + 3]; raw[i * DOTS + y * CW + x] = a / (255 * kx * ky); }
     shapeList = C.shapes(raw, [...LINESET].map(c => c.charCodeAt(0)), { rare: { '<': 4, '>': 4 } }); shadeRamp = C.ramp(raw, [...RAMPSET].map(c => c.charCodeAt(0))); atlases.clear();
-    dens = new Uint8Array(95); let max = 0; for (let i = 0; i < 95; i++) max = Math.max(max, C.density(raw, 32 + i)); for (let i = 0; i < 95; i++) dens[i] = Math.round(C.density(raw, 32 + i) / max * 235);
+    inked();
   }
-  function atlas(w) { let a = atlases.get(w); if (!a) { a = document.createElement('canvas'); a.width = w * 95; a.height = w * 2; const g = a.getContext('2d'); g.imageSmoothingQuality = 'high'; for (let i = 1; i < 95; i++) g.drawImage(big, i * BW, 0, BW, BH, i * w, 0, w, w * 2); if (atlases.size > 6) atlases.clear(); atlases.set(w, a); } return a; }
+  // on the screen the characters have the ink of all picture views (letterpic.js), and from afar each is as dark as that ink really is
+  let strip = null; function inked() { const p = BabelLetters.print(BabelLetters.ink), c = document.createElement('canvas'), n = 95 * BW; c.width = n; c.height = BH; const g = c.getContext('2d'), d = g.createImageData(n, BH); for (let i = 0; i < 95; i++) for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const o = (y * n + i * BW + x) * 4; d.data[o] = 35; d.data[o + 1] = 27; d.data[o + 2] = 19; d.data[o + 3] = p.small[(i * BH + y) * BW + x]; } g.putImageData(d, 0, 0); strip = c; dens = Uint8Array.from(p.dens, v => Math.round(v * 255)); atlases.clear(); }
+  BabelLetters.watchers.add(() => { if (!big) return; inked(); for (const t of D.tiles.values()) t.stale = true; if (view) view.all(); });
+  function atlas(w) { let a = atlases.get(w); if (!a) { a = document.createElement('canvas'); a.width = w * 95; a.height = w * 2; const g = a.getContext('2d'); g.imageSmoothingQuality = 'high'; for (let i = 1; i < 95; i++) g.drawImage(strip, i * BW, 0, BW, BH, i * w, 0, w, w * 2); if (atlases.size > 6) atlases.clear(); atlases.set(w, a); } return a; }
 
   // ---------- a surface: nx x ny pages; a page is made when something is put on it ----------
   const surface = (nx, ny) => ({ nx, ny, tiles: new Map() }), pkey = (px, py) => py * 512 + px;
@@ -189,20 +192,11 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   function rowsOf(s) { const out = []; for (let py = 0; py < s.ny; py++) { const pages = []; for (let px = 0; px < s.nx; px++) pages.push(pageText(s, px, py)); for (let l = 0; l < PL; l++) { let r = ''; for (const p of pages) r += p.substr(l * PC, PC); out.push(r); } } return out; }
   const isBlank = s => [...s.tiles].every(([k, t]) => (k & 511) >= s.nx || (k >> 9) >= s.ny || t.chars.every(c => c === 32));
 
-  // ---------- a surface on the screen: zoomed out each character is a grey as dark as it is, closer the characters themselves ----------
-  const LETTERS = 5.5;   // device pixels a character must be wide to be drawn as a letter
-  // As a grey, a line one character wide would hardly show. A line sign with little around it is drawn darker. The rule looks only at the
-  // characters, so a drawing, the picture read back from its book and the saved picture all look the same
-  const STRONG = new Uint8Array(127), FAINT = new Uint8Array(127); for (const c of '/\\|()[]-_=~<>^"+') STRONG[c.charCodeAt(0)] = 1; for (const c of '.,\'`:;') FAINT[c.charCodeAt(0)] = 1;
-  function greyOf(s, t, i, gx, gy) { // t, i: where the character is kept; gx, gy: where it stands on the whole surface
-    const q = t.chars[i], d = dens[q - 32]; if (!STRONG[q] && !FAINT[q]) return d;
-    let n = 0, strong = STRONG[q]; const W = s.nx * PC, H = s.ny * PL;
-    for (let y = gy - 2; y <= gy + 2; y++) for (let x = gx - 2; x <= gx + 2; x++) { if (x === gx && y === gy || x < 0 || y < 0 || x >= W || y >= H) continue; const c = charOf(s, x, y); if (c !== 32) { if (++n > 9) return d; if (STRONG[c] && Math.abs(x - gx) < 2 && Math.abs(y - gy) < 2) strong = 1; } }
-    return strong ? Math.min(255, 90 + d * 2) : d;
-  }
+  // ---------- a surface on the screen: the characters themselves at every size. Zoomed out they are drawn by letterpic.js, closer one by one, so that a stroke redraws only what it touches ----------
+  const LETTERS = 5.5;   // device pixels a character must be wide to be drawn one by one
   function makeView(box, surf, opt) {
     opt = opt || {};
-    const cv = document.createElement('canvas'), over = document.createElement('canvas'); cv.className = 'ptv'; over.className = 'ptv pto'; box.prepend(cv, over);
+    const cv = document.createElement('canvas'), over = document.createElement('canvas'); cv.className = 'ptv'; over.className = 'ptv pto'; box.prepend(cv, over); const far = BabelLetters.layer(box); let flat = null;   // far: under both
     const g = cv.getContext('2d'), og = over.getContext('2d'), V = { cv, k: 0.5, x: 0, y: 0, fit: true, lines: true, letters: false };
     let raf = 0, all = true; const cells = new Set();
     const size = () => ({ W: surf().nx * PC * CW, H: surf().ny * PL * CH });
@@ -210,28 +204,29 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     V.queue = () => { if (!raf) raf = requestAnimationFrame(frame); };
     V.all = () => { all = true; V.queue(); };
     V.cell = (gx, gy) => { cells.add(gy * 32768 + gx); V.queue(); };
-    function shade(t, px, py) {
-      if (!t.stale && t.img) return t.img; if (!t.img) { t.img = document.createElement('canvas'); t.img.width = PC; t.img.height = PL; }
-      const x = t.img.getContext('2d'), d = x.createImageData(PC, PL); for (let i = 0; i < PN; i++) { d.data[i * 4] = 35; d.data[i * 4 + 1] = 27; d.data[i * 4 + 2] = 19; d.data[i * 4 + 3] = t.chars[i] === 32 ? 0 : greyOf(surf(), t, i, px * PC + i % PC, py * PL + (i / PC | 0)); } x.putImageData(d, 0, 0); t.stale = false; return t.img;
+    function flatNow(s) { // the pages as one stretch of letters; only the ones that have changed are copied
+      if (!flat || flat.of !== s || flat.nx !== s.nx || flat.ny !== s.ny) flat = { of: s, nx: s.nx, ny: s.ny, data: new Uint8Array(s.nx * s.ny * PN).fill(32), base: 32, ver: flat ? flat.ver + 1 : 0, had: [] }; let n = 0;
+      for (let p = 0; p < s.nx * s.ny; p++) { const t = s.tiles.get(pkey(p % s.nx, p / s.nx | 0)); if (t ? !t.stale && flat.had[p] === t : !flat.had[p]) continue; if (t) { flat.data.set(t.chars, p * PN); t.stale = false; } else flat.data.fill(32, p * PN, p * PN + PN); flat.had[p] = t; n++; }
+      if (n) flat.ver++; return flat;
     }
     function frame() {
       raf = 0; if (opt.before) opt.before(); if (!big || !cv.clientWidth || !cv.clientHeight) return; const t0 = performance.now();
       const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight, s = surf(), { W, H } = size();
       for (const c of [cv, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); all = true; }
       if (V.fit) { const k = fitK(), x = (w - W * k) / 2, y = (h - H * k) / 2; if (k !== V.k || x !== V.x || y !== V.y) { V.k = k; V.x = x; V.y = y; all = true; } }
-      const cw = CW * V.k * dpr, ch = 2 * cw, ox = V.x * dpr, oy = V.y * dpr, letters = V.letters = cw >= (opt.least || LETTERS) && !(opt.shades && V.fit);   // shades: letters only once zoomed in (flipbook.js)
+      const cw = CW * V.k * dpr, ch = 2 * cw, ox = V.x * dpr, oy = V.y * dpr, letters = V.letters = cw >= LETTERS;
       const put = (gx, gy, c) => { const x0 = Math.round(ox + gx * cw), x1 = Math.round(ox + (gx + 1) * cw), y0 = Math.round(oy + gy * ch), y1 = Math.round(oy + (gy + 1) * ch); g.fillStyle = '#fffcf4'; g.fillRect(x0, y0, x1 - x0, y1 - y0); if (c !== 32) { const aw = Math.max(4, Math.min(32, Math.ceil(cw))); g.drawImage(atlas(aw), (c - 32) * aw, 0, aw, aw * 2, x0, y0, x1 - x0, y1 - y0); } };
       if (!letters && cells.size) all = true;
       if (all) {
-        all = false; g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = '#fffcf4'; g.fillRect(Math.round(ox), Math.round(oy), Math.round(W * V.k * dpr), Math.round(H * V.k * dpr));
+        all = false; g.clearRect(0, 0, cv.width, cv.height); far.show(!letters); if (!letters) { const f = flatNow(s); far.draw({ data: f.data, base: 32, first: 0, count: s.nx * s.ny, nx: s.nx, ny: s.ny, lead: 0, cw, ox, oy, ver: f.ver }, cv.width, cv.height); } else {
+        g.fillStyle = '#fffcf4'; g.fillRect(Math.round(ox), Math.round(oy), Math.round(W * V.k * dpr), Math.round(H * V.k * dpr));
         const px0 = Math.max(0, Math.floor(-ox / (PC * cw))), px1 = Math.min(s.nx - 1, Math.floor((cv.width - ox) / (PC * cw))), py0 = Math.max(0, Math.floor(-oy / (PL * ch))), py1 = Math.min(s.ny - 1, Math.floor((cv.height - oy) / (PL * ch)));
         g.imageSmoothingQuality = 'high';
         for (let py = py0; py <= py1; py++) for (let px = px0; px <= px1; px++) {
           const t = s.tiles.get(pkey(px, py)); if (!t) continue;
-          if (!letters) { g.drawImage(shade(t, px, py), ox + px * PC * cw, oy + py * PL * ch, PC * cw, PL * ch); continue; }
           const gx0 = px * PC, gy0 = py * PL, c0 = Math.max(0, Math.floor(-ox / cw) - gx0), c1 = Math.min(PC - 1, Math.floor((cv.width - ox) / cw) - gx0), r0 = Math.max(0, Math.floor(-oy / ch) - gy0), r1 = Math.min(PL - 1, Math.floor((cv.height - oy) / ch) - gy0);
           for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const q = t.chars[r * PC + c]; if (q !== 32) put(gx0 + c, gy0 + r, q); }
-        }
+        } }
       } else for (const k of cells) put(k % 32768, k / 32768 | 0, charOf(s, k % 32768, k / 32768 | 0));
       cells.clear(); overlay(); keep(stats.redraw, performance.now() - t0);
     }
@@ -529,7 +524,8 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   $('ptSyms').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; symbol = +b.dataset.c; buttons(); goBack(); };
   $('ptSize').onclick = () => { size = (size + 1) % 3; buttons(); view.over(); };
   $('ptUndo').onclick = () => { unplace(); undo(); }; $('ptRedo').onclick = () => { unplace(); redo(); };
-  $('ptClear').onclick = () => { unplace(); if (!D.tiles.size) return; wipe(); say('Cleared. Undo brings it back.'); };
+  $('ptClear').onclick = () => { // a clean start: one empty page, and the photo screen forgets its photo
+    unplace(); if (window.BabelPaint.forgetPhoto) window.BabelPaint.forgetPhoto(); if (!D.tiles.size && D.nx * D.ny === 1) return; bulk([...D.tiles.keys()], list => { list.forEach(k => D.tiles.delete(k)); D.nx = D.ny = 1; }); view.refit(); say('Cleared. Undo brings it back.'); };
   $('ptFit').onclick = () => view.refit();
   $('ptLines').onclick = () => { view.lines = !view.lines; $('ptLines').setAttribute('aria-pressed', view.lines); $('ptLines').textContent = view.lines ? 'Page lines' : 'No page lines'; view.over(); };
   $('ptPage').onchange = $('ptRest').onchange = () => { $('ptPage').value = pageNo() + 1; touched = true; later(); };
@@ -548,10 +544,8 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     '<p class="small">One book holds at most ' + MAXPAGES + ' pages of picture, because one page is the cover. The cover says how to lay the pages, so anyone who has the book can put the picture together.</p></div>', 'half', true);
   // what a size costs: measured on a slowed test browser, so a real phone may differ
   function weight(nx, ny) {
-    const n = nx * ny, shades = Math.max(nx, ny) > 12 ? ' The saved picture shows shades, not letters.' : '';
-    if (n < 49) return shades;
-    if (n <= 100) return ' Large: in a test with a slowed computer, a photo this size took 15 to 30 seconds to turn into letters.' + shades;
-    return ' Very large, and heavy for a phone: in a test with a slowed computer, a photo at 20 x 20 took over 2 minutes to turn into letters, and long strokes drawn zoomed out lagged. Drawing zoomed in and finding the book stay quick.' + shades;
+    const n = nx * ny, shades = Math.max(nx, ny) > 12 ? ' In the saved picture the letters are too small to read.' : '';
+    return (n > 100 ? ' Very large: long strokes drawn zoomed out can lag on a phone. Drawing zoomed in, photos and finding the book stay quick.' : '') + shades;
   }
   function says() {
     const nx = Math.round(+$('ptNx').value), ny = Math.round(+$('ptNy').value), good = nx >= 1 && ny >= 1 && nx * ny <= MAXPAGES; $('ptSizeGo').disabled = !good;
@@ -569,12 +563,12 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       'Each page is one piece of the picture, ' + PC + ' letters wide and ' + PL + ' lines high.', 'Lay the pages in reading order: ' + nx + ' in the top row from left to right,', 'then the next ' + nx + ' under them, and so on for ' + ny + (ny > 1 ? ' rows.' : ' row.')];
     return Array.from({ length: PL }, (_, i) => (lines[i] || '').padEnd(PC)).join('');
   }
-  let shown = null, wholeView = null, shownName = '';
+  let shown = null, wholeView = null, wholeFlat = null, shownName = '';
   sheet('paintWhole', 'Whole picture', head('Whole picture') + '<div id="ptWholeBox"></div><div class="pt-bar"><button type="button" id="ptWFit">See all</button><button type="button" id="ptWLines" aria-pressed="true">Page lines</button><button type="button" id="ptWPng">Save as picture</button><button type="button" id="ptWCopy">Copy as text</button></div><div id="ptWSaved"></div>');
   async function whole(s, name) {
     shown = s; shownName = name || ''; openSheet('paintWhole'); $('paintWhole').querySelector('h2').textContent = shownName || 'Whole picture'; $('ptWSaved').innerHTML = '';
     await window.FONTS_READY; glyphs();
-    if (!wholeView) wholeView = makeView($('ptWholeBox'), () => shown, {});
+    wholeFlat = BabelLetters.flat(s); if (!wholeView) wholeView = BabelLetters.view($('ptWholeBox'), () => wholeFlat, { tap: p => { if (wholeView.fit) wholeView.zoom(Math.max(4 / wholeView.k / 8, 2.5), p.x, p.y); else wholeView.refit(); } });   // the letters themselves, as in the Whole book view
     wholeView.refit();
   }
   $('ptWFit').onclick = () => wholeView.refit();
@@ -598,12 +592,12 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   // ---------- finding the book ----------
   const pageNo = () => { const n = D.nx * D.ny; return Math.max(1, Math.min(n === 1 ? BM.PAGES : BM.PAGES - n, Math.round(+$('ptPage').value) || 1)) - 1; };
   let found = null, finding = false;
-  async function locate() { // -> the book that holds the drawing as it is now (also in found), or null
+  async function locate(cut) { // -> the book that holds the drawing as it is now (also in found), or null. cut: a smaller size from the top left
     if (finding) return null; unplace(); if (stroke) end(); match();
     if (isBlank(D)) { say('Draw something first.'); return null; }
-    const n = D.nx * D.ny, page = pageNo(), rest = $('ptRest').value, start = page * PN, sd = nextSeed(); $('ptPage').value = page + 1;
-    const parts = []; if (n > 1) parts.push(cover(D.nx, D.ny, title)); for (let py = 0; py < D.ny; py++) for (let px = 0; px < D.nx; px++) parts.push(pageText(D, px, py)); const t = parts.join('');
-    const snapshot = surface(D.nx, D.ny); for (const [k, tl] of D.tiles) snapshot.tiles.set(k, copyTile(tl));
+    const [nx, ny] = cut || [D.nx, D.ny], n = nx * ny, page = pageNo(), rest = $('ptRest').value, start = page * PN, sd = nextSeed(); $('ptPage').value = page + 1;
+    const parts = []; if (n > 1) parts.push(cover(nx, ny, title)); for (let py = 0; py < ny; py++) for (let px = 0; px < nx; px++) parts.push(pageText(D, px, py)); const t = parts.join('');
+    const snapshot = surface(nx, ny); for (const [k, tl] of D.tiles) snapshot.tiles.set(k, copyTile(tl));
     finding = true; let r; const t0 = performance.now();
     try { r = await withWork(n > 1 ? 'Finding your picture\u2026' : 'Finding your page\u2026', async prog => { await workerUp; return call('find', { text: t, start, mode: 'unbroken', surround: rest, seed: sd }, m => prog(m.progress)); }, 120000); }
     catch (e) { if (!e.cancelled) toast('It could not be found: ' + e.message, 4000); return null; } finally { finding = false; }
@@ -645,36 +639,50 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   const GAL_MAX = 400, HANG_MAX = 100;   // pages: the store's limit, and what the device's small storage can keep
   sheet('paintGal', 'Put in the gallery', head('Put in the gallery') + '<div class="sh-body"><div id="pgPic"></div><p id="pgWhat"></p><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (may be left empty)<input id="pgName" maxlength="16" autocomplete="off"></label><button type="button" class="pri wide" id="pgSend"></button><p id="pgMsg" role="status"></p></div>', '', true);
   const galUp = () => !!wallStore() && shareStoreUp();
-  const galSize = () => D.nx * D.ny;
+  // what goes to the gallery: the drawing without the empty pages on its right and at its bottom
+  function galCut() {
+    let nx = 1, ny = 1; for (const [k, t] of D.tiles) { const x = k & 511, y = k >> 9; if (x < D.nx && y < D.ny && t.chars.some(c => c !== 32)) { nx = Math.max(nx, x + 1); ny = Math.max(ny, y + 1); } }
+    const s = surface(nx, ny); for (const [k, t] of D.tiles) s.tiles.set(k, copyTile(t)); return s;
+  }
+  // the store's own rules for a title, a name and a code (servers/share/worker.js: cleanText, cleanCode)
+  const galText = (v, max) => { const t = v.normalize('NFKC').replace(/\s+/g, ' ').replace(/[\p{C}\u115f\u1160\u3164\uffa0]/gu, '').replace(/(\p{M}{2})\p{M}+/gu, '$1').trim(); return v.length > max * 4 || [...t].length > max || /:\/\/|www\.|https?:|mailto:|@|[\p{L}\p{N}-]\.\p{L}{2,}|\d{1,3}(\.\d{1,3}){3}/iu.test(t) ? null : t; };
+  const galCode = v => { const c = String(v).replace(/[\s\-_.\u2010-\u2015\u2212]+/g, '').toUpperCase(); return v.length <= 300 && /^(~[2-9A-HJKMNP-Z]{7,32}(~[2-9A-HJKMNP-Z]{0,160})?|[2-9A-HJKMNP-Z]{3,200})$/.test(c); };
+  const galField = f => f === 'title' ? 'The gallery did not take the title. Use at most 40 letters, and no link or e-mail address (a dot between two words counts as one).'
+    : f === 'painter' ? 'The gallery did not take the name. Use at most 16 letters, and no link or e-mail address (a dot between two words counts as one).'
+    : f === 'code' ? 'The place of this book cannot be written down, so the gallery cannot take it.'
+    : f === 'across' || f === 'down' ? 'The drawing has too many pages: the gallery takes at most ' + GAL_MAX + '.'
+    : 'Something went wrong with the small picture (' + String(f || 'unknown').slice(0, 20) + ').';
   $('ptGal').onclick = () => {
     unplace(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
-    const up = galUp(), made = pictureCanvas(D); $('pgPic').innerHTML = ''; $('pgPic').appendChild(made.c);
+    const up = galUp(), s = galCut(), size = s.nx * s.ny, made = pictureCanvas(s); $('pgPic').innerHTML = ''; $('pgPic').appendChild(made.c);
     $('pgTitle').value = (title || 'Untitled').slice(0, 40); $('pgName').value = LS.get('painter', '');
     $('pgWhat').textContent = up ? 'What gets sent: the letters of this drawing and where its book stands. A photo you used stays on your device. It shows in the lobby after the owner approves it.'
       : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.';
-    $('pgSend').textContent = up ? 'Send to the gallery' : 'Hang it in my lobby'; $('pgSend').disabled = galSize() > (up ? GAL_MAX : HANG_MAX);
+    $('pgSend').textContent = up ? 'Send to the gallery' : 'Hang it in my lobby'; $('pgSend').disabled = size > (up ? GAL_MAX : HANG_MAX);
     $('pgMsg').textContent = $('pgSend').disabled ? (up ? 'The gallery takes at most ' + GAL_MAX + ' pages.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall.') : '';
     openSheet('paintGal');
   };
-  const GAL_SAYS = { origin: 'The gallery takes pictures only from the public web page.', slow_down: 'That is enough for today: five pictures a day. Try again tomorrow.', full: 'The gallery is full for today. Try again tomorrow.', busy: 'The gallery is busy. Try again in a moment.', setup: 'The gallery is not set up yet.', bad_field: 'The gallery did not take the title or the name (links are not allowed).' };
+  const GAL_SAYS = { origin: 'The gallery takes pictures only from the public web page.', slow_down: 'That is enough for today: five pictures a day. Try again tomorrow.', full: 'The gallery is full for today. Try again tomorrow.', busy: 'The gallery is busy. Try again in a moment.', setup: 'The gallery is not set up yet.' };
   $('pgSend').onclick = async () => {
     const btn = $('pgSend'), msg = t => { $('pgMsg').textContent = t; }; if (btn.disabled) return;
     const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(); if (!name) { msg('Give it a title first.'); return; }
+    if (galUp()) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); return; } if (t === null || galText(painter, 16) === null) { msg(galField(t === null ? 'title' : 'painter')); return; } }
     btn.disabled = true; msg('Getting it ready\u2026'); LS.set('painter', painter); let done = false;
     try {
-      const s = surface(D.nx, D.ny); for (const [k, t] of D.tiles) s.tiles.set(k, copyTile(t));
+      const s = galCut();
       const q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny), hang = { title: name, painter, across: s.nx, down: s.ny, width: q.width, height: q.height };
       if (!galUp()) {
         if (!wallHang(Object.assign({ preview: q.preview, rows: rowsOf(s) }, hang))) throw new Error('it could not be kept on this device');
         msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
       } else {
-        if (!await locate()) { msg('Not sent.'); return; }
+        if (!await locate([s.nx, s.ny])) { msg('Not sent.'); return; }
         const p = await sharePlan(asBook()); let code = p.code;
         if (!code) try { code = await shareStore(p); } catch (e) { if (!p.spare) throw e; code = p.spare; }
         let bytes = ''; for (const v of q.preview) bytes += String.fromCharCode(v);
+        if (!galCode(code)) { msg(galField('code')); return; }
         msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000); let r, j = {};
         try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code, preview: btoa(bytes) }, hang)) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
-        if (!r.ok) { msg(GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
+        if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
         msg(j.status === 'shown' ? 'This picture already hangs in the gallery.' : j.status === 'refused' || j.status === 'hidden' ? 'The owner has already decided not to show this picture.' : 'Sent. It shows in the lobby after the owner approves it.'); done = true;
       }
     } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
@@ -683,13 +691,14 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   // the drawing as a PNG: letters as large as a phone's memory allows (4,000 pixels a side at most)
   function pictureCanvas(s) {
     const cols = s.nx * PC, lines = s.ny * PL, cw = Math.max(1, Math.min(16, Math.floor(3900 / Math.max(cols, lines * 2)))), m = Math.min(48, cw * 3), c = document.createElement('canvas'); c.width = cw * cols + 2 * m; c.height = cw * 2 * lines + 2 * m; const x = c.getContext('2d'); x.fillStyle = '#fffcf4'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high';
-    const small = cw < 4, aw = Math.max(4, cw), a = small ? null : atlas(aw);
-    for (let gy = 0; gy < lines; gy++) for (let gx = 0; gx < cols; gx++) { const q = charOf(s, gx, gy); if (q === 32) continue; if (small) { x.fillStyle = 'rgba(35,27,19,' + (greyOf(s, tileAt(s, gx, gy), local(gx, gy), gx, gy) / 255).toFixed(3) + ')'; x.fillRect(m + gx * cw, m + gy * cw * 2, cw, cw * 2); } else x.drawImage(a, (q - 32) * aw, 0, aw, aw * 2, m + gx * cw, m + gy * cw * 2, cw, cw * 2); }
+    if (cw < 4) { const f = BabelLetters.flat(s); x.drawImage(BabelLetters.copy({ data: f.data, base: 32, first: 0, count: s.nx * s.ny, nx: s.nx, ny: s.ny, lead: 0, cw, ox: 0, oy: 0 }, cw * cols, cw * 2 * lines), m, m); return { c, cw }; }   // too small to be read: each still as dark as its ink
+    const aw = cw, a = atlas(aw);
+    for (let gy = 0; gy < lines; gy++) for (let gx = 0; gx < cols; gx++) { const q = charOf(s, gx, gy); if (q === 32) continue; x.drawImage(a, (q - 32) * aw, 0, aw, aw * 2, m + gx * cw, m + gy * cw * 2, cw, cw * 2); }
     return { c, cw };
   }
   async function picture(s, base, box) {
     const made = pictureCanvas(s), blob = await new Promise(r => made.c.toBlob(r, 'image/png')), name = base + '.png'; if (!blob) { toast('The picture could not be made.'); return; }
-    const note = made.cw < 4 ? ' Reduced: the characters show as shades.' : made.cw < 16 && s.nx * s.ny > 1 ? ' Reduced to what a phone can hold.' : '';
+    const note = made.cw < 4 ? ' Reduced: the letters are too small to read.' : made.cw < 16 && s.nx * s.ny > 1 ? ' Reduced to what a phone can hold.' : '';
     let cap = null; if (window.claude && typeof window.claude.use === 'function') try { cap = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(r, 2000, null))]); } catch (e) { }
     if (cap) { try { await cap.save({ filename: name, data: blob }); toast('Saved.' + note); } catch (e) { toast('This app could not save it. Open the page in Chrome.', 4000); } return; }
     const old = box.querySelector('a'); if (old) URL.revokeObjectURL(old.href);
@@ -707,9 +716,11 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   $('bFront').after(door('mPaint', '<b>Paint a page</b><span>Draw, and find the book that holds your drawing.</span>'));
 
   Object.assign(PT, {
-    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view,
-    get D() { return D; }, get title() { return title; }, set title(v) { title = String(v); touched = true; later(); }, get raw() { glyphs(); return raw; }, get dens() { return dens; }, get place() { return place; }, get found() { return found; }
+    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view
   });
+  Object.defineProperties(PT, Object.getOwnPropertyDescriptors({   // looked up each time (Object.assign would copy what they are now: the sheet from before the kept drawing was read)
+    get D() { return D; }, get title() { return title; }, set title(v) { title = String(v); touched = true; later(); }, get raw() { glyphs(); return raw; }, get dens() { return dens; }, get place() { return place; }, get found() { return found; }
+  }));
   window.BabelPaint = {
     open, find, stats, view, undo, redo, pick, setSize, saved: () => save(), text: () => rowsOf(D).join(''), rows: () => rowsOf(D).join('\n'),
     get ready() { return !!big; }, get found() { return found; }, get tool() { return tool; }, get size() { return [D.nx, D.ny]; }, get ramp() { return String.fromCharCode(...shadeRamp); },

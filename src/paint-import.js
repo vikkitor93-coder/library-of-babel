@@ -110,161 +110,69 @@
   }
 
   // =====================================================================
-  // the photo
+  // the photo: made by letterpic.js, shown by it, placed and sized with the parts of letterpic-ui.js
   // =====================================================================
-  const SETS = { all: null, classic: ' .:-=+*#%@', lines: ' .\'`,-_|/\\()=+:^~"<>', letters: ' abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', digits: ' 0123456789', own: null };
-  const SLIDERS = [['zoom', 'Zoom', 0.5, 6, 0.05], ['turn', 'Turn', -45, 45, 1], ['shape', 'Letter shape (height for width 1)', 1.4, 2.6, 0.05], ['bright', 'Brightness', -0.6, 0.6, 0.02], ['contrast', 'Contrast', 0.3, 3, 0.05], ['gamma', 'Gamma', 0.3, 3, 0.05], ['black', 'Black point', 0, 0.8, 0.01], ['white', 'White point', 0.2, 1, 0.01],
-    ['sharp', 'Sharpen', 0, 3, 0.1], ['blur', 'Blur (removes noise)', 0, 4, 0.25], ['edge', 'Edge strength', 0, 1, 0.05], ['detail', 'Shape against shade', 0, 1, 0.05], ['amount', 'Dithering strength', 0, 1, 0.05], ['shades', 'Number of shades', 2, 24, 1], ['bg', 'Remove background', 0, 1, 0.05]];
-  const BASE = { zoom: 1, turn: 0, shape: 2, bright: 0, contrast: 1, gamma: 1, black: 0, white: 1, sharp: 0.6, blur: 0, edge: 0.35, detail: 0.3, amount: 0.6, shades: 12, bg: 0, dither: 'spread', set: 'all', invert: false };
-  const LOOKS = { Photo: {}, Portrait: { gamma: 1.15, contrast: 1.15, blur: 0.5, sharp: 1.2, edge: 0.45, detail: 0.25, amount: 0.4, shades: 14 }, 'Line drawing': { set: 'lines', edge: 0.75, detail: 1, blur: 0.5, sharp: 0, dither: 'none' }, 'Strong contrast': { contrast: 1.8, black: 0.12, white: 0.88, shades: 4, edge: 0.3, detail: 0, dither: 'none' }, Soft: { contrast: 0.85, blur: 1.5, sharp: 0, edge: 0, detail: 0, amount: 1, shades: 8 } };
-  let Q = Object.assign({}, BASE), own = ' .oO@', quarter = 0, mirror = false, fill = false, pan = { x: 0, y: 0 }, img = null, src = null, srcKey = '';
-  const prev = P.surface(1, 1); let pv = null; const times = { quick: 0, full: 0 }, ACROSS = 20;   // pages each way at most
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const canvas2d = (c, o) => c.getContext('2d', Object.assign({ willReadFrequently: true }, o));   // kept in ordinary memory: a canvas on the graphics chip would be read back for every page
-
-  const row = ([k, label, a, b, s]) => `<div class="ph-s"><label for="ph_${k}"><span>${label}</span><output id="phv_${k}"></output></label><div><input type="range" id="ph_${k}" min="${a}" max="${b}" step="${s}"><button type="button" data-r="${k}" aria-label="Reset ${label}">Reset</button></div></div>`;
-  P.sheet('paintPhoto', 'Photo', P.head('Photo into characters') +
-    '<div id="phMain"><div id="phBox"><canvas id="phBefore" class="hidden"></canvas><div id="phBusy" class="hidden">Working\u2026</div></div>' +
-    '<div class="sh-body" id="phCtl"><div class="row two"><button type="button" id="phPick">Choose a photo</button><button type="button" id="phCam">Take one</button></div>' +
-    '<div class="ph-looks">' + Object.keys(LOOKS).map(n => `<button type="button" data-look="${n}">${n}</button>`).join('') + '</div>' +
-    '<div class="row two"><label class="f">Pages across<select id="phNx"></select></label><label class="f">Pages down<select id="phNy"></select></label></div>' +
-    '<div id="phQuick">' + [1, 2, 3, 5, 9, 20].map(n => `<button type="button" data-size="${n}">${n}x${n}</button>`).join('') + '</div>' +
-    '<button type="button" id="phMatch" class="wide">Match the photo\u2019s shape</button><p class="small" id="phLetters" role="status"></p>' +
-    /*@dev*/ '<div class="row two hidden" id="phTest"><button type="button" data-test="l">Test photo: wide</button><button type="button" data-test="p">Test photo: tall</button></div>' + /*@/dev*/
-    '<label class="f">Letters<select id="phSet"><option value="all">All 95</option><option value="classic">Classic .:-=+*#%@</option><option value="lines">Lines only</option><option value="letters">Letters only</option><option value="digits">Digits only</option><option value="own">My own set</option></select></label>' +
-    '<label class="f hidden" id="phOwnL">My own set<input id="phOwn" type="text" maxlength="95" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>' +
-    '<div class="row two"><button type="button" id="phFill">Whole photo</button><button type="button" id="phTurn">Turn 90</button><button type="button" id="phMirror">Mirror</button><button type="button" id="phInvert">Invert</button></div>' +
-    '<p class="small">Drag the preview to move the photo in its frame. Two fingers look closer.</p>' + SLIDERS.slice(0, 12).map(row).join('') +
-    '<label class="f">Dithering<select id="phDither"><option value="none">None</option><option value="spread">Spread</option><option value="pattern">Pattern</option></select></label>' + SLIDERS.slice(12).map(row).join('') + '</div></div>' +
-    '<div class="pt-bar" id="phBar"><button type="button" id="phNo">Cancel</button><button type="button" id="phHold">Hold: before</button><button type="button" id="phAuto">Auto</button><button type="button" class="pri" id="phUse">Use it</button><button type="button" id="phGal">Put in the gallery</button></div>' +
-    '<input id="phFile" type="file" accept="image/*" hidden><input id="phShot" type="file" accept="image/*" capture="environment" hidden>', '', true);
+  const LP = BabelLetters, UI = BabelStage, SETS = { all: null, classic: ' .:-=+*#%@', lines: ' .\'`,-_|/\\()=+:^~"<>', letters: ' abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', digits: ' 0123456789', own: null };
+  const TUNE = [['contrast', 'Contrast', 0.3, 3, 0.05], ['bright', 'Brightness', -0.6, 0.6, 0.02], ['gamma', 'Gamma', 0.3, 3, 0.05], ['black', 'Black point', 0, 0.8, 0.01], ['white', 'White point', 0.2, 1, 0.01], ['sharp', 'Sharpen', 0, 3, 0.1], ['blur', 'Blur', 0, 4, 0.25], ['edge', 'Outlines', 0, 1, 0.05], ['detail', 'Shape of letters', 0, 1, 0.05], ['vary', 'Mix of letters', 0, 1, 0.05], ['amount', 'Dithering', 0, 1, 0.05], ['shades', 'Shades', 2, 24, 1]];
+  const BASE = { bright: 0, contrast: 1, gamma: 1, black: 0, white: 1, sharp: 0.6, blur: 0, edge: 0.35, detail: 0.3, vary: 0.45, amount: 0.6, shades: 24, dither: 'spread', set: 'all', invert: false };
+  const LOOKS = { Photo: {}, Portrait: { contrast: 1.15, blur: 0.5, sharp: 1.2, edge: 0.45, detail: 0.25, amount: 0.4 }, 'Line drawing': { set: 'lines', edge: 0.75, detail: 1, blur: 0.5, sharp: 0, dither: 'none' }, 'Strong contrast': { contrast: 1.8, shades: 4, edge: 0.3, detail: 0, vary: 0, dither: 'none' }, Soft: { contrast: 0.85, blur: 1.5, sharp: 0, edge: 0, detail: 0, amount: 1, shades: 10 } };
+  let look = 'Photo', Q = Object.assign({}, BASE), own = ' .oO@', bg = 0, img = null, src = null, srcKey = '', pic = null, levels = {};
+  const pos = { zoom: 1, x: 0, y: 0, fill: false, turn: 0, quarter: 0, mirror: false, shape: 2 };
+  const sight = { nx: 1, ny: 1, data: null, base: 32, ver: 0 }; let pv = null, grid = [1, 1]; const times = { changed: 0, full: 0, make: 0 }, ACROSS = UI.MOST;
+  const canvas2d = (c, o) => c.getContext('2d', Object.assign({ willReadFrequently: true }, o)), FIELD = [...TUNE, ['bg', 'Remove background', 0, 1, 0.05], ['shape', 'Letter shape', 1.4, 2.6, 0.05]];
+  P.sheet('paintPhoto', 'Photo', P.head('Photo into letters') + '<div class="lp-main">' +
+    '<div class="lp-view" id="phMain"><div class="lp-stage"><div id="phBox" class="lp-box" aria-label="The photo in letters"><div id="phHint" class="lp-tip"></div></div></div></div>' +
+    '<div class="lp-side" id="phCtl">' + UI.tabRow([['size', 'Size'], ['look', 'Look'], ['place', 'Position'], ['set', 'Letters'], ['photo', 'Photo']]) + '<div class="lp-panes">' +
+    '<div data-pane="size">' + UI.sizeHTML('ph') + '</div>' +
+    '<div data-pane="look"><div class="lp-row"><select id="phLook" aria-label="Look">' + Object.keys(LOOKS).map(n => '<option>' + n + '</option>').join('') + '</select>' + UI.inkSel('phInk') + '<button type="button" id="phInvert">Invert</button></div>' + UI.tuneHTML('phT', FIELD) + '</div>' +
+    '<div data-pane="place"><div class="lp-row" id="phPlace"><button type="button" id="phFit">Fit</button><button type="button" id="phFill">Fill</button><button type="button" id="phMid">Centre</button><button type="button" id="phTurn">Turn</button><button type="button" id="phMirror">Mirror</button><button type="button" id="phUndo">Undo</button></div>' + UI.tuneHTML('phP', [['zoom', 'Zoom', 0.3, 6, 0.05], ['turn', 'Tilt', -45, 45, 1]]) + '</div>' +
+    '<div data-pane="set"><div class="lp-row"><select id="phSet" aria-label="Letters"><option value="all">All 95 letters</option><option value="classic">Classic .:-=+*#%@</option><option value="lines">Lines only</option><option value="letters">Letters only</option><option value="digits">Digits only</option><option value="own">My own set</option></select><select id="phDither" aria-label="Dithering"><option value="none">No dithering</option><option value="spread">Spread</option><option value="pattern">Pattern</option></select></div><input class="off" id="phOwn" type="text" maxlength="95" aria-label="My own set of letters" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><p class="lp-says" id="phSetSays">Which letters it may be made of, and how tones between two of them are mixed.</p></div>' +
+    '<div data-pane="photo"><div class="lp-row"><button type="button" id="phPick">Choose a photo</button><button type="button" id="phCam">Take one</button></div><div class="lp-row"><button type="button" id="phHold">Hold: before</button><button type="button" id="phAuto">Auto</button>' +
+    /*@dev*/ '<span id="phTest" class="lp-row hidden" style="flex:2 1 0"><button type="button" data-test="l">Test: wide</button><button type="button" data-test="p">Test: tall</button></span>' + /*@/dev*/ '</div></div>' +
+    '</div></div>' +
+    '<div class="lp-bar" id="phBar"><p id="phMsg" role="status"></p><div class="lp-row"><button type="button" id="phNo">Cancel</button><button type="button" id="phGal">To the gallery</button><button type="button" class="pri" id="phUse">Use it</button></div></div></div>' +
+    '<input id="phFile" type="file" accept="image/*" hidden><input id="phShot" type="file" accept="image/*" capture="environment" hidden>', 'lp', true);
 
   const setCodes = () => { if (Q.set === 'all') return Array.from({ length: 95 }, (_, i) => 32 + i); const s = codesOf(BM.cleanText(Q.set === 'own' ? own : SETS[Q.set]).text).filter(c => c >= 32); return [...new Set([32].concat(s.length ? s : codesOf(SETS.classic)))]; };
 
   // the photo, at most 1600 dots a side, with its plain background taken out if asked
   function source() {
-    const key = Q.bg + '|' + img.width + 'x' + img.height; if (src && srcKey === key) return src; srcKey = key;
+    const key = bg + '|' + img.width + 'x' + img.height; if (src && srcKey === key) return src; srcKey = key; if (pic) { LP.forget([pic.key]); pic = null; }
     const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); const g = canvas2d(c); g.drawImage(img, 0, 0, c.width, c.height);
-    if (Q.bg > 0) {   // from the border inwards, everything near the border's colour
+    if (bg > 0) {   // from the border inwards, everything near the border's colour
       const s = Math.min(1, 320 / Math.max(c.width, c.height)), m = document.createElement('canvas'); m.width = Math.max(1, Math.round(c.width * s)); m.height = Math.max(1, Math.round(c.height * s)); const mg = m.getContext('2d', { willReadFrequently: true }); mg.drawImage(c, 0, 0, m.width, m.height);
       const W = m.width, H = m.height, d = mg.getImageData(0, 0, W, H).data, edge = []; for (let x = 0; x < W; x++) edge.push(x, (H - 1) * W + x); for (let y = 0; y < H; y++) edge.push(y * W, y * W + W - 1);
-      const mid = ch => { const v = edge.map(i => d[i * 4 + ch]).sort((a, b) => a - b); return v[v.length >> 1]; }, bg = [mid(0), mid(1), mid(2)], tol = 12 + Q.bg * 170, near = i => Math.hypot(d[i * 4] - bg[0], d[i * 4 + 1] - bg[1], d[i * 4 + 2] - bg[2]) < tol, seen = new Uint8Array(W * H), stack = edge.filter(near); stack.forEach(i => seen[i] = 1);
+      const mid = ch => { const v = edge.map(i => d[i * 4 + ch]).sort((a, b) => a - b); return v[v.length >> 1]; }, back = [mid(0), mid(1), mid(2)], tol = 12 + bg * 170, near = i => Math.hypot(d[i * 4] - back[0], d[i * 4 + 1] - back[1], d[i * 4 + 2] - back[2]) < tol, seen = new Uint8Array(W * H), stack = edge.filter(near); stack.forEach(i => seen[i] = 1);
       while (stack.length) { const i = stack.pop(), x = i % W; for (const j of [x ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * H && !seen[j] && near(j)) { seen[j] = 1; stack.push(j); } }
       const cut = mg.createImageData(W, H); for (let i = 0; i < W * H; i++) cut.data[i * 4 + 3] = seen[i] ? 255 : 0; mg.putImageData(cut, 0, 0); g.globalCompositeOperation = 'destination-out'; g.drawImage(m, 0, 0, c.width, c.height);
     }
     return (src = c);
   }
-  // the photo laid into the frame of the pages (640 dots a page each way), onto g, scaled by k and moved by (ox, oy)
-  function lay(g, k, ox, oy, ky) {
-    const s = source(), W = prev.nx * 640, H = prev.ny * 640, sq = 2 / Q.shape, turned = quarter % 2 === 1, bw = turned ? s.height : s.width, bh = (turned ? s.width : s.height) * sq, sc = (fill ? Math.max : Math.min)(W / bw, H / bh) * Q.zoom;
-    g.setTransform(k, 0, 0, ky || k, ox, oy); g.translate(W * (0.5 + pan.x), H * (0.5 + pan.y)); g.scale(1, sq); g.rotate((quarter * 90 + Q.turn) * Math.PI / 180); g.scale(mirror ? -sc : sc, sc); g.drawImage(s, -s.width / 2, -s.height / 2); g.setTransform(1, 0, 0, 1, 0, 0);
-  }
-  const work = document.createElement('canvas'), small = document.createElement('canvas');
-  const lightOf = d => { const n = d.length / 4, gray = new Float32Array(n); for (let i = 0; i < n; i++) gray[i] = d[i * 4 + 3] < 128 ? -1 : (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255; return gray; };
-  function grayPage(px, py) { // one page of the frame, 640 dots each way and a margin of 3
-    const m = 3, n = 640 + 2 * m; if (work.width !== n) work.width = work.height = n; const g = canvas2d(work); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.imageSmoothingQuality = 'high';
-    lay(g, 1, m - px * 640, m - py * 640); return { gray: lightOf(g.getImageData(0, 0, n, n).data), m };
-  }
 
-  // ---------- who does the arithmetic: a worker made from paintCore itself; where none starts or one dies, this page, in short pieces ----------
-  const workers = [], jobs = new Map(); let jid = 0, mode = '', probing = null, patience = 30000;
-  const lanes = () => mode === 'worker' ? Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1)) : 1;   // two at most: each holds some 20 MB while it works
-  function spawn(n) {
-    const code = paintCore.toString() + '\nconst C=paintCore();let K=null;onmessage=e=>{const d=e.data;if(d.ping){postMessage({id:d.id,pong:1});return;}if(d.kit){const k=d.kit;K=C.kit(k.raw,k.set,k.shades,k.all);return;}const out=C.photo(d.gray,d.m,d.P,K,false,d.px,d.py);postMessage({id:d.id,chars:out},[out.buffer]);};';
-    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), w = workers[n] = new Worker(url);
-    w.onmessage = e => { const f = jobs.get(e.data.id); if (f) f.done(e.data.chars || true); };
-    w.onerror = e => { if (e.preventDefault) e.preventDefault(); for (const f of [...jobs.values()]) if (f.w === w) f.done(null); };
-    return w;
-  }
-  function ask1(w, msg, transfer, ms) { // -> the answer, or null when the worker fails or stays silent
-    return new Promise(res => { const id = ++jid, t = setTimeout(() => done(null), ms), done = v => { clearTimeout(t); jobs.delete(id); res(v); }; jobs.set(id, { w, done }); try { w.postMessage(Object.assign({ id }, msg), transfer); } catch (e) { done(null); } });
-  }
-  const dropWorkers = () => { for (const w of workers) if (w) w.terminate(); workers.length = 0; for (const f of [...jobs.values()]) f.done(null); };
-  function probe() { // can a worker made from a blob start here? (some frames forbid it)
-    return probing || (probing = (async () => { let ok = false; try { ok = !!await ask1(spawn(0), { ping: 1 }, [], 5000); } catch (e) { } if (!ok) dropWorkers(); if (!mode) mode = ok ? 'worker' : 'slices'; })());
-  }
-  const pause = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
-  let kitNow = null;
-  async function kitFor() {
-    await P.ready(); const set = setCodes(), key = set.join() + '|' + Q.shades + '|' + (Q.set === 'all');
-    if (!kitNow || kitNow.key !== key) kitNow = { key, set, ramp: C.ramp(P.raw, set, Q.shades), msg: { kit: { raw: P.raw, set, shades: Q.shades, all: Q.set === 'all' } }, K: null };
-    return kitNow;
-  }
-  async function convert(px, py, S, kit, lane, g) { // one page in full -> its characters, or null if a newer job has begun
-    await probe(); if (g !== gen) return null;
-    if (mode === 'worker') {
-      const { gray, m } = grayPage(px, py); let w = workers[lane], out = null;
-      try { w = w || spawn(lane); if (w.kit !== kit.key) { w.postMessage(kit.msg); w.kit = kit.key; } out = await ask1(w, { gray, m, P: S, px, py }, [gray.buffer], patience); } catch (e) { }
-      if (out) return out;
-      if (mode === 'worker') { mode = 'slices'; dropWorkers(); logQuiet('Photo worker failed: working in the page'); }
-      if (g !== gen) return null;
-    }
-    await pause(); if (g !== gen) return null;
-    kit.K = kit.K || C.kit(P.raw, kit.set, kit.msg.kit.shades, kit.msg.kit.all);
-    const { gray, m } = grayPage(px, py), it = C.photoSteps(gray, m, S, kit.K, false, px, py); let t = performance.now();
-    for (;;) { const r = it.next(); if (r.done) return r.value; if (performance.now() - t > 4) { await pause(); if (g !== gen) return null; t = performance.now(); } }
-  }
-  const logQuiet = m => { try { recEvent('error', m); } catch (e) { } };
-
-  // ---------- latest wins: every change begins a new job (gen); a rough picture at once, the full one when things are quiet ----------
-  let gen = 0, doneGen = 0, fullT = 0, roughP = null, drag = false, at = { page: 0, of: 0 };
-  const order = () => { const out = []; for (let py = 0; py < prev.ny; py++) for (let px = 0; px < prev.nx; px++) out.push([px, py]); return out; };
-  function show(px, py, chars) { let t = prev.tiles.get(P.pkey(px, py)); if (!t) { P.setChar(prev, px * PC, py * PL, 64); t = prev.tiles.get(P.pkey(px, py)); } t.chars.set(chars); t.stale = true; }
-  const busy = text => { $('phBusy').textContent = text || ''; $('phBusy').classList.toggle('hidden', !text); };
-  function stop() { gen++; clearTimeout(fullT); fullT = 0; at = { page: 0, of: 0 }; busy(''); }
-  function change(quiet) { // something that shows in the picture has changed
-    stop(); if (!img) { doneGen = gen; return; }
-    if (drag) return; busy('Working\u2026'); rough(); const g = gen; fullT = setTimeout(() => { fullT = 0; full(g); }, quiet === undefined ? 180 : quiet);
-  }
-  function rough() { if (!roughP) roughP = (async () => { let g; try { do { g = gen; await roughOnce(); } while (g !== gen && !drag && img); } catch (e) { logError('Photo preview: ' + e.message); } finally { roughP = null; } })(); return roughP; }
-  async function roughOnce() { // one dot a letter for the whole picture, in shades: ready in a moment at any size
-    const t0 = performance.now(), kit = await kitFor(), nx = prev.nx, ny = prev.ny, W = nx * PC, H = ny * PL, R = kit.ramp, top = R.length - 1;
-    if (small.width !== W || small.height !== H) { small.width = W; small.height = H; } const g = canvas2d(small); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.imageSmoothingQuality = 'medium'; lay(g, 1 / 8, 0, 0, 1 / 16);
-    const d = g.getImageData(0, 0, W, H).data, S = Object.assign({}, Q), lo = S.black, span = Math.max(0.02, S.white - S.black), ink = S.detail < 0.75 ? 1 : 0.6; let t = performance.now();
-    for (let py = 0; py < ny; py++) for (let px = 0; px < nx; px++) {
-      const chars = new Uint8Array(PC * PL).fill(32);
-      for (let r = 0; r < PL; r++) for (let c = 0; c < PC; c++) {
-        const i = ((py * PL + r) * W + px * PC + c) * 4; if (d[i + 3] < 128) continue;
-        let x = ((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255 - lo) / span; x = x < 0 ? 0 : x > 1 ? 1 : x; if (S.gamma !== 1) x = Math.pow(x, 1 / S.gamma); x = (x - 0.5) * S.contrast + 0.5 + S.bright; x = x < 0 ? 0 : x > 1 ? 1 : x;
-        chars[r * PC + c] = R[Math.round((S.invert ? x : 1 - x) * ink * top)];
-      }
-      show(px, py, chars);
-      if (performance.now() - t > 8) { pv.all(); await sleep(0); t = performance.now(); if (prev.nx !== nx || prev.ny !== ny || drag) return; }
-    }
-    pv.all(); times.quick = performance.now() - t0; if (!drag) before(false);
-  }
-  async function full(g) {
-    try {
-      await rough(); if (g !== gen) return; const t0 = performance.now(), kit = await kitFor(); await probe(); if (g !== gen) return;
-      const S = Object.assign({}, Q), pages = order(); let next = 0, done = 0; at = { page: 0, of: pages.length };
-      const count = () => busy(pages.length > 1 ? 'Working\u2026 drawing page ' + done + ' of ' + pages.length : 'Working\u2026'); count();
-      await Promise.all(Array.from({ length: Math.min(lanes(), pages.length) }, async (_, lane) => {
-        while (next < pages.length && g === gen) { const [x, y] = pages[next++], chars = await convert(x, y, S, kit, lane, g); if (g !== gen || !chars) return; show(x, y, chars); pv.all(); at.page = ++done; count(); await sleep(0); }
-      }));
-      if (g === gen) { doneGen = g; times.full = performance.now() - t0; busy(''); }
-    } catch (e) { if (g === gen) { doneGen = g; busy(''); toast('The photo could not be turned into letters: ' + e.message, 4000); } logError('Photo: ' + e.message); }
-  }
-
-  // ---------- while the photo is being moved: the photo itself in its pages, at the screen's pace ----------
-  let liveRaf = 0, liveT = 0;
-  function live() { if (!drag) { drag = true; stop(); } if (!liveRaf) liveRaf = requestAnimationFrame(() => { liveRaf = 0; if (drag) before(true); }); }
-  function settle() { clearTimeout(liveT); if (!drag) return; drag = false; change(0); }
+  // ---------- every change makes the whole picture anew, at once; while one is being made only the newest wish is kept ----------
+  let gen = 0, doneGen = 0, failed = -1;
+  const front = LP.latest(async () => {
+    const mine = gen, of = img; if (!img || doneGen === gen || failed === gen) return null;
+    try { await P.ready(); const c = source(); pic = pic || LP.light(c); const [nx, ny] = grid, r = await LP.make(0, pic, { nx, ny, at: LP.lay(c.width, c.height, Object.assign({ nx, ny }, pos)).at }, Q, LP.kitOf(setCodes(), Q.set === 'all'), () => mine !== gen); return r ? { mine, of, nx, ny, chars: r.chars, ms: r.ms } : { mine: -1 }; }
+    catch (e) { failed = mine; if (mine === gen) { doneGen = gen; toast('The photo could not be turned into letters: ' + e.message, 4000); } logError('Photo: ' + e.message); return null; }
+  }, r => { if (!r || !img) return; if (r.mine !== gen) front(); if (r.mine < 0 || r.of !== img || r.nx !== grid[0] || r.ny !== grid[1]) return; if (sight.nx !== r.nx || sight.ny !== r.ny) pv.fit = true; Object.assign(sight, { nx: r.nx, ny: r.ny, data: r.chars, ver: sight.ver + 1 }); pv.now(); times.make = r.ms; if (r.mine === gen) { doneGen = gen; times.full = performance.now() - times.changed; /*@dev*/ pv.over(); /*@/dev*/ } });
+  function change() { gen++; if (!img) { doneGen = gen; return; } times.changed = performance.now(); times.full = 0; front(); }
+  let holding = false; const hold = on => { holding = on && !!img; if (pv) pv.over(); };
+  const mover = UI.mover({ pos, grid: () => grid, pic: () => img && source(), view: () => pv, changed: () => { values(); change(); }, settled: () => { if (mover.on) pv.all(); } });
+  const tabs = UI.tabs($('phCtl'), id => { mover.on = id === 'place'; });
+  const size = UI.sizer({ id: 'ph', get: () => grid, set: (w, h) => resize(w, h), match: () => fitting() });
+  const tune = UI.tuner('phT', FIELD, k => k === 'bg' ? bg : k === 'shape' ? pos.shape : Q[k], (k, v) => { if (k === 'bg') bg = v; else if (k === 'shape') pos.shape = v; else Q[k] = v; if (k === 'shape') size.show(); change(); }, k => { if (k === 'bg') bg = 0; else if (k === 'shape') pos.shape = 2; else Q[k] = Object.assign({}, BASE, levels, LOOKS[look])[k]; values(); change(); });
+  const placed = UI.tuner('phP', [['zoom', 'Zoom', 0.3, 6, 0.05], ['turn', 'Tilt', -45, 45, 1]], k => pos[k], (k, v) => mover.slide(k, v), k => mover.put({ [k]: k === 'zoom' ? 1 : 0 }));
   function values() {
-    for (const [k, , , , s] of SLIDERS) { $('ph_' + k).value = Q[k]; $('phv_' + k).textContent = s >= 1 ? String(Math.round(Q[k])) : Number(Q[k]).toFixed(2); }
-    $('phSet').value = Q.set; $('phDither').value = Q.dither; $('phOwnL').classList.toggle('hidden', Q.set !== 'own'); $('phInvert').classList.toggle('on', Q.invert); $('phMirror').classList.toggle('on', mirror); $('phFill').textContent = fill ? 'Fill frame' : 'Whole photo';
+    $('phLook').value = look; $('phSet').value = Q.set; $('phDither').value = Q.dither; $('phOwn').classList.toggle('off', Q.set !== 'own'); $('phSetSays').classList.toggle('off', Q.set === 'own'); $('phInvert').classList.toggle('on', Q.invert); $('phMirror').classList.toggle('on', pos.mirror);
+    const still = !pos.x && !pos.y && pos.zoom === 1; $('phFit').classList.toggle('on', still && !pos.fill); $('phFill').classList.toggle('on', still && pos.fill); $('phUndo').disabled = !mover.undos; tune.show(); placed.show(); size.show();
+    $('phUse').disabled = $('phGal').disabled = $('phHold').disabled = $('phAuto').disabled = !img; $('phMsg').textContent = img ? grid[0] + ' x ' + grid[1] + ' pages, ' + BM.fmtInt(grid[0] * PC) + ' x ' + BM.fmtInt(grid[1] * PL) + ' letters' : 'Choose a photo, or take one. It stays on this device.';
   }
   // black and white points and gamma from the photo's own darkest, lightest and middle
-  function auto() {
-    if (!img) return; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(source(), 0, 0, 128, 128); const d = g.getImageData(0, 0, 128, 128).data, v = [];
-    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) v.push((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255); v.sort((a, b) => a - b); if (v.length < 9) return;
-    const at = q => v[Math.floor(q * (v.length - 1))], lo = Math.min(0.8, at(0.02)), hi = Math.max(lo + 0.2, at(0.98)), mid = Math.max(0.03, Math.min(0.97, (at(0.5) - lo) / (hi - lo)));
-    Q.black = Math.round(lo * 100) / 100; Q.white = Math.round(Math.min(1, hi) * 100) / 100; Q.gamma = Math.round(Math.max(0.6, Math.min(1.8, Math.log(mid) / Math.log(0.58))) * 20) / 20; Q.bright = 0; Q.contrast = 1; values(); change();
-  }
-  function frameSize(nx, ny) { if (nx === prev.nx && ny === prev.ny) return false; stop(); prev.nx = nx; prev.ny = ny; prev.tiles.clear(); if (pv) pv.refit(); return true; }
-  // the pages whose shape is the photo's: a page is 80 x 40 letters, each Q.shape times as high as wide, so a page is 2 wide for Q.shape high
-  function fitting() {
-    if (!img) return null; const turned = quarter % 2 === 1; return pagesFor((turned ? img.height : img.width) / (turned ? img.width : img.height) * Q.shape / 2, prev.nx, prev.ny);
-  }
+  function auto() { if (!img) return; pic = pic || LP.light(source()); levels = LP.levels([pic]); Object.assign(Q, levels, { bright: 0, contrast: Object.assign({}, BASE, LOOKS[look]).contrast }); }
+  function style(name) { look = name; Q = Object.assign({}, BASE, levels, LOOKS[name], { invert: Q.invert }); }
+  // the pages whose shape is the photo's: a page is 80 x 40 letters, each pos.shape times as high as wide, so a page is 2 wide for pos.shape high
+  function fitting() { if (!img) return null; const turned = pos.quarter % 2 === 1; return pagesFor((turned ? img.height : img.width) / (turned ? img.width : img.height) * pos.shape / 2, grid[0], grid[1]); }
   function pagesFor(r, nx, ny, least) { // r: the picture's width to height, in pages. nx, ny: the size now, kept if it fits
     const off = (x, y) => Math.abs(Math.log(x / y / r));
     if (off(nx, ny) < 0.08) return [nx, ny];
@@ -272,84 +180,71 @@
     for (let x = 1; x <= most; x++) for (let y = 1; y <= most; y++) { const d = off(x, y) - off(best[0], best[1]); if (d < -0.02 || d < 0.02 && Math.max(x, y) > Math.max(...best)) best = [x, y]; }
     return best;
   }
-  function sizes() {
-    const opt = n => Array.from({ length: Math.max(ACROSS, n) }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
-    $('phNx').innerHTML = opt(prev.nx); $('phNy').innerHTML = opt(prev.ny); $('phNx').value = prev.nx; $('phNy').value = prev.ny;
-    $('phLetters').textContent = prev.nx + ' x ' + prev.ny + ' pages: ' + BM.fmtInt(prev.nx * PC) + ' x ' + BM.fmtInt(prev.ny * PL) + ' letters.';
-    $('phQuick').querySelectorAll('button').forEach(b => b.classList.toggle('on', prev.nx === +b.dataset.size && prev.ny === +b.dataset.size));
-    const f = fitting(); $('phMatch').disabled = !f || f[0] === prev.nx && f[1] === prev.ny; $('phMatch').textContent = !f ? 'Match the photo\u2019s shape' : $('phMatch').disabled ? 'The pages match the photo\u2019s shape' : 'Match the photo\u2019s shape: ' + f[0] + ' x ' + f[1];
-  }
-  function resize(nx, ny) { if (frameSize(Math.min(ACROSS, nx), Math.min(ACROSS, ny))) change(0); sizes(); }
-  let loads = 0;
-  async function choose(file) {
+  function resize(nx, ny) { nx = Math.max(1, Math.min(ACROSS, nx)); ny = Math.max(1, Math.min(ACROSS, ny)); if (nx !== grid[0] || ny !== grid[1]) { grid = [nx, ny]; if (!img) Object.assign(sight, { nx, ny, data: null }); change(); } values(); }
+  let loads = 0, coming = 0;   // coming: photos being read
+  async function choose(file) { coming++; try { await take1(await file); } finally { coming--; } }
+  async function take1(file) {
     const url = URL.createObjectURL(file), im = new Image(), mine = ++loads; let c;
     try { im.src = url; await im.decode(); c = document.createElement('canvas'); const k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); canvas2d(c).drawImage(im, 0, 0, c.width, c.height); }
     catch (e) { toast('That picture could not be read.'); return; } finally { URL.revokeObjectURL(url); }
     if (mine !== loads) return;   // a later photo was chosen meanwhile
-    stop(); img = c; src = null; pan = { x: 0, y: 0 }; quarter = 0; mirror = false; Q.zoom = 1; Q.turn = 0; prev.tiles.clear(); const f = fitting(); frameSize(f[0], f[1]); await open(); change(0);
+    img = c; src = null; srcKey = ''; if (pic) LP.forget([pic.key]); pic = null; bg = 0; Object.assign(pos, { zoom: 1, x: 0, y: 0, turn: 0, quarter: 0, mirror: false }); mover.clear(); sight.data = null; await P.ready(); auto(); size.own = false; grid = fitting(); await open(); change(); if (!tabs.on || tabs.on === 'photo') tabs.set('size');
   }
   async function open() {
-    openSheet('paintPhoto'); await P.ready();
-    if (!pv) {
-      let from = null;
-      const drop = () => { from = null; settle(); };
-      pv = P.makeView($('phBox'), () => prev, {
-        down: p => { from = { x: p.x, y: p.y, px: pan.x, py: pan.y }; },
-        move: l => { const p = l[l.length - 1]; if (!from || !img) return; pan.x = from.px + (p.x - from.x) / (prev.nx * 640); pan.y = from.py + (p.y - from.y) / (prev.ny * 640); live(); },
-        up: drop, cancel: drop
-      });
-      pv.lines = true;
-    }
-    sizes(); values(); pv.all(); $('phUse').disabled = $('phGal').disabled = $('phHold').disabled = $('phAuto').disabled = !img;
-    /*@dev*/ $('phTest').classList.toggle('hidden', !devOn); /*@/dev*/
+    openSheet('paintPhoto'); await P.ready(); LP.warm();
+    if (!pv) pv = LP.view($('phBox'), () => sight, { margin: mover.margin, mine: mover.mine, down: mover.down, move: mover.move, up: mover.up, cancel: mover.cancel, pinch: mover.pinch, pinched: mover.pinched,
+      tap: p => { if (mover.on || !img) return; if (pv.fit) pv.zoom(Math.max(4 / pv.k / 8, 2.5), p.x, p.y); else pv.refit(); },
+      over: (g, v) => {
+        mover.over(g, v); $('phHint').textContent = mover.on && img ? (mover.moving ? '' : 'Drag the photo, ' + UI.zoomWord + ' to zoom') : '';
+        if (holding) { const c = source(), m = mover.lay().to; g.save(); g.beginPath(); g.rect(v.x, v.y, grid[0] * 640 * v.k, grid[1] * 640 * v.k); g.fillStyle = '#fffcf4'; g.fill(); g.clip(); g.transform(m[0] * v.k, m[1] * v.k, m[2] * v.k, m[3] * v.k, m[4] * v.k + v.x, m[5] * v.k + v.y); g.drawImage(c, 0, 0); g.restore(); }
+        /*@dev*/ UI.readout(g, v, 'change to picture ' + Math.round(times.full) + ' ms'); /*@/dev*/
+      } });
+    if (!tabs.on && !img) tabs.set('photo'); UI.inkTick(); values(); pv.all(); /*@dev*/ $('phTest').classList.toggle('hidden', !devOn); /*@/dev*/
   }
-  $('ptPhoto').onclick = async () => { if (!img) { frameSize(Math.min(ACROSS, P.D.nx), Math.min(ACROSS, P.D.ny)); prev.tiles.clear(); } await open(); if (!img) $('phFile').click(); else change(0); };
+  UI.typing($('paintPhoto'));
+  window.BabelPaint.forgetPhoto = () => { loads++; if (pic) LP.forget([pic.key]); img = src = pic = null; srcKey = ''; grid = [1, 1]; Object.assign(sight, { nx: 1, ny: 1, data: null }); size.own = false; tabs.set('photo'); mover.clear(); change(); values(); };   // Clear on the Paint screen
+  $('ptPhoto').onclick = async () => { if (!img) { grid = [Math.min(ACROSS, P.D.nx), Math.min(ACROSS, P.D.ny)]; Object.assign(sight, { nx: grid[0], ny: grid[1], data: null }); } await open(); if (!img) $('phFile').click(); };
   $('phPick').onclick = () => $('phFile').click(); $('phCam').onclick = () => $('phShot').click();
   for (const id of ['phFile', 'phShot']) $(id).onchange = () => { const f = $(id).files[0]; $(id).value = ''; if (f) choose(f); };
-  const MOVES = { zoom: 1, turn: 1 };   // these move the photo: shown live like a drag, drawn in letters on letting go
-  $('phCtl').addEventListener('input', e => { const k = e.target.id.slice(3); if (e.target.type !== 'range') return; Q[k] = +e.target.value; values(); if (MOVES[k] && img) { live(); clearTimeout(liveT); liveT = setTimeout(settle, 500); } else change(); });
-  $('phCtl').addEventListener('change', e => { if (e.target.type !== 'range') return; if (MOVES[e.target.id.slice(3)]) settle(); else if (e.target.id === 'ph_shape') sizes(); });
-  $('phCtl').addEventListener('click', e => {
-    const r = e.target.closest('[data-r]'), l = e.target.closest('[data-look]'), s = e.target.closest('[data-size]');
-    if (r) { Q[r.dataset.r] = BASE[r.dataset.r]; values(); change(); sizes(); }
-    if (l) { const keep = { zoom: Q.zoom, turn: Q.turn, shape: Q.shape, bg: Q.bg, invert: Q.invert }; Q = Object.assign({}, BASE, LOOKS[l.dataset.look], keep); values(); $('phCtl').querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b === l)); change(); }
-    if (s) resize(+s.dataset.size, +s.dataset.size);
-    /*@dev*/ const d = e.target.closest('[data-test]'); if (d) testPhoto(d.dataset.test === 'p'); /*@/dev*/
-  });
-  $('phNx').onchange = $('phNy').onchange = () => resize(+$('phNx').value, +$('phNy').value);
-  $('phMatch').onclick = () => { const f = fitting(); if (f) resize(f[0], f[1]); };
+  $('phLook').onchange = () => { style($('phLook').value); values(); change(); }; $('phInvert').onclick = () => { Q.invert = !Q.invert; values(); change(); };
   $('phSet').onchange = () => { Q.set = $('phSet').value; values(); change(); }; $('phDither').onchange = () => { Q.dither = $('phDither').value; change(); };
   $('phOwn').value = own; $('phOwn').oninput = () => { own = $('phOwn').value; change(); };
-  $('phFill').onclick = () => { fill = !fill; values(); change(); }; $('phTurn').onclick = () => { quarter = (quarter + 1) % 4; sizes(); change(); }; $('phMirror').onclick = () => { mirror = !mirror; values(); change(); }; $('phInvert').onclick = () => { Q.invert = !Q.invert; values(); change(); };
-  $('phAuto').onclick = auto; $('phNo').onclick = () => goBack();
+  $('phFit').onclick = () => mover.put({ fill: false, zoom: 1, x: 0, y: 0 }); $('phFill').onclick = () => mover.put({ fill: true, zoom: 1, x: 0, y: 0 }); $('phMid').onclick = () => mover.put({ x: 0, y: 0 }); $('phUndo').onclick = () => mover.undo(); $('phTurn').onclick = () => mover.put({ quarter: (pos.quarter + 1) % 4 }); $('phMirror').onclick = () => mover.put({ mirror: !pos.mirror });
+  $('phAuto').onclick = () => { auto(); values(); change(); }; $('phNo').onclick = () => goBack();
   /*@dev*/
-  // a made-up photo, wide or tall, to try the importer with
-  function testPhoto(tall) {
-    const c = document.createElement('canvas'); c.width = tall ? 900 : 1600; c.height = tall ? 1600 : 900; const W = c.width, H = c.height, g = c.getContext('2d'), s = Math.min(W, H), sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#fafafa'); sky.addColorStop(1, '#9a9a9a'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    const ball = g.createRadialGradient(W * 0.4, H * 0.4, s * 0.02, W * 0.5, H * 0.5, s * 0.4); ball.addColorStop(0, '#eee'); ball.addColorStop(1, '#111'); g.fillStyle = ball; g.beginPath(); g.arc(W / 2, H / 2, s * 0.38, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = s * 0.02; g.strokeRect(s * 0.04, s * 0.04, W - s * 0.08, H - s * 0.08); g.beginPath(); g.moveTo(0, H); g.lineTo(W, 0); g.stroke();
-    c.toBlob(b => choose(b), 'image/png');
-  }
+  // a made-up photo, wide or tall, to try the importer with: soft light on a head, dark hair, a bright sky with a dark edge
+  function testPhoto(tall) { const c = document.createElement('canvas'); c.width = tall ? 900 : 1600; c.height = tall ? 1600 : 900; P.testScene(c, 0.3); return choose(new Promise(r => c.toBlob(r, 'image/png'))); }
+  P.testScene = (c, u) => { // u: 0..1, the time in a GIF: the head turns, the light moves
+    const g = c.getContext('2d'), W = c.width, H = c.height, s = Math.min(W, H), cx = W / 2 + Math.sin(u * 2 * Math.PI) * s * 0.06, cy = H * 0.48, t = Math.sin(u * 2 * Math.PI), rad = (x, y, r, x2, y2, r2, stops) => { const q = g.createRadialGradient(x, y, r, x2, y2, r2); stops.forEach(([a, v]) => q.addColorStop(a, `rgb(${v},${v},${v})`)); return q; }, oval = (x, y, rx, ry, fill, a) => { g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, rx, ry, a || 0, 0, 7); g.fill(); };
+    const sky = g.createLinearGradient(0, 0, W, H); sky.addColorStop(0, '#dcdcdc'); sky.addColorStop(0.5, '#8a8a8a'); sky.addColorStop(1, '#4c4c4c'); g.fillStyle = sky; g.fillRect(0, 0, W, H); oval(W * 0.14, H * 0.16, s * 0.09, s * 0.09, '#fafafa');
+    oval(cx, H * 1.04, s * 0.52, s * 0.36, rad(cx - s * 0.2, H * 0.8, 10, cx, H, s * 0.55, [[0, 120], [1, 40]]));   // shoulders
+    oval(cx, cy - s * 0.05, s * 0.3, s * 0.33, rad(cx - s * 0.1, cy - s * 0.3, 5, cx, cy, s * 0.4, [[0, 86], [1, 16]]));   // hair
+    oval(cx + t * s * 0.03, cy + s * 0.04, s * 0.22, s * 0.28, rad(cx - s * 0.1, cy - s * 0.08, 5, cx, cy, s * 0.33, [[0, 246], [0.5, 200], [1, 74]]));   // face
+    for (const e of [-1, 1]) { const x = cx + t * s * 0.05 + e * s * 0.085, y = cy; oval(x, y - s * 0.055, s * 0.05, s * 0.011, '#2a2a2a', e * 0.12); oval(x, y, s * 0.04, s * 0.021, '#f4f4f4'); oval(x + t * s * 0.016, y, s * 0.017, s * 0.019, '#101010'); }
+    oval(cx + t * s * 0.06, cy + s * 0.09, s * 0.024, s * 0.06, 'rgba(60,60,60,.32)'); oval(cx + t * s * 0.05, cy + s * 0.19, s * 0.075, s * 0.02, '#6a4a4a'); g.strokeStyle = '#222'; g.lineWidth = s * 0.006; g.beginPath(); g.moveTo(cx + t * s * 0.05 - s * 0.07, cy + s * 0.19); g.lineTo(cx + t * s * 0.05 + s * 0.07, cy + s * 0.19); g.stroke();
+  };
+  $('phTest').onclick = e => { const d = e.target.closest('[data-test]'); if (d) testPhoto(d.dataset.test === 'p'); };
+  for (const [t, n] of [['p', 'tall'], ['l', 'wide']]) { const b = document.createElement('button'); b.type = 'button'; b.id = 'dPhoto' + t; b.className = 'wide'; b.textContent = 'Test photo: ' + n; b.onclick = () => { goBack(); testPhoto(t === 'p'); }; $('dev').querySelector('.sh-body').prepend(b); }
   /*@/dev*/
   // before and after: the photo as it lies in the frame, for as long as the button is held
-  const before = on => { const c = $('phBefore'); c.classList.toggle('hidden', !on); if (!on || !img) return; const dpr = window.devicePixelRatio || 1, w = $('phBox').clientWidth, h = $('phBox').clientHeight; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); const g = c.getContext('2d'); g.fillStyle = '#2b2824'; g.fillRect(0, 0, c.width, c.height); g.save(); g.beginPath(); g.rect(pv.x * dpr, pv.y * dpr, prev.nx * 640 * pv.k * dpr, prev.ny * 640 * pv.k * dpr); g.fillStyle = '#fffcf4'; g.fill(); g.clip(); lay(g, pv.k * dpr, pv.x * dpr, pv.y * dpr); g.restore();
-    g.strokeStyle = 'rgba(110,26,28,.5)'; g.beginPath(); for (let i = 0; i <= prev.nx; i++) { const x = (pv.x + i * 640 * pv.k) * dpr; g.moveTo(x, pv.y * dpr); g.lineTo(x, (pv.y + prev.ny * 640 * pv.k) * dpr); } for (let j = 0; j <= prev.ny; j++) { const y = (pv.y + j * 640 * pv.k) * dpr; g.moveTo(pv.x * dpr, y); g.lineTo((pv.x + prev.nx * 640 * pv.k) * dpr, y); } g.stroke(); };
-  $('phHold').addEventListener('pointerdown', e => { e.preventDefault(); try { $('phHold').setPointerCapture(e.pointerId); } catch (err) { } before(true); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('phHold').addEventListener(ev, () => before(false));
-  $('phHold').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') before(true); }); $('phHold').addEventListener('keyup', () => before(false)); $('phHold').oncontextmenu = e => e.preventDefault();
+  $('phHold').addEventListener('pointerdown', e => { e.preventDefault(); try { $('phHold').setPointerCapture(e.pointerId); } catch (err) { } hold(true); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('phHold').addEventListener(ev, () => hold(false));
+  $('phHold').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') hold(true); }); $('phHold').addEventListener('keyup', () => hold(false)); $('phHold').oncontextmenu = e => e.preventDefault();
   let using = false;
   const use = async () => {
-    if (!img || using) return; using = true; try { settle(); while (doneGen !== gen) await sleep(50); } finally { using = false; }
-    if (navStack[navStack.length - 1] !== 'paintPhoto') return; goBack(); P.unplace(); const keys = [...P.D.tiles.keys(), ...order().map(([x, y]) => P.pkey(x, y))];
-    P.bulk(keys, list => { list.forEach(k => P.D.tiles.delete(k)); P.D.nx = prev.nx; P.D.ny = prev.ny; for (let gy = 0; gy < prev.ny * PL; gy++) for (let gx = 0; gx < prev.nx * PC; gx++) { const c = P.charOf(prev, gx, gy); if (c !== 32) P.lockAt(gx, gy, c); } });
+    if (!img || using) return; using = true; try { while (doneGen !== gen) await new Promise(r => setTimeout(r, 20)); } finally { using = false; }
+    if (navStack[navStack.length - 1] !== 'paintPhoto' || !sight.data) return; goBack(); P.unplace(); const { nx, ny, data } = sight, keys = [...P.D.tiles.keys()]; for (let i = 0; i < nx * ny; i++) keys.push(P.pkey(i % nx, i / nx | 0));
+    P.bulk(keys, list => { list.forEach(k => P.D.tiles.delete(k)); P.D.nx = nx; P.D.ny = ny; for (let p = 0, i = 0; p < nx * ny; p++) for (let l = 0; l < PL; l++) for (let c = 0; c < PC; c++, i++) if (data[i] !== 32) P.lockAt(p % nx * PC + c, (p / nx | 0) * PL + l, data[i]); });
     P.view.refit(); P.say('On the page. Paint over it as you like.', 3500);
     return true;
   };
   $('phUse').onclick = use;
   $('phGal').onclick = async () => { if (await use()) $('ptGal').click(); };   // straight from the photo: on the page, then the gallery's own panel
 
-  Object.assign(P, { pagesFor, parse, shrink, take, choose, looksDrawn, times, prev });
-  P.photoStyle = { BASE, LOOKS, SETS };   // gif-import.js: a GIF's frames are made like a photo
-  Object.assign(window.BabelPaint, { parse, take, photo: choose, times, preview: () => P.rowsOf(prev).join('\n') });
-  Object.defineProperty(window.BabelPaint, 'working', { get: () => !!img && doneGen !== gen });
-  /*@dev*/ window.BabelPaint.engine = { get mode() { return mode; }, set mode(v) { dropWorkers(); mode = v; }, set patience(v) { patience = v; }, get job() { return gen; }, get done() { return doneGen; }, get at() { return at; }, get pan() { return pan; }, kill: () => { for (const w of workers) if (w) w.terminate(); } }; /*@/dev*/
+  Object.assign(P, { pagesFor, parse, shrink, take, choose, looksDrawn, times });
+  P.photoStyle = { BASE, LOOKS, SETS, TUNE };   // gif-import.js: a GIF's frames are made like a photo
+  const rowsNow = () => { const { nx, ny, data } = sight, out = []; if (data) for (let l = 0; l < ny * PL; l++) { let s = ''; for (let p = 0; p < nx; p++) { const at = ((l / PL | 0) * nx + p) * BM.PAGE + l % PL * PC; s += String.fromCharCode.apply(null, data.subarray(at, at + PC)); } out.push(s); } return out.join('\n'); };
+  /*@dev*/ window.BabelPaint.testScene = P.testScene; /*@/dev*/
+  Object.assign(window.BabelPaint, { parse, take, photo: choose, times, preview: rowsNow, stage: { get view() { return pv; }, pos, mover, tabs, tune, get Q() { return Q; }, get size() { return grid.slice(); }, resize } });
+  Object.defineProperty(window.BabelPaint, 'working', { get: () => coming > 0 || !!img && doneGen !== gen });
 }

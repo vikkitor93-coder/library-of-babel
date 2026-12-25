@@ -1,10 +1,10 @@
 // =====================================================================
 // Flipbook: any book can be played, frame after frame. One rule: frame k is the pages k x P to k x P + P - 1 (P pages a frame), laid row by row
-// with A pages across; past page 410 it goes on in the next volume. Every frame is drawn from the letters of the books themselves.
+// with A pages across; past page 410 it goes on in the next volume. Every frame is drawn from the letters of the books themselves (letterpic.js).
 // A GIF turned into books (gif-import.js) leaves its frame size and timing with them; My books and Share links carry them along.
 // =====================================================================
 const BabelFlip = (function () {
-  const P = PT, PC = BM.COLS, PL = BM.LINES, PN = BM.PAGE, PAGES = BM.PAGES;
+  const P = PT, LP = BabelLetters, PN = BM.PAGE, PAGES = BM.PAGES;
 
   // ---------- what is known about a book: { w, h, n, d (ms: one number, or one for each frame) } ----------
   const int = (v, a, b) => { v = Math.round(+v); return v >= a && v <= b ? v : null; };
@@ -35,35 +35,26 @@ const BabelFlip = (function () {
   P.sheet('flipSheet', 'Flipbook', P.head('Flipbook') + '<div id="flBox"><div id="flWait" class="hidden" role="status">Opening the book\u2026</div></div>' +
     '<div id="flCtl"><div class="row fl-keys"><button type="button" id="flPrev" aria-label="One frame back">&#9664;&#10073;</button><button type="button" id="flPlay" class="pri">Play</button><button type="button" id="flNext" aria-label="One frame on">&#10073;&#9654;</button><button type="button" id="flLoop" aria-pressed="true">Loop</button></div>' +
     '<label class="fl-line"><span id="flAt">Frame 1</span><input id="flSeek" type="range" min="0" max="0" step="1" aria-label="Frame"></label>' +
-    '<label class="fl-line"><span id="flSpeedSays">Speed 1x</span><input id="flSpeed" type="range" min="-2" max="2" step="0.25" value="0" aria-label="Speed"></label>' +
+    '<label class="fl-line"><span id="flSpeedSays">Speed 1x</span><input id="flSpeed" type="range" min="-2" max="2" step="0.25" value="0" aria-label="Speed">' + BabelStage.inkSel('flInk') + '</label>' +
     '<div class="row fl-nums"><label>Pages a frame<input id="flPer" type="number" inputmode="numeric" min="1" max="1640"></label><label>Pages across<input id="flAcross" type="number" inputmode="numeric" min="1" max="410"></label><label>Frames<input id="flN" type="number" inputmode="numeric" min="1"></label><button type="button" id="flShare">Share</button></div>' +
     '<p class="small" id="flSays" role="status"></p></div>', 'flip', false);
   document.head.insertAdjacentHTML('beforeend', '<style>#flipSheet{display:flex;flex-direction:column;padding-bottom:calc(var(--sb) + 4px)}#flipSheet.hidden{display:none}' +
     '#flBox{position:relative;flex:1;min-height:120px;margin:2px 4px;overflow:hidden;background:#cbbfa8}#flWait{position:absolute;left:8px;top:8px;z-index:3;font:14px var(--cond);background:var(--enamel);color:var(--ivory);padding:3px 8px;border-radius:3px}#flWait.hidden{display:none}' +
     '#flCtl{flex:none;margin:0 calc(var(--sr) + 8px) 0 calc(var(--sl) + 8px)}#flCtl .row{display:flex;gap:4px;margin:4px 0}#flCtl button{min-height:48px;min-width:44px;flex:1 1 0;padding:2px}' +
-    '.fl-line{display:flex;align-items:center;gap:8px;font:14px/1.2 var(--cond)}.fl-line span{flex:0 0 7.5em}.fl-line input{flex:1;min-width:0;min-height:44px}' +
+    '.fl-line{display:flex;align-items:center;gap:8px;font:14px/1.2 var(--cond)}.fl-line span{flex:0 0 7.5em}.fl-line input{flex:1;min-width:0;min-height:44px}.fl-line select{flex:0 0 104px;min-height:44px;padding:2px 6px;font:400 15px/1.2 var(--cond)}' +
     '.fl-nums label{flex:1 1 0;min-width:0;display:flex;flex-direction:column;font:12px/1.3 var(--cond);color:var(--mute)}.fl-nums input{width:100%;min-height:44px;padding:4px 6px}.fl-nums button{align-self:flex-end}#flSays{margin:2px 0}' +
     '#rFlip{flex:none;min-height:44px;margin:2px 10px}#rFlip.hidden{display:none}' +
-    '@media (hover:hover) and (pointer:fine){#flipSheet{width:min(900px,calc(100vw - 48px));margin-left:max(-450px,calc(24px - 50vw))}}</style>');
+    '@media (min-width:900px) and (min-height:521px) and (hover:hover) and (pointer:fine){#flipSheet{width:min(900px,calc(100vw - 48px));margin-left:max(-450px,calc(24px - 50vw))}}</style>');
 
   let F = null, view = null, raf = 0;   // F: what is being played
-  const surfaces = new Map(); const blank = P.surface(1, 1);
-  const stats = { drawn: 0, log: [] };
-  // one page's letters (codes) onto page j of a frame; a blank page has no tile. The player and the GIF importer's preview both draw through this
-  function putPage(s, j, across, chars) {
-    const key = P.pkey(j % across, j / across | 0); for (let i = 0; i < PN; i++) if (chars[i] !== 32) { s.tiles.set(key, { chars, lock: null, tone: null, line: null, img: null, stale: true }); return; } s.tiles.delete(key);
-  }
-  const makeView = (box, surf, opt) => { const v = P.makeView(box, surf, opt); v.lines = false; return v; };   // pages side by side, no lines between them
-  // frame k as a drawing of pages, made from the letters of the books; null while a volume is still being opened
-  function frameSurface(k) {
-    let s = surfaces.get(k); if (s) return s; const per = F.per, ax = F.across, first = k * per;
-    for (let j = 0; j < per; j++) { const v = F.vols[(first + j) / PAGES | 0]; if (v && !v.content) return null; }
-    s = P.surface(ax, Math.ceil(per / ax));
-    for (let j = 0; j < per; j++) {
-      const p = first + j, v = F.vols[p / PAGES | 0]; if (!v) continue; const C = v.content, at = (p % PAGES) * PN, chars = new Uint8Array(PN); for (let i = 0; i < PN; i++) chars[i] = C[at + i] + 32;
-      putPage(s, j, ax, chars);
-    }
-    surfaces.set(k, s); if (surfaces.size > Math.max(24, 1200 / per | 0)) surfaces.delete(surfaces.keys().next().value); return s;
+  const joined = new Map(), stats = { drawn: 0, log: [] };   // joined: frames that lie across the border of two volumes, put together
+  // frame k: which stretch of which book it is. The letters are drawn straight from there; null while a volume is still being opened
+  function frameOf(k) {
+    const per = F.per, first = k * per, a = first / PAGES | 0, b = (first + per - 1) / PAGES | 0, out = { nx: F.across, ny: Math.ceil(per / F.across), base: 0, first: first % PAGES, count: per, ver: 0 };
+    for (let v = a; v <= b; v++) if (F.vols[v] && !F.vols[v].content) return null; if (!F.vols[a]) return Object.assign(out, { data: new Uint8Array(per * PN), first: 0 });
+    if (a === b) return Object.assign(out, { data: F.vols[a].content }); let data = joined.get(k);
+    if (!data) { data = new Uint8Array(per * PN); for (let v = a; v <= b; v++) { if (!F.vols[v]) continue; const from = Math.max(first, v * PAGES), to = Math.min(first + per, (v + 1) * PAGES); data.set(F.vols[v].content.subarray((from - v * PAGES) * PN, (to - v * PAGES) * PN), (from - first) * PN); } joined.set(k, data); if (joined.size > 40) joined.delete(joined.keys().next().value); }
+    return Object.assign(out, { data, first: 0 });
   }
   async function need(k) { const want = F, per = F.per; for (let v = k * per / PAGES | 0; v <= ((k + 1) * per - 1) / PAGES && v < want.vols.length; v++) await contentOf(want.vols[v]); }
   const speed = () => Math.pow(2, +$('flSpeed').value);
@@ -73,8 +64,8 @@ const BabelFlip = (function () {
   }
   function says() { const m = F.meta, books = Math.ceil(F.n * F.per / PAGES); $('flSays').textContent = F.across + ' x ' + Math.ceil(F.per / F.across) + ' pages a frame, ' + BM.fmtInt(F.n * F.per) + ' pages in ' + books + (books > 1 ? ' books' : ' book') + ', ' + (lengthOf({ n: F.n, d: m.d }) / 1000 / speed()).toFixed(1) + ' s a round.'; }
   function show(k) {
-    F.k = k; labels(); const s = frameSurface(k);
-    if (s) { F.surf = s; F.shown = k; stats.drawn++; stats.log.push([k, performance.now()]); if (stats.log.length > 600) stats.log.shift(); view.all(); $('flWait').classList.add('hidden'); return true; }
+    F.k = k; labels(); const s = frameOf(k);
+    if (s) { F.sight = s; F.shown = k; stats.drawn++; stats.log.push([k, performance.now()]); if (stats.log.length > 600) stats.log.shift(); if (view) view.now(); $('flWait').classList.add('hidden'); return true; }
     $('flWait').classList.remove('hidden'); const want = F; need(k).then(() => { if (F === want && F.k === k) { show(k); F.due = performance.now() + delayOf(F.meta, k) / speed(); } }).catch(e => { if (F === want) { pause(); $('flWait').textContent = 'The book could not be opened.'; logError('Flipbook: ' + e.message); } }); return false;
   }
   function tick(t) {
@@ -90,7 +81,7 @@ const BabelFlip = (function () {
   const step = d => { pause(); show((F.k + d + F.n) % F.n); };
   function settings(per, across, n) {
     F.per = Math.max(1, Math.min(F.vols.length * PAGES, Math.round(per) || 1)); F.across = Math.max(1, Math.min(F.per, Math.round(across) || 1)); F.n = Math.max(1, Math.min(Math.ceil(F.vols.length * PAGES / F.per), Math.round(n) || 1));
-    $('flPer').value = F.per; $('flAcross').value = F.across; $('flN').value = F.n; $('flSeek').max = F.n - 1; surfaces.clear(); says(); if (view) view.fit = true; show(Math.min(F.k, F.n - 1));
+    $('flPer').value = F.per; $('flAcross').value = F.across; $('flN').value = F.n; $('flSeek').max = F.n - 1; joined.clear(); says(); if (view) view.fit = true; show(Math.min(F.k, F.n - 1));
   }
   // o: { vols: [{ content } | { c } | { ref }], meta: { w, h, n, d } or null, name }
   async function open(o) {
@@ -98,9 +89,9 @@ const BabelFlip = (function () {
     if (!m) { // nothing known: a page a frame, up to the last page that has anything on it
       const last = await contentOf(vols[vols.length - 1]); let i = BM.N - 1; while (i > 0 && !last[i]) i--; m = { w: 1, h: 1, n: (vols.length - 1) * PAGES + (i / PN | 0) + 1, d: 100 };
     }
-    pause(); F = { vols, meta: m, gif: !!o.meta, name: o.name || '', k: 0, shown: -1, loop: true, playing: false, per: 1, across: 1, n: 1, surf: blank, due: 0 };
+    pause(); F = { vols, meta: m, gif: !!o.meta, name: o.name || '', k: 0, shown: -1, loop: true, playing: false, per: 1, across: 1, n: 1, sight: null, due: 0 };
     openSheet('flipSheet'); $('flipSheet').querySelector('h2').textContent = F.name || 'Flipbook'; $('flShare').classList.toggle('hidden', !F.gif); $('flSpeed').value = 0; $('flWait').textContent = 'Opening the book\u2026';
-    await P.ready(); if (!view) { view = makeView($('flBox'), () => (F && F.surf) || blank, { shades: true }); }
+    await P.ready(); BabelStage.inkTick(); if (!view) view = LP.view($('flBox'), () => F && F.sight, { lines: false, tap: p => { if (view.fit) view.zoom(Math.max(4 / view.k / 8, 2.5), p.x, p.y); else view.refit(); }, /*@dev*/ over: (g, v) => BabelStage.readout(g, v) /*@/dev*/ });
     settings(m.w * m.h, m.w, m.n); const want = F; await need(0); if (F !== want) return; play();
     for (let v = 1; v < vols.length; v++) { try { await contentOf(vols[v]); } catch (e) { break; } }   // the other volumes, quietly, so that the first round does not wait
   }
@@ -141,8 +132,8 @@ const BabelFlip = (function () {
   $('mText').insertAdjacentHTML('afterend', '<button type="button" id="mFlip" class="wide">Play as flipbook</button>');
   $('mFlip').onclick = () => { const b = st.book; goBack(); if (b) openFor(b); };
 
-  const api = { putPage, makeView, open, play, pause, step, clean, lengthOf, pack, hashOf, remember, known, shareGif, shared, contentOf, stats, delayOf,
+  const api = { open, play, pause, step, clean, lengthOf, pack, hashOf, remember, known, shareGif, shared, contentOf, stats, delayOf,
     get state() { return F && { k: F.k, shown: F.shown, n: F.n, per: F.per, across: F.across, playing: F.playing, loop: F.loop, speed: speed(), vols: F.vols.length, delays: F.meta.d, gif: F.gif }; },
-    get view() { return view; }, get surface() { return F && F.surf; } };
+    get view() { return view; }, get surface() { return F && F.sight; } };
   window.BabelFlip = api; return api;
 })();

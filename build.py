@@ -50,7 +50,7 @@ def build(kind, out, repo='', local_three=None, series_base='', store='', live='
     app = rd('app.js')
     for tag, names in {
       'WORLD': ['faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'speed.js', 'time.js'], 'EDITOR': ['editor.js'] + extra + (['lobby-bake.js', 'lobby-edit.js'] if kind != 'site' else []), 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
-      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js', 'npc-far.js'], 'PLAY': ['play.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'wholebook.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'numbers.js', 'share-app.js', 'paint.js', 'paint-import.js', 'flipbook.js', 'gif-import.js', 'lobby-draw.js', 'lobby-wall.js', 'lobby-people.js', 'lobby.js', 'lobby-mp.js'], 'MAP': ['map.js', 'ledger.js', 'ledger-pages.js', 'ledger-hand.js', 'immersive.js']}.items():
+      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js', 'npc-far.js'], 'PLAY': ['play.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'letterpic.js', 'wholebook.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'numbers.js', 'share-app.js', 'paint.js', 'letterpic-ui.js', 'paint-import.js', 'flipbook.js', 'gif-import.js', 'lobby-draw.js', 'lobby-wall.js', 'lobby-people.js', 'lobby.js', 'lobby-mp.js'], 'MAP': ['map.js', 'ledger.js', 'ledger-pages.js', 'ledger-hand.js', 'immersive.js']}.items():
         app = app.replace('/*@' + tag + '*/', '\n'.join(stubs.get(n) or rd(n) for n in names))
     # the front page stands before three.js has been asked for: its books and its shelf come first
     parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo, 'series': series_base, 'store': store, 'live': live}) + rd('store.js')),
@@ -72,7 +72,7 @@ def build(kind, out, repo='', local_three=None, series_base='', store='', live='
     html = html.replace('/*@FRONTCSS*/', '/*@FRONTCSS*/' + rd('lobby.css'))
     art = rd('art-img.js') + '\n' + rd('art-gi.js') + rd('lobby-gi.js')   # generated: textures (tools/textures.py) and baked light (bake/run.sh)
     if art.strip(): html = html.replace('<!--APP-->', '<script>\n' + art + '</script>\n<!--APP-->')
-    html = html.replace('/*@FRONTCSS*/', rd('front.css') + rd('paint.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
+    html = html.replace('/*@FRONTCSS*/', rd('front.css') + rd('paint.css') + rd('letterpic.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
     for k, (tag, body) in parts.items():
         assert '</script' not in body, k
         html = html.replace('<!--' + k + '-->', tag + '\n' + body + '</script>')
