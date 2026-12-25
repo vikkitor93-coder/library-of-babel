@@ -1419,7 +1419,7 @@ css.textContent = [
   "h4{margin-top:18px}",
   ".info{color:var(--mute);font-size:13px;overflow-wrap:anywhere;margin:4px 0}",
   ".wide{display:block;width:100%;margin-top:8px}",
-  ".top{display:flex;gap:8px}.top button{flex:1}",
+  ".top{display:flex;gap:8px;margin:0 0 12px}.top button{flex:1}",
   ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;align-items:start}",
   ".grid .card{margin:0}",
   "canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#17130f;border-radius:2px}",
