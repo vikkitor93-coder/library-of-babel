@@ -60,7 +60,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
     await page.goto(url); await page.waitForFunction(() => window.FP && FP.ready && window.BabelFound); return page;
   };
   const E = (p, f, a) => p.evaluate(f, a), until = (p, f, a) => p.waitForFunction(f, a), wait = ms => new Promise(r => setTimeout(r, ms));
-  const shot = async (p, name, size) => { if (PICS) await p.screenshot({ path: path.join(PICS, 'found-' + name + '-' + size[0] + '.png') }); };
+  const shot = async (p, name, size) => { if (PICS) await wait(700); if (PICS) await p.screenshot({ path: path.join(PICS, 'found-' + name + '-' + size[0] + '.png') }); };
   const text = (p, sel) => E(p, s => { const e = document.querySelector(s); return e && e.offsetParent !== null ? e.textContent : null; }, sel);
   const emptied = async () => { env.SHARES = memory(); worker = await load(); };   // (a running store remembers what it wrote)
   const seed = async () => {
@@ -148,7 +148,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
       await E(p, () => document.getElementById('fpIn').click()); await until(p, () => window.BabelLobby && BabelLobby.LOB.on && BabelLobby.LOB.built && !BabelLobby.LOB.opening);
       const put = await E(p, () => { const L = BabelLobby.LOB, V = [...L.put.values()]; return { found: V.filter(x => x.found).length, all: V.filter(x => x.foundAll).length, yours: V.filter(x => x.item && x.item.kind === 'new').length }; });
       ok(n + 'in the lobby the lower shelf of Your books is theirs', put.found === 4 && put.all === 1 && put.yours === 1, put);
-      await E(p, () => { const L = BabelLobby.LOB; L.glide = null; Object.assign(L.me, { x: 3.7, z: 3.9, yaw: -Math.PI / 2, pitch: -0.12, y: 0 }); }); await wait(3000); await shot(p, 'lobby', size);
+      await E(p, () => { const L = BabelLobby.LOB; L.glide = null; Object.assign(L.me, { x: 2.6, z: 3.9, yaw: -Math.PI / 2, pitch: 0.04, y: 0 }); }); await wait(3000); await shot(p, 'lobby', size);
       const acts = await E(p, () => { const L = BabelLobby.LOB; return [...L.put.values()].filter(x => x.found).map(x => x.found.title); });
       ok(n + 'with the first of them, the chosen one first', /town/.test(acts[0]), acts);
       await p.context().close();

@@ -80,7 +80,7 @@ const BabelFound = (function () {
   function card() {
     const e = entries().find(x => x.id === sel), box = document.querySelector('#fnRow .fc'); if (!box || !e) return;
     box.dataset.id = e.id;
-    box.innerHTML = `<h3>${esc(e.title)}</h3><p class="by"><span>${esc(about(e))}</span></p>` + (e.line ? `<p class="note">${esc(e.line)}</p>` : '') + `<div class="go">${buttons(e, 'rd', 'wk')}</div><p class="meta">${e.chosen ? '<b class="fn-chosen">Chosen</b> ' : ''}${esc(who(e))}</p><div class="more">${btn('all', 'ln', 'All of them')}${reportBtn(e)}</div>`;
+    box.innerHTML = `<h3>${esc(e.title)}</h3><p class="by"><span>${esc(about(e))}</span></p>` + (e.line ? `<p class="note">${esc(e.line)}</p>` : '') + `<div class="go">${buttons(e, 'rd', 'wk')}</div><p class="meta">${e.chosen ? '<span class="fn-chosen">Chosen</span> ' : ''}${esc(who(e))}</p><div class="more">${btn('all', 'ln', 'All of them')}${reportBtn(e)}</div>`;
   }
 
   // ---------- the full list ----------
@@ -93,7 +93,7 @@ const BabelFound = (function () {
   function drawList() {
     const L = entries().filter(e => tab === 'new' || e.chosen);
     $('fnTabs').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-pressed', b.dataset.tab === tab); });
-    $('fnItems').innerHTML = L.slice(0, shown).map(e => `<div class="card fn-e${e.chosen ? ' chosen' : ''}" data-id="${esc(e.id)}">${e.chosen ? '<b class="fn-chosen">Chosen</b>' : ''}<h3>${esc(e.title)}</h3><p class="small">${esc(about(e))}</p>` + (e.line ? `<p>${esc(e.line)}</p>` : '') + `<div class="row">${buttons(e, 'pri', '')}</div><p class="small fn-foot"><span>${esc(who(e))}</span>${reportBtn(e)}</p></div>`).join('')
+    $('fnItems').innerHTML = L.slice(0, shown).map(e => `<div class="card fn-e${e.chosen ? ' chosen' : ''}" data-id="${esc(e.id)}">${e.chosen ? '<span class="fn-chosen">Chosen</span>' : ''}<h3>${esc(e.title)}</h3><p class="small">${esc(about(e))}</p>` + (e.line ? `<p>${esc(e.line)}</p>` : '') + `<div class="row">${buttons(e, 'pri', '')}</div><p class="small fn-foot"><span>${esc(who(e))}</span>${reportBtn(e)}</p></div>`).join('')
       || `<p class="small">${tab === 'chosen' ? 'No chosen books yet.' : 'Nothing is on this shelf yet.'}</p>`;
     $('fnMore').classList.toggle('hidden', L.length <= shown); $('fnMore').textContent = 'Show ' + Math.min(EACH, L.length - shown) + ' more';
   }
