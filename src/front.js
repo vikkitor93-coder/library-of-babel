@@ -277,7 +277,7 @@ function frontAct(what, id) {
   let it = FP.item(id); if (it && it.kind === 'series' && /^(read|start|walk|number)$/.test(what)) { it = FP.serTarget(it, what); id = it.id; }   // the card of a pair: its first volume, or the one he is in
   const lang = it && FP.ed(it).lang;
   if (what === 'in') frontIn(); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
-  else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else MyB.act(what, id);
+  else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else if (what === 'show') BabelFound.front(id); else MyB.act(what, id);
 }
 function frontPlace() { const f = numParts(st.floor), s = numParts(st.seg), side = sideName(sideOf(st.z)); return f.plain && s.plain && (f.text + s.text).length < 16 ? 'Floor ' + esc(f.text) + ', segment ' + esc(s.text) + ', ' + side.toLowerCase() : side + ', floor ' + (f.plain ? esc(f.text) : f.sign + f.m.slice(0, 4) + '\u00d710<sup>' + f.e + '</sup>'); }
 function frontDone(saved) { // the library is ready: the bar at the bottom becomes the way in

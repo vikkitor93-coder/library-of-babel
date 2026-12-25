@@ -1598,6 +1598,7 @@ const FP = (function () {
     const act = (what, cls, text) => `<button type="button" class="${cls}" data-do="${what}">${text}</button>`;
     const go = b.kind === 'new' ? act('paste', 'rd', 'Paste a text') + act('file', 'wk2', 'Choose a file') : life ? act('life', 'rd', 'Answer the questions') : act('read', 'rd', a && a.end ? 'Read again' : a && a.p > 0 ? 'Go on, page ' + (a.p + 1) : 'Read') + act('walk', 'wk', 'Walk to it') + (b.kind === 'find' ? act('gal', 'wk', 'To the gallery') : '');
     const can = fp.can(b), more = (a && a.p > 0 && !a.end ? act('start', 'ln', 'From the start') : '') + (b.kind === 'life' && fp.life ? act('life', 'ln', 'Change my answers') : '') + (b.kind !== 'new' && !life ? act('save', 'ln', 'Save as a file') : '')
+      + (/^(own|find)$/.test(b.kind) && window.BabelFound && BabelFound.can() ? act('show', 'ln', 'Show it to everyone') : '')
       + (can ? (b.kind !== 'life' ? act('edit', 'ln', 'Edit') : '') + act('move', 'ln', 'Move') + (b.kind === 'own' ? act('place', 'ln', 'Change its place') : '') + act('remove', 'ln', b.kind === 'find' ? 'Take it off' : 'Delete') : '');
     const note = b.kind === 'life' && fp.life ? LIFE.care(fp.life) ? 'A page for you.' : 'The book about you, as far as it goes. It stood on its shelf before you were born.' : e.note;
     box.innerHTML = `<h3${e.lang && e.lang !== 'en' ? ` lang="${esc(e.lang)}"` : ''}>${esc(b.kind === 'life' && fp.life ? lifeTitle() : e.title)}</h3>` + (by || b.ed.length > 1 ? `<p class="by"><span>${esc(by)}</span>${b.ed.length > 1 ? `<span class="lang" role="group" aria-label="Language">${b.ed.map(x => `<button type="button" data-lang="${esc(x.lang)}" class="${x === e ? 'on' : ''}" aria-pressed="${x === e}">${esc(x.name || x.lang)}</button>`).join('')}</span>` : ''}</p>` : '')
@@ -1610,9 +1611,9 @@ const FP = (function () {
     if (on && !still) { const s = box.querySelector('.fs-x'), l = on.offsetLeft, r = l + on.offsetWidth, m = 30; if (l - m < s.scrollLeft) s.scrollTo({ left: l - m, behavior: 'smooth' }); else if (r + m > s.scrollLeft + s.clientWidth) s.scrollTo({ left: r + m - s.clientWidth, behavior: 'smooth' }); }
   };
   // one section for every shelf there is now
-  const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (!want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } };
+  const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (s.id !== 'fnRow' && !want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } for (const id of ['fnRow', 'fnEnd']) if ($(id)) box.appendChild($(id)); };   // found.js's own row stays last
   fp.draw = row => { sections(); for (const r of row && fp.rowList().includes(row) ? [row] : fp.rowList()) { const old = $('fp' + r).querySelector('.fs-x'), x = old ? old.scrollLeft : null; shelf(r); const s = $('fp' + r).querySelector('.fs-x'), on = s.querySelector('.on'); if (x != null) s.scrollLeft = x; if (on && (on.offsetLeft < s.scrollLeft || on.offsetLeft + on.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2; $('fp' + r).classList.toggle('hidden', !fp.items(r).length); } if (fp.after) fp.after(); };
-  fp.card = card;
+  fp.card = card; fp.fit = fit;
   fp.do = (what, id, from) => { if (fp.act) return fp.act(what, id); fp.wait = [what, id]; if (from) { from.classList.add('busy'); from.textContent = 'One moment\u2026'; } };
   // ---------- the button at the bottom: progress while the library is built, then the way in ----------
   fp.say = m => { const t = $('loadMsg'); if (t) t.textContent = m; if (!fp.ready) $('fpInT').textContent = fp.wantIn ? 'Going in, one moment\u2026' : m; };
@@ -1625,7 +1626,7 @@ const FP = (function () {
   if (document.fonts && document.fonts.load) document.fonts.load('600 17px Slip').then(() => { if (fp.on) document.querySelectorAll('#fpRows .slip>span').forEach(fit); }).catch(() => {});
   $('fpRows').innerHTML = '<section class="fs" id="fpA"></section><section class="fs" id="fpB"></section>';
   $('fpRows').addEventListener('click', e => {
-    const b = e.target.closest('button'), sec = b && b.closest('.fs'); if (!sec) return; const row = sec.id.slice(2);
+    const b = e.target.closest('button'), sec = b && b.closest('.fs'); if (!sec || sec.id === 'fnRow') return; const row = sec.id.slice(2);
     if (b.classList.contains('fb')) fp.pick(row, b.dataset.id); else if (b.dataset.lang != null) { fp.lang[fp.sel[row]] = b.dataset.lang; put('lang', fp.lang); fp.draw(row); } else if (b.dataset.do) fp.do(b.dataset.do, fp.sel[row], b);
   });
   $('fp').addEventListener('scroll', () => fp.spots(), { passive: true });
@@ -11683,6 +11684,7 @@ async function runFind(copy) {
     <p class="small">Each book is counted once, even if the passage appears in it more than once. A book is treated as one continuous string of 1,312,000 characters; the passage includes the spaces its layout adds.</p>
     <div class="row"><button type="button" id="fCopy">Another copy</button>${many ? '<button type="button" id="fBmAll">Bookmark all volumes</button>' : '<button type="button" id="fBm1">Bookmark</button>'}</div></div>`;
   $('fOut').querySelectorAll('[data-go]').forEach(b => b.onclick = () => goFound(+b.dataset.go));
+  if (window.BabelFound) BabelFound.finder($('fOut'));
   $('fCopy').onclick = () => runFind(true);
   const bmAll = $('fBmAll') || $('fBm1'); bmAll.onclick = () => bookmarkSet(cl.text.slice(0, 30).replace(/\s+/g, ' ').trim() || 'Passage');
   if (!store) $('fOut').insertAdjacentHTML('beforeend', '<p class="small">This text is too long to keep in bookmarks after you close the page. The places are shown above; copy the numbers if you want to keep them.</p>');
@@ -12064,7 +12066,7 @@ function frontAct(what, id) {
   let it = FP.item(id); if (it && it.kind === 'series' && /^(read|start|walk|number)$/.test(what)) { it = FP.serTarget(it, what); id = it.id; }   // the card of a pair: its first volume, or the one he is in
   const lang = it && FP.ed(it).lang;
   if (what === 'in') frontIn(); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
-  else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else MyB.act(what, id);
+  else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else if (what === 'show') BabelFound.front(id); else MyB.act(what, id);
 }
 function frontPlace() { const f = numParts(st.floor), s = numParts(st.seg), side = sideName(sideOf(st.z)); return f.plain && s.plain && (f.text + s.text).length < 16 ? 'Floor ' + esc(f.text) + ', segment ' + esc(s.text) + ', ' + side.toLowerCase() : side + ', floor ' + (f.plain ? esc(f.text) : f.sign + f.m.slice(0, 4) + '\u00d710<sup>' + f.e + '</sup>'); }
 function frontDone(saved) { // the library is ready: the bar at the bottom becomes the way in
@@ -14514,6 +14516,237 @@ const BabelGal = (function () {
 window.BabelGal = BabelGal;
 
 // =====================================================================
+// Found by visitors: books that visitors send in, for everyone (the store's side: servers/share, "found by visitors").
+// The row on the front page, the full list, the form "Show it to everyone", opening an entry, reporting one.
+// Every text that came from somebody is put on the page as plain text (esc), never as HTML.
+// Nothing here is asked for before the game is ready, and an empty or unreachable collection shows nothing.
+//   BabelFound.can()      may this page send a book in now
+//   BabelFound.send(x)    the form, for a book of the reader ({ c | fb, recipe, page }), a real book ({ kind: 'source', src, id, title, ... }) or a web address ({ kind: 'link' })
+//   BabelFound.entries()  what is on the shelf, chosen first (the lobby's bookcase)
+//   BabelFound.list(id)   the full list, at entry id
+// =====================================================================
+const BabelFound = (function () {
+  'use strict';
+  const KINDS = ['place', 'source', 'text', 'link'], SOURCES = { ia: 'Internet Archive', gutenberg: 'Project Gutenberg', wikisource: 'Wikisource' };
+  const PUBLIC = 'https://vikkitor93-coder.github.io/library-of-babel/', EACH = 12, IN_ROW = 12;
+  let fake = null;   // the dev card's own store, in this page
+  const online = () => !!fake || shareStoreUp(), inClaude = () => BUILD.kind === 'app' && !!window.claude;
+  const net = async (path, body) => {
+    if (fake) return fake(path, body);
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
+    try { const r = await fetch(BUILD.store.replace(/\/+$/, '') + path, { method: body === undefined ? 'GET' : 'POST', body: body === undefined ? undefined : body && JSON.stringify(body), credentials: 'omit', signal: stop.signal }); return { status: r.status, j: await r.json().catch(() => null) }; }
+    finally { clearTimeout(t); }
+  };
+  const good = e => !!e && typeof e.id === 'string' && KINDS.includes(e.kind) && typeof e.title === 'string' && (e.kind === 'link' ? /^https?:\/\//i.test(e.url) : e.kind === 'source' ? !!SOURCES[e.src] && typeof e.sid === 'string' : typeof e.code === 'string');
+  // the last list is kept on the device: it shows at once next time, and while the store cannot be reached
+  let data = LS.get('found', null), asked = 0, loading = null, sel = '';
+  const reported = new Set(LS.get('freported', []));
+  const entries = () => ((online() && data && data.list) || []).filter(good);
+  function load(force) {
+    if (!online()) { draw(); return Promise.resolve(); }
+    if (loading) return loading; if (!force && Date.now() - asked < 60000) return Promise.resolve(); asked = Date.now();
+    return loading = (async () => {
+      try {
+        const r = await net('/f');
+        if (r.status === 404) keep(null);   // a store that does not have the collection
+        else if (r.status === 200 && r.j && Array.isArray(r.j.list)) keep({ once: r.j.once || {}, list: r.j.list.filter(good) });
+      } catch (e) { }   // not reached: what was kept stays
+      loading = null; draw(); if (!$('fnList').classList.contains('hidden')) drawList();
+    })();
+  }
+  const keep = d => { data = d; if (!fake) LS.set('found', d); shelve(); };
+  // the lobby's shelf, when the room is there
+  const shelve = () => { if (typeof LOB !== 'undefined' && LOB.B && LOB.paper) lobContents(); };
+  const can = () => online() && !!data;
+
+  // ---------- words ----------
+  const who = e => (e.name ? 'Sent in by ' + e.name : e.chosen ? 'Chosen for this shelf' : 'Sent in by a visitor') + (e.day ? ', ' + e.day : '');
+  const about = e => e.kind === 'source' ? [e.author, e.year, SOURCES[e.src]].filter(Boolean).join(', ') : e.kind === 'link' ? host(e.url) : e.kind === 'text' ? 'A text somebody brought' : 'A book of the library';
+  const host = u => { try { return new URL(u).hostname; } catch (e) { return 'A web page'; } };
+  const sourceURL = e => e.src === 'ia' ? 'https://archive.org/details/' + encodeURIComponent(e.sid) : e.src === 'gutenberg' ? 'https://www.gutenberg.org/ebooks/' + encodeURIComponent(e.sid) : 'https://' + (e.lang ? e.lang + '.' : '') + 'wikisource.org/wiki/' + encodeURIComponent(e.sid.replace(/ /g, '_'));
+  const walkable = e => e.kind === 'place' || e.kind === 'text';
+  const btn = (what, cls, text) => `<button type="button" class="${cls}" data-fn="${what}">${text}</button>`;
+  const buttons = (e, cls1, cls2) => btn('read', cls1, e.kind === 'link' ? 'Open the page' : 'Read') + (walkable(e) ? btn('walk', cls2, 'Walk to it') : '');
+  const reportBtn = e => reported.has(e.id) ? '<span class="fn-done">Reported</span>' : btn('report', 'ln', 'Report');
+
+  // ---------- the row on the front page ----------
+  function draw() {
+    const rows = $('fpRows'); if (!rows) return;
+    let s = $('fnRow'), end = $('fnEnd'); const L = entries();
+    // inside the Claude app the page cannot reach the store: one line says where the collection is
+    const away = inClaude();
+    if (!L.length && !away) { if (s) s.remove(); s = null; }
+    else {
+      if (!s) { s = document.createElement('section'); s.className = 'fs'; s.id = 'fnRow'; }
+      rows.appendChild(s);
+      if (away) s.innerHTML = `<h2>Found by visitors</h2><p>Books that visitors send in are on <a href="${esc(shareBase() || PUBLIC)}" target="_blank" rel="noopener noreferrer">the public page</a>; this app cannot reach them.</p>`;
+      else {
+        const first = L.slice(0, IN_ROW); if (!first.some(e => e.id === sel)) sel = first[0].id;
+        const old = s.querySelector('.fs-x'), x = old ? old.scrollLeft : 0;
+        s.innerHTML = '<h2 id="fnH">Found by visitors</h2><p>Somebody sent each of these in.</p><div class="fs-w"><div class="fs-x"><div class="fs-r" role="group" aria-labelledby="fnH">'
+          + first.map(e => `<button type="button" class="fb${e.id === sel ? ' on' : ''}${e.chosen ? ' chosen' : ''}" data-id="${esc(e.id)}" aria-pressed="${e.id === sel}"><span class="pull"><span class="slip"><span>${esc(short(e.title))}</span></span><i class="vol"></i></span></button>`).join('')
+          + '<button type="button" class="fb none" data-id=""><span class="pull"><span class="slip"><span>All of them</span></span><i class="vol"></i></span></button></div></div></div><div class="fc" aria-live="polite"></div>';
+        s.querySelector('.fs-x').scrollLeft = x; s.querySelectorAll('.slip>span').forEach(FP.fit); card();
+      }
+    }
+    if (!can()) { if (end) end.remove(); return; }
+    if (!end) { end = document.createElement('div'); end.id = 'fnEnd'; end.innerHTML = '<button type="button" class="ln">Send a web address to everyone</button>'; end.firstChild.onclick = () => send({ kind: 'link' }); }
+    rows.appendChild(end);
+  }
+  const short = t => (t.length > 44 ? t.slice(0, 42).replace(/\s+\S*$/, '') + '\u2026' : t);
+  function card() {
+    const e = entries().find(x => x.id === sel), box = document.querySelector('#fnRow .fc'); if (!box || !e) return;
+    box.dataset.id = e.id;
+    box.innerHTML = `<h3>${esc(e.title)}</h3><p class="by"><span>${esc(about(e))}</span></p>` + (e.line ? `<p class="note">${esc(e.line)}</p>` : '') + `<div class="go">${buttons(e, 'rd', 'wk')}</div><p class="meta">${e.chosen ? '<b class="fn-chosen">Chosen</b> ' : ''}${esc(who(e))}</p><div class="more">${btn('all', 'ln', 'All of them')}${reportBtn(e)}</div>`;
+  }
+
+  // ---------- the full list ----------
+  let tab = 'new', shown = EACH;
+  function sheet(id, label, html, small) {
+    $('finder').insertAdjacentHTML('beforebegin', `<section id="${id}" class="sheet hidden" aria-label="${label}"><div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2>${label}</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body">${html}</div></section>`);
+    $(id).querySelector('[data-back]').onclick = () => goBack(); $(id).querySelector('[data-close]').onclick = () => (small ? goBack() : closeAll());
+  }
+  sheet('fnList', 'Found by visitors', '<div id="fnTabs" role="group" aria-label="Which"><button type="button" data-tab="new">Newest</button><button type="button" data-tab="chosen">Chosen</button></div><div id="fnItems"></div><button type="button" id="fnMore" class="wide"></button>');
+  function drawList() {
+    const L = entries().filter(e => tab === 'new' || e.chosen);
+    $('fnTabs').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-pressed', b.dataset.tab === tab); });
+    $('fnItems').innerHTML = L.slice(0, shown).map(e => `<div class="card fn-e${e.chosen ? ' chosen' : ''}" data-id="${esc(e.id)}">${e.chosen ? '<b class="fn-chosen">Chosen</b>' : ''}<h3>${esc(e.title)}</h3><p class="small">${esc(about(e))}</p>` + (e.line ? `<p>${esc(e.line)}</p>` : '') + `<div class="row">${buttons(e, 'pri', '')}</div><p class="small fn-foot"><span>${esc(who(e))}</span>${reportBtn(e)}</p></div>`).join('')
+      || `<p class="small">${tab === 'chosen' ? 'No chosen books yet.' : 'Nothing is on this shelf yet.'}</p>`;
+    $('fnMore').classList.toggle('hidden', L.length <= shown); $('fnMore').textContent = 'Show ' + Math.min(EACH, L.length - shown) + ' more';
+  }
+  function list(id) {
+    const at = entries().findIndex(e => e.id === id); tab = 'new'; shown = Math.max(EACH, Math.ceil((at + 1) / EACH) * EACH); drawList(); openSheet('fnList'); load();
+    const el = at >= 0 && $('fnItems').querySelector(`[data-id="${CSS.escape(id)}"]`); if (el) el.scrollIntoView({ block: 'center' }); else $('fnList').querySelector('.sh-body').scrollTop = 0;
+  }
+  $('fnTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; shown = EACH; drawList(); } };
+  $('fnMore').onclick = () => { shown += EACH; drawList(); };
+
+  // ---------- opening an entry ----------
+  async function open(e, how) {
+    if (e.kind === 'link') { window.open(e.url, '_blank', 'noopener,noreferrer'); return; }
+    if (e.kind === 'source') {
+      const ref = { kind: 'source', src: e.src, id: e.sid, title: e.title, author: e.author, year: e.year, lang: e.lang };
+      if (window.BabelReal && BabelReal.open) BabelReal.open(ref, e.page); else window.open(sourceURL(e), '_blank', 'noopener,noreferrer'); return;
+    }
+    try {
+      const got = BabelShare.find(e.code); if (!got) throw new Error('its code is not a share code.');
+      await workerUp;
+      const ref = await withWork('Finding the book\u2026', () => shareRead(got), 90000);
+      if (ref.ls && ref.ls !== layoutSig()) toast('This code was made with other shelves. The book here is a different one.', 4000);
+      if (ref.head) {
+        const { c, b } = await withWork('Setting the book\u2026', () => shareOwn(ref), 60000);
+        if (how === 'walk') standBefore(c, e.title); else showBook(b, { page: ref.page, start: true });
+        return;
+      }
+      const [c, runs] = await withWork('Finding the book\u2026', () => sharePlace(ref), 90000);
+      if (how === 'walk') standBefore(c, e.title); else await openBookAt(c, { page: ref.page || 0, recipe: ref.w ? null : c.r, runs, start: true });
+    } catch (x) { if (!x.cancelled) toast('This book could not be opened: ' + x.message, 4000); }
+  }
+  async function report(e) {
+    if (!await ask({ head: 'Report this entry?', text: 'For something that should not be here. When three visitors report it, it is hidden until the owner has looked.', yes: 'Report', no: 'Keep' })) return;
+    let r; try { r = await net('/f/report/' + e.id, ''); } catch (x) { toast('The collection could not be reached. Try again later.', 4000); return; }
+    if (r.status !== 200 && r.status !== 404) { toast(r.status === 429 ? 'That is enough reports for one day.' : 'The report was not taken. Try again later.', 4000); return; }
+    reported.add(e.id); LS.set('freported', [...reported].slice(-200)); toast('Reported. Thank you.', 3000); draw(); if (!$('fnList').classList.contains('hidden')) drawList();
+  }
+  function tap(e) {
+    const b = e.target.closest('button'); if (!b) return; const box = b.closest('[data-id]'), it = box && entries().find(x => x.id === box.dataset.id);
+    if (b.classList.contains('fb')) { if (!b.dataset.id) { list(); return; } sel = b.dataset.id; document.querySelectorAll('#fnRow .fb').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); card(); return; }
+    const what = b.dataset.fn; if (what === 'all') list(it && it.id); else if (!it) return; else if (what === 'report') report(it); else if (what) open(it, what);
+  }
+  $('fpRows').addEventListener('click', e => { if (e.target.closest('#fnRow')) tap(e); });
+  $('fnItems').addEventListener('click', tap);
+
+  // ---------- "Show it to everyone" ----------
+  sheet('fnSend', 'Show it to everyone', '<div id="fnForm"><p id="fnWhat"></p><label class="f" id="fnUrlL">Web address<input id="fnUrl" type="url" maxlength="300" autocomplete="off" placeholder="https://"></label><label class="f">Title<input id="fnTitle" maxlength="80" autocomplete="off"></label><label class="f">One line on why it is worth a look<textarea id="fnLine" rows="3" maxlength="200"></textarea></label><label class="f">Your name (may be left empty)<input id="fnName" maxlength="24" autocomplete="off"></label><label class="f" id="fnPageL">It opens at page<input id="fnPage" type="number" inputmode="numeric" min="1" max="410"></label><p id="fnAll"><b>Everyone will see it.</b> <span></span></p><button type="button" class="pri wide" id="fnGo">Show it to everyone</button></div><p id="fnMsg" role="status"></p><button type="button" class="pri wide hidden" id="fnSee">See it there</button>', true);
+  let draft = null, busy = false;
+  const titleOf = b => b.name || b.fb && b.fb.title || (b.runs && b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 60)).replace(/\s+/g, ' ').trim() : '') || (b.c ? 'Book ' + BM.fmtInt(b.c.vol + 1) : 'A book');
+  async function send(x) {
+    if (!can()) { toast(inClaude() ? 'Books can be sent in from the public page only.' : 'The collection cannot be reached now.', 4000); return; }
+    const kind = x.kind === 'link' || x.kind === 'source' ? x.kind : 'book';
+    let d = { kind, x }, title = '', page = 0, words = false;
+    if (kind === 'book') {
+      // words somebody typed wait for the owner; the store decides this for itself, here it is only said beforehand
+      const r = x.recipe || x.c && x.c.r, k = r && r.b && r.b.k, own = x.fb && /^own/.test(x.fb.id) || !!x.sent; words = own || k === 'f' || k === 'd';
+      title = titleOf(x); page = (x.page | 0) + 1; d.own = own; d.words = words;
+    } else if (kind === 'source') { title = x.title || ''; page = x.page | 0; }
+    draft = d;
+    $('fnForm').classList.remove('hidden'); $('fnSee').classList.add('hidden'); $('fnMsg').textContent = ''; $('fnGo').disabled = false;
+    $('fnUrlL').classList.toggle('hidden', kind !== 'link'); $('fnPageL').classList.toggle('hidden', kind !== 'book');
+    $('fnWhat').textContent = kind === 'link' ? 'A web page that others might like.' : kind === 'source' ? [x.author, x.year, SOURCES[x.src]].filter(Boolean).join(', ') : d.own ? 'All of this text is put online, so that others can read it.' : '';
+    $('fnUrl').value = ''; $('fnTitle').value = [...title].slice(0, 80).join(''); $('fnLine').value = ''; $('fnName').value = LS.get('fname', ''); $('fnPage').value = page || 1; d.page = page;
+    const wait = data.once && data.once[kind === 'link' ? 'link' : words ? 'text' : kind === 'source' ? 'source' : 'place'] === false;
+    $('fnAll').querySelector('span').textContent = 'The title, your line, your name and the ' + (kind === 'link' ? 'address' : 'book') + '. Put nothing private in them.' + (wait ? ' This one waits for a look first.' : '');
+    openSheet('fnSend'); $('fnSend').querySelector('.sh-body').scrollTop = 0;
+  }
+  const WHY = { slow_down: 'Five a day is the most. Try again tomorrow.', full: 'The shelf takes no more for now. Try again another day.', title: 'The title was not taken. Web addresses are not taken in titles, lines or names.', line: 'Your line was not taken. Web addresses are not taken in titles, lines or names.', name: 'The name was not taken. Web addresses are not taken in titles, lines or names.', url: 'That web address was not taken. It has to begin with https:// or http://.' };
+  async function submit() {
+    if (busy || !draft) return; const d = draft, x = d.x, say = t => { $('fnMsg').textContent = t; };
+    const title = $('fnTitle').value.trim(), line = $('fnLine').value.replace(/\s+/g, ' ').trim(), name = $('fnName').value.trim(), url = $('fnUrl').value.trim();
+    if (d.kind === 'link' && !url) { say('The web address is missing.'); $('fnUrl').focus(); return; }
+    if (!title) { say('It needs a title.'); $('fnTitle').focus(); return; }
+    busy = true; $('fnGo').disabled = true; say('Sending\u2026');
+    try {
+      const body = { title, line, name };
+      if (d.kind === 'link') Object.assign(body, { kind: 'link', url });
+      else if (d.kind === 'source') Object.assign(body, { kind: 'source', src: x.src, id: String(x.id), author: x.author || '', year: x.year || '', lang: x.lang || '', page: d.page });
+      else {
+        const page = Math.max(1, Math.min(BM.PAGES, Math.round(+$('fnPage').value) || 1)), at = Object.create(x); at.page = page - 1;
+        const p = await sharePlan(at);
+        Object.assign(body, { kind: p.own || p.found || d.words ? 'text' : 'place', page, code: p.code || await shareStore(p) });
+      }
+      const r = await net('/f', body), j = r.j || {};
+      if (r.status !== 200) say(WHY[j.field] || WHY[j.error] || (r.status === 404 ? 'The collection is not there yet.' : 'It was not taken. Try again later.'));
+      else {
+        LS.set('fname', name); draft = null; $('fnForm').classList.add('hidden');
+        say(j.status === 'shown' ? (j.again ? 'It is on the shelf already.' : 'It is on the shelf.') : (j.again ? 'It was sent in before, and waits for a look.' : 'It waits for a look first.'));
+        if (j.status === 'shown') { $('fnSee').classList.remove('hidden'); $('fnSee').onclick = async () => { await load(true); goBack(); list(j.id); }; }
+      }
+    } catch (e) { say(e.why || (e.store ? e.message : 'The collection could not be reached. Try again later.')); }
+    busy = false; $('fnGo').disabled = false;
+  }
+  $('fnGo').onclick = submit;
+
+  // ---------- from where a book is in hand ----------
+  // the reader's "More"
+  $('mPut').insertAdjacentHTML('afterend', '<button type="button" id="mShow" class="hidden"><b>Show it to everyone</b><span>Send it in to \u201cFound by visitors\u201d.</span></button>');
+  $('rMoreB').addEventListener('click', () => $('mShow').classList.toggle('hidden', !can() || !!(st.book && st.book.fb && !/^own/.test(st.book.fb.id))));   // the books of the front page are there for everybody already
+  $('mShow').onclick = () => { const b = st.book; if (!b) return; const at = Object.create(b); at.page = readerPage(b); goBack(); send(at); };
+  // a found passage
+  function finder(box) {
+    if (!can() || !lastFind) return; const found = lastFind;
+    box.querySelectorAll('.card.vol').forEach((card, k) => {
+      const v = found.vols[k], b = document.createElement('button'); if (!v) return; b.type = 'button'; b.className = 'wide fn-show'; b.textContent = 'Show it to everyone';
+      b.onclick = () => send({ c: v.coords, recipe: found.recipeFor(k), page: Math.floor(v.runs[0][0] / BM.PAGE), runs: v.runs, name: found.text.replace(/\s+/g, ' ').trim().slice(0, 60) });
+      card.appendChild(b);
+    });
+  }
+  // a book the reader put on his own front page
+  async function front(id) {
+    const it = FP.item(id); if (!it) return; const f = it.find, w = f && f.ref && f.ref.w, own = /^own/.test(w ? w[0] : id) ? (w ? w[0] : id) : '';
+    try {
+      if (own) { const o = FP.item(own), lang = FP.ed(o).lang; send({ fb: { id: own, lang, title: it.slip }, recipe: frontRecipe(own, lang), page: f && f.ref.page || 0, c: null, runs: [] }); return; }
+      const c = await withWork('Finding its place\u2026', () => frontCoords(id), 20000);
+      send({ c, recipe: c.r, page: f && f.ref.page || 0, runs: [], name: it.slip });
+    } catch (e) { if (!e.cancelled) toast('Its place could not be found: ' + e.message, 4000); }
+  }
+
+  document.head.insertAdjacentHTML('beforeend', '<style>'
+    + '#fnRow .fb.chosen .slip{background-color:#f6e3ae}#fnRow>p a{color:#f4ecdb}.fn-chosen{display:inline-block;padding:0 7px;border-radius:3px;background:var(--ox);color:var(--ivory);font-size:13px;letter-spacing:.04em}'
+    + '#fnEnd{padding:2px var(--pad) 10px;background:var(--night)}#fnRow .fn-done,#fnItems .fn-done{font:400 14px/44px var(--cond);color:inherit;opacity:.7}'
+    + '#fnTabs{display:flex;gap:8px;margin:0 0 12px}#fnTabs button{flex:1}#fnItems .fn-e{margin:0 0 12px;overflow-wrap:anywhere}#fnItems .fn-e.chosen{border-left:3px solid var(--ox)}#fnItems h3{margin:2px 0;font:500 20px/1.25 var(--cond)}#fnItems p{margin:6px 0}#fnItems .row button{flex:1}'
+    + '.fn-foot{display:flex;justify-content:space-between;align-items:center;gap:10px}.fn-foot button{flex:none}.fn-show{margin-top:8px;width:100%;min-height:46px}'
+    + '#fnForm label.f{display:block;margin:10px 0}#fnAll b{font-weight:500}#fnMsg{font:500 17px/1.35 var(--cond)}#fnSend .wide,#fnList .wide{display:block;width:100%;min-height:48px}</style>');
+
+  // asked for only when the game is ready, and again when the front page comes back
+  (function ready() { if (!FP.ready) { setTimeout(ready, 250); return; } draw(); if (FP.on) FP.draw(); setTimeout(async () => { const had = can(); await load(true); if (had !== can() && FP.on) FP.draw(); }, 600); })();
+  $('bFront').addEventListener('click', () => load());
+
+  
+  return { can, send, entries, list, open, finder, front, load };
+})();
+window.BabelFound = BabelFound;
+
+// =====================================================================
 // The lobby's picture: one small shader for everything in it (a hundredth of the library's), its pictures (marble, carpet, a sheet with the slips, a sheet with the
 // signs, the gallery's drawings), the light worked out beforehand (lobby-bake.js) and a small picture of the room itself for what the polished stone mirrors.
 // Nothing here knows the library; LOB (lobby.js) decides what stands on the shelves and hangs on the walls.
@@ -15023,7 +15256,7 @@ let lobFace = null;
 function lobDrawing() { // the page on the easel: rings, drawn with letters
   if (lobFace) return lobFace; const S = ' .:-=+*#%@'; return lobFace = Array.from({ length: 40 }, (_, y) => Array.from({ length: 80 }, (_, x) => { const u = (x - 39.5) / 40, v = (y - 19.5) / 20, r = Math.hypot(u, v), a = Math.atan2(v, u); if (r > 0.97) return ' '; const k = 0.5 + 0.5 * Math.sin(r * 15 - a * 3); return S[Math.max(0, Math.min(9, Math.round(k * k * (1.1 - 0.5 * r) * 9)))]; }).join(''));
 }
-function lobText(q) { const k = q.key, t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
+function lobText(q) { const k = q.key, t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
 function lobSigns(all) { // draws again what has changed
   const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
@@ -15036,9 +15269,13 @@ function lobLists() {
   const rows = FP.rowList(), all = r => FP.items(r), mine = b => b.kind === 'own' || b.kind === 'find', more = rows.slice(2).flatMap(all);
   return { worth: all('A').filter(b => !mine(b) && !/^(new|series)$/.test(b.kind)), curios: all('B').filter(b => !mine(b) && b.kind !== 'series'), pairs: rows.flatMap(all).filter(b => b.kind === 'series'), yours: all('A').concat(all('B')).filter(mine).concat(more.filter(b => b.kind !== 'series'), [FP.item('new')]) };
 }
+// "Found by visitors" (found.js) has no case of its own (the room's light is baked): the lower shelf of "Your books" is theirs while there are any
+const lobVisitors = () => window.BabelFound ? BabelFound.entries() : [];
 function lobShelves() { // which book stands in which place
   const L = lobLists(), put = new Map(), N = LOBBY.CASE.SLOTS, by = {}; for (const s of LOB.B.slots) (by[s.id] = by[s.id] || []).push(s);
-  for (const id of ['worth', 'curios', 'yours']) { const S = by[id]; if (!S) continue; const l = L[id], pages = l.length > N ? Math.ceil(l.length / (N - 1)) : 1, p = (LOB.page[id] || 0) % pages, show = pages > 1 ? l.slice(p * (N - 1), (p + 1) * (N - 1)) : l; show.forEach((b, i) => put.set(S[i].no, { item: b, slip: b.kind === 'new' ? 'Add your own' : b.slip || FP.ed(b).title })); if (pages > 1) put.set(S[N - 1].no, { more: id, slip: 'More books' }); }
+  const V = lobVisitors(), half = LOBBY.CASE.COLS;
+  for (const id of ['worth', 'curios', 'yours']) { const S = by[id]; if (!S) continue; const N = id === 'yours' && V.length ? half : LOBBY.CASE.SLOTS, l = L[id], pages = l.length > N ? Math.ceil(l.length / (N - 1)) : 1, p = (LOB.page[id] || 0) % pages, show = pages > 1 ? l.slice(p * (N - 1), (p + 1) * (N - 1)) : l; show.forEach((b, i) => put.set(S[i].no, { item: b, slip: b.kind === 'new' ? 'Add your own' : b.slip || FP.ed(b).title })); if (pages > 1) put.set(S[N - 1].no, { more: id, slip: 'More books' }); }
+  if (by.yours && V.length) { const S = by.yours, room = S.length - half, l = V.length > room ? V.slice(0, room - 1) : V; l.forEach((e, i) => put.set(S[half + i].no, { found: e, slip: e.title.length > 44 ? e.title.slice(0, 42) + '\u2026' : e.title })); if (V.length > room) put.set(S[S.length - 1].no, { foundAll: true, slip: 'All of them' }); }
   if (by.pairs) L.pairs.slice(0, 4).forEach((s, i) => FP.serOf(s.ser.id).slice(0, 2).forEach((v, k) => put.set(by.pairs[i * 2 + k].no, { item: v, pair: s, slip: v.slip })));
   if (by.table) lobTable().slice(0, 4).forEach((x, i) => put.set(by.table[i].no, { shared: x, slip: x.name }));
   const g = LOB.paper.getContext('2d'), old = LOB.put; let n = 0; for (const [no, x] of put) { const was = LOB.slip && LOB.slip[no]; if (was !== x.slip) { ldSlip(g, no, x.slip); (LOB.slip = LOB.slip || {})[no] = x.slip; n++; } } const same = old.size === put.size && [...put.keys()].every(k => old.has(k)); LOB.put = put;
@@ -15084,6 +15321,8 @@ function lobReadBook(x, lang) {
 function lobGot(x) { if (!x.shared.fresh) return; const S = BabelShare; S.note.gone(); if (S.pending === x.shared.got) S.pending = null; const q = LOBAT.get(lobKey(x)); lobShared(x.shared.got, lobName(q)); }
 function lobName(q) { if (!q || !q.ref) return ''; const r = q.ref; if (r.w) { const b = FP.item(r.w[0]); return b ? b.slip || FP.ed(b).title : ''; } if (r.head) return r.head.title || ''; const b = r.r && r.r.b; return b && b.t ? b.t.replace(/\s+/g, ' ').trim().slice(0, 34) : 'Book ' + BM.fmtInt((q.c || { vol: 0 }).vol + 1); }
 function lobBook(x) { // the list for one place on a shelf or on the table
+  if (x.foundAll) return [['See all of them', () => BabelFound.list()]];
+  if (x.found) { const e = x.found, walk = e.kind === 'place' || e.kind === 'text'; return [[e.kind === 'link' ? 'Open the page' : 'Read', () => BabelFound.open(e, 'read')]].concat(walk ? [['Walk to it', () => { lobKeep(); BabelFound.open(e, 'walk'); }]] : [], [['About it, and report', () => BabelFound.list(e.id)]]); }
   if (x.more) return [['See more books', () => { LOB.page[x.more] = (LOB.page[x.more] || 0) + 1; lobShelves(); }]];
   if (x.shared) { const A = [['Read', () => lobReadBook(x)], ['Take', () => { lobTake(x); }], ['Go there', () => lobWith(x, q => { lobGot(x); lobKeep(); standBefore(q.c, lobName(q)); })]]; if (!x.shared.fresh) A.push(['Take it off the table', () => { LS.set('shared', LS.get('shared', []).filter(y => JSON.stringify(y.got) !== JSON.stringify(x.shared.got))); lobContents(); }]); return A; }
   const b = x.item; if (b.kind === 'new') return [['Paste a text', () => FP.act('paste', 'new')], ['Choose a file', () => FP.act('file', 'new')]];

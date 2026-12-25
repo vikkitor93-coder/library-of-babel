@@ -123,6 +123,7 @@ const FP = (function () {
     const act = (what, cls, text) => `<button type="button" class="${cls}" data-do="${what}">${text}</button>`;
     const go = b.kind === 'new' ? act('paste', 'rd', 'Paste a text') + act('file', 'wk2', 'Choose a file') : life ? act('life', 'rd', 'Answer the questions') : act('read', 'rd', a && a.end ? 'Read again' : a && a.p > 0 ? 'Go on, page ' + (a.p + 1) : 'Read') + act('walk', 'wk', 'Walk to it') + (b.kind === 'find' ? act('gal', 'wk', 'To the gallery') : '');
     const can = fp.can(b), more = (a && a.p > 0 && !a.end ? act('start', 'ln', 'From the start') : '') + (b.kind === 'life' && fp.life ? act('life', 'ln', 'Change my answers') : '') + (b.kind !== 'new' && !life ? act('save', 'ln', 'Save as a file') : '')
+      + (/^(own|find)$/.test(b.kind) && window.BabelFound && BabelFound.can() ? act('show', 'ln', 'Show it to everyone') : '')
       + (can ? (b.kind !== 'life' ? act('edit', 'ln', 'Edit') : '') + act('move', 'ln', 'Move') + (b.kind === 'own' ? act('place', 'ln', 'Change its place') : '') + act('remove', 'ln', b.kind === 'find' ? 'Take it off' : 'Delete') : '');
     const note = b.kind === 'life' && fp.life ? LIFE.care(fp.life) ? 'A page for you.' : 'The book about you, as far as it goes. It stood on its shelf before you were born.' : e.note;
     box.innerHTML = `<h3${e.lang && e.lang !== 'en' ? ` lang="${esc(e.lang)}"` : ''}>${esc(b.kind === 'life' && fp.life ? lifeTitle() : e.title)}</h3>` + (by || b.ed.length > 1 ? `<p class="by"><span>${esc(by)}</span>${b.ed.length > 1 ? `<span class="lang" role="group" aria-label="Language">${b.ed.map(x => `<button type="button" data-lang="${esc(x.lang)}" class="${x === e ? 'on' : ''}" aria-pressed="${x === e}">${esc(x.name || x.lang)}</button>`).join('')}</span>` : ''}</p>` : '')
@@ -135,9 +136,9 @@ const FP = (function () {
     if (on && !still) { const s = box.querySelector('.fs-x'), l = on.offsetLeft, r = l + on.offsetWidth, m = 30; if (l - m < s.scrollLeft) s.scrollTo({ left: l - m, behavior: 'smooth' }); else if (r + m > s.scrollLeft + s.clientWidth) s.scrollTo({ left: r + m - s.clientWidth, behavior: 'smooth' }); }
   };
   // one section for every shelf there is now
-  const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (!want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } };
+  const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (s.id !== 'fnRow' && !want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } for (const id of ['fnRow', 'fnEnd']) if ($(id)) box.appendChild($(id)); };   // found.js's own row stays last
   fp.draw = row => { sections(); for (const r of row && fp.rowList().includes(row) ? [row] : fp.rowList()) { const old = $('fp' + r).querySelector('.fs-x'), x = old ? old.scrollLeft : null; shelf(r); const s = $('fp' + r).querySelector('.fs-x'), on = s.querySelector('.on'); if (x != null) s.scrollLeft = x; if (on && (on.offsetLeft < s.scrollLeft || on.offsetLeft + on.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2; $('fp' + r).classList.toggle('hidden', !fp.items(r).length); } if (fp.after) fp.after(); };
-  fp.card = card;
+  fp.card = card; fp.fit = fit;
   fp.do = (what, id, from) => { if (fp.act) return fp.act(what, id); fp.wait = [what, id]; if (from) { from.classList.add('busy'); from.textContent = 'One moment\u2026'; } };
   // ---------- the button at the bottom: progress while the library is built, then the way in ----------
   fp.say = m => { const t = $('loadMsg'); if (t) t.textContent = m; if (!fp.ready) $('fpInT').textContent = fp.wantIn ? 'Going in, one moment\u2026' : m; };
@@ -150,7 +151,7 @@ const FP = (function () {
   if (document.fonts && document.fonts.load) document.fonts.load('600 17px Slip').then(() => { if (fp.on) document.querySelectorAll('#fpRows .slip>span').forEach(fit); }).catch(() => {});
   $('fpRows').innerHTML = '<section class="fs" id="fpA"></section><section class="fs" id="fpB"></section>';
   $('fpRows').addEventListener('click', e => {
-    const b = e.target.closest('button'), sec = b && b.closest('.fs'); if (!sec) return; const row = sec.id.slice(2);
+    const b = e.target.closest('button'), sec = b && b.closest('.fs'); if (!sec || sec.id === 'fnRow') return; const row = sec.id.slice(2);
     if (b.classList.contains('fb')) fp.pick(row, b.dataset.id); else if (b.dataset.lang != null) { fp.lang[fp.sel[row]] = b.dataset.lang; put('lang', fp.lang); fp.draw(row); } else if (b.dataset.do) fp.do(b.dataset.do, fp.sel[row], b);
   });
   $('fp').addEventListener('scroll', () => fp.spots(), { passive: true });
