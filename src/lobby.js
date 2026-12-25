@@ -290,7 +290,5 @@ document.querySelectorAll('[data-lob]').forEach(b => b.onclick = async () => {
   if (!LOB.on) { if (FP.on) FP.goal = 'lobby'; await lobGo(); } if (!LOB.on) return; if (w === 'shared') { lobGlide(0.25, -0.75, 0, -0.55); toast('It lies on the table.'); }
   if (w === 'gallery') { toast('Drawing twelve pictures\u2026'); await wallSample(); lobSpawn([7.4, 0, -Math.PI / 2]); toast('Twelve sample drawings hang in the gallery.'); } if (w === 'people') { if (!START.done) { toast('The library is still getting ready: they come with it.'); return; } lobPeopleSample(); lobSpawn(); } if (w === 'edit') lobEdit();
 });
-Object.assign(window.BabelLobby, { mirror: ldMirror, LOBPEOPLE, lobPeopleSample, LOB, LD, lobGo, lobLeave, lobHit, lobWhat, lobUse, lobSpawn, lobLists, lobLabel, lobShared, lobFind, lobPrep, lobSigns, lobContents, lobSize, frame: lobFrame, lobMe, lobSit, lobStand, lobTop, lobFoot, lobRim, lobRoof, lobInside, lobPush, lobWalk, lobSeat, lobStill, lobSeen, lobLook, LOBM, LBODY, get LSHOW() { return LSHOW; }, lshowSet: k => lshowSet(k), lobTourStart: f => { LOB.tourOn = false; LOB.tour = lobTour(f); } });
-// for tests: the keys without a keyboard
-window.__drive = v => { input.mx = v[0]; input.my = v[1]; }; window.__jump = () => { pl.jumpQ = true; }; window.__run = (run, crouch) => { pl.sprint = run; pl.crouch = crouch; };
+Object.assign(window.BabelLobby, { mirror: ldMirror, LOBPEOPLE, lobPeopleSample, LOB, LD, lobGo, lobLeave, lobHit, lobWhat, lobUse, lobSpawn, lobLists, lobLabel, lobShared, lobFind, lobPrep, lobSigns, lobContents, lobSize, frame: lobFrame });
 /*@/dev*/

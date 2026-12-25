@@ -17657,9 +17657,7 @@ document.querySelectorAll('[data-lob]').forEach(b => b.onclick = async () => {
   if (!LOB.on) { if (FP.on) FP.goal = 'lobby'; await lobGo(); } if (!LOB.on) return; if (w === 'shared') { lobGlide(0.25, -0.75, 0, -0.55); toast('It lies on the table.'); }
   if (w === 'gallery') { toast('Drawing twelve pictures\u2026'); await wallSample(); lobSpawn([7.4, 0, -Math.PI / 2]); toast('Twelve sample drawings hang in the gallery.'); } if (w === 'people') { if (!START.done) { toast('The library is still getting ready: they come with it.'); return; } lobPeopleSample(); lobSpawn(); } if (w === 'edit') lobEdit();
 });
-Object.assign(window.BabelLobby, { mirror: ldMirror, LOBPEOPLE, lobPeopleSample, LOB, LD, lobGo, lobLeave, lobHit, lobWhat, lobUse, lobSpawn, lobLists, lobLabel, lobShared, lobFind, lobPrep, lobSigns, lobContents, lobSize, frame: lobFrame, lobMe, lobSit, lobStand, lobTop, lobFoot, lobRim, lobRoof, lobInside, lobPush, lobWalk, lobSeat, lobStill, lobSeen, lobLook, LOBM, LBODY, get LSHOW() { return LSHOW; }, lshowSet: k => lshowSet(k), lobTourStart: f => { LOB.tourOn = false; LOB.tour = lobTour(f); } });
-// for tests: the keys without a keyboard
-window.__drive = v => { input.mx = v[0]; input.my = v[1]; }; window.__jump = () => { pl.jumpQ = true; }; window.__run = (run, crouch) => { pl.sprint = run; pl.crouch = crouch; };
+Object.assign(window.BabelLobby, { mirror: ldMirror, LOBPEOPLE, lobPeopleSample, LOB, LD, lobGo, lobLeave, lobHit, lobWhat, lobUse, lobSpawn, lobLists, lobLabel, lobShared, lobFind, lobPrep, lobSigns, lobContents, lobSize, frame: lobFrame });
 /*@/dev*/
 
 // =====================================================================
@@ -17748,6 +17746,9 @@ function lobStill() { LOB.sit = null; LOB.air = false; LOB.vy = 0; LOB.good = nu
 // ---------- what one's own body does now, for whoever draws it (a mirror) and for the others (lobby-mp.js) ----------
 LOB.q = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, air: false, crouch: false, sprint: false, sit: null, gesture: null };
 function lobMe() { const m = LOB.me, q = LOB.q, g = LOB.ges, t = g ? (performance.now() - g.at) / 1000 : 0; q.x = m.x; q.y = m.y; q.z = m.z; q.yaw = m.yaw; q.pitch = m.pitch; q.vy = LOB.air ? LOB.vy : 0; q.air = !!LOB.air; q.crouch = !!pl.crouch; q.sprint = !!pl.sprint; q.sit = lobSeated() ? LOB.sit.s : null; q.gesture = g && t < LBODY.GLEN[g.n] ? { n: g.n, t } : null; return q; }
+/*@dev*/
+Object.assign(window.BabelLobby, { lobMe, lobSit, lobStand, lobStill, lobTop, lobFoot, lobRim, lobRoof, lobInside, lobPush, lobWalk, lobSeat, lobSeen, lobLook, LOBM, LBODY });
+/*@/dev*/
 
 // =====================================================================
 // Others in the lobby: the page's side of babel-live (PROTOCOL.md of the server). Entering the lobby joins the one for everybody; "Play alone" is a choice that is remembered.
@@ -20408,6 +20409,9 @@ function lobTourKeys(dt, mx, my) { const g = LOB.tour, r = LOB.tourOn ? g.next(d
   $('dSayAll').onclick = async () => { if (!await into()) return; let i = 0; for (const p of MP.players.values()) if (p.fake) setTimeout(() => sayHear(p, 'f', Math.floor(Math.random() * SAYS.length)), 700 * i++); if (!i) toast('Nobody is here: press one of the two buttons with five first.'); };
   setInterval(() => { if ($('dev').classList.contains('hidden') || !LOB.on || LOB.tour) return; $('dBody').textContent = 'Bodies worked out in the last picture: ' + LOBPEOPLE.drawn + ' of ' + MP.players.size + ' \u00b7 the others\u2019 share of a picture: ' + LOBPEOPLE.ms.toFixed(2) + ' ms, at most ' + MP.worst.toFixed(1); }, 1000);
 }
+Object.assign(window.BabelLobby, { LSHOW, lshowSet, lobTourStart: f => { LOB.tourOn = false; LOB.tour = lobTour(f); } });
+// for tests: the keys without a keyboard
+window.__drive = v => { input.mx = v[0]; input.my = v[1]; }; window.__jump = () => { pl.jumpQ = true; }; window.__run = (run, crouch) => { pl.sprint = run; pl.crouch = crouch; };
 
 
 // =====================================================================

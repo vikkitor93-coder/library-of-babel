@@ -84,3 +84,6 @@ function lobStill() { LOB.sit = null; LOB.air = false; LOB.vy = 0; LOB.good = nu
 // ---------- what one's own body does now, for whoever draws it (a mirror) and for the others (lobby-mp.js) ----------
 LOB.q = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, air: false, crouch: false, sprint: false, sit: null, gesture: null };
 function lobMe() { const m = LOB.me, q = LOB.q, g = LOB.ges, t = g ? (performance.now() - g.at) / 1000 : 0; q.x = m.x; q.y = m.y; q.z = m.z; q.yaw = m.yaw; q.pitch = m.pitch; q.vy = LOB.air ? LOB.vy : 0; q.air = !!LOB.air; q.crouch = !!pl.crouch; q.sprint = !!pl.sprint; q.sit = lobSeated() ? LOB.sit.s : null; q.gesture = g && t < LBODY.GLEN[g.n] ? { n: g.n, t } : null; return q; }
+/*@dev*/
+Object.assign(window.BabelLobby, { lobMe, lobSit, lobStand, lobStill, lobTop, lobFoot, lobRim, lobRoof, lobInside, lobPush, lobWalk, lobSeat, lobSeen, lobLook, LOBM, LBODY });
+/*@/dev*/

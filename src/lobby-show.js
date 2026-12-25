@@ -33,3 +33,6 @@ function lobTourKeys(dt, mx, my) { const g = LOB.tour, r = LOB.tourOn ? g.next(d
   $('dSayAll').onclick = async () => { if (!await into()) return; let i = 0; for (const p of MP.players.values()) if (p.fake) setTimeout(() => sayHear(p, 'f', Math.floor(Math.random() * SAYS.length)), 700 * i++); if (!i) toast('Nobody is here: press one of the two buttons with five first.'); };
   setInterval(() => { if ($('dev').classList.contains('hidden') || !LOB.on || LOB.tour) return; $('dBody').textContent = 'Bodies worked out in the last picture: ' + LOBPEOPLE.drawn + ' of ' + MP.players.size + ' \u00b7 the others\u2019 share of a picture: ' + LOBPEOPLE.ms.toFixed(2) + ' ms, at most ' + MP.worst.toFixed(1); }, 1000);
 }
+Object.assign(window.BabelLobby, { LSHOW, lshowSet, lobTourStart: f => { LOB.tourOn = false; LOB.tour = lobTour(f); } });
+// for tests: the keys without a keyboard
+window.__drive = v => { input.mx = v[0]; input.my = v[1]; }; window.__jump = () => { pl.jumpQ = true; }; window.__run = (run, crouch) => { pl.sprint = run; pl.crouch = crouch; };
