@@ -141,24 +141,38 @@ function roomTick(out) { // the player changed sides (fell across, teleported) o
   roomSort(); for (const m of lib.children) if (m.isInstancedMesh && !m.userData.rep) roomFill(m);
   EDGE.key = ''; if (typeof refreshOverlays === 'function') refreshOverlays();
 }
-// ---------- things that repeat along the corridor: real pieces near the player, a flat picture further away ----------
-const REP = { list: [], key: '', R: 17 };
+// ---------- things that repeat along the corridor: real pieces near the player, the far drawing further away ----------
+// Nothing here may switch: it was a row of uprights, posts and beams that stood there all at once at a fixed distance, a new one every few steps. Now
+//  - where one model gives way to another (the round baluster to the light one, the light one to the picture of the railing, an upright to the one the shelf shader
+//    draws) both are there for a stretch and share the pixels between them: each has a range in its matrix (lo, hi, see LK_VS), worked out in the shader from
+//    where you are in that very picture (uRep), so the list below may be a step old. What one leaves out the other shows: never a hole
+//  - a piece without a stand-in further off (posts, beams) goes on to the end of the real gallery; `reach` in gallery-geo.js
+//  - at END metres along the gallery all that is real gives way to the far view, over EF metres. The real segments reach 64 m at least, so where they end is never seen
+// NF, FF: over how many metres it changes, near and at the end of the reach; M: how much further the list goes than anything shown
+const REP = { list: [], key: '', R: 17, NF: 0.9, FF: 3, M: 0.5, END: 62, EF: 14, soft: true };
+// how many pixels a metre is wide one metre away, in a picture in motion (not T.pr: a large screen that stands still draws a finer one, and what changed with it would count as motion again)
+const repPx = () => LK.vh() * (window.__forcePR || LK.prFor(LK.q.pr)) * camera.projectionMatrix.elements[5] / 2;
+// from where on the whole railing is drawn from its picture, posts and pipe too (world-far.js, RAIL_FS), and over how many metres it comes in: there a post is 5.5 to 4 pixels wide
+const railFrom = rr => Math.round(Math.max(rr, Math.min(REP.END - REP.EF - 12, 0.236 * repPx() / 5.5))), railOver = f => Math.min(12, Math.max(4, f * 0.35));
+// how far a piece goes on: on the floors over and under you a little less far; r.reach: 'rail': to where the railing's picture has replaced it, else so many metres; r.thin: until something so thick (metres) is a pixel and a half wide
+const repReach = (r, fi, rr) => fi ? rr * 0.8 : r.thin ? Math.max(rr, Math.min(45, Math.max(14, Math.round(r.thin * repPx() / 1.5)))) : r.reach === 'rail' ? (Math.abs(st.z) > railZ() ? railFrom(rr) + railOver(railFrom(rr)) + REP.FF + 0.5 : 1e4) : r.reach ? Math.max(r.reach, rr) : rr;
+const REP_THIN = { thin: 0.08 }, REP_RAIL = { reach: 'rail' };
 function repTick() {
   if (!REP.list.length || !lib) return;
-  const L = G.segLen, H = G.floorH, side = sideOf(st.z), rr = LK.repR || REP.R;
-  const key = Math.round(st.x / 0.8) + '|' + Math.round(st.y / 2) + '|' + side + '|' + EDGE.key + '|' + rr + ROOM.out; if (key === REP.key) return; REP.key = key;
+  const L = G.segLen, H = G.floorH, side = sideOf(st.z), rr = LK.repR || REP.R, soft = REP.soft && !SAFE.on, M = soft ? REP.M : 0, NF = soft ? REP.NF : 0;
+  LK.U.uRep.value.set(st.x, ROOM.out ? 0 : rr, side, st.y); LK.U.uRepF.value.set(soft ? 1 / REP.NF : 1e6, soft ? 1 / REP.FF : 1e6, soft ? Math.min(REP.END, REAL.SR * L - 1.5) : 1e9, 1 / REP.EF); { const f = railFrom(rr); LK.U.uRailB.value.set(soft ? f : 1e9, 1 / railOver(f)); }
+  const key = Math.round(st.x / 0.8) + '|' + Math.round(st.y / 0.8) + '|' + side + '|' + EDGE.key + '|' + rr + ROOM.out + soft + repReach(REP_THIN, 0, rr) + '|' + repReach(REP_RAIL, 0, rr); if (key === REP.key) return; REP.key = key;
   for (const q of REP.list) {
     const a = q.mesh.instanceMatrix.array, r = q.repeat; let n = 0;
     if (!ROOM.out) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) {
       if (typeof edgeAt === 'function' && EDGE.gR && edgeAt(fi, si) === 0) continue;
-      const dy = fi * H - 1.05 - st.y, near = m => Math.sqrt(Math.max(0, m * m - dy * dy)), lo = r.min ? near(r.min) / r.dx : 0, reach = r.max ? Math.min(near(r.max), rr) : fi === 0 ? rr : rr * 0.8, ox = side ? si * L + L : si * L, sg = side ? -1 : 1;
+      const dy = Math.abs(fi * H - 1.05 - st.y), near = (m, d) => Math.sqrt(Math.max(0, m * m - d * d)), far = repReach(r, fi, rr) + (r.behind && soft ? 0.3 : 0), lo = r.min ? Math.max(0, near(r.min - NF, dy + M) - M) / r.dx : 0, mx = r.max ? Math.min(r.max, far) : 0, reach = mx ? near(mx, Math.max(0, dy - M)) + M : far + M, ox = side ? si * L + L : si * L, sg = side ? -1 : 1;
       // piece i sits at ox + sg * (x0 + i dx): only the ones within reach of the player
       const c = ((st.x - ox) * sg - r.x0 - q.px) / r.dx, w = reach / r.dx, i0 = Math.max(0, Math.ceil(c - w)), i1 = Math.min(r.n - 1, Math.floor(c + w));
-      for (let i = i0; i <= i1 && n < q.cap; i++) { if (r.skip && r.skip.includes(i) || Math.abs(i - c) < lo) continue; const k = n++ * 16; a.fill(0, k, k + 16); a[k] = sg; a[k + 5] = 1; a[k + 10] = sg; a[k + 15] = 1; a[k + 12] = ox + sg * (r.x0 + i * r.dx); a[k + 13] = fi * H; }
+      for (let i = i0; i <= i1 && n < q.cap; i++) { if (r.skip && r.skip.includes(i) || Math.abs(i - c) < lo) continue; const k = n++ * 16; a.fill(0, k, k + 16); a[k] = sg; a[k + 5] = 1; a[k + 10] = sg; a[k + 15] = 1; a[k + 12] = ox + sg * (r.x0 + i * r.dx); a[k + 13] = fi * H; a[k + 3] = r.min || 0; a[k + 7] = mx ? -mx : r.behind ? far + M + REP.FF : far; a[k + 11] = sg * q.px; }
     }
     q.mesh.count = n; q.mesh.instanceMatrix.needsUpdate = true;
   }
-  LK.U.uRep.value.set(st.x, ROOM.out ? 0 : rr, side, 1);
 }
 // build the whole visible library from the applied template: one instanced mesh per look (batched)
 function buildLibrary() { runAll(libSteps()); }
@@ -282,7 +296,7 @@ function render() {
   // out over the chasm the real gallery gives way to the far view: over one metre, as a fine dither (it was a switch at once, with a metre of hysteresis: a pop of a quarter of the picture)
   // Beside your own gallery (falling, flying) the real floors over and under you fade by their distance, so the next one comes in softly when you pass a floor (it was a switch of a whole floor)
   const az = Math.abs(camera.position.z), free = SAFE.on || ROOM.keep, rk = free ? 1 : Math.min(1, Math.max(0, az - (railZ() - 6.5))), rg = free ? 0 : Math.min(1, Math.max(0, (railZ() - az) / 0.8));
-  LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
+  LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, LOD.pops ? 1 : 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
   preRender(); updateWaterFx(); npcRender(); lkDust(performance.now());
   lkRender(scene, camera);

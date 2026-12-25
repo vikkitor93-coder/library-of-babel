@@ -146,7 +146,7 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   tNoise: { value: LKX.white }, uShelf: { value: new THREE.Vector4(17.92, 0.05, 3.05, 64.01) },   // shelf front w, bottom y, x from, x to
   tBack: { value: LKX.black }, uPRail: { value: new THREE.Vector4(4.92, 1 / 16, -0.47, 1 / 1.93) },
   uDim: { value: new THREE.Vector4(1, 1, 1, 30) },                    // light across the chasm next to where you stand (night only), reached at this distance
-  uQ: { value: 2 }, uRep: { value: new THREE.Vector4(0, 0, 0, 0) }, uSeed: { value: new THREE.Vector4() }, uShelf2: { value: new THREE.Vector4(8, 0.457, 0.0381, 80) },
+  uQ: { value: 2 }, uRep: { value: new THREE.Vector4(0, 0, 0, 0) }, uRepF: { value: new THREE.Vector4(1, 0.33, 1e9, 1) }, uRailB: { value: new THREE.Vector2(1e9, 1) }, uSeed: { value: new THREE.Vector4() }, uShelf2: { value: new THREE.Vector4(8, 0.457, 0.0381, 80) },
   uEmA: { value: new THREE.Vector4(0, 0, 1, 1) }, uEmD: { value: new THREE.Vector4() }, uLast: { value: new THREE.Vector4() },   // where the books end (edges.js, edgeUniforms)
   tLeather: { value: LKX.flat }, tGap: { value: LKX.black },          // leather grain; which places on the shelves near by are empty
   // people come and go softly (npc.js): where you stand (x, feet), [x: gone, 1 / fade length, y: gone, 1 / fade length], the clock for those who appear
@@ -238,8 +238,11 @@ float stripGloss(vec3 P, vec3 R, float rough) {
 `;
 
 // ---------- the material: one shader for everything solid ----------
-const LK_VS = `
-varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec4 vGi; varying float vOcc;
+// At the edge of a triangle narrower than a pixel the numbers handed from corner to corner are worked out in the middle of the pixel, which may lie far outside of it: a soft shade in
+// a moulding came out as black there, and thin dark lines and dots flashed along the posts and the ceiling while walking. centroid: at a place inside of it
+const LK_CENT = '\n#if __VERSION__ >= 300\n#define CENT centroid\n#else\n#define CENT\n#endif\n';
+const LK_VS = LK_CENT + `
+varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec3 vRepK; CENT varying vec4 vGi; CENT varying float vOcc; uniform vec4 uRep, uRepF;
 #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
 varying vec3 vCol;
 #endif
@@ -257,6 +260,12 @@ void main() {
   #ifdef USE_INSTANCING
     mat3 m3 = mat3(instanceMatrix); n /= vec3(dot(m3[0], m3[0]), dot(m3[1], m3[1]), dot(m3[2], m3[2])) + 1e-12; n = m3 * n;
     p = (instanceMatrix * vec4(p, 1.0)).xyz; mx = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz; turned = instanceMatrix[0][0];
+  #endif
+  vRepK = vec3(0.0, 1.0, 0.0);
+  #if defined(USE_INSTANCING) && !defined(FADES)
+    // a piece that repeats along the corridor (world.js, repTick) is there from lo to hi metres from you (hi < 0: as the crow flies, else along the gallery): shown where the dither is between these two numbers
+    vec3 rk = vec3(instanceMatrix[0][3], instanceMatrix[1][3], mx.x + instanceMatrix[2][3] - uRep.x);
+    if (rk.y != 0.0) { float d2 = length(vec2(rk.z, instanceMatrix[3].y - 1.05 - uRep.w)); vRepK = vec3(clamp((rk.x - d2) * uRepF.x, 0.0, 1.0), rk.y < 0.0 ? clamp((-rk.y - d2) * uRepF.x, 0.0, 1.0) : clamp((rk.y - abs(rk.z)) * uRepF.y, 0.0, 1.0), rk.y < 0.0 ? 1.0 : rk.x > 0.0 ? 2.0 : 3.0); }
   #endif
   #ifdef USE_SKINNING
     vRp = position; vRn = normal;   // cloth pattern moves with the person
@@ -279,7 +288,8 @@ void main() {
   vec3 wn = (vec4(normalMatrix * n, 0.0) * viewMatrix).xyz; vWn = wn / max(length(wn), 1e-6);
   // which segment and floor this object belongs to (from its own place, so patterns never slide or tear)
   vCell = vec2(floor((mx.x + (turned < -0.5 ? -0.5 : 0.5)) / uG.x), floor((mx.y + 0.31) / uG.y));
-  vTuv = uv; vOcc = occ; vGi = vec4(gi.rgb * gi.rgb * uFin2.w, gi.a);
+  float oc = occ; if (oc > 1.0) oc = (oc - 1.0) * (1.0 - smoothstep(4.5, 7.5, length(w.xyz - cameraPosition)));      // the shade of a line thinner than a pixel further off (gallery-geo.js, panel)
+  vTuv = uv; vOcc = oc; vGi = vec4(gi.rgb * gi.rgb * uFin2.w, gi.a);
   #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
     vCol = vec3(1.0);
     #ifdef USE_COLOR
@@ -318,12 +328,12 @@ vec3 lkEnv(vec3 P, vec3 R, float rough) {
 float ggx(float nh, float a) { float a2 = a * a, d = max(nh * nh * (a2 - 1.0) + 1.0, 1e-3); return a2 / (3.1416 * d * d); }
 vec3 lampGloss(vec3 P, vec3 n, vec3 V, float rough, vec4 lp, vec3 lc) { vec3 d = lp.xyz - P; float r2 = dot(d, d); if (r2 > lp.w * lp.w) return vec3(0.0); float r = sqrt(r2); vec3 l = d / max(r, 1e-3), hv = l + V; hv /= max(length(hv), 1e-3); float nl = max(dot(n, l), 0.0); return lc * min(24.0, ggx(clamp(dot(n, hv), 0.0, 1.0), max(0.06, rough * rough)) * 0.8) * nl / (r2 + 0.3) * step(r, lp.w); }
 `;
-const LK_FS = `
+const LK_FS = LK_CENT + `
 uniform vec3 diffuse, emissive; uniform float roughness, metalness, opacity;
 #ifdef USE_SKINNING
 varying vec3 vRp, vRn;
 #endif
-varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec4 vGi; varying float vOcc;
+varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec3 vRepK; CENT varying vec4 vGi; CENT varying float vOcc;
 #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
 varying vec3 vCol;
 #endif
@@ -336,7 +346,7 @@ uniform samplerCube envMap; uniform float flipEnvMap;
 uniform sampler2D tFin, tDet;
 uniform vec4 uFin;    // 1/metres of the image (0 = none, negative = uses the mesh uv), 1/metres of the detail (negative = by the mesh uv, which is in metres), detail strength, polish (mirror) 0..1
 uniform vec4 uFin2;   // detail also shades (0/1), emissive follows the strips (0/1), emissive brightness, scale of baked vertex light
-uniform vec4 uRealK;
+uniform vec4 uRealK, uRep, uRepF;
 ${LK.GLSL}${LK.ENV}
 #ifdef FADES
 varying float vFade;
@@ -345,8 +355,12 @@ void main() {
   #ifdef FADES
     if (vFade < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= vFade) discard;   // a fine dither, no blending needed
   #endif
+  #ifndef FADES
+    if (vRepK.y - vRepK.x < 0.999) { float dt = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))); if (dt < vRepK.x || dt >= vRepK.y) discard; }   // one model of a repeated piece giving way to the next: what this one leaves out the other one shows
+  #endif
   #ifndef PEOPLE
     if (uRealK.x * (1.0 - uRealK.z) < 0.999 && abs(vWp.z) > uG.z - 0.6 && uGS.z < 0.5) {   /* never in the pictures the far view takes of the real pieces (uGS.z: capture) */ float rk = uRealK.x * mix(1.0, clamp((1.09 - abs(vCell.y - uRealK.y)) / 0.4, 0.0, 1.0), uRealK.z); if (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= rk) discard; }   // the real gallery fading into the far view (not what you carry, not people)
+    float fe = (uRepF.z - abs(vWp.x - uRep.x)) * uRepF.w; if (fe < 1.0 && uGS.z < 0.5 && abs(vWp.z) > uG.z - 0.6 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= fe) discard;   // far along your own gallery too the real one gives way to the far view, always at the same distance: so nothing changes when the library moves its anchor by a segment
   #endif
   vec4 base = vec4(diffuse, opacity); vec3 alb;
   #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
@@ -427,6 +441,12 @@ void main() {
   if (el > 0.02) { float d = abs(-P.z - uStrip.x) / max(uStrip.z, 0.01), fall = uFin2.y > 0.5 ? (d < 1.6 ? 1.0 - 0.55 * min(d * d, 1.0) : 0.8) : 0.42 + 0.58 * nv * nv; emc *= min(1.0, 2.3 / el) * fall; }
   vec4 o = lkOut(col + emc, glow);
   if (uGS.z < 0.5 && base.a < 0.999) o.a = base.a;
+  if (uRealK.w > 0.5) { // dev, Pops: which model this is. Green: the one close to you, yellow: the lighter one, blue-green: a piece with only one model; red: where one gives way to another
+    bool f = vRepK.y - vRepK.x < 0.999;
+    #ifndef PEOPLE
+      f = f || (abs(vWp.z) > uG.z - 0.6 && (uRepF.z - abs(vWp.x - uRep.x)) * uRepF.w < 1.0);
+    #endif
+    if (f || vRepK.z > 0.5) o.rgb = mix(o.rgb, (f ? vec3(1.0, 0.1, 0.05) : vRepK.z < 1.5 ? vec3(0.1, 0.85, 0.1) : vRepK.z < 2.5 ? vec3(1.0, 0.85, 0.0) : vec3(0.0, 0.8, 0.8)) * (0.3 + 0.9 * lum(o.rgb)), 0.6); }
   gl_FragColor = o;
 }`;
 LK.matVer = 0;
@@ -593,6 +613,18 @@ vec3 shelfFar(vec3 Ef, float slope, float kd, float y, float xc, float su, float
     spine = mix(spine, vec3(mix(0.05, 0.26, smoothstep(3.0, 14.0, wr))), min(1.0, a / (2.0 * h))); }     // a single place is a dark slit, a wide hole is light inside
   return (cs * spine + cg * gap + cb * BOARD * 0.9) * Ef;
 }
+// The slim uprights between the bays, for eyes far enough away. Near you they are real pieces (gallery-geo.js) which stand 8 cm in front of the spines, so walking along the
+// gallery you see their sides more than their fronts: each hides a strip of books that is longer the more slanting the view. This is that strip on the plane of the
+// spines, exactly where the real one hides it, as its share of the pixel, down to where one stands behind the other and no books are left between them.
+// u: along the shelves, su: how far the ray moves along per metre into the shelf, h: how far the fronts stand before the plane looked at, fx: the pixel there
+// Gives x: share of the pixel, y: share of the front in it, z: where on the side it lies (0 at the books, 1 at the front)
+float upI(float x, float w) { float i = floor(x); return i * w + min(x - i, w); }
+vec3 shelfUp(float u, float su, float h, float fx) {      // its front edges are broken by 6 mm
+  float b = uShelf2.z * uShelf2.w, a = abs(su), e = a * h, W = UPR + max(UPR + a * (h - 0.006), 0.72 * UPR + e), v = u + (su < 0.0 ? W - UPR : UPR), x = v / b, w = min(W / b, 1.0), p = 0.5 * fx / b, n = floor((uShelf.w - uShelf.z) / b + 0.5);
+  if (x < 1.0 || x > n && W < b || u > n * b) return vec3(0.0);        // at both ends of the case stand the pilasters
+  float t = v - floor(x) * b; t = su > 0.0 ? t : W - t; t += b * floor(max(W - t, 0.0) / b);
+  return vec3(clamp((upI(x + p, w) - upI(x - p, w)) / (2.0 * p), 0.0, 1.0), mix(clamp((t - e) / max(fx, 1e-5) + 0.5, 0.0, 1.0), 2.0 * UPR / W, smoothstep(0.4, 1.2, fx / W)), mix(clamp(t / max(e, 1e-4), 0.0, 1.0), 0.5, smoothstep(0.4, 1.2, fx / W)));
+}
 #ifndef FARSHELF
 uniform sampler2D tLeather;
 // the spine as a slice of a cylinder. e: where the ray passes the plane of the crests, from the middle of the book towards where it is going;
@@ -725,14 +757,20 @@ vec3 shelfShade(vec3 P, vec3 D, vec3 gx, vec3 gy, vec2 cell, vec3 rel, float d0)
 #endif
 }
 `;
-const LK_SHELF_FS = `
-varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec4 vGi; varying float vOcc; uniform vec4 uRealK;
+const LK_SHELF_FS = LK_CENT + `
+#define UPSTONE vec3(0.808, 0.805, 0.795)
+#define UPAO 0.55
+varying vec3 vWp, vWn; varying vec2 vTuv, vCell; CENT varying vec4 vGi; CENT varying float vOcc; uniform vec4 uRealK, uRep, uRepF;
 ${LK.GLSL}${LK.ENV}${LK.SHELF}
 void main() {
   if (uRealK.x * (1.0 - uRealK.z) < 0.999 && uGS.z < 0.5) { float rk = uRealK.x * mix(1.0, clamp((1.09 - abs(vCell.y - uRealK.y)) / 0.4, 0.0, 1.0), uRealK.z); if (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= rk) discard; }
+  float fe = (uRepF.z - abs(vWp.x - uRep.x)) * uRepF.w; if (fe < 1.0 && uGS.z < 0.5 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= fe) discard;
   float sg = vWp.z > 0.0 ? -1.0 : 1.0; vec3 P = vec3(vWp.x - vCell.x * uG.x, vWp.y - vCell.y * uG.y, vWp.z * sg); if (sg < 0.0) P.x = uG.x - P.x;
   vec3 D = normalize(vWp - cameraPosition); D.xz *= sg;
   vec3 col = shelfShade(P, D, dFdx(P), dFdy(P), vec2(uSeed.x + vCell.y + (sg < 0.0 ? 4000.0 : 0.0), uSeed.y + vCell.x), vec3(vCell.x, vCell.y + uSeed.z, sg < 0.0 ? 1.0 : 0.0), -P.z - uShelf.x) * lkDim(length(cameraPosition - vWp));
+  vec3 up = shelfUp(P.x - uShelf.z, D.x / max(-D.z, 1e-3), -P.z - uShelf.x + 0.010, length(vec2(dFdx(P.x), dFdy(P.x)))); up.x *= clamp((abs(vWp.x - uRep.x) - 0.8 * uRep.y) * 0.7 + 3.1, 0.0, 1.0);      // next to you the real ones do; on the floors over and under you they begin to fade 3 m before 0.8 of the reach
+  if (up.x > 0.002) { float z = up.y > 0.5 ? 1.0 : up.z; vec3 n = vec3(-sign(D.x) * sqrt(1.0 - up.y), 0.0, sqrt(up.y)), E = giGallery(n, vec3(P.xy, -uShelf.x - 0.07 + 0.08 * z)); vec3 a = UPSTONE;
+    a = lkDusk(a, E); col = mix(col, a * E * mix(UPAO, 1.0, max(up.y, z)) * lkDim(length(cameraPosition - vWp)), up.x); if (uRealK.w > 0.5) col = mix(col, vec3(0.9, 0.1, 0.9) * lum(col), 0.7 * up.x); }
   gl_FragColor = lkOut(col, 0.0);
 }`;
 let lkShelfMat = null;

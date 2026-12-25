@@ -14,9 +14,9 @@ vec3 safeLight(vec3 n, vec3 P) {
   vec3 day = clamp(uDay, 0.0, 1.2), lamp = room ? (P.x > 1.5 ? uLampC[2] : uLampC[1]) * 0.8 : uLampC[0] * 0.7 * clamp(1.0 - abs(P.x - 2.3) * 0.12, 0.0, 1.0) * clamp((-P.z - uG.z + 4.0) * 0.25, 0.0, 1.0);
   return sqrt(clamp(day * l * (room ? 0.35 : 1.0) + uNight * 2.0 * l + lamp * 0.8, 0.0, 1.0)); }
 `;
-const SAFE_FS = `
+const SAFE_FS = LK_CENT + `
 uniform vec3 diffuse, emissive; uniform float opacity;
-varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec4 vGi; varying float vOcc;
+varying vec3 vWp, vWn; varying vec2 vTuv, vCell; CENT varying vec4 vGi; CENT varying float vOcc;
 #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
 varying vec3 vCol;
 #endif
@@ -49,7 +49,7 @@ void main() {
   gl_FragColor = vec4(clamp(c.rgb * safeLight(n, P) * (1.0 - 0.5 * clamp(vOcc, 0.0, 1.0)) + em, 0.0, 1.0), c.a);
 }`;
 const SAFE_SHELF_FS = `
-varying vec3 vWp, vWn; varying vec2 vTuv, vCell; varying vec4 vGi; varying float vOcc;
+varying vec3 vWp, vWn; varying vec2 vTuv, vCell; CENT varying vec4 vGi; CENT varying float vOcc;
 uniform vec4 uShelf2;
 ${SAFE_HEAD}
 void main() {
