@@ -8,7 +8,7 @@
 #                                                                 dir/dev/index.html (the site owner's), three.js and the licences.
 #                                                                 Only files fit to be public are written there.
 # Dev-only code stands between /*@dev*/ and /*@/dev*/ (HTML: <!--@dev--> and <!--@/dev-->); the public page leaves it out.
-import base64, pathlib, sys, re, subprocess, tempfile, os, json, shutil
+import base64, hashlib, pathlib, sys, re, subprocess, tempfile, os, json, shutil
 root = pathlib.Path(__file__).resolve().parent; src = root / 'src'; vendor = root / 'vendor' / 'three'
 
 VOICE_NOTICE = """
@@ -36,6 +36,11 @@ def strip(text, name):
         text = re.sub(re.escape(a) + '.*?' + re.escape(b), '', text, flags=re.S)
     return text
 
+def far_ver():   # the version of the far shaders: what a device remembers about them holds for this one (start.js)
+    code = re.findall(r'(?m)^const (?:FAR_\w+|FTAB_FS) = [^`]*`([^`]*)`', (src / 'world-far.js').read_text())
+    assert len(code) >= 6, 'build: the far shaders were not found in world-far.js'
+    return hashlib.sha1(''.join(re.sub(r'//.*|\s', '', c) for c in code).encode()).hexdigest()[:10]
+
 def series_inline():   # the texts of the real series, packed, for the one-file page: { 'oz-1': '<base64>', ... }. Data at the very end, so the front page does not wait for a megabyte
     z = {f.stem: base64.b64encode(f.read_bytes()).decode() for f in sorted((src / 'series').glob('*.z'))}
     return '<script type="application/json" id="serz">%s</script>\n' % json.dumps(z)
@@ -53,7 +58,7 @@ def build(kind, out, repo='', local_three=None, series_base='', store='', live='
       'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js', 'npc-acts.js', 'npc-far.js'], 'PLAY': ['play.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'letterpic.js', 'wholebook.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'realbooks.js', 'numbers.js', 'share-app.js', 'paint.js', 'letterpic-ui.js', 'paint-import.js', 'flipbook.js', 'gif-import.js', 'gal.js', 'found.js', 'profile.js', 'lobby-draw.js', 'lobby-wall.js', 'lobby-body.js', 'lobby-people.js', 'lobby-look.js', 'lobby.js', 'lobby-move.js', 'lobby-mirror.js', 'lobby-mp.js', 'lobby-say.js', 'first-app.js'], 'MAP': ['map.js', 'ledger.js', 'ledger-pages.js', 'ledger-hand.js', 'immersive.js']}.items():
         app = app.replace('/*@' + tag + '*/', '\n'.join(stubs.get(n) or rd(n) for n in names))
     # the front page stands before three.js has been asked for: its books and its shelf come first
-    parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo, 'series': series_base, 'store': store, 'live': live}) + rd('keys.js') + rd('store.js')),
+    parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo, 'series': series_base, 'store': store, 'live': live, 'farVer': far_ver()}) + rd('keys.js') + rd('store.js')),
       'FRONT': ('<script>', '(function () {\n' + '\n'.join(rd(n) for n in ['front-type.js', 'front-books.js']) + '\n' + (rd('series-data.js') or 'const FRONT_SERIES = [];\n') + '\n'.join(rd(n) for n in ['front-life.js', 'front-page.js', 'share-model.js', 'share.js', 'first.js']) + '\n})();\n'), 'MATH': ('<script id="mathsrc">', rd('math.js')), 'WORKER': ('<script type="text/plain" id="wsrc">', rd('rows-math.js') + rd('worker.js')),
       'SEGMENT': ('<script>', '\n'.join(rd(n) for n in ['geo.js', 'gallery-geo.js', 'props.js', 'tpl-gallery.js', 'tpl-rest.js', 'segment.js', 'lobby-geo.js'])),
       'APP': ('<script>', app)}

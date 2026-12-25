@@ -81,6 +81,20 @@ def tree_hash(d):
     d = pathlib.Path(d)
     return md5(*[x for f in sorted(d.rglob('*')) if f.is_file() and 'node_modules' not in f.parts for x in (f.relative_to(d), f.read_bytes())]) if d.is_dir() else (md5(d.read_bytes()) if d.is_file() else '-')
 
+# a test that loads a server's file: by the environment's names for them, or by their paths in test/places.js
+SERVER_USE = re.compile(r"places(?:\.js)?['\"]\)\s*\.\s*(?:worker|gifWorker|live|oldLive)\b|\b(?:WORKER|STORE_WORKER|LIVE_JS)\b|servers/(?:share|live)/")
+
+def uses_servers(test):
+    """whether this test file, or a helper it requires (places.js itself only names the paths), loads a server file"""
+    seen, todo = set(), [pathlib.Path(test)]
+    while todo:
+        f = todo.pop()
+        if f in seen or not f.is_file() or f.name == 'places.js': continue
+        seen.add(f); text = f.read_text(errors='replace')
+        if SERVER_USE.search(text): return True
+        todo += [f.parent / m for m in re.findall(r"require\(['\"]\./([\w-]+\.js)['\"]\)", text)]
+    return False
+
 def build(html):
     b = ROOT / 'build'; b.mkdir(exist_ok=True)
     if not html:
@@ -177,7 +191,7 @@ def main():
     for n in names:
         lane, secs, cmd = TESTS[n]
         f = re.search(r'test/[\w-]+\.js', cmd).group(0)
-        keys[n] = None if n == 'comments' else md5(pages, (ROOT / f).read_bytes(), helpers, cmd, servers, sources if lane == 'node' else '')
+        keys[n] = None if n == 'comments' else md5(pages, (ROOT / f).read_bytes(), helpers, cmd, servers if uses_servers(ROOT / f) else '-', sources if lane == 'node' else '')
         if keys[n] and not nocache and (CACHE / keys[n]).exists(): cached += 1; say('ok   %-18s passed before on this page: %s' % (n, (CACHE / keys[n]).read_text().strip().split(' ', 1)[1]))
         else: run.append(n)
     failed, again, released = [], [], {}

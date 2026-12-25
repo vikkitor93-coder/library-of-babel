@@ -370,7 +370,7 @@ const BabelProfile = (function () {
   // ---------- the menu's page ----------
   const esc_ = esc;
   $('finder').insertAdjacentHTML('beforebegin', '<section id="profileSheet" class="sheet hidden" aria-label="Your profile"><div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2>Your profile</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body">'
-    + '<div class="card"><label class="f">Your name<input id="pfName" maxlength="40" autocomplete="off"></label><p class="small">Used in the lobby and when you send something in.</p></div>'
+    + '<div class="card"><label class="f">Your name<input id="pfName" maxlength="40" autocomplete="off"></label><p class="small">Used in the lobby and when you send something in.</p><button type="button" class="wide" id="pfLook">How you look: to the mirror in the lobby</button></div>'
     + '<div class="card"><div class="big">What is in it</div><div id="pfHas"></div></div>'
     + '<div class="card"><div class="big">Save to a file</div><p class="small" style="margin-top:0">One file with all of it. Keep it somewhere safe.</p><label class="chk"><input type="checkbox" id="pfLock"> Lock it with a password</label>'
     + '<div id="pfPwBox" class="hidden"><label class="f">Password<input type="password" id="pfPw" autocomplete="new-password"></label><label class="f">The same again<input type="password" id="pfPw2" autocomplete="new-password"></label><p class="small"><b>A forgotten password cannot be recovered.</b> Without it the file cannot be opened.</p></div>'
@@ -415,6 +415,7 @@ const BabelProfile = (function () {
     $('pfName').value = myName(); $('pfNudge').checked = !LS.get('nonudge', false); drawPlayers(); drawHas().catch(e => { $('pfHas').textContent = 'It could not be read: ' + e.message; });
   }
   $('bProfile').onclick = show;
+  $('pfLook').onclick = async () => { closeAll(); if (typeof LOB === 'undefined') return; if (!LOB.on) { if (FP.on) FP.goal = 'lobby'; await lobGo(); } if (LOB.on) { lobSpawn([0, 4.6, Math.PI]); mirOpen(); } };
   $('pfName').onchange = () => { rename($('pfName').value); $('pfName').value = myName(); drawPlayers(); };
   $('pfNudge').onchange = () => { LS.set('nonudge', !$('pfNudge').checked); if (!$('pfNudge').checked && $('fpNudge')) $('fpNudge').remove(); };
   $('pfLock').onchange = () => $('pfPwBox').classList.toggle('hidden', !$('pfLock').checked);

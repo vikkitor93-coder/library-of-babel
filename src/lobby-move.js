@@ -40,9 +40,9 @@ function lobPeoplePush(m, dt) { // nobody stands inside somebody else: whoever m
   if (typeof MP === 'undefined' || !MP.players.size || performance.now() - (LOB.movedAt || 0) > 700) return; for (const p of MP.players.values()) { if (p.away || !p.fig || p.hidden || Math.abs((p.y || 0) - m.y) > 1.5) continue; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz), r = p.sit ? 0.34 : 0.44; if (d >= r) continue; const s = Math.min(r - d, 1.3 * dt), a = d > 1e-3 ? [dx / d, dz / d] : [Math.cos(m.yaw), -Math.sin(m.yaw)]; m.x += a[0] * s; m.z += a[1] * s; }
 }
 // ---------- one picture's way ----------
-function lobWalk(dt) {
+function lobWalk(dt, quiet) { // quiet: a panel is open. A jump still comes down, and one still sits down, but no key counts
   const m = LOB.me, K = input.keys; let mx = input.mx, my = input.my; if (K.has('w') || K.has('arrowup')) my = -1; if (K.has('s') || K.has('arrowdown')) my = 1; if (K.has('a')) mx = -1; if (K.has('d')) mx = 1; if (K.has('arrowleft')) m.yaw += 1.8 * dt / LENS.k; if (K.has('arrowright')) m.yaw -= 1.8 * dt / LENS.k;
-  let mag = Math.hypot(mx, my); if (mag < 0.06) mx = my = mag = 0; if (mag > 1) { mx /= mag; my /= mag; } const px = m.x, pz = m.z;
+  if (quiet) { mx = my = 0; pl.jumpQ = false; } let mag = Math.hypot(mx, my); if (mag < 0.06) mx = my = mag = 0; if (mag > 1) { mx /= mag; my /= mag; } const px = m.x, pz = m.z;
   /*@dev*/ if (LOB.tour) { [mx, my] = lobTourKeys(dt, mx, my); mag = Math.hypot(mx, my); } /*@/dev*/
   if (LOB.sit) { if ((mag > 0.3 || pl.jumpQ) && LOB.sit.phase !== 'up') lobStand(); pl.jumpQ = false; lobSitting(dt); }
   else {
@@ -68,7 +68,7 @@ const lobBefore = s => ({ x: s.x - Math.sin(s.yaw) * 0.475, z: s.z - Math.cos(s.
 function lobSit(id) {
   if (LOB.sit) { lobStand(); return; } const s = lobSeat(id); if (!s) { toast('Every place is taken just now.', 2500); return; } const m = LOB.me, q = lobBefore(s); if (pl.crouch) setCrouch(false); LOB.glide = null; if (LOB.soft) LOB.soft.clear();
   let t = (s.yaw - m.yaw) % (2 * Math.PI); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; const l = Math.hypot(q.x - m.x, q.z - m.z);
-  LOB.sit = { s, phase: 'go', t: 0, a: Object.assign({}, m), b: q, turn: t, d: Math.max(0.35, Math.min(2.2, Math.max(l / 2.0, Math.abs(t) / 3.4))), eye: LOB.eye, at: 0 }; recEvent('lobby', 'sit');
+  LOB.sit = { s, phase: 'go', t: 0, a: Object.assign({}, m), b: q, turn: t, d: Math.max(0.35, Math.min(2.6, Math.max(l / 1.6, Math.abs(t) / 3.2))), eye: LOB.eye, at: 0 }; recEvent('lobby', 'sit');
 }
 function lobStand() { const S = LOB.sit; if (!S || S.phase === 'up') return; if (S.phase === 'go') { LOB.sit = null; return; } S.up = S.phase === 'down' ? S.t : 1; S.phase = 'up'; S.t = 0; S.a = Object.assign({}, LOB.me); S.eye0 = LOB.eye; LOB.movedAt = performance.now(); }
 function lobSitting(dt) {

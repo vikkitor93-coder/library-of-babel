@@ -243,7 +243,7 @@ function aimActions(r, A) {
     case 'shower': A.push([s0.water ? 'Turn the shower off' : 'Turn the shower on', () => { const q = s(); q.water = !q.water; changed(); waterSoundInit(); }]); break;
     case 'sink': A.push([s0.water ? 'Turn the tap off' : 'Turn the tap on', () => { const q = s(); q.water = !q.water; changed(); waterSoundInit(); }]); break;
     case 'toilet': A.push(['Flush', () => { flushSound(); toast('Flushed.'); }]); break;
-    case 'mirror': A.push(['Look in the mirror', () => toast('You, in a white smock. You look tired.')]); break;
+    case 'mirror': A.push(['Look in the mirror', () => toast('You, in ' + lookSmock() + ' smock. You look tired.')]); break;
     case 'light': A.push(['Switch the lights ' + (now && now.lights[o.params.group] ? 'on' : 'off'), () => { const q = e(); q.lights[o.params.group] = !q.lights[o.params.group]; changed(); }]); break;
     case 'door': { const open = s0.open != null ? s0.open : !!o.params.open; A.push([open ? 'Close the door' : 'Open the door', () => { s().open = !open; changed(); }]); break; }
     default: { const f = TAGMSG[o.tag]; if (f) A.push(['Look', () => toast(f(), 4500)]); }
