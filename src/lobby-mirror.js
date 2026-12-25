@@ -47,6 +47,7 @@ function* mirBuild() {
   const E = LD.env.main; MIR.still = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { tS: { value: null }, uB0: E.uB0, uB1: E.uB1, uBC: E.uBC, uX: LD.U.uX }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_Position.z = 0.0; }',
     fragmentShader: 'varying vec3 vP; uniform samplerCube tS; uniform vec3 uB0, uB1, uBC; uniform vec4 uX; void main() { vec3 R = normalize(vP - cameraPosition), q = (mix(uB0, uB1, step(0.0, R)) - vP) / (R + vec3(1e-5)); float d = max(0.0, min(q.x, min(q.y, q.z))); vec3 c = textureCube(tS, vP + R * d - uBC).rgb; c *= c * 4.0 * uX.x; c = clamp(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0); c = mix(1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308))); gl_FragColor = vec4(c, 1.0); }' }));
+  LD.halo.material.side = THREE.DoubleSide;   // the glow of the lamps always faces the eye, so its front is where it was, also in the glass
   MIR.still.renderOrder = -11; MIR.still.layers.set(5); MIR.still.frustumCulled = false; LD.scene.add(MIR.still);
   const c = MIR.cam = new THREE.PerspectiveCamera(); c.matrixAutoUpdate = false; c.updateMatrixWorld = () => { }; LD.cam.layers.enable(6); MIR.f = null; MIR.key = ''; MIR.day = -9; MIR.ready = true; yield;
 }
@@ -102,7 +103,7 @@ function mirDemo(dt) { // before the open panel: turned by hand; Jump, Crouch an
 }
 // ---------- every picture (lobFrame) ----------
 function mirFrame(now, dt) {
-  if (!MIR.ready) return; const shown = !$('mirSheet').classList.contains('hidden'); if (MIR.open && !shown) mirClose(); if (LOBHAND.m && LOBHAND.m.layers.mask !== 64) LOBHAND.m.layers.set(6);
+  if (!MIR.ready) return; if (MIR.open && START.done && MIR.f) { const fem = MIR.f.p.look.fem, W = MIR.warm || (MIR.warm = {}); if (!W[fem]) W[fem] = LOOKWEAR.ready(fem); if (W[fem] !== 'done' && W[fem].next().done) W[fem] = 'done'; } const shown = !$('mirSheet').classList.contains('hidden'); if (MIR.open && !shown) mirClose(); if (LOBHAND.m && LOBHAND.m.layers.mask !== 64) LOBHAND.m.layers.set(6);
   if (MIR.open) mirStand(dt); else if (MIR.view) mirAway(dt);
   const c = LD.cam, m = LOB.me; c.position.set(m.x, m.y + LOB.eye + MIR.lift, m.z); c.rotation.set(m.pitch, m.yaw, 0); c.updateMatrixWorld(); MIR.rect = mirSeen(c); { const L = LOBPEOPLE.cams, i = L.indexOf(MIR.cam); if (MIR.rect) { mirEye(c); if (i < 0) L.push(MIR.cam); } else if (i >= 0) L.splice(i, 1); } mirSelf(now, dt);
   // the simple way needs its picture of the room, and a new one when day turns to night
@@ -164,6 +165,7 @@ function mirCost(n) {
 }
 /*@/dev*/
 /*@dev*/
+Object.assign(window.BabelLobby, { MIR, MIRROR, mirOpen, mirSeen, mirSet, mirCost });
 {
   const say = t => { $('dMirSay').textContent = t; }, here = async () => { closeAll(); if (!LOB.on) { if (FP.on) FP.goal = 'lobby'; await lobGo(); } return LOB.on; }, wait = ms => new Promise(r => setTimeout(r, ms)); let row = [], turn = 0;
   $('dMirGo').onclick = async () => { if (await here()) { lobSpawn([0, 4.6, Math.PI]); mirOpen(); } };
