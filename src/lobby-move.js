@@ -68,7 +68,7 @@ const lobBefore = s => ({ x: s.x - Math.sin(s.yaw) * 0.475, z: s.z - Math.cos(s.
 function lobSit(id) {
   if (LOB.sit) { lobStand(); return; } const s = lobSeat(id); if (!s) { toast('Every place is taken just now.', 2500); return; } const m = LOB.me, q = lobBefore(s); if (pl.crouch) setCrouch(false); LOB.glide = null; if (LOB.soft) LOB.soft.clear();
   let t = (s.yaw - m.yaw) % (2 * Math.PI); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; const l = Math.hypot(q.x - m.x, q.z - m.z);
-  LOB.sit = { s, phase: 'go', t: 0, a: Object.assign({}, m), b: q, turn: t, d: Math.max(0.35, Math.min(2.2, Math.max(l / 2.0, Math.abs(t) / 3.4))), eye: LOB.eye, at: 0 }; recEvent('lobby', 'sit');
+  LOB.sit = { s, phase: 'go', t: 0, a: Object.assign({}, m), b: q, turn: t, d: Math.max(0.35, Math.min(2.6, Math.max(l / 1.6, Math.abs(t) / 3.2))), eye: LOB.eye, at: 0 }; recEvent('lobby', 'sit');
 }
 function lobStand() { const S = LOB.sit; if (!S || S.phase === 'up') return; if (S.phase === 'go') { LOB.sit = null; return; } S.up = S.phase === 'down' ? S.t : 1; S.phase = 'up'; S.t = 0; S.a = Object.assign({}, LOB.me); S.eye0 = LOB.eye; LOB.movedAt = performance.now(); }
 function lobSitting(dt) {
