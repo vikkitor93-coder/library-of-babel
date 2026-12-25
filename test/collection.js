@@ -56,7 +56,11 @@ function opened(u) {
   if (PICS) fs.mkdirSync(PICS, { recursive: true });
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', proxy: { server: 'http://127.0.0.1:9' }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errors = [], SIZES = [['phone', 360, 644, true], ['pc', 1280, 800, false]].filter(s => !process.env.SIZE || s[0] === process.env.SIZE);
-  const ready = p => p.waitForFunction(() => window.FP && FP.ready && window.BabelProfile && window.BabelColl && BabelColl.app, null, { timeout: 150000 });
+  // (when the library does not come up, say what is missing and what the page complained of)
+  const ready = p => p.waitForFunction(() => window.FP && FP.ready && window.BabelProfile && window.BabelColl && BabelColl.app, null, { timeout: 150000 }).catch(async e => {
+    const at = await p.evaluate(() => ({ url: location.href.slice(0, 90), FP: !!window.FP, ready: !!(window.FP && FP.ready), file: !!window.BabelFile, profile: !!window.BabelProfile, coll: !!window.BabelColl, app: !!(window.BabelColl && BabelColl.app), msg: (window.FP && FP.msg) || '' })).catch(x => x.message);
+    throw new Error('not ready ' + JSON.stringify(at) + ' ' + errors.slice(0, 4).join(' | ') + ' ' + e.message);
+  });
   const fresh = async (size, url, old) => {
     const ctx = await browser.newContext({ viewport: { width: size[1], height: size[2] }, hasTouch: size[3], isMobile: size[3], acceptDownloads: true }), p = await ctx.newPage(); p.setDefaultTimeout(150000);
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); }); p.on('pageerror', e => errors.push('pageerror ' + e.message)); await p.route('**/*', route);
@@ -114,8 +118,6 @@ function opened(u) {
     const key = m[2], pieces = m[1].split('.').map(i => store.kept.get(i));
     ok(n + 'the store holds it encrypted, under the header it asks for', pieces.every(b => b && b[0] === 0x42 && b[1] === 0x4C && b[2] === 1 && b[3] === 5) && !pieces.some(b => b.includes('A letter home') || b.includes('BABELPF')));
     if (part('link')) {
-      const B = await fresh(size, SITE);
-      await B.context().close();
       // somebody new: the collection is there on the first screen
       const ctx = await browser.newContext({ viewport: { width: size[1], height: size[2] }, hasTouch: size[3], isMobile: size[3] }), C = await ctx.newPage(); C.setDefaultTimeout(150000); C.on('pageerror', e => errors.push('pageerror ' + e.message)); await C.route('**/*', route);
       await C.addInitScript(() => { window.__forcePR = 0.5; window.__noRender = true; window.__noLobby = true; }); await C.goto(link); await wait(C, '#collIn #clName');

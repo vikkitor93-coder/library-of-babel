@@ -16641,7 +16641,7 @@ window.BabelProfile = BabelProfile;
       for (const k of Object.keys(FP.at)) { const i = k.indexOf('|'), id = renamed.get(k.slice(0, i)); if (id) { FP.at[id + k.slice(i)] = FP.at[k]; delete FP.at[k]; } }
       FP.own = next; FP.finds = finds; FP.lay = lay;
       const kept = LS.set('own', next) && LS.set('finds', finds) && LS.set('lay', lay) && LS.set('bm', bm) && LS.set('hung', hung) && LS.set('read', FP.at);
-      if (!kept) { FP.own = was.own; FP.finds = was.finds; FP.lay = was.lay; FP.at = was.read; for (const k of ['own', 'finds', 'lay', 'bm', 'hung', 'read']) LS.set(k, was[k]); throw F.fail(FULL); }
+      if (!kept) { FP.own = was.own; FP.finds = was.finds; FP.lay = was.lay; FP.at = was.read; LS.set('own', was.own); LS.set('finds', was.finds); LS.set('lay', was.lay); LS.set('bm', was.bm); LS.set('hung', was.hung); LS.set('read', was.read); throw F.fail(FULL); }
       for (const id of renamed.keys()) { ownDrop(id); frontForget(id); }
       if (about.with.pics) for (const x of oldPics) IDB.del('gal-' + x.id);
       for (const e of entries) frontForget(e.id);
