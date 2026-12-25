@@ -6599,6 +6599,7 @@ uniform vec4 uEdge;                              // start of the slabs of the ou
 ${LK.GLSL}${LK.ENV}${FAR_LIB}${LK.SHELF}
 #define TABMARK ${POST.mark}
 ${FAR_LOW}#define NOSE 0.235
+#define LIP 0.10
 #define UPFAR mix(0.70, 0.56, clamp(uGS.w, 0.0, 1.0))
 #define OWNCEIL ((uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4))
 #define FRZ 0.07
@@ -6666,10 +6667,12 @@ void farRoom(int i, vec3 P, vec3 D, float f) { // f: half a pixel in metres
   layer(4, mix(c, vec3(0.159, 0.061, 0.047), ra), n, Q, 1.0); lF = 4.0; lD = vec3(0.5 * (rm.x + rm.y), 1.6, P.z - 0.4 * rm.z);
 }
 // what sticks out of the railing plane, seen steeply: from above the floor edge and the pipe of the handrail, from below their undersides
-// One step after the other (q 1, 3, 4), each at most one layer
+// One step after the other (q 6, 1, 3, 4), each at most one layer
 void relief(int q, float yy, float xl, float m, float f, float near) { // near 0 .. 1: next to you the true brightness, further off these edges a little darker, so the lines stay crisp
   float H = uG.y, M = abs(m), R = uG.z, c = 0.0; vec3 cm = vec3(0.75) * dimK, up = vec3(0.0, m < 0.0 ? 1.0 : -1.0, 0.0);
-  if (q == 1) {
+  if (q == 6) { // the front of the lip that stands out over the chasm: steeply up or down it is all that is seen between one floor and the next, a thin line for each, up to the vanishing point
+    float a = m < 0.0 ? -NOSE * M - LIP : NOSE * M - 0.06; c = band(yy / H, 2.0 * f / H, a / H, (a + LIP) / H); layer(1, cm * (m < 0.0 ? mix(0.44, 0.8, near) : mix(0.52, 0.8, near)), vec3(0.0, 0.0, 1.0), vec3(xl, -0.05, -(R - 0.2)), c);
+  } else if (q == 1) {
     if (m < 0.0) { float d = yy > 0.0 ? H - yy : -yy; c = NOSE * M >= H ? 1.0 : cover(d, f, 0.0, NOSE * M) + cover(d, f, H, H + NOSE * M); layer(1, cm * mix(0.44, 0.8, near), up, vec3(xl, 0.03, -(R - min(d / max(M, 1e-4), NOSE))), min(c, 1.0)); }
     else { float a = -0.06 + FRZ * M, b = -0.06 + NOSE * M; c = b - a >= H ? 1.0 : cover(yy, f, a, b) + cover(yy + H, f, a, b); layer(1, cm * mix(0.52, mix(1.3, 1.08, uGS.w), near), up, vec3(xl, -0.12, -(R - 0.2)), min(c, 1.0)); }
   } else if (q == 3) {
@@ -6725,7 +6728,7 @@ void trace(float t0) {
   float zs = o.z + gD.z * t0, R = uG.z, W = uG.w, L = uG.x, H = uG.y, az = abs(zs), so = zs < 0.0 ? -1.0 : 1.0, s = gD.z > 0.0 ? 1.0 : -1.0, t = t0, own = uReal.z > 0.5 ? 1.0 : -1.0, m = gD.y / abs(gD.z);
   int region = az < R ? 0 : 1;                    // 0 over the chasm, 1 in a gallery (or in a room behind it)
   float side = region == 1 ? so : s;
-  // go: 0 at the railing plane across the chasm, 1 .. 5 its parts from the front to the back, 10 in a gallery, 11 its lamp, 12 the kiosk, 13 where the ray leaves it or ends, 14 what stands behind a frame or an opening, 15 the edge of the library
+  // go: 0 at the railing plane across the chasm, 6, 1 .. 5 its parts from the front to the back, 10 in a gallery, 11 its lamp, 12 the kiosk, 13 where the ray leaves it or ends, 14 what stands behind a frame or an opening, 15 the edge of the library
   lK = -1; lF = 0.0; lB = vec3(0.0); bool last = false; int go = region == 0 ? 0 : 10, op = 0;
   if (az > W) { if (s == so) { layer(4, cRoomWall, vec3(0.0, 0.0, 1.0), vec3(mod(o.x, L), 1.5, -W - 5.0), 1.0); last = true; } else t = (so * W - o.z) / gD.z; }
   float yy = 0.0, xl = 0.0, f = 0.0, near = 0.0, k = 0.0, y0 = 0.0, yc = 0.0, ty = 0.0, tz = 0.0, tn = 1.0, si = 0.0; vec2 a2 = vec2(0.0), b2 = a2; vec3 D = gD, P = vec3(0.0), gx = P, gy = P; bool away = false, low = false;      // low: the lowest floor of the library, level with the ground: it has no railing
@@ -6741,12 +6744,12 @@ void trace(float t0) {
       if (uTab.x < -0.5) lod = 0.0;      // the reference: every floor by itself, however small
       if (lod > 0.0) { acc += T * lod * facade(yy, xl, k, (o.x + gD.x * (side * W - o.z) / gD.z) / L, shx, m, fy / H, px) * dimK; tab += T * lod; T *= 1.0 - lod; if (T < 0.02) return; }
       bool real = !inTab && t0 <= 0.0 && side == own && abs(si) <= uReal.x && abs(k) <= uReal.y; a2 = vec2(tn * gx.x, gx.y); b2 = vec2(tn * gy.x, gy.y); f = 0.5 * fy + 1e-4; near = inTab ? 0.0 : smoothstep(28.0, 12.0, t * gL);
-      go = real ? 10 : 1;
-    } else if (go < 6) { // the floor edge, the pipe of the handrail and the railing itself
+      go = real ? 10 : 6;
+    } else if (go < 7) { // the floor edge, the pipe of the handrail and the railing itself
       float yf = go == 2 ? yy - FRZ * m : yy; if (go == 2 && yf > 3.0) yf -= H;                          // the front of the floor edge stands a little before the railing
       if (go == 2 || go == 5) { if (go == 2 ? yf < 0.0 && yf > uPRail.z : yy >= 0.0 && yy < uPRail.z + 1.0 / uPRail.w) { vec4 c = railPic(xl, yf, a2, b2, 0.0); layer(2, c.rgb * dimK, vec3(0.0, 0.0, 1.0), vec3(xl, yf, -R), c.a); } }
       else relief(go, yy, xl, m, f, near);
-      go = go == 5 || (low && go == 2) ? 10 : go + 1;
+      go = go == 6 ? 1 : go == 5 || (low && go == 2) ? 10 : go + 1;
     } else if (go == 10) { // inside a gallery, between a floor and the ceiling over it
       vec3 p = o + gD * t; tn = side > 0.0 ? -1.0 : 1.0; D = vec3(tn * gD.x, gD.y, tn * gD.z);
       k = floor(p.y / H); y0 = k * H; yc = y0 + H - 0.36; away = s == side;
@@ -6764,8 +6767,9 @@ void trace(float t0) {
     } else if (go == 12) { go = 13; if (uKio.z > 0.0 && kiosk(t, min(ty, tz), D, side, y0, away)) last = true; }
     else if (go == 14) {
       last = true; if (op < 0) { // the books behind the wooden frames
-        part = T; vec2 cell = vec2(uSeed.x + k + (side > 0.0 ? 4000.0 : 0.0), uSeed.y + si); vec3 P5 = P + D * (0.05 / max(-D.z, 1e-4)); if (D.z > -0.05) P5 = P;
-        layer(1, shelfShade(P5, D, vec3(a2, tn * gx.z), vec3(b2, tn * gy.z), cell, inTab ? vec3(99.0) : vec3(si, k + uSeed.z, side > 0.0 ? 1.0 : 0.0), 0.05) * dimK, vec3(0.0, 0.0, 1.0), P5, 1.0); lF = 1.0;
+        part = T;      // the table is read for what is far along the gallery: there one looks along the backs of the books, not into the joints between them
+        vec2 cell = vec2(uSeed.x + k + (side > 0.0 ? 4000.0 : 0.0), uSeed.y + si); vec3 P5 = P + D * (0.05 / max(-D.z, 1e-4)); if (D.z > -0.05) P5 = P;
+        layer(1, shelfShade(P5, inTab ? vec3(20.0, D.yz) : D, vec3(a2, tn * gx.z), vec3(b2, tn * gy.z), cell, inTab ? vec3(99.0) : vec3(si, k + uSeed.z, side > 0.0 ? 1.0 : 0.0), 0.05) * dimK, vec3(0.0, 0.0, 1.0), P5, 1.0); lF = 1.0;
         if (!over && !inTab) { vec3 u = shelfUp(P5.x - uShelf.z, D.x / max(-D.z, 1e-3), 0.06, length(vec2(a2.x, b2.x))); lC = mix(lC, vec3(0.785, 0.782, 0.772) * UPFAR * dimK, u.x); }      // the sides of the uprights: along our own gallery they hide the books
       } else farRoom(op, P, D, 0.5 * length(vec2(gx.y, gy.y)) + 1e-4);
     } else if (go == 15) { // the edge of the library
