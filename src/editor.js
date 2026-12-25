@@ -122,7 +122,7 @@ function edFromGizmo() {
 const r3 = v => Math.round(v * 1000) / 1000;
 function edRender() {
   if (ed.orbit && ed.orbit.update) ed.orbit.update();
-  lkUniforms(ed.draft, true); lkRender(ed.scene, ed.cam);
+  lkUniforms(ed.draft, true); LK.U.uRepF.value.z = 1e9; lkRender(ed.scene, ed.cam);
 }
 // tap to select
 (function edTap() {

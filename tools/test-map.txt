@@ -8,10 +8,11 @@
 ^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp
 ^src/lobby-mp\.js$                     : mp
 ^src/lobby\.css$                       : lobby-phone lobbyclick
-^src/(world|world-far)\.js$            : world ends lod turn speed
+^src/(world|world-far)\.js$            : world ends lod turn speed pop
 ^src/look\.js$                         : world speed turn lod start
 ^src/(faces|foot)\.js$                 : world ends
-^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod
+^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
+^test/popkit\.js$                       : pop
 ^src/(npc|people-mesh|people-geo)\.js$ : npc r3 lod
 ^src/npc-far\.js$                      : lod
 ^src/edges\.js$                        : edges ends

@@ -113,14 +113,14 @@
   }
   // a recessed panel in a flat face at z = zf: opening w x h centred on (cx, cy), sloped reveal, depth d; draws the face around it too (W x Hh)
   function panel(S, cx, cy, W, Hh, w, h, zf, d, sl, m) {
-    const P = m || (p => p), nz = P.n || (n => n), R = (hw, hh, z) => [[-hw, -hh, z], [hw, -hh, z], [hw, hh, z], [-hw, hh, z]].map(p => P([p[0] + cx, p[1] + cy, p[2]]));
+    const sh = v => v - 1, P = m || (p => p), nz = P.n || (n => n), R = (hw, hh, z) => [[-hw, -hh, z], [hw, -hh, z], [hw, hh, z], [-hw, hh, z]].map(p => P([p[0] + cx, p[1] + cy, p[2]]));
     const o = R(W / 2, Hh / 2, zf), i = R(w / 2, h / 2, zf), b = R(w / 2 - sl, h / 2 - sl, zf - d), F = nz([0, 0, 1]), l = Math.hypot(d, sl);
     for (let k = 0; k < 4; k++) {
       const j = (k + 1) % 4; quad(S, [o[k], o[j], i[j], i[k]], [F, F, F, F]);
-      const n = nz([[0, d / l, sl / l], [-d / l, 0, sl / l], [0, -d / l, sl / l], [d / l, 0, sl / l]][k].map(v => v)); quad(S, [i[k], i[j], b[j], b[k]], [n, n, n, n], [0.85, 0.85, 0.55, 0.55]);
+      const n = nz([[0, d / l, sl / l], [-d / l, 0, sl / l], [0, -d / l, sl / l], [d / l, 0, sl / l]][k].map(v => v)); quad(S, [i[k], i[j], b[j], b[k]], [n, n, n, n], [sh(0.85), sh(0.85), sh(0.55), sh(0.55)]);
     }
     const e = Math.min(w, h) * 0.12, c = R(w / 2 - sl - e, h / 2 - sl - e, zf - d);
-    for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; quad(S, [b[k], b[j], c[j], c[k]], [F, F, F, F], [0.62, 0.62, 0.96, 0.96]); }
+    for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; quad(S, [b[k], b[j], c[j], c[k]], [F, F, F, F], [sh(0.62), sh(0.62), sh(0.96), sh(0.96)]); }
     quad(S, c, [F, F, F, F], [0.96, 0.96, 0.96, 0.96]);
   }
   // ---------- outline pieces ----------
@@ -164,8 +164,8 @@
     return [{ geo: geoOf(S) }];
   };
   // one turned Carrara baluster: square plinth, foot ring, slender stem, vase, long neck, collar, square cap. Heights in metres of a 0.898 m piece.
-  // Two versions: a round one close to the player, a light one further away (repeat.max / repeat.min = metres from the player).
-  const NEAR = 5.6, VASE = [[0.0292, 0.130], [0.0370, 0.175], [0.0502, 0.232], [0.0579, 0.283], [0.0580, 0.334], [0.0512, 0.408], [0.0408, 0.505], [0.0312, 0.615], [0.0252, 0.733]];
+  // Two versions: a round one close to the player, a light one further away (repeat.max / repeat.min = metres from the player; repeat.reach, repeat.thin: how far a piece goes on, else as far as the quality says: world.js, repReach; repeat.behind: its stand-in comes in over it, so it stays whole until it is hidden).
+  const ALL = 1e4, NEAR = 5.8, NEARP = 9, VASE = [[0.0292, 0.130], [0.0370, 0.175], [0.0502, 0.232], [0.0579, 0.283], [0.0580, 0.334], [0.0512, 0.408], [0.0408, 0.505], [0.0312, 0.615], [0.0252, 0.733]];
   T.balusters = (o, s, t) => {
     const h = s[1], w = s[2] / 0.12, k = h / 0.898, y = v => v * k - h / 2, b = 0.0575 * w, Q = p => p.map(q => [q[0] * w, y(q[1])]), wl = [[-0.1, y(0.054), 0.2, y(0.054)], [-0.1, y(0.832), 0.2, y(0.832)]];
     const piece = near => {
@@ -181,7 +181,7 @@
       return geoOf(S);
     };
     const dx = 0.25, n = Math.max(1, Math.floor(s[0] / dx + 1e-6)), rep = { x0: 0.125 - s[0] / 2, dx, n, skip: hidden(n, dx, 0.125, t) };
-    return [{ geo: piece(false), repeat: Object.assign({ min: NEAR }, rep) }, { geo: piece(true), repeat: Object.assign({ max: NEAR }, rep) }];
+    return [{ geo: piece(false), repeat: Object.assign({ min: NEAR, behind: 1 }, rep) }, { geo: piece(true), repeat: Object.assign({ max: NEAR }, rep) }];
   };
   // balusters that would stick half out of a post are left out
   function hidden(n, dx, x0, t) { const po = t && t.objects.find(q => q.type === 'posts'), out = []; if (!po) return out; const sp = spacing(po); for (let i = 0; i < n; i++) { const x = x0 + i * dx - 0.12, d = Math.abs(x - Math.round(x / sp) * sp); if (d < 0.12 + 0.04) out.push(i); } return out; }
@@ -195,14 +195,16 @@
       const cap = near ? [[0, 0.925], [0.006, 0.929], [0.008, 0.936], [0.005, 0.944], [0.001, 0.948], [0.001, 0.972]].concat(ogee([0.003, 0.974], [0.026, 1.012], 5, 1), [[0.032, 1.014], [0.032, 1.104], [0.027, 1.111], [-0.04, 1.126], [-0.062, 1.129]]) : [[0, 0.925], [0.007, 0.936], [0.001, 0.948], [0.002, 0.974], [0.026, 1.010], [0.032, 1.014], [0.032, 1.108], [-0.05, 1.129]];
       stack(S, hw, hw, Y(base), Object.assign({ ch, reach: 0.06, lean: !near }, wl)); stack(S, hw, hw, Y(cap), { ch, reach: 0.06, lean: !near });
       const ya = y0 + 0.146 * k, yb = y0 + 0.925 * k, H = yb - ya, cy = (ya + yb) / 2;
-      [1, -1].forEach(d => { const m = p => [p[0] * d, p[1], p[2] * d]; m.n = m; panel(S, 0, cy, 2 * hw - 2 * ch, H, 0.145 * w, H - 0.095, hw, 0.012, 0.010, m); });
-      stack(S, hw, hw, [[0, ya], [0, yb]], { ch, shade: 0, sides: 'frbl', skip: f => f === 'f' || f === 'b' });
+      if (near) { // the recessed panel in front and back; its shade is marked as a thin line, which gets weaker before it is thinner than a pixel (LK_VS)
+        [1, -1].forEach(d => { const m = p => [p[0] * d, p[1], p[2] * d]; m.n = m; panel(S, 0, cy, 2 * hw - 2 * ch, H, 0.145 * w, H - 0.095, hw, 0.012, 0.010, m); });
+        stack(S, hw, hw, [[0, ya], [0, yb]], { ch, shade: 0, sides: 'frbl', skip: f => f === 'f' || f === 'b' });
+      } else stack(S, hw, hw, [[0, ya], [0, yb]], { shade: 0 });      // the light one stands where the edge of the panel is thinner than a pixel
       // finial: ring, neck, ball, small button
       const fin = near ? [[0.054, 1.128], [0.054, 1.138], [0.046, 1.146], [0.029, 1.154], [0.028, 1.163]].concat(arc(0, yc, r, r, -64, 90, 12)) : [[0.054, 1.128], [0.048, 1.142], [0.028, 1.160]].concat(arc(0, yc, r, r, -62, 90, 5));
       turn(S, Y(fin), near ? 20 : 10, { reach: 0.05, lean: 1, walls: [[0, y0 + 1.128 * k, 0.12, y0 + 1.128 * k]] }); return geoOf(S);
     };
     const dx = spacing(o), n = Math.max(1, Math.floor((s[0] - 0.12) / dx) + 1), rep = { x0: 0.12 - s[0] / 2, dx, n };
-    return [{ geo: piece(false), repeat: Object.assign({ min: NEAR }, rep) }, { geo: piece(true), repeat: Object.assign({ max: NEAR }, rep) }];
+    return [{ geo: piece(false), repeat: Object.assign({ min: NEARP, reach: 'rail' }, rep) }, { geo: piece(true), repeat: Object.assign({ max: NEARP }, rep) }];
   };
 
   // =====================================================================  floor edge: a small entablature over the chasm
@@ -273,11 +275,11 @@
     const half = [[-0.075, 0.009], [-0.082, 0.009], [-0.088, 0], [-0.112, 0], [-0.12, 0.008], [-0.12, 0.050], [-0.136, 0.052], [-0.136, 0.064]].concat(arc(-0.182, 0.063, 0.040, 0.034, 6, 78, 4).map(p => [p[0], p[1]]), [[-0.180, 0.105]]).map(p => [p[0], y0 + p[1] * w]);
     const left = half.slice().reverse(), right = half.map(p => [-p[0], p[1]]);
     sweepX(S, left.concat(right), -s[2] / 2, s[2] / 2, { reach: 0.05, walls: [[-0.5, s[1] / 2, -0.18, s[1] / 2], [0.18, s[1] / 2, 0.5, s[1] / 2]] });
-    const dx = 3.2, n = Math.max(1, Math.floor((s[0] - 0.12) / dx) + 1), out = [{ geo: rotY(geoOf(S)), repeat: { x0: 0.12 - s[0] / 2, dx, n } }];
+    const dx = 3.2, n = Math.max(1, Math.floor((s[0] - 0.12) / dx) + 1), out = [{ geo: rotY(geoOf(S)), repeat: { x0: 0.12 - s[0] / 2, dx, n, reach: ALL } }];
     if (Math.abs(o.pos[2] + 1.925) < 1e-3 && Math.abs(s[2] - 2.27) < 1e-3) { // the framed field between two beams
       const R = soup(), yc = s[1] / 2, w2 = COF.fw, hw = 1.6 - COF.bw - COF.fr, hd = (COF.za - COF.zb) / 2 - COF.fr, pr = [[-w2, 0], [-w2, -0.006], [-w2 + 0.012, -0.010], [-w2 + 0.016, -0.018], [-w2 + 0.024, -0.024], [-0.022, -0.024], [-0.016, -0.017], [-0.010, -0.015], [-0.003, -0.008], [0, 0]].map(p => [p[0], yc + p[1]]);
       stack(R, hw, hd, pr, { reach: 0.05, shade: 0.9, lean: 1, walls: [[-w2 - 0.3, yc, -w2, yc], [0, yc, 0.3, yc]] });
-      out.push({ geo: geoOf(R).translate(0, 0, (COF.za + COF.zb) / 2 - o.pos[2]), repeat: { x0: 0.12 + dx / 2 - s[0] / 2, dx, n } });
+      out.push({ geo: geoOf(R).translate(0, 0, (COF.za + COF.zb) / 2 - o.pos[2]), repeat: { x0: 0.12 + dx / 2 - s[0] / 2, dx, n, reach: ALL } });
     }
     return out;
   };
@@ -354,6 +356,6 @@
     };
     const ya = -H / 2 - 0.0175, yc = H / 2 + 0.0175, bay = 80 * L / per, nb = Math.max(1, Math.round(L / bay) - 1);
     return [{ geo: books, finish: 'books', books: true }, { geo: geoOf(S), finish: 'marble' }, { geo: geoOf(P), finish: 'marble', collide: false },
-      { geo: up(0.013, ya, yc), finish: 'marble', collide: false, repeat: { x0: -L / 2 + bay, dx: bay, n: nb } }].concat(labels(L, H, n, pitch, f, bay));
+      { geo: up(0.013, ya, yc), finish: 'marble', collide: false, repeat: { x0: -L / 2 + bay, dx: bay, n: nb, thin: 0.08 } }].concat(labels(L, H, n, pitch, f, bay));
   };
 })();

@@ -19,7 +19,7 @@ def blob(rev, path):
     r = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '-q', '--verify', '%s:%s' % (rev, path)], capture_output=True, text=True)
     return r.stdout.strip() or None
 
-def put(commit, tests='main'):
+def put(commit, tests='HEAD'):
     """the commit, with the test files of main: where both changed one, they are merged; what only the commit changed stays"""
     c = git('rev-parse', '--verify', commit + '^{commit}'); m = git('rev-parse', tests); base = git('merge-base', c, m)
     W = tempfile.mkdtemp(prefix='gh-%s.' % c[:7], dir=ROOT.parent); git('worktree', 'add', '-q', '--detach', W, c)
@@ -37,6 +37,9 @@ def put(commit, tests='main'):
                     if r.returncode: sys.exit('gh-test: %s was changed both by %s and on main in the same place: merge main into your branch first' % (p, commit))
             if theirs and git('ls-tree', m, '--', p).startswith('100755'): os.chmod(dst, 0o755)
             git('add', '-f', p, cwd=W)
+        # files main has taken away since, and the commit left alone
+        for p in git('diff', '--name-only', '--diff-filter=D', base, m, '--', *OVERLAY).split('\n'):
+            if p and p != 'test/node_modules' and blob(c, p) and blob(c, p) == blob(base, p): git('rm', '-q', p, cwd=W)
         if git('status', '--porcelain', '--untracked-files=no', cwd=W):
             git('-c', 'user.name=Claude', '-c', 'user.email=noreply@anthropic.com', 'commit', '-q', '-m', 'the tests of %s for %s' % (m[:7], c[:7]), cwd=W)
         return git('rev-parse', 'HEAD', cwd=W)
@@ -74,12 +77,12 @@ def look(sha):
     if flaky: out.append('passed only on a second try: ' + ' '.join(flaky))
     return (0 if good == len(jobs) else 1), out
 
-def wait(sha):
+def wait(sha, limit=80):
     t0 = time.time()
     while True:
         try: code, out = look(sha)
         except Exception as e: code, out = 3, ['GitHub could not be asked: %s' % str(e)[:100]]
-        if code != 3 or time.time() - t0 > 80: break
+        if code != 3 or time.time() - t0 > limit: break
         time.sleep(25)
     print('\n'.join(out))
     if code == 3: print('still running. Look again in a few minutes: tools/gh-test.sh wait %s' % (sha or ''))
@@ -99,6 +102,6 @@ def main():
     full = git('rev-parse', new[-1], cwd=ROOT.parent / 'library-of-babel', check=False) or new[-1]
     print('pushed to test-fast as %s' % full, flush=True)
     time.sleep(10)
-    return wait(full)
+    return wait(full, 30)
 
 if __name__ == '__main__': sys.exit(main())

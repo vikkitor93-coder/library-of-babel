@@ -180,12 +180,12 @@ def main():
         keys[n] = None if n == 'comments' else md5(pages, (ROOT / f).read_bytes(), helpers, cmd, servers, sources if lane == 'node' else '')
         if keys[n] and not nocache and (CACHE / keys[n]).exists(): cached += 1; say('ok   %-18s passed before on this page: %s' % (n, (CACHE / keys[n]).read_text().strip().split(' ', 1)[1]))
         else: run.append(n)
-    failed, again = [], []
+    failed, again, released = [], [], {}
     def beside_released(n, secs, first):   # fails here: does the released page fail the same on this machine?
         log = OUT / (n + '.log'); new = log.read_text(errors='replace')
         one(n, pathlib.Path(baseline).resolve(), site, None, 'solo'); base = log.read_text(errors='replace'); log.write_text(new); (OUT / (n + '.released.log')).write_text(base)
         if as_released(new, base): say('ok   %-18s %ss as the released page does on this machine: %s' % (n, secs, first[:120]))
-        else: say('FAIL %-18s %ss  %s | released page: %s' % (n, secs, first, fails_of(base) or 'passes')); failed.append(n)
+        else: say('FAIL %-18s %ss  %s' % (n, secs, first)); failed.append(n); released[n] = 'on the released page: ' + ('; '.join(sorted(fails_of(base))) or 'it passes')
     def do(n, lane):
         good, secs, first = one(n, html, site, keys[n], lane)
         if not good and lane == 'shared' and (jobs > 1 or os.environ.get('GITHUB_ACTIONS')): again.append((n, first)); say('?    %-18s %ss failed beside another test, will run alone: %s' % (n, secs, first[:120])); return
@@ -207,11 +207,18 @@ def main():
         if not good: good, secs, first = one(n, html, site, keys[n], 'solo')
         if good: say('ok   %-18s %ss' % (n, secs)); continue
         beside_released(n, secs, first)
+    for n in failed:   # what the released page does with the same test (for the reader only: nothing is forgiven by this)
+        if not baseline or n in COMPARE or TESTS[n][0] == 'node': continue
+        log = OUT / (n + '.log'); new = log.read_text(errors='replace')
+        good, secs, first = one(n, pathlib.Path(baseline).resolve(), site, None, 'solo')
+        released[n] = 'on the released page it passes' if good else 'on the released page: ' + ('; '.join(sorted(fails_of(log.read_text(errors='replace')))) or first)[:400]
+        (OUT / (n + '.released.log')).write_bytes(log.read_bytes()); log.write_text(new); say('     %-18s %s' % (n, released[n][:200]))
     if os.environ.get('GITHUB_ACTIONS'):   # annotations can be read without signing in; logs cannot
         lines = (OUT / 'summary.txt').read_text().split('\n')
         print('::notice title=part %s::%s' % (shard, '%0A'.join(l[:200] for l in lines if l.startswith(('ok ', 'FAIL', '?')))))
         for n in failed:
             why = [l[:300] for l in (OUT / (n + '.log')).read_text(errors='replace').split('\n') if FAILLINE.search(l) or 'Error' in l][:6] or (OUT / (n + '.log')).read_text(errors='replace').split('\n')[-6:]
+            if n in released: why = why[:3] + [released[n]]
             print('::error title=%s::%s' % (n, '%0A'.join(why)))
     say('%s: %d run, %d from before, %d failed%s, %.1f min (waiting for the queue included)' % ('FAILED' if failed else 'PASSED', len(run), cached, len(failed), ' (' + ' '.join(failed) + ')' if failed else '', (time.time() - t0) / 60))
     say('logs: %s' % OUT)

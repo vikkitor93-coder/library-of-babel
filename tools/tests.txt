@@ -56,6 +56,8 @@ time              shared   35  node test/time.js $HTML
 hover             shared   11  node test/hover.js
 npc               shared   31  node test/npc.js
 world             shared   72  node test/world.js
+pop-phone         shared  250  node test/pop.js $HTML phone,phone-easy
+pop-big           shared  250  node test/pop.js $HTML tab,pc
 fallfast-ways     shared  150  node test/fallfast.js stop,near,pc
 
 fallfast-timed    solo    200  node test/fallfast.js phone,top,chip
