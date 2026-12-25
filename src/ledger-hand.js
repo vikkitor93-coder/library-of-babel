@@ -128,7 +128,7 @@ function watchFrame(dt) {
   WT.g.position.set(0, -tv * d * 0.18 - (1 - u) * tv * d * 1.4 + bob, -d); WT.g.rotation.set(0.12 + Math.sin(t * 0.7) * (ledCalm() ? 0 : 0.03), 0.18, -0.08); WT.g.visible = true;
   WT.rot += (WT.turn - WT.rot) * Math.min(1, dt * 10); WT.crown.rotation.x = WT.rot; WT.g.updateMatrix(); WT.crown.updateMatrix();
   // the dial
-  const s = watchSpeed(), key = Math.floor(ledTime()) + '|' + (pl.falling ? Math.round(s.v * (s.fast ? 0.01 : 2)) : 0) + '|' + (s.fast ? Math.round(Math.min(s.lg, 9) * 20) : 0) + '|' + numShort(ledFloor());
+  const s = watchSpeed(), key = Math.floor(ledTime()) + '|' + (pl.falling ? Math.round(s.v * (s.fast ? 0.01 : 2)) : 0) + '|' + (s.fast ? Math.round(Math.min(s.lg, 9) * 20) : 0) + '|' + numShort(ledFloor()) + '|' + (pl.falling ? ETA.key : '');
   const M = _lq.m.multiplyMatrices(camera.projectionMatrix, WT.g.matrix), r = WT.R * 0.88, q = u > 0.97 ? ledProject(M, [[-r, r, 0.0062], [r, r, 0.0062], [r, -r, 0.0062], [-r, -r, 0.0062]]) : null;
   WT.dial = !!q; if (!q) { ledSetQuad(WT.c, null); return; }
   const span = ledSpan(q); if (key !== WT.ver || Math.abs(span / (WT.c.w || 1) - 1) > 0.2) { WT.ver = key; watchDial(span, s); }
@@ -147,6 +147,7 @@ function watchDial(size, s) {
   const f = ledFloor(), p = numParts(f), txt = p.plain ? p.text.replace(/\u2212/g, '-') : (p.sign.replace(/\u2212/g, '-') + p.m.slice(0, 4)); g.fillStyle = '#15120f'; g.fillRect(-46, 52, 92, 28); g.fillStyle = '#f4eee0'; g.fillRect(-44, 54, 88, 24);
   pgT(g, P, txt, 0, 73, 19, { f: 'sign', c: blk, a: 'center', max: 84, min: 12 }); pgT(g, P, 'floor', 0, 46, 16.5, { f: 'sign', w: 400, c: blk, a: 'center' }); if (!p.plain) pgT(g, P, 'x 10^' + p.e, 0, 98, 16.5, { f: 'sign', w: 400, c: blk, a: 'center' });
   pgT(g, P, 'metres a second', 0, p.plain ? 111 : 120, 16.5, { f: 'sign', w: 400, c: red, a: 'center' });
+  WT.left = pl.falling && ETA.dial; if (WT.left) { pgT(g, P, 'to the bottom' + (WT.left[1] ? ', ' + WT.left[1] : ''), 0, -31, 15, { f: 'sign', w: 400, c: red, a: 'center', max: 110, min: 14.2 }); pgT(g, P, WT.left[0], 0, -12, 19, { f: 'sign', w: 600, c: red, a: 'center', max: 134, min: 14.2 }); }      // how long the fall still takes: under it, between the 9 and the 3, there is room for the longest number
   // the hands: hours and minutes in black, the speed in red
   const t = ledTime(), mi = t % 60, ho = (t / 60) % 12, hand = (a, l, wd, c) => { g.save(); g.rotate(a * Math.PI / 180); g.fillStyle = c; g.beginPath(); g.moveTo(-wd, 10); g.lineTo(-wd * 0.6, -l); g.lineTo(0, -l - 6); g.lineTo(wd * 0.6, -l); g.lineTo(wd, 10); g.closePath(); g.fill(); g.restore(); };
   hand(ho * 30, 52, 4, blk); hand(mi * 6, 80, 2.8, blk);
