@@ -1,9 +1,11 @@
-// temporary: one floor, exact against the table, looking up steeply
+// temporary: the table's mean at several sizes of pixel
 const kit = require('./moirekit.js');
 (async () => { const { browser, page } = await kit.open(process.argv[2], 'phone'), out = [];
-  for (const [name, V, C] of [['r13 up', kit.VIEWS.hall, { cx: 219, cy: 422, w: 0.6, h: 7.4 }], ['r30 up', kit.VIEWS.hall, { cx: 236, cy: 400, w: 0.6, h: 9 }]]) {
-    const r = await page.evaluate(({ V, C }) => { const K = __moi, F = BabelWorld.far; K.step('1'); K.go(V); const per = 84, N = 45;
-      const col = R => { const W1 = R.w + 1, n = Math.floor(C.h * per), out = [], s = Math.floor(n / N); const x0 = Math.round((C.cx - C.w / 2) * per - R.x0), x1 = Math.round((C.cx + C.w / 2) * per - R.x0), y0 = Math.round((C.cy - C.h / 2) * per - R.y0); for (let q = 0; q < N; q++) { const y = q * s, v = [0, 1, 2].map(k => { const a = (x, yy) => R.S[(yy * W1 + x) * 3 + k]; return (a(x1, y0 + y + s) - a(x0, y0 + y + s) - a(x1, y0 + y) + a(x0, y0 + y)) / ((x1 - x0) * s); }); out.push(Math.round(255 * K.enc(0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]))); } return out; };
-      const a = col(K.ref(C, per)); const m = F.mat, f = m.fragmentShader; m.fragmentShader = f.replace('if (uTab.x < -0.5) lod = 0.0;', 'lod = 1.0;'); if (m.fragmentShader === f) throw new Error('text'); m.needsUpdate = true; const b = col(K.ref(C, per)); m.fragmentShader = f; m.needsUpdate = true; return { a, b }; }, { V, C });
-    const mean = l => (l.reduce((s, v) => s + v, 0) / l.length).toFixed(1); out.push(`${name} exact ${mean(r.a)}: ${r.a.join(' ')}`, `${name} table ${mean(r.b)}: ${r.b.join(' ')}`); }
-  await browser.close(); console.log('FAIL on purpose'); console.log(out.join('\n')); process.exit(1); })().catch(e => { console.log('FAIL ' + e.message); process.exit(2); });
+  for (const [name, V, C] of [['r13 up', kit.VIEWS.hall, { cx: 220, cy: 420, w: 6, h: 8 }], ['r30 up', kit.VIEWS.hall, { cx: 236, cy: 410, w: 6, h: 8 }], ['r30 level', kit.VIEWS.hall, { cx: 236, cy: 445, w: 6, h: 8 }]]) {
+    const r = await page.evaluate(({ V, C }) => { const K = __moi, F = BabelWorld.far; K.step('1'); K.go(V); const o = {};
+      const mean = R => { const W1 = R.w + 1, p = R.per, x0 = Math.round((C.cx - C.w / 2) * p - R.x0), x1 = Math.round((C.cx + C.w / 2) * p - R.x0), y0 = Math.round((C.cy - C.h / 2) * p - R.y0), y1 = Math.round((C.cy + C.h / 2) * p - R.y0); return [0, 1, 2].map(k => { const a = (x, y) => R.S[(y * W1 + x) * 3 + k]; return Math.round(2550 * K.enc((a(x1, y1) - a(x0, y1) - a(x1, y0) + a(x0, y0)) / ((x1 - x0) * (y1 - y0)))) / 10; })[1]; };
+      const m = F.mat, f = m.fragmentShader, all = n => [42, 21, 10, 5, 3, 2, 1].map(p => p + ':' + mean(K.ref(C, p))).join(' '); o.exact = all();
+      const v = (n, a) => { let g = f.replace('if (uTab.x < -0.5) lod = 0.0;', 'lod = 1.0;'); for (const [x, y] of a) { if (!g.includes(x)) throw new Error('text ' + x); g = g.split(x).join(y); } m.fragmentShader = g; m.needsUpdate = true; o[n] = all(); };
+      v('table', []); v('no rest', [['z = zoneS((xl', 'z = 0.0 * zoneS((xl']]); v('lv 0', [['if (g < 0.01) return', 'if (g > -1.0) return facMix(ph, r, 0.0, z, e); if (g < 0.01) return']]); v('lv 5', [['if (g < 0.01) return', 'if (g > -1.0) return facMix(ph, r, 5.0, z, e); if (g < 0.01) return']]); m.fragmentShader = f; m.needsUpdate = true; return o; }, { V, C });
+    for (const k in r) out.push(`${name} ${k}  ${r[k]}`); }
+  await browser.close(); console.log('FAIL on purpose'); for (let i = 0; i < out.length; i += 2) console.log(out[i] + ' | ' + (out[i + 1] || '')); process.exit(1); })().catch(e => { console.log('FAIL ' + e.message); process.exit(2); });
