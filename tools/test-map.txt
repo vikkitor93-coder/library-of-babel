@@ -47,13 +47,13 @@
 ^src/map\.js$                          : mapfix edges-map
 ^src/(math|worker|rows-math)\.js$      : address numbers rows share
 ^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
-^src/(start|safe)\.js$                 : start freeze first
-^src/speed\.js$                        : speed turn
+^src/(start|safe)\.js$                 : start freeze first far-marks
+^src/speed\.js$                        : speed turn start freeze
 ^src/time\.js$                           : time mp-first npc lobby-phone-a
 ^src/(app\.js|shell\.html)$            : ui run front-read first site lens
 ^src/(editor|publish)\.js$             : site door
 ^src/art-(gi|img)\.js$                 : world lod lobby-phone-a
-^build\.py$                            : site door
+^build\.py$                            : site door start
 ^servers/                              : door-worker books-worker found-worker store-runtime door found
 ^vendor/                               : full
 ^test/slow\.js$                        : freeze turn lobby-freeze
