@@ -14,7 +14,7 @@ const mpUrl = () => String(BUILD.live || '');
 const MP_WORDS = ['Quiet', 'Patient', 'Curious', 'Gentle', 'Wandering', 'Hopeful', 'Drowsy', 'Careful', 'Bright', 'Humble'], MP_WHO = ['Reader', 'Scholar', 'Clerk', 'Pilgrim', 'Seeker', 'Scribe', 'Visitor', 'Keeper'];
 function mpMe() { // a name and a looks of my own, made up here; nothing about the person
   let m = LS.get('mpMe', null); const r = n => Math.floor(Math.random() * n);
-  if (!m || !m.name) { let name; do name = MP_WORDS[r(MP_WORDS.length)] + ' ' + MP_WHO[r(MP_WHO.length)]; while (name.length > 16); m = { name, look: [r(2), r(8), r(7), r(5)] }; LS.set('mpMe', m); }
+  if (!m || !m.name) { let name; do name = MP_WORDS[r(MP_WORDS.length)] + ' ' + MP_WHO[r(MP_WHO.length)]; while (name.length > 16); m = { name: String(LS.get('who', '') || name).slice(0, 16), look: lookPack(lookRandom(true)) }; LS.set('mpMe', m); } if (!Array.isArray(m.look)) m.look = lookPack(lookRandom(true));
   return m;
 }
 // twenty colours, one for each seat
@@ -67,7 +67,7 @@ function mpText(m) {
   }
   if (type === 'j') { mpPlayer(a); mpShow(); return; }
   if (type === 'l') { mpGone(a); mpShow(); return; }
-  if (type === 'me') { const p = MP.players.get(a); if (p) { p.name = mpName(b); if (p.tag) p.tag.lastChild.textContent = p.name; } return; }
+  if (type === 'me') { const p = MP.players.get(a); if (p) { const l = Array.isArray(m[3]) ? m[3] : p.look; if (l.join() !== p.look.join() || mpName(b) !== p.name && lookOpen(l)) p.stale = true; p.look = l; p.name = mpName(b); if (p.tag) p.tag.lastChild.textContent = p.name; } return; }
   if (type === 'x') {
     if (a === 'idle') { mpEnd('idle', 'You stood still for 5 minutes and left the others. Move to join them again.'); MP.idleAt = Object.assign({}, LOB.me); MP.sendT = setInterval(mpWake, 500); return; }
     if (a === 'busy' && !MP.busyTried) { MP.busyTried = true; mpDropSocket(); clearInterval(MP.beat); clearInterval(MP.sendT); clearTimeout(MP.guard); MP.state = 'retry'; MP.timer = setTimeout(mpConnect, 30000); mpShow(); return; }
@@ -111,10 +111,7 @@ function mpAt(p, t) { // where they were at time t, between two of what arrived
 }
 function mpGone(slot) { const p = MP.players.get(slot); if (!p) return; if (p.fig) p.fig.remove(); if (p.tag) p.tag.remove(); MP.players.delete(slot); }
 function mpClear() { for (const k of [...MP.players.keys()]) if (!MP.players.get(k).fake) mpGone(k); }
-function mpFigure(p) {
-  const l = p.look, n = i => Math.abs(l[i] | 0), person = { i: p.slot + 1, key: 'mp' + p.id, name: p.name, h: 1.62 + (n(3) % 5) * 0.04, w: 1, skin: SKIN[n(1) % SKIN.length], hair: HAIR[n(2) % HAIR.length], cloth: mpColour(p.slot), bed: 0, seed: strSeed(String(p.id)), side: 0, look: { fem: n(0) & 1 } };
-  person.d = npcDims(person); const k = npcLook(person); k.top = k.legs = person.cloth; const f = lobFigure(person); if (f) f.set(p.x, p.z, p.yaw, 0, 0); return f;
-}
+function mpFigure(p) { const f = lobFigure(lookPerson(p.look, p)); if (f) f.set(p.x, p.z, p.yaw, 0, 0); return f; }   // lobby-look.js
 const _mpV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 function mpSees(x, z) { // is the wall to the gallery in the way?
   const m = LOB.me, w = (LOBBY.MAIN.x1 + LOBBY.GAL.x0) / 2; if ((m.x - w) * (x - w) >= 0) return true; return Math.abs(m.z + (z - m.z) * (w - m.x) / (x - m.x) - LOBBY.ARCH.z) < LOBBY.ARCH.w / 2;
@@ -126,7 +123,7 @@ function mpFrame(now, dt) { // lobby.js, every picture
     if (d > 0.001 || Math.abs(q.yaw - p.yaw) > 0.01) p.dirty = true; p.x = q.x; p.z = q.z; p.yaw = q.yaw; if (walking) p.phase += d * Math.PI / 0.65;
     const to = walking ? 1 : 0, was = p.stride; p.stride += Math.max(-5 * dt, Math.min(5 * dt, to - p.stride)); if (was !== p.stride) p.dirty = true;
     if (p.away) { if (p.fig) { p.fig.remove(); p.fig = null; } if (p.tag) p.tag.style.display = 'none'; continue; }
-    if (!p.fig) { if (!built && START.done) { p.fig = mpFigure(p); built = true; if (p.fig) p.skinT = now; } } else if (p.dirty) due.push(p);
+    if (!p.fig || p.stale) { if (!built && START.done) { const old = p.fig, f = mpFigure(p); built = true; if (f) { if (old) old.remove(); p.fig = f; p.stale = false; p.skinT = now; } } } else if (p.dirty) due.push(p);
   }
   // bending a body takes a few milliseconds: the ones that waited longest first, as many as fit; in between a body only glides
   due.sort((a, b) => a.skinT - b.skinT); const t0 = performance.now(); for (const p of due) { if (performance.now() - t0 > 5) break; if (now - p.skinT < 60) continue; p.fig.set(p.x, p.z, p.yaw, p.phase, p.stride); p.fig.m.position.set(0, 0, 0); p.skinT = now; p.dirty = false; }
@@ -153,10 +150,11 @@ function mpShow() {
 {
   const b = lobEl('button', 'mpB', 'Join others', 'enamel'); document.body.appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
   const s = document.createElement('section'); s.id = 'mpSheet'; s.className = 'sheet half hidden'; s.setAttribute('aria-label', 'Others in the lobby');
-  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><p class="small">Joined, others see your figure, its name and where it stands, and everybody has the same clock. No account; nothing about you is sent.</p></div>';
+  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><div class="row"><button type="button" id="mpLook">Change how you look</button></div><p class="small">Joined, others see your figure, its name and where it stands, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent.</p></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
   b.onclick = () => { $('mpNameIn').value = mpMe().name; mpShow(); openSheet('mpSheet'); };
   $('mpJoin').onclick = () => { closeAll(); LS.set('mpAlone', false); MP.stopped = false; MP.notBefore = 0; if (MP.state !== 'on') mpJoin(); };
+  $('mpLook').onclick = () => { closeAll(); mirOpen(); };
   $('mpAlone').onclick = () => { closeAll(); LS.set('mpAlone', true); mpAlone(); };
   $('mpNameIn').onchange = () => { const me = mpMe(), name = $('mpNameIn').value.trim().slice(0, 16); if (!name) { $('mpNameIn').value = me.name; return; } me.name = name; LS.set('mpMe', me); if (MP.state === 'on') mpSay(['me', { name, look: me.look }]); };
   addEventListener('pagehide', () => { if (MP.state === 'on') mpSay(['bye']); });

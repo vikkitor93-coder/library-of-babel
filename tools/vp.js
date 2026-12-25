@@ -5,16 +5,21 @@
 // Straight columns (night views): the warm light (red clearly above blue) of the two nearest columns on each side of the vanishing
 //   point, its centre row by row, and a straight line fitted through those rows (upper part: horizon to top; lower part: horizon to
 //   bottom, in vpbotnight the reflection in the ground). dev = largest and 95th percentile distance from the line, in 3D pixels.
-//   skew = how far the fitted line's ends are from the true direction of a vertical (level camera: from vertical). Good: p95 <= 1.5, skew <= 1.
+//   skew = how far the fitted line's ends are from the true direction of a vertical (level camera: from vertical). Good: p95 <= 1.5, skew <= 1; in the reflection 30 % more:
+//   it is soft on purpose (three pixels), and the reference itself does not keep to 1.5 there.
 // Vanishing point (all views): rings of 10..300 pixels round it (along the floors for x, the vertical when looking up or down).
 //   contrast = standard deviation of brightness along the ring after taking out slow changes; flat = longest stretch of the ring
-//   where 12 neighbouring pixels differ by less than 1 %. Good: contrast at 10..200 >= 30 % of that at 300, flat <= 20 %.
+//   where 12 neighbouring pixels differ by less than 1 %. Good: contrast at 10..200 >= 30 % of that at 300, flat <= 20 %; next to the point see REFR.
 //   (It was 60 % and 10 %: that forced thick lines round the point, which looked wrong. The lines now get finer on their way there, so their contrast falls.)
 //   On the ground (vpbot*) only the part of each ring above the horizon counts: the ground itself is smooth marble.
 const fs = require('fs'), path = require('path');
 const NM = path.join(__dirname, '../test/node_modules');
 const VIEWS = {};   // the vp* views of tools/shoot.js, taken from there so that both see the same
 for (const line of fs.readFileSync(path.join(__dirname, 'shoot.js'), 'utf8').split('\n')) { const m = /^\s*(vp\w+): (\{.*\}),\s*$/.exec(line); if (m) VIEWS[m[1]] = (0, eval)('(' + m[2] + ')'); }
+// The rings nearest to the point are judged against the reference (64 samples a pixel, every floor by itself; test/moirekit.js), not against the ring at 300: there the reference itself is
+// flatter than the rule allows. Looking steeply up or down one sees only the undersides or the tops of the floor edges (flat to 40 pixels, 45 to 95 % of a ring in one piece), and at night the columns of light
+// are less than three pixels apart. The old rule could only be kept by drawing lines that are not there. from: first ring under the general rule; before it at least 35 % of the reference's contrast
+const REFR = { vpnight: { from: 40, c: { 10: 8.9, 20: 11.8 } }, vpbotnight: { from: 40, c: { 20: 9.7 } }, vpupnight: { from: 150, c: { 10: 17.5, 20: 11.9, 40: 12.5, 80: 14.7 } }, vpupday: { from: 150, c: { 80: 7.9 } }, vpdownday: { from: 150, c: { 80: 3.5 } } };
 const RINGS = [10, 20, 40, 80, 150, 200, 300], NEARVP = 100, WARM = 8, FLATN = 12, FLATD = 2.55;
 
 // ---------- in the page: set the view, draw, give back the pixels and the camera ----------
@@ -128,7 +133,8 @@ function analyse(name, d) {
   if (res.vp) {
     res.rings = rings(d, res.vp, bot ? Math.floor(horizon) - 2 : d.h);
     const ref = res.rings.find(r => r.r === 300);
-    for (const r of res.rings) if (r.part >= 0.1) {
+    const R = REFR[name]; for (const r of res.rings) if (r.part >= 0.1) {
+      if (R && r.r < R.from) { if (R.c[r.r] && r.contrast < 0.35 * R.c[r.r]) res.fails.push('contrast at ' + r.r); continue; }
       if (r.r <= 200 && ref.part >= 0.1 && r.contrast < 0.3 * ref.contrast) res.fails.push('contrast at ' + r.r);
       if (r.longest > 0.20) res.fails.push('flat at ' + r.r);
     }
@@ -144,7 +150,7 @@ function analyse(name, d) {
     }
     const axis = level && !vpx.inf ? vpx.x : V.inf ? d.w / 2 : V.x;
     res.columns = [].concat(...groups.map(g => columns(d, V, axis, g)));
-    for (const c of res.columns) for (const p of c.parts) if (p.p95 !== undefined) { if (p.p95 > 1.5) res.fails.push(c.name + ' ' + p.part + ' bent'); if (level && p.skew > 1) res.fails.push(c.name + ' ' + p.part + ' not vertical'); }
+    for (const c of res.columns) for (const p of c.parts) if (p.p95 !== undefined) { const soft = p.part === 'reflection' ? 1.3 : 1; if (p.p95 > 1.5 * soft) res.fails.push(c.name + ' ' + p.part + ' bent'); if (level && p.skew > soft) res.fails.push(c.name + ' ' + p.part + ' not vertical'); }
     const got = res.columns.filter(c => c.parts.some(p => p.p95 !== undefined)).length; if (got < (level ? 4 : 2)) res.fails.push('only ' + got + ' columns measured');
   }
   return res;

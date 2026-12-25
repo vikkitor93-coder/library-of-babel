@@ -1,0 +1,164 @@
+// =====================================================================
+// How a player looks. All of it goes into the four numbers (0..31 each) that the page keeps (mpMe) and the server passes on ("look" in PROTOCOL.md), so the
+// server knows nothing of clothes: lookPack(choice) -> four numbers, lookOpen(four numbers) -> choice, or null for the ones of before (figure, skin, hair colour, height),
+// which mean the same person as they did. lookPerson() makes the "person" that lobFigure() (lobby-people.js) builds.
+// What is worn over the smock (scarf, cap, satchel, apron, slippers, glasses) is shaped here, once, from the bodies' own pieces (people-mesh.js): a strap or an apron lies
+// on the very cloth of the smock and hangs on the same bones, so it moves with it and nothing comes through. No materials and no pictures of its own.
+// =====================================================================
+const LOOKS = {
+  H: [1.50, 1.61, 1.72, 1.84, 1.95], CUT: ['Short', 'Side', 'Bob', 'Long', 'Bun', 'Curly', 'Ring'], CUTNAME: ['Short', 'Parted', 'Bob', 'Long', 'Bun', 'Curls', 'Thin on top', 'Bald'],
+  CLOTH: ['#efede7', '#aaa59b', '#7f888f', '#525a69', '#727a6c', '#a8946f', '#8b685e'], CLOTHNAME: ['Linen white', 'Stone', 'Slate', 'Indigo', 'Moss', 'Ochre', 'Brick'],
+  SKINNAME: ['Skin 1', 'Skin 2', 'Skin 3', 'Skin 4', 'Skin 5', 'Skin 6', 'Skin 7', 'Skin 8'], HAIRNAME: ['Black', 'Dark brown', 'Brown', 'Light brown', 'Blond', 'Grey', 'Auburn'],
+  MORE: ['Nothing', 'Scarf', 'Cap', 'Satchel', 'Apron', 'Slippers'],
+  // the colour of what is worn over it, for each colour of the smock: always one that goes with it
+  SCARF: ['#85584e', '#56616d', '#c4b594', '#b3a487', '#d2cab8', '#5c6456', '#d0c6b2'], CAP: ['#62656a', '#53524f', '#4d5359', '#a39b8b', '#4e534b', '#5e5143', '#544845'], APRON: ['#79826f', '#5c6572', '#d3cdc0', '#c3bdb0', '#d2ccbe', '#5f5347', '#cfc6b6'], BAG: '#705745', SLIPPER: ['#7a604e', '#64564b', '#836c55', '#7a604e', '#6c5748', '#5d4c3f', '#554b46']
+};
+// one choice: { fem 0|1, beard 0|1 (only with fem 0), skin 0..7, cut 0..7 (7: bald), hair 0..6, h 0..4, sleeve 0|1 (long), cloth 0..6, glasses 0|1, more 0..5 }
+const lookFix = c => { const n = (v, m) => Math.max(0, Math.min(m, Math.round(+v || 0))), o = { fem: n(c.fem, 1), beard: n(c.beard, 1), skin: n(c.skin, 7), cut: n(c.cut, 7), hair: n(c.hair, 6), h: n(c.h, 4), sleeve: n(c.sleeve, 1), cloth: n(c.cloth, 6), glasses: n(c.glasses, 1), more: n(c.more, 5) }; if (o.fem) o.beard = 0; if (o.cut === 7) o.hair = 1; return o; };
+// The numbers: [f, s, a, b]. s % 8 is the skin and f % 2 the figure, as before, so an old page is right about these (a man with a beard is a woman there now and then: there is no room for all of them on one side).
+// The rest is one number of 16 bits, f >> 1 (4), s >> 3 (2), a (5), b (5), that begins at 224: below lie all the looks of before (f < 2, s < 8, a < 7, b < 5)
+const LOOK_REST = 50 * 5 * 2 * 7 * 2 * 6, LOOK_ROOM = 65536 - 224;   // 42000 each for a woman, a man, a man with a beard
+function lookPack(c) {
+  c = lookFix(c); const hs = c.cut === 7 ? 49 : c.cut * 7 + c.hair; let i = ((((hs * 5 + c.h) * 2 + c.sleeve) * 7 + c.cloth) * 2 + c.glasses) * 6 + c.more, side = c.fem;
+  if (c.beard) { i += LOOK_REST; if (i >= LOOK_ROOM) { side = 1; i += LOOK_REST - LOOK_ROOM; } } const q = i + 224; return [side | (q >> 12) << 1, c.skin | (q >> 10 & 3) << 3, q >> 5 & 31, q & 31];
+}
+function lookOpen(l) { // null: a look of before (or numbers that no page of ours sends)
+  if (!Array.isArray(l)) return null; const [f, s, a, b] = [0, 1, 2, 3].map(k => Number.isInteger(l[k]) && l[k] >= 0 && l[k] < 32 ? l[k] : 0), side = f & 1; let i = ((f >> 1) << 12 | (s >> 3) << 10 | a << 5 | b) - 224, beard = 0; if (i < 0) return null;
+  if (i >= LOOK_REST) { beard = 1; i -= LOOK_REST; if (side) i += LOOK_ROOM - LOOK_REST; if (i >= LOOK_REST || side && i < LOOK_ROOM - LOOK_REST) return null; }
+  const take = n => { const v = i % n; i = (i - v) / n; return v; }, more = take(6), glasses = take(2), cloth = take(7), sleeve = take(2), h = take(5), hs = i; return { fem: beard ? 0 : side, beard, skin: s & 7, cut: hs === 49 ? 7 : hs / 7 | 0, hair: hs === 49 ? 1 : hs % 7, h, sleeve, cloth, glasses, more };
+}
+// a look of before as a choice, for the mirror: the same figure, skin and hair colour, the nearest height, and the hair they had
+function lookFrom(l, id) { const c = lookOpen(l); if (c) return c; const p = lookPerson(l, { id }), k = npcLookOf(p), h = p.h; return lookFix({ fem: p.look.fem, beard: k.beard, skin: SKIN.indexOf(p.skin), cut: k.hair === 'Bald' ? 7 : LOOKS.CUT.indexOf(k.hair), hair: HAIR.indexOf(p.hair), h: LOOKS.H.reduce((b, v, i) => Math.abs(v - h) < Math.abs(LOOKS.H[b] - h) ? i : b, 0), cloth: 0 }); }
+const npcLookOf = p => { p.d = p.d || npcDims(p); return npcLook(p); };
+function lookRandom(quiet) { // quiet: for somebody new, who has not chosen anything yet: nothing extra
+  const r = n => Math.floor(Math.random() * n), fem = r(2); return lookFix({ fem, beard: !fem && r(10) < 3, skin: r(8), cut: fem ? [0, 1, 2, 2, 3, 3, 3, 4, 4, 5][r(10)] : [0, 0, 0, 1, 1, 1, 5, 4, 6, 7][r(10)], hair: r(7), h: fem ? [0, 1, 1, 2, 2, 3][r(6)] : [1, 2, 2, 3, 3, 4][r(6)], sleeve: r(3) === 0, cloth: r(7), glasses: r(4) === 0, more: quiet ? 0 : r(10) < 3 ? 0 : 1 + r(5) });
+}
+// the person that is drawn. who: { name, id, slot }. A chosen look has its face from the name (the same in one's own mirror and for the others); one of before has it from the id, and wears its seat's colour, as it did
+function lookPerson(l, who) {
+  const c = lookOpen(l); who = who || {}; if (!c) {
+    const n = i => Math.abs((l && l[i]) | 0), cloth = who.slot != null && who.slot >= 0 && typeof mpColour === 'function' ? mpColour(who.slot) : LOOKS.CLOTH[0];
+    return { i: (who.slot | 0) + 1, key: 'mp' + who.id, name: who.name, h: 1.62 + (n(3) % 5) * 0.04, w: 1, skin: SKIN[n(1) % SKIN.length], hair: HAIR[n(2) % HAIR.length], cloth, wear: { cloth }, bed: 0, seed: strSeed(String(who.id)), side: 0, look: { fem: n(0) & 1 } };
+  }
+  const cloth = LOOKS.CLOTH[c.cloth], more = ['', 'scarf', 'cap', 'satchel', 'apron', 'slippers'][c.more];
+  return { i: (who.slot | 0) + 1, key: 'mp' + who.id, name: who.name, h: LOOKS.H[c.h], w: 1, skin: SKIN[c.skin], hair: HAIR[c.hair], cloth, bed: 0, seed: strSeed('face ' + String(who.name || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') + c.fem), side: 0, look: { fem: c.fem, hair: c.cut === 7 ? 'Bald' : LOOKS.CUT[c.cut], beard: c.beard },
+    wear: { cloth, sleeve: c.sleeve, glasses: c.glasses, more, moreCol: more ? { scarf: LOOKS.SCARF, cap: LOOKS.CAP, apron: LOOKS.APRON, slippers: LOOKS.SLIPPER }[more] ? { scarf: LOOKS.SCARF, cap: LOOKS.CAP, apron: LOOKS.APRON, slippers: LOOKS.SLIPPER }[more][c.cloth] : LOOKS.BAG : '' } };
+}
+
+// ---------- what is worn over the smock: shapes in the frame of the bodies' pieces (metres for a body of 1.72 m, the hips at the origin, facing -z, +x the right-hand side) ----------
+const LOOKWEAR = (function () {
+  const made = {}, B = PN.B, NY = PN.R.NY, TAU = Math.PI * 2, S01 = PG.smooth01, mix = (a, b, t) => a + (b - a) * t;
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  // four bones for each point. The skirt has seven, and what is left out goes to one of the same side: otherwise a hem would be frayed
+  const SIDE = b => b === B.CUR ? 0 : b >= B.SFL && b <= B.HMR ? (b - B.SFL) % 2 ? 1 : -1 : b >= B.AL && b < B.AR || b >= B.LL && b < B.LR ? -1 : b >= B.AR && b < B.LL || b >= B.LR && b < B.EYL ? 1 : 0;
+  function four(m) { const l = [...m].filter(x => x[1] > 0.004).sort((x, y) => y[1] - x[1]).map(x => x.slice()), w = l.slice(0, 4); for (const [b, x] of l.slice(4)) { const t = w.filter(y => SIDE(y[0]) === SIDE(b)); if (t.length) t[0][1] += x; else if (SIDE(b) === 0) w.forEach(y => { y[1] += x / w.length; }); else w[w.length - 1][1] += x; } return w; }
+  // a shape being made: points with weights (Map bone -> share), triangles. done(): in the form of people-mesh.js, normals worked out where none are given
+  function shape(name) {
+    const V = [], T = []; return { V, T,
+      v(p, w, o) { V.push({ p, w: w instanceof Map ? w : new Map(w), n: o && o.n || null, ao: o && o.ao != null ? o.ao : 1 }); return V.length - 1; },
+      t(a, b, c) { if (a !== b && b !== c && a !== c) T.push(a, b, c); }, q(a, b, c, d) { this.t(a, b, c); this.t(a, c, d); },
+      done(o) {
+        const nv = V.length, p = new Float32Array(nv * 3), n = new Int8Array(nv * 3), ao = new Uint8Array(nv), bi = new Uint8Array(nv * 4), bw = new Uint8Array(nv * 4), N = V.map(() => [0, 0, 0]);
+        for (let i = 0; i < T.length; i += 3) { const [a, b, c] = [T[i], T[i + 1], T[i + 2]], k = cross(sub(V[b].p, V[a].p), sub(V[c].p, V[a].p)); for (const j of [a, b, c]) N[j] = add(N[j], k, 1); }
+        V.forEach((q, i) => { p.set(q.p, i * 3); n.set(unit(q.n || N[i]).map(x => Math.round(x * 127)), i * 3); ao[i] = Math.max(0, Math.min(1, q.ao)) * 255; const w = four(q.w), s = w.reduce((t, x) => t + x[1], 0) || 1; let left = 255; w.forEach(([b, x], j) => { const z = j === w.length - 1 ? left : Math.round(x / s * 255); bi[i * 4 + j] = b; bw[i * 4 + j] = z; left -= z; }); });
+        return Object.assign({ name, nv, nt: T.length / 3, mirror: false, p, n, ao, bi, bw, uv: null, idx: new Uint16Array(T) }, o);
+      } };
+  }
+  // the smock as something to lay things on: hit(from, way) = where a line from inside comes out of it for the last time
+  const cloths = {}; function cloth(q) {
+    if (cloths[q.name]) return cloths[q.name]; const arm = i => { let s = 0; for (let j = 0; j < 4; j++) if (q.bi[i * 4 + j] >= B.AL && q.bi[i * 4 + j] < B.LL) s += q.bw[i * 4 + j]; return s / 255; }, at = i => [q.p[i * 3], q.p[i * 3 + 1], q.p[i * 3 + 2]], L = [];
+    for (let i = 0; i < q.idx.length; i += 3) { const I = [q.idx[i], q.idx[i + 1], q.idx[i + 2]]; if (I.some(k => arm(k) > 0.45)) continue; const a = at(I[0]); L.push({ I, a, e: sub(at(I[1]), a), f: sub(at(I[2]), a) }); }
+    const w = (I, u, v) => { const m = new Map(); [[I[0], 1 - u - v], [I[1], u], [I[2], v]].forEach(([k, s]) => { for (let j = 0; j < 4; j++) if (q.bw[k * 4 + j]) m.set(q.bi[k * 4 + j], (m.get(q.bi[k * 4 + j]) || 0) + q.bw[k * 4 + j] / 255 * s); }); return m; };
+    return cloths[q.name] = { q, arm, hit(o, d) { let best = null; for (const t of L) { const h = cross(d, t.f), k = dot(t.e, h); if (Math.abs(k) < 1e-9) continue; const s = sub(o, t.a), u = dot(s, h) / k; if (u < -1e-4 || u > 1.0001) continue; const g = cross(s, t.e), v = dot(d, g) / k; if (v < -1e-4 || u + v > 1.0001) continue; const r = dot(t.f, g) / k; if (r > 0 && (!best || r > best.t)) best = { t: r, I: t.I, u, v }; } if (best) best.w = w(best.I, Math.max(0, best.u), Math.max(0, best.v)); return best; } };
+  }
+  // a band that lies on the smock. at(i): [origin, way out, sideways] of step i; n steps; lift over the cloth, thick: how far its edges reach down
+  function band(S, C, n, closed, at, width, lift, thick, o) {
+    o = o || {}; const L = [], R = []; for (let i = 0; i < n; i++) { const [c, d, s] = at(i), w = typeof width === 'function' ? width(i) : width; for (const [k, l] of [[-1, L], [1, R]]) { const f = add(c, s, k * w / 2), h = C.hit(f, d); if (o.from && i < o.from[1]) { const u = i / o.from[1], e = h && i ? h.t : o.from[0]; l.push({ f, d, h: Object.assign({}, h, { t: mix(o.from[0], Math.max(o.from[0], e), u), w: h ? h.w : o.w }) }); } else l.push({ f, d, h }); } }
+    for (const l of [L, R]) { l.forEach((x, i) => { if (!x.h) for (let k = 1; k < n && !x.h; k++) x.h = (l[i - k] || {}).h || (l[i + k] || {}).h; }); for (let r = 0; r < 3; r++) { const t = l.map(x => x.h ? x.h.t : 0.1); l.forEach((x, i) => { const a = closed ? t[(i + n - 1) % n] : t[Math.max(0, i - 1)], b = closed ? t[(i + 1) % n] : t[Math.min(n - 1, i + 1)]; x.t = Math.max(t[i], (a + b) / 2 * 0.998); if (x.h) x.h = Object.assign({}, x.h, { t: x.t }); }); } }   // pulled tight: hollows are bridged
+    for (let i = 0; i < n; i++) { const t = Math.max(L[i].t, R[i].t) * 0.5; L[i].t = L[i].t * 0.5 + t; R[i].t = R[i].t * 0.5 + t; }
+    const ring = [], N = closed ? n : n - 1; for (let i = 0; i < n; i++) { const a = L[i], b = R[i], ao = o.ao ? o.ao(i) : 1, pt = (x, up) => add(x.f, x.d, x.t + up), l2 = lift + (o.rise ? o.rise(i) : 0); ring.push([S.v(pt(a, l2 - thick), a.h.w, { ao: ao * 0.55 }), S.v(pt(a, l2), a.h.w, { ao: ao * 0.95 }), S.v(pt(b, l2), b.h.w, { ao: ao * 0.95 }), S.v(pt(b, l2 - thick), b.h.w, { ao: ao * 0.55 })]); }
+    const flip = dot(cross(sub(S.V[ring[0][2]].p, S.V[ring[0][1]].p), sub(S.V[ring[1][1]].p, S.V[ring[0][1]].p)), L[0].d) < 0; for (let i = 0; i < N; i++) { const a = ring[i], b = ring[(i + 1) % n]; for (let k = 0; k < 3; k++) if (flip) S.q(a[k], b[k], b[k + 1], a[k + 1]); else S.q(a[k], a[k + 1], b[k + 1], b[k]); }
+    return ring;
+  }
+  // a flat thing with rounded corners and a thickness: outline in its own plane (x right, y up), front looks along d. w: its bones
+  function slab(S, c, x, y, d, out, thick, w, ao) { const n = out.length, f = [], r = [], sf = [], sr = []; for (const [u, v] of out) { const p = add(add(c, x, u), y, v), e = unit(add([0, 0, 0], add(add([0, 0, 0], x, u), y, v), 1)); f.push(S.v(add(p, d, thick), w, { n: d, ao })); r.push(S.v(p, w, { n: d.map(k => -k), ao: ao * 0.5 })); sf.push(S.v(add(p, d, thick), w, { n: e, ao: ao * 0.9 })); sr.push(S.v(p, w, { n: e, ao: ao * 0.6 })); }
+    const turn = dot(cross(x, y), d) > 0; for (let i = 1; i < n - 1; i++) if (turn) S.t(f[0], f[i], f[i + 1]); else S.t(f[0], f[i + 1], f[i]); for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (turn) S.q(sr[i], sr[j], sf[j], sf[i]); else S.q(sr[i], sf[i], sf[j], sr[j]); } }
+  const rounded = (w, h, r, y0) => { const o = [], y = (y0 || 0); for (const [cx, cy, a0] of [[w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, 1], [-w / 2 + r, -h / 2 + r, 2], [w / 2 - r, -h / 2 + r, 3]]) for (let k = 0; k < 3; k++) { const a = (a0 + k / 2) * Math.PI / 2; o.push([cx + Math.cos(a) * r, y + cy + Math.sin(a) * r]); } return o; };
+
+  // ---------- satchel: a strap from the right shoulder across the chest, the bag behind the left hip, clear of the arm that swings and high enough to sit ----------
+  function satchel(q) {
+    const C = cloth(q), S = shape('satchel'), M = shape('buckle'), up = [0, 1, 0], W = [[B.TOR, 1]], on = (a, y) => { const d = [-Math.sin(a), 0, -Math.cos(a)], o = [0, y, 0.004], r = C.hit(o, d); return add(o, d, r ? r.t : 0.14); };
+    const x = unit(sub([...on(2.05, 0)], on(3.35, 0)).map((v, i) => i === 1 ? 0 : -v)), d = cross(x, up), at = on(2.62, -0.02), far = Math.max(...[2.1, 2.35, 2.62, 2.9, 3.2].flatMap(a => [-0.08, -0.03, 0.04].map(y => dot(sub(on(a, y), at), d)))), c = add(at, d, far + 0.001);
+    const P1 = [0.088, 0.530, 0.004], P2 = add(c, up, 0.085), u = unit(sub(P1, P2)), mid = add(P2, sub(P1, P2), 0.5), z = [0, 0, 1], v = unit(add(z, u, -dot(z, u))), nn = cross(u, v), n = 26;
+    band(S, C, n, true, i => { const a = i / n * TAU, d = add(add([0, 0, 0], u, Math.cos(a)), v, Math.sin(a)); return [mid, d, nn]; }, 0.032, 0.0060, 0.008);
+    slab(S, c, x, up, d, rounded(0.235, 0.180, 0.022), 0.052, W, 0.95); slab(S, add(add(c, d, 0.049), up, 0.018), x, up, d, rounded(0.243, 0.148, 0.030), 0.008, W, 1);
+    for (const k of [-1, 1]) { slab(S, add(add(add(c, d, 0.056), x, k * 0.062), up, -0.045), x, up, d, rounded(0.018, 0.075, 0.004), 0.005, W, 1); slab(M, add(add(add(c, d, 0.0605), x, k * 0.062), up, -0.050), x, up, d, rounded(0.024, 0.020, 0.004), 0.004, W, 1); }
+    return [{ q: S.done(), k: 'leather' }, { q: M.done(), k: 'brass' }];
+  }
+  // ---------- apron: the front of the smock itself, a little further out, cut along a line; what it covers of the smock is not drawn ----------
+  function apron(q) {
+    const S = shape('apron'), long = /^smock/.test(q.name), y0 = long ? -0.46 : -0.315, y1 = 0.365, LIFT = 0.0065, nv = q.nv, C = cloth(q), K = 0.05, sm = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k / 4; };
+    const wide = y => mix(1.18, 0.60, S01((y - 0.07) / 0.13)) * mix(1, 0.86, S01((y - 0.22) / 0.14)) * mix(1, 0.90, S01((-0.1 - y) / 0.3)), f = i => { if (C.arm(i) > 0.4) return -1; const x = q.p[i * 3], y = q.p[i * 3 + 1], z = q.p[i * 3 + 2], a = Math.abs(Math.atan2(x, 0.004 - z)), r = Math.hypot(x, z); return Math.max(-0.5, sm(sm((wide(y) - a) * Math.min(r, 0.17), y - y0, K), y1 - y, 0.03)); };
+    const F = Array.from({ length: nv }, (_, i) => f(i)), wt = i => { const m = new Map(); for (let j = 0; j < 4; j++) if (q.bw[i * 4 + j]) m.set(q.bi[i * 4 + j], (m.get(q.bi[i * 4 + j]) || 0) + q.bw[i * 4 + j] / 255); return m; }, P = i => [q.p[i * 3], q.p[i * 3 + 1], q.p[i * 3 + 2]], N = i => unit([q.n[i * 3], q.n[i * 3 + 1], q.n[i * 3 + 2]]), got = new Map();
+    const pt = (a, b, t, lift) => { if (a > b) { const c = a; a = b; b = c; t = 1 - t; } if (t < 1e-4) b = a; const key = a + ' ' + b + ' ' + lift; let v = got.get(key); if (v != null) return v; const n = unit(add(N(a).map(x => x * (1 - t)), N(b), t)), p = add(add(P(a).map(x => x * (1 - t)), P(b), t), n, lift), m = new Map(); for (const [i, s] of [[a, 1 - t], [b, t]]) for (const [k, x] of wt(i)) m.set(k, (m.get(k) || 0) + x * s); v = S.v(p, m, { n, ao: lift > 0 ? Math.min(1, mix(q.ao[a], q.ao[b], t) / 255 * 0.9 + 0.12) : 0.45 }); got.set(key, v); return v; };
+    const keep = []; for (let i = 0; i < q.idx.length; i += 3) { const I = [q.idx[i], q.idx[i + 1], q.idx[i + 2]], D = I.map(k => F[k]); if (!D.every(d => d > 0.014)) keep.push(...I); if (D.every(d => d <= 0) || D.some(d => d <= -0.9)) continue; const over = [], cut = []; for (let j = 0; j < 3; j++) { const a = I[j], b = I[(j + 1) % 3], da = D[j], db = D[(j + 1) % 3]; if (da > 0) over.push(pt(a, a, 0, LIFT)); if ((da > 0) !== (db > 0)) { const t = da / (da - db); over.push(pt(a, b, t, LIFT)); cut.push([da > 0, pt(a, b, t, LIFT), pt(a, b, t, -0.001)]); } } for (let j = 2; j < over.length; j++) S.t(over[0], over[j - 1], over[j]); if (cut.length === 2) { const [o, w] = cut[0][0] ? [cut[0], cut[1]] : [cut[1], cut[0]]; S.q(o[1], o[2], w[2], w[1]); } }
+    // the tie round the waist, with its bow behind, and the band over the shoulders
+    const n = 15, yw = 0.112, A0 = wide(yw) - 0.05, C0 = [0, yw, 0.004]; band(S, C, n, false, i => { const a = A0 + (TAU - 2 * A0) * i / (n - 1); return [C0, [Math.sin(a), 0, -Math.cos(a)], [0, 1, 0]]; }, 0.026, 0.0065, 0.008);
+    for (const s of [-1, 1]) band(S, C, 7, false, i => { const y = mix(0.350, 0.556, i / 6), x = s * mix(0.074, 0.066, i / 6); return [[x, y, 0.01], [0, 0, -1], [1, 0, 0]]; }, 0.024, 0.0060, 0.007);
+    { const r = C.hit(C0, [0, 0, 1]), z = 0.004 + (r ? r.t : 0.1) + 0.008, W = r ? r.w : new Map([[B.TOR, 1]]); for (const s of [-1, 1]) { slab(S, [s * 0.031, yw + 0.004, z], [s * 0.96, -0.28 * 0, 0], [0, 1, 0], [0, 0, 1], [[-0.028, 0.004], [-0.028, -0.004], [0.012, -0.017], [0.030, -0.010], [0.033, 0.006], [0.016, 0.017]].map(([a, b]) => [a, b - Math.abs(a) * 0.12]), 0.009, W, 0.95); slab(S, [s * 0.016, yw - 0.052, z - 0.004], [1, 0, 0], [0, 1, 0], [0, 0, 1], [[-0.010, 0.052], [-0.011 + s * 0.010, -0.055], [0.013 + s * 0.010, -0.050], [0.010, 0.052]], 0.005, W, 0.9); } slab(S, [0, yw, z], [1, 0, 0], [0, 1, 0], [0, 0, 1], rounded(0.022, 0.022, 0.007), 0.013, W, 1); }
+    return [{ q: S.done(), k: 'cloth', o: { skirt: true } }, { sub: q.name, q: Object.assign({}, q, { idx: new Uint16Array(keep), nt: keep.length / 3 }) }];
+  }
+  // ---------- scarf: once round the neck over the collar, two ends down the chest ----------
+  const RND = k => { const v = Math.sin(k * 127.1 + 3.3) * 43758.5453; return v - Math.floor(v); };
+  function scarf(q) {
+    const S = shape('scarf'), C = cloth(q), n = 20, m = 7, fem = /F$/.test(q.name), W = y => { const t = S01((y - 0.52) / 0.13); return [[B.CHE, 1 - t * 0.55], [B.NKH, t * 0.55]]; }, ring = [], kx = fem ? 0.93 : 1;
+    for (let i = 0; i < n; i++) { const a = i / n * TAU, si = Math.sin(a), co = Math.cos(a), front = (co + 1) / 2, cx = si * 0.0735 * kx, cz = 0.016 - co * mix(0.066, 0.078, front), cy = mix(0.612, 0.560, Math.pow(front, 0.8)) + 0.006 * Math.sin(a * 2 + 0.8), row = []; for (let k = 0; k < m; k++) { const b = k / m * TAU, fold = 1 + 0.13 * Math.sin(b * 3 + a * 2.0) + 0.05 * Math.sin(a * 5 + b), hh = mix(0.030, 0.035, front) * fold, ww = mix(0.0165, 0.0230, front) * fold, o = Math.cos(b), y = Math.sin(b), out = o * ww + y * (y > 0 ? 0.002 : -0.010) * 1.0; row.push(S.v([cx + si * out, cy + y * hh, cz - co * out], W(cy + y * hh), { ao: 0.62 + 0.38 * S01((o + 0.75) / 1.1) })); } ring.push(row); }
+    for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) { const a = ring[i], b = ring[(i + 1) % n], l = (k + 1) % m; S.q(a[k], a[l], b[l], b[k]); }
+    const end = (x0, x1, y1, w0, w1, lift, k) => { const r = band(S, C, 8, false, i => { const t = i / 7; return [[mix(x0, x1, t) + 0.004 * Math.sin(t * 5 + k), mix(0.560, y1, t), 0.01], [0, 0, -1], [1, 0, 0]]; }, i => mix(w0, w1, i / 7) * (1 + 0.05 * Math.sin(i * 1.7 + k)), lift, lift + 0.002, { from: [0.066, 2], w: new Map([[B.CHE, 1]]), rise: i => 0.0025 * RND(i + k), ao: i => 0.75 + 0.25 * S01(i / 2) }), l = r[7]; S.q(l[0], l[1], l[2], l[3]); };
+    end(0.018, 0.036, 0.292, 0.050, 0.066, 0.0080, 1); end(-0.012, -0.034, 0.215, 0.054, 0.072, 0.0150, 5);
+    return [{ q: S.done(), k: 'wool' }];
+  }
+  // hair that meets the scarf falls over it
+  const overScarf = q => { const p = q.p.slice(); for (let i = 0; i < q.nv; i++) { const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2] - 0.016, r = Math.hypot(x, z), a = Math.atan2(x, -z), front = (Math.cos(a) + 1) / 2, k = S01((y - 0.505) / 0.04) * S01((0.668 - y) / 0.05) * S01((0.78 - front) / 0.18), out = (0.094 + 0.006 * front) * k; if (r > 0.045 && r < out) { p[i * 3] = x * mix(1, out / r, 1); p[i * 3 + 2] = 0.016 + z * out / r; } } return Object.assign({}, q, { p }); };
+  // ---------- cap: a band, a soft crown that leans over a small peak. The hair under it is pressed in, what is hidden is not drawn, a bun sits lower ----------
+  const CAP = { y: z => 0.1590 - 0.225 * (z - 0.004), rx: 0.0850, rz: 0.1010, z: 0.0050 };
+  function cap() {
+    const S = shape('cap'), n = 18, W = [[B.HEA, 1]], R = [[-0.004, 0.965, 0, 0.55], [0, 1, 0, 0.9], [0.015, 1.015, 0, 0.8], [0.022, 1.12, -0.002, 0.85], [0.046, 1.20, -0.005, 1], [0.072, 1.06, -0.007, 1], [0.092, 0.66, -0.007, 1]], rows = R.map(([h, k, dz, ao], j) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, co = Math.cos(a), pl = j > 2 ? 1 + 0.016 * Math.cos(a * 9) : 1, x = Math.sin(a) * CAP.rx * k * pl, z = CAP.z + dz - co * CAP.rz * k * pl, sag = j > 2 ? 0.012 * S01((co - 0.2) / 0.8) * (h / 0.07) : 0; return S.v([x, NY + CAP.y(z) + h - sag, z], W, { ao }); }));
+    for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n; S.q(rows[j][i], rows[j + 1][i], rows[j + 1][k], rows[j][k]); } { const t = S.v([0, NY + CAP.y(0) + 0.0985, CAP.z - 0.007], W), l = rows[R.length - 1]; for (let i = 0; i < n; i++) S.t(t, l[(i + 1) % n], l[i]); slab(S, [0, NY + CAP.y(0) + 0.0975, CAP.z - 0.007], [1, 0, 0], [0, 0, 1], [0, 1, 0], rounded(0.018, 0.018, 0.0085), 0.004, W, 1); }
+    const m = 9, top = [], bot = [], lip = []; for (let i = 0; i < m; i++) { const u = i / (m - 1) * 2 - 1, a = u * 0.98, bulge = 0.046 * Math.pow(Math.max(0, 1 - u * u), 0.62), si = Math.sin(a), co = Math.cos(a); for (const [l, f, dy, ao] of [[top, 0, 0.0045, 0.8], [top, 0.55, 0.0015, 1], [top, 1, -0.0085, 1], [lip, 1, -0.0118, 0.8], [bot, 0, -0.0015, 0.45], [bot, 1, -0.0118, 0.6]]) { const e = bulge * f, x = si * (CAP.rx * 0.995 + e * 0.55), z = CAP.z - co * CAP.rz * 0.995 - e; l.push(S.v([x, NY + CAP.y(CAP.z - co * CAP.rz) + dy - Math.abs(u) * 0.004 * f, z], W, { ao })); } }
+    for (let i = 0; i < m - 1; i++) { const a = i * 3, b = a + 3; S.q(top[a], top[a + 1], top[b + 1], top[b]); S.q(top[a + 1], top[a + 2], top[b + 2], top[b + 1]); S.q(top[a + 2], lip[i], lip[i + 1], top[b + 2]); S.q(bot[i * 2 + 1], bot[i * 2], bot[i * 2 + 2], bot[i * 2 + 3]); }
+    return [{ q: S.done(), k: 'wool', o: { hair: 1 } }];
+  }
+  const underCap = q => { const p = q.p.slice(), hid = new Uint8Array(q.nv); for (let i = 0; i < q.nv; i++) { let x = p[i * 3], y = p[i * 3 + 1] - NY, z = p[i * 3 + 2]; if (q.name === 'hairBun') { const w = S01((z - 0.088) / 0.014) * S01((y - 0.120) / 0.03); if (w > 0) { y -= 0.082 * w; z -= 0.014 * w; } }
+    const h = y - CAP.y(z), w = S01((h + 0.016) / 0.016); if (w > 0) { const k = h > 0.03 ? 0.985 : 0.955, e = Math.hypot(x / (CAP.rx * k), (z - CAP.z) / (CAP.rz * k)); if (e > 1) { const s = mix(1, 1 / e, w); x *= s; z = CAP.z + (z - CAP.z) * s; } if (h > 0.045) y = Math.min(y, CAP.y(z) + 0.060); hid[i] = h > 0.013 ? 1 : 0; } p[i * 3] = x; p[i * 3 + 1] = y + NY; p[i * 3 + 2] = z; }
+    const idx = []; for (let i = 0; i < q.idx.length; i += 3) if (!(hid[q.idx[i]] && hid[q.idx[i + 1]] && hid[q.idx[i + 2]])) idx.push(q.idx[i], q.idx[i + 1], q.idx[i + 2]); return Object.assign({}, q, { p, idx: new Uint16Array(idx), nt: idx.length / 3 }); };
+  // ---------- glasses: thin round wire ----------
+  function glasses() {
+    const S = shape('glasses'), W = [[B.HEA, 1]], wire = (P, r, closed, out) => { const n = P.length, k = 4, rows = P.map((p, i) => { const a = P[closed ? (i + n - 1) % n : Math.max(0, i - 1)], b = P[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], t = unit(sub(b, a)), u = unit(cross(t, out)), v = cross(u, t); return Array.from({ length: k }, (_, j) => { const c = (j + 0.5) / k * TAU, d = add(add([0, 0, 0], u, Math.cos(c)), v, Math.sin(c)); return S.v(add(p, d, r), W, { n: d }); }); }); for (let i = 0; i < (closed ? n : n - 1); i++) { const a = rows[i], b = rows[(i + 1) % n]; for (let j = 0; j < k; j++) S.q(a[j], b[j], b[(j + 1) % k], a[(j + 1) % k]); } };
+    const Y = NY + 0.1205; for (const s of [-1, 1]) { wire(Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU, x = 0.0325 + Math.cos(a) * 0.0205; return [s * x, Y + Math.sin(a) * 0.0188, -0.0975 + 0.30 * Math.max(0, x - 0.030) * (x - 0.030) * 40 * 0.55]; }), 0.00105, true, [0, 0, -1]);
+      wire([[0.0525, 0.0045, -0.0935], [0.0635, 0.0055, -0.0850], [0.0715, 0.0060, -0.0600], [0.0775, 0.0070, -0.0300], [0.0815, 0.0080, 0.0020], [0.0815, 0.0040, 0.0140], [0.0790, -0.0120, 0.0230]].map(p => [s * p[0], Y + p[1], p[2]]), 0.00105, false, [s, 0, 0]); }
+    wire([[-0.0125, 0.0040, -0.0975], [-0.0065, 0.0085, -0.1005], [0.0065, 0.0085, -0.1005], [0.0125, 0.0040, -0.0975]].map(p => [p[0], Y + p[1], p[2]]), 0.00105, false, [0, 0, -1]); return [{ q: S.done(), k: 'wire', o: { hair: 2 }, g: 2 }];
+  }
+  // ---------- slippers: felt, closed at the toes, a low edge round the heel. What they cover of the foot is not drawn ----------
+  function slippers(foot) {
+    const S = shape('slippers'), ca = Math.cos(PN.R.G), sa = Math.sin(PN.R.G), n = 12, at = (x, y, z) => [x * ca - (y - 0.85) * sa + PN.R.HX, x * sa + (y - 0.85) * ca, z], W = [[B.LR + 5, 1]];   // the foot's own frame: ankle at the origin, the sole at y -.07, toes to -z, the inner side at -x
+    // [z, middle x, half width, height of the edge or of the upper]
+    const sec = [[0.074, 0.001, 0.017, -0.024], [0.060, 0.001, 0.031, -0.020], [0.030, 0.001, 0.038, -0.021], [-0.010, 0.001, 0.042, -0.026], [-0.050, 0.001, 0.046, -0.026], [-0.075, 0.002, 0.050, -0.024], [-0.110, 0.003, 0.053, -0.0305], [-0.150, 0.003, 0.050, -0.0375], [-0.180, -0.001, 0.038, -0.0440], [-0.196, -0.004, 0.018, -0.0520]];
+    const rows = sec.map(([z, cx, w, top], j) => { const open = j < 5, r = []; for (let k = 0; k < n; k++) { const u = k / (n - 1) * 2 - 1, s = Math.abs(u); let x, y, ao = 1; if (open) { const t = Math.min(1, (1 - s) / 0.35), side = 1 - S01(t); x = Math.sign(u) * w * (s > 0.65 ? 1 : s / 0.65 * 0.94); y = s > 0.65 ? mix(-0.0655, top, 1 - (s - 0.65) / 0.35) : -0.060; ao = s > 0.65 ? 0.9 : 0.3; void side; } else { const a = u * 1.5708; x = Math.sin(a) * w; y = mix(-0.0655, top, Math.pow(Math.cos(a), 0.55)); ao = 0.75 + 0.25 * Math.cos(a); } r.push(S.v(at(cx + x, y, z), W, { ao })); } const o = S.v(at(cx, -0.0708, z), W, { ao: 0.3 }), l = S.v(at(cx - w * 1.03, -0.0700, z), W, { ao: 0.5 }), m = S.v(at(cx + w * 1.03, -0.0700, z), W, { ao: 0.5 }); return { r, o, l, m }; });
+    for (let j = 0; j < rows.length - 1; j++) { const a = rows[j], b = rows[j + 1], q = (p, r, s, t) => S.q(p, r, s, t); for (let k = 0; k < n - 1; k++) q(a.r[k], a.r[k + 1], b.r[k + 1], b.r[k]); q(a.l, a.r[0], b.r[0], b.l); q(a.r[n - 1], a.m, b.m, b.r[n - 1]); q(a.m, a.o, b.o, b.m); q(a.o, a.l, b.l, b.o); }
+    for (const [R, f] of [[rows[0], 1], [rows[rows.length - 1], 0]]) { for (let k = 0; k < n - 1; k++) if (!f) S.t(R.o, R.r[k], R.r[k + 1]); else S.t(R.o, R.r[k + 1], R.r[k]); if (!f) { S.t(R.o, R.l, R.r[0]); S.t(R.o, R.r[n - 1], R.m); } else { S.t(R.o, R.r[0], R.l); S.t(R.o, R.m, R.r[n - 1]); } }
+    const q = S.done(); q.mirror = true; const idx = [], hid = i => { const x = foot.p[i * 3] - PN.R.HX, y = foot.p[i * 3 + 1], Y = -x * sa + y * ca + 0.85, Z = foot.p[i * 3 + 2]; return Z < -0.082 && Y < -0.012 || Y < -0.058; }; for (let i = 0; i < foot.idx.length; i += 3) { const I = [foot.idx[i], foot.idx[i + 1], foot.idx[i + 2]]; if (!I.every(hid)) idx.push(...I); }
+    return [{ q, k: 'felt' }, { sub: foot.name, q: Object.assign({}, foot, { idx: new Uint16Array(idx), nt: idx.length / 3 }) }];
+  }
+  const FIN = { leather: [0.35, 0.46, 0], brass: [0.9, 0.34, 1], cloth: null, wool: null, felt: null, wire: [0.8, 0.30, 1] };   // gloss, roughness, metal (lobby-draw.js)
+  const once = (k, f) => made[k] || (made[k] = f());
+  // what a person wears, as orders for PN.build: extra pieces, and pieces of the body that stand in for the usual ones
+  function wear(k, w, colour) {
+    const Q = PN.pieces(), top = Q[k.wear[0][0]], hn = 'hair' + k.hair, X = [], sub = {}, col = colour(w.moreCol || '#888'); if (!top) return;
+    const put = l => { for (const e of l) if (e.sub) sub[e.sub] = e.q; else X.push({ q: e.q, g: e.g || 1, col: e.k === 'brass' ? [0.62, 0.45, 0.22] : e.k === 'wire' ? [0.42, 0.33, 0.20] : e.k === 'leather' ? colour(LOOKS.BAG) : col, fin: FIN[e.k], o: Object.assign({ plain: true }, e.o) }); };
+    if (w.more === 'scarf') { put(once('scarf' + top.name, () => scarf(top))); if (/^(Long|Bob|Curly|Bun)$/.test(k.hair) && Q[hn]) sub[hn] = once('over' + hn, () => overScarf(Q[hn])); }
+    if (w.more === 'cap') { put(once('cap', cap)); if (k.hair && Q[hn]) sub[hn] = once('under' + hn, () => underCap(Q[hn])); }
+    if (w.more === 'satchel') put(once('satchel' + top.name, () => satchel(top))); if (w.more === 'apron') put(once('apron' + top.name, () => apron(top))); if (w.more === 'slippers' && Q.leg) put(once('slippers', () => slippers(Q.leg)));
+    if (w.glasses) put(once('glasses', glasses)); if (X.length) k.extra = X; if (Object.keys(sub).length) k.sub = sub;
+  }
+  return { wear, made, CAP };
+})();

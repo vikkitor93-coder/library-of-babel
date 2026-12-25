@@ -7,10 +7,8 @@ body.inlobby #backBox,body.inlobby #fallBox,body.inlobby #poseBox,body.inlobby #
 #lobWait{bottom:calc(var(--sb) + 262px)}#lobWait span{align-self:center}
 @media (max-height:520px){#lobWait{bottom:auto;top:calc(var(--st) + 84px)}}
 @media (hover:hover) and (pointer:fine){#lobWait{bottom:84px}}
-#loading #fpLobby{position:absolute;left:calc(var(--sl) + 10px);top:calc(var(--st) + 6px);min-height:48px;padding:0 18px;border:1.5px solid #8d867a;background:rgba(12,14,21,.72);color:#f4ecd8;font:400 15px/1 var(--cond)}
 #bLobby{margin:0 0 13px}
 #lobMarkList .bm-row{align-items:center}
-@media (max-height:520px) and (min-width:560px){#loading #fpLobby{left:auto;right:8px}}
 #lobPic .sh-body{display:flex;flex-direction:column}#lpSub{margin:0 0 8px;font:400 16px/1.3 var(--cond);color:var(--mute)}
 #lpBox{flex:1 1 auto;min-height:200px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#e9e4d8;border:1px solid var(--line);touch-action:pan-x pan-y;cursor:zoom-in}#lpBox canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;margin:auto;box-shadow:0 1px 8px rgba(40,30,15,.25)}
 #lpBox.big{overflow:auto;cursor:zoom-out;display:block}#lpBox.big canvas{max-width:none;max-height:none;width:300%}
@@ -23,6 +21,20 @@ body.inlobby #backBox,body.inlobby #fallBox,body.inlobby #poseBox,body.inlobby #
 /* one message at a time: the lobby says its own first-visit words, and the button steps aside while something is said */
 body.inlobby #hint{display:none}body.said #mpB{visibility:hidden}
 #mpState{margin-top:0}#mpLink{overflow-wrap:anywhere}#mpSheet .row button{flex:1 1 0;min-height:48px}#mpNameRow{align-items:center;gap:8px}#mpNameIn{flex:1 1 auto;min-width:0;min-height:44px}
+/* the mirror's panel (lobby-mirror.js): under the picture on a phone, beside it on a wide screen; the picture stays bright and free */
+#mirSheet{max-height:52%;padding-bottom:calc(var(--sb) + 4px);z-index:21}#mirSheet>.sh-head{min-height:46px;padding:3px calc(var(--sr) + 4px) 3px calc(var(--sl) + 8px);gap:6px}#mirSheet .sh-head h2{display:none}
+#mirTabs{display:flex;flex:1 1 auto;gap:4px}#mirTabs button{flex:1 1 0;min-height:40px;padding:0 6px;font:500 16px/1 var(--cond);background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--ivory);opacity:.75;box-shadow:none}#mirTabs button.on{opacity:1;border-bottom-color:var(--brass2)}
+#mirSheet>.sh-body{padding-top:9px;padding-bottom:6px}#mirSheet .mirPage{display:none}#mirSheet .mirPage.on{display:block}
+.mirRow{display:flex;align-items:center;gap:8px;margin:0 0 7px}.mirRow>span{flex:0 0 62px;font:400 14px/1.15 var(--cond);color:var(--mute)}.mirRow>div{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:5px;min-width:0;align-items:center}
+.mirRow button{flex:1 1 0;min-width:0;min-height:42px;padding:0 6px;margin:0;font:500 15px/1.05 var(--cond);white-space:nowrap}.mirMany button{flex:1 1 calc(25% - 5px)}.mirRow button.on{background:#2b2722;color:var(--ivory);border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}.mirRow button:disabled{opacity:.38}
+.mirRow button.mirDot{flex:1 1 0;max-width:46px;padding:0;background:none;border:0;box-shadow:none;display:grid;place-items:center}.mirDot i{width:29px;height:29px;border-radius:50%;box-shadow:0 0 0 1px rgba(60,40,20,.45),inset 0 2px 5px rgba(255,255,255,.25);display:block}.mirRow button.mirDot.on{background:none;box-shadow:none}.mirDot.on i{box-shadow:0 0 0 2px #f4ecd8,0 0 0 5px var(--brassd)}
+.mirSlide input{flex:1 1 auto;min-width:0;min-height:42px}.mirSlide output{flex:0 0 52px;text-align:right;font:500 16px/1 var(--cond)}
+#mirFoot{margin:2px calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px);gap:6px;flex:none}#mirFoot button{flex:1 1 0;min-width:0;min-height:46px;padding:0 4px;font:500 16px/1 var(--cond);white-space:nowrap}#mirFoot button:disabled{opacity:.45}
+#mirMoves{position:absolute;right:calc(var(--sr) + 8px);bottom:calc(100% + 8px);display:flex;gap:5px;margin:0!important}#mirMoves button{min-height:40px;padding:0 11px;font:500 14px/1 var(--cond);color:var(--ivory);background:rgba(22,20,18,.86);border:1px solid var(--brassd);border-radius:20px;box-shadow:none}
+body:has(#mirSheet:not(.hidden)) :is(#mpB,#aim,#cross,#ctrl){visibility:hidden}
+@media (min-width:900px) and (min-height:521px){#mirSheet.half{left:auto;right:18px;top:76px;bottom:auto;width:356px;margin:0;max-height:calc(100% - 96px);border-radius:6px;box-shadow:0 0 0 1px #0b0a09,0 10px 34px rgba(8,6,3,.5)}#mirSheet>.sh-head{padding:5px 6px 5px 16px}#mirSheet .sh-head h2{display:block;flex:1 1 auto}#mirMoves{right:auto;left:0;bottom:auto;top:calc(100% + 10px)}#mirSheet>.sh-body{padding:12px 16px 4px}#mirSheet .mirPage+.mirPage{margin-top:8px;padding-top:12px;border-top:1px solid rgba(120,95,50,.28)}#mirFoot{margin:4px 16px 6px}}
+@media (min-width:900px) and (min-height:660px){#mirTabs{display:none}#mirSheet .mirPage{display:block}}
+@media (max-height:520px) and (min-width:600px){#mirSheet.half{left:auto;right:0;top:0;bottom:0;width:min(330px,46%);max-height:none;border-radius:0}#mirMoves{right:calc(100% + 8px);bottom:8px}}
 /*@dev*/
 #lobEd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 8px);z-index:12;width:min(352px,calc(100vw - 8px));padding:8px;box-sizing:border-box;background:rgba(16,15,14,.94);border:1px solid var(--line);border-radius:8px;color:var(--ivory)}
 #lobEd .led-top,#lobEd .led-pad,#lobEd .led-row{display:flex;gap:5px;margin-bottom:5px}#lobEd button{flex:1 1 0;min-width:0;min-height:46px;padding:0 4px;font:500 15px/1 var(--cond)}#lobEd .led-pad button{font-size:21px}#lobEd button:disabled{opacity:.35}#lobEd select{flex:3 1 0;min-width:0;min-height:46px;font:500 16px/1 var(--cond)}

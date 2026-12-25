@@ -49,12 +49,12 @@ def build(kind, out, repo='', local_three=None, series_base='', store='', live='
     extra = ['publish.js'] if kind == 'dev' else []
     app = rd('app.js')
     for tag, names in {
-      'WORLD': ['foot.js', 'faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'speed.js', 'time.js'], 'EDITOR': ['editor.js'] + extra + (['lobby-bake.js', 'lobby-edit.js'] if kind != 'site' else []), 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
-      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js', 'npc-far.js'], 'PLAY': ['play.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'letterpic.js', 'wholebook.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'numbers.js', 'share-app.js', 'paint.js', 'letterpic-ui.js', 'paint-import.js', 'flipbook.js', 'gif-import.js', 'gal.js', 'lobby-draw.js', 'lobby-wall.js', 'lobby-people.js', 'lobby.js', 'lobby-mp.js'], 'MAP': ['map.js', 'ledger.js', 'ledger-pages.js', 'ledger-hand.js', 'immersive.js']}.items():
+      'WORLD': ['foot.js', 'faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'speed.js', 'far-check.js', 'time.js'], 'EDITOR': ['editor.js'] + extra + (['lobby-bake.js', 'lobby-edit.js'] if kind != 'site' else []), 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
+      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js', 'npc-acts.js', 'npc-far.js'], 'PLAY': ['play.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'letterpic.js', 'wholebook.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'realbooks.js', 'numbers.js', 'share-app.js', 'paint.js', 'letterpic-ui.js', 'paint-import.js', 'flipbook.js', 'gif-import.js', 'gal.js', 'found.js', 'profile.js', 'lobby-draw.js', 'lobby-wall.js', 'lobby-people.js', 'lobby-look.js', 'lobby.js', 'lobby-mirror.js', 'lobby-mp.js', 'first-app.js'], 'MAP': ['map.js', 'ledger.js', 'ledger-pages.js', 'ledger-hand.js', 'immersive.js']}.items():
         app = app.replace('/*@' + tag + '*/', '\n'.join(stubs.get(n) or rd(n) for n in names))
     # the front page stands before three.js has been asked for: its books and its shelf come first
-    parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo, 'series': series_base, 'store': store, 'live': live}) + rd('store.js')),
-      'FRONT': ('<script>', '(function () {\n' + '\n'.join(rd(n) for n in ['front-type.js', 'front-books.js']) + '\n' + (rd('series-data.js') or 'const FRONT_SERIES = [];\n') + '\n'.join(rd(n) for n in ['front-life.js', 'front-page.js', 'share-model.js', 'share.js']) + '\n})();\n'), 'MATH': ('<script id="mathsrc">', rd('math.js')), 'WORKER': ('<script type="text/plain" id="wsrc">', rd('rows-math.js') + rd('worker.js')),
+    parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo, 'series': series_base, 'store': store, 'live': live}) + rd('keys.js') + rd('store.js')),
+      'FRONT': ('<script>', '(function () {\n' + '\n'.join(rd(n) for n in ['front-type.js', 'front-books.js']) + '\n' + (rd('series-data.js') or 'const FRONT_SERIES = [];\n') + '\n'.join(rd(n) for n in ['front-life.js', 'front-page.js', 'share-model.js', 'share.js', 'first.js']) + '\n})();\n'), 'MATH': ('<script id="mathsrc">', rd('math.js')), 'WORKER': ('<script type="text/plain" id="wsrc">', rd('rows-math.js') + rd('worker.js')),
       'SEGMENT': ('<script>', '\n'.join(rd(n) for n in ['geo.js', 'gallery-geo.js', 'props.js', 'tpl-gallery.js', 'tpl-rest.js', 'segment.js', 'lobby-geo.js'])),
       'APP': ('<script>', app)}
     html = rd('shell.html')
@@ -72,10 +72,12 @@ def build(kind, out, repo='', local_three=None, series_base='', store='', live='
     html = html.replace('/*@FRONTCSS*/', '/*@FRONTCSS*/' + rd('lobby.css'))
     art = rd('art-img.js') + '\n' + rd('art-gi.js') + rd('lobby-gi.js')   # generated: textures (tools/textures.py) and baked light (bake/run.sh)
     if art.strip(): html = html.replace('<!--APP-->', '<script>\n' + art + '</script>\n<!--APP-->')
-    html = html.replace('/*@FRONTCSS*/', rd('front.css') + rd('paint.css') + rd('letterpic.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
+    html = html.replace('/*@FRONTCSS*/', rd('front.css') + rd('first.css') + rd('paint.css') + rd('letterpic.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
     for k, (tag, body) in parts.items():
         assert '</script' not in body, k
         html = html.replace('<!--' + k + '-->', tag + '\n' + body + '</script>')
+    pics = {f.stem: 'data:image/webp;base64,' + base64.b64encode(f.read_bytes()).decode() for f in sorted((src / 'first').glob('*.webp'))}   # the pictures of the first screen: after its script, so that it stands before they are read
+    html = html.replace('<!--FIRSTPICS-->', '<script>FP.pics(%s)</script>' % json.dumps(pics))
     if kind == 'app': i = html.rindex('</body>'); html = html[:i] + series_inline() + html[i:]   # the last one: a script writes pages of its own
     if kind == 'site':
         left = [w for w in NOT_PUBLIC if w in html]
