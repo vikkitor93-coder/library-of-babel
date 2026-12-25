@@ -29,9 +29,9 @@
   }
   /*@/dev*/
   if (!to || !spot) return;
-  let timer = 0, from = null, long = false, on = null;   // on: what is being taken in
+  let timer = 0, from = null, long = 0, on = null, ask = null, shut = false;   // on: what is being taken in
   spot.style.userSelect = spot.style.webkitUserSelect = spot.style.webkitTouchCallout = 'none';
-  const drop = () => { clearTimeout(timer); from = null; long = false; };
+  const drop = () => { clearTimeout(timer); from = null; long = 0; };
   const stop = () => { const o = on; if (!o) return; on = null; clearTimeout(o.t); if (o.field) { o.field.value = ''; o.field.remove(); } };
   const beat = () => { clearTimeout(on.t); on.t = setTimeout(stop, 20000); };
   const take = field => { stop(); on = { text: '', field }; beat(); };
@@ -43,27 +43,44 @@
     } catch (e) { }
   };
   // a finger: the field has to be made and focused inside the touch, or no keyboard comes. Nothing of it is seen
-  const field = () => {
-    const f = document.createElement('input'); f.type = 'password';
+  const field = plain => {
+    const f = document.createElement('input'); f.type = plain ? 'text' : 'password';
     for (const [k, v] of [['autocomplete', 'off'], ['autocapitalize', 'none'], ['autocorrect', 'off'], ['spellcheck', 'false'], ['enterkeyhint', 'go'], ['tabindex', '-1'], ['data-lpignore', 'true'], ['data-1p-ignore', '']]) f.setAttribute(k, v);
-    f.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;min-height:0;padding:0;margin:0;border:0;opacity:0;outline:0;box-shadow:none;caret-color:transparent;font-size:16px;pointer-events:none';
+    if (plain) for (const [k, v] of [['inputmode', 'url'], ['aria-autocomplete', 'none'], ['data-bwignore', ''], ['data-form-type', 'other']]) f.setAttribute(k, v);
+    f.style.cssText = 'position:fixed;left:' + (plain ? '-100px' : '0') + ';top:0;width:1px;height:1px;min-height:0;padding:0;margin:0;border:0;opacity:0;outline:0;box-shadow:none;caret-color:transparent;font-size:16px;pointer-events:none';
     f.addEventListener('keydown', e => { e.stopPropagation(); if (!on) return; if (e.key === 'Enter') { e.preventDefault(); const w = f.value.trim(); stop(); send(w); } else if (e.key === 'Escape') { e.preventDefault(); stop(); } else beat(); });
     f.addEventListener('input', () => { if (on) beat(); });
     f.addEventListener('blur', () => setTimeout(() => { if (on && on.field === f) stop(); }, 0));
     document.body.appendChild(f); take(f); f.focus({ preventScroll: true });
   };
+  const buzz = n => { const u = navigator.userActivation; if (navigator.vibrate && (!u || u.hasBeenActive)) try { navigator.vibrate(n); } catch (e) { } };
+  // the longer hold: asked for inside the touch. Where that is not to be had, a field whose keyboard offers it
+  const fetched = () => {
+    stop(); const me = ask = { at: Date.now() }, c = navigator.clipboard;
+    const live = () => { const a = ask === me && !sheet.classList.contains('hidden') && Date.now() - me.at < 20000; if (ask === me) ask = null; return a; };
+    let p = null; if (!shut && c && c.readText) try { p = c.readText(); } catch (e) { }
+    if (!p) { field(true); return; }
+    p.then(s => { if (!live()) return; const w = String(s).trim(); if (/^[^\s\p{C}]{16,200}$/u.test(w)) send(w); }, () => { shut = true; if (live()) field(true); });
+  };
   spot.addEventListener('pointerdown', e => {
     drop(); if (e.button) return; const t = from = { x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' };
-    timer = setTimeout(() => { if (t.mouse) take(null); else long = true; }, 2000);
+    timer = setTimeout(() => {
+      if (t.mouse) { take(null); return; }
+      long = 1; buzz(30); timer = setTimeout(() => { long = 2; buzz([30, 90, 30]); }, 2000);
+    }, 2000);
   });
   spot.addEventListener('pointermove', e => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12) drop(); });
   spot.addEventListener('pointerup', () => { if (from && from.mouse) drop(); });
   spot.addEventListener('pointerleave', () => { if (from && from.mouse) drop(); });
   spot.addEventListener('pointercancel', drop);
   spot.addEventListener('touchcancel', drop);
-  spot.addEventListener('touchend', e => { const go = long; drop(); if (go) { e.preventDefault(); field(); } }, { passive: false });
+  spot.addEventListener('touchend', e => {
+    const go = long; drop(); if (!go) return; e.preventDefault();
+    const t = e.changedTouches[0], r = spot.getBoundingClientRect(); if (t.clientX < r.left || t.clientX > r.right || t.clientY < r.top || t.clientY > r.bottom) return;
+    if (go === 1) field(); else fetched();
+  }, { passive: false });
   spot.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('pointerdown', e => { if (on && e.target !== on.field) stop(); }, true);
+  addEventListener('pointerdown', e => { ask = null; if (on && e.target !== on.field) stop(); }, true);
   // a keyboard: no element at all, the keys are read here, before anything else in the page, and go nowhere else
   const mine = () => { if (!on || on.field) return false; if (sheet.classList.contains('hidden')) { stop(); return false; } return true; };
   addEventListener('keydown', e => {

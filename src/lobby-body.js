@@ -26,7 +26,7 @@ const LBODY = (function () {
 
   function make(d, seed) {
     const foot = s => ({ s, x: 0, y: 0, z: 0, w: 0, p: 0, sw: false, u: 0, u0: 0, dur: 0.3, fx: 0, fy: 0, fz: 0, fw: 0, fp: 0, lp: 0, lift: 0.05 });
-    return { d, seed: seed || 1, on: false, t: rnd(seed || 1, 5) * 40, acc: 0, q: null, p0: new Float64Array(NC), p1: new Float64Array(NC), p: new Float64Array(NC), s: new Float64Array(NC).fill(NaN), F: [foot(-1), foot(1)], vx: 0, vz: 0, ax: 0, yaw: 0, wv: 0, y: 0, hy: HIP * d.h, ly: 0, pw: 0, cw: 0, cr: 0, run: 0, go: 0, gait: false, ph: 0, still: 9, back: false, air: false, at: 0, ga: 0, y0: 0, jump: false, re: 0, fv: 0, hit: 0, ht: 9, lead: 1, si: 0, seat: null, sx: 0, sy: 0, sz: 0, sw: 0, kn: -9, gx: 0, gz: 0 };
+    return { d, seed: seed || 1, on: false, t: rnd(seed || 1, 5) * 40, acc: 0, q: null, p0: new Float64Array(NC), p1: new Float64Array(NC), p: new Float64Array(NC), s: new Float64Array(NC).fill(NaN), F: [foot(-1), foot(1)], vx: 0, vz: 0, ax: 0, yaw: 0, wv: 0, y: 0, hy: HIP * d.h, ly: 0, pw: 0, cw: 0, cr: 0, run: 0, go: 0, gait: false, ph: 0, still: 9, back: false, air: false, at: 0, ga: 0, y0: 0, jump: false, re: 0, fv: 0, hit: 0, ht: 9, lead: 1, si: 0, seat: null, sx: 0, sy: 0, sz: 0, sw: 0, kn: -9, gx: 0, gz: 0, dip: 0 };
   }
   const want = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, air: false, pre: 0, crouch: false, sprint: false, sit: null, gesture: null };
   const take = q => { const o = Object.assign({}, want); for (const k in o) if (q[k] != null) o[k] = q[k]; o.crouch = !!o.crouch; o.air = !!o.air; return o; };
@@ -60,7 +60,7 @@ const LBODY = (function () {
     // ---------- the feet ----------
     const moving = !b.air && !sit && sp > (b.gait ? 0.10 : 0.22); b.still = moving || abs(b.wv) > 0.5 ? 0 : b.still + H; b.run = to(b.run, sp > 3 && !q.crouch ? 1 : sp > 2.5 && b.run > 0.5 && !q.crouch ? 1 : 0, H / 0.26); b.go = to(b.go, moving ? 1 : 0, H / 0.24); const r = smo(b.run), g = smo(b.go);
     if (moving) { const way = Math.atan2(-b.vx, -b.vz), rel = wrap(way - yaw); if (abs(rel) > (b.back ? 1.5 : 1.95)) b.back = true; else b.back = false; const e = b.back ? wrap(rel - Math.PI) : rel; b.ly += wrap(yaw + lim(e, -1.05, 1.05) * 0.85 - b.ly) * soft(0.10); } else b.ly += wrap((sit ? b.sw : yaw) - b.ly) * soft(0.10); b.ly = near(b.ly, yaw);
-    const stride = mix(0.40 + 0.53 * sp, 0.55 + 0.50 * sp, r) * (1 - 0.14 * k) * (b.back ? 0.82 : 1) * h, freq = max(0.55, sp / stride), beta = mix(mix(0.60, 0.66, k), 0.35, r), lx = -sin(b.ly), lz = -cos(b.ly), rx = cos(b.ly), rz = -sin(b.ly);
+    const stride = mix(0.40 + 0.53 * sp, 0.55 + 0.50 * sp, r) * (1 - 0.14 * k) * (b.back ? 0.82 : 1) * h, freq = max(0.55, sp / stride), beta = mix(mix(0.60, 0.66, k), 0.30, r), fore = mix(0.44, 0.38, r), lx = -sin(b.ly), lz = -cos(b.ly), rx = cos(b.ly), rz = -sin(b.ly);
     if (moving && !b.gait) { b.gait = true; // the foot that is further behind goes first; one already in the air goes on
       const v = a => ((a.x - X) * b.vx + (a.z - Z) * b.vz), i = F[0].sw ? 0 : F[1].sw ? 1 : v(F[0]) < v(F[1]) - 0.004 ? 0 : v(F[1]) < v(F[0]) - 0.004 ? 1 : b.seed % 2; b.ph = (F[i].sw ? beta + F[i].u * (1 - beta) : max(beta, 0.52)) - (i ? 0 : 0.5) + 1; }   // (running, there is a moment with both in the air: the other one has only just come down)
     if (!moving) b.gait = false; if (b.gait) b.ph += freq * H;
@@ -75,7 +75,7 @@ const LBODY = (function () {
       }
       if (f.sw) {
         if (b.gait && !f.free) { f.u = max(f.u, lim(((ph - beta) / (1 - beta) - f.u0) / (1 - f.u0), 0, 1)); if (ph < beta) f.u = 1; } else f.u = min(1, f.u + H / f.dur);
-        let tx, tz, tw; if (b.gait) { const T = (1 - f.u) * f.dur, ts = beta / freq * mix(0.44, 0.40, r), w = mix(mix(0.078, 0.12, k), 0.055, r) * h * f.s, sx = b.vx * (T + ts), sz = b.vz * (T + ts); tx = X + sx + rx * w; tz = Z + sz + rz * w; tw = b.ly; } else { const m = home(b, q, f, _f); tx = m[0]; tz = m[1]; tw = m[2] + (sit ? 0 : lim(b.wv * 0.12, -0.5, 0.5)); }
+        let tx, tz, tw; if (b.gait) { const T = (1 - f.u) * f.dur, ts = beta / freq * fore, w = mix(mix(0.078, 0.12, k), 0.055, r) * h * f.s, sx = b.vx * (T + ts), sz = b.vz * (T + ts); tx = X + sx + rx * w; tz = Z + sz + rz * w; tw = b.ly; } else { const m = home(b, q, f, _f); tx = m[0]; tz = m[1]; tw = m[2] + (sit ? 0 : lim(b.wv * 0.12, -0.5, 0.5)); }
         // the last part of a step no longer changes its aim
         if (f.u < 0.72 || f.tx == null) { f.tx = tx; f.tz = tz; f.tw = tw; const g_ = A.foot ? A.foot(tx, tz, b.y + 0.26, X, Z, _f) : null; if (g_) { f.tx = g_[0]; f.ty = g_[1]; f.tz = g_[2]; } else f.ty = 0; }
         const u = f.u, e = smo(u); f.x = mix(f.fx, f.tx, e); f.z = mix(f.fz, f.tz, e); f.w = f.fw + wrap(f.tw - f.fw) * e; f.y = mix(f.fy, f.ty, e) + f.lift * h * sin(Math.PI * Math.pow(u, mix(1, 0.8, r))) + max(0, f.ty - f.fy) * 0.5 * sin(Math.PI * u);
@@ -87,9 +87,11 @@ const LBODY = (function () {
     }
 
     // ---------- the hips: how high, how tilted ----------
-    let hx = down ? b.gx : X, hz = down ? b.gz : Z, tilt = 0, chest = 0, roll = 0, croll = 0, low = HIP - 0.012 * g - 0.045 * r; const sway = idle(b, t) * (1 - g) * (1 - k * 0.7) * (b.air || sit ? 0 : 1), pr = frac(b.ph), beat = cos(TAU * pr), bob = cos(2 * TAU * (pr - beta / 2));
+    let hx = down ? b.gx : X, hz = down ? b.gz : Z, tilt = 0, chest = 0, roll = 0, croll = 0, low = HIP - 0.012 * g - 0.066 * r; const sway = idle(b, t) * (1 - g) * (1 - k * 0.7) * (b.air || sit ? 0 : 1), pr = frac(b.ph), beat = cos(TAU * pr), bob = cos(2 * TAU * (pr - beta / 2)), both = cos(2 * TAU * (pr - (beta - 0.5) / 2));
     low -= 0.375 * k; tilt -= 0.30 * k; chest -= 0.40 * k; hx -= fwx * 0.10 * k * h; hz -= fwz * 0.10 * k * h;
-    low -= 0.030 * r * bob * g; tilt -= (0.025 * (1 - r) * sp / 1.9 + 0.10 * r) * g * (b.back ? -0.5 : 1); chest -= (0.02 + 0.10 * r) * g * (b.back ? 0 : 1); chest -= lim(b.ax * 0.018, -0.12, 0.14);
+    // walking, the hips are lowest while both feet are down, just as much as the legs ask for: the one in front has come down with its toes up, the one behind stands on its toes
+  if (g > 0 && r < 1) { const T = sp / freq, e2 = LEG * h, m = (e, p) => { ankle(p, h, _a); const x = max(0, e - abs(_a[0])); return (_a[1] + sqrt(max(0.05, e2 * e2 - x * x))) / h; }, f = T * beta * fore, D = low - min(m(f, -0.2), m(T * 0.5 - f, 0.55 * min(1, sp / 1.4))) + 0.006; b.dip += (lim(D, 0, 0.13) - b.dip) * soft(0.08); low -= 1.06 * b.dip * (0.5 + 0.5 * both) * g * (1 - r) * (1 - k); } else b.dip = 0;
+  low -= 0.030 * r * bob * g; tilt -= (0.025 * (1 - r) * sp / 1.9 + 0.10 * r) * g * (b.back ? -0.5 : 1); chest -= (0.02 + 0.10 * r) * g * (b.back ? 0 : 1); chest -= lim(b.ax * 0.018, -0.12, 0.14);
     { const m = 0.032 * h * sway; hx += cos(yaw) * m; hz -= sin(yaw) * m; roll -= 0.055 * sway; croll += 0.075 * sway; low -= 0.006 * abs(sway); roll += 0.035 * g * beat * (1 - r); } // weight on one leg: the other hip sinks, the shoulders level out
     low -= 0.19 * b.ga; tilt -= 0.18 * b.ga; chest -= 0.30 * b.ga;
     let lnd = 0; if (b.ht < 1.2) { b.ht += H; const e = b.ht / 0.10; lnd = e * Math.exp(1 - e); const m = b.hit * lnd * (1 - 0.35 * g); low -= m; tilt -= 0.8 * m; chest -= 1.1 * m; }
@@ -105,7 +107,7 @@ const LBODY = (function () {
         const ex = X - sin(b.ly) * fw + cos(b.ly) * sd, ez = Z - cos(b.ly) * fw - sin(b.ly) * sd; f.x = mix(f.fx, ex, e); f.z = mix(f.fz, ez, e); f.y = max(mix(f.fy, Y + u_, e), gy); f.w = f.fw + wrap(b.ly - f.fw) * e; f.p = mix(f.fp, tp, smo(tau / 0.09)); f.tx = null; }
     } else {
       const st = low * h; let top = 9, hard = 9, ground = b.y; const K = cos(b.pw), W = sin(b.pw), e2 = LEG * h;
-      for (const f of F) { ankle(f.p, h, _a); const ax = f.x - sin(f.w) * _a[0], az = f.z - cos(f.w) * _a[0], ex = ax - (hx + K * f.s * d.hipX), ez = az - (hz - W * f.s * d.hipX), y = f.y + _a[1] + sqrt(max(0.05, e2 * e2 - ex * ex - ez * ez)) - ground, m = max(y, (HIP - 0.17 - 0.30 * k) * h); top = min(top, m + (f.sw ? 0.9 * min(f.u, 1 - f.u) * h : 0)); if (!f.sw) hard = min(hard, m); }
+      for (const f of F) { ankle(f.p, h, _a); const ax = f.x - sin(f.w) * _a[0], az = f.z - cos(f.w) * _a[0], ex = ax - (hx + K * f.s * d.hipX), ez = az - (hz - W * f.s * d.hipX), y = f.y + _a[1] + sqrt(max(0.05, e2 * e2 - ex * ex - ez * ez)) - ground, m = max(y, (HIP - 0.17 - 0.30 * k) * h); top = min(top, m + (f.sw ? 1.4 * pow2(min(f.u, 1 - f.u)) * h : 0)); if (!f.sw) hard = min(hard, m); }
       const w = min(st, top - 0.004); b.hy += (w - b.hy) * soft(b.ht < 0.5 || b.ga ? 0.012 : 0.04); b.hy = min(b.hy, hard); py = ground + b.hy;
       if (sit) { // ---------- sitting down, sitting, standing up: lean forward, go down over the feet, lean back ----------
         const fx = -sin(b.sw), fz = -cos(b.sw), feet = 0.475 * h, u = smo((S - 0.06) / 0.72), v = smo((S - 0.12) / 0.76), sx = b.sx + fx * feet, sz = b.sz + fz * feet, seat = b.sy + 0.095 * h + 0.045, e = smo(S / 0.12); hx = mix(hx, mix(sx - fx * 0.02, b.sx, u), e); hz = mix(hz, mix(sz - fz * 0.02, b.sz, u), e); py = mix(py, mix(HIP * h, seat, v), e); b.hy = py - ground;
@@ -137,12 +139,18 @@ const LBODY = (function () {
   function idle(b, t) { const T = 6.5, n = Math.floor(t / T), e = (t / T - n) * T, v = i => (i % 2 ? 1 : -1) * (0.45 + 0.55 * rnd(b.seed, i)) * (rnd(b.seed, i + 50) < 0.18 ? 0 : 1); return mix(v(n - 1), v(n), smo((e - 2.5 * rnd(b.seed, n + 90)) / 1.5)); }
   function look(b, t) { const T = 5.3, n = Math.floor(t / T), e = (t / T - n) * T, v = i => rnd(b.seed, i + 200) < 0.55 ? 0 : 2 * rnd(b.seed, i + 300) - 1; return mix(v(n - 1), v(n), smo((e - 2 * rnd(b.seed, n + 400)) / 0.7)); }
 
+  // height and speed between two moments: whoever is in the air falls as everything does, so the moment of the jump and of the landing are known, however seldom pictures come
+  function fly(o, q, dt, s, m) { // s: seconds after o
+    const e = dt - s; m.air = false; m.vy = 0; m.y = q.y; if (o.air && q.air && abs(o.y + o.vy * dt - GR * dt * dt / 2 - q.y) > 0.15) { m.air = true; m.y = mix(o.y, q.y, s / dt); m.vy = mix(o.vy, q.vy, s / dt); return; }
+    if (o.air) { const y = o.y + o.vy * s - GR * s * s / 2, vy = o.vy - GR * s; if (q.air || vy > 0 || y > q.y) { m.air = true; m.y = y; m.vy = vy; } return; }
+    if (!q.air) return; const g = lim((sqrt(max(0, q.vy * q.vy + 2 * GR * (q.y - o.y))) - q.vy) / GR, 0, dt); if (e > g + 1e-9) { m.y = o.y; return; } m.air = true; m.y = q.y - q.vy * e - GR * e * e / 2; m.vy = q.vy + GR * e;
+  }
   // the pose at this moment. dt: seconds since the last time (0: at once). q: x, y, z, yaw, pitch, vx, vz, vy, air, pre (seconds to a jump that is known), crouch, sprint, sit, gesture
   const _m = Object.assign({}, want), _ges = { n: 0, t: 0 };
   function pose(b, q, dt) {
     q = take(q); if (!b.on || !dt || dt > 0.6 || hypot(q.x - b.q.x, q.z - b.q.z) > max(1.2, 9 * dt) && !q.sit && !b.seat) { reset(b, q); return b.p; }
     const o = b.q, n0 = b.acc, all = n0 + dt; let k = 0; const m = _m; Object.assign(m, q); if (q.gesture) m.gesture = _ges;
-    for (; (k + 1) * H <= all + 1e-9; k++) { const u = lim(((k + 1) * H - n0) / dt, 0, 1); m.x = mix(o.x, q.x, u); m.y = q.air || o.air ? mix(o.y, q.y, u) : q.y; m.z = mix(o.z, q.z, u); m.yaw = o.yaw + wrap(q.yaw - o.yaw) * u; m.pitch = mix(o.pitch, q.pitch, u); m.vx = mix(o.vx, q.vx, u); m.vz = mix(o.vz, q.vz, u); m.vy = mix(o.vy, q.vy, u); m.pre = q.pre ? q.pre + (1 - u) * dt : 0; if (q.gesture) { _ges.n = q.gesture.n; _ges.t = max(0, q.gesture.t - (1 - u) * dt); } step(b, m); }
+    for (; (k + 1) * H <= all + 1e-9; k++) { const u = lim(((k + 1) * H - n0) / dt, 0, 1); m.x = mix(o.x, q.x, u); m.z = mix(o.z, q.z, u); m.yaw = o.yaw + wrap(q.yaw - o.yaw) * u; m.pitch = mix(o.pitch, q.pitch, u); m.vx = mix(o.vx, q.vx, u); m.vz = mix(o.vz, q.vz, u); fly(o, q, dt, u * dt, m); m.pre = m.air ? 0 : q.pre ? q.pre + (1 - u) * dt : o.pre > u * dt ? o.pre - u * dt : 0; if (q.gesture) { _ges.n = q.gesture.n; _ges.t = max(0, q.gesture.t - (1 - u) * dt); } step(b, m); }
     b.acc = all - k * H; b.q = q; const u = lim(b.acc / H, 0, 1), p = b.p, a = b.p0, c = b.p1; for (let i = 0; i < NC; i++) p[i] = a[i] + (c[i] - a[i]) * u; return p;
   }
 
@@ -156,7 +164,7 @@ const LBODY = (function () {
     for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, a = AR[i], S = i ? SR : SL, E = i ? ER : EL, W = i ? HR : HL; q[3].setFromEuler(e.set(p[a], -s * p[a + 2], s * p[a + 1], 'XZY')); S.multiplyMatrices(chest, t.compose(v.set(s * d.shX, d.shY, 0), q[3], one)); E.multiplyMatrices(S, t.compose(v.set(0, -d.ua, 0), q[3].setFromAxisAngle(X, p[a + 3]), one)); W.multiplyMatrices(E, t.makeTranslation(0, -d.fa, 0)); }
     for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, o = FT[i], T = i ? TR : TL, K = i ? KR : KL, N = i ? AR_ : AL, w = p[o + 3], re = R.elements; ankle(p[o + 4], h, _a);
       let ax = p[o] - ox - sin(w) * _a[0], ay = p[o + 1] - oy + _a[1], az = p[o + 2] - oz - cos(w) * _a[0]; const hx = re[0] * s * d.hipX + re[12], hy = re[1] * s * d.hipX + re[13], hz = re[2] * s * d.hipX + re[14];
-      let dx = ax - hx, dy = ay - hy, dz = az - hz, l = hypot(dx, dy, dz) || 1e-6; const a = d.thigh, c = d.shin, L = (a + c) * 0.9995, m = max(l, 0.10 * h); if (l > L) { const f = L / l; dx *= f; dy *= f; dz *= f; ax = hx + dx; ay = hy + dy; az = hz + dz; l = L; }
+      let dx = ax - hx, dy = ay - hy, dz = az - hz, l = hypot(dx, dy, dz) || 1e-6; const a = d.thigh, c = d.shin, L = (a + c) * 0.9995; if (l > L) { const f = L / l; dx *= f; dy *= f; dz *= f; ax = hx + dx; ay = hy + dy; az = hz + dz; l = L; } const m = max(l, 0.10 * h);
       // the knee points where the leg does: between the hips and the foot, a little outwards
       const kw = p[C.pw] + wrap(w - p[C.pw]) * 0.5 - s * (0.05 + p[C.out]), ux = dx / l, uy = dy / l, uz = dz / l; let kx = -sin(kw), ky = 0.15, kz = -cos(kw); const dt = kx * ux + ky * uy + kz * uz; kx -= dt * ux; ky -= dt * uy; kz -= dt * uz; const n = hypot(kx, ky, kz) || 1; kx /= n; ky /= n; kz /= n;
       const ca = (a * a + m * m - c * c) / (2 * a * m), sa = sqrt(max(0, 1 - ca * ca)), X_ = hx + ux * a * ca + kx * a * sa, Y_ = hy + uy * a * ca + ky * a * sa, Z_ = hz + uz * a * ca + kz * a * sa;

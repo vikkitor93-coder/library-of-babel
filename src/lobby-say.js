@@ -31,7 +31,7 @@ function sayOpen() { // the button, T, or T again
   SAY.look = input.mouseLook; openSheet('saySheet');
 }
 function sayPick(kind, n) { if (sayLeft() > 0) return; closeAll(); if (SAY.look) { SAY.look = false; startMouseLook(); } sayGo(kind, n); }
-const sayActs = p => [['Wave', () => { sayGo('g', 0); }], ['Say something', () => sayOpen()], ['Hide ' + p.name, () => sayHide(p.id, true)]].slice(0, SAY.on ? 3 : 0);
+const sayActs = () => [['Wave', () => { sayGo('g', 0); }], ['Say something', () => sayOpen()]].slice(0, SAY.on ? 2 : 0);
 // ---------- hiding somebody: on this page only, as long as it is open. Nobody is told ----------
 function sayHide(id, on) { const H = MP.hide || (MP.hide = new Set()); if (on) H.add(id); else H.delete(id); for (const p of MP.players.values()) if (p.id === id) { p.hidden = on; if (on) { p.say = p.ges = null; toast(p.name + ' is hidden from you. The button above lists who is here.', 3500); } } sayList(); }
 function sayList() { // who is here, in the panel of lobby-mp.js

@@ -40,9 +40,9 @@ function lobPeoplePush(m, dt) { // nobody stands inside somebody else: whoever m
   if (typeof MP === 'undefined' || !MP.players.size || performance.now() - (LOB.movedAt || 0) > 700) return; for (const p of MP.players.values()) { if (p.away || !p.fig || p.hidden || Math.abs((p.y || 0) - m.y) > 1.5) continue; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz), r = p.sit ? 0.34 : 0.44; if (d >= r) continue; const s = Math.min(r - d, 1.3 * dt), a = d > 1e-3 ? [dx / d, dz / d] : [Math.cos(m.yaw), -Math.sin(m.yaw)]; m.x += a[0] * s; m.z += a[1] * s; }
 }
 // ---------- one picture's way ----------
-function lobWalk(dt) {
+function lobWalk(dt, quiet) { // quiet: a panel is open. A jump still comes down, and one still sits down, but no key counts
   const m = LOB.me, K = input.keys; let mx = input.mx, my = input.my; if (K.has('w') || K.has('arrowup')) my = -1; if (K.has('s') || K.has('arrowdown')) my = 1; if (K.has('a')) mx = -1; if (K.has('d')) mx = 1; if (K.has('arrowleft')) m.yaw += 1.8 * dt / LENS.k; if (K.has('arrowright')) m.yaw -= 1.8 * dt / LENS.k;
-  let mag = Math.hypot(mx, my); if (mag < 0.06) mx = my = mag = 0; if (mag > 1) { mx /= mag; my /= mag; } const px = m.x, pz = m.z;
+  if (quiet) { mx = my = 0; pl.jumpQ = false; } let mag = Math.hypot(mx, my); if (mag < 0.06) mx = my = mag = 0; if (mag > 1) { mx /= mag; my /= mag; } const px = m.x, pz = m.z;
   /*@dev*/ if (LOB.tour) { [mx, my] = lobTourKeys(dt, mx, my); mag = Math.hypot(mx, my); } /*@/dev*/
   if (LOB.sit) { if ((mag > 0.3 || pl.jumpQ) && LOB.sit.phase !== 'up') lobStand(); pl.jumpQ = false; lobSitting(dt); }
   else {
