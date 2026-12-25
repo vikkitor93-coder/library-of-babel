@@ -287,10 +287,10 @@ function frontDone(saved) { // the library is ready: the bar at the bottom becom
 function chasmPicture() {
   if (!START.quick || !FP.on || !scene3 || SAFE.on || pl.falling || window.__noRender || sheetOpen() || $('chasm') || document.hidden) return; const K = { t: st.time, y: st.yaw, p: st.pitch, v: LK.view, pr: T.pr }, c = document.createElement('canvas'), t0 = performance.now();
   try {
-    LK.view = { x: 20, z: 0, y: 3.62, x0: st.x, z0: st.z }; st.yaw = -Math.PI / 2; st.pitch = 0; st.time = Math.floor(st.time / 1440) * 1440 + 1410; LK.snapTime(); T.pr = Math.max(K.pr, Math.min(window.devicePixelRatio || 1, 1.75, window.__forcePR || 9)); if (START.chasmPr) T.pr = Math.min(T.pr, START.chasmPr); K.q = LK.q; LK.q = Object.assign({}, K.q, { ns: 1 }); LK.still.on = false; resize(); render();
+    LK.view = { x: 20, z: 0, y: 3.62, x0: st.x, z0: st.z }; st.yaw = -Math.PI / 2; st.pitch = 0; st.time = Math.floor(st.time / 1440) * 1440 + 1410; LK.snapTime(); T.pr = Math.max(K.pr, Math.min(window.devicePixelRatio || 1, 1.75, window.__forcePR || 9)); if (START.chasmPr) T.pr = Math.min(T.pr, START.chasmPr); K.q = LK.q; LK.q = Object.assign({}, K.q, { ns: 1 }); LK.still.on = false; LK.outPlain = true; resize(); render();
     const q = renderer.domElement; c.width = q.width; c.height = q.height; c.getContext('2d').drawImage(q, 0, 0); c.id = 'chasm'; c.setAttribute('aria-hidden', 'true'); if (!safeLook(false)) { $('pic').appendChild(c); requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('real'))); }
   } catch (e) { safeLog('the picture for the front page: ' + e.message); }
-  st.time = K.t; st.yaw = K.y; st.pitch = K.p; LK.view = K.v; T.pr = K.pr; if (K.q) LK.q = K.q; LK.still.on = true; LK.snapTime(); resize(); NPC.dirty = true; FP.picMs = Math.round(performance.now() - t0);
+  st.time = K.t; st.yaw = K.y; st.pitch = K.p; LK.view = K.v; T.pr = K.pr; if (K.q) LK.q = K.q; LK.still.on = true; LK.outPlain = false; LK.snapTime(); resize(); NPC.dirty = true; FP.picMs = Math.round(performance.now() - t0);
 }
 // where the way in leads: to the lobby the first time and when he was there last, else to the place in the library where he was
 function frontGoal(lobby) { if (window.__noLobby || LOB.failed) lobby = false; FP.goal = lobby ? 'lobby' : 'library'; const back = START.been || LOB.built; FP.setIn(back ? 'Go back in' : 'Walk in', !back ? '' : lobby ? 'The lobby' : frontPlace()); if (FP.after) FP.after(); }

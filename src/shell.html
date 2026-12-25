@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0c0e15">
-<title>Library of Babel: New Look</title>
+<title>Library of Babel</title>
 <meta name="claude:search" content="A walkable Library of Babel in the style of A Short Stay in Hell: two white marble galleries face each other across a chasm, with grey carpet, painted metal rails and endless shelves of identical white leather books that run on to a vanishing point. Every possible 410-page book exists once, placed by a reversible formula. Read any book, take up to eight with you, throw them or put them back, use the map to go to any floor and segment, or type a passage and travel to a book that contains it. First-person 3D with touch controls, by day and by night.">
 <style>
 /*@FONTS*/
@@ -156,7 +156,7 @@ body:has(#bReturn:not(.hidden)):not(:has(.sheet:not(.hidden))) #toast{top:calc(v
 #fallBox{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 10px);z-index:6;display:grid;grid-template-columns:repeat(3,minmax(0,160px));justify-content:center;align-items:end;gap:6px;padding:0 8px;pointer-events:none}
 #fallBox button{grid-row:1;pointer-events:auto}#fallBox #bGrab{grid-column:1}#fallBox #bWake{grid-column:2}
 #fallInfo,#ffPanel,body.falling #toast{position:fixed;left:50%;top:calc(var(--st) + 86px)!important;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);padding:3px 10px;font:400 13px/1.35 var(--cond);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.82}
-body.falling.said #fallInfo,body.falling.said #ffPanel{visibility:hidden}
+body.falling.said #fallInfo,body.falling.said #ffPanel{visibility:hidden}#fallInfo,#ffPanel{text-align:center;font-variant-numeric:tabular-nums}#fallInfo .left,#ffPanel .left{overflow:hidden;text-overflow:ellipsis}#fallInfo sup{font-size:max(9px,.75em);line-height:0}
 body.falling #hint,body.falling #aim,body.falling #cross,body.falling #backBox,body.falling #ctrl button:not(#bZoom){display:none!important}
 @media (hover:hover) and (pointer:fine){#fallBox{grid-template-columns:repeat(3,minmax(0,200px));bottom:14px}#fallInfo,#ffPanel,body.falling #toast{top:auto!important;bottom:72px}}
 #fallBox button{min-width:0;min-height:48px;padding:4px 6px;line-height:1.15;color:var(--ivory);font-size:15px;font-weight:500;letter-spacing:.02em}
@@ -178,7 +178,7 @@ body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.
   <div id="hudbtns" class="enamel"><button id="bMap" type="button"><svg class="i"><use href="#i-map"/></svg>Map</button><button id="bFind" type="button"><svg class="i"><use href="#i-find"/></svg>Find</button><button id="bMenu" type="button"><svg class="i"><use href="#i-menu"/></svg>Menu</button></div>
 </div>
 <div id="ctrl"><button id="bZoom" type="button" aria-label="Zoom in"><svg class="i"><use href="#i-zoom"/></svg><span id="zStep"></span></button><button id="bSprint" type="button" aria-label="Sprint"><svg class="i"><use href="#i-sprint"/></svg></button><button id="bCrouch" type="button" aria-label="Crouch"><svg class="i"><use href="#i-crouch"/></svg></button><button id="bJump" type="button" aria-label="Jump"><svg class="i"><use href="#i-jump"/></svg></button><button id="bUse" type="button"><svg class="i"><use href="#i-use"/></svg>Use</button></div>
-<div id="fallBox"><div id="fallInfo" class="enamel hidden"></div><button id="bGrab" type="button" class="enamel hidden">Grab the railing</button><button id="bWake" type="button" class="enamel hidden">Wake in a bed<kbd>R</kbd></button></div>
+<div id="fallBox"><div id="fallInfo" class="enamel hidden"><div id="fallNow"></div><div class="left">To the bottom: <span id="fallLeft">–</span></div></div><button id="bGrab" type="button" class="enamel hidden">Grab the railing</button><button id="bWake" type="button" class="enamel hidden">Wake in a bed<kbd>R</kbd></button></div>
 <div id="heldBox" class="bar enamel hidden"><button type="button" id="hBooks" class="hidden" aria-label="Your books"><svg class="i"><use href="#i-books"/></svg><span id="hCount">0</span></button><span id="heldName"><span id="heldText"></span><small id="heldNum" class="hidden"></small></span><button type="button" id="hRead" class="hidden">Read it</button><button type="button" id="hEat" class="hidden">Eat it</button><button type="button" id="hDrop">Drop<kbd>Q</kbd></button><button type="button" id="hThrow">Throw<kbd>T</kbd></button></div>
 <div id="poseBox" class="bar enamel hidden"><span id="poseName"></span><button type="button" id="poseUp">Get up</button><button type="button" id="poseSleep">Sleep until dawn</button></div>
 <div id="stairs" class="enamel hidden"><button id="bUp" type="button"><svg class="i"><use href="#i-up"/></svg>Up a floor</button><button id="bDown" type="button"><svg class="i"><use href="#i-down"/></svg>Down a floor</button></div>
@@ -462,7 +462,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">You are here</div><div id="hereFull"></div>
       <div class="row"><button type="button" id="bmHere">Bookmark</button><button type="button" id="cpFloor">Copy floor</button><button type="button" id="cpSeg">Copy segment</button></div></div>
     <div class="card" id="lookCard"><div class="big">See the library</div><div id="tourBox"><p class="small" style="margin-top:0">Go to the best views.</p><div id="tourList" class="cols"></div></div>
-      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNote" style="margin:7px 0 0"></p><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button></div></div>
+      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNow" style="margin:7px 0 0"></p><p class="small" id="qualNote" style="margin:3px 0 0"></p><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button></div></div>
       <button type="button" id="bPhoto"><svg class="i"><use href="#i-photo"/></svg>Hide everything for a picture</button><p class="small" style="margin-top:6px">You can still walk and look. Tap once to bring the buttons back.</p></div>
     <div class="card"><div class="big">Bookmarks</div><div id="bmList"></div></div>
     <div class="card"><div class="big">Settings</div>

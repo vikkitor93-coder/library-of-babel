@@ -378,6 +378,7 @@ function renderLook() {
   $('tourList').innerHTML = tour.map((t, i) => `<button type="button" data-tour="${i}">${esc(typeof t === 'string' ? t : t.name || t.title || t.label || 'View ' + (i + 1))}</button>`).join('');
   $('tourList').querySelectorAll('[data-tour]').forEach(b => b.onclick = async () => { closeAll(); try { await L.goTour(+b.dataset.tour); } catch (e) { logError('Tour: ' + e.message); } });
   $('qualSel').innerHTML = q.map(n => `<button type="button" data-qual="${esc(n)}" class="${n === L.quality ? 'on' : ''}" aria-pressed="${n === L.quality}">${esc(cap1(n))}</button>`).join('');
+  $('qualNow').textContent = typeof L.now === 'function' ? L.now() : '';
   $('qualNote').textContent = 'Auto changes the sharpness by itself so that it stays smooth.' + (q.includes('Safe') ? ' Safe is for phones that show a black or broken picture.' : '');
   $('qualSel').querySelectorAll('[data-qual]').forEach(b => b.onclick = () => { try { L.setQuality(b.dataset.qual); } catch (e) { logError('Picture quality: ' + e.message); } renderLook(); });
 }

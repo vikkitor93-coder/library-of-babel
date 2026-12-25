@@ -1,0 +1,60 @@
+# Which tests a changed file needs in the quick check:   pattern (regular expression on the path) : tests
+# A test name stands for itself and its parts (lobby = every lobby-phone-*, lobby-pc-*). "full" = everything. "-" = none beyond the usual.
+# A file that no line matches gets everything. Every line that matches counts. Made from what each test loads and uses; keep it up to date.
+^src/lobby\.js$                        : lobby lobbyclick
+^src/lobby-(geo|gi|draw)\.js$          : lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze
+^src/lobby-(bake|edit)\.js$            : lobby-phone-gep lobby-pc-gep lobby-mirror
+^src/lobby-wall\.js$                   : lobby-phone-gep lobby-pc-gep gif-gallery paint-share
+^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp
+^src/lobby-mp\.js$                     : mp
+^src/lobby\.css$                       : lobby-phone lobbyclick
+^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire
+^src/look\.js$                         : world speed turn lod start moire
+^src/far-check\.js$|^test/moirekit\.js$ : moire
+^src/(faces|foot)\.js$                 : world ends
+^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
+^test/popkit\.js$                       : pop
+^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc r3 lod
+^src/npc-far\.js$                      : lod
+^src/edges\.js$                        : edges ends bottom
+^src/physics\.js$                      : fall railjump bottom-near edges-walls run
+^src/fall-fast\.js$                    : fallfast bottom-near immersive-fall
+^src/safe\.js$                         : bottom-far moire
+^src/interact\.js$                     : run books-clear lens carry
+^src/carry\.js$                        : carry
+^src/play\.js$                         : ui run lens
+^src/sound\.js$                        : sound
+^src/(books|voice)\.js$                : ui easyread titles
+^src/(front|front-page|front-life)\.js$|^src/front\.css$ : front-read front-codes hover
+^src/front-(type|books)\.js$|^books/   : front-type front-tales front-read
+^src/(front-font|fonts)\.css$          : ui front-read
+^src/series                            : rows front-read
+^src/(mybooks|export)\.js$             : mybooks titles
+^src/numbers\.js$                      : numbers titles
+^src/share(-app|-model)?\.js$          : share paint-share
+^src/store\.js$                        : site paint-share gif-gallery
+^src/paint\.(js|css)$                  : paint paint-share paint-import
+^src/paint-import\.js$                 : paint-import
+^src/letterpic(-ui)?\.(js|css)$        : letterpic gif paint-import
+^src/(flipbook|gif-import)\.js$        : gif gif-gallery
+^src/gal\.js$                          : lobby-phone-gep gif-gallery
+^src/wholebook\.js$                    : wholebook
+^src/map\.js$                          : mapfix edges-map
+^src/(math|worker|rows-math)\.js$      : address numbers rows share
+^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
+^src/(start|safe)\.js$                 : start freeze
+^src/speed\.js$                        : speed turn
+^src/time\.js$                         : time mp-first
+^src/(app\.js|shell\.html)$            : ui run front-read site lens
+^src/(editor|publish)\.js$             : site door
+^src/art-(gi|img)\.js$                 : world lod lobby-phone-a
+^build\.py$                            : site door
+^servers/                              : door-worker door
+^vendor/                               : full
+^test/slow\.js$                        : freeze turn lobby-freeze
+^test/fbloop\.js$                      : lobby-phone-a mp-first
+^test/door-kv\.js$                     : door-worker door
+^test/front-care\.js$                  : front-tales
+^test/places\.js$                       : door gif-gallery paint-share mp
+^test/.*\.(txt|json)$|^test/node_modules$ : -
+^(tools|bake|docs|ci|\.github)/|\.md$|^\.gitignore$ : -
