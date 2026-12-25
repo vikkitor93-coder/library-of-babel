@@ -243,9 +243,9 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
   S.pending = null;
   const gone = () => { if (box) box.remove(); box = null; S.wanted = false; };
   function card(head, text, label, act) {
-    if (!box) { box = document.createElement('div'); box.id = 'shNote'; box.setAttribute('role', 'status'); box.style.cssText = 'margin:10px 12px 6px;padding:12px 14px;border:1px solid #c9a063;border-radius:8px;background:#1d1a16;color:#f4eedf;text-align:center;overflow-wrap:anywhere'; document.getElementById('fpTop').after(box); }
+    if (!box) { box = document.createElement('div'); box.id = 'shNote'; box.setAttribute('role', 'status'); box.style.cssText = 'position:absolute;z-index:4;left:12px;right:12px;top:calc(var(--st) + 10px);max-width:440px;margin:0 auto;box-shadow:0 8px 30px rgba(0,0,0,.6);padding:12px 14px;border:1px solid #c9a063;border-radius:8px;background:#1d1a16;color:#f4eedf;text-align:center;overflow-wrap:anywhere'; document.getElementById('loading').appendChild(box); }
     box.innerHTML = '<div style="font:500 19px/1.3 Oswald,sans-serif;letter-spacing:.02em"></div><p style="margin:6px 0 10px;font:14px/1.4 Oswald,sans-serif;color:#cbc1ab"></p><button type="button" style="width:100%;max-width:280px;min-height:48px;font:500 17px/1.2 Oswald,sans-serif;border-radius:6px;background:#e8cb93;color:#1c140a;border:1px solid #fff0cf"></button>';
-    box.children[0].textContent = head; box.children[1].textContent = text; box.children[2].textContent = label; box.children[2].onclick = act; if (!text) box.children[1].style.display = 'none'; document.getElementById('fp').scrollTop = 0;
+    box.children[0].textContent = head; box.children[1].textContent = text; box.children[2].textContent = label; box.children[2].onclick = act; if (!text) box.children[1].style.display = 'none';
   }
   const offer = () => card('A book was shared with you', '', 'Open it', () => { if (S.open) S.open(); else { S.wanted = true; S.note.busy(); } });
   const load = got => { if (got.id == null || !S.store) return; S.loading = S.store.get(got.id); S.loading.catch(e => { if (S.pending === got) S.note.failed(got, e); }); };

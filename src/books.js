@@ -293,6 +293,7 @@ async function runFind(copy) {
     <p class="small">Each book is counted once, even if the passage appears in it more than once. A book is treated as one continuous string of 1,312,000 characters; the passage includes the spaces its layout adds.</p>
     <div class="row"><button type="button" id="fCopy">Another copy</button>${many ? '<button type="button" id="fBmAll">Bookmark all volumes</button>' : '<button type="button" id="fBm1">Bookmark</button>'}</div></div>`;
   $('fOut').querySelectorAll('[data-go]').forEach(b => b.onclick = () => goFound(+b.dataset.go));
+  if (window.BabelFound) BabelFound.finder($('fOut'));
   $('fCopy').onclick = () => runFind(true);
   const bmAll = $('fBmAll') || $('fBm1'); bmAll.onclick = () => bookmarkSet(cl.text.slice(0, 30).replace(/\s+/g, ' ').trim() || 'Passage');
   if (!store) $('fOut').insertAdjacentHTML('beforeend', '<p class="small">This text is too long to keep in bookmarks after you close the page. The places are shown above; copy the numbers if you want to keep them.</p>');
@@ -378,6 +379,7 @@ function renderLook() {
   $('tourList').innerHTML = tour.map((t, i) => `<button type="button" data-tour="${i}">${esc(typeof t === 'string' ? t : t.name || t.title || t.label || 'View ' + (i + 1))}</button>`).join('');
   $('tourList').querySelectorAll('[data-tour]').forEach(b => b.onclick = async () => { closeAll(); try { await L.goTour(+b.dataset.tour); } catch (e) { logError('Tour: ' + e.message); } });
   $('qualSel').innerHTML = q.map(n => `<button type="button" data-qual="${esc(n)}" class="${n === L.quality ? 'on' : ''}" aria-pressed="${n === L.quality}">${esc(cap1(n))}</button>`).join('');
+  $('qualNow').textContent = typeof L.now === 'function' ? L.now() : '';
   $('qualNote').textContent = 'Auto changes the sharpness by itself so that it stays smooth.' + (q.includes('Safe') ? ' Safe is for phones that show a black or broken picture.' : '');
   $('qualSel').querySelectorAll('[data-qual]').forEach(b => b.onclick = () => { try { L.setQuality(b.dataset.qual); } catch (e) { logError('Picture quality: ' + e.message); } renderLook(); });
 }
