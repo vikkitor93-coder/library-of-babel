@@ -285,11 +285,12 @@ function init3D() {
 function makeLights(t) { LK.lampTpl = null; return []; }
 function resize() {
   LK.sized(); if (!renderer) return; const w = LK.vw(), h = LK.vh(); if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
-  if (!LOB.on) { renderer.setPixelRatio(LK.outFor(T.pr)); renderer.setSize(w, h, false); } camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (!LOB.on) { const c = LK.sizeOf(LK.outFor(T.pr), new THREE.Vector2()), k = (c.x + 0.02) / w; renderer.setDrawingBufferSize(w, (c.y + 0.02) / k, k); STILL.kept = false; STILL.dyn = ''; /* exactly c.x x c.y pixels */ } camera.aspect = w / h; camera.updateProjectionMatrix();
   if (typeof ed !== 'undefined' && ed.cam) { ed.cam.aspect = w / h; ed.cam.updateProjectionMatrix(); }
 }
 function render() {
   if (!scene3 || window.__noRender || START.hold3D) return;
+  if (LK.fit && START.done) { LK.fit = false; if (!LOB.on) resize(); }      // the canvas gets another size right before it is drawn, or it would be empty for a moment
   if (ed.on) { LK.U.uLowY.value = -1e9; edRender(); return; }
   if (FF.k >= 1 && ffDraw()) return;   // a fast fall: the streaks alone (fall-fast.js)
   const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (LENS.k > 1 && !pc) lensEye(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);

@@ -22,7 +22,16 @@ const place = (vol, page = 0, k = 'r') => S.encode({ r: { b: k === 'f' ? { k, t:
   const P = (vol, more) => Object.assign({ kind: 'place', title: 'A book ' + vol, line: 'Worth a look', name: 'Ann', page: 1, code: place(vol) }, more);
 
   const empty = await list();
-  ok('an empty collection', empty.list.length === 0 && empty.once.place === true && empty.once.source === true && empty.once.text === false && empty.once.link === false, empty);
+  ok('an empty collection', empty.list.length === 0 && empty.once.place === true && empty.once.source === true && empty.once.text === true && empty.once.link === true, empty);
+  // with nothing switched, every kind shows at once (on a store of its own)
+  env.SHARES = memory();
+  const found0 = await send('/f', { kind: 'text', title: 'Passage', code: S.encode({ r: { b: { k: 'f', t: 'some words', st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 }, df: 0, ds: 0 }, side: 0, shelf: 1, vol: 1, page: 0 }, '8x1600') });
+  const link0 = await send('/f', { kind: 'link', title: 'Early', url: 'https://example.com/early' });
+  ok('with nothing switched, a found passage and a link show at once', found0.j.status === 'shown' && link0.j.status === 'shown' && (await list()).list.length === 2, [found0.j, link0.j]);
+  // the rest runs with texts and links switched to wait on the desk, which wins
+  env.SHARES = kv; worker = await load();
+  await owner('fswitch', { kind: 'text', on: false }); await owner('fswitch', { kind: 'link', on: false });
+  ok('switched to wait on the desk, that wins', (await list()).once.text === false && (await list()).once.link === false);
   ok('anyone may read it', (await send('/f', null, { method: 'GET', origin: 'https://example.com' })).head['access-control-allow-origin'] === '*');
   const writes = kv.writes;
   for (const origin of ['https://example.com', null, 'null']) ok('nothing is taken from ' + origin, (await send('/f', P(1), { origin })).status === 403);
@@ -171,6 +180,7 @@ const place = (vol, page = 0, k = 'r') => S.encode({ r: { b: k === 'f' ? { k, t:
   const raw = await send('/f', null, { method: 'GET' }); ok('and it goes out as data, never as a page', raw.head['content-type'] === 'application/json' && raw.head['x-content-type-options'] === 'nosniff', raw.head);
 
   // nothing about what waits or is hidden
+  await owner('fswitch', { kind: 'link', on: false });
   const secret = { kind: 'link', title: 'Waits', url: 'https://example.com/waits' }, w1 = await send('/f', secret), w2 = await send('/f', secret);
   ok('who sends in what waits already is told no more than the first', w1.text === w2.text && w1.status === w2.status, [w1.j, w2.j]);
   const seen = (await send('/f', null, { method: 'GET' })).text; ok('what waits is nowhere in the public answer', !seen.includes('Waits') && !seen.includes(w1.j.id) && !/"(at|rank|kept|over|state|gone|hid|sent)"/.test(seen), seen.slice(0, 200));

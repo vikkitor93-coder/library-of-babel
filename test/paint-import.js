@@ -17,6 +17,7 @@ async function more(browser) {
   const hosted = r => { const u = r.request().url(), q = r.request();
     if (u.startsWith(STORE)) { const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }; if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
       if (u === STORE + '/g' && q.method() === 'POST') { sent.push(q.postDataJSON()); return r.fulfill({ headers: h, contentType: 'application/json', body: '{"id":"ABCDEFGHJK","status":"waiting"}' }); }
+      if (u === STORE + '/f') return r.fulfill({ headers: h, contentType: 'application/json', body: '{"once":{},"list":[]}' });   // the visitors' collection, empty
       if (u === STORE + '/s') { saved.push(q.postDataBuffer()); return r.fulfill({ headers: h, contentType: 'application/json', body: '{"id":"ABCDEFG"}' }); } return r.abort(); }
     if (u.startsWith('http://app.test/?hosted')) return r.fulfill({ contentType: 'text/html', body: fs.readFileSync(HTML, 'utf8').replace('"kind": "app"', '"kind": "site"').replace('"store": ""', '"store": "' + STORE + '"') });
     return route(r); };

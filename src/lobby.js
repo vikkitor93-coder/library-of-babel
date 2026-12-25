@@ -74,7 +74,7 @@ function lobClose() { // the room is put away (its shapes and pictures stay in m
 const LOBPX = [0.25e6, 0.45e6, 0.8e6, 1.3e6, 2.1e6, 3.4e6];
 function lobPr() { const q = LK.quality, i = q === 'Low' || q === 'Safe' ? 1 : q === 'Medium' ? 2 : q === 'High' ? 4 : q === 'Ultra' ? 5 : LOB.lv; return Math.min(window.devicePixelRatio || 1, Math.sqrt(LOBPX[i] / (LK.vw() * LK.vh()))); }
 function lobSize() {
-  LK.sized(); const w = LK.vw(), h = LK.vh(), pr = window.__forcePR || lobPr(); LOB.pr = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); LD.cam.aspect = w / h; LD.cam.updateProjectionMatrix(); LOB.key = '';
+  LK.sized(); const w = LK.vw(), h = LK.vh(), pr = LOB.sharp || window.__forcePR || lobPr(); LOB.pr = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); LD.cam.aspect = w / h; LD.cam.updateProjectionMatrix(); LOB.key = '';
   const W = renderer.domElement.width, H = renderer.domElement.height; if (LOB.rt && (LOB.rt.width !== W || LOB.rt.height !== H)) { LOB.rt.dispose(); LOB.rt = null; }
   if (!LOB.rt && renderer.capabilities.isWebGL2 && !SAFE.on && !LOB.flat) { LOB.rt = new THREE.WebGLMultisampleRenderTarget(W, H, { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: true }); LOB.rt.samples = Math.min(4, renderer.capabilities.maxSamples || 4); LOB.rt.texture.generateMipmaps = false; }
 }

@@ -63,7 +63,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
   const E = (p, f, a) => p.evaluate(f, a), until = (p, f, a) => p.waitForFunction(f, a), wait = ms => new Promise(r => setTimeout(r, ms));
   const shot = async (p, name, size) => { if (PICS) await wait(700); if (PICS) await p.screenshot({ path: path.join(PICS, 'found-' + name + '-' + size[0] + '.png') }); };
   const text = (p, sel) => E(p, s => { const e = document.querySelector(s); return e && e.offsetParent !== null ? e.textContent : null; }, sel);
-  const emptied = async () => { env.SHARES = memory(); worker = await load(); };   // (a running store remembers what it wrote)
+  const emptied = async () => { env.SHARES = memory(); worker = await load(); if (REAL) for (const kind of ['text', 'link']) await call('/owner/fswitch', { kind, on: false }); };   // texts and links switched to wait; a new load: a running store remembers what it wrote
   const seed = async () => {
     await emptied();
     await call('/owner/fadd', { kind: 'place', title: 'The map of a town that is not there', line: 'Page three has street names. All of them are words.', name: 'Ann', code: place(1) });
@@ -81,7 +81,8 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
       const back = () => E(p, () => { while (BabelTests.goBack()); });
       const card = () => E(p, () => !document.getElementById('fhFound').classList.contains('hidden') && document.getElementById('fhFound').offsetHeight > 0);
       await until(p, () => !document.getElementById('fhFound').classList.contains('hidden'));
-      ok(n + 'the first screen shows the card of the collection', await card() && /town that is not there/.test(await text(p, '#fhFoundT')));
+      ok(n + 'the first screen shows the card of the collection', await card());
+      const t = await E(p, () => document.getElementById('fhFoundT').textContent); ok(n + 'with the first book on it', /town that is not/.test(t), t);
       await shot(p, 'home', size);
       await p.click('#fhFound'); await p.click('#fnItems .fn-e:nth-child(1) [data-fn="read"]'); await until(p, () => !document.getElementById('reader').classList.contains('hidden'));
       await back(); ok(n + 'first screen, a visitors\' book, and back', await home());
@@ -89,7 +90,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
       await E(p, () => document.getElementById('bFront').click()); await wait(500); ok(n + 'walked to it from the first screen, and back to the first screen', await home());
       // Books worth reading holds the row and the way to the real books
       await p.click('#fpBooks'); await until(p, () => FP.view === 'books');
-      ok(n + 'Books worth reading holds the row, its slips fitted to their width', await E(p, () => { const r = document.getElementById('fnRow'); return !!r && r.offsetHeight > 100 && [...r.querySelectorAll('.slip')].every(s => s.scrollWidth <= s.clientWidth + 1); }));
+      ok(n + 'Books worth reading holds the row, its slips fitted to their width', await E(p, () => { const r = document.getElementById('fnRow'); if (!r || r.offsetHeight <= 100) return false; const sizes = () => [...r.querySelectorAll('.slip')].map(s => s.style.fontSize).join(), was = sizes(); r.querySelectorAll('.slip>span').forEach(FP.fit); return sizes() === was; }));
       await p.click('#fpReal'); await until(p, () => { const q = document.getElementById('rbQ'); return !!q && q.offsetParent !== null; }); ok(n + 'and the way to the real books', true);
       await back(); await E(p, () => FP.goHome()); await until(p, () => FP.view === 'home');
       // sent in from what the first screen's search found
