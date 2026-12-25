@@ -86,7 +86,10 @@ function opened(u) {
     const n = size[0] + ': ';
     const A = await fresh(size, DEV + '?seed=7&front=books', GIVER);
     // ---------- choosing, a file, what is in it ----------
-    await E(A, () => document.getElementById('fpBooks').click()); await wait(A, '#fpColl button'); await A.locator('#fpColl').scrollIntoViewIfNeeded(); await shot(A, 'way-in', size);
+    await E(A, () => document.getElementById('fpBooks').click()); await wait(A, '#fpColl button').catch(async e => {
+      const q = await E(A, () => ({ on: FP.on, view: FP.view, rows: FP.rowList().map(r => r + ':' + FP.items(r).map(x => x.id).join('+')), own: FP.own.map(o => o.id + (o.from ? '<' : '')), pub: [...FP.pub].filter(i => /own/.test(i)), el: (document.getElementById('fpColl') || {}).outerHTML || null, app: !!window.BabelCollApp, after: String(FP.after).slice(0, 60) }));
+      const t = JSON.stringify(q); for (let i = 0; i < t.length; i += 160) console.log('FAIL state ' + t.slice(i, i + 160)); console.log('FAIL errors ' + errors.slice(0, 3).join(' | ').slice(0, 300)); throw e;
+    }); await A.locator('#fpColl').scrollIntoViewIfNeeded(); await shot(A, 'way-in', size);
     await A.locator('#fpColl button').click(); await wait(A, '#collShare #csName');
     await A.waitForFunction(() => /In it: 3 books/.test(document.getElementById('csSum').textContent));
     const def = await E(A, () => ({ name: csName.value, from: csFrom.value, marks: csMarks.checked, pics: csPics.checked, mt: csMarksT.textContent, pt: csPicsT.textContent }));
