@@ -45,7 +45,7 @@ async function lobGo(at) {   // at: where to stand (x, z, turned to), else at th
   if (front) { FP.skip(); document.body.classList.remove('infront'); const l = $('loading'); l.classList.remove('gone', 'hidden', 'still'); startSay('Opening the lobby\u2026'); if (!LOB.built) startWay(); } else { settleAnchor(); if (!LOB.built) toast('Opening the lobby\u2026', 4000); }
   try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; if (!direct) toast('The lobby cannot be shown on this device. Its books are on the page Books worth reading.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
-  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (at) lobSpawn(at); else if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
+  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; BabelTime.here(true); LOB.going = null; LOB.glide = null; if (at) lobSpawn(at); else if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
   lobFrame(performance.now(), 0); mpEnter(); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500, true); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
@@ -66,7 +66,7 @@ async function lobOut() { // called when the library is ready, too (worldShow, s
   $('loading').classList.add('gone', 'hidden'); LK.snapTime(); updateHud(true); startGoing(); if (typeof NEAR !== 'undefined') NEAR.first = false; lastT = performance.now(); acc = 0; startLoop(); render(); saveSoon(); requestAnimationFrame(() => requestAnimationFrame(() => lobFade(0))); recEvent('lobby', 'out');   // the people near the door get their detailed bodies one a frame, not all in the first picture
 }
 function lobClose() { // the room is put away (its shapes and pictures stay in memory; the large picture it is drawn into does not)
-  LOB.on = false; LOB.going = null; LOB.glide = null; document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
+  LOB.on = false; BabelTime.here(false); LOB.going = null; LOB.glide = null; document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
 }
 
 // ---------- the picture ----------
@@ -142,7 +142,7 @@ function lobSigns(all) { // draws again what has changed
   const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
 function lobClock(force) { // the wall clock and the day under it, once a minute of the library's time
-  const m = Math.floor(st.time); if (!force && m === LOB.min) return; LOB.min = m; const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
+  const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
 }
 
 // ---------- the books on the shelves: the ones of the front page, as they stand there (front-page.js) ----------
@@ -267,7 +267,8 @@ function lobFrame(now, dt) {
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   BabelTime.tick(dt); checkDawn(); lensTick(dt); const shut = sheetCovers(), half = sheetOpen();
   if (!half && !LOB.leaving) lobWalk(dt); lobDoors(dt); mpFrame(now, dt); lobClock(); wallTick(dt);
-  const day = lkDayLevel(st.time); if (Math.abs(day - LD.day) > 0.004 || (day === 0 || day === 1) && day !== LD.day) { ldTime(day); LOB.bust++; } if (Math.abs(day - LOB.env) > 0.2 || (day === 0 || day === 1) && day !== LOB.env) { if (!LOB.envT) { LOB.env = day; LOB.envT = ldMirror(); } } if (LOB.envT && LOB.envT.next().done) LOB.envT = null;
+  let day = lkDayLevel(st.time); if (dt > 0 && (BabelTime.gliding || BabelTime.quick)) day = LD.day + Math.max(-dt / 1.2, Math.min(dt / 1.2, day - LD.day));   // eased: joining, and days that fly
+  if (Math.abs(day - LD.day) > 0.004 || (day === 0 || day === 1) && day !== LD.day) { ldTime(day); LOB.bust++; } if (Math.abs(day - LOB.env) > 0.2 || (day === 0 || day === 1) && day !== LOB.env) { if (!LOB.envT) { LOB.env = day; LOB.envT = ldMirror(); } } if (LOB.envT && LOB.envT.next().done) LOB.envT = null;
   if (START.done !== LOB.told) { LOB.told = START.done; lobSigns(); } if (now - (LOB.aimT || 0) > 120 && !half) { LOB.aimT = now; lobAim(); } if (half && $('aim')._html) { $('aim').classList.add('hidden'); $('aim')._html = ''; }
   lobHand(); if (!shut && !window.__noRender) lobDraw(now); lobAuto(dt); LK.stats = { calls: LD.stats.calls, tris: LD.stats.tris, kind: LOB.kind === 'full' ? 'full' : 'skip' };
 }
@@ -293,7 +294,7 @@ window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.buil
 /*@dev*/
 // dev: buttons of the dev tools
 document.querySelectorAll('[data-lob]').forEach(b => b.onclick = async () => {
-  const w = b.dataset.lob; closeAll(); if (w === 'day' || w === 'night') { st.time = Math.floor(st.time / 1440) * 1440 + (w === 'day' ? 690 : 1410); LK.snapTime(); updateHud(true); return; }
+  const w = b.dataset.lob; closeAll(); if (w === 'day' || w === 'night') { BabelTime.set(Math.floor(BabelTime.now() / 1440) * 1440 + (w === 'day' ? 690 : 1410)); if (BabelTime.mode === 'world') toast('On this page only: the shared clock is the server\u2019s'); return; }
   if (w === 'shared') { const S = BabelShare; lobShared({ code: S.clean(S.encode({ w: ['bottle', 'en'], page: 4 }, layoutSig())) }, 'The Bottle Imp'); }
   if (!LOB.on) { if (FP.on) FP.goal = 'lobby'; await lobGo(); } if (!LOB.on) return; if (w === 'shared') { lobGlide(0.25, -0.75, 0, -0.55); toast('It lies on the table.'); }
   if (w === 'gallery') { toast('Drawing twelve pictures\u2026'); await wallSample(); lobSpawn([7.4, 0, -Math.PI / 2]); toast('Twelve sample drawings hang in the gallery.'); } if (w === 'people') { if (!START.done) { toast('The library is still getting ready: they come with it.'); return; } lobPeopleSample(); lobSpawn(); } if (w === 'edit') lobEdit();

@@ -44,7 +44,7 @@ const MyB = (function () {
   // every change waits for this, so that nothing is overwritten by what was kept before
   const loaded = load().catch(e => { logError('The saved books could not be read: ' + e.message); }).then(() => { if (FP.on) FP.draw(); });
   function changed() {
-    const ok = remember(); if (!window.BabelStore) { if (!ok) toast(LOST, 6000); return; }
+    const ok = remember(); if (window.BabelProfile && FP.own.length) BabelProfile.keepSafe(); if (!window.BabelStore) { if (!ok) toast(LOST, 6000); return; }
     LS.set('unsaved', 1); queue = queue.then(write).catch(e => { logError('Could not save the books: ' + e.message); });
   }
 

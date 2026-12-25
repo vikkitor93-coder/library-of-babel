@@ -20,10 +20,10 @@ function baseTex(name, o) {
   TX[name] = { c, t, name }; return t;
 }
 let texMinute = -1;
-let texDay = -1;
+let texDay = -1, texT = 0;
 function updateDynamicTex(all) { // the clock once a minute, but only while one is in sight (all: before the far view takes its picture); the sign once a day
   const m = Math.floor(st.time), d = Math.floor(st.time / 1440), go = n => { const x = TX[n]; if (x) { drawTex(n, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; } };
-  if (d !== texDay && TX.daysign) { texDay = d; go('daysign'); } if (m !== texMinute && (all || CULL.clock || !CULL.on || SAFE.on || (mirrorR && mirrorR.visible))) { texMinute = m; go('clock'); }
+  if (d !== texDay && TX.daysign) { texDay = d; go('daysign'); } if (m !== texMinute && (all || CULL.clock || !CULL.on || SAFE.on || (mirrorR && mirrorR.visible)) && !(BabelTime.quick && !all && performance.now() - texT < 100)) { texMinute = m; texT = performance.now(); go('clock'); }
 }
 function redrawAllTex() { texDay = texMinute = -1;  Object.values(TX).forEach(x => { drawTex(x.name, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; }); }
 // ---------- geometry ----------

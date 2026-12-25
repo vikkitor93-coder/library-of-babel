@@ -93,7 +93,7 @@ const firstDev = {
   slow() { closeAll(); frontShow(); FP.ready = false; FP.msg = 'Opening the library\u2026'; $('loading').classList.remove('still'); FP.home(); FP.say(FP.msg); setTimeout(() => { FP.ready = true; $('loading').classList.add('still'); frontGoal(FP.goal === 'lobby'); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else if (w) frontAct(w[0], w[1]); }, 7000); },
   open() { const v = $('dFirstWith').value; FP.openWith(v); FP.withDraw(); saveNow(); location.reload(); },
   shot() { SHOT.next = 1; SHOT.key = ''; closeAll(); toast('A picture of this place is taken as soon as something is drawn.'); },
-  reset() { for (const k of ['open', 'last']) try { localStorage.removeItem('babel.look2.' + k); } catch (e) { } FP.last = null; FP.withDraw(); if (FP.on) FP.home(); toast('"Open with" and the picture of the last place are cleared.'); }
+  reset() { for (const k of ['open', 'last']) try { localStorage.removeItem(BabelKeys.ls(k)); } catch (e) { } FP.last = null; FP.withDraw(); if (FP.on) FP.home(); toast('"Open with" and the picture of the last place are cleared.'); }
 };
 document.querySelectorAll('[data-first]').forEach(b => { b.onclick = () => firstDev[b.dataset.first](); });
 window.BabelFirst = { SHOT, WORDS, shotGrab, shotPlace, shotTick, placeShot, frontWords, wordsPlace, directGo, libraryStart, lastLine, dev: firstDev };

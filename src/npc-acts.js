@@ -6,11 +6,11 @@
 // seconds into the stay of one plan step: added up from the game time that has passed, at the clock's speed. It is kept with
 // the step, so asking twice moves nothing on. After a jump in time it is worked out afresh.
 function actSec(e, m) {
-  if (e.gm === m) return e.gs; const r = BabelTime.rate, d = (m - e.gm) / r;
+  if (e.gm === m) return e.gs; const r = npcRate(), d = (m - e.gm) / r;
   if (!(r > 0)) { if (e.gs == null) e.gs = 0; } else if (d >= 0 && d < 2) e.gs += d; else e.gs = (m - e.tA - e.dIn) / r;
   e.gm = m; return e.gs;
 }
-const secLeft = (e, m) => { const r = BabelTime.rate; return r > 0 ? (e.t1 - e.tA - e.dOut - (m - e.tA)) / r : 1e9; };
+const secLeft = (e, m) => { const r = npcRate(); return r > 0 ? (e.t1 - e.tA - e.dOut - (m - e.tA)) / r : 1e9; };
 // one bite after another: up to the mouth, a short stop, down, then chewing with the hand at rest; now and then a look around.
 // s seconds into the stay, len: how long the stay is (no bite is started that would not be finished). Returns how far the hand
 // is up (0..1) and how the head moves
