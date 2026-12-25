@@ -16,6 +16,8 @@
 //   POST /g/report/<id>    report a painting; 3 visitors hide it
 //   GET  /owner            the owner's page (and /owner/... calls, which need the key)
 //   GET  /owner/limits     today's use of the free limits (needs the key)
+//   POST /q                the same desk from inside the game (see "the desk in the game")
+// A path that is not listed here answers the same whatever is sent to it.
 //
 // New pictures: "show at once" (the default) or "wait for me", switched on the
 // owner's page. While they are shown at once, a picture handed in hangs on the
@@ -110,6 +112,14 @@ export default {
 
     if (method === "OPTIONS") return preflight(request, origin);
 
+    if (path === DOOR && method === "POST") {
+      try {
+        return await door(request, env, origin);
+      } catch (err) {
+        return storeError(err, originAllowed(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {});
+      }
+    }
+
     const saving = path === "/s" || path === "/s/";
     const report = path.startsWith("/g/report/");
     const submit = method === "POST" && (path === "/g" || path === "/g/");
@@ -136,6 +146,8 @@ export default {
 
     const cors = { "Access-Control-Allow-Origin": "*" };
     if (method !== "GET" && method !== "HEAD") {
+      const known = path === "/" || path === "/g" || path === "/g/" || path.startsWith("/s/") || path.startsWith("/g/preview/") || path.startsWith("/g/film/");
+      if (!known) return nothing();
       return json(405, { error: "method" }, { ...cors, Allow: "GET, HEAD, OPTIONS" });
     }
 
@@ -703,6 +715,12 @@ async function owner(path, request, env) {
     const within = await underLimit(request, "key", 20, HOUR_MS);
     return within ? json(401, { error: "key" }, {}) : json(429, { error: "slow_down" }, { "Retry-After": "3600" });
   }
+  return ownerCall(path, request, env);
+}
+
+// What the owner can do. The caller has already made sure that it is the owner.
+async function ownerCall(path, request, env) {
+  const method = request.method;
 
   if (path === "/owner/list" && method === "GET") return ownerList(env);
   if (path === "/owner/limits" && method === "GET") return json(200, await limits(env), {});
@@ -1268,6 +1286,361 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
   $("rebuild").onclick = function () { run(function () { return call("/owner/rebuild", {}); }); };
 })();
 </script></body></html>`;
+
+// ---------- the desk in the game ----------
+
+// The game sends { w: the key as typed } and gets back a token that lasts an
+// hour, and the code of the desk. After that it sends { t: token, p: call, b: body }
+// for the same calls as /owner makes. Every refusal is the answer of an unknown
+// path. No Authorization header, so the browser asks nothing beforehand.
+// Wrong keys: 5 per visitor and 100 in all, each 15 minutes, kept in the memory
+// of one running instance (the free KV limits allow too few writes to keep them
+// there). A visitor who has used them up is refused with the right key too.
+const DOOR = "/q";
+const TRIES_EACH = 5;
+const TRIES_ALL = 100;
+const TRIES_MS = 900000;
+const TOKEN_MS = HOUR_MS;
+const NOTHING_MS = 600;
+const tries = new Map(); // salted hash of the address, or "" for everyone -> { until, count }
+
+// The answer of an unknown path. The wait is the same for all of them, so a wrong
+// key cannot be told from a path that is not there.
+async function nothing() {
+  await new Promise((done) => setTimeout(done, NOTHING_MS));
+  return json(404, { error: "not_found" }, { "Access-Control-Allow-Origin": "*" });
+}
+
+// Takes one try before the key is looked at, so tries sent together all count.
+// Returns how to give it back (the key was right), or null if none are left.
+async function takeTry(request) {
+  if (!salt) salt = crypto.randomUUID();
+  const who = await sha(salt + address(request));
+  const now = Date.now();
+  if (tries.size > 5000) for (const [k, v] of tries) if (now >= v.until) tries.delete(k);
+  const entry = (k) => {
+    let e = tries.get(k);
+    if (!e || now >= e.until) tries.set(k, (e = { until: now + TRIES_MS, count: 0 }));
+    return e;
+  };
+  const mine = entry(who);
+  const all = entry("");
+  if (mine.count >= TRIES_EACH || all.count >= TRIES_ALL) return null;
+  mine.count++;
+  all.count++;
+  return () => {
+    mine.count--;
+    all.count--;
+  };
+}
+
+async function mac(key, text) {
+  const bytes = new TextEncoder();
+  const k = await crypto.subtle.importKey("raw", bytes.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(new Uint8Array(await crypto.subtle.sign("HMAC", k, bytes.encode(text))));
+}
+
+async function sign(key, until) {
+  return until + "." + (await mac(await mac(key, "babel desk token 1"), "desk until " + until));
+}
+
+async function goodToken(token, key) {
+  const m = /^(\d{13})\.[0-9a-f]{64}$/.exec(token);
+  if (!m) return false;
+  const until = Number(m[1]);
+  const now = Date.now();
+  return until > now && until <= now + TOKEN_MS + 60000 && sameKey(token, await sign(key, until));
+}
+
+async function door(request, env, origin) {
+  const key = ownerKey(env);
+  if (!originAllowed(origin) || !key || !hasStore(env)) return nothing();
+  const raw = await readLimited(request.body, 2000);
+  let body = null;
+  try {
+    body = JSON.parse(new TextDecoder().decode(raw));
+  } catch (e) {}
+  if (!body) return nothing();
+  const cors = { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
+
+  if (typeof body.w === "string") {
+    const giveBack = await takeTry(request);
+    if (!giveBack || !(await sameKey(body.w, key))) return nothing();
+    giveBack();
+    return json(200, { t: await sign(key, Date.now() + TOKEN_MS), u: TOKEN_MS, c: DESK_CODE }, cors);
+  }
+
+  if (typeof body.t !== "string" || typeof body.p !== "string" || !(await goodToken(body.t, key))) return nothing();
+  if (!/^[a-z]+(\/[2-9A-Z]{10})?$/.test(body.p)) return nothing();
+  const post = body.b !== undefined;
+  const call = new Request("https://desk.invalid/owner/" + body.p, {
+    method: post ? "POST" : "GET",
+    body: post ? JSON.stringify(body.b) : undefined,
+  });
+  const answer = await ownerCall("/owner/" + body.p, call, env);
+  const headers = new Headers(answer.headers);
+  for (const [name, value] of Object.entries(cors)) headers.set(name, value);
+  return new Response(answer.body, { status: answer.status, headers });
+}
+
+// The desk as the game shows it: the body of a function of one argument,
+// { sheet: the menu, at: the address to send to, token, lasts: ms }.
+// Sent only to someone who has given the key. No back quotes or dollar braces.
+const DESK_CODE = String.raw`
+"use strict";
+var sheet = o.sheet, body = sheet.querySelector(".sh-body"), head = sheet.querySelector(".sh-head");
+if (sheet.shut) sheet.shut();
+var token = o.token, busy = false, auto = true, seen = 0, pictures = new Map(), ticker = 0, ender = 0;
+
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function btn(text, cls) { var b = el("button", cls, text); b.type = "button"; return b; }
+
+var host = el("div"), root = host.attachShadow({ mode: "closed" });
+host.style.cssText = "margin:0;min-height:0;display:flex;flex-direction:column";
+var css = el("style");
+css.textContent = [
+  "*{box-sizing:border-box;min-width:0}",
+  "[hidden]{display:none!important}",
+  "#tabs{display:flex;gap:4px;padding:8px 12px 0;border-bottom:1px solid var(--brassd)}",
+  "button{min-height:44px;min-width:44px;border:1px solid #b7a47c;background:var(--cardc);color:var(--ink);border-radius:3px;padding:2px 12px;cursor:pointer;font:400 15px/1.15 var(--cond);letter-spacing:.02em;touch-action:manipulation}",
+  "button:disabled{opacity:.42;cursor:default}",
+  "button:focus-visible{outline:2px solid var(--ox);outline-offset:2px}",
+  "#tabs button{border-bottom:0;border-radius:4px 4px 0 0;padding:2px 22px}",
+  "#tabs button[aria-selected=true]{background:var(--ox);color:var(--ivory);border-color:#4a0f11}",
+  "#desk{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 12px 28px;color:var(--ink);font:14px/1.45 var(--mono)}",
+  ".card,.sec{background:var(--cardc);border-radius:3px;padding:11px 12px 12px;margin:0 0 12px;box-shadow:0 0 0 1px rgba(150,120,70,.26),0 1px 4px rgba(70,45,15,.2)}",
+  "h3,h4{margin:0 0 8px;font:500 18px/1.25 var(--cond);letter-spacing:.02em}",
+  "h3{padding-bottom:7px;border-bottom:1px solid rgba(110,26,28,.62)}",
+  "h4{margin-top:18px}",
+  ".info{color:var(--mute);font-size:13px;overflow-wrap:anywhere;margin:4px 0}",
+  ".wide{display:block;width:100%;margin-top:8px}",
+  ".top{display:flex;gap:8px}.top button{flex:1}",
+  ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;align-items:start}",
+  ".grid .card{margin:0}",
+  "canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#17130f;border-radius:2px}",
+  ".title{font:500 16px/1.3 var(--cond);margin-top:8px;overflow-wrap:anywhere}",
+  ".row{display:flex;gap:8px;margin-top:8px}.row button{flex:1}",
+  ".new{display:inline-block;margin-right:6px;padding:0 6px;border-radius:3px;background:var(--ox);color:var(--ivory);font-size:12px}",
+  "#say:empty{display:none}#say{margin:0 0 10px;color:var(--ox);font:500 15px/1.3 var(--cond)}",
+  ".lim{margin-top:10px;font:400 14px/1.3 var(--cond)}.lim div:first-child{display:flex;gap:8px;justify-content:space-between}",
+  ".lim span:last-child{white-space:nowrap}",
+  ".track{height:9px;border-radius:5px;background:#d9cbaa;overflow:hidden;margin-top:3px}.track i{display:block;height:100%;background:#5d7d49}",
+  ".warn{color:#8a5a00}.warn .track i{background:#c8861a}.bad{color:var(--ox)}.bad .track i{background:var(--ox)}"
+].join("");
+
+var tabs = el("div"), tMenu = btn("Menu"), tDesk = btn("Desk"), desk = el("div");
+tabs.id = "tabs"; desk.id = "desk";
+tabs.setAttribute("role", "tablist");
+tMenu.setAttribute("role", "tab"); tDesk.setAttribute("role", "tab");
+tabs.append(tMenu, tDesk);
+
+var say = el("p"), top = el("div", "top"), refresh = btn("Refresh"), lockB = btn("Lock"), rebuild = btn("Rebuild the wall", "wide");
+say.id = "say"; say.setAttribute("role", "status");
+top.append(refresh, lockB);
+var mode = el("div", "sec"), now = el("h3"), nowmore = el("div", "info"), swap = btn("", "wide"), mark = btn("", "wide");
+mode.append(now, nowmore, swap, mark);
+var lists = [["waiting", "Waiting on the desk"], ["reported", "Reported and hidden"], ["shown", "On the wall"]].map(function (s) {
+  var h = el("h4"), grid = el("div", "grid");
+  return { key: s[0], words: s[1], h: h, grid: grid };
+});
+var lim = el("div", "sec"), reset = el("div", "info"), source = el("div", "info"), bars = el("div"), problems = el("div", "info"), relimit = btn("Refresh limits", "wide");
+lim.append(el("h3", "", "Free limits today"), reset, source, bars, problems,
+  el("div", "info", "A daily limit that runs out stops only that part until midnight UTC (the calls limit stops both servers). Room used does not reset."), relimit);
+desk.append(top, say, mode, rebuild);
+lists.forEach(function (l) { desk.append(l.h, l.grid); });
+desk.append(el("h4"), lim);
+rebuild.hidden = true; mark.hidden = true;
+root.append(css, tabs, desk);
+head.after(host);
+
+function show(on) {
+  desk.hidden = !on;
+  body.style.display = on ? "none" : "";
+  host.style.flex = on ? "1" : "none";
+  tDesk.setAttribute("aria-selected", on ? "true" : "false");
+  tMenu.setAttribute("aria-selected", on ? "false" : "true");
+}
+tMenu.onclick = function () { show(false); };
+tDesk.onclick = function () { show(true); };
+
+// Forgets the token and takes everything away. Nothing was kept anywhere else.
+function lock() {
+  if (!token) return;
+  token = null;
+  clearInterval(ticker); clearTimeout(ender);
+  pictures.clear();
+  root.replaceChildren();
+  host.remove();
+  body.style.display = "";
+  delete sheet.shut;
+}
+sheet.shut = lock;
+lockB.onclick = lock;
+ender = setTimeout(lock, o.lasts);
+
+var WHY = { full: "The free daily limit is used up.", busy: "The store is busy. Try again.", wait: "Wait two minutes after the last change, then rebuild.",
+  gone: "That painting was already refused or removed.", wall_full: "The wall is full. Remove something first." };
+
+function call(path, data) {
+  if (!token) return Promise.reject(new Error("Locked."));
+  return fetch(o.at, { method: "POST", credentials: "omit", cache: "no-store", body: JSON.stringify({ t: token, p: path, b: data }) }).then(function (r) {
+    if (r.ok) return r;
+    // The store says nothing more than "not there" to a token it no longer takes.
+    if (r.status === 404 && (path === "list" || path === "limits")) lock();
+    return r.json().catch(function () { return {}; }).then(function (e) { throw new Error(WHY[e.error] || "Failed (" + r.status + ")."); });
+  }, function () { throw new Error("No connection."); });
+}
+function bytes(path) {
+  if (!pictures.has(path)) pictures.set(path, call(path).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); }));
+  return pictures.get(path);
+}
+function dots(canvas, u, w, h, from) {
+  canvas.width = w; canvas.height = h;
+  var c = canvas.getContext("2d"), image = c.createImageData(w, h);
+  for (var i = 0; i < w * h; i++) {
+    var v = (i % 2 ? u[from + (i >> 1)] & 15 : u[from + (i >> 1)] >> 4) * 17;
+    image.data.set([v, v, v, 255], i * 4);
+  }
+  c.putImageData(image, 0, 0);
+  canvas.dataset.drawn = "1";
+}
+function paint(canvas, id) {
+  bytes("preview/" + id).then(function (u) { dots(canvas, u, u[0] * 256 + u[1], u[2] * 256 + u[3], 4); })
+    .catch(function () { pictures.delete("preview/" + id); });
+}
+// A GIF moves here too. Its file: width, height, frames, a time for each, dots.
+function move(canvas, id) {
+  bytes("film/" + id).then(function (u) {
+    var w = u[0] * 256 + u[1], h = u[2] * 256 + u[3], n = u[4] * 256 + u[5], step = Math.ceil(w * h / 2), at = 0;
+    (function next() {
+      if (!token || !canvas.isConnected) return;
+      dots(canvas, u, w, h, 6 + 2 * n + at * step);
+      var wait = u[6 + 2 * at] * 256 + u[7 + 2 * at];
+      at = (at + 1) % n;
+      setTimeout(next, wait);
+    })();
+  }).catch(function () { pictures.delete("film/" + id); paint(canvas, id); });
+}
+
+function action(label, what, p, sure) {
+  var b = btn(label), armed = false;
+  b.onclick = function () {
+    if (sure && !armed) {
+      armed = true; b.textContent = "Tap again";
+      setTimeout(function () { armed = false; b.textContent = label; }, 3000);
+      return;
+    }
+    run(function () { return call("act", { action: what, id: p.id }); });
+  };
+  return b;
+}
+function card(p, kind) {
+  var box = el("div", "card"), canvas = el("canvas"), row = el("div", "row"), title = el("div", "title", p.title);
+  box.dataset.id = p.id;
+  if (p.auto && !p.looked && p.at > seen) { title.prepend(el("span", "new", "NEW")); box.dataset.fresh = "1"; }
+  box.append(canvas, title,
+    el("div", "info", (p.painter || "no name") + ", " + p.across + " x " + p.down + " pages" + (p.shots ? ", GIF of " + p.frames + " frames" : "") + (p.pin ? ", pinned" : "")),
+    el("div", "info", p.code));
+  if (kind !== "shown") row.append(action("Approve", "approve", p), action("Refuse", "refuse", p, true));
+  if (kind === "shown") row.append(p.pin ? action("Unpin", "unpin", p) : action("Pin", "pin", p));
+  if (kind !== "waiting") row.append(action("Remove", "remove", p, true));
+  box.append(row);
+  requestAnimationFrame(function () { if (p.shots) move(canvas, p.id); else paint(canvas, p.id); });
+  return box;
+}
+
+function load() {
+  return call("list").then(function (r) { return r.json(); }).then(function (data) {
+    auto = data.auto; seen = data.seen;
+    now.textContent = "New pictures: " + (auto ? "show at once" : "wait for me");
+    nowmore.textContent = auto
+      ? "They hang on the wall as soon as they are sent. NEW marks those you have not looked at."
+      : "They stay off the wall until you approve them.";
+    swap.textContent = auto ? "Make them wait for me" : "Show them at once";
+    lists.forEach(function (l) {
+      var list = data[l.key];
+      l.h.textContent = l.words + " (" + list.length + ")";
+      l.grid.replaceChildren.apply(l.grid, list.map(function (p) { return card(p, l.key); }));
+    });
+    var fresh = root.querySelectorAll(".card[data-fresh]").length;
+    mark.hidden = !fresh;
+    mark.textContent = "Mark all " + fresh + " NEW as seen";
+    rebuild.hidden = !data.wrong;
+    say.textContent = data.wrong ? "The wall does not match the saved paintings (" + data.wrong + "). Rebuild it." : "";
+  });
+}
+
+var resetAt = 0, skew = 0, reading = false;
+function number(n) { return Math.round(n).toLocaleString("en-US"); }
+function size(n) { if (n < 1e5) return +(n / 1e3).toFixed(0) + " KB"; return n >= 1e9 ? +(n / 1e9).toFixed(2) + " GB" : +(n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + " MB"; }
+function countdown() {
+  if (!resetAt) return;
+  var left = resetAt - (Date.now() + skew);
+  if (left <= 0) { reset.textContent = "A new day has started. Refresh the limits."; return; }
+  var min = Math.ceil(left / 60000);
+  reset.textContent = "Resets at 00:00 UTC, in " + Math.floor(min / 60) + " h " + (min % 60) + " min.";
+}
+function bar(l, atLeast) {
+  var percent = l.used / l.max * 100, box = el("div", "lim" + (percent >= 90 ? " bad" : percent >= 70 ? " warn" : ""));
+  var used = l.kind === "b" ? size(l.used) : number(l.used);
+  var max = l.kind === "b" ? size(l.max) : number(l.max) + (l.kind === "s" ? " GB\u2011s" : "");
+  var share = percent > 0 && percent < 1 ? "<1%" : Math.floor(percent) + "%";
+  var row = el("div"), track = el("div", "track"), fill = el("i");
+  row.append(el("span", "", l.label + ": " + (atLeast ? "at least " : "") + used + " of " + max), el("span", "", share));
+  fill.style.width = Math.min(100, percent) + "%";
+  track.append(fill);
+  box.dataset.id = l.id;
+  box.append(row, track);
+  return box;
+}
+function limits() {
+  if (reading) return;
+  reading = true;
+  relimit.disabled = true;
+  source.textContent = "Reading...";
+  call("limits").then(function (r) { return r.json(); }).then(function (d) {
+    var mine = d.source === "own";
+    resetAt = d.resetAt;
+    skew = d.now - Date.now();
+    countdown();
+    source.textContent = mine
+      ? "PARTIAL: only what this running copy of the store has seen since " + new Date(d.since).toISOString().slice(11, 16) + " UTC. The true numbers are higher, and the live lobby is not counted. " + d.note
+      : "Cloudflare's own numbers for the whole account, read " + Math.max(0, Math.round((d.now - d.at) / 60000)) + " min ago (kept 5 minutes; they can lag a few minutes).";
+    bars.replaceChildren.apply(bars, d.rows.map(function (l) { return bar(l, mine); }));
+    problems.replaceChildren.apply(problems, d.problems.map(function (p) { return el("div", "warn", p[0] + ": not read. " + p[1]); }));
+  }).catch(function (e) { source.textContent = "Limits not read. " + e.message; }).then(function () {
+    reading = false;
+    relimit.disabled = false;
+  });
+}
+
+// One request at a time, so two changes never write the wall together.
+function run(first) {
+  if (busy || !token) return;
+  busy = true;
+  var all = function () { return Array.prototype.filter.call(desk.querySelectorAll("button"), function (b) { return b !== relimit && b !== lockB; }); };
+  all().forEach(function (b) { b.disabled = true; });
+  say.textContent = "Working...";
+  (first ? first().then(load, function (e) { return load().then(function () { throw e; }); }) : load()).catch(function (e) { say.textContent = e.message; }).then(function () {
+    busy = false;
+    all().forEach(function (b) { b.disabled = false; });
+  });
+}
+refresh.onclick = function () { run(); };
+relimit.onclick = limits;
+rebuild.onclick = function () { run(function () { return call("rebuild", {}); }); };
+swap.onclick = function () { run(function () { return call("setting", { auto: !auto }); }); };
+mark.onclick = function () { run(function () { return call("seen", {}); }); };
+ticker = setInterval(countdown, 30000);
+show(true);
+run();
+limits();
+`;
 
 function json(status, body, headers) {
   return new Response(JSON.stringify(body), {
