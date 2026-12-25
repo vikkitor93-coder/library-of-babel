@@ -1,10 +1,10 @@
 // "Found by visitors" on the page, on a phone and on a PC, against the real store code (servers/share/worker.js) with a KV in memory: the row, the list,
 // sending a book in, reading and walking to one, reporting, the desk, the lobby's shelf, and a store that is away or does not know the collection.
-//     tools/locked.sh node test/found.js            ONLY=page,send,desk,lobby,away   SIZE=phone or pc   PICS=<folder>: pictures found-*.png
+//     tools/locked.sh node test/found.js            ONLY=page,send,desk,real,lobby,away   SIZE=phone or pc   PICS=<folder>: pictures found-*.png
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'build', 'found-site'), PLAIN = path.join(ROOT, 'build', 'found-app.html'), WEB = 'https://vikkitor93-coder.github.io', SITE = WEB + '/library-of-babel/', STORE = 'https://store.test', KEY = 'made-up-key-0123456789', PICS = process.env.PICS || '';
 cp.execFileSync('python3', [path.join(ROOT, 'build.py'), '--site', OUT, '--store', STORE, '--live', ''], { stdio: 'ignore' }); cp.execFileSync('python3', [path.join(ROOT, 'build.py'), PLAIN], { stdio: 'ignore' });
-const S = require('../src/share.js'), memory = require('./door-kv.js'), WORKER = process.env.WORKER || require('./places.js').foundWorker;
+const S = require('../src/share.js'), memory = require('./door-kv.js'), WORKER = process.env.WORKER || require('./places.js').worker;
 let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS ' : 'FAIL ') + n + (!p && i !== undefined ? ' (' + (typeof i === 'string' ? i : JSON.stringify(i)) + ')' : '')); };
 const part = n => !process.env.ONLY || process.env.ONLY.split(',').includes(n), SIZES = [['phone', 360, 644, true], ['pc', 1280, 800, false]].filter(s => !process.env.SIZE || s[0] === process.env.SIZE);
 function standIn() {
@@ -20,6 +20,7 @@ function standIn() {
     if (p === '/owner/flist') return say(200, { once: b.once, waiting: of('waiting'), shown: of('shown'), hidden: [], today: 0 });
     if ((p === '/f' || p === '/owner/fadd') && post) {
       const x = JSON.parse(raw.toString()), mine = p !== '/f'; for (const f of ['title', 'line', 'name']) if (/www\.|:\/\//.test(x[f] || '')) return say(400, { error: 'bad_field', field: f });
+      const same = b.list.find(e => x.kind === 'source' && e.src === x.src && e.sid === String(x.id)); if (same) return say(200, { id: same.id, status: same.state, again: true });
       const id = 'E' + String(b.n++).padStart(9, '2'), e = { id, kind: x.kind, title: x.title, line: x.line || '', name: x.name || '', page: x.page || 1, day: '2026-01-01', chosen: mine, rank: b.n, state: mine || b.once[x.kind] ? 'shown' : 'waiting' };
       if (x.kind === 'source') Object.assign(e, { src: x.src, sid: String(x.id), author: x.author || '', year: String(x.year || ''), lang: x.lang || '' }); else if (x.kind === 'link') e.url = x.url; else e.code = x.code;
       b.list.push(e); return say(200, { id, status: e.state });
@@ -53,7 +54,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
     if (u.startsWith('blob:') || u.startsWith('data:')) return r.continue(); return r.abort();
   };
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', proxy: { server: 'http://127.0.0.1:9' }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
-  const fresh = async (size, url = SITE + 'hall.html', o = {}) => {
+  const fresh = async (size, url = SITE + 'hall.html?front=books', o = {}) => {
     const ctx = await browser.newContext({ viewport: { width: size[1], height: size[2] }, hasTouch: size[3], isMobile: size[3] }), page = await ctx.newPage(); page.setDefaultTimeout(150000);
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); }); page.on('pageerror', e => errors.push('pageerror ' + e.message)); await page.route('**/*', route);
     await page.addInitScript(o => { window.__forcePR = o.pr || 0.5; window.__noRender = !o.render; if (o.claude) window.claude = {}; }, o);
@@ -88,7 +89,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
       let l = await L(); ok(n + 'the full list: twelve at a time, chosen first', l.n === 12 && l.more && /town/.test(l.first), l); await shot(p, 'list', size);
       await p.click('#fnMore'); l = await L(); ok(n + 'then the rest', l.n === 16 && !l.more, l);
       await p.click('#fnTabs [data-tab="chosen"]'); l = await L(); ok(n + 'Chosen shows the owner\'s only', l.n === 1 && !l.more, l); await p.click('#fnTabs [data-tab="new"]');
-      ok(n + 'a real book offers Read and no walk', await E(p, () => { const c = [...document.querySelectorAll('#fnItems .fn-e')].find(c => /Pride/.test(c.textContent)); return !c || !c.querySelector('[data-fn="walk"]') && !!c.querySelector('[data-fn="read"]'); }));
+      ok(n + 'a real book offers Read and Walk to it', await E(p, () => { const c = [...document.querySelectorAll('#fnItems .fn-e')].find(c => /Pride/.test(c.textContent)); return !c || !!c.querySelector('[data-fn="walk"]') && !!c.querySelector('[data-fn="read"]'); }));
       // report
       await p.click('#fnItems .fn-e:nth-child(2) [data-fn="report"]'); await p.click('#askYes'); await until(p, () => /Reported/.test(document.querySelector('#fnItems .fn-e:nth-child(2) .fn-foot').textContent)); ok(n + 'Report asks once, then says it is reported', asked.some(x => /^POST \/f\/report\//.test(x)));
       // read and walk
@@ -109,7 +110,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
       await p.click('#fnSee'); await until(p, () => document.querySelector('#fnItems h3')); ok(n + 'See it there', await E(p, () => [...document.querySelectorAll('#fnItems h3')].some(h => h.textContent === 'Found on floor seven')));
       await E(p, () => { while (BabelTests.goBack()); });
       // a found passage
-      await p.click('#fpFind'); await p.fill('#fText', 'words that somebody typed in here'); await p.click('#fGo'); await p.waitForSelector('#fOut .fn-show'); await p.click('#fOut .fn-show');
+      await E(p, () => (document.getElementById('fpFind') || document.getElementById('bFind')).click()); await p.fill('#fText', 'words that somebody typed in here'); await p.click('#fGo'); await p.waitForSelector('#fOut .fn-show'); await p.click('#fOut .fn-show');
       ok(n + 'the name is kept for next time', await E(p, () => document.getElementById('fnName').value === 'Cleo')); ok(n + 'it says beforehand that words wait', /waits for a look first/.test(await text(p, '#fnAll')));
       await p.fill('#fnTitle', 'My sentence'); await p.click('#fnGo'); await sent(p, [n + 'a found passage waits for a look', 'It waits for a look first.']);
       await E(p, () => { while (BabelTests.goBack()); });
@@ -128,7 +129,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
       await seed(); await call('/f', { kind: 'link', title: 'A page that waits', line: 'Please look.', name: 'Dee', url: 'https://example.com/waits' }); const p = await fresh(size);
       // the desk as the last line of the menu opens it (foot.js). Its root is closed to the page: it is opened here instead
       await E(p, () => { const real = Element.prototype.attachShadow; Element.prototype.attachShadow = function () { return window.__root = real.call(this, { mode: 'open' }); }; document.getElementById('bFront').click(); });
-      await E(p, async ([to, w]) => { const j = await (await fetch(to, { method: 'POST', body: JSON.stringify({ w }) })).json(); while (BabelTests.goBack()); document.getElementById('fpFind').click(); while (BabelTests.goBack()); const m = document.getElementById('menu'); m.classList.remove('hidden'); new Function('o', j.c)({ sheet: m, at: to, token: j.t, lasts: j.u }); m.style.zIndex = 90; }, [STORE + '/q', KEY]);
+      await E(p, async ([to, w]) => { const j = await (await fetch(to, { method: 'POST', body: JSON.stringify({ w }) })).json(); while (BabelTests.goBack()); (document.getElementById('fpFind') || document.getElementById('bFind')).click(); while (BabelTests.goBack()); const m = document.getElementById('menu'); m.classList.remove('hidden'); new Function('o', j.c)({ sheet: m, at: to, token: j.t, lasts: j.u }); m.style.zIndex = 90; }, [STORE + '/q', KEY]);
       const D = (f, a) => E(p, f, a), cards = list => D(k => [...window.__root.querySelectorAll('[data-list="' + k + '"] .card .title')].map(t => t.textContent), list), tapIn = (list, i, label) => D(([k, i, label]) => [...window.__root.querySelectorAll('[data-list="' + k + '"] .card')][i].querySelectorAll('button').forEach(b => { if (b.textContent === label) b.click(); }), [list, i, label]);
       await until(p, () => window.__root && window.__root.querySelector('[data-list="waiting"] .card'));
       ok(n + 'the desk lists what waits, is hidden and is shown', (await cards('waiting')).length === 1 && (await cards('hidden')).length === 0 && (await cards('shown')).length === 16);
@@ -143,9 +144,24 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
       await D(() => window.__root.querySelector('select').scrollIntoView()); await wait(300); await shot(p, 'desk-add', size);
       await p.context().close();
     }
+    if (part('real')) {
+      // a real book, both ways: from the search under its result (and from the reader), and back out of the list into the library (realbooks.js; its made-up source lives in the page)
+      await emptied(); const p = await fresh(size); await until(p, () => BabelFound.can() && window.BabelReal);
+      await E(p, () => { BabelReal.samples('ia'); BabelReal.show(); }); await p.fill('#rbQ', 'lamp keeper'); await p.click('#rbGo'); await p.waitForSelector('#rbOut .rbshow .fn-show');
+      await p.click('#rbOut .rbshow .fn-show'); ok(n + 'under a real book: Show it to everyone', await E(p, () => /Lamp Keeper/.test(document.getElementById('fnTitle').value) && document.getElementById('fnPageL').classList.contains('hidden')));
+      await p.click('#fnGo'); await sent(p, [n + 'a real book is on the shelf at once', 'It is on the shelf.']); await E(p, () => { while (BabelTests.goBack()); });
+      await E(p, () => BabelReal.show()); await p.click('#rbOut [data-do="read"]'); await until(p, () => !document.getElementById('reader').classList.contains('hidden'));
+      await p.click('#rMoreB'); await p.click('#mShow'); ok(n + 'from the reader it goes in as its source, not as its text', await E(p, () => document.getElementById('fnPageL').classList.contains('hidden') && !/All of this text/.test(document.getElementById('fnForm').textContent)));
+      await p.click('#fnGo'); await sent(p, [n + 'and it is the same entry', 'It is on the shelf already.']);
+      const l = (await call('/f')).list; ok(n + 'the store holds one source entry', l.length === 1 && l[0].kind === 'source' && l[0].src === 'ia', l);
+      await E(p, () => { while (BabelTests.goBack()); }); await E(p, () => BabelFound.list()); await p.click('#fnItems [data-fn="read"]');
+      await until(p, () => !document.getElementById('reader').classList.contains('hidden')); ok(n + 'a listed real book opens in the reader', await E(p, () => !!BabelTests.st.book.fb && /^ownrb/.test(BabelTests.st.book.fb.id)));
+      await E(p, () => { while (BabelTests.goBack()); }); await E(p, () => BabelFound.list()); await p.click('#fnItems [data-fn="walk"]'); await until(p, () => !FP.on && !!BabelTests.glow.find); ok(n + 'and Walk to it stands before its shelf', true);
+      await p.context().close();
+    }
     if (part('lobby')) {
-      await seed(); const p = await fresh(size, SITE + 'hall.html', { render: true, pr: 1 }); await until(p, () => BabelFound.entries().length);
-      await E(p, () => document.getElementById('fpIn').click()); await until(p, () => window.BabelLobby && BabelLobby.LOB.on && BabelLobby.LOB.built && !BabelLobby.LOB.opening);
+      await seed(); const p = await fresh(size, SITE + 'hall.html?front=books', { render: true, pr: 1 }); await until(p, () => BabelFound.entries().length);
+      await E(p, () => (document.getElementById('fpLobby') || document.getElementById('fpIn')).click()); await until(p, () => window.BabelLobby && BabelLobby.LOB.on && BabelLobby.LOB.built && !BabelLobby.LOB.opening);
       const put = await E(p, () => { const L = BabelLobby.LOB, V = [...L.put.values()]; return { found: V.filter(x => x.found).length, all: V.filter(x => x.foundAll).length, yours: V.filter(x => x.item && x.item.kind === 'new').length }; });
       ok(n + 'in the lobby the lower shelf of Your books is theirs', put.found === 4 && put.all === 1 && put.yours === 1, put);
       await E(p, () => { const L = BabelLobby.LOB; L.glide = null; Object.assign(L.me, { x: 2.6, z: 3.9, yaw: -Math.PI / 2, pitch: 0.04, y: 0 }); }); await wait(3000); await shot(p, 'lobby', size);
@@ -158,7 +174,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
       mode = 'down'; await p.reload(); await until(p, () => window.FP && FP.ready && document.querySelector('#fnRow .fb')); ok(n + 'server down: the last list is kept on the device', true);
       await E(p, () => localStorage.clear()); await p.reload(); await until(p, () => window.FP && FP.ready); await wait(2000); ok(n + 'server down and nothing kept: no row, the game is ready', await E(p, () => !document.getElementById('fnRow') && !document.getElementById('fnEnd')));
       mode = 'old'; await p.reload(); await until(p, () => window.FP && FP.ready); await wait(2000); ok(n + 'a store without the collection: no row, nothing offered', await E(p, () => !document.getElementById('fnRow') && !BabelFound.can()));
-      mode = 'up'; asked = []; const a = await fresh(size, SITE + 'app.html', { claude: true }); await until(a, () => document.getElementById('fnRow'));
+      mode = 'up'; asked = []; const a = await fresh(size, SITE + 'app.html?front=books', { claude: true }); await until(a, () => document.getElementById('fnRow'));
       ok(n + 'inside the Claude app: one line with the link to the public page', await E(a, () => { const r = document.getElementById('fnRow'); return /public page/.test(r.textContent) && /^https:/.test(r.querySelector('a').href) && !r.querySelector('.fb'); }) && !asked.length, asked);
       await p.context().close(); await a.context().close();
       const dev = await fresh(size, SITE + 'dev/'); await E(dev, () => document.querySelector('#dFound [data-m="samples"]').click()); await until(dev, () => BabelFound.entries().length === 48);

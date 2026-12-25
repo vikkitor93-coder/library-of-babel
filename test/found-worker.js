@@ -1,7 +1,7 @@
 // "Found by visitors", the store's side, against the real worker.js with a KV in memory.
 //     WORKER=<servers/share/worker.js> node test/found-worker.js
 const fs = require('fs'), path = require('path');
-const WORKER = process.env.WORKER || require('./places.js').foundWorker;
+const WORKER = process.env.WORKER || require('./places.js').worker;
 let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS ' : 'FAIL ') + n + (!p && i !== undefined ? ' (' + JSON.stringify(i) + ')' : '')); };
 const KEY = 'made-up-key-0123456789', WEB = 'https://vikkitor93-coder.github.io', AT = 'https://store.test';
 const memory = require('./door-kv.js');
@@ -65,7 +65,13 @@ const place = (vol, page = 0, k = 'r') => S.encode({ r: { b: k === 'f' ? { k, t:
   ok('a passage kept in the store waits', (await send('/f', P(3, { code: '~' + foundId + at }))).j.status === 'waiting');
   ok('an entry that cannot be read waits', (await send('/f', P(3, { code: '~ZZZZZZZZ' + at }))).j.status === 'waiting');
   const seg = await send('/f', P(4, { code: '~' + segId + '~' + S.encode({ at: true, side: 0, shelf: 0, vol: 1, page: 0 }, '8x1600') }));
-  ok('a segment too far to write is a place', seg.j.status === 'shown', seg.j);
+  ok('a segment kept in the store can be picked for its words: it waits, and stays a place', seg.j.status === 'waiting', seg.j);
+  const far = (steps) => S.encode({ r: { b: { k: 'n', f: '3', s: '-' + '7'.repeat(steps) }, df: 0, ds: 0 }, side: 1, shelf: 2, vol: 9, page: 0 }, '8x1600');
+  ok('a place some millions of segments away shows', (await send('/f', P(5, { code: far(9) }))).j.status === 'shown');
+  const huge = await send('/f', P(5, { code: far(70) })); ok('one with a number of 70 digits waits', huge.j.status === 'waiting', huge.j);
+  const wiki = (id, title) => send('/f', { kind: 'source', src: 'wikisource', id, title, lang: 'en' });
+  ok('a Wikisource title shows', (await wiki('Treasure Island (1883)', 'T')).j.status === 'shown');
+  const led = await wiki('User:Somebody/Page', 'T'); ok('one with a colon can lead elsewhere: it waits', led.j.status === 'waiting', led.j);
   const link = await send('/f', { kind: 'link', title: 'A page', url: 'https://example.com/x?y=1' });
   ok('a link waits', link.j.status === 'waiting', link.j);
   ok('the same link is not added twice', (await send('/f', { kind: 'link', title: 'B', url: 'https://EXAMPLE.com/x?y=1' })).j.id === link.j.id);
@@ -76,11 +82,12 @@ const place = (vol, page = 0, k = 'r') => S.encode({ r: { b: k === 'f' ? { k, t:
     && (await send('/owner/fswitch', { kind: 'link', on: true })).status === 401 && (await send('/owner/fadd', P(9))).status === 401);
   ok('a wrong key too', (await send('/owner/flist', null, { method: 'GET', headers: { Authorization: 'Bearer wrong' } })).status === 401);
   let d = (await owner('flist')).j;
-  ok('the desk lists waiting, shown, hidden', d.waiting.length === 5 && d.shown.length === 4 && d.hidden.length === 0 && d.today === 9, [d.waiting.length, d.shown.length, d.today]);
+  ok('the desk lists waiting, shown, hidden', d.waiting.length === 8 && d.shown.length === 5 && d.hidden.length === 0 && d.today === 13, [d.waiting.length, d.shown.length, d.today]);
   await act('yes', t.j.id); ok('Yes shows it', (await list()).list[0].id === t.j.id);
   await act('no', link.j.id); d = (await owner('flist')).j;
-  ok('No takes it away', !d.waiting.some((x) => x.id === link.j.id) && d.waiting.length === 3);
-  ok('nothing but its number is kept', JSON.stringify((await kv.get('fb', { type: 'json' })).list.find((x) => x.id === link.j.id)) === JSON.stringify({ id: link.j.id, state: 'gone' }));
+  ok('No takes it away', !d.waiting.some((x) => x.id === link.j.id) && d.waiting.length === 6);
+  const left = await kv.get('fo', { type: 'json' });
+  ok('nothing but its number and the time is kept', !JSON.stringify(await kv.get('fb', { type: 'json' })).includes(link.j.id) && Object.keys(left.gone).join() === link.j.id && Number.isInteger(left.gone[link.j.id]), left);
   ok('what is gone cannot be approved', (await act('yes', link.j.id)).status === 409);
   ok('an unknown entry', (await act('yes', 'AAAAAAAAAA')).status === 404 && (await act('fly', t.j.id)).status === 400);
 
@@ -131,7 +138,7 @@ const place = (vol, page = 0, k = 'r') => S.encode({ r: { b: k === 'f' ? { k, t:
   const lim = (await owner('limits')).j.rows;
   ok('today\'s use stands with the limits', lim.find((r) => r.id === 'fToday').used === 100 && lim.find((r) => r.id === 'fToday').max === 100 && lim.find((r) => r.id === 'fKept').used > 100, lim.map((r) => r.id));
   const reads = []; const get = kv.get; kv.get = (k, o) => { reads.push(k); return get(k, o); }; worker = await load(); await list(); kv.get = get;
-  ok('the whole list is one read', reads.join() === 'fb', reads);
+  ok('the whole list is two reads', reads.join() === 'fb,fo', reads);
 
   // the game's desk
   const door = await send('/q', { w: KEY }, { ip: '10.5.0.1' }), g = door.j;
@@ -139,6 +146,71 @@ const place = (vol, page = 0, k = 'r') => S.encode({ r: { b: k === 'f' ? { k, t:
   ok('through the desk in the game', (await q('flist')).j.shown.length > 0 && (await q('fswitch', { kind: 'text', on: true })).j.once.text === true && (await q('fact', { action: 'pin', id: s.j.id })).status === 200
     && (await q('fadd', { kind: 'source', src: 'ia', id: 'abc', title: 'T', line: 'é'.repeat(200) })).status === 200);
   ok('its code runs and names the section', g.c.includes('Found by visitors') && !!new Function('o', g.c));
+
+  // ---------- as somebody who means harm would do it ----------
+  worker = await load(); const kv2 = memory(), was = env.SHARES; env.SHARES = kv2;
+  const bytes = (o) => new TextEncoder().encode(JSON.stringify(o));
+  await bad('a prototype key', '{"__proto__":{"state":"shown"},"kind":"link","title":"T","url":"https://example.com/"}'); await bad('constructor as a field', '{"constructor":1,"kind":"link","title":"T","url":"https://example.com/"}');
+  await bad('a source given as a list', { kind: 'source', src: ['ia'], id: 'abc', title: 'T' }, 'src'); await bad('a kind given as a list', { kind: ['place'], title: 'T', code: place(1) }, 'kind');
+  await bad('a title that is a number', P(1, { title: 5 }), 'title'); await bad('a title that is an object', P(1, { title: { a: 1 } }), 'title'); await bad('a page in words', P(1, { page: '1' }), 'page'); await bad('half a page', P(1, { page: 1.5 }), 'page');
+  await bad('deep nesting', '{"kind":"source","src":"ia","id":"abc","title":' + '['.repeat(1900) + ']'.repeat(1900) + '}', 'title'); await bad('letters that are no UTF-8', new Uint8Array([0x7b, 0x22, 0xff, 0x22, 0x3a, 0x31, 0x7d]));
+  for (const t of ['example\u3002com', 'example\uff0ecom', 'exam\u200bple.com', 'e\u202excample.com', 'http\uff1a//x', 'bit.ly/abc', '1.2.3.4', 'a\uff20b', 'WWW.x']) await bad('an address in disguise: ' + JSON.stringify(t), P(1, { title: 'see ' + t }), 'title');
+  await bad('a title of blanks only', P(1, { title: '\u2800\u3164\u200b \u00a0' }), 'title');
+  for (const id of ['../x', 'a/b', 'a?b', 'a#b', 'https://example.com', '-x', '%2e%2e', 'a b', '']) await bad('an item called ' + id, { kind: 'source', src: 'ia', id, title: 'T' }, 'id');
+  for (const id of ['a#b', 'a<b>', 'a|b', 'a[b]', 'a\u202eb', '']) await bad('a Wikisource title ' + JSON.stringify(id), { kind: 'source', src: 'wikisource', id, title: 'T', lang: 'en' }, 'id');
+  await bad('a language that is a host', { kind: 'source', src: 'wikisource', id: 'A', title: 'T', lang: 'a.b' }, 'lang');
+  for (const url of ['http://192.168.1.1/reboot', 'http://127.0.0.1:8080/', 'http://2130706433/', 'http://0x7f.1/', 'http://[::1]/', 'http://router.lan/', 'http://nas.local/', 'https://metadata.google.internal/', 'https://example.com/\u202eabc', 'https://example.com/"onload="x', 'vbscript:x', '//example.com/', 'blob:https://example.com/x']) await bad('the address ' + JSON.stringify(url), { kind: 'link', title: 'T', url }, 'url');
+  for (const code of ['~fb', '~gw', '~g:AAAAAAA', '~' + 'A'.repeat(33), '~AAAAAAA~~', '~AAAAAAA~x', 'fb', '__proto__']) await bad('the code ' + code, P(1, { code }), 'code');
+  { let n = 1n + 8n * (13n + 16n * 0n); const A = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', d = []; do { d.push(Number(n % 31n)); n /= 31n; } while (n > 0n);   // a code of a kind that does not exist, with right check characters
+    const good = []; for (let a = 0; a < 31; a++) for (let b = 0; b < 31; b++) { const x = d.concat(a, b); let s0 = 0, s1 = 0, p = 1; for (const v of x) { s0 = (s0 + v) % 31; s1 = (s1 + v * p) % 31; p = p * 3 % 31; } if (!s0 && !s1) good.push(x.map((v) => A[v]).join('')); }
+    for (const c of good) await bad('a code of no kind (' + c + ')', P(1, { code: c }), 'code'); }
+  ok('none of it was written', kv2.writes === 0, kv2.writes);
+  for (const p of ['fb', 'fo', 'bday', 'gw', 'fr:AAAAAAAAAA', 'FB']) { const r = await send('/s/' + p, null, { method: 'GET' }); if (r.status !== 404) ok('/s/' + p + ' reads another value', false, r); }
+  const mark = await send('/f', P(1, { title: '<img src=x onerror=alert(1)>', line: 'a\u202eb\u0007c', name: '\u2066N' })), m = (await list()).list[0];
+  ok('markup stays plain letters; control and direction signs are taken out', mark.j.status === 'shown' && m.title === '<img src=x onerror=alert(1)>' && m.line === 'abc' && m.name === 'N', m);
+  const raw = await send('/f', null, { method: 'GET' }); ok('and it goes out as data, never as a page', raw.head['content-type'] === 'application/json' && raw.head['x-content-type-options'] === 'nosniff', raw.head);
+
+  // nothing about what waits or is hidden
+  const secret = { kind: 'link', title: 'Waits', url: 'https://example.com/waits' }, w1 = await send('/f', secret), w2 = await send('/f', secret);
+  ok('who sends in what waits already is told no more than the first', w1.text === w2.text && w1.status === w2.status, [w1.j, w2.j]);
+  const seen = (await send('/f', null, { method: 'GET' })).text; ok('what waits is nowhere in the public answer', !seen.includes('Waits') && !seen.includes(w1.j.id) && !/"(at|rank|kept|over|state|gone|hid|sent)"/.test(seen), seen.slice(0, 200));
+  ok('a waiting entry cannot be told from none by reporting it', (await send('/f/report/' + w1.j.id, '')).text === (await send('/f/report/AAAAAAAAAA', '')).text);
+
+  // the owner's removals and switches against a visitor's change made from an old copy (two places, a minute apart)
+  const x1 = (await send('/f', P(40))).j.id, stale = (await kv2.get('fb', { type: 'json' }));
+  await act('remove', x1); await owner('fswitch', { kind: 'place', on: false });
+  await kv2.put('fb', JSON.stringify(Object.assign(stale, { v: Date.now() + 5000, once: { place: true } }))); worker = await load();
+  let now2 = await list(); ok('an old copy written back does not bring a removed book back, nor turn a switch', !now2.list.some((x) => x.id === x1) && now2.once.place === false, now2);
+  ok('sent in again it waits', (await send('/f', P(40))).j.status === 'waiting' && (await owner('flist')).j.waiting.some((x) => x.id === x1));
+  await act('yes', x1); ok('and the owner can take it back', (await list()).list.some((x) => x.id === x1));
+  await owner('fswitch', { kind: 'place', on: true });
+
+  // two at once
+  const both = await Promise.all([send('/f', P(41)), send('/f', P(42)), send('/f', P(41))]); now2 = await list();
+  ok('sent in at the same moment, both are there, once', both.every((r) => r.j.status === 'shown') && new Set(now2.list.map((x) => x.id)).size === now2.list.length && [0, 1].every((i) => now2.list.some((x) => x.id === both[i].j.id)));
+
+  // hiding everything by reports
+  worker = await load(); for (let i = 0; i < 16; i++) await send('/f', P(50 + i)); const all = await ids(); let k = 0;
+  for (const id of all) for (const who of ['10.6.0.', '10.6.1.', '10.6.2.']) await report(id, who + (k++ >> 4));
+  const rest = await ids(), hid = all.length - rest.length, dk = (await owner('flist')).j;
+  ok('reports hide a quarter of the shelf in a day, no more', hid === Math.ceil(all.length / 4) && dk.hidden.length === hid, [all.length, hid]);
+  ok('the others are marked for the owner only', dk.shown.filter((x) => x.over).length === rest.length - dk.shown.filter((x) => x.kept).length && !(await send('/f', null, { method: 'GET' })).text.includes('over'), dk.shown.filter((x) => x.over).length);
+  const over = dk.shown.find((x) => x.over).id; await act('yes', over); ok('Keep ends that', !(await owner('flist')).j.shown.find((x) => x.id === over).over);
+  const w0 = kv2.writes; for (let i = 0; i < 30; i++) await report(rest[1], '10.7.' + i + '.1'); ok('more reports of the same one cost no more writes', kv2.writes === w0, kv2.writes - w0);
+  ok('who reported is kept as a keyed hash only', (await kv2.list({ prefix: 'fr:' })).keys.length > 0 && (await kv2.get('fr:' + rest[1], { type: 'json' })).every((h) => /^[0-9a-f]{16}$/.test(h)));
+
+  // one connection has very many IPv6 addresses
+  worker = await load(); const v6 = []; for (let i = 0; i < 7; i++) v6.push((await send('/f', P(80 + i), { ip: '2001:db8:1:2:' + (i + 1).toString(16) + '::' + (i + 9) })).status);
+  ok('IPv6 addresses of one connection are one visitor', v6.join() === '200,200,200,200,200,429,429', v6);
+  ok('written in another way too', (await send('/f', P(90), { ip: '2001:0DB8:0001:0002::1' })).status === 429 && (await send('/f', P(91), { ip: '2001:db8:1:3::1' })).status === 200);
+
+  // tries that are not taken cost no reads
+  worker = await load(); const took = []; const get2 = kv2.get; kv2.get = (key, o) => { took.push(key); return get2(key, o); };
+  let end; for (let i = 0; i < 60; i++) end = await send('/f', P(1, { code: '~' + 'ABCDEFGH' + '~' + 'AAAA' }), { ip: '10.8.0.1' });
+  const some = took.length; for (let i = 0; i < 60; i++) await send('/f', secret, { ip: '10.8.0.1' }); kv2.get = get2;
+  ok('after 40 tries an hour nothing is read any more', end.status === 429 && took.length === some, [end.status, some, took.length]);
+  ok('a body of 5000 bytes is not read to its end', (await send('/f', bytes({ kind: 'link', title: 'x'.repeat(5000) }))).status === 413);
+  env.SHARES = was;
 
   // old records: a board without switches, and the rest of the store untouched
   await kv.put('fb', JSON.stringify({ v: Date.now() + 1e6, day: '2000-01-01', sent: 100, list: [] })); worker = await load();

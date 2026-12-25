@@ -6,7 +6,7 @@ const FP = (function () {
   const get = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
   // sel: the chosen book of each shelf. at: where he stopped, by 'id|lang'. lang: the language he chose. own: his texts (the texts themselves: front.js). finds: books he put here himself. life: his answers
   // lay: how the shelves were changed (mybooks.js). pub: what came with the public page. dev: may change everything (the site author's builds, mybooks.js)
-  const fp = { on: false, up: false, ready: false, act: null, wait: null, wantIn: false, sel: Object.assign({ A: '', B: '' }, get('front', {})), at: get('read', {}), lang: get('lang', {}), own: get('own', []), finds: get('finds', []), life: get('life', null), get, put, esc, pages: new Map(), mem: [], ownText: null, editText: null, pub: new Set(), dev: false, after: null, work: null, nums: get('nums', {}), fresh: new Set() };
+  const fp = { on: false, up: false, ready: false, act: null, wait: null, wantIn: false, sel: Object.assign({ A: '', B: '' }, get('front', {})), at: get('read', {}), lang: get('lang', {}), own: get('own', []), temp: get('rbtemp', []), finds: get('finds', []), life: get('life', null), get, put, esc, pages: new Map(), mem: [], ownText: null, editText: null, pub: new Set(), dev: false, after: null, work: null, nums: get('nums', {}), fresh: new Set() };
   fp.lay = Object.assign({ shelves: [], order: {}, gone: [], edits: {} }, get('lay', {}));
   // ---------- what stands on the shelves ----------
   const LIFEBOOK = { id: 'life', slip: 'Your Life', kind: 'life', fill: 'blank', seed: 7, ed: [{ lang: 'en', name: 'English', title: 'Your Life', by: '', year: '', note: 'Answer a few questions and read the book about you. It stood on its shelf before you were born.' }] };
@@ -44,9 +44,10 @@ const FP = (function () {
   // the books that come with the page, as they were written
   const given = () => FRONT_BOOKS.map(b => Object.assign({ kind: 'book', home: 'A' }, b)).concat(FRONT_BOOKS.some(b => b.id === 'life') ? [] : [Object.assign({ home: 'A' }, LIFEBOOK)], FRONT_CURIOS.map(c => ({ id: c.id, slip: c.slip, kind: 'curio', home: 'B', make: c.make, code: c.code, ed: [{ lang: 'en', title: c.title, note: c.note }] })), FRONT_SERIES.map(s => ({ id: 'ser-' + s.id, slip: s.slip, kind: 'series', home: 'B', ser: s, ed: [{ lang: 'en', title: s.title, by: s.by, year: s.year, note: s.note }] })));
   fp.original = id => given().find(b => b.id === id) || null;
+  const ownItem = o => ({ id: o.id, slip: o.title, kind: 'own', home: 'A', fill: 'blank', seed: 1, at: o.at, place: o.place || null, where: o.where || '', ed: [{ lang: '', title: o.title, by: o.by || '', year: '', note: o.note || (fp.pub.has(o.id) ? '' : 'Your own text.'), words: o.words }] });
   // every book there is, whatever shelf it is on; home: the shelf it stands on until somebody moves it
   fp.all = () => { const g = given().map(changed); return g.filter(b => b.home === 'A').concat(
-    fp.own.map(o => ({ id: o.id, slip: o.title, kind: 'own', home: 'A', fill: 'blank', seed: 1, at: o.at, place: o.place || null, where: o.where || '', ed: [{ lang: '', title: o.title, by: o.by || '', year: '', note: o.note || (fp.pub.has(o.id) ? '' : 'Your own text.'), words: o.words }] })),
+    fp.own.map(ownItem),
     g.filter(b => b.home === 'B'),
     fp.finds.map(f => ({ id: f.id, slip: f.name, kind: 'find', home: 'B', find: f, ed: [{ lang: '', title: f.name, note: f.note || '' }] })), volItems); };
   fp.rowList = () => ['A', 'B'].concat(fp.lay.shelves.map(s => s.id));
@@ -58,7 +59,7 @@ const FP = (function () {
     for (const b of all) if (!used.has(b.id) && !b.vol) out[rows.includes(b.home) ? b.home : 'A'].push(b);
     const L = (out[row] || []).filter(b => !fp.hidden(b.id)); return row === 'A' ? L.concat([NEWBOOK]) : L;
   };
-  fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || null;
+  fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || fp.temp.filter(o => o.id === id).map(ownItem)[0] || null;   // temp: real books fetched and not (yet) on a shelf (realbooks.js)
   // may this one be edited, moved and taken away here? What was added on this phone: always. What came with the page: only in the site author's builds
   fp.can = b => b.kind !== 'new' && (fp.dev || (b.kind === 'own' || b.kind === 'find') && !fp.pub.has(b.id));
   fp.ed = (b, lang) => b.ed.find(e => e.lang === (lang != null ? lang : fp.lang[b.id])) || b.ed[0];

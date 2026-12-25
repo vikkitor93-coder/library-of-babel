@@ -47,7 +47,7 @@ const BabelFound = (function () {
   const about = e => e.kind === 'source' ? [e.author, e.year, SOURCES[e.src]].filter(Boolean).join(', ') : e.kind === 'link' ? host(e.url) : e.kind === 'text' ? 'A text somebody brought' : 'A book of the library';
   const host = u => { try { return new URL(u).hostname; } catch (e) { return 'A web page'; } };
   const sourceURL = e => e.src === 'ia' ? 'https://archive.org/details/' + encodeURIComponent(e.sid) : e.src === 'gutenberg' ? 'https://www.gutenberg.org/ebooks/' + encodeURIComponent(e.sid) : 'https://' + (e.lang ? e.lang + '.' : '') + 'wikisource.org/wiki/' + encodeURIComponent(e.sid.replace(/ /g, '_'));
-  const walkable = e => e.kind === 'place' || e.kind === 'text';
+  const walkable = e => e.kind !== 'link';
   const btn = (what, cls, text) => `<button type="button" class="${cls}" data-fn="${what}">${text}</button>`;
   const buttons = (e, cls1, cls2) => btn('read', cls1, e.kind === 'link' ? 'Open the page' : 'Read') + (walkable(e) ? btn('walk', cls2, 'Walk to it') : '');
   const reportBtn = e => reported.has(e.id) ? '<span class="fn-done">Reported</span>' : btn('report', 'ln', 'Report');
@@ -109,7 +109,7 @@ const BabelFound = (function () {
     if (e.kind === 'link') { window.open(e.url, '_blank', 'noopener,noreferrer'); return; }
     if (e.kind === 'source') {
       const ref = { kind: 'source', src: e.src, id: e.sid, title: e.title, author: e.author, year: e.year, lang: e.lang };
-      if (window.BabelReal && BabelReal.open) BabelReal.open(ref, e.page); else window.open(sourceURL(e), '_blank', 'noopener,noreferrer'); return;
+      if (window.BabelReal && BabelReal.open) BabelReal.open(ref, e.page > 1 ? e.page - 1 : 0, how); else window.open(sourceURL(e), '_blank', 'noopener,noreferrer'); return;
     }
     try {
       const got = BabelShare.find(e.code); if (!got) throw new Error('its code is not a share code.');
@@ -126,7 +126,7 @@ const BabelFound = (function () {
     } catch (x) { if (!x.cancelled) toast('This book could not be opened: ' + x.message, 4000); }
   }
   async function report(e) {
-    if (!await ask({ head: 'Report this entry?', text: 'For something that should not be here. When three visitors report it, it is hidden until the owner has looked.', yes: 'Report', no: 'Keep' })) return;
+    if (!await ask({ head: 'Report this entry?', text: 'For something that should not be here. When three visitors report it, the owner is asked to look, and it may be hidden until then.', yes: 'Report', no: 'Keep' })) return;
     let r; try { r = await net('/f/report/' + e.id, ''); } catch (x) { toast('The collection could not be reached. Try again later.', 4000); return; }
     if (r.status !== 200 && r.status !== 404) { toast(r.status === 429 ? 'That is enough reports for one day.' : 'The report was not taken. Try again later.', 4000); return; }
     reported.add(e.id); LS.set('freported', [...reported].slice(-200)); toast('Reported. Thank you.', 3000); draw(); if (!$('fnList').classList.contains('hidden')) drawList();
@@ -157,11 +157,12 @@ const BabelFound = (function () {
     $('fnUrlL').classList.toggle('hidden', kind !== 'link'); $('fnPageL').classList.toggle('hidden', kind !== 'book');
     $('fnWhat').textContent = kind === 'link' ? 'A web page that others might like.' : kind === 'source' ? [x.author, x.year, SOURCES[x.src]].filter(Boolean).join(', ') : d.own ? 'All of this text is put online, so that others can read it.' : '';
     $('fnUrl').value = ''; $('fnTitle').value = [...title].slice(0, 80).join(''); $('fnLine').value = ''; $('fnName').value = LS.get('fname', ''); $('fnPage').value = page || 1; d.page = page;
-    const wait = data.once && data.once[kind === 'link' ? 'link' : words ? 'text' : kind === 'source' ? 'source' : 'place'] === false;
+    // (a Wikisource page named with ":" goes by the switch of links as well)
+    const by = kind === 'link' ? ['link'] : words ? ['text'] : kind === 'source' ? ['source'].concat(String(x.id).includes(':') ? ['link'] : []) : ['place'], wait = by.some(k => data.once && data.once[k] === false);
     $('fnAll').querySelector('span').textContent = 'The title, your line, your name and the ' + (kind === 'link' ? 'address' : 'book') + '. Put nothing private in them.' + (wait ? ' This one waits for a look first.' : '');
     openSheet('fnSend'); $('fnSend').querySelector('.sh-body').scrollTop = 0;
   }
-  const WHY = { slow_down: 'Five a day is the most. Try again tomorrow.', full: 'The shelf takes no more for now. Try again another day.', title: 'The title was not taken. Web addresses are not taken in titles, lines or names.', line: 'Your line was not taken. Web addresses are not taken in titles, lines or names.', name: 'The name was not taken. Web addresses are not taken in titles, lines or names.', url: 'That web address was not taken. It has to begin with https:// or http://.' };
+  const WHY = { slow_down: 'That is enough sending for now. Five a day are taken.', full: 'The shelf takes no more for now. Try again another day.', title: 'The title was not taken. Web addresses are not taken in titles, lines or names.', line: 'Your line was not taken. Web addresses are not taken in titles, lines or names.', name: 'The name was not taken. Web addresses are not taken in titles, lines or names.', url: 'That web address was not taken. It has to begin with https:// or http://.' };
   async function submit() {
     if (busy || !draft) return; const d = draft, x = d.x, say = t => { $('fnMsg').textContent = t; };
     const title = $('fnTitle').value.trim(), line = $('fnLine').value.replace(/\s+/g, ' ').trim(), name = $('fnName').value.trim(), url = $('fnUrl').value.trim();
@@ -181,8 +182,9 @@ const BabelFound = (function () {
       if (r.status !== 200) say(WHY[j.field] || WHY[j.error] || (r.status === 404 ? 'The collection is not there yet.' : 'It was not taken. Try again later.'));
       else {
         LS.set('fname', name); draft = null; $('fnForm').classList.add('hidden');
+        if (j.status === 'shown') await load(true);   // so that the list and the row hold it already
         say(j.status === 'shown' ? (j.again ? 'It is on the shelf already.' : 'It is on the shelf.') : (j.again ? 'It was sent in before, and waits for a look.' : 'It waits for a look first.'));
-        if (j.status === 'shown') { $('fnSee').classList.remove('hidden'); $('fnSee').onclick = async () => { await load(true); goBack(); list(j.id); }; }
+        if (j.status === 'shown') { $('fnSee').classList.remove('hidden'); $('fnSee').onclick = () => { goBack(); list(j.id); }; }
       }
     } catch (e) { say(e.why || (e.store ? e.message : 'The collection could not be reached. Try again later.')); }
     busy = false; $('fnGo').disabled = false;
@@ -192,8 +194,15 @@ const BabelFound = (function () {
   // ---------- from where a book is in hand ----------
   // the reader's "More"
   $('mPut').insertAdjacentHTML('afterend', '<button type="button" id="mShow" class="hidden"><b>Show it to everyone</b><span>Send it in to \u201cFound by visitors\u201d.</span></button>');
-  $('rMoreB').addEventListener('click', () => $('mShow').classList.toggle('hidden', !can() || !!(st.book && st.book.fb && !/^own/.test(st.book.fb.id))));   // the books of the front page are there for everybody already
-  $('mShow').onclick = () => { const b = st.book; if (!b) return; const at = Object.create(b); at.page = readerPage(b); goBack(); send(at); };
+  // a real book that was fetched (realbooks.js, 'ownrb...') goes in as what it is, its source, never as its whole text; one from a pasted link has no source to name
+  const realRef = id => LS.get('rbref', {})[id] || null, isReal = id => /^ownrb/.test(id);
+  $('rMoreB').addEventListener('click', () => { const id = st.book && st.book.fb && st.book.fb.id; $('mShow').classList.toggle('hidden', !can() || !!id && (!/^own/.test(id) || isReal(id) && !realRef(id))); });   // the books of the front page are there for everybody already
+  $('mShow').onclick = () => { const b = st.book; if (!b) return; const at = Object.create(b), r = b.fb && realRef(b.fb.id); at.page = readerPage(b); goBack(); send(r ? Object.assign({ page: at.page + 1 }, r) : at); };
+  // under each result of the real books
+  document.addEventListener('rbdraw', () => { if (can()) document.querySelectorAll('#rbOut .rbshow').forEach(box => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wide fn-show'; b.textContent = 'Show it to everyone';
+    b.onclick = () => send(JSON.parse(box.dataset.entry)); box.replaceChildren(b);
+  }); });
   // a found passage
   function finder(box) {
     if (!can() || !lastFind) return; const found = lastFind;
@@ -207,6 +216,7 @@ const BabelFound = (function () {
   async function front(id) {
     const it = FP.item(id); if (!it) return; const f = it.find, w = f && f.ref && f.ref.w, own = /^own/.test(w ? w[0] : id) ? (w ? w[0] : id) : '';
     try {
+      if (own && isReal(own)) { const r = realRef(own); if (r) send(Object.assign({ page: f && f.ref.page ? f.ref.page + 1 : 0 }, r)); else toast('A book from a pasted link can be sent in as its web address.', 4000); return; }
       if (own) { const o = FP.item(own), lang = FP.ed(o).lang; send({ fb: { id: own, lang, title: it.slip }, recipe: frontRecipe(own, lang), page: f && f.ref.page || 0, c: null, runs: [] }); return; }
       const c = await withWork('Finding its place\u2026', () => frontCoords(id), 20000);
       send({ c, recipe: c.r, page: f && f.ref.page || 0, runs: [], name: it.slip });
