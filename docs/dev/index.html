@@ -6658,31 +6658,32 @@ function* farPicSteps(t, lay) {
 // the lowest floor has no railing (edges.js, edgeLow). uEdge.zw: from where on, and which way, the floor above it is the lowest
 const FAR_LOW = `float lowest(float x) { return uBnd.z + ((x - uEdge.z) * uEdge.w > 0.0 ? uG.y : 0.0) + 0.1; }
 `;
-// What repeats: floors, rest areas, beams, boards. Its mean over a pixel is worked out exactly, never sampled. n: how many of them there are to a pixel. Up to three pixels for one the
-// filter is as wide as a pixel; then wider and wider, and from two pixels on there is nothing left but the mean: finer lines cannot be shown, they would only weave patterns
+// What repeats: floors, rest areas, beams, boards. Its mean over a pixel is worked out exactly, never sampled. n: how many of them there are to a pixel. Up to four pixels for one the filter is
+// as wide as a pixel; then half as wide as one of them, which leaves the lines themselves and nothing finer (that would come out as a pattern of its own: the pixels are too coarse for it);
+// and from two pixels on there is nothing left but the mean, for finer lines cannot be shown at all
 const LINES = `
-float lines(float n) { return 1.0 - smoothstep(0.34, 0.58, n); }                                      // how much of the lines themselves is left
-float wider(float n) { return 1.0 + smoothstep(0.28, 0.55, n); }                                      // how many pixels wide it looks
-float zoneI(float x, float w) { float i = floor(x); return i * w + min(x - i, w); }
-float band(float x, float n, float a, float b) { float w = clamp(b - a, 0.0, 1.0), h = 0.5 * clamp(n, 1e-4, 4.0) * wider(n); x -= a; return mix(w, (zoneI(x + h, w) - zoneI(x - h, w)) / (2.0 * h), lines(n)); }      // how much of a pixel at x is taken by what goes from a to b and comes again at every whole number
+float lines(float n) { return 1.0 - smoothstep(0.42, 0.52, n); }                                      // how much of the lines is left
+float wideAs(float n) { return mix(n, 0.5, smoothstep(0.18, 0.34, n)); }                                    // how wide the filter is, measured in what repeats
 float colI(float x) { return 0.5 * (x / (1.0 + x * x) + atan(x)); }                                                     // the profile across a column of light, 1 / (1 + x x)^2, added up from its middle
+float zoneC(float x) { float i = floor(x + 0.5), e = 0.5 * uG.x / 1.9; return (2.0 * i * colI(e) + colI((x - i) * 2.0 * e)) / (2.0 * e); }       // the light of all columns, added up along the gallery
+float zoneI(float x, float w) { float i = floor(x); return i * w + min(x - i, w); }
+float band(float x, float n, float a, float b) { float w = clamp(b - a, 0.0, 1.0), h = 0.5 * wideAs(max(n, 1e-4)); x -= a; return mix(w, (zoneI(x + h, w) - zoneI(x - h, w)) / (2.0 * h), lines(n)); }      // how much of a pixel at x is taken by what goes from a to b and comes again at every whole number
 `;
 // The facing gallery from far off, out of the table (FTAB). Used by the far view, and once more at the screen's own resolution by the last pass (look.js, POST)
 const FAR_LINES = `
 uniform sampler2D tFac;
-float zoneC(float x) { float i = floor(x + 0.5), e = 0.5 * uG.x / 1.9; return (2.0 * i * colI(e) + colI((x - i) * 2.0 * e)) / (2.0 * e); }       // the light of all columns, added up along the gallery
 // how much of a pixel is rest area (by day), or how much light of their lamps falls into it (at night). x: place in segments, the rest area begins at 0; p: segments to a pixel
-float zoneS(float x, float p) { float w = uShelf.z / uG.x, h = 0.5 * clamp(p, 1e-4, 4.0) * wider(p), k = lines(p), z = 0.0, c = 0.0; if (uGS.w > 0.01) z = band(x, p, 0.0, w);
+float zoneS(float x, float p) { float w = uShelf.z / uG.x, h = 0.5 * wideAs(max(p, 1e-4)), k = lines(p), z = 0.0, c = 0.0; if (uGS.w > 0.01) z = band(x, p, 0.0, w);
   if (uGS.w < 0.99) { x -= 0.5 * w; c = mix(zoneC(0.5) * 2.0, (zoneC(x + h) - zoneC(x - h)) / (2.0 * h), k); } return clamp(mix(c, z, uGS.w), 0.0, 1.0); }
 vec3 facRead(float ph, float row, float lv) { float l0 = floor(lv); vec3 q = mix(texture2DLodEXT(tFac, vec2(ph, (l0 * 256.0 + row) / 2304.0), 0.0).rgb, texture2DLodEXT(tFac, vec2(ph, (min(5.0, l0 + 1.0) * 256.0 + row) / 2304.0), 0.0).rgb, lv - l0); return q * q; }
 vec3 facEmpty(float ph, float row, float lv) { float l0 = floor(lv); vec3 q = mix(texture2DLodEXT(tFac, vec2(ph, (1536.0 + l0 * 128.0 + row) / 2304.0), 0.0).rgb, texture2DLodEXT(tFac, vec2(ph, (1536.0 + min(5.0, l0 + 1.0) * 128.0 + row) / 2304.0), 0.0).rgb, lv - l0); return q * q; }
+vec3 facMix(float ph, float r, float lv, float z, float e) { vec3 c = vec3(0.0); if (z < 0.999) { c = facRead(ph, r, lv); if (e > 0.001) c = mix(c, facEmpty(ph, r, lv), e); } return z > 0.001 ? mix(c, facRead(ph, 128.0 + r, lv), z) : c; }      // z: share of the rest areas, e: of galleries without books
 // yy, xl: place on floor k of segment si; m: slope of the ray, sx: how far it moves along per metre of depth (shx); fy, fx: floors and segments in a pixel; X: place along the gallery in segments (after the last book)
 vec3 facade(float yy, float xl, float k, float X, float sx, float m, float fy, float fx) {
-  m = clamp(m, -4.0, 4.0);                                                   // straight up and down only slab edges would be left: a flat dark wedge
-  float r = clamp((m < 0.0 ? -1.0 : 1.0) * log(abs(m) + sqrt(m * m + 1.0)) / 4.78756 * 63.5 + 64.0, 0.5, 127.5), ph = yy / uG.y, z = zoneS((xl + sx * (uG.w - uG.z)) / uG.x, fx);
-  float lv = clamp(log2(max(fy * mix(0.75, 1.75, smoothstep(0.28, 0.55, fy)), 1e-4)) + 5.0, 0.0, 5.0);      // the table holds tents, as wide as 1/32 .. 1 floor to each side: 3/4 of a pixel is as sharp as a pixel itself; a whole floor is the mean
-  vec3 c = vec3(0.0); if (z < 0.999) { c = facRead(ph, r, lv); if (uEmD.z > 0.5) { float e = emShare(vec2(X, k + uEmD.w + (yy - uPRail.z) / uG.y), vec2(max(0.5 * fx, 1e-4), max(0.5 * fy, 1e-3))); if (e > 0.001) c = mix(c, facEmpty(ph, r, lv), e); } }
-  return z > 0.001 ? mix(c, facRead(ph, 128.0 + r, lv), z) : c;
+  float r = clamp((m < 0.0 ? -1.0 : 1.0) * log(abs(m) + sqrt(m * m + 1.0)) / 4.78756 * 63.5 + 64.0, 0.5, 127.5), ph = yy / uG.y, z = zoneS((xl + sx * (uG.w - uG.z)) / uG.x, fx);      // the true slope: held at 4 (as it was) the floors near the line of the vanishing points were much too pale looking up and too grey looking down, and that looked like haze
+  // the table holds tents, as wide as 1/32 .. 1 floor to each side. 3/4 of a pixel is as sharp as a pixel itself, half a floor leaves only the lines (LINES), a whole one the mean
+  float w = smoothstep(0.18, 0.34, fy), lv = clamp(log2(max(mix(0.75 * fy, 0.5, w), 1e-4)) + 5.0, 0.0, 4.0), g = lines(fy) * (1.0 + 0.57 * w), e = uEmD.z > 0.5 ? emShare(vec2(X, k + uEmD.w + (yy - uPRail.z) / uG.y), vec2(max(0.5 * fx, 1e-4), max(0.5 * fy, 1e-3))) : 0.0;
+  if (g < 0.01) return facMix(ph, r, 5.0, z, e); vec3 c = facMix(ph, r, lv, z, e); if (w < 0.01) return c; vec3 a = facMix(ph, r, 5.0, z, e); return max(a + g * (c - a), 0.0);
 }
 // the whole way to it, for the last pass. p: place in the picture (-1 .. 1), px: size of a pixel in it
 uniform mat3 uARot; uniform vec3 uAEye; uniform vec2 uATan;
@@ -6714,7 +6715,7 @@ vec3 gD, gDX, gDY;                              // ray and its change per pixel
 // slt: 0 looking straight across .. 1 at a slant. There a lamp lights its column evenly from top to bottom and only as wide as the rest area, round its middle (farLamp), or the
 // brightest spot would wander along the slanted ledges and the column look like a rope. 2: the table, which stores the light in the middle of the column
 float shx, slt, lpH;                            // lpH: half a pixel, in metres along the gallery wall
-float colK(float d, float h) { h = max(h, 0.05); return (colI((d + h) / 1.9) - colI((d - h) / 1.9)) * 0.95 / h; }       // and averaged over a pixel: d metres from the middle, h half a pixel. The same in the exact part and in the table, so a column has one width from the floor to the vanishing point
+float colK(float d, float h) { h = max(h, 0.05) / uG.x; d /= uG.x; return (zoneC(d + h) - zoneC(d - h)) / (2.0 * h); }       // and averaged over a pixel: d metres from the middle, h half a pixel. The same in the exact part and in the table, so a column has one width from the floor to the vanishing point
 void slant(vec3 D) { float z = max(abs(D.z), 1e-6); shx = D.x / z; slt = smoothstep(0.7, 2.2, length(D.xy) / z); }                 // D: the ray in the frame of the gallery it meets
 float lpA(vec3 P) { if (slt > 1.5) return uLampP[0].x; float x = shx == 0.0 ? P.x : mod(P.x + shx * (uG.w + P.z), uG.x); return x > 0.5 * uG.x ? x - uG.x : x; }     // place along the gallery (rest area at 0 .. 3) where to look up lamp light
 vec3 farLamp(float A, vec3 lit, vec3 mid) { float s = min(slt, 1.0); return mix(lit, (0.4 * lkSoft(mid) + 0.36 * uLampC[0]) * (slt > 1.5 ? 1.0 : colK(A - mix(uLampP[0].x, 0.5 * uShelf.z, s), lpH)), s); }     // lit: true light at this place, mid: in the middle of the column
@@ -6723,7 +6724,7 @@ vec4 pic(sampler2D t, vec2 uv, vec2 a, vec2 b) { lim(a, b); vec4 c = texture2DGr
 // a picture was taken in plain day light: relight it for now (day level, night, the hall lamp)
 vec3 relight(vec3 c, vec3 P, vec3 n) {
   vec3 k = uDay + uNight * 0.75; float A = lpA(P), d = abs(A - uLampP[0].x);
-  if (d < uLampP[0].w) { vec3 lit = vec3(0.0), mid = lit; if (slt < 0.99) lit = lkSoft(lampAt(vec3(A, P.yz), n, uLampP[0], uLampC[0], 0.35) * 1.5 + uLampC[0] * 0.05 * exp(-d * 0.35)); if (slt > 0.01) mid = lampAt(vec3(uLampP[0].x, P.yz), n, uLampP[0], uLampC[0], 0.35) * 1.5; k += farLamp(A, lit, mid); }
+  if (d < uLampP[0].w || lpH > 3.0) { vec3 lit = vec3(0.0), mid = lit; if (slt < 0.99) lit = lkSoft(lampAt(vec3(A, P.yz), n, uLampP[0], uLampC[0], 0.35) * 1.5 + uLampC[0] * 0.05 * exp(-d * 0.35)); if (slt > 0.01) mid = lampAt(vec3(uLampP[0].x, P.yz), n, uLampP[0], uLampC[0], 0.35) * 1.5; k += farLamp(A, lit, mid); }
   return c * k;
 }
 // light in a gallery across the chasm: like giGallery, but the lamps' part is looked up at the wall (lpA); the daylight and the contact shadows stay in their true place
@@ -6739,7 +6740,7 @@ vec3 giFar(vec3 n, vec3 P) {
   vec3 e = giRaw(n, W, P.y, 0.0), lit = vec3(0.0), mid = lit; float pu = (X - uGR.x) * uGR.y, v = clamp((W - uG.z) / (uG.w - uG.z), 0.0157, 0.9843) * 0.5 + (n.y > 0.0 ? 0.0 : 0.5);
   bool flat1 = uGR.z > 0.5 && abs(n.y) > 0.6 && W > uG.z && (n.y > 0.0 ? abs(P.y) < 0.1 : P.y > 3.6 || P.y < -0.25);
   if (flat1 && uGS.w > 0.01 && pu > 0.0 && pu < 1.0) e *= texture2DLodEXT(tGR, vec2(pu, v), 0.0).r * 1.992;
-  if (abs(A - uLampP[0].x) < 14.0) { if (slt < 0.99) lit = lkSoft(patchLamp(A, v, n, P, flat1)); if (slt > 0.01) mid = patchLamp(uLampP[0].x, v, n, P, flat1); lit = farLamp(A, lit, mid); }
+  if (abs(A - uLampP[0].x) < 14.0 || lpH > 3.0) { if (slt < 0.99) lit = lkSoft(patchLamp(A, v, n, P, flat1)); if (slt > 0.01) mid = patchLamp(uLampP[0].x, v, n, P, flat1); lit = farLamp(A, lit, mid); }
   return lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e))) + lit;
 }
 // Long lines far along our own gallery: the beams of the ceiling, closer and closer together, and the shadows under the shelf boards. Exactly averaged over a pixel (LINES), so they
@@ -6748,6 +6749,11 @@ vec3 giFar(vec3 n, vec3 P) {
 vec3 ownLines(float u, float p, float w, float k) { return vec3(band(u, p, 0.5 - w, 0.5 + w), 1.0 + 2.0 * w * k, 1.0 + 2.0 * w * k - k); }
 vec3 tone2(vec3 c, vec3 add, vec3 l) { return l.x > 0.0 ? mix(lkTone(c * l.y + add), lkTone(c * l.z + add), l.x) : lkTone(c * l.y + add); }
 vec3 ownBeams(float x, float fx) { return ownLines((x - 0.12) / 3.2 + 0.5, fx / 3.2, 0.16, 0.75); }
+// Our own ceiling at a very low slant: a pixel is many times longer than wide there, and a texture is never read more than eight times finer one way than the other, so everything across the
+// gallery was blurred too. Four reads, one for each quarter of the piece that repeats
+vec3 ceilPic(vec2 uv, vec2 a, vec2 b) {
+  float n = max(abs(a.x), abs(b.x)), w = smoothstep(0.2, 0.5, n); vec3 c = vec3(0.0); if (w < 0.999) c = pic(tCeil, uv, a, b).rgb; if (w < 0.001) return c;
+  a.x = clamp(a.x, -0.25, 0.25); b.x = clamp(b.x, -0.25, 0.25); vec3 s = vec3(0.0); for (int i = 0; i < 4; i++) s += pic(tCeil, uv + vec2(0.25 * float(i), 0.0), a, b).rgb; return mix(c, 0.25 * s, w); }
 vec4 railPic(float xl, float y, vec2 gx, vec2 gy, float back) {
   vec2 s = vec2(uPRail.y, uPRail.w), uv = (vec2(xl, y) - uPRail.xz) * s; uv.y = clamp(uv.y, 0.004, 0.996);
   if (back > 0.5) return pic(tBack, vec2(1.0 - uv.x, uv.y), vec2(-gx.x, gx.y) * s, vec2(-gy.x, gy.y) * s);
@@ -6821,9 +6827,9 @@ void farFloor(vec3 P, vec3 D, vec3 gx, vec3 gy) {
   if (over) D.x = 0.0; lD = D; lF = 2.0; lS = pol; layer(1, c, vec3(0.0, 1.0, 0.0), P, 1.0);
 }
 void farCeil(vec3 P, vec3 gx, vec3 gy) { // P on the ceiling
-  vec2 s = vec2(uPCeil.y, uPCeil.w), uv = vec2((P.x - uPCeil.x) * s.x, clamp(-P.z - uG.z, 0.02, uShelf.x - uG.z - 0.3) * s.y); vec4 c = pic(tCeil, uv, vec2(gx.x, -gx.z) * s, vec2(gy.x, -gy.z) * s);
+  vec2 s = vec2(uPCeil.y, uPCeil.w), uv = vec2((P.x - uPCeil.x) * s.x, clamp(-P.z - uG.z, 0.02, uShelf.x - uG.z - 0.3) * s.y); vec3 c = !over && !inTab ? ceilPic(uv, vec2(gx.x, -gx.z) * s, vec2(gy.x, -gy.z) * s) : pic(tCeil, uv, vec2(gx.x, -gx.z) * s, vec2(gy.x, -gy.z) * s).rgb;
   float f = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4, k = cover(-P.z, f, uStrip.x - uStrip.z, uStrip.x + uStrip.z); if (!inTab) glow = max(glow, k * uGS.w * T);
-  layer(2, c.rgb * dimK, vec3(0.0, -1.0, 0.0), P, 1.0); lB = uDay * k * 9.0;
+  layer(2, c * dimK, vec3(0.0, -1.0, 0.0), P, 1.0); lB = uDay * k * 9.0;
   if (!over && !inTab) { lC *= OWNCEIL; two = ownBeams(P.x, length(vec2(gx.x, gy.x))); lB = uDay * 0.7 * k / (1.02 - k); }      // our own ceiling, always seen at a low slant: the sides of its beams make it darker than its picture taken from below; and the strip not wider than the real one, whose edge is smoothed after the toning
 }
 void lightOnce() { // the only place where light is worked out
@@ -7073,7 +7079,7 @@ ${FAR_LOW}void main() {
   vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0, k = floor((t > 0.0 ? p.y : o.y) / H), y0 = k * H, yc = y0 + H - 0.36, ty = gD.y > 1e-7 ? (yc - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30, tz = (side * uShelf.x - o.z) / gD.z; if (tz < t) tz = 1e30; ty = max(ty, t);
   bool flat1 = ty < tz; float te = min(flat1 ? ty : tz, 1e6), da = flat1 ? gD.y : gD.z; vec3 q = o + gD * te, gx = te * (gDX - gD * ((flat1 ? gDX.y : gDX.z) / da)), gy = te * (gDY - gD * ((flat1 ? gDY.y : gDY.z) / da));
   float x = mod(q.x, L), xs; if (side > 0.0) x = L - x; vec3 P = vec3(x, q.y - y0, q.z * tn), n = vec3(0.0, 0.0, 1.0), c, add = vec3(0.0), two = vec3(0.0, 1.0, 1.0); xs = x > 0.5 * L ? x - L : x; vec2 a = vec2(tn * gx.x, gx.y), b = vec2(tn * gy.x, gy.y); float fy = 0.5 * length(b) + 0.5 * abs(a.y) + 1e-4;
-  if (flat1 && gD.y > 0.0) { vec2 sc = vec2(uPCeil.y, uPCeil.w); c = pic(tCeil, vec2((x - uPCeil.x) * sc.x, clamp(-P.z - R, 0.02, uShelf.x - R - 0.3) * sc.y), vec2(tn * gx.x, -tn * gx.z) * sc, vec2(tn * gy.x, -tn * gy.z) * sc).rgb; float fz = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; add = uDay * cov(-P.z, fz, uStrip.x - uStrip.z, uStrip.x + uStrip.z) * 9.0; if (stop) { c *= (uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4) ; two = ownBeams(x, length(vec2(gx.x, gy.x))); float ks = add.x / max(9.0 * uDay.x, 1e-4); add = uDay * 0.7 * ks / (1.02 - ks); } n = vec3(0.0, -1.0, 0.0); }
+  if (flat1 && gD.y > 0.0) { vec2 sc = vec2(uPCeil.y, uPCeil.w); c = ceilPic(vec2((x - uPCeil.x) * sc.x, clamp(-P.z - R, 0.02, uShelf.x - R - 0.3) * sc.y), vec2(tn * gx.x, -tn * gx.z) * sc, vec2(tn * gy.x, -tn * gy.z) * sc); float fz = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; add = uDay * cov(-P.z, fz, uStrip.x - uStrip.z, uStrip.x + uStrip.z) * 9.0; if (stop) { c *= (uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4) ; two = ownBeams(x, length(vec2(gx.x, gy.x))); float ks = add.x / max(9.0 * uDay.x, 1e-4); add = uDay * 0.7 * ks / (1.02 - ks); } n = vec3(0.0, -1.0, 0.0); }
   else if (flat1) { float r = -P.z - R, fz = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; c = mix(vec3(0.62), stop ? vec3(0.165, 0.168, 0.158) : vec3(0.17, 0.165, 0.16), cov(r, fz, uRun.x, uRun.y)); n = vec3(0.0, 1.0, 0.0); }
   else if (xs > -0.02 && xs < uShelf.z + 0.02 || xs > uPRest.x && xs <= 0.0) { // the rest area; where the picture is open: a lit room
     float tw = (side * W - o.z) / gD.z; vec3 w = o + gD * tw; float X = mod(w.x, L); if (side > 0.0) X = L - X; X = X > 0.5 * L ? X - L : X; vec2 sc = vec2(uPRest.y, uPRest.w); vec4 r = pic(tRest, clamp((vec2(X, w.y - y0) - uPRest.xz) * sc, 0.002, 0.998), a * sc, b * sc); float Y = clamp((w.y - y0) / 2.2, 0.0, 1.0);
