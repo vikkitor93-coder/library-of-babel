@@ -63,7 +63,7 @@ var LOBBY = (function () {
   // in steps, so that nothing stands still while it is made; build() runs them all
   function build(things) { const g = steps(things); let r; do r = g.next(); while (!r.done); return r.value; }
   function* steps(things) {
-    const T = (things || THINGS).filter(t => !t.hide), parts = [], signs = [], solids = [], picks = [], lamps = [], slots = [], leaves = [], surfs = [], doors = [], shades = [];
+    const T = (things || THINGS).filter(t => !t.hide), parts = [], signs = [], solids = [], picks = [], lamps = [], slots = [], leaves = [], surfs = [], doors = [], shades = [], seats = [];
     const M4 = (x, y, z, r) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(r * PI / 180));
     const seedOf = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h % 997) / 997; };
     let room = 'main', M = null, id = '';
@@ -82,8 +82,10 @@ var LOBBY = (function () {
     function sign(key, style, w, h, x, y, z, px, o) { const g = quad(w, h, x, y, z), q = { key, style, id, w: Math.round(w * px) + 4, h: Math.round(h * px) + 4, mw: w, mh: h, g }; signs.push(q); if (o && o.tilt) { g.translate(-x, -y, -z).rotateX(o.tilt).translate(x, y, z); } add(g, 'sign', { keep: true, sign: q }); return q; }
     // enamel plate with a steel rim, letters on it
     function plate(key, w, h, x, y, z, px) { add(cbox(w + 0.02, h + 0.02, 0.024, 0.003, x, y, z), 'steel'); sign(key, 'enamel', w, h, x, y, z + 0.0135, px); }
-    const solid = (x0, z0, x1, z1, top) => { // a box you cannot walk through, in the frame of the thing
-      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, v = new THREE.Vector3(cx, 0, cz); if (M) v.applyMatrix4(M); const q = M ? new THREE.Vector3(1, 0, 0).transformDirection(M) : { x: 1, z: 0 }; solids.push({ x: v.x, z: v.z, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, c: q.x, s: -q.z, top: top || 9 }); };
+    const solid = (x0, z0, x1, z1, top, more) => { // a box you cannot walk through, in the frame of the thing. top: how high; a low one can be stood on (lobby-move.js), unless more.no. more.on: raised places on it
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, v = new THREE.Vector3(cx, 0, cz); if (M) v.applyMatrix4(M); const q = M ? new THREE.Vector3(1, 0, 0).transformDirection(M) : { x: 1, z: 0 }; solids.push(Object.assign({ id, x: v.x, z: v.z, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, c: q.x, s: -q.z, top: top || 9 }, more)); };
+    // a place to sit: the middle of it, looking along +z of the thing
+    const seat = (x, y, z, n) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(M), q = new THREE.Vector3(0, 0, 1).transformDirection(M); seats.push({ id, n, x: v.x, y: v.y, z: v.z, yaw: Math.atan2(-q.x, -q.z) }); };
     const pick = (what, x0, y0, z0, x1, y1, z1, more) => { const v = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); if (M) v.applyMatrix4(M); const q = M ? new THREE.Vector3(1, 0, 0).transformDirection(M) : { x: 1, z: 0 }; picks.push(Object.assign({ id, what, room, x: v.x, y: v.y, z: v.z, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2, hz: (z1 - z0) / 2, c: q.x, s: -q.z }, more)); };
     const lamp = (x, y, z, r, power, o) => { const v = new THREE.Vector3(x, y, z); if (M) v.applyMatrix4(M); lamps.push(Object.assign({ x: v.x, y: v.y, z: v.z, r, power, room }, o)); };
 
@@ -214,7 +216,7 @@ var LOBBY = (function () {
       },
       desk(t) {
         const w = 1.24, d = 0.56; add([cbox(w, 0.1, d, 0.006, 0, 0.05, 0, 'b'), cbox(w - 0.12, 0.74, d - 0.1, 0.005, 0, 0.47, 0), mould(rect(w - 0.36, 0.42, 0, 0.42), [[0, -0.001], [0, 0.006], [0.01, 0.012], [0.022, 0.012], [0.032, 0.003], [0.034, -0.001]], { closed: true, z: d / 2 - 0.05 }), cbox(w - 0.06, 0.04, d - 0.04, 0.012, 0, 0.855, 0), cbox(w + 0.04, 0.05, d + 0.06, 0.008, 0, 0.9, 0)], 'marble', { cut: 0.4 });
-        plate(t.id, 1.0, 0.19, 0, 0.735, d / 2 - 0.044, 330); solid(-w / 2 - 0.02, -d / 2 - 0.03, w / 2 + 0.02, d / 2 + 0.03, 0.93); pick('desk', -w / 2 - 0.02, 0.3, -d / 2, w / 2 + 0.02, 1.25, d / 2 + 0.03, { key: t.id });
+        plate(t.id, 1.0, 0.19, 0, 0.735, d / 2 - 0.044, 330); solid(-w / 2 - 0.02, -d / 2 - 0.03, w / 2 + 0.02, d / 2 + 0.03, 0.925, { on: [{ u0: -0.35, u1: 0.35, v0: -0.19, v1: 0.23, y: 1.045, k: -0.546, v: 0.02 }] });   /* (the sloping rest, with the book or the keys on it) */ pick('desk', -w / 2 - 0.02, 0.3, -d / 2, w / 2 + 0.02, 1.25, d / 2 + 0.03, { key: t.id });
         const keep = M; M = keep.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.99, 0.02)).multiply(new THREE.Matrix4().makeRotationX(0.5));   // a sloping rest towards you
         add([cbox(0.7, 0.03, 0.46, 0.004, 0, 0, 0), cbox(0.7, 0.05, 0.02, 0.004, 0, 0.015, 0.235)], 'marble', { cut: 0.1 });
         if (t.id === 'find') { // an open book
@@ -226,15 +228,15 @@ var LOBBY = (function () {
       easel(t) {
         const top = [0, 1.98, -0.1], L = [[-0.42, 0, 0.12], [0.42, 0, 0.12], [0, 0, -0.62]], G = L.map(p => rod(p, [p[0] * 0.1, top[1], top[2]], 0.017, 8, 2)); G.push(rod([-0.36, 0.72, 0.08], [0.36, 0.72, 0.08], 0.014, 8, 2), rod([-0.5, 0.78, 0.11], [0.5, 0.78, 0.11], 0.016, 8, 2), rod([-0.3, 0.76, 0.02], [-0.3, 0.78, 0.11], 0.012, 6, 1), rod([0.3, 0.76, 0.02], [0.3, 0.78, 0.11], 0.012, 6, 1)); add(G, 'red');
         const keep = M; M = keep.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.8, 0.085)).multiply(new THREE.Matrix4().makeRotationX(-0.095)); add(cbox(0.94, 0.94, 0.026, 0.003, 0, 0.47, 0), 'paper'); sign('easel', 'drawing', 0.9, 0.9, 0, 0.47, 0.0138, 330); M = keep;
-        plate(t.id, 0.9, 0.17, 0, 0.6, 0.1, 330); solid(-0.45, -0.55, 0.45, 0.14, 1.9); pick('easel', -0.5, 0.45, -0.1, 0.5, 1.95, 0.16);
+        plate(t.id, 0.9, 0.17, 0, 0.6, 0.1, 330); solid(-0.45, -0.55, 0.45, 0.14, 1.9, { no: true }); pick('easel', -0.5, 0.45, -0.1, 0.5, 1.95, 0.16);
       },
       table(t) {
         const w = 2.3, d = 1.0, y = 0.84, leg = () => turn([[0.30, 0], [0.30, 0.05], [0.26, 0.07], [0.27, 0.10], [0.20, 0.13], [0.13, 0.2], [0.105, 0.34], [0.13, 0.5], [0.19, 0.6], [0.2, 0.63], [0.25, 0.66], [0.27, 0.7], [0.27, 0.74]], 20, { deg: 40 });
         add([mv(leg(), -0.68, 0, 0), mv(leg(), 0.68, 0, 0), cbox(w - 0.2, 0.075, d - 0.18, 0.006, 0, y - 0.095, 0), cbox(w, 0.05, d, 0.014, 0, y - 0.025, 0)], 'marble', { cut: 0.17 }); plate(t.id, 1.05, 0.12, 0, y - 0.118, d / 2 - 0.082, 330);
-        solid(-w / 2, -d / 2, w / 2, d / 2, y); pick('table', -w / 2, 0.55, -d / 2, w / 2, y + 0.01, d / 2 + 0.02);
+        solid(-w / 2, -d / 2, w / 2, d / 2, y, { on: [0, 1, 2, 3].map(i => ({ u0: (i - 1.5) * 0.53 - 0.13, u1: (i - 1.5) * 0.53 + 0.13, v0: 0.01, v1: 0.365, y: y + BK.T, k: 0, v: 0, book: i })) }); pick('table', -w / 2, 0.55, -d / 2, w / 2, y + 0.01, d / 2 + 0.02);
         for (let i = 0; i < 4; i++) slot(i, new THREE.Matrix4().makeTranslation((i - 1.5) * 0.53, y + BK.T / 2, 0.36).multiply(new THREE.Matrix4().makeRotationY([0.06, -0.05, 0.04, -0.07][i])).multiply(new THREE.Matrix4().makeRotationX(-PI / 2)), 0.03 * (i % 2 ? 1 : -1));
       },
-      bench() { add([cbox(1.9, 0.07, 0.46, 0.012, 0, 0.42, 0.29), cbox(1.78, 0.04, 0.4, 0.008, 0, 0.37, 0.28), cbox(0.22, 0.36, 0.36, 0.008, -0.66, 0.18, 0.27, 'b'), cbox(0.22, 0.36, 0.36, 0.008, 0.66, 0.18, 0.27, 'b')], 'marble', { cut: 0.4 }); solid(-0.95, 0, 0.95, 0.53, 0.46); }
+      bench() { add([cbox(1.9, 0.07, 0.46, 0.012, 0, 0.42, 0.29), cbox(1.78, 0.04, 0.4, 0.008, 0, 0.37, 0.28), cbox(0.22, 0.36, 0.36, 0.008, -0.66, 0.18, 0.27, 'b'), cbox(0.22, 0.36, 0.36, 0.008, 0.66, 0.18, 0.27, 'b')], 'marble', { cut: 0.4 }); solid(-0.95, 0, 0.95, 0.53, 0.455); for (let i = 0; i < 3; i++) seat((i - 1) * 0.6, 0.455, 0.27, i); pick('bench', -0.95, 0, 0.05, 0.95, 0.5, 0.53); }
     };
     for (const t of T) { room = 'main'; id = t.id; M = M4(t.x, 0, t.z, t.r); (make[t.kind] || (() => { }))(t); yield; } M = null;
 
@@ -249,7 +251,7 @@ var LOBBY = (function () {
     for (const p of parts) if (p.lm) { const a = p.g.attributes.luv.array, s = p.lm; for (let i = 0; i < a.length; i += 2) { a[i] = (s.x + 1.5 + a[i] * k) / LM.W; a[i + 1] = (s.y + 1.5 + a[i + 1] * k) / LM.H; } }
     const SG = { W: 1024, H: 1024 }, dark = { key: 'shade', style: 'shade', id: '', w: 68, h: 68, mw: 1, mh: 1, g: null }; signs.push(dark); { const h = pack(signs, SG.W); if (h > SG.H) SG.H = 2048; for (const q of signs) if (q.g) region(q.g, [q.x + 2, q.y + 2, q.w - 4, q.h - 4], { w: SG.W, h: SG.H }); }
     for (const g of shades) region(g, [dark.x + 2, dark.y + 2, 64, 64], { w: SG.W, h: SG.H }); for (const p of parts) if (p.art != null) region(p.g, p.label ? ART.label(p.art) : ART.pic(p.art), { w: ART.W, h: ART.H }); let nv = 0; for (const p of parts) { p.at = nv; p.n = p.g.attributes.position.count; nv += p.n; }
-    return { parts, signs, solids, picks, lamps, slots, leaves, doors, surfs, LM, SG, nv, things: T };
+    return { parts, signs, solids, picks, lamps, slots, leaves, doors, surfs, seats, LM, SG, nv, things: T };
   }
   // a short name of a layout: the baked light belongs to one
   function sig(things) { const s = JSON.stringify((things || THINGS).filter(t => !t.hide).map(t => [t.id, t.kind, +t.x.toFixed(3), +t.z.toFixed(3), +(t.r || 0).toFixed(1), t.wall || ''])); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }

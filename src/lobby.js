@@ -4,7 +4,7 @@
 // It is no floor and no segment: the library (st, its scene, its walking) knows nothing of it. While you are here, st stays the place in the library you came from,
 // so the way back needs nothing but the door. The hooks elsewhere are few: play.js (frame, look), interact.js (Use), books.js (teleport), start.js (building meanwhile).
 // =====================================================================
-const LOB = { on: false, opening: null, built: false, going: null, me: { x: 0, y: 0, z: 5.75, yaw: 0, pitch: -0.02 }, vy: 0, eye: 1.62, pr: 0, lv: 1, put: new Map(), page: {}, sign: {}, bust: 0, envT: null, env: -9, key: '', glide: null, prep: null, at: {}, times: {}, moved: null };
+const LOB = { on: false, opening: null, built: false, going: null, me: { x: 0, y: 0, z: 5.75, yaw: 0, pitch: -0.02 }, vy: 0, air: false, sit: null, ges: null, eye: 1.62, pr: 0, lv: 1, put: new Map(), page: {}, sign: {}, bust: 0, envT: null, env: -9, key: '', glide: null, prep: null, at: {}, times: {}, moved: null };
 const lobEyes = () => LOB.on ? LOB.me : st;   // whose head a swipe turns (play.js)
 const lobEl = (tag, id, html, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; if (tag === 'button') e.type = 'button'; e.innerHTML = html || ''; return e; };
 
@@ -30,7 +30,7 @@ async function lobReady(say) { // everything, up to the first picture
   LOB.times.gl = Math.round(performance.now() - t0); const B = LOB.B, low = !renderer.capabilities.isWebGL2, small = low ? { generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping } : null;
   LD.tex.marble = ldTexture(LOB.pics[0], { flipY: false }); LD.tex.carpet = ldTexture(LOB.pics[1], { flipY: false }); LD.tex.paper = ldTexture(LOB.paper); LD.tex.signs = ldTexture(LOB.signs); LD.tex.clock = ldTexture(LOB.clock, Object.assign({ generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }, small)); wallInit();
   await lobRun(ldSteps(B, LOB.light), 'buffers'); ldBooks([...LOB.put.keys()]); LD.cam = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 60); LD.cam.rotation.order = 'YXZ'; lobClock(true); LOB.times.buffers = Math.round(performance.now() - t0);
-  const one = LD.batches[0]; if (!await shadersFirst([one, LD.halo], null, 60000)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
+  const one = LD.batches[0]; if (!await shadersFirst([one, LD.halo, lobSkinWarm()], null, 60000)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
   const gl = renderer.getContext(); for (const p of renderer.info.programs) if (gl.getProgramParameter(p.program, gl.LINK_STATUS) === false && !gl.isContextLost()) throw new Error('the shader of the lobby does not work here: ' + gl.getProgramInfoLog(p.program));
   await lobRun(lobWarm(), 'first use'); ldTime(LOB.env = lkDayLevel(st.time)); await lobRun(ldMirror(), 'mirror'); await chipDone(20000); LOB.built = true; LOB.times.ready = Math.round(performance.now() - t0);
 }
@@ -39,18 +39,18 @@ function* lobWarm() { // each picture goes to the chip by itself, with a breath 
 }
 
 // ---------- going there ----------
-async function lobGo() {
-  if (LOB.on || LOB.opening) return; const front = FP.on, t0 = performance.now(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook();
+async function lobGo(at) {   // at: where to stand (x, z, turned to), else at the door or where he stood
+  if (LOB.on || LOB.opening) return; const direct = !!FP.direct, front = FP.on || direct, t0 = performance.now(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook();
   LOB.opening = true; START.want = false;
-  if (front) { FP.skip(); document.body.classList.remove('infront'); const l = $('loading'); l.classList.remove('gone', 'hidden', 'still', 'real'); startSay('Opening the lobby\u2026'); if (!LOB.built) startWay(); } else { settleAnchor(); if (!LOB.built) toast('Opening the lobby\u2026', 4000); }
-  try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; toast('The lobby cannot be shown on this device. Its books are on the front page.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
+  if (front) { FP.skip(); document.body.classList.remove('infront'); const l = $('loading'); l.classList.remove('gone', 'hidden', 'still'); startSay('Opening the lobby\u2026'); if (!LOB.built) startWay(); } else { settleAnchor(); if (!LOB.built) toast('Opening the lobby\u2026', 4000); }
+  try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; if (!direct) toast('The lobby cannot be shown on this device. Its books are on the page Books worth reading.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
-  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
+  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; BabelTime.here(true); LOB.going = null; LOB.glide = null; if (at) lobSpawn(at); else if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
   lobFrame(performance.now(), 0); mpEnter(); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500, true); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
 }
-function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: -0.02 }); LOB.vy = 0; }
+function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: -0.02 }); lobStill(); }
 function worldQuiet() { if (START.done || worldP || !LOB.on) return; worldGo(true); }
 const lobFade = v => { const f = $('lobFade'); f.style.opacity = v; return new Promise(r => setTimeout(r, v ? 230 : 0)); };
 // ---------- leaving: something sets a place in the library (teleport), or a door leads back to where st still is ----------
@@ -66,7 +66,7 @@ async function lobOut() { // called when the library is ready, too (worldShow, s
   $('loading').classList.add('gone', 'hidden'); LK.snapTime(); updateHud(true); startGoing(); if (typeof NEAR !== 'undefined') NEAR.first = false; lastT = performance.now(); acc = 0; startLoop(); render(); saveSoon(); requestAnimationFrame(() => requestAnimationFrame(() => lobFade(0))); recEvent('lobby', 'out');   // the people near the door get their detailed bodies one a frame, not all in the first picture
 }
 function lobClose() { // the room is put away (its shapes and pictures stay in memory; the large picture it is drawn into does not)
-  LOB.on = false; LOB.going = null; LOB.glide = null; document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
+  lobStill();   LOB.on = false; BabelTime.here(false); LOB.going = null; LOB.glide = null; document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
 }
 
 // ---------- the picture ----------
@@ -74,7 +74,7 @@ function lobClose() { // the room is put away (its shapes and pictures stay in m
 const LOBPX = [0.25e6, 0.45e6, 0.8e6, 1.3e6, 2.1e6, 3.4e6];
 function lobPr() { const q = LK.quality, i = q === 'Low' || q === 'Safe' ? 1 : q === 'Medium' ? 2 : q === 'High' ? 4 : q === 'Ultra' ? 5 : LOB.lv; return Math.min(window.devicePixelRatio || 1, Math.sqrt(LOBPX[i] / (LK.vw() * LK.vh()))); }
 function lobSize() {
-  LK.sized(); const w = LK.vw(), h = LK.vh(), pr = window.__forcePR || lobPr(); LOB.pr = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); LD.cam.aspect = w / h; LD.cam.updateProjectionMatrix(); LOB.key = '';
+  LK.sized(); const w = LK.vw(), h = LK.vh(), pr = LOB.sharp || window.__forcePR || lobPr(); LOB.pr = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); LD.cam.aspect = w / h; LD.cam.updateProjectionMatrix(); LOB.key = '';
   const W = renderer.domElement.width, H = renderer.domElement.height; if (LOB.rt && (LOB.rt.width !== W || LOB.rt.height !== H)) { LOB.rt.dispose(); LOB.rt = null; }
   if (!LOB.rt && renderer.capabilities.isWebGL2 && !SAFE.on && !LOB.flat) { LOB.rt = new THREE.WebGLMultisampleRenderTarget(W, H, { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: true }); LOB.rt.samples = Math.min(4, renderer.capabilities.maxSamples || 4); LOB.rt.texture.generateMipmaps = false; }
 }
@@ -90,20 +90,8 @@ function lobAuto(dt) { // like Auto in the library: only pictures in motion coun
   const full = lobPr() >= (window.devicePixelRatio || 1) - 0.01; if (ms > 30 && LOB.lv > 0) { LOB.lv--; a.cap = Math.min(a.cap, LOB.lv); a.wait = 10; lobSize(); } else if (ms < 19 && LOB.lv < a.cap && !full && START.done) { LOB.lv++; a.wait = 10; lobSize(); }
 }
 
-// ---------- walking ----------
-function lobPush(m) { // out of everything solid: a circle against boxes that may be turned
-  const R = 0.26; for (let k = 0; k < 3; k++) for (const b of LOB.B.solids) { if (b.door && LOB.at[b.door] > 0.5) continue; const dx = m.x - b.x, dz = m.z - b.z; if (Math.abs(dx) > b.hx + b.hz + 1 && Math.abs(dz) > b.hx + b.hz + 1) continue; let u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c; const cu = Math.max(-b.hx, Math.min(b.hx, u)), cv = Math.max(-b.hz, Math.min(b.hz, v)), du = u - cu, dv = v - cv, d = Math.hypot(du, dv); if (d >= R) continue;
-    if (d > 1e-6) { u = cu + du / d * R; v = cv + dv / d * R; } else { const pu = b.hx - Math.abs(u), pv = b.hz - Math.abs(v); if (pu < pv) u = (u < 0 ? -1 : 1) * (b.hx + R); else v = (v < 0 ? -1 : 1) * (b.hz + R); } m.x = b.x + u * b.c + v * b.s; m.z = b.z - u * b.s + v * b.c; }
-}
+// ---------- walking: lobby-move.js ----------
 const lobRoom = m => m.x > LOBBY.MAIN.x1 + 0.2 ? 'gal' : 'main';
-function lobWalk(dt) {
-  const m = LOB.me, K = input.keys; let mx = input.mx, my = input.my; if (K.has('w') || K.has('arrowup')) my = -1; if (K.has('s') || K.has('arrowdown')) my = 1; if (K.has('a')) mx = -1; if (K.has('d')) mx = 1; if (K.has('arrowleft')) m.yaw += 1.8 * dt / LENS.k; if (K.has('arrowright')) m.yaw -= 1.8 * dt / LENS.k;
-  let mag = Math.hypot(mx, my); if (mag < 0.06) mx = my = mag = 0; if (mag > 1) { mx /= mag; my /= mag; }
-  const g = LOB.glide; if (g) { if (mag > 0.3) LOB.glide = null; else { g.t = Math.min(1, g.t + dt / g.d); const u = g.t * g.t * (3 - 2 * g.t); m.x = g.a.x + (g.b.x - g.a.x) * u; m.z = g.a.z + (g.b.z - g.a.z) * u; m.yaw = g.a.yaw + g.turn * u; m.pitch = g.a.pitch + (g.b.pitch - g.a.pitch) * u; if (g.t >= 1) { LOB.glide = null; lobPush(m); } } }
-  else if (mag) { const sp = (pl.crouch ? 0.9 : pl.sprint ? 4.6 : 1.9) * T.speed / 1.5 * dt, s = Math.sin(m.yaw), c = Math.cos(m.yaw), n = Math.ceil(sp / 0.12); for (let i = 0; i < n; i++) { m.x += (s * my + c * mx) * sp / n; m.z += (c * my - s * mx) * sp / n; lobPush(m); } }
-  if (pl.jumpQ) { pl.jumpQ = false; if (m.y <= 0) LOB.vy = 4.2; } if (LOB.vy || m.y > 0) { LOB.vy -= 9.81 * dt; m.y += LOB.vy * dt; if (m.y <= 0) { m.y = 0; LOB.vy = 0; } }
-  const e = pl.crouch ? 1.0 : 1.62; LOB.eye += (e - LOB.eye) * Math.min(1, dt * 10); if (Math.abs(e - LOB.eye) < 1e-3) LOB.eye = e;
-}
 function lobGlide(x, z, yaw, pitch) { const m = LOB.me; let t = (yaw - m.yaw) % (2 * Math.PI); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; LOB.glide = { a: Object.assign({}, m), b: { x, z, pitch: pitch || 0 }, turn: t, t: 0, d: Math.max(0.35, Math.min(1.3, Math.hypot(x - m.x, z - m.z) / 5)) }; }
 // in front of something: p is one of the boxes one can aim at (its z axis looks out to where you stand)
 function lobFront(p, d, look) { const x = p.x + p.s * d, z = p.z + p.c * d; lobGlide(x, z, Math.atan2(x - p.x, z - p.z), Math.atan2((look == null ? p.y : look) - LOB.eye, d)); }
@@ -137,12 +125,12 @@ let lobFace = null;
 function lobDrawing() { // the page on the easel: rings, drawn with letters
   if (lobFace) return lobFace; const S = ' .:-=+*#%@'; return lobFace = Array.from({ length: 40 }, (_, y) => Array.from({ length: 80 }, (_, x) => { const u = (x - 39.5) / 40, v = (y - 19.5) / 20, r = Math.hypot(u, v), a = Math.atan2(v, u); if (r > 0.97) return ' '; const k = 0.5 + 0.5 * Math.sin(r * 15 - a * 3); return S[Math.max(0, Math.min(9, Math.round(k * k * (1.1 - 0.5 * r) * 9)))]; }).join(''));
 }
-function lobText(q) { const k = q.key, t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
+function lobText(q) { const k = q.key, t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
 function lobSigns(all) { // draws again what has changed
   const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
 function lobClock(force) { // the wall clock and the day under it, once a minute of the library's time
-  const m = Math.floor(st.time); if (!force && m === LOB.min) return; LOB.min = m; const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
+  const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
 }
 
 // ---------- the books on the shelves: the ones of the front page, as they stand there (front-page.js) ----------
@@ -150,9 +138,13 @@ function lobLists() {
   const rows = FP.rowList(), all = r => FP.items(r), mine = b => b.kind === 'own' || b.kind === 'find', more = rows.slice(2).flatMap(all);
   return { worth: all('A').filter(b => !mine(b) && !/^(new|series)$/.test(b.kind)), curios: all('B').filter(b => !mine(b) && b.kind !== 'series'), pairs: rows.flatMap(all).filter(b => b.kind === 'series'), yours: all('A').concat(all('B')).filter(mine).concat(more.filter(b => b.kind !== 'series'), [FP.item('new')]) };
 }
+// "Found by visitors" (found.js) has no case of its own (the room's light is baked): the lower shelf of "Your books" is theirs while there are any
+const lobVisitors = () => window.BabelFound ? BabelFound.entries() : [];
 function lobShelves() { // which book stands in which place
   const L = lobLists(), put = new Map(), N = LOBBY.CASE.SLOTS, by = {}; for (const s of LOB.B.slots) (by[s.id] = by[s.id] || []).push(s);
-  for (const id of ['worth', 'curios', 'yours']) { const S = by[id]; if (!S) continue; const l = L[id], pages = l.length > N ? Math.ceil(l.length / (N - 1)) : 1, p = (LOB.page[id] || 0) % pages, show = pages > 1 ? l.slice(p * (N - 1), (p + 1) * (N - 1)) : l; show.forEach((b, i) => put.set(S[i].no, { item: b, slip: b.kind === 'new' ? 'Add your own' : b.slip || FP.ed(b).title })); if (pages > 1) put.set(S[N - 1].no, { more: id, slip: 'More books' }); }
+  const V = lobVisitors(), half = LOBBY.CASE.COLS;
+  for (const id of ['worth', 'curios', 'yours']) { const S = by[id]; if (!S) continue; const N = id === 'yours' && V.length ? half : LOBBY.CASE.SLOTS, l = L[id], pages = l.length > N ? Math.ceil(l.length / (N - 1)) : 1, p = (LOB.page[id] || 0) % pages, show = pages > 1 ? l.slice(p * (N - 1), (p + 1) * (N - 1)) : l; show.forEach((b, i) => put.set(S[i].no, { item: b, slip: b.kind === 'new' ? 'Add your own' : b.slip || FP.ed(b).title })); if (pages > 1) put.set(S[N - 1].no, { more: id, slip: 'More books' }); }
+  if (by.yours && V.length) { const S = by.yours, room = S.length - half, l = V.length > room ? V.slice(0, room - 1) : V; l.forEach((e, i) => put.set(S[half + i].no, { found: e, slip: e.title.length > 44 ? e.title.slice(0, 42) + '\u2026' : e.title })); if (V.length > room) put.set(S[S.length - 1].no, { foundAll: true, slip: 'All of them' }); }
   if (by.pairs) L.pairs.slice(0, 4).forEach((s, i) => FP.serOf(s.ser.id).slice(0, 2).forEach((v, k) => put.set(by.pairs[i * 2 + k].no, { item: v, pair: s, slip: v.slip })));
   if (by.table) lobTable().slice(0, 4).forEach((x, i) => put.set(by.table[i].no, { shared: x, slip: x.name }));
   const g = LOB.paper.getContext('2d'), old = LOB.put; let n = 0; for (const [no, x] of put) { const was = LOB.slip && LOB.slip[no]; if (was !== x.slip) { ldSlip(g, no, x.slip); (LOB.slip = LOB.slip || {})[no] = x.slip; n++; } } const same = old.size === put.size && [...put.keys()].every(k => old.has(k)); LOB.put = put;
@@ -198,6 +190,8 @@ function lobReadBook(x, lang) {
 function lobGot(x) { if (!x.shared.fresh) return; const S = BabelShare; S.note.gone(); if (S.pending === x.shared.got) S.pending = null; const q = LOBAT.get(lobKey(x)); lobShared(x.shared.got, lobName(q)); }
 function lobName(q) { if (!q || !q.ref) return ''; const r = q.ref; if (r.w) { const b = FP.item(r.w[0]); return b ? b.slip || FP.ed(b).title : ''; } if (r.head) return r.head.title || ''; const b = r.r && r.r.b; return b && b.t ? b.t.replace(/\s+/g, ' ').trim().slice(0, 34) : 'Book ' + BM.fmtInt((q.c || { vol: 0 }).vol + 1); }
 function lobBook(x) { // the list for one place on a shelf or on the table
+  if (x.foundAll) return [['See all of them', () => BabelFound.list()]];
+  if (x.found) { const e = x.found, walk = e.kind === 'place' || e.kind === 'text'; return [[e.kind === 'link' ? 'Open the page' : 'Read', () => BabelFound.open(e, 'read')]].concat(walk ? [['Walk to it', () => { lobKeep(); BabelFound.open(e, 'walk'); }]] : [], [['About it, and report', () => BabelFound.list(e.id)]]); }
   if (x.more) return [['See more books', () => { LOB.page[x.more] = (LOB.page[x.more] || 0) + 1; lobShelves(); }]];
   if (x.shared) { const A = [['Read', () => lobReadBook(x)], ['Take', () => { lobTake(x); }], ['Go there', () => lobWith(x, q => { lobGot(x); lobKeep(); standBefore(q.c, lobName(q)); })]]; if (!x.shared.fresh) A.push(['Take it off the table', () => { LS.set('shared', LS.get('shared', []).filter(y => JSON.stringify(y.got) !== JSON.stringify(x.shared.got))); lobContents(); }]); return A; }
   const b = x.item; if (b.kind === 'new') return [['Paste a text', () => FP.act('paste', 'new')], ['Choose a file', () => FP.act('file', 'new')]];
@@ -214,6 +208,7 @@ function lobHit(nx, ny) { // the box a line of sight meets first. nx, ny: a poin
   const box = (b, hy, y, pad) => { const ox = o.x - b.x, oz = o.z - b.z, u = ox * b.c - oz * b.s, v = ox * b.s + oz * b.c, du = d.x * b.c - d.z * b.s, dv = d.x * b.s + d.z * b.c; let t0 = 0, t1 = 60; for (const [p, q, h] of [[u, du, b.hx + pad], [o.y - y, d.y, hy + pad], [v, dv, b.hz + pad]]) { if (Math.abs(q) < 1e-9) { if (Math.abs(p) > h) return -1; continue; } let a = (-h - p) / q, e = (h - p) / q; if (a > e) { const s = a; a = e; e = s; } if (a > t0) t0 = a; if (e < t1) t1 = e; if (t0 > t1) return -1; } return t0; };
   for (const b of LOB.B.solids) { if (b.door || b.top < 1.5 && b.top > 1) continue; const h = Math.min(b.top, LOBBY.H), t = box(b, h / 2, h / 2, 0); if (t >= 0 && t < bt) bt = t + 0.5; }   // walls and furniture stand in the way (half a metre of grace: the boxes one aims at lie on them)
   for (const p of LOB.B.picks) { if (p.slot && !LOB.put.has(p.slot.no) || p.off) continue; const t = box(p, p.hy, p.y, 0.01); if (t < 0 || t > bt + 0.02) continue; const w = p.what === 'case' || p.what === 'table' ? t + 0.6 : t; if (!best || w < best.w) best = { p, w, t, d: t }; }
+  if (typeof MP !== 'undefined') for (const q of MP.players.values()) { if (!q.fig || q.away || q.hidden || !mpSees(q.x, q.z)) continue; const H = q.sit ? 1.3 : q.low ? 1.1 : 1.75, b = { x: q.x, z: q.z, hx: 0.2, hz: 0.2, c: 1, s: 0 }, t = box(b, H / 2, (q.y || 0) + H / 2, 0); if (t >= 0.3 && t < bt && t < 9 && (!best || t < best.w)) best = { p: Object.assign(b, { what: 'person', who: q, y: q.y + 1.2 }), w: t, t, d: t }; }
   return best;
 }
 function lobWhat(r) { // { title, acts, x }
@@ -223,6 +218,8 @@ function lobWhat(r) { // { title, acts, x }
   if (p.what === 'edge') { return { title: p.text, sub: START.done ? '' : 'Getting ready', acts: [['Go there', () => { lobKeep(); if (p.book) quickBook(p.book, 0); else quickGo(p.row, p.col, 0); }]], near: 4.2, d: 2.6 }; }
   if (p.what === 'desk') return { title: t.name, acts: [['Use', () => { if (p.key === 'find') openSheet('finder'); else lobType(); }]] };
   if (p.what === 'easel') return { title: t.name, acts: [['Paint', () => { if (window.BabelPaint) BabelPaint.open(); else toast('The painter is not in this version yet.', 3000); }]] };
+  if (p.what === 'bench') return { title: t.name, acts: [[LOB.sit ? 'Stand up' : 'Sit down', () => lobSit(p.id)]], near: 3.4, d: 1.05 };
+  if (p.what === 'person') return { title: p.who.name, acts: sayActs(p.who), near: 9 };
   if (p.what === 'picture') return wallWhat(p);
   if (p.what === 'case' || p.what === 'table') return { title: t.name, acts: [], near: 0, d: p.what === 'case' ? 2.05 : 1.5, walk: true };
   return null;
@@ -232,7 +229,7 @@ const LOBFINE = () => !matchMedia('(pointer:coarse)').matches, lobReach = w => w
 function lobType() { $('mGoTo').onclick(); $('gFloor').value = $('gSeg').value = ''; $('gCode').focus({ preventScroll: true }); }
 function lobUse(r, tapped) { // Use, E, or a tap
   /*@dev*/ if (LOB.edit) { lobEdTap(r); return; } /*@/dev*/
-  const w = lobWhat(r); if (!w) { if (!tapped) toast('Nothing here. Aim the dot at something, or tap it.'); return; }
+  if (LOB.sit) { lobStand(); return; } const w = lobWhat(r); if (!w) { if (!tapped) toast('Nothing here. Aim the dot at something, or tap it.'); return; }
   if (tapped && w.near != null && r.d > w.near) { lobFront(r.p, w.d, w.walk ? 1.35 : null); return; }      // far away: first go and stand before it
   if (w.walk) { if (!tapped) lobFront(r.p, w.d, 1.35); return; }
   if (!tapped && LOBFINE() && lobFar(w, r)) { toast('Walk up to it first.', 2000); return; }
@@ -261,7 +258,8 @@ function lobFrame(now, dt) {
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   BabelTime.tick(dt); checkDawn(); lensTick(dt); const shut = sheetCovers(), half = sheetOpen();
   if (!half && !LOB.leaving) lobWalk(dt); lobDoors(dt); mpFrame(now, dt); lobClock(); wallTick(dt);
-  const day = lkDayLevel(st.time); if (Math.abs(day - LD.day) > 0.004 || (day === 0 || day === 1) && day !== LD.day) { ldTime(day); LOB.bust++; } if (Math.abs(day - LOB.env) > 0.2 || (day === 0 || day === 1) && day !== LOB.env) { if (!LOB.envT) { LOB.env = day; LOB.envT = ldMirror(); } } if (LOB.envT && LOB.envT.next().done) LOB.envT = null;
+  let day = lkDayLevel(st.time); if (dt > 0 && (BabelTime.gliding || BabelTime.quick)) day = LD.day + Math.max(-dt / 1.2, Math.min(dt / 1.2, day - LD.day));   // eased: joining, and days that fly
+  if (Math.abs(day - LD.day) > 0.004 || (day === 0 || day === 1) && day !== LD.day) { ldTime(day); LOB.bust++; } if (Math.abs(day - LOB.env) > 0.2 || (day === 0 || day === 1) && day !== LOB.env) { if (!LOB.envT) { LOB.env = day; LOB.envT = ldMirror(); } } if (LOB.envT && LOB.envT.next().done) LOB.envT = null;
   if (START.done !== LOB.told) { LOB.told = START.done; lobSigns(); } if (now - (LOB.aimT || 0) > 120 && !half) { LOB.aimT = now; lobAim(); } if (half && $('aim')._html) { $('aim').classList.add('hidden'); $('aim')._html = ''; }
   lobHand(); if (!shut && !window.__noRender) lobDraw(now); lobAuto(dt); LK.stats = { calls: LD.stats.calls, tris: LD.stats.tris, kind: LOB.kind === 'full' ? 'full' : 'skip' };
 }
@@ -274,25 +272,25 @@ function lobMarks() { $('lobMarkList').innerHTML = $('bmList') ? '' : ''; render
 {
   document.body.appendChild(lobEl('div', 'lobFade'));
   const w = lobEl('div', 'lobWait', '<span>The library is getting ready\u2026</span><button type="button" id="lobStayB">Stay here</button>', 'bar enamel hidden'); $('heldBox').after(w); $('lobStayB').onclick = lobStay;
-  const list = lobEl('button', 'bList', '<svg class="i"><use href="#i-books"/></svg>List'); $('hudbtns').prepend(list); list.onclick = () => frontShow();
+  const list = lobEl('button', 'bList', '<svg class="i"><use href="#i-books"/></svg>List'); $('hudbtns').prepend(list); list.onclick = () => frontShow('books');
   const m = lobEl('button', 'bLobby', '<b>Lobby</b><span>The room with the bookcases, the doors and the gallery</span>', 'big2'); $('bFront').after(m); m.onclick = () => { closeAll(); if (LOB.on) toast('You are in the lobby.'); else lobGo(); };
-  const f = lobEl('button', 'fpLobby', 'Lobby'); $('fpTop').appendChild(f); f.onclick = () => { if (!FP.ready) { FP.goal = 'lobby'; FP.wantIn = true; FP.say('Opening the lobby\u2026'); } else lobGo(); };
   const s = document.createElement('section'); s.id = 'lobMarkSheet'; s.className = 'sheet hidden'; s.setAttribute('aria-label', 'Bookmarks'); s.innerHTML = '<div class="sh-head"><h2>Bookmarks</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><div class="card" id="lobMarkList"></div></div>'; document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
   window.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('input,textarea,select') || e.repeat || e.ctrlKey || e.metaKey || e.key.toLowerCase() !== 'l' || ed.on || sheetOpen() || FP.on || pose) return; if (LOB.on) { if (START.been) { lobLeave(); } } else if (START.done) lobGo(); });
-  // the front page: what the way in leads to
-  FP.after = (old => () => { if (old) old(); $('fpLobby').classList.toggle('hidden', FP.goal !== 'library'); if (LOB.on || LOB.built) LOBAT.clear(); })(FP.after);
+  FP.after = (old => () => { if (old) old(); if (LOB.on || LOB.built) LOBAT.clear(); })(FP.after);
   window.addEventListener('pagehide', () => { if (LOB.on && !START.done && !START.want) LS.set('starting', null); });   // closed while the library was being built behind the lobby: that is no start that broke off
 }
 // the shapes and letters are made while the front page is up and nothing else goes on: then the room is there soon after the tap
-setTimeout(function idle() { if (!FP.on || LOB.prep || LOB.failed) return; if (!FP.ready || document.hidden || sheetOpen()) { setTimeout(idle, 600); return; } if (FP.goal !== 'lobby') return; lobPrep().catch(e => safeLog('the lobby: ' + e.message)); }, 1500);
-window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.built; }, go: () => lobGo(), hang: (...a) => wallHang(...a), figure: p => lobFigure(p) };
+setTimeout(function idle() { if (!FP.on || LOB.prep || LOB.failed) return; if (!FP.ready || document.hidden || sheetOpen()) { setTimeout(idle, 600); return; } if (FP.goal !== 'lobby' && START.been) return; lobPrep().catch(e => safeLog('the lobby: ' + e.message)); }, 1500);
+window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.built; }, go: () => lobGo(), hang: (...a) => wallHang(...a), figure: p => lobFigure(p), me: () => lobMe() };
 /*@dev*/
 // dev: buttons of the dev tools
 document.querySelectorAll('[data-lob]').forEach(b => b.onclick = async () => {
-  const w = b.dataset.lob; closeAll(); if (w === 'day' || w === 'night') { st.time = Math.floor(st.time / 1440) * 1440 + (w === 'day' ? 690 : 1410); LK.snapTime(); updateHud(true); return; }
+  const w = b.dataset.lob; closeAll(); if (w === 'day' || w === 'night') { BabelTime.set(Math.floor(BabelTime.now() / 1440) * 1440 + (w === 'day' ? 690 : 1410)); if (BabelTime.mode === 'world') toast('On this page only: the shared clock is the server\u2019s'); return; }
   if (w === 'shared') { const S = BabelShare; lobShared({ code: S.clean(S.encode({ w: ['bottle', 'en'], page: 4 }, layoutSig())) }, 'The Bottle Imp'); }
   if (!LOB.on) { if (FP.on) FP.goal = 'lobby'; await lobGo(); } if (!LOB.on) return; if (w === 'shared') { lobGlide(0.25, -0.75, 0, -0.55); toast('It lies on the table.'); }
   if (w === 'gallery') { toast('Drawing twelve pictures\u2026'); await wallSample(); lobSpawn([7.4, 0, -Math.PI / 2]); toast('Twelve sample drawings hang in the gallery.'); } if (w === 'people') { if (!START.done) { toast('The library is still getting ready: they come with it.'); return; } lobPeopleSample(); lobSpawn(); } if (w === 'edit') lobEdit();
 });
-Object.assign(window.BabelLobby, { mirror: ldMirror, LOBPEOPLE, lobPeopleSample, LOB, LD, lobGo, lobLeave, lobHit, lobWhat, lobUse, lobSpawn, lobLists, lobLabel, lobShared, lobFind, lobPrep, lobSigns, lobContents, lobSize, frame: lobFrame });
+Object.assign(window.BabelLobby, { mirror: ldMirror, LOBPEOPLE, lobPeopleSample, LOB, LD, lobGo, lobLeave, lobHit, lobWhat, lobUse, lobSpawn, lobLists, lobLabel, lobShared, lobFind, lobPrep, lobSigns, lobContents, lobSize, frame: lobFrame, lobMe, lobSit, lobStand, lobTop, lobFoot, lobRim, lobRoof, lobInside, lobPush, lobWalk, lobSeat, lobStill, lobSeen, lobLook, LOBM, LBODY, get LSHOW() { return LSHOW; }, lshowSet: k => lshowSet(k), lobTourStart: f => { LOB.tourOn = false; LOB.tour = lobTour(f); } });
+// for tests: the keys without a keyboard
+window.__drive = v => { input.mx = v[0]; input.my = v[1]; }; window.__jump = () => { pl.jumpQ = true; }; window.__run = (run, crouch) => { pl.sprint = run; pl.crouch = crouch; };
 /*@/dev*/
