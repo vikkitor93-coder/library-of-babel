@@ -17408,7 +17408,7 @@ function sayHear(p, kind, n) { // from the server
 function sayBubble(p, show, X, Y, now) { // mpTags: over the name
   const s = p.say; if (!s) { return; } if (now > s.end) { p.say = null; if (p.bub) p.bub.style.display = 'none'; return; } if (IMM.on || now < s.at) return;
   if (!show) { if (p.bub) p.bub.style.display = 'none'; if (!s.line) { s.line = true; sayLine(p.name + ': ' + s.text); } return; }
-  if (!p.bub) { p.bub = document.createElement('div'); p.bub.className = 'saybub'; MP.tags.appendChild(p.bub); } s.line = true; if (p.bub.textContent !== s.text) { p.bub.textContent = s.text; p.bub.style.display = ''; s.w = 0; } p.bub.style.display = ''; s.w = s.w || p.bub.offsetWidth;
+  if (!p.bub) { p.bub = document.createElement('div'); p.bub.className = 'saybub'; MP.tags.appendChild(p.bub); } s.from = s.from || now; if (now - s.from > 500) s.line = true;   /* seen for long enough to be read: no line on top */ if (p.bub.textContent !== s.text) { p.bub.textContent = s.text; p.bub.style.display = ''; s.w = 0; } p.bub.style.display = ''; s.w = s.w || p.bub.offsetWidth;
   const x = Math.max(s.w / 2 + 6, Math.min(innerWidth - s.w / 2 - 6, X)); p.bub.style.opacity = Math.min(1, (now - s.at) / 160, (s.end - now) / 400).toFixed(2); p.bub.style.setProperty('--tip', (X - x).toFixed(0) + 'px'); p.bub.style.transform = 'translate(' + x.toFixed(1) + 'px,' + Math.max(56, Y - 28).toFixed(1) + 'px) translate(-50%,-100%)';
 }
 function sayLine(text) { // at most two short lines, each for a few seconds
