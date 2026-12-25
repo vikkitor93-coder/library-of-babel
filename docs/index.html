@@ -9218,7 +9218,7 @@ const PN = (function () {
         for (let i = 0; i < q.nt; i++) { const i0 = q.idx[i * 3], i1 = q.idx[i * 3 + 1], i2 = q.idx[i * 3 + 2], a = i0 + base, b = i1 + base, c = i2 + base;
           // skin that is always under the smock is not drawn at all: the upper arm down to just inside the sleeve. The thighs are only bare at the railing: a group of their own
           if (k.bare && p.head && [i0, i1, i2].every(v => { const y = q.p[v * 3 + 1]; return y < .470 || y < .535 && Math.hypot(q.p[v * 3] / .086, (q.p[v * 3 + 2] + .006) / .092) > 1.12; })) continue;   // the chest and shoulders under the collar
-          if (k.bare && g === 0 && !p.head) { if (!p.hem && p.start < .3 && [i0, i1, i2].every(v => Math.hypot(Math.abs(q.p[v * 3]) - sx0, q.p[v * 3 + 1] - R.SY) < .175)) continue; if (p.hem && (k.tuck ? [i0, i1, i2].every(v => q.p[v * 3 + 1] > p.hem + .09) : thigh(q, i0, i1, i2, base, s))) continue; }   // (k.tuck: a player, whose hem never rides up: what is far up under it is not drawn)
+          if (k.bare && g === 0 && !p.head) { if (!p.hem && p.start < .3 && [i0, i1, i2].every(v => Math.hypot(Math.abs(q.p[v * 3]) - sx0, q.p[v * 3 + 1] - R.SY) < .175)) continue; if (p.hem && (k.tuck ? [i0, i1, i2].every(v => q.p[v * 3 + 1] > -.20) : thigh(q, i0, i1, i2, base, s))) continue; }   // (k.tuck: a player, who never sits at the railing: the thighs are always covered)
           idx[io++] = a; idx[io++] = s < 0 ? c : b; idx[io++] = s < 0 ? b : c; } }
       if (g === 0) { const base = o; for (let i = 0; i < ey.P.length / 3; i++, o++) { for (let j = 0; j < 3; j++) { pos[o * 3 + j] = ey.P[i * 3 + j]; nor[o * 3 + j] = ey.N[i * 3 + j]; col[o * 3 + j] = ey.C[i * 3 + j]; } occ[o] = ey.BI[i] < B.LDL ? .22 : .05; uv[o * 2] = white; uv[o * 2 + 1] = .98; bi[o * 4] = ey.BI[i]; bw[o * 4] = 255; } for (const i of ey.I) idx[io++] = i + base; }
       grp[g] = [start, io - start]; }
@@ -16842,7 +16842,7 @@ function lobSeen(x, y, z) { _lsp.center.set(x, y + 0.9, z); _lsp.radius = 1.4; r
 // on the very cloth of the smock and hangs on the same bones, so it moves with it and nothing comes through. No materials and no pictures of its own.
 // =====================================================================
 const LOOKS = {
-  H: [1.50, 1.61, 1.72, 1.84, 1.95], CUT: ['Short', 'Side', 'Bob', 'Long', 'Bun', 'Curly', 'Ring'], CUTNAME: ['Short', 'Parted', 'Bob', 'Long', 'Bun', 'Curls', 'Ring', 'Bald'],
+  H: [1.50, 1.61, 1.72, 1.84, 1.95], CUT: ['Short', 'Side', 'Bob', 'Long', 'Bun', 'Curly', 'Ring'], CUTNAME: ['Short', 'Parted', 'Bob', 'Long', 'Bun', 'Curls', 'Half bald', 'Bald'],
   CLOTH: ['#efede7', '#aaa59b', '#7f888f', '#525a69', '#727a6c', '#a8946f', '#8b685e'], CLOTHNAME: ['Linen white', 'Stone', 'Slate', 'Indigo', 'Moss', 'Ochre', 'Brick'],
   SKINNAME: ['Skin 1', 'Skin 2', 'Skin 3', 'Skin 4', 'Skin 5', 'Skin 6', 'Skin 7', 'Skin 8'], HAIRNAME: ['Black', 'Dark brown', 'Brown', 'Light brown', 'Blond', 'Grey', 'Auburn'],
   MORE: ['Nothing', 'Scarf', 'Cap', 'Satchel', 'Apron', 'Slippers'],
@@ -17484,7 +17484,7 @@ function mirDraw(c, rt) { // lobDraw, before the room: true if something was dra
 const mirLook = () => { const me = mpMe(); return lookPerson(me.look, { name: me.name, id: MP.id || 'me', slot: MP.state === 'on' ? MP.slot : -1 }); };
 const mirKey = () => { const me = mpMe(); return me.look.join() + '|' + me.name + (lookOpen(me.look) ? '' : '|' + (MP.state === 'on' ? MP.id + MP.slot : '')); };
 function mirSelf(now, dt) { // the own figure, only while the glass can show it
-  const m = LOB.me, near = Math.abs(m.x) < MIRROR.w / 2 + 0.45 && m.x < LOBBY.MAIN.x1; let f = MIR.f; if (f && f.gone) f = MIR.f = null;
+  const m = LOB.me, near = Math.abs(m.x) < MIRROR.w / 2 + 0.45 && m.x < LOBBY.MAIN.x1; let f = MIR.f; if (f && !LOBPEOPLE.list.includes(f)) f = MIR.f = null;
   if (!near && !MIR.open || !MIR.rect && !MIR.open) { if (f) f.show(false); return; }
   const k = mirKey(); if (k !== MIR.key || !f) { const n = lobFigure(mirLook()); if (!n) return; if (f) f.remove(); f = MIR.f = n; MIR.key = k; f.layers(LOBSELF); f.mir4 = true; dt = 0; }
   if (!f.m.visible) { f.show(true); dt = 0; }

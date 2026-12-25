@@ -89,7 +89,7 @@ function mirDraw(c, rt) { // lobDraw, before the room: true if something was dra
 const mirLook = () => { const me = mpMe(); return lookPerson(me.look, { name: me.name, id: MP.id || 'me', slot: MP.state === 'on' ? MP.slot : -1 }); };
 const mirKey = () => { const me = mpMe(); return me.look.join() + '|' + me.name + (lookOpen(me.look) ? '' : '|' + (MP.state === 'on' ? MP.id + MP.slot : '')); };
 function mirSelf(now, dt) { // the own figure, only while the glass can show it
-  const m = LOB.me, near = Math.abs(m.x) < MIRROR.w / 2 + 0.45 && m.x < LOBBY.MAIN.x1; let f = MIR.f; if (f && f.gone) f = MIR.f = null;
+  const m = LOB.me, near = Math.abs(m.x) < MIRROR.w / 2 + 0.45 && m.x < LOBBY.MAIN.x1; let f = MIR.f; if (f && !LOBPEOPLE.list.includes(f)) f = MIR.f = null;
   if (!near && !MIR.open || !MIR.rect && !MIR.open) { if (f) f.show(false); return; }
   const k = mirKey(); if (k !== MIR.key || !f) { const n = lobFigure(mirLook()); if (!n) return; if (f) f.remove(); f = MIR.f = n; MIR.key = k; f.layers(LOBSELF); f.mir4 = true; dt = 0; }
   if (!f.m.visible) { f.show(true); dt = 0; }
