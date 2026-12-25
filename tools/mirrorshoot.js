@@ -1,6 +1,6 @@
 // Pictures of the lobby's mirror, its panel and the looks:   LANE=pic tools/locked.sh node tools/mirrorshoot.js <html> <out prefix> view,view,... [WxH] [dpr]
 //   views: room, near, side (the mirror on its wall), behind (others in it), simple (the still picture of the room), figure, hair, clothes (the panel), jump, crouch, wave, row, rowside (20 people), face (close). n- in front: at night
-//   LOOK='{"fem":1,...}': how one looks. SEED=n: which 20 people
+//   LOOK='{"fig":0,...}': how one looks. SEED=n: which 20 people
 const { chromium } = require('../test/node_modules/playwright'), fs = require('fs'), path = require('path'); const [HTML, OUT, WANT, SIZE, DPR] = process.argv.slice(2), NM = path.join(__dirname, '../test/node_modules'), [W, H] = (SIZE || '360x644').split('x').map(Number), dpr = +DPR || 2;
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr, isMobile: W < 900, hasTouch: W < 900, timezoneId: 'UTC' })).newPage(), errs = [], E = (f, a) => p.evaluate(f, a);
@@ -8,7 +8,7 @@ const { chromium } = require('../test/node_modules/playwright'), fs = require('f
   await p.route('**/*', r => { const u = r.request().url(); if (u.startsWith('http://app.test/')) return r.fulfill({ body: fs.readFileSync(HTML), contentType: 'text/html' }); if (u.includes('three.min.js')) return r.fulfill({ body: fs.readFileSync(NM + '/three/build/three.min.js'), contentType: 'text/javascript' }); if (u.includes('/examples/js/')) return r.fulfill({ body: fs.readFileSync(path.join(NM, 'three/examples/js/', u.split('/examples/js/')[1])), contentType: 'text/javascript' }); if (u.startsWith('blob:') || u.startsWith('data:')) return r.continue(); return r.abort(); });
   await p.addInitScript(d => { localStorage.setItem('babel.look2.lobbyHint', '1'); localStorage.setItem('babel.look2.quality', '"Ultra"'); window.__forcePR = d; }, dpr);
   await p.goto('http://app.test/'); await p.waitForFunction(() => window.FP && FP.ready, null, { timeout: 60000 }); await E(() => document.getElementById('fpLobby').click()); await p.waitForFunction(() => BabelLobby.on, null, { timeout: 60000 }); await p.waitForFunction(() => BabelStart.done, null, { timeout: 90000 });
-  await E(l => { const L = BabelLobby; if (l) L.mirSet(L.look.pack(JSON.parse(l))); }, process.env.LOOK || '{"fem":1,"skin":1,"cut":3,"hair":2,"h":2,"sleeve":0,"cloth":2,"glasses":0,"more":1}');
+  await E(l => { const L = BabelLobby; if (l) L.mirSet(L.look.pack(JSON.parse(l))); }, process.env.LOOK || '{"fig":0,"skin":1,"cut":3,"hair":2,"h":1,"sleeve":0,"cloth":1,"glasses":0,"more":1}');
   const AT = { room: [1.3, 1.6, 3.35, 0], near: [0.15, 4.5, 3.14, -0.05], side: [-1.75, 4.2, 3.76, -0.03], behind: [-0.25, 3.9, 3.14, -0.02], simple: [0.15, 4.0, 3.14, -0.03], row: [0, -1.55, 0, -0.10], rowside: [0, -1.55, 0, -0.10], face: [0, -2.95, 0, 0] };
   for (const n0 of WANT.split(',')) {
     const night = n0.startsWith('n-'), n = night ? n0.slice(2) : n0, panel = /^(figure|hair|clothes|jump|crouch|wave)$/.test(n); await E(night => { const s = BabelTests.st; s.paused = true; s.time = Math.floor(s.time / 1440) * 1440 + (night ? 1410 : 690); }, night);

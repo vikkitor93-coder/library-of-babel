@@ -6,32 +6,34 @@
 // on the very cloth of the smock and hangs on the same bones, so it moves with it and nothing comes through. No materials and no pictures of its own.
 // =====================================================================
 const LOOKS = {
-  H: [1.50, 1.61, 1.72, 1.84, 1.95], CUT: ['Short', 'Side', 'Bob', 'Long', 'Bun', 'Curly', 'Ring'], CUTNAME: ['Short', 'Parted', 'Bob', 'Long', 'Bun', 'Curls', 'Half bald', 'Bald'],
-  CLOTH: ['#efede7', '#aaa59b', '#7f888f', '#525a69', '#727a6c', '#a8946f', '#8b685e'], CLOTHNAME: ['Linen white', 'Stone', 'Slate', 'Indigo', 'Moss', 'Ochre', 'Brick'],
-  SKINNAME: ['Skin 1', 'Skin 2', 'Skin 3', 'Skin 4', 'Skin 5', 'Skin 6', 'Skin 7', 'Skin 8'], HAIRNAME: ['Black', 'Dark brown', 'Brown', 'Light brown', 'Blond', 'Grey', 'Auburn'],
+  FIG: ['Woman', 'Man', 'Slender', 'Sturdy'], H: [1.50, 1.65, 1.80, 1.95], CUT: ['Short', 'Side', 'Bob', 'Long', 'Bun', 'Curly', 'Ring'], CUTNAME: ['Short', 'Parted', 'Bob', 'Long', 'Bun', 'Curls', 'Half bald', 'Bald'],
+  CLOTH: ['#efede7', '#7f888f', '#525a69', '#727a6c', '#a8946f', '#8b685e'], CLOTHNAME: ['Linen white', 'Slate', 'Indigo', 'Moss', 'Ochre', 'Brick'],
+  TONE: [0, 1, 2, 7, 3, 4, 5], HAIRNAME: ['Black', 'Dark brown', 'Brown', 'Light brown', 'Blond', 'Grey', 'Auburn'],
   MORE: ['Nothing', 'Scarf', 'Cap', 'Satchel', 'Apron', 'Slippers'],
   // the colour of what is worn over it, for each colour of the smock: always one that goes with it
-  SCARF: ['#85584e', '#56616d', '#c4b594', '#b3a487', '#d2cab8', '#5c6456', '#d0c6b2'], CAP: ['#62656a', '#53524f', '#4d5359', '#a39b8b', '#4e534b', '#5e5143', '#544845'], APRON: ['#79826f', '#5c6572', '#d3cdc0', '#c3bdb0', '#d2ccbe', '#5f5347', '#cfc6b6'], BAG: '#705745', SLIPPER: ['#7a604e', '#64564b', '#836c55', '#7a604e', '#6c5748', '#5d4c3f', '#554b46']
+  SCARF: ['#85584e', '#c4b594', '#b3a487', '#d2cab8', '#5c6456', '#d0c6b2'], CAP: ['#62656a', '#4d5359', '#a39b8b', '#4e534b', '#5e5143', '#544845'], APRON: ['#79826f', '#d3cdc0', '#c3bdb0', '#d2ccbe', '#5f5347', '#cfc6b6'], BAG: '#705745', SLIPPER: ['#7a604e', '#836c55', '#7a604e', '#6c5748', '#5d4c3f', '#554b46']
 };
-// one choice: { fem 0|1, beard 0|1 (only with fem 0), skin 0..7, cut 0..7 (7: bald), hair 0..6, h 0..4, sleeve 0|1 (long), cloth 0..6, glasses 0|1, more 0..5 }
-const lookFix = c => { const n = (v, m) => Math.max(0, Math.min(m, Math.round(+v || 0))), o = { fem: n(c.fem, 1), beard: n(c.beard, 1), skin: n(c.skin, 7), cut: n(c.cut, 7), hair: n(c.hair, 6), h: n(c.h, 4), sleeve: n(c.sleeve, 1), cloth: n(c.cloth, 6), glasses: n(c.glasses, 1), more: n(c.more, 5) }; if (o.fem) o.beard = 0; if (o.cut === 7) o.hair = 1; return o; };
-// The numbers: [f, s, a, b]. s % 8 is the skin and f % 2 the figure, as before, so an old page is right about these (a man with a beard is a woman there now and then: there is no room for all of them on one side).
-// The rest is one number of 16 bits, f >> 1 (4), s >> 3 (2), a (5), b (5), that begins at 224: below lie all the looks of before (f < 2, s < 8, a < 7, b < 5)
-const LOOK_REST = 50 * 5 * 2 * 7 * 2 * 6, LOOK_ROOM = 65536 - 224;   // 42000 each for a woman, a man, a man with a beard
+// one choice: { fig 0 woman | 1 man | 2 slender | 3 sturdy, beard 0|1 (only the man), skin 0..6 (LOOKS.TONE, from light to dark), cut 0..7 (7: bald), hair 0..6, h 0..3, sleeve 0|1 (long), cloth 0..5, glasses 0|1, more 0..5 }
+const lookFix = c => { const n = (v, m) => Math.max(0, Math.min(m, Math.round(+v || 0))), o = { fig: n(c.fig, 3), beard: n(c.beard, 1), skin: n(c.skin, 6), cut: n(c.cut, 7), hair: n(c.hair, 6), h: n(c.h, 3), sleeve: n(c.sleeve, 1), cloth: n(c.cloth, 5), glasses: n(c.glasses, 1), more: n(c.more, 5) }; if (o.fig !== 1) o.beard = 0; if (o.cut === 7) o.hair = 1; return o; };
+// The numbers: [f, s, a, b]. An old page takes f % 2 for the figure, s % 8 for the skin: it is right about both nearly always (there is not room enough for all, the rest goes where one skin is left over).
+// Apart from these two there is one number of 16 bits, f >> 1 (4), s >> 3 (2), a (5), b (5). It begins at 224: below lie all the looks of before (f < 2, s < 8, a < 7, b < 5)
+const LOOK_N = 50 * 4 * 2 * 6 * 2 * 6, LOOK_ROOM = 65536 - 224, LOOK_GAP = LOOK_ROOM - 2 * LOOK_N, LOOK_OVER = LOOK_N - 2 * LOOK_GAP;   // 28800 looks for each of five (woman, slender; man, man with a beard, sturdy) and each skin
+const lookPut = (side, skin, i) => { const q = i + 224; return [side | (q >> 12) << 1, skin | (q >> 10 & 3) << 3, q >> 5 & 31, q & 31]; };
 function lookPack(c) {
-  c = lookFix(c); const hs = c.cut === 7 ? 49 : c.cut * 7 + c.hair; let i = ((((hs * 5 + c.h) * 2 + c.sleeve) * 7 + c.cloth) * 2 + c.glasses) * 6 + c.more, side = c.fem;
-  if (c.beard) { i += LOOK_REST; if (i >= LOOK_ROOM) { side = 1; i += LOOK_REST - LOOK_ROOM; } } const q = i + 224; return [side | (q >> 12) << 1, c.skin | (q >> 10 & 3) << 3, q >> 5 & 31, q & 31];
+  c = lookFix(c); const hs = c.cut === 7 ? 49 : c.cut * 7 + c.hair, i = ((((hs * 4 + c.h) * 2 + c.sleeve) * 6 + c.cloth) * 2 + c.glasses) * 6 + c.more, tone = LOOKS.TONE[c.skin];
+  if (c.fig === 0 || c.fig === 2) return lookPut(1, tone, i + (c.fig ? LOOK_N : 0)); if (c.fig === 1) return lookPut(0, tone, i + (c.beard ? LOOK_N : 0));
+  if (i < LOOK_GAP) return lookPut(0, tone, 2 * LOOK_N + i); if (i < 2 * LOOK_GAP) return lookPut(1, tone, 2 * LOOK_N + i - LOOK_GAP); const t = c.skin * LOOK_OVER + i - 2 * LOOK_GAP; return lookPut(t < LOOK_ROOM ? 0 : 1, 6, t % LOOK_ROOM);
 }
 function lookOpen(l) { // null: a look of before (or numbers that no page of ours sends)
-  if (!Array.isArray(l)) return null; const [f, s, a, b] = [0, 1, 2, 3].map(k => Number.isInteger(l[k]) && l[k] >= 0 && l[k] < 32 ? l[k] : 0), side = f & 1; let i = ((f >> 1) << 12 | (s >> 3) << 10 | a << 5 | b) - 224, beard = 0; if (i < 0) return null;
-  if (i >= LOOK_REST) { beard = 1; i -= LOOK_REST; if (side) i += LOOK_ROOM - LOOK_REST; if (i >= LOOK_REST || side && i < LOOK_ROOM - LOOK_REST) return null; }
-  const take = n => { const v = i % n; i = (i - v) / n; return v; }, more = take(6), glasses = take(2), cloth = take(7), sleeve = take(2), h = take(5), hs = i; return { fem: beard ? 0 : side, beard, skin: s & 7, cut: hs === 49 ? 7 : hs / 7 | 0, hair: hs === 49 ? 1 : hs % 7, h, sleeve, cloth, glasses, more };
+  if (!Array.isArray(l)) return null; const [f, s, a, b] = [0, 1, 2, 3].map(k => Number.isInteger(l[k]) && l[k] >= 0 && l[k] < 32 ? l[k] : 0), side = f & 1, tone = s & 7; let i = ((f >> 1) << 12 | (s >> 3) << 10 | a << 5 | b) - 224, fig, beard = 0, skin = LOOKS.TONE.indexOf(tone); if (i < 0) return null;
+  if (tone === 6) { i += side * LOOK_ROOM; skin = Math.floor(i / LOOK_OVER); if (skin > 6) return null; i = i % LOOK_OVER + 2 * LOOK_GAP; fig = 3; } else if (i < 2 * LOOK_N) { const second = i >= LOOK_N; i %= LOOK_N; if (side) fig = second ? 2 : 0; else { fig = 1; beard = second ? 1 : 0; } } else { fig = 3; i += side * LOOK_GAP - 2 * LOOK_N; }
+  const take = n => { const v = i % n; i = (i - v) / n; return v; }, more = take(6), glasses = take(2), cloth = take(6), sleeve = take(2), h = take(4), hs = i; return { fig, beard, skin, cut: hs === 49 ? 7 : hs / 7 | 0, hair: hs === 49 ? 1 : hs % 7, h, sleeve, cloth, glasses, more };
 }
 // a look of before as a choice, for the mirror: the same figure, skin and hair colour, the nearest height, and the hair they had
-function lookFrom(l, id) { const c = lookOpen(l); if (c) return c; const p = lookPerson(l, { id }), k = npcLookOf(p), h = p.h; return lookFix({ fem: p.look.fem, beard: k.beard, skin: SKIN.indexOf(p.skin), cut: k.hair === 'Bald' ? 7 : LOOKS.CUT.indexOf(k.hair), hair: HAIR.indexOf(p.hair), h: LOOKS.H.reduce((b, v, i) => Math.abs(v - h) < Math.abs(LOOKS.H[b] - h) ? i : b, 0), cloth: 0 }); }
+function lookFrom(l, id) { const c = lookOpen(l); if (c) return c; const p = lookPerson(l, { id }), k = npcLookOf(p), h = p.h; return lookFix({ fig: k.beard ? 1 : p.look.fem ? 2 : 3, beard: k.beard, skin: Math.max(0, LOOKS.TONE.indexOf(SKIN.indexOf(p.skin))), cut: k.hair === 'Bald' ? 7 : LOOKS.CUT.indexOf(k.hair), hair: HAIR.indexOf(p.hair), h: LOOKS.H.reduce((b, v, i) => Math.abs(v - h) < Math.abs(LOOKS.H[b] - h) ? i : b, 0), cloth: 0 }); }
 const npcLookOf = p => { p.d = p.d || npcDims(p); return npcLook(p); };
 function lookRandom(quiet) { // quiet: for somebody new, who has not chosen anything yet: nothing extra
-  const r = n => Math.floor(Math.random() * n), fem = r(2); return lookFix({ fem, beard: !fem && r(10) < 3, skin: r(8), cut: fem ? [0, 1, 2, 2, 3, 3, 3, 4, 4, 5][r(10)] : [0, 0, 0, 1, 1, 1, 5, 4, 6, 7][r(10)], hair: r(7), h: fem ? [0, 1, 1, 2, 2, 3][r(6)] : [1, 2, 2, 3, 3, 4][r(6)], sleeve: r(3) === 0, cloth: r(7), glasses: r(4) === 0, more: quiet ? 0 : r(10) < 3 ? 0 : 1 + r(5) });
+  const r = n => Math.floor(Math.random() * n), fig = [0, 0, 0, 1, 1, 1, 2, 2, 3, 3][r(10)], fem = fig === 0 || fig === 2; return lookFix({ fig, beard: fig === 1 && r(10) < 4, skin: r(7), cut: fem ? [0, 1, 2, 2, 3, 3, 3, 4, 4, 5][r(10)] : [0, 0, 0, 1, 1, 1, 5, 4, 6, 7][r(10)], hair: r(7), h: fem ? [0, 1, 1, 1, 2, 2][r(6)] : [1, 1, 2, 2, 2, 3][r(6)], sleeve: r(3) === 0, cloth: r(6), glasses: r(4) === 0, more: quiet ? 0 : r(10) < 3 ? 0 : 1 + r(5) });
 }
 // the person that is drawn. who: { name, id, slot }. A chosen look has its face from the name (the same in one's own mirror and for the others); one of before has it from the id, and wears its seat's colour, as it did
 function lookPerson(l, who) {
@@ -39,12 +41,12 @@ function lookPerson(l, who) {
     const n = i => Math.abs((l && l[i]) | 0), cloth = who.slot != null && who.slot >= 0 && typeof mpColour === 'function' ? mpColour(who.slot) : LOOKS.CLOTH[0];
     return { i: (who.slot | 0) + 1, key: 'mp' + who.id, name: who.name, h: 1.62 + (n(3) % 5) * 0.04, w: 1, skin: SKIN[n(1) % SKIN.length], hair: HAIR[n(2) % HAIR.length], cloth, wear: { cloth }, bed: 0, seed: strSeed(String(who.id)), side: 0, look: { fem: n(0) & 1 } };
   }
-  const cloth = LOOKS.CLOTH[c.cloth], more = ['', 'scarf', 'cap', 'satchel', 'apron', 'slippers'][c.more];
-  return { i: (who.slot | 0) + 1, key: 'mp' + who.id, name: who.name, h: LOOKS.H[c.h], w: 1, skin: SKIN[c.skin], hair: HAIR[c.hair], cloth, bed: 0, seed: strSeed('face ' + String(who.name || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') + c.fem), side: 0, look: { fem: c.fem, hair: c.cut === 7 ? 'Bald' : LOOKS.CUT[c.cut], beard: c.beard },
-    wear: { cloth, sleeve: c.sleeve, glasses: c.glasses, more, moreCol: more ? { scarf: LOOKS.SCARF, cap: LOOKS.CAP, apron: LOOKS.APRON, slippers: LOOKS.SLIPPER }[more] ? { scarf: LOOKS.SCARF, cap: LOOKS.CAP, apron: LOOKS.APRON, slippers: LOOKS.SLIPPER }[more][c.cloth] : LOOKS.BAG : '' } };
+  const fem = c.fig === 0 || c.fig === 2 ? 1 : 0, cloth = LOOKS.CLOTH[c.cloth], more = ['', 'scarf', 'cap', 'satchel', 'apron', 'slippers'][c.more];
+  return { i: (who.slot | 0) + 1, key: 'mp' + who.id, name: who.name, h: LOOKS.H[c.h], w: 1, skin: SKIN[LOOKS.TONE[c.skin]], hair: HAIR[c.hair], cloth, bed: 0, seed: strSeed('face ' + String(who.name || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') + c.fig), side: 0, look: { fem, hair: c.cut === 7 ? 'Bald' : LOOKS.CUT[c.cut], beard: c.beard },
+    wear: { fig: c.fig, wide: [0.95, 1.07, 1, 1][c.fig], cloth, sleeve: c.sleeve, glasses: c.glasses, more, moreCol: more ? { scarf: LOOKS.SCARF, cap: LOOKS.CAP, apron: LOOKS.APRON, slippers: LOOKS.SLIPPER }[more] ? { scarf: LOOKS.SCARF, cap: LOOKS.CAP, apron: LOOKS.APRON, slippers: LOOKS.SLIPPER }[more][c.cloth] : LOOKS.BAG : '' } };
 }
 
-const lookSmock = () => { const c = lookOpen(mpMe().look); return ['a white', 'a grey', 'a slate-grey', 'an indigo', 'a moss-green', 'an ochre', 'a brick-red'][c ? c.cloth : 0]; };   // for words about it (interact.js)
+const lookSmock = () => { const c = lookOpen(mpMe().look); return ['a white', 'a slate-grey', 'an indigo', 'a moss-green', 'an ochre', 'a brick-red'][c ? c.cloth : 0]; };   // for words about it (interact.js)
 
 // ---------- what is worn over the smock: shapes in the frame of the bodies' pieces (metres for a body of 1.72 m, the hips at the origin, facing -z, +x the right-hand side) ----------
 const LOOKWEAR = (function () {
@@ -103,7 +105,7 @@ const LOOKWEAR = (function () {
   }
   // ---------- apron: the front of the smock itself, a little further out, cut along a line; what it covers of the smock is not drawn ----------
   function apron(q) {
-    const S = shape('apron'), y0 = -0.315, y1 = 0.365, LIFT = 0.0065, nv = q.nv, C = cloth(q), K = 0.05, sm = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k / 4; };
+    const S = shape('apron'), y0 = -0.436, y1 = 0.365, LIFT = 0.0065, nv = q.nv, C = cloth(q), K = 0.05, sm = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k / 4; };
     const wide = y => mix(1.18, 0.60, S01((y - 0.07) / 0.13)) * mix(1, 0.86, S01((y - 0.22) / 0.14)) * mix(1, 0.90, S01((-0.1 - y) / 0.3)), f = i => { if (C.arm(i) > 0.4) return -1; const x = q.p[i * 3], y = q.p[i * 3 + 1], z = q.p[i * 3 + 2], a = Math.abs(Math.atan2(x, 0.004 - z)), r = Math.hypot(x, z); return Math.max(-0.5, sm(sm((wide(y) - a) * Math.min(r, 0.17), y - y0, K), y1 - y, 0.03)); };
     const F = Array.from({ length: nv }, (_, i) => f(i)), wt = i => { const m = new Map(); for (let j = 0; j < 4; j++) if (q.bw[i * 4 + j]) m.set(q.bi[i * 4 + j], (m.get(q.bi[i * 4 + j]) || 0) + q.bw[i * 4 + j] / 255); return m; }, P = i => [q.p[i * 3], q.p[i * 3 + 1], q.p[i * 3 + 2]], N = i => unit([q.n[i * 3], q.n[i * 3 + 1], q.n[i * 3 + 2]]), got = new Map();
     const pt = (a, b, t, lift) => { if (a > b) { const c = a; a = b; b = c; t = 1 - t; } if (t < 1e-4) b = a; const key = a + ' ' + b + ' ' + lift; let v = got.get(key); if (v != null) return v; const n = unit(add(N(a).map(x => x * (1 - t)), N(b), t)), p = add(add(P(a).map(x => x * (1 - t)), P(b), t), n, lift), m = new Map(); for (const [i, s] of [[a, 1 - t], [b, t]]) for (const [k, x] of wt(i)) m.set(k, (m.get(k) || 0) + x * s); v = S.v(p, m, { n, ao: lift > 0 ? Math.min(1, mix(q.ao[a], q.ao[b], t) / 255 * 0.9 + 0.12) : 0.45 }); got.set(key, v); return v; };
@@ -167,16 +169,32 @@ const LOOKWEAR = (function () {
   const FIN = { leather: [0.35, 0.46, 0], brass: [0.9, 0.34, 1], cloth: null, wool: null, felt: null, wire: [0.8, 0.30, 1] };   // gloss, roughness, metal (lobby-draw.js)
   const once = (k, f) => made[k] || (made[k] = f());
   // what a person wears, as orders for PN.build: extra pieces, and pieces of the body that stand in for the usual ones
-  function wear(k, w, colour) {
-    const Q = PN.pieces(), top = Q[k.wear[0][0]], hn = 'hair' + k.hair, X = [], sub = {}, col = colour(w.moreCol || '#888'); if (!top) return;
+  // the two that read as a woman and a man, and the two between; and a face of one's own, more often friendly than not. r: chance that belongs to the person
+  function figure(k, w, r) {
+    const f = w.fig, F = [{ ga: 0.91, neck: -0.07, shape: { waist: 0.15, hip: 0.07, bust: 0.017 } }, { ga: 1.10, neck: 0.09, shape: { waist: -0.02, hip: -0.04, bust: 0.004 } }, { ga: 1, neck: 0 }, { ga: 1, neck: 0 }][f], g = (a, b, n) => a + (b - a) * r(20 + n), m = f === 1, l = f === 0; k.ga *= F.ga; k.neck = F.neck; k.shape = F.shape || null;
+    Object.assign(k.face, { jaw: g(-0.10, 0.09, 1) + (l ? -0.055 : m ? 0.06 : 0), cheek: g(-0.02, 0.035, 2), nose: g(-1.2, 1.3, 3) + (l ? -0.35 : m ? 0.35 : 0), nosew: g(-0.18, 0.22, 4) + (l ? -0.05 : m ? 0.05 : 0), chin: g(-1, 1, 5) + (l ? -0.3 : m ? 0.5 : 0),
+      smile: g(0.15, 1.25, 6), lips: g(-0.4, 0.8, 7) + (l ? 0.7 : m ? -0.3 : 0), tip: g(-0.9, 1.3, 8) + (l ? 0.4 : 0), bump: g(-0.8, 1.3, 9) - (l ? 0.4 : 0), lift: g(0.25, 1.15, 10) + (l ? 0.35 : m ? -0.2 : 0), tilt: g(-1.1, 0.25, 11), thick: g(0.75, 1.15, 12) * (l ? 0.72 : m ? 1.25 : 1) });
+  }
+  // the inside of a hem is closed by a fan to one point; where that point goes with one leg only, it hangs out as threads. Here it goes with the whole hem, and higher up
+  function hem(q) {
+    const at = new Map(); for (let i = 0; i < q.idx.length; i += 3) for (let j = 0; j < 3; j++) { const v = q.idx[i + j]; if (!at.has(v)) at.set(v, []); at.get(v).push(q.idx[i + (j + 1) % 3], q.idx[i + (j + 2) % 3]); } const p = q.p.slice(), bi = q.bi.slice(), bw = q.bw.slice(); for (const [v, L] of at) { if (L.length < 60) continue; const m = new Map(), ring = new Set(L); let y = 0; for (const u of ring) { y += p[u * 3 + 1] / ring.size; for (let j = 0; j < 4; j++) if (bw[u * 4 + j]) m.set(bi[u * 4 + j], (m.get(bi[u * 4 + j]) || 0) + bw[u * 4 + j] / 255 / ring.size); }
+      if (y > -0.2) continue; p[v * 3 + 1] = Math.max(p[v * 3 + 1], y + 0.10); const w = four(m), s = w.reduce((t, x) => t + x[1], 0); let left = 255; for (let j = 0; j < 4; j++) { const z = !w[j] ? 0 : j === w.length - 1 ? left : Math.round(w[j][1] / s * 255); bi[v * 4 + j] = w[j] ? w[j][0] : 0; bw[v * 4 + j] = z; left -= z; } }
+    // the middle of the front hangs down between the knees by itself (bone CUR): on a bed that is right; crouched it is a rag. Here it is held by both knees
+    for (let i = 0; i < q.nv; i++) { const m = new Map(); let c = 0; for (let j = 0; j < 4; j++) { const x = bw[i * 4 + j] / 255; if (!x) continue; if (bi[i * 4 + j] === B.CUR) c += x; else m.set(bi[i * 4 + j], (m.get(bi[i * 4 + j]) || 0) + x); } if (!c) continue; const t = S01((p[i * 3] + 0.12) / 0.24); m.set(B.HML, (m.get(B.HML) || 0) + c * (1 - t)); m.set(B.HMR, (m.get(B.HMR) || 0) + c * t); const w = four(m), s = w.reduce((a, x) => a + x[1], 0); let left = 255; for (let j = 0; j < 4; j++) { const z = !w[j] ? 0 : j === w.length - 1 ? left : Math.round(w[j][1] / s * 255); bi[i * 4 + j] = w[j] ? w[j][0] : 0; bw[i * 4 + j] = z; left -= z; } }
+    return Object.assign({}, q, { p, bi, bw });
+  }
+  const longHair = q => { const p = q.p.slice(); for (let i = 0; i < q.nv; i++) p[i * 3 + 2] += 0.020 * S01((0.56 - p[i * 3 + 1]) / 0.12); return Object.assign({}, q, { p }); };   // clear of the back of somebody who bends forward
+  function wear(k, w, colour, r) {
+    if (w.fig != null && r) figure(k, w, r); const Q = PN.pieces(), name = k.wear[0][0], top = Q[name] && once('hem' + name, () => hem(Q[name])), hn = 'hair' + k.hair, X = [], sub = { [name]: top }, col = colour(w.moreCol || '#888'); if (!top) return;
     const put = l => { for (const e of l) if (e.sub) sub[e.sub] = e.q; else X.push({ q: e.q, g: e.g || 1, col: e.k === 'brass' ? [0.62, 0.45, 0.22] : e.k === 'wire' ? [0.42, 0.33, 0.20] : e.k === 'leather' ? colour(LOOKS.BAG) : col, fin: FIN[e.k], o: Object.assign({ plain: true }, e.o) }); };
     k.tuck = 0.030;   // the knees stay behind the hem, also when they bend
-    if (w.more === 'scarf') { put(once('scarf' + top.name, () => scarf(top))); if (/^(Long|Bob|Curly|Bun)$/.test(k.hair) && Q[hn]) sub[hn] = once('over' + hn, () => overScarf(Q[hn])); }
-    if (w.more === 'cap') { put(once('cap', cap)); if (k.hair && Q[hn]) sub[hn] = once('under' + hn, () => underCap(Q[hn])); }
+    if (k.hair === 'Long' && Q.hairLong) sub.hairLong = once('longer', () => longHair(Q.hairLong));
+    if (w.more === 'scarf') { put(once('scarf' + top.name, () => scarf(top))); if (/^(Long|Bob|Curly|Bun)$/.test(k.hair) && Q[hn]) sub[hn] = once('over' + hn, () => overScarf(sub[hn] || Q[hn])); }
+    if (w.more === 'cap') { put(once('cap', cap)); if (k.hair && Q[hn]) sub[hn] = once('under' + hn, () => underCap(sub[hn] || Q[hn])); }
     if (w.more === 'satchel') put(once('satchel' + top.name, () => satchel(top))); if (w.more === 'apron') put(once('apron' + top.name, () => apron(top))); if (w.more === 'slippers' && Q.leg) put(once('slippers', () => slippers(Q.leg)));
     if (k.beard && Q.beard) sub.beard = once('beard', () => beard(Q.beard)); if (w.glasses) put(once('glasses', glasses)); if (X.length) k.extra = X; if (Object.keys(sub).length) k.sub = sub;
   }
   // all of it for one figure, one thing at a time, so that no choice has to wait (lobby-mirror.js, while the panel opens)
-  function* ready(fem) { const Q = PN.pieces(), T2 = fem ? 'F' : 'M'; for (const n of ['tunic' + T2, 'smock' + T2]) { if (!Q[n]) continue; for (const [k, f] of [['scarf', scarf], ['satchel', satchel], ['apron', apron]]) { once(k + n, () => f(Q[n])); yield; } } once('cap', cap); yield; once('glasses', glasses); yield; if (Q.leg) once('slippers', () => slippers(Q.leg)); yield; }
+  function* ready(fem) { const Q = PN.pieces(), T2 = fem ? 'F' : 'M'; for (const n of ['tunic' + T2, 'smock' + T2]) { if (!Q[n]) continue; for (const [k, f] of [['scarf', scarf], ['satchel', satchel], ['apron', apron]]) { once(k + n, () => f(once('hem' + n, () => hem(Q[n])))); yield; } } once('cap', cap); yield; once('glasses', glasses); yield; if (Q.leg) once('slippers', () => slippers(Q.leg)); yield; }
   return { wear, made, CAP, ready };
 })();

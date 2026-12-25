@@ -374,7 +374,7 @@ function npcLook(p) {
   const fem = o.fem != null ? o.fem : r(1) < 0.5 ? 1 : 0, u = r(3);
   const hair = o.hair || (fem ? (u < .12 ? 'Short' : u < .20 ? 'Side' : u < .46 ? 'Bun' : u < .70 ? 'Long' : u < .86 ? 'Bob' : 'Curly') : (u < .36 ? 'Short' : u < .66 ? 'Side' : u < .70 ? 'Bun' : u < .82 ? 'Curly' : u < .92 ? 'Ring' : 'Bald'));
   const lk = { fem, smock: 1, hair, heavy: (d.w - 1) / 0.2, sleeve: p.wear && p.wear.sleeve ? 1 : 0, skirt: 0, beard: o.beard != null ? o.beard : !fem && r(8) < 0.3 ? 1 : 0, top: p.wear ? p.wear.cloth : SMOCK, legs: p.wear ? p.wear.cloth : SMOCK,   // wear: a player's own clothes (lobby-look.js)
-    shX: d.shX * (fem ? .744 : .828), sx: d.shX / .215, sz: 1 + 1.05 * (d.w - 1) };
+    shX: d.shX * (fem ? .744 : .828) * (p.wear && p.wear.wide || 1), sx: d.shX / .215, sz: 1 + 1.05 * (d.w - 1) };
   Object.defineProperty(p, 'lk', { value: lk, enumerable: false, configurable: true }); return lk;
 }
 // ---------- drawing ----------
@@ -432,7 +432,7 @@ function npcBody(p) { // the finished body of a person (kept for a while after t
   const wear = L.smock ? [[(L.sleeve ? 'smock' : 'tunic') + (L.fem ? 'F' : 'M'), c(L.top)]] : [[L.fem ? 'shirtF' : 'shirtM', c(L.top)], [L.skirt ? 'skirt' : 'trousers', c(L.legs)]];
   const k = { fem: L.fem, wear, sleeve: L.smock ? L.sleeve : L.fem ? 0 : 1, bare: L.smock || L.skirt, skin, hair: L.hair === 'Bald' ? '' : L.hair, hairCol: hair, brow: hair.map((v, i) => v * .72 * (.75 + .25 * skin[i])), beard: L.beard, iris: IRIS[Math.floor(r(2) * IRIS.length)], heavy: Math.max(-.8, Math.min(1.1, L.heavy)), sx: L.shX / h / PN.R.SX[L.fem], sz: L.sz, shX: L.shX / h, hipX: d.hipX / h, ga: (L.fem ? .98 : 1) * (1 + (L.heavy > 0 ? .13 : .10) * L.heavy), gl: 1 + (L.heavy > 0 ? .13 : .08) * L.heavy, vol: .012 + .03 * r(3), ph: r(4) * 6.28,
     face: { jaw: .07 * sr, cheek: .04 * (r(5) - .4), nose: (r(6) - .45) * 1.1, nosew: .22 * (r(7) - .45), chin: r(8) * 2 - 1 } };
-  if (p.wear && typeof LOOKWEAR !== 'undefined') LOOKWEAR.wear(k, p.wear, c); b = PN.build(k); NEAR.cache.set(p, b); if (NEAR.cache.size > 22) { const o = NEAR.cache.keys().next().value, q = NEAR.cache.get(o); NEAR.cache.delete(o); if (!q.used) q.geo.dispose(); } return b;
+  if (p.wear && typeof LOOKWEAR !== 'undefined') LOOKWEAR.wear(k, p.wear, c, r); b = PN.build(k); NEAR.cache.set(p, b); if (NEAR.cache.size > 22) { const o = NEAR.cache.keys().next().value, q = NEAR.cache.get(o); NEAR.cache.delete(o); if (!q.used) q.geo.dispose(); } return b;
 }
 function nearMats(asleep, rail) { if (!NEAR.mats) { const M = npcGeo().M, cl = lkFinish(M(.95, { skinning: true, side: THREE.DoubleSide }), 'linen'), hr = M(.6, { skinning: true }); cl.defines.DARKIN = ''; NEAR.mats = [0, 1].map(i => [M(.58, { skinning: true, map: PN.faceTex(i) }), cl, hr]); NEAR.mats.forEach(a => { const off = a[0].clone(); off.visible = false; a.push(off); }); NEAR.mats.push(...NEAR.mats.map(a => [a[0], a[1], a[2], a[0]])); }   /* the fourth: the thighs, drawn only when they are bare */ return NEAR.mats[(asleep ? 1 : 0) + (rail ? 2 : 0)]; }
 function nearSlot() { // a free body in the scene

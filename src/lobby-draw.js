@@ -42,6 +42,9 @@ void main() {
   }
   if (vM.w > 0.1) col = vM.w > 0.75 ? uLamp * (uX.z > 0.5 ? 0.8 : uGlow.y * (0.62 + 0.38 * nv)) : vM.w > 0.4 ? vec3(uGlow.x) : uWay;
   if (uX.z > 0.5) { gl_FragColor = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), 1.0); return; }
+  #ifdef INSIDE
+  if (!gl_FrontFacing) col *= 0.32;
+  #endif
   col *= uX.x; col = clamp(col * (2.51 * col + 0.03) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);     // the library's own curve (lkTone)
   col = mix(1.055 * pow(max(col, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, col * 12.92, step(col, vec3(0.0031308)));
   gl_FragColor = vec4(col + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, uMode > 0.5 ? t.a * uX.w : 1.0);

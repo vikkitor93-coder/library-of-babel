@@ -22,7 +22,7 @@ function lobTourPlace(b) { // beside a thing, where there is room to stand, look
 function* lobTour(done) { // yields [mx, my]; done(thing, ok) after each
   for (const b of LOB.B.solids.filter(lobLow)) { const p = lobTourPlace(b), m = LOB.me; if (!p) { done(b, false, 'no room beside it'); continue; } lobStill(); Object.assign(m, { x: p.x, y: 0, z: p.z, yaw: p.yaw, pitch: -0.35 }); for (let t = 0; t < 0.4;) t += yield [0, 0];
     pl.jumpQ = true; let up = false, t = 0; for (; t < 2.5 && !up;) { const dx = m.x - b.x, dz = m.z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c, in_ = Math.min(b.hx - Math.abs(u), b.hz - Math.abs(v)), go = m.y > 0.3 && in_ < 0.14 || !LOB.air && t < 0.1 ? -1 : 0; t += yield [0, go]; up = !LOB.air && m.y > 0.3; }
-    const y = m.y; for (let s = 0; s < 1.1;) s += yield [0, 0]; done(b, up && y > 0.3 && Math.abs(m.y - y) < 1e-6, y.toFixed(3)); for (let s = 0; s < 3 && (m.y > 0.01 || LOB.air);) s += yield [0, -1]; for (let s = 0; s < 0.3;) s += yield [0, 0]; }
+    const y = m.y; for (let s = 0; s < 1.1;) s += yield [0, 0]; done(b, up && y > 0.3 && Math.abs(m.y - y) < 1e-6, y.toFixed(3)); for (let s = 0; s < 3 && (m.y > 0.01 || LOB.air);) s += yield [0, 1]; for (let s = 0; s < 0.3;) s += yield [0, 0]; }
 }
 function lobTourKeys(dt, mx, my) { const g = LOB.tour, r = LOB.tourOn ? g.next(dt) : (LOB.tourOn = true, g.next()); if (r.done) { LOB.tour = null; LOB.tourOn = false; return [0, 0]; } return mx || my ? (LOB.tour = null, LOB.tourOn = false, [mx, my]) : r.value; }        // a key of one's own ends it
 {
