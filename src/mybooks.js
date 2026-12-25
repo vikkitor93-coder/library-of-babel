@@ -44,7 +44,7 @@ const MyB = (function () {
   // every change waits for this, so that nothing is overwritten by what was kept before
   const loaded = load().catch(e => { logError('The saved books could not be read: ' + e.message); }).then(() => { if (FP.on) FP.draw(); });
   function changed() {
-    const ok = remember(); if (!window.BabelStore) { if (!ok) toast(LOST, 6000); return; }
+    const ok = remember(); if (window.BabelProfile && FP.own.length) BabelProfile.keepSafe(); if (!window.BabelStore) { if (!ok) toast(LOST, 6000); return; }
     LS.set('unsaved', 1); queue = queue.then(write).catch(e => { logError('Could not save the books: ' + e.message); });
   }
 
@@ -73,7 +73,7 @@ const MyB = (function () {
     for (const i of ['ownBy', 'ownText', 'ownFile']) lab(i).classList.toggle('hidden', what === 'slip');
     lab('ownSlip').classList.toggle('hidden', what !== 'book' && what !== 'slip'); lab('ownTitle').classList.toggle('hidden', what === 'slip');
     hint.textContent = what === 'new' ? 'Up to 1.3 million letters fit into one book. Text files (.txt) work.' : what === 'slip' ? '' : 'Leave an empty line between paragraphs. # starts a heading, * * * is a break, | keeps a line as it is.';
-    $('ownUndo').classList.toggle('hidden', !(editing && FP.lay.edits[editing.id]));
+    $('ownUndo').classList.toggle('hidden', !(editing && FP.lay.edits[editing.id])); $('ownReal').classList.toggle('hidden', what !== 'new');
   }
   const guess = () => { if (ownTitled || editing) return; try { $('ownTitle').value = asTitle(frontPlain((ownRaw != null ? ownRaw : $('ownText').value).slice(0, 6000)).title); } catch (e) { } };
   $('ownTitle').oninput = () => { ownTitled = !!$('ownTitle').value.trim(); }; $('ownText').oninput = () => { msg(''); if (!$('ownText').readOnly) { ownRaw = null; guess(); } };
@@ -103,7 +103,7 @@ const MyB = (function () {
   function shelfStep(mode, id, title) {
     const row = mode === 'add' ? 'A' : rowOf(id) || 'B', L = FP.items(row), i = L.findIndex(b => b.id === id), after = i >= 0 ? L.slice(i + 1).find(b => b.kind !== 'new') : null;
     P = { mode, id, title, row, before: after ? after.id : null };
-    $('placeSheet').querySelector('h2').textContent = mode === 'add' ? 'Add a book, step 2 of 3' : mode === 'find' ? 'Which shelf?' : 'Move'; $('plNext').textContent = mode === 'add' ? 'Next' : 'Put it there';
+    $('placeSheet').querySelector('h2').textContent = mode === 'add' ? 'Add a book, step 2 of 3' : mode === 'find' || mode === 'real' ? 'Which shelf?' : 'Move'; $('plNext').textContent = mode === 'add' ? 'Next' : 'Put it there';
     $('plShelf1').classList.remove('hidden'); $('plShelf2').classList.add('hidden'); $('plMsg').textContent = ''; $('plNew').value = '';
     $('plRow').innerHTML = FP.rowList().map(r => `<option value="${r}">${esc(FP.row(r).head)}</option>`).join('') + '<option value="+">A new shelf\u2026</option>'; $('plRow').value = row; listDraw();
     openSheet('placeSheet'); $('placeSheet').querySelector('.sh-body').scrollTop = 0;
@@ -122,13 +122,14 @@ const MyB = (function () {
   }
   function tidyShelves() { FP.lay.shelves = FP.lay.shelves.filter(s => FP.items(s.id).length); for (const k in FP.lay.order) if (!FP.rowList().includes(k)) delete FP.lay.order[k]; }
   function showOnShelf(row, id) { // the front page with that book chosen and in view
-    FP.sel[row] = id; if (!FP.on) return; FP.draw(); FP.pick(row, id); const sec = $('fp' + row); if (!sec) return; const s = sec.querySelector('.fs-x'), on = s.querySelector('.on'); if (on) s.scrollTo({ left: on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2, behavior: reduced() ? 'auto' : 'smooth' }); $('fp').scrollTo({ top: row === 'A' ? 0 : sec.offsetTop, behavior: reduced() ? 'auto' : 'smooth' });
+    FP.sel[row] = id; if (!FP.on) return; FP.page('books'); FP.pick(row, id); const sec = $('fp' + row); if (!sec) return; const s = sec.querySelector('.fs-x'), on = s.querySelector('.on'); if (on) s.scrollTo({ left: on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2, behavior: reduced() ? 'auto' : 'smooth' }); $('fp').scrollTo({ top: row === 'A' ? 0 : sec.offsetTop, behavior: reduced() ? 'auto' : 'smooth' });
   }
   $('plNext').onclick = async () => {
     if (P.row === '+' && !val('plNew')) { $('plMsg').textContent = 'Give the new shelf a name.'; $('plNew').focus(); return; }
     if (P.mode === 'add') { placeStep(); return; }
+    if (P.mode === 'real') { $('plNext').disabled = true; await loaded; await keepReal(); $('plNext').disabled = false; return; }
     await loaded; const id = P.id, row = putOnShelf(id), name = FP.row(row).head; changed();
-    if (P.mode === 'find') { goBack(); FP.sel[row] = id; if (FP.on) FP.draw(); toast('It is on the front page, on the shelf \u201c' + name + '\u201d.', 3500); } else { closeAll(); showOnShelf(row, id); }
+    if (P.mode === 'find') { goBack(); FP.sel[row] = id; if (FP.on) FP.draw(); toast('It is on the page Books worth reading, on the shelf \u201c' + name + '\u201d.', 3500); } else { closeAll(); showOnShelf(row, id); }
   };
 
   // ---------- step 3: its place in the library ----------
@@ -148,7 +149,7 @@ const MyB = (function () {
   }
   async function givenPlace() { // what the form says -> { r, side, shelf, vol } and the coordinates
     let r, side, shelf, vol; const code = $('plCode').value.trim(), L = G.layout;
-    if (code) { const ref = await codeOpen(code); if (ref.w) throw new Error('That code is for a book of the front page, not for a place. Give a floor and a segment.'); r = ref.mv === 2 ? ref.r : await recipeMoved(ref.r); side = ref.side; shelf = ref.shelf; vol = ref.vol; }
+    if (code) { const ref = await codeOpen(code); if (ref.w) throw new Error('That code is for one of the books worth reading, not for a place. Give a floor and a segment.'); r = ref.mv === 2 ? ref.r : await recipeMoved(ref.r); side = ref.side; shelf = ref.shelf; vol = ref.vol; }
     else {
       side = +$('plSide').value; shelf = Number($('plShelfNo').value) - 1; vol = Number($('plVol').value) - 1;
       if (!(Number.isInteger(shelf) && shelf >= 0 && shelf < L.shelves)) throw new Error('Shelf is a number from 1 to ' + L.shelves + '.'); if (!(Number.isInteger(vol) && vol >= 0 && vol < L.perShelf)) throw new Error('Book is a number from 1 to ' + BM.fmtInt(L.perShelf) + '.');
@@ -217,12 +218,27 @@ const MyB = (function () {
   async function move(id) { await loaded; const it = FP.item(id); if (it && FP.can(it)) shelfStep('move', id, titleOf(it)); }
   async function remove(id) {
     await loaded; const it = FP.item(id); if (!it || !FP.can(it)) return; const o = ownOf(id), f = findOf(id);
-    if (!await ask({ head: o ? 'Delete this book?' : 'Take it off the front page?', text: o ? '\u201c' + o.title + '\u201d will be deleted. This cannot be undone.' : f ? '\u201c' + f.name + '\u201d stays where it is in the library. Only the slip goes.' : '\u201c' + titleOf(it) + '\u201d leaves the shelf. You can put it back at the bottom of the front page.', yes: o ? 'Delete' : 'Take it off', no: 'Keep it' })) return;
+    if (!await ask({ head: o ? 'Delete this book?' : 'Take it off its shelf?', text: o ? '\u201c' + o.title + '\u201d will be deleted. This cannot be undone.' : f ? '\u201c' + f.name + '\u201d stays where it is in the library. Only the slip goes.' : '\u201c' + titleOf(it) + '\u201d leaves the shelf. You can put it back at the bottom of the front page.', yes: o ? 'Delete' : 'Take it off', no: 'Keep it' })) return;
     if (o) { FP.own = FP.own.filter(x => x !== o); ownDrop(id); } else if (f) FP.finds = FP.finds.filter(x => x !== f); else FP.lay.gone.push(id);
     frontForget(id); if (o) forgetPlaceRead(id); for (const k in FP.lay.order) FP.lay.order[k] = FP.lay.order[k].filter(x => x !== id || !(o || f)); tidyShelves(); changed(); if (FP.on) FP.draw();
   }
   async function addFind(f) { // "Put on the front page" in the reader: then he says on which shelf
     await loaded; FP.finds.push(f); FP.sel.B = f.id; changed(); if (FP.on) FP.draw(); shelfStep('find', f.id, f.name);
+  }
+
+  // ---------- a fetched real book (realbooks.js): the same shelves and the same true place as any own text ----------
+  async function addReal(ids) {
+    await loaded; if (ids.every(id => ownOf(id))) { closeAll(); if (FP.on) showOnShelf(rowOf(ids[0]) || 'A', ids[0]); toast('It is already on the front page.', 3000); return; }
+    const t = FP.temp.find(x => x.id === ids[0]) || ownOf(ids[0]); if (!t) return; shelfStep('real', ids[0], t.title); P.ids = ids;
+  }
+  async function keepReal() {
+    const ids = P.ids.filter(id => !ownOf(id)); let row = P.row;
+    for (let i = ids.length - 1; i >= 0; i--) {   // the last volume first: each then goes in before the one after it
+      const t = FP.temp.find(x => x.id === ids[i]); if (!t) continue; FP.own.push(Object.assign({}, t)); P.row = row; row = putOnShelf(ids[i]); P.before = ids[i]; FP.temp = FP.temp.filter(x => x.id !== ids[i]);
+    }
+    LS.set('rbtemp', FP.temp); changed(); closeAll(); showOnShelf(row, ids[0]);
+    for (const id of ids) await trueLine(id);
+    toast(FP.on ? 'It is on the shelf.' : 'It is on the front page, on the shelf \u201c' + FP.row(row).head + '\u201d.', 3500);
   }
 
   // ---------- books put somewhere by hand: there, the library shows them ----------
@@ -265,7 +281,7 @@ const MyB = (function () {
     const out = []; for (let p = 0; p < BM.PAGES; p++) { if (p % 10 === 0) out.push({ title: 'Pages ' + (p + 1) + ' to ' + Math.min(p + 10, BM.PAGES), blocks: [] }); const L = []; for (let l = 0; l < BM.LINES; l++) L.push(line(p * BM.PAGE + l * BM.COLS)); out[out.length - 1].blocks.push({ k: 'pg', page: p + 1, t: L.join('\n') }); } return out;
   }
   async function fromItem(id, lang) { // a book of the front page -> { id, title, by, lang, B | str | content, c }
-    const it = FP.item(id); if (!it) throw new Error('this book is no longer on the front page');
+    const it = FP.item(id); if (!it) throw new Error('this book is no longer on its shelf');
     if (it.code || it.find) { const ref = await refFor(it); if (ref.w && FP.item(ref.w[0])) return fromItem(ref.w[0], ref.w[1]); const c = await refCoords(ref), r = await call('open', { c: { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) } }); return { id, title: it.slip, content: r.content, c }; }
     if (it.make) return { id, title: it.ed[0].title, str: it.make(), c: await frontCoords(id) };
     const e = FP.ed(it, lang), B = await FP.book(id, e.lang); return { id: id + (B.lang ? '-' + B.lang : ''), title: B.title, by: B.by, lang: B.lang, B, str: B.str, c: await frontCoords(id, e.lang) };
@@ -326,6 +342,6 @@ const MyB = (function () {
     if (what === 'paste') add(false); else if (what === 'file') add(true); else if (what === 'save') save(id); else if (what === 'edit' || what === 'rename') edit(id); else if (what === 'move') move(id); else if (what === 'place') changePlace(id); else if (what === 'remove') remove(id);
   }
   if (FP.on) FP.draw();   // the links on the card that only now lead somewhere
-  return { act, addFind, loaded, plantedAt, docFor, fromItem, fromBook };
+  return { act, addFind, addReal, loaded, plantedAt, docFor, fromItem, fromBook };
 })();
 /*@dev*/ window.BabelMyB = Object.assign({ openShelf: (c, slot) => openShelf(c, slot) }, MyB); /*@/dev*/   // tests

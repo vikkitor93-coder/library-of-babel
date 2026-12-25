@@ -62,9 +62,9 @@ void main() {
 }`;
 // everything further off: floors, shelves and lit ceilings as plain bands, each with its true share of a pixel
 const SAFE_FAR_FS = `
-varying vec2 vNdc; uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec4 uRun, uBnd;
+varying vec2 vNdc; uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn; uniform vec4 uRun, uBnd, uEdge;
 ${SAFE_HEAD}
-float share(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
+${FAR_LOW}${LINES}float share(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
 void main() {
   if (uOn < 0.5) discard;
   vec3 o = cameraPosition, d = uRot * vec3(vNdc * uTan, -1.0); float px = 2.0 * uTan.y / max(uRes.y, 1.0), H = uG.y, R = uG.z, W = uG.w, dz = abs(d.z) < 1e-5 ? 1e-5 : d.z, s = dz > 0.0 ? 1.0 : -1.0, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0;
@@ -76,18 +76,18 @@ void main() {
   vec3 c = vec3(0.0), marble = vec3(0.90), carpet = vec3(0.40), book = vec3(0.86), gap = vec3(0.32); bool inside = az > R && az < W; float t = 0.0; vec3 up = vec3(0.0, 1.0, 0.0), P0 = vec3(20.0, 0.0, -R - 1.0);
   if (inside) { // along our own gallery first
     float tz = s == so ? (so * W - o.z) / dz : (so * R - o.z) / dz, k = floor(o.y / H), dy = abs(d.y) < 1e-5 ? 1e-5 : d.y, ty = dy > 0.0 ? (k * H + 3.94 - o.y) / dy : (k * H - o.y) / dy;
-    if (tB < min(ty, tz)) { gl_FragColor = vec4(clamp(eB, 0.0, 1.0), 1.0); return; }
+    if (tB * 1.0001 < min(ty, tz)) { gl_FragColor = vec4(clamp(eB, 0.0, 1.0), 1.0); return; }
     if (ty < tz) { float w = abs(o.z + dz * ty) - R; vec3 q = dy > 0.0 ? (abs(w - 0.5) < 0.05 ? vec3(1.2) : marble * 0.8) : (w > uRun.x && w < uRun.y ? carpet : marble); gl_FragColor = vec4(clamp(q * safeLight(dy > 0.0 ? -up : up, vec3(20.0, dy > 0.0 ? 3.9 : 0.0, -R - w)), 0.0, 1.0), 1.0); return; }
     if (s == so) { float y = o.y + d.y * tz - k * H, f = fract((y - 0.05) / 0.457); vec3 q = f > 0.74 ? gap : book; if (uEmD.z > 0.5 && emAt(vec2(floor((o.x + d.x * tz) / uG.x), k + uEmD.w)) > 0.5) q = vec3(0.62); gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, y, -W)), 0.0, 1.0), 1.0); return; }
     t = tz;
   }
   float tr = (s * R - o.z) / dz; if (tB < tr) { gl_FragColor = vec4(clamp(eB, 0.0, 1.0), 1.0); return; }
-  float y = o.y + d.y * tr, yy = y - floor((y + 0.47) / H) * H, f = max(0.5 * px * tr * (1.0 + abs(d.y / dz)), 0.004), wide = clamp(f / H * 2.0, 0.0, 1.0);
+  float y = o.y + d.y * tr, yy = y - floor((y + 0.47) / H) * H, r2 = 2.0 * uTan.x / max(uRes.x, 1.0), f = max(0.5 * tr * length(vec2(r2 * (uRot[0].y - d.y / dz * uRot[0].z), px * (uRot[1].y - d.y / dz * uRot[1].z))), 0.004), yr = yy / H, fn = 2.0 * f / H;      // yr: where in its floor, fn: floors in a pixel
   float m = d.y / abs(dz), back = clamp(yy + m * 2.4, 0.0, 3.9);   // height at which this ray meets the shelves behind the railing
   if (uEmD.z > 0.5) { float e = emShare(vec2((o.x + d.x * (s * W - o.z) / dz) / uG.x, (y + 0.47) / H + uEmD.w), vec2(max(0.5 * px * tr / uG.x, 1e-4), max(f / H, 1e-3))); book = mix(book, vec3(0.62), e); gap = mix(gap, vec3(0.50), e); }
   vec3 books = mix(book, gap, 0.24 + (share(fract((back - 0.05) / 0.457), max(f / 0.457, 0.02), 0.74, 0.96) - 0.24) * (1.0 - smoothstep(0.3, 0.7, 2.0 * f / 0.457))), ceil = marble * 0.88, floo = mix(marble, carpet, clamp((uRun.y - uRun.x) / (W - R), 0.0, 1.0));
-  vec3 q = yy + m * 2.4 > 3.9 ? ceil : yy + m * 2.4 < 0.0 ? floo : books; float ent = share(yy, f, -0.47, 0.0) + share(yy, f, 3.83, 4.3), rail = share(yy, f, 0.0, 1.1) * 0.62;
-  q = mix(q, marble * 0.92, clamp(ent + rail, 0.0, 1.0)); q = mix(q, m > 0.0 ? marble * 0.82 : mix(marble, floo, 0.4) * 0.92, wide);
+  float M = abs(m) * 2.4 / H, top = 3.9 / H, ent = band(yr, fn, -0.47 / H, 0.0), rail = floor((y + 0.47) / H) * H < lowest(o.x + d.x * tr) ? 0.0 : band(yr, fn, 0.0, 1.1 / H) * 0.62;      // the lowest floor has none
+  vec3 q = mix(books, m > 0.0 ? ceil : floo, m > 0.0 ? band(yr, fn, max(0.0, top - M), top) : band(yr, fn, 0.0, min(M, top))); q = mix(q, marble * 0.92, clamp(ent + rail, 0.0, 1.0));
   gl_FragColor = vec4(clamp(q * safeLight(vec3(0.0, 0.0, 1.0), vec3(20.0, 1.5, -R)) * 1.06, 0.0, 1.0), 1.0);
 }`;
 // which shaders are in use; LK.matVer makes every material of ours look for its shader again
@@ -131,7 +131,7 @@ LK.warm = async say => {
 function safeTick(dt) { if (!scene3 || (SAFE.t += dt) < 1) return; SAFE.t = 0; SAFE.n++; const bad = safeLook(SAFE.n < 4); if (bad && !SAFE.on) goSafe(bad); }
 // the phone took the picture away (memory, other apps): three.js builds everything again, we refill the pictures taken at start-up
 function safeContext(cv) {
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); SAFE.lost++; SAFE.n = 99;      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); SAFE.lost++; SAFE.n = 99; farLost();      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
     safeLog('the phone took the graphics memory away (' + SAFE.lost + ')'); clearTimeout(SAFE.lt); SAFE.lt = setTimeout(() => toast('The picture is gone for the moment. If it does not come back, open the page again.', 6000), 5000); }, false);
   cv.addEventListener('webglcontextrestored', () => { clearTimeout(SAFE.lt); setTimeout(() => { try {
     POST.w = 0; POST.okPx = 0; STILL.whole = false; POST.other = null; STILL.kept = false; SAFE.seen = 0; renderer.info.programs.forEach(p => { p.safeOk = false; }); if (FAR.t0) { FAR.tkey = ''; } if (LK.quality === 'Auto') { LK.auto.i = Math.max(0, LK.auto.i - 2); lkApplyQ(LKA[LK.auto.i]); }

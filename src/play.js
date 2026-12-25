@@ -68,7 +68,7 @@ window.addEventListener('keydown', e => {
   if (k === 'shift') pl.sprint = true;
   if (k === 'e' && !e.repeat) { if (canGrab()) grabRail(); else interact(); }
   if (k === 'q' && !e.repeat) dropHeld(false);
-  if (k === 't' && !e.repeat) dropHeld(true);
+  if (k === 't' && !e.repeat) { if (LOB.on) sayOpen(); else dropHeld(true); }
   if (/^[1-9]$/.test(k) && !e.repeat) { if (navStack[navStack.length - 1] === 'actSheet') { const a = pendingActs && pendingActs[+k - 1]; if (a) { closeAll(); runAct(a); } } else if (!sheetOpen()) quickAct(+k - 1); }   // the numbers in the label and in the list
   if (k === 'b' && !e.repeat && CARRY.list.length && !sheetOpen()) $('hBooks').click();
   if (k === 'g' && !e.repeat) grabRail();
@@ -229,7 +229,7 @@ function startLoop() { if (looping) return; looping = true; lastT = performance.
 function frame(now) {
   if (FP.on) { looping = false; return; }
   requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now();
-  let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25; if (LOB.on) { lobFrame(now, dt); SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1; return; }
+  let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25; if (LOB.on) { lobFrame(now, dt); shotTick(now); SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1; return; }
   acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; }
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   /*@dev*/
@@ -239,7 +239,7 @@ function frame(now) {
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
   fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(dt); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
   if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
-  if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else render(); }
+  if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else { render(); shotTick(now); } }
   SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;
 }
 // Behind a half-open panel (shelf, note, kiosk) the view may use about a fifth of the graphics chip's time. At full rate a
@@ -293,6 +293,7 @@ function streaks(dt, k) {
   for (let i = 0; i < streak.n; i++) { const s = streak.seed[i], y = ((s[2] + streak.t) % 40 + 40) % 40 - 20; P.setXYZ(i * 2, cx + s[0], cy + y, cz + s[1]); P.setXYZ(i * 2 + 1, cx + s[0], cy + y - len, cz + s[1]); }
   P.needsUpdate = true; streak.mesh.material.opacity = k * 0.5;
 }
+let fallNowLast = '';
 function fallFx(dt) {
   const sp = pl.falling ? Math.min(1, -pl.vy / PH.TERM) : 0;
   const w = $('wind'); if (w && w.style.display !== 'none') w.style.display = 'none';
@@ -301,7 +302,7 @@ function fallFx(dt) {
   document.body.classList.toggle('falling', fallUi);
   $('bGrab').classList.toggle('hidden', !fallUi); $('bGrab').textContent = canGrab() ? 'Grab the railing' + (hasKeys() ? ' (G)' : '') : 'Too far to grab'; $('bGrab').disabled = !canGrab(); $('bWake').classList.toggle('hidden', !fallUi);
   $('fallInfo').classList.toggle('hidden', !fallUi);
-  if (fallUi) $('fallInfo').textContent = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s';
+  if (fallUi) { const t = 'Falling ' + Math.round(-pl.vy) + ' m/s · ' + Math.round(pl.fallT) + ' s'; if (t !== fallNowLast) $('fallNow').textContent = fallNowLast = t; }      // under it the time to the bottom: fall-fast.js, etaTick
   if (camera) { const want = T.fov + sp * 18; if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } }
   if (audio && audio.g && !FF.on) { soundRamp(audio.g, T.sound ? sp * sp * SND_WIND : 0); audio.f.frequency.value = 300 + sp * 900; }   // the speed squared: it comes up gently
 }
@@ -333,14 +334,33 @@ function updateHud(force) {
   $('wClock').textContent = clockStr(st.time); $('wDay').textContent = dayStr(st.time);
   $('stairs').classList.toggle('hidden', !inStairwell() || !!pose || sheetOpen() || ed.on || st.fly);
   /*@dev*/
+  if (railMark || pl.railShow) railMarks(devOn && devHud && pl.railShow);
   if (devOn && devHud) {
     const info = renderer ? renderer.info.render : { calls: 0, triangles: 0 };
     const w = st.lastWhy;
-    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nfeet ${Math.round(st.y * 100)} cm  rail top ${Math.round(((RL.find(r => r[3] > 0 && r[3] < G.floorH) || [])[3] || 0) * 100)} cm${pl.rail ? '  ON RAIL' : ''}\nlayout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
+    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nfeet ${Math.round(st.y * 100)} cm  rail top ${Math.round(((RL.find(r => r[3] > 0 && r[3] < G.floorH) || [])[3] || 0) * 100)} cm${pl.rail ? '  ON RAIL' : ''}\n${pl.railShow ? railNote() : ''}layout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
       (w ? `book A: ${w.alen} digits, top [${w.ahi.join(',')}] low [${w.alo.join(',')}]\nr=${w.r} Q ${w.qlen}d floor code ${w.flen}d seg code ${w.slen}d` : 'book A: none open');
   }
   /*@/dev*/
 }
+/*@dev*/
+// the "Rail walk" scene: two lines on the edges of where you can stand, and how far you are from them
+let railMark = null;
+const railHere = () => RL.find(r => r[3] > 0 && r[3] < G.floorH && Math.abs(Math.abs(st.z) - Math.abs(r[2])) < 2 && r[2] * st.z > 0);
+function railMarks(on) {
+  const r = on && railHere();
+  if (!railMark) {
+    if (!r) return; const p = []; for (const s of [-1, 1]) p.push(-200, 0, s * RAIL.HALF, 264, 0, s * RAIL.HALF);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    railMark = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x00c853, depthTest: false, fog: false })); railMark.renderOrder = 9; railMark.frustumCulled = false; scene.add(railMark);
+  }
+  railMark.visible = !!r; if (r) railMark.position.set(0, r[3] + 0.005, r[2]);
+}
+function railNote() {
+  const r = railHere(); if (!r) return ''; const d = (Math.abs(st.z) - Math.abs(r[2])) * 100, w = RAIL.HALF * 100;
+  return `edges ${-w}..+${w} cm (+ walkway side)\nyou ${d >= 0 ? '+' : ''}${d.toFixed(1)}  ${Math.abs(d) <= w ? (w - Math.abs(d)).toFixed(1) + ' cm to the nearer edge' : 'off it'}\n`;
+}
+/*@/dev*/
 function stairsJump(dir) { // phone shortcut inside the stairwell: the same spot one floor up or down
   const fade = $('fade'); fade.style.opacity = 1; recEvent('stairs', dir);
   setTimeout(() => { stepPlace(dir, 0); st.y = Math.max(st.y, 0.02); pl.vy = 0; toast((dir > 0 ? 'Up to floor ' : 'Down to floor ') + numShort(st.floor), 1400); fade.style.opacity = 0; }, 220);
