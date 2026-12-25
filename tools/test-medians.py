@@ -8,7 +8,7 @@ def ok(name, x, info=''):
     global bad; print(('PASS ' if x else 'FAIL ') + name + ('' if x else '  ' + str(info))); bad += not x
 
 t = c.checks_of('PASS tab: playing on never stands still  longest stop 120 ms\nFAIL pc: back to the lobby (900 ms) never stands still  longest stop 620 ms\n'
-                'FAIL slow phone, tapped at once: in the lobby within about 2 s  2708 {"a":1}\nPASS phone, slow chip: no stop  {"worst":273,"n":5}\nPASS no errors')
+                'FAIL slow phone, tapped at once: in the lobby within about 2 s  2708 {"worst":131}\nPASS phone, slow chip: no stop  {"worst":273,"n":5}\nPASS no errors')
 ok('the times are read', [v for _, v in t.values()] == [120, 620, 2708, 273, None], t)
 ok('the tap time is not part of a name', 'pc: back to the lobby never stands still' in t, t)
 

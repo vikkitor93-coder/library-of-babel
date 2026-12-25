@@ -15,7 +15,7 @@ CACHE = pathlib.Path(os.environ.get('TEST_CACHE') or ROOT.parent / '.test-cache'
 FAILLINE = re.compile(r'^\s*(FAIL\b|not ok\b)|RUN FAILED|^CRASH\b|\b[1-9]\d* FAILED\b', re.M)
 
 # timing tests that read the built page they are given, so that the released page can be run through them for comparison
-COMPARE = {'freeze', 'turn', 'lobby-freeze', 'start', 'speed', 'lod', 'fallfast-timed', 'letterpic', 'lens', 'mp-first', 'sound', 'world'}   # times, and pixels drawn by another driver
+COMPARE = {'freeze', 'freeze-short', 'turn', 'lobby-freeze', 'start', 'speed', 'lod', 'fallfast-timed', 'letterpic', 'lens', 'mp-first', 'sound', 'world'}   # times, and pixels drawn by another driver
 
 def fails_of(text):
     """{name of a failed check: the first time in its line, in ms, or None}"""
@@ -38,7 +38,7 @@ TESTS = {n: v for n, v in TESTS.items() if (ROOT / re.search(r'test/[\w-]+\.js',
 FULL = [n for n, v in TESTS.items() if v[0] != 'quick']
 
 # ---------- a timing entry that fails: the new and the released page measured in turn, judged by the median of each check ----------
-TIMING = {'freeze', 'turn', 'lobby-freeze', 'start', 'speed', 'lod', 'fallfast-timed'}   # of COMPARE, those that measure time
+TIMING = {'freeze', 'freeze-short', 'turn', 'lobby-freeze', 'start', 'speed', 'lod', 'fallfast-timed'}   # of COMPARE, those that measure time
 # the checks where less time is better: only these are compared by their times; every other one passes or fails as the released page's does
 TIMED = re.compile(r'stands? still|no stop|within about|after reading|before the big shader')
 
@@ -49,7 +49,8 @@ def checks_of(text):
         m = re.match(r'\s*(PASS|FAIL)\s+(.*)', l)
         if not m: continue
         rest = re.sub(r' \(\d+ ms\)', '', m.group(2)); name = re.split(r'\s{2,}| \(', rest)[0]; tail = rest[len(name):]
-        v = re.search(r'longest stop (\d+)', tail) or re.search(r'"worst":(\d+)', tail) or re.search(r'(\d+) ?ms\b', tail) or re.match(r'\s+(\d+) \{', tail)
+        # a time before a bracket of details is the check's own; "worst" in there is something else (the longest single step)
+        v = re.search(r'longest stop (\d+)', tail) or re.match(r'\s+(\d+) \{', tail) or re.search(r'"worst":(\d+)', tail) or re.search(r'(\d+) ?ms\b', tail)
         v = int(v.group(1)) if v else None; ok = m.group(1) == 'PASS'
         if name in got: ok = ok and got[name][0]; v = max([x for x in (v, got[name][1]) if x is not None], default=None)
         got[name] = (ok, v)
