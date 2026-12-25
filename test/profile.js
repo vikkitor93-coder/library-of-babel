@@ -169,13 +169,13 @@ const seed = async old => {
       await B.context().close(); await C.context().close();
     }
     if (part('players')) {
-      const B = await fresh(size, OLD); await E(B, () => BabelMyB.loaded); const first = await E(B, dump);
+      const B = await fresh(size, OLD); await E(B, () => BabelMyB.loaded); const first = await still(B);
       await Promise.all([B.waitForEvent('load'), E(B, () => { BabelProfile.addPlayer('Robin'); })]); await ready(B); await E(B, () => BabelMyB.loaded);
       const r = await E(B, () => ({ own: FP.own.length, life: FP.life, who: JSON.parse(localStorage.getItem(BabelKeys.ls('who'))), db: BabelKeys.db, list: BabelKeys.players().list.length }));
       ok(n + 'a new player starts with nothing of the other one', r.own === 0 && !r.life && r.who === 'Robin' && r.db !== 'babel-look2' && r.list === 2, r);
       await E(B, () => BabelProfile.sample(1, 500)); await again(B); ok(n + 'and keeps their own things', await E(B, () => FP.own.length === 1));
       await Promise.all([B.waitForEvent('load'), E(B, () => { BabelProfile.toPlayer('1'); })]); await ready(B); await E(B, () => BabelMyB.loaded);
-      ok(n + 'back to the first player: everything as it was', await E(B, dump) === first);
+      const back = await still(B); ok(n + 'back to the first player: everything as it was', back === first, back === first ? '' : diff(first, back));
       await Promise.all([B.waitForEvent('load'), E(B, () => { BabelProfile.afresh(); })]); await ready(B); await E(B, () => BabelMyB.loaded);
       const f = await E(B, () => ({ own: FP.own.length, finds: FP.finds.length, life: FP.life, bm: localStorage.getItem(BabelKeys.ls('bm')), quality: localStorage.getItem('babel.look2.quality'), list: BabelKeys.players().list.length }));
       ok(n + 'starting afresh empties the player and leaves the device alone', !f.own && !f.finds && !f.life && (!f.bm || f.bm === '[]') && f.quality === '"Low"' && f.list === 2, f);
@@ -183,6 +183,7 @@ const seed = async old => {
     }
     if (part('ui')) {
       const B = await fresh(size, OLD); await E(B, () => BabelMyB.loaded);
+      await E(B, () => localStorage.removeItem(BabelKeys.ls('nudged'))); await again(B); await B.waitForTimeout(500);   // (it showed already while the old things were put there)
       await shot(B, 'front', size);
       ok(n + 'the reminder to save shows once', await E(B, () => !!document.getElementById('fpNudge')));
       await again(B); ok(n + 'and not again the same month', await E(B, () => !document.getElementById('fpNudge')));
@@ -206,7 +207,7 @@ const seed = async old => {
       // sending in: the whole text can be looked at first, and the card says what became of it
       await E(C, () => { BabelProfile.sent('own1aaa', { id: 'X1', status: 'waiting' }); BabelProfile.sent('gutenberg|7', { id: 'X2', status: 'shown' }); });
       ok(n + 'a sent book says it waits, or is shown to everyone', await E(C, () => BabelProfile.stateOf('own1aaa') === 'waiting' && BabelProfile.stateOf('ownrb2bbb') === 'shown'));
-      await E(C, () => { FP.sel.A = 'own1aaa'; FP.draw(); document.querySelector('#fpA .pf-mark').scrollIntoView({ block: 'center' }); }); await shot(C, 'sent', size);
+      await E(C, () => { FP.sel.sabc = 'own1aaa'; FP.draw(); document.querySelector('#fpsabc .pf-mark').scrollIntoView({ block: 'center' }); }); await shot(C, 'sent', size);
       await B.context().close(); await C.context().close();
     }
     if (part('big') && size[0] === 'phone') {
