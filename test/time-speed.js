@@ -22,7 +22,7 @@ const server = a => {
     if (o.server) await p.addInitScript(server, Object.assign({ t0: Date.now(), day1: DAY1, wrong: 0 }, o.server));
     const E = (f, a) => p.evaluate(f, a), W = ms => p.waitForTimeout(ms), until = (f, ms, a) => p.waitForFunction(f, a, { timeout: ms || 60000, polling: 100 }).then(() => true, () => false);
     const read = () => E(() => ({ t: BabelTests.st.time, own: BabelTime.own(), mode: BabelTime.mode, rate: BabelTime.rate, real: BabelTime.real, day: BabelTime.day(), clock: document.getElementById('wClock').textContent, sign: document.getElementById('wDay').textContent, mark: document.getElementById('wWorld').getAttribute('aria-label'), toast: document.getElementById('toast').textContent, shown: !document.getElementById('wWorld').classList.contains('hidden'), lobby: BabelLobby.on, mp: BabelMP.MP.state, note: BabelMP.MP.note, msgs: BabelMP.MP.msgs.length }));
-    const lobby = async () => { await p.goto('http://app.test/?seed=7'); await until(() => window.FP && FP.ready, 180000); await E(() => document.getElementById('fpIn').click()); await until(() => BabelLobby.on, 240000); };
+    const lobby = async () => { await p.goto('http://app.test/');   /* (with ?seed= the way in leads to the library) */ await until(() => window.FP && FP.ready, 180000); await E(() => document.getElementById('fpIn').click()); await until(() => BabelLobby.on, 240000); };
     const library = async () => { await p.goto('http://app.test/?seed=7'); await p.waitForFunction(() => window.BabelTests && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 180000 }); await E(() => { window.__noRender = true; }); await W(600); };
     return { p, E, W, until, read, lobby, library, ctx };
   };
@@ -31,7 +31,7 @@ const server = a => {
     const up = await q.until(() => BabelTime.mode === 'world', 120000); ok('joined: the shared clock is up', up, up ? undefined : await q.read());
     let c = await q.read(); ok('real time: the true time of day in UTC, day 2 is 25 December, with a device clock a day wrong', c.real && c.day === 2 && c.clock === '13:47' && c.sign === 'YEAR 000000, DAY 2' && Math.abs(c.rate - 1 / 60) < 1e-9, c);
     ok('the mark on the sign says so', c.shown && c.mark === 'Real time (UTC)', c.mark);
-    await q.until(() => /real time \(UTC\)/.test(document.getElementById('toast').textContent), 20000); c = await q.read(); ok('one line the first time', /^The shared lobby runs on real time \(UTC\): day 2, 13:47\.$/.test(c.toast), c.toast);
+    await q.W(2000); c = await q.read(); ok('joining adds no line', !/shared lobby|own time/i.test(c.toast), c.toast);
     const a = await q.E(() => [performance.now(), BabelTime.now()]); await q.W(6000); const z = await q.E(() => [performance.now(), BabelTime.now()]); const per = (z[1] - a[1]) * 60 / ((z[0] - a[0]) / 1000); ok('one real second is one second on it', Math.abs(per - 1) < 0.01, per);
     const g = await q.E(() => new Promise(done => { const out = []; BabelTime.joinWorld({ now: Date.UTC(2026, 11, 26, 9, 30), start: Date.UTC(2026, 11, 24, 6), speed: 1 / 60 }, 0); out.push([0, BabelTime.hands(), BabelTests.st.time]); const t0 = performance.now(), f = () => { out.push([performance.now() - t0, BabelTime.hands(), BabelTests.st.time]); if (performance.now() - t0 < 1500) requestAnimationFrame(f); else done(out); }; setTimeout(f, 100); }));
     const first = g[0], last = g[g.length - 1]; ok('a resync glides the hands, about a second, then they show the time', Math.abs(first[1] - first[2]) > 5 && Math.abs(last[1] - last[2]) < 0.01, [first, last, g.length]);
@@ -39,7 +39,7 @@ const server = a => {
     // the library keeps one's own time; the lobby the real one
     await q.E(() => BabelTime.restore(2 * 1440 + 600)); await q.E(() => BabelLobby.lobLeave()); ok('into the library', await q.until(() => !BabelLobby.on, 300000));
     c = await q.read(); ok('the own time comes back where it stood', c.mode === 'own' && c.t >= 3480 && c.t < 3500 && !c.shown && Math.abs(c.rate - 1) < 1e-9, c);
-    await q.until(() => /own time again/.test(document.getElementById('toast').textContent), 40000); c = await q.read(); ok('said in one line', /^Your own time again: day 3, 10:0\d\.$/.test(c.toast), c.toast);
+    await q.until(() => /own time again/.test(document.getElementById('toast').textContent), 40000); c = await q.read(); ok('said in one line', /^Your own time again in the library: day 3, 10:0\d\. The shared lobby keeps real time \(UTC\)\.$/.test(c.toast), c.toast);
     const before = c.t; await q.E(() => BabelLobby.go()); ok('back in the lobby: the real clock', await q.until(() => BabelLobby.on && BabelTime.mode === 'world', 60000));
     c = await q.read(); ok('and it is the server\u2019s', c.day === 3 && c.clock.startsWith('09:3') && c.own >= before && c.own < before + 8, c);
     await q.E(() => BabelLobby.lobLeave()); await q.until(() => !BabelLobby.on, 60000); await q.W(3000); c = await q.read(); ok('each line only once', !/own time again/.test(c.toast) && c.mode === 'own', c.toast);
@@ -48,7 +48,6 @@ const server = a => {
   if (part('old')) {
     const q = await open({ server: { at: Date.now(), old: true } }); await q.lobby(); await q.until(() => BabelTime.mode === 'world', 40000); const c = await q.read();
     ok('the server of before: its quick clock, shown as before', !c.real && Math.abs(c.rate - 1) < 1e-9 && c.t >= 460 && c.t < 480 && c.day === 1 && c.mark === 'Shared time', c);
-    await q.until(() => /shared lobby/.test(document.getElementById('toast').textContent), 20000); ok('and not called real time', !/real/i.test(await q.E(() => document.getElementById('toast').textContent)));
     await q.ctx.close();
   }
   if (part('speed')) {

@@ -28,15 +28,14 @@ const BabelTime = window.BabelTime = (() => {
   function swap(m) {   // the other clock takes over. Changing clocks is not a new dawn (checkDawn): nothing is put back for it
     mode = m; if (m === 'world') { if (held == null) held = st.time; st.time = worldNow(); } else if (held != null) { st.time = held; held = null; }
     lastDay = null; $('wWorld').classList.toggle('hidden', m !== 'world'); $('wWorld').setAttribute('aria-label', real() ? 'Real time (UTC)' : 'Shared time'); $('wWorld').querySelector('title').textContent = real() ? 'Real time (UTC)' : 'Shared time';
-    show(); sayOnce(m);
+    show();
   }
-  // one line the first time each way, after whatever is being said, and nothing stops for it
-  function sayOnce(m, tries) {
-    clearTimeout(sayT); const said = LS.get('timeSaid', {}); if (said[m]) return;
+  // one line, the first time the library is entered from the shared lobby (on joining nothing is said: the sign shows the clock). Nothing stops for it
+  function sayOnce(tries) {
+    clearTimeout(sayT); if (LS.get('timeSaid', 0)) return;
     sayT = setTimeout(() => {
-      if (mode !== m) return; if (document.body.classList.contains('said') || document.hidden) { if ((tries || 0) < 40) sayOnce(m, (tries || 0) + 1); return; }
-      LS.set('timeSaid', Object.assign(LS.get('timeSaid', {}), { [m]: 1 }));
-      toast(m === 'own' ? 'Your own time again: ' + line(st.time) + '.' : (real() ? 'The shared lobby runs on real time (UTC): ' : 'The shared lobby has its own clock: ') + line(st.time) + '.', 4500);
+      if (mode !== 'own' || !away) return; if (document.body.classList.contains('said') || document.hidden) { if ((tries || 0) < 40) sayOnce((tries || 0) + 1); return; }
+      LS.set('timeSaid', 1); toast('Your own time again in the library: ' + line(st.time) + '. The shared lobby keeps ' + (real() ? 'real time (UTC).' : 'its own clock.'), 5500);
     }, tries ? 700 : 60);
   }
   function slide(from) { if (typeof LOB === 'undefined' || !LOB.on || document.hidden || Math.abs(st.time - from) < 0.5) return; glide = { from, at: performance.now() }; slid = glide.at; }
@@ -60,7 +59,7 @@ const BabelTime = window.BabelTime = (() => {
     },
     leaveWorld() { W = null; glide = null; if (mode === 'world') swap('own'); },
     // lobby.js, on entering and on leaving the lobby
-    here(inLobby) { away = !inLobby; glide = null; if (inLobby && W && mode !== 'world') swap('world'); else if (!inLobby && mode === 'world') swap('own'); },
+    here(inLobby) { away = !inLobby; glide = null; if (inLobby && W && mode !== 'world') swap('world'); else if (!inLobby && mode === 'world') { swap('own'); sayOnce(); } },
     // a saved state is being put back (app.js)
     restore(t) { if (held == null) st.time = t; else held = t; },
     // sleeping or waking: on to the next dawn. false: it is the world's time, and nobody can sleep it forward
