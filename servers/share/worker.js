@@ -17,6 +17,7 @@
 //   GET  /owner            the owner's page (and /owner/... calls, which need the key)
 //   GET  /owner/limits     today's use of the free limits (needs the key)
 //   POST /q                the same desk from inside the game (see "the desk in the game")
+//   GET  /b/...            real books: asks a free source for the game's page (see "real books")
 // A path that is not listed here answers the same whatever is sent to it.
 //
 // New pictures: "show at once" (the default) or "wait for me", switched on the
@@ -46,6 +47,10 @@
 // - Painting titles and names are only filtered for links. While new pictures
 //   are shown at once, only reports and the owner take other unwanted content
 //   off the wall, after it has been up. "Wait for me" keeps it off.
+// - "Real books": the day's total is counted by each running instance and added
+//   to the store in lumps, so it is approximate. A pasted link's host is looked
+//   up before it is fetched, but its owner could change the answer in between
+//   (Cloudflare itself does not let a Worker reach private networks).
 // - When the Workers daily request limit is used up, Cloudflare answers with its
 //   own error page before this code runs.
 
@@ -103,7 +108,7 @@ let sweeping = null; // the sweep that is running now
 let sweepTried = 0;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     ownCounts().requests++;
     env = counted(env);
     const path = new URL(request.url).pathname;
@@ -111,6 +116,14 @@ export default {
     const origin = request.headers.get("Origin");
 
     if (method === "OPTIONS") return preflight(request, origin);
+
+    if (path.startsWith("/b/")) {
+      try {
+        return await books(request, env, ctx, origin);
+      } catch (err) {
+        return storeError(err, originAllowed(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {});
+      }
+    }
 
     if (path === DOOR && method === "POST") {
       try {
@@ -848,6 +861,7 @@ async function act(request, env) {
 // Cloudflare's free limits, checked in its documentation on 2026-12-23. The
 // daily ones start again at 00:00 UTC. They are for the whole account.
 // [id, words, limit, kind: "" a count, "s" GB-s, "b" bytes of storage]
+const BOOKS_A_DAY = 5000; // real books: searches and texts, everybody together
 const LIMITS = [
   ["requests", "Calls to the servers (both together)", 100000, ""],
   ["kvRead", "Reads of long links and paintings", 100000, ""],
@@ -860,6 +874,7 @@ const LIMITS = [
   ["doRowsRead", "Live lobby database reads", 5000000, ""],
   ["doRowsWritten", "Live lobby database writes", 100000, ""],
   ["doBytes", "Room used by the live lobby", 5e9, "b"],
+  ["books", "Real books: searches and texts fetched today (the game's own limit)", BOOKS_A_DAY, ""],
 ];
 const GRAPHQL = "https://api.cloudflare.com/client/v4/graphql";
 const CACHE_MS = 300000;
@@ -992,7 +1007,8 @@ async function limits(env) {
   const token = typeof env.CF_ANALYTICS_TOKEN === "string" ? env.CF_ANALYTICS_TOKEN.trim() : "";
   const account = typeof env.CF_ACCOUNT_ID === "string" ? env.CF_ACCOUNT_ID.trim() : "";
   const rows = (used) => LIMITS.filter(([id]) => id in used).map(([id, label, max, kind]) => ({ id, label, max, kind, used: used[id] }));
-  const partial = (note) => ({ source: "own", now, resetAt, since: ownCounts().since, note, rows: rows(ownCounts()), problems: [] });
+  const fetched = await booksToday(env);
+  const partial = (note) => ({ source: "own", now, resetAt, since: ownCounts().since, note, rows: rows({ ...ownCounts(), books: fetched }), problems: [] });
 
   if (!token && !account) {
     return partial("For the real totals of the whole account, add the Secret CF_ANALYTICS_TOKEN and the Text variable CF_ACCOUNT_ID to babel-share (steps in SETUP.md).");
@@ -1011,7 +1027,285 @@ async function limits(env) {
   if (!Object.keys(used).length) {
     return { ...partial("Cloudflare's numbers could not be read, so only this store's own counts are shown."), problems };
   }
-  return { source: "cloudflare", now, at, resetAt, rows: rows(used), problems };
+  return { source: "cloudflare", now, at, resetAt, rows: rows({ ...used, books: fetched }), problems };
+}
+
+// ---------- real books ----------
+//
+// The game searches free collections for real books and opens links that people
+// paste. The visitor's browser asks a source itself where the source lets it;
+// otherwise it asks here. This is not an open relay: GET only, only from the
+// game's page, only the addresses below (or a public https address that was
+// pasted), only text and EPUB answers, at most 10 MB and 20 seconds. Nothing of
+// the visitor is passed on, and nothing is kept or logged about who asked for
+// what. Project Gutenberg's own site is for people only and is never fetched;
+// its books come from the copies at the Internet Archive.
+//
+//   /b/ia/search?q=<words>&l=<language>   search the Internet Archive
+//   /b/pg/search?q=<words>&l=<language>   the same among the Project Gutenberg copies
+//   /b/pg/number/<n>                      the copy of Project Gutenberg book n
+//   /b/ia/meta/<item>                     what an item holds
+//   /b/ia/file/<item>/<file>              one text of an item
+//   /b/link?u=<https address>             a pasted link
+const BOOKS_LUMP = 50; // how many an instance counts before it adds them to the store
+const BOOK_SEARCHES_PER_HOUR = 60;
+const BOOK_TEXTS_PER_HOUR = 20;
+const BOOK_MAX = 10485760;
+const BOOK_MS = 20000;
+const BOOK_HOPS = 3; // redirects
+const BOOK_AGENT = "LibraryOfBabelGame/1.0 (+https://vikkitor93-coder.github.io/library-of-Babel/)";
+const BOOK_ITEM = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,119}$/;
+const BOOK_FILE = /\.(txt|md|html?|epub)$/i;
+const BOOK_LANGS = {
+  en: "eng English", is: "ice isl Icelandic", de: "ger deu German", fr: "fre fra French", es: "spa Spanish",
+  it: "ita Italian", pt: "por Portuguese", nl: "dut nld Dutch", da: "dan Danish", sv: "swe Swedish",
+  no: "nor Norwegian", la: "lat Latin",
+};
+const IA_STORAGE = /^(ia|dn)\d+\.(us|ca)\.archive\.org$/;
+// Names that only mean something inside a network, and hosts this server must not ask.
+const INSIDE_NAMES = /(^|\.)(localhost|local|localdomain|internal|intranet|private|corp|home|lan|arpa|onion|invalid|test)$/;
+const NEVER_ASK = /(^|\.)(gutenberg\.org|gutenberg\.net|pglaf\.org|gutendex\.com)$/;
+
+let bookCount = null; // { day, stored, fresh, asked }
+
+function bookDay() {
+  const day = new Date().toISOString().slice(0, 10);
+  if (!bookCount || bookCount.day !== day) bookCount = { day, stored: 0, fresh: 0, asked: false };
+  return bookCount;
+}
+
+async function storedBooks(env, day) {
+  const kept = await env.SHARES.get("bday", { type: "json" });
+  return kept && kept.day === day ? Number(kept.n) || 0 : 0;
+}
+
+async function booksToday(env) {
+  const count = bookDay();
+  if (hasStore(env)) count.stored = Math.max(count.stored, await storedBooks(env, count.day));
+  return count.stored + count.fresh;
+}
+
+// Counts one; false when the day's total is used up.
+async function bookFits(env) {
+  const count = bookDay();
+  if (!count.asked && hasStore(env)) {
+    count.asked = true;
+    try { count.stored = await storedBooks(env, count.day); } catch (e) {}
+  }
+  if (count.stored + count.fresh >= BOOKS_A_DAY) return false;
+  count.fresh++;
+  if (count.fresh >= BOOKS_LUMP && hasStore(env)) {
+    const lump = count.fresh;
+    count.fresh = 0;
+    count.stored += lump;
+    try {
+      count.stored = Math.max(count.stored, (await storedBooks(env, count.day)) + lump);
+      await env.SHARES.put("bday", JSON.stringify({ day: count.day, n: count.stored }));
+    } catch (e) {} // the store's free writes may be used up; the count in memory stays
+  }
+  return true;
+}
+
+class BookProblem extends Error {
+  constructor(status, code) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function privateAddress(ip) {
+  if (ip.includes(":")) {
+    // Only ordinary global addresses (2000::/3), without the ranges that carry an IPv4 address inside.
+    const a = ip.toLowerCase();
+    return !/^[23][0-9a-f]{3}:/.test(a) || /^2002:/.test(a) || /^2001:(0{1,4})?:/.test(a) || /^2001:0?db8:/.test(a);
+  }
+  const [a, b] = ip.split(".").map(Number);
+  return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || b === 0)) || (a === 198 && (b === 18 || b === 19));
+}
+
+// A pasted address, or one a redirect leads to: public, https, written as a name.
+async function publicAddress(url, own, signal) {
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== "https:" || url.username || url.password || url.port) throw new BookProblem(400, "refused");
+  // The URL parser turns every way of writing a number (2130706433, 0x7f.1) into four parts.
+  if (host.startsWith("[") || /^[\d.]+$/.test(host) || !host.includes(".") || host.endsWith(".")) throw new BookProblem(400, "refused");
+  if (INSIDE_NAMES.test(host) || NEVER_ASK.test(host) || host === own) throw new BookProblem(400, "refused");
+  let found = 0;
+  for (const type of ["A", "AAAA"]) {
+    let answer = null;
+    try {
+      const r = await fetch("https://cloudflare-dns.com/dns-query?name=" + encodeURIComponent(host) + "&type=" + type, {
+        headers: { Accept: "application/dns-json" }, signal,
+      });
+      answer = r.ok ? await r.json() : null;
+    } catch (e) {
+      if (signal.aborted) throw new BookProblem(504, "slow");
+    }
+    if (!answer) throw new BookProblem(502, "down");
+    for (const record of answer.Answer || []) {
+      if (record.type !== 1 && record.type !== 28) continue; // (CNAME lines lead to these)
+      if (privateAddress(String(record.data))) throw new BookProblem(400, "refused");
+      found++;
+    }
+  }
+  if (!found) throw new BookProblem(404, "gone");
+}
+
+// Asks, following at most BOOK_HOPS redirects; check(url) has to pass every step.
+async function bookAsk(first, check, signal) {
+  let url = new URL(first);
+  for (let hop = 0; ; hop++) {
+    await check(url);
+    let r;
+    try {
+      r = await fetch(url.href, { method: "GET", redirect: "manual", signal, headers: { "User-Agent": BOOK_AGENT, Accept: "text/*, application/epub+zip, application/json;q=0.9, */*;q=0.1" } });
+    } catch (e) {
+      throw new BookProblem(signal.aborted ? 504 : 502, signal.aborted ? "slow" : "down");
+    }
+    if (r.status < 300 || r.status >= 400) return { r, url };
+    const to = r.headers.get("Location");
+    if (r.body) await r.body.cancel();
+    if (!to || hop >= BOOK_HOPS) throw new BookProblem(502, "down");
+    try { url = new URL(to, url); } catch (e) { throw new BookProblem(502, "down"); }
+  }
+}
+
+function bookType(type, url, json) {
+  const kind = type.split(";")[0].trim().toLowerCase();
+  if (json) return kind === "application/json" || kind === "text/json" || kind === "text/javascript" || kind === "application/javascript";
+  if (/^(text\/(plain|html|markdown|x-markdown)|application\/(xhtml\+xml|epub\+zip))$/.test(kind)) return true;
+  // Some servers call every file "a file"; then its name has to say what it is.
+  return (kind === "" || kind === "application/octet-stream" || kind === "application/zip") && BOOK_FILE.test(url.pathname);
+}
+
+// Stops the answer when it grows past the limit (only needed when its length was not told).
+function capped(body) {
+  let total = 0;
+  return body.pipeThrough(new TransformStream({
+    transform(chunk, out) {
+      total += chunk.byteLength;
+      if (total > BOOK_MAX) out.error(new Error("too big"));
+      else out.enqueue(chunk);
+    },
+  }));
+}
+
+function bookAnswer(body, type, length, cors) {
+  const headers = {
+    ...cors,
+    "Content-Type": "application/octet-stream",
+    "Content-Disposition": 'attachment; filename="book"',
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+    "X-Book-Type": type.replace(/[^\x20-\x7e]/g, "").slice(0, 100),
+    "Access-Control-Expose-Headers": "Content-Length, X-Book-Type",
+  };
+  if (length) headers["Content-Length"] = String(length);
+  return new Response(body, { status: 200, headers });
+}
+
+function iaSearch(query, lang, gutenberg) {
+  const words = query.normalize("NFC").split(/[^\p{L}\p{N}]+/u).filter((w) => w && !/^(AND|OR|NOT|TO)$/.test(w)).slice(0, 8);
+  if (!words.length) throw new BookProblem(400, "refused");
+  const w = words.join(" ");
+  const q = [
+    "(title:(" + w + ") OR creator:(" + w + "))",
+    "mediatype:texts",
+    "format:(DjVuTXT OR Text)",
+    "-collection:(inlibrary OR printdisabled OR lendinglibrary)",
+    "-access-restricted-item:true",
+    gutenberg ? "collection:gutenberg" : "-collection:gutenberg",
+  ];
+  if (Object.hasOwn(BOOK_LANGS, lang)) q.push("language:(" + [lang, ...BOOK_LANGS[lang].split(" ")].join(" OR ") + ")");
+  return "https://archive.org/advancedsearch.php?q=" + encodeURIComponent(q.join(" AND ")) +
+    ["identifier", "title", "creator", "date", "language", "licenseurl", "possible-copyright-status", "collection", "imagecount"].map((f) => "&fl[]=" + f).join("") +
+    "&sort[]=downloads+desc&rows=15&output=json";
+}
+
+// Which address a /b/ path stands for, and what its redirects may lead to.
+function bookRoute(url, signal) {
+  const path = url.pathname.slice(3);
+  const only = (ok) => async (to) => { if (to.protocol !== "https:" || to.username || to.password || to.port || !ok(to)) throw new BookProblem(502, "down"); };
+  const archive = (start) => only((to) => to.hostname === "archive.org" && to.pathname.startsWith(start));
+  let m;
+  if ((m = /^(ia|pg)\/search$/.exec(path))) {
+    const to = iaSearch((url.searchParams.get("q") || "").slice(0, 200), url.searchParams.get("l") || "", m[1] === "pg");
+    return { to, json: true, check: archive("/advancedsearch.php") };
+  }
+  if ((m = /^pg\/number\/([1-9]\d{0,4})$/.exec(path))) {
+    const q = "collection:gutenberg AND identifier:*" + m[1].padStart(5, "0") + "gut";
+    return { to: "https://archive.org/advancedsearch.php?q=" + encodeURIComponent(q) + "&fl[]=identifier&fl[]=title&fl[]=creator&rows=1&output=json", json: true, check: archive("/advancedsearch.php") };
+  }
+  if ((m = /^ia\/meta\/([^/]+)$/.exec(path)) && BOOK_ITEM.test(m[1])) {
+    return { to: "https://archive.org/metadata/" + m[1], json: true, check: archive("/metadata/") };
+  }
+  if ((m = /^ia\/file\/([^/]+)\/(.+)$/.exec(path)) && BOOK_ITEM.test(m[1])) {
+    const item = m[1];
+    let parts;
+    try { parts = m[2].split("/").map(decodeURIComponent); } catch (e) { return null; }
+    if (parts.some((p) => !p || p === "." || p === ".." || /[\\\/\x00-\x1f]/.test(p)) || !BOOK_FILE.test(parts[parts.length - 1])) return null;
+    const check = only((to) =>
+      (to.hostname === "archive.org" && to.pathname.startsWith("/download/" + item + "/")) ||
+      (IA_STORAGE.test(to.hostname) && new RegExp("^/\\d+/items/" + item.replace(/\./g, "\\.") + "/").test(to.pathname)));
+    return { to: "https://archive.org/download/" + item + "/" + parts.map(encodeURIComponent).join("/"), check, text: true, keep: true };
+  }
+  if (path === "link") {
+    let to;
+    try { to = new URL((url.searchParams.get("u") || "").slice(0, 2000)); } catch (e) { throw new BookProblem(400, "refused"); }
+    to.hash = "";
+    return { to: to.href, check: (next) => publicAddress(next, url.hostname, signal), text: true };
+  }
+  return null;
+}
+
+async function books(request, env, ctx, origin) {
+  if (request.method !== "GET") return json(405, { error: "method" }, { Allow: "GET, OPTIONS" });
+  if (!originAllowed(origin)) return json(403, { error: "origin" }, { Vary: "Origin" });
+  const cors = { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
+  const url = new URL(request.url);
+  const signal = AbortSignal.timeout(BOOK_MS);
+  try {
+    const route = bookRoute(url, signal);
+    if (!route) return json(404, { error: "not_found" }, cors);
+    const fits = route.text
+      ? await underLimit(request, "btext", BOOK_TEXTS_PER_HOUR)
+      : await underLimit(request, "bsearch", BOOK_SEARCHES_PER_HOUR);
+    if (!fits) return json(429, { error: "slow_down" }, { ...cors, "Retry-After": "3600" });
+    if (!(await bookFits(env))) return json(429, { error: "day" }, cors);
+
+    // A text of the Internet Archive that was just fetched is kept at Cloudflare for a day.
+    // (The key holds the item and file only, nothing of who asked.)
+    const cache = route.keep && typeof caches !== "undefined" ? caches.default : null;
+    const key = cache && new Request(url.origin + url.pathname);
+    if (cache) {
+      const hit = await cache.match(key);
+      if (hit) return bookAnswer(hit.body, hit.headers.get("Content-Type") || "", Number(hit.headers.get("Content-Length")) || 0, cors);
+    }
+
+    const { r, url: last } = await bookAsk(route.to, route.check, signal);
+    const drop = async (status, code) => { if (r.body) await r.body.cancel(); throw new BookProblem(status, code); };
+    if (r.status === 404 || r.status === 410 || r.status === 401 || r.status === 403) await drop(404, "gone");
+    if (r.status !== 200 || !r.body) await drop(502, "down");
+    const type = r.headers.get("Content-Type") || "";
+    if (!bookType(type, last, route.json)) await drop(route.json ? 502 : 415, route.json ? "down" : "not_text");
+    // A compressed answer is opened on the way, so its told length is not the length that goes out.
+    const packed = !["", "identity"].includes(r.headers.get("Content-Encoding") || "");
+    const length = packed ? 0 : Number(r.headers.get("Content-Length")) || 0;
+    if (length > BOOK_MAX) await drop(413, "too_big");
+
+    let body = length ? r.body : capped(r.body);
+    if (cache && ctx && length) {
+      const [out, kept] = body.tee();
+      body = out;
+      ctx.waitUntil(cache.put(key, new Response(kept, { headers: { "Content-Type": type, "Content-Length": String(length), "Cache-Control": "public, max-age=86400" } })).catch(() => {}));
+    }
+    return bookAnswer(body, type, length, cors);
+  } catch (err) {
+    if (err instanceof BookProblem) return json(err.status, { error: err.code }, cors);
+    throw err;
+  }
 }
 
 function ownerPage() {
