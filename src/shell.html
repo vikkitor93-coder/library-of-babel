@@ -371,6 +371,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
   <label class="f" style="display:block;margin-top:12px">Text<textarea id="ownText" rows="11" placeholder="Paste it here"></textarea></label>
   <label class="f" style="display:block;margin-top:12px">Or a text file<input id="ownFile" type="file" accept=".txt,.text,.md,text/plain"></label>
   <p class="small" id="ownMsg" role="status"></p>
+  <button type="button" class="wide" id="ownReal">Search real books, or paste a link</button>
   <button type="button" class="pri wide" id="ownGo">Put it on the shelf</button><p class="small">It stays on this phone. Up to 1.3 million letters fit into one book.</p></div></div></section>
 <section id="lifeSheet" class="sheet hidden" aria-label="Your Life"><div class="sh-head"><h2>Your Life</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><div class="card"><p class="small" style="margin-top:0">Answer what you like and skip the rest. Only the name is needed. Your answers stay on this phone, and you can change them.</p><div id="lifeList"></div><p class="small" id="lifeMsg" role="status"></p><button type="button" class="pri wide" id="lifeGo">Find my book</button></div></div></section>
 
@@ -379,10 +380,24 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 #fText{font-size:17px;line-height:28px;padding:5px 12px 3px;background:var(--field) repeating-linear-gradient(180deg,transparent 0 27px,rgba(92,120,150,.32) 27px 28px) 0 4px;min-height:124px;background-attachment:local}
 #fOut>.card>.card{border-left:3px solid var(--ox);border-radius:0 3px 3px 0}
 #fOut .vol p{margin:8px 0}
+#fTabs{margin:0 0 12px}#fTabs button{flex:1;font-size:17px}
+#fReal button.ox{background:var(--ox);color:var(--ivory);border-color:#4a0f11;font-weight:500;font-size:17px}
+#fReal button.ox:hover:not(:disabled){background-color:#83262a}
+#fReal .f input,#rbLink{display:block;width:100%;box-sizing:border-box;min-height:44px}
+#fReal .row{align-items:flex-end}#fReal select{display:block;width:100%;min-height:44px}#rbGo{flex:1 1 110px}
+#rbPaste summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font:400 16px/1.2 var(--cond);color:var(--ox);text-decoration:underline}
+#rbProg{display:block;width:100%;height:14px;accent-color:var(--ox)}
+#rbMsg{margin:0 2px 12px;font:400 15px/1.35 var(--cond)}#rbMsg:empty{display:none}#rbMsg.bad{color:var(--ox)}
+.rb>.big{font:500 18px/1.25 var(--cond);overflow-wrap:anywhere}.rb p{margin:3px 0}
+.rbdo{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.rbdo button{flex:1 1 auto}.rbshow{margin-top:8px}.rbshow:empty{display:none}
+#fReal a{color:var(--ox);overflow-wrap:anywhere}
 </style>
 <section id="finder" class="sheet hidden" aria-label="Book finder">
   <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2>Find a passage</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
   <div class="sh-body">
+    <div class="row two" id="fTabs" role="tablist" aria-label="What to look for"><button type="button" id="fTabAny" class="on" role="tab" aria-selected="true">Any text</button><button type="button" id="fTabReal" role="tab" aria-selected="false">Real books</button></div>
+    <div id="fReal" class="hidden"></div>
+    <div id="fAny">
     <div class="card">
     <label class="small" for="fText" style="display:block;margin-bottom:9px">Type or paste any text. The library has a book that holds it. A long text continues in the next volume.</label>
     <textarea id="fText" rows="4" placeholder="It was a dark and stormy night">It was a dark and stormy night</textarea>
@@ -402,6 +417,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
       <label style="flex-basis:150px">Around it <select id="fSur"><option value="random">Random letters</option><option value="page">Blank page</option><option value="blank">Whole book blank</option></select></label>
     </div></div>
     <div id="fRecent"></div>
+    </div>
   </div>
 </section>
 
