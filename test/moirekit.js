@@ -1,7 +1,8 @@
 // Shared by test/moire.js and tools/moire-pics.js: opens the page on a phone's screen and gives it a small set of tools (window.__moi) to draw a crop of a view
 // at any step of the picture quality, the same crop as a reference (many samples a pixel, put together in linear light), and to compare the two.
 //   __moi.go(view)                    stand there: { x, z, y, yaw, pitch, time }
-//   __moi.step(name)                  'a0' .. 'a7' a step of Auto, 'easy' the simple far view (at step a2), 'lite' the real one of the first kind, 'safe'
+//   __moi.step(name)                  a step of Auto by its pixels per CSS pixel: '0.7' .. '2.2', with '+' the one that draws the far lines at the pixels of the screen (a page without
+//                                     such a step: the plain one); 'easy' the simple far view (at step 1), 'lite' the real one of the first kind, 'safe'
 //   __moi.shot(crop)                  the crop as the page draws it at this step, in linear light: { pic, out } (the picture itself, and the canvas after the last pass, without glow and
 //                                     vignette), each { w, h, d, x0, y0, sx, sy } (x0, y0: its corner in pixels, sx, sy: pixels per CSS pixel)
 //   __moi.ref(crop, per, self)        the reference: per samples for one CSS pixel along each side, every floor by itself. self: the simple far view against itself
@@ -20,7 +21,9 @@ function inPage() {
   // The reference draws every floor by itself, however small: the same shader without its table (lod 0). The page's own switch for it (uTab.x -1), or, on a page from before that, its text changed here
   let own = false; const truth = () => { if (F.crop) { own = true; return F.mat; } if (!K.refMat) { const m = F.mat.clone(), a = m.fragmentShader; m.uniforms = F.mat.uniforms; m.fragmentShader = a.replace(/if \(!inTab\) lod = max\(lod, smoothstep\([^;]*;/, 'lod = 0.0;').replace(/if \(low\) lod = smoothstep\([^;]*;/, ''); if (m.fragmentShader.length > a.length - 60) throw new Error('the reference could not be made: the shader has changed'); K.refMat = m; } return K.refMat; };
   K.level = n => { L.quality = 'Medium'; L.setQuality('Auto', true); L.auto.i = n; L.setQuality('Auto', true); L.quality = 'held'; };
-  K.step = s => { now = s; if (s !== 'safe' && L.safe.on) { L.setQuality('Medium'); } if (s === 'safe') { L.setQuality('Safe', true); L.quality = 'Safe'; } else K.level(s[0] === 'a' ? +s[1] : 2); if (s !== 'safe') F.mesh.material = s === 'easy' ? F.easy : s === 'lite' ? F.lite : F.mat; W.scene.updateMatrixWorld(); K.shake(); };
+  { const was = L.auto.i; K.steps = []; for (let i = 0; i < 12; i++) { L.auto.i = i; L.quality = 'Medium'; try { L.setQuality('Auto', true); } catch (e) { break; } if (!L.q) break; K.steps.push({ i, pr: L.q.pr, lines: !!L.q.lines }); } L.auto.i = was; L.setQuality('Auto', true); }
+  const levelOf = s => { const pr = parseFloat(s), l = K.steps.filter(q => q.pr === pr); if (!l.length) throw new Error('no step ' + s); return (l.find(q => q.lines === /\+$/.test(s)) || l[0]).i; };
+  K.step = s => { now = s; if (s !== 'safe' && L.safe.on) { L.setQuality('Medium'); } if (s === 'safe') { L.setQuality('Safe', true); L.quality = 'Safe'; } else K.level(levelOf(parseFloat(s) ? s : '1')); if (s !== 'safe') F.mesh.material = s === 'easy' ? F.easy : s === 'lite' ? F.lite : F.mat; W.scene.updateMatrixWorld(); K.shake(); };
   // one ordinary picture (it sets everything that follows from where the player is)
   K.shake = () => { window.__noRender = false; W.render(); window.__noRender = true; };
   K.go = o => { B.setSpeed(1.5); Object.assign(st, { paused: true, time: o.time == null ? 600 : o.time, x: o.x, z: o.z, y: o.y == null ? 0.03 : o.y, yaw: o.yaw, pitch: o.pitch || 0, fly: true, vx: 0, vz: 0 }); if (B.pl) { B.pl.vx = B.pl.vz = B.pl.vy = 0; B.pl.falling = false; } L.snapTime(); L.view = null; B.edgeTick(); B.NPC.off = true; if (window.BabelFarPeople) BabelFarPeople.on = false; K.shake(); K.shake(); };

@@ -118,11 +118,10 @@ vec3 facade(float yy, float xl, float k, float X, float sx, float m, float fy, f
   float w = smoothstep(0.18, 0.34, fy), lv = clamp(log2(max(mix(0.75 * fy, 0.5, w), 1e-4)) + 5.0, 0.0, 4.0), g = lines(fy) * (1.0 + 0.57 * w), e = uEmD.z > 0.5 ? emShare(vec2(X, k + uEmD.w + (yy - uPRail.z) / uG.y), vec2(max(0.5 * fx, 1e-4), max(0.5 * fy, 1e-3))) : 0.0;
   if (g < 0.01) return facMix(ph, r, 5.0, z, e); vec3 c = facMix(ph, r, lv, z, e); if (w < 0.01) return c; vec3 a = facMix(ph, r, 5.0, z, e); return max(a + g * (c - a), 0.0);
 }
-// the whole way to it, for the last pass. p: place in the picture (-1 .. 1), px: size of a pixel in it
-uniform mat3 uARot; uniform vec3 uAEye; uniform vec2 uATan;
-bool farSide(vec2 p, vec2 px) { return abs(uAEye.z) < uG.z || sign(uAEye.z) * dot(vec3(uARot[0].z, uARot[1].z, uARot[2].z), vec3(p * uATan, -1.0)) < length(vec2(uARot[0].z, uARot[1].z) * px * uATan); }      // does it look across at all? (or into our own gallery, where a trace of glow could be taken for the mark). px: so far beside the line it still counts
-vec3 farAgain(vec2 p, vec2 px) {
-  vec3 o = uAEye, d = uARot * vec3(p * uATan, -1.0), dx = uARot * vec3(px.x * uATan.x, 0.0, 0.0), dy = uARot * vec3(0.0, px.y * uATan.y, 0.0); if (abs(d.z) < 1e-6) d.z = 1e-6;
+// the whole way to it, for the last pass. d: the ray, dx, dy: its change from one pixel to the next
+uniform vec3 uAEye;
+vec3 farAgain(vec3 d, vec3 dx, vec3 dy) {
+  vec3 o = uAEye; if (abs(d.z) < 1e-6) d.z = 1e-6;
   float s = d.z > 0.0 ? 1.0 : -1.0; if (abs(o.z) > uG.z) { s = o.z > 0.0 ? -1.0 : 1.0; d.z = s * max(s * d.z, 1e-6); }      // from the walkway: always across, also for a pixel just beside the line where the far side ends
   float t = (s * uG.z - o.z) / d.z, L = uG.x, H = uG.y; vec3 q = o + d * t, gx = t * (dx - d * (dx.z / d.z)), gy = t * (dy - d * (dy.z / d.z)); float k = floor((q.y - uPRail.z) / H), xl = mod(q.x, L); if (s > 0.0) xl = L - xl;
   return facade(q.y - k * H, xl, k, (o.x + d.x * (s * uG.w - o.z) / d.z) / L, -s * d.x / abs(d.z), d.y / abs(d.z), length(vec2(gx.y, gy.y)) / H, length(vec2(gx.x, gy.x)) / L * (s * uG.w - o.z) / (s * uG.z - o.z)) * lkDim(t * length(d));

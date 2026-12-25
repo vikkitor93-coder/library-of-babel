@@ -5827,10 +5827,11 @@ function lkBaked(o, src, parts) {
 // ---------- finishing: bloom, vignette, fine dither ----------
 const POST = { mark: (8 / 255).toFixed(7), rt: null, b: [], t: null, w: 0, h: 0, ms: 0, scn: null, cam: null, quad: null };
 const POST_VS = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-function postMat(fs, u, ext) { return new THREE.ShaderMaterial({ uniforms: u, vertexShader: POST_VS, fragmentShader: 'varying vec2 vUv;\n' + (ext ? farSource(fs, {}) : fs), depthTest: false, depthWrite: false, extensions: ext || {} }); }
+const POST_RAY = 'uniform mat3 uARot; uniform vec2 uATan; varying vec2 vUv; varying vec3 vRay; void main() { vUv = position.xy * 0.5 + 0.5; vRay = uARot * vec3(position.xy * uATan, -1.0); gl_Position = vec4(position.xy, 0.0, 1.0); }';
+function postMat(fs, u, ext) { return new THREE.ShaderMaterial({ uniforms: u, vertexShader: ext ? POST_RAY : POST_VS, fragmentShader: 'varying vec2 vUv;\n' + (ext ? farSource(fs, {}) : fs), depthTest: false, depthWrite: false, extensions: ext || {} }); }
 function postInit() {
   POST.scn = new THREE.Scene(); POST.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-  POST.quad = new THREE.Mesh(g, null); POST.quad.frustumCulled = false; POST.scn.add(POST.quad); const V2 = () => new THREE.Vector2();
+  POST.quad = new THREE.Mesh(g, null); POST.quad.frustumCulled = false; POST.scn.add(POST.quad); const V2 = () => new THREE.Vector2(), V3 = () => new THREE.Vector3();
   // first step down (4x): keep what the materials marked as light (alpha), plus a little of anything nearly white
   POST.down0 = postMat('uniform sampler2D t; uniform vec2 px; vec3 f(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; float w = max(0.0, dot(l, vec3(0.3, 0.5, 0.2)) - 0.93); return l * max(0.0, 1.0 - c.a - ' + POST.mark + ') * 1.55 + l * w * 0.5; } void main() { gl_FragColor = vec4(sqrt(0.25 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0))) * 0.5), 1.0); }', { t: { value: null }, px: { value: V2() } });
   POST.down = postMat('uniform sampler2D t; uniform vec2 px; vec3 f(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; return c * c; } void main() { gl_FragColor = vec4(sqrt(0.5 * f(vec2(0.0)) + 0.125 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0)))), 1.0); }', { t: { value: null }, px: { value: V2() } });
@@ -5839,15 +5840,16 @@ function postInit() {
   // The last pass: glow, vignette, a fine dither, and the picture brought to the size of the screen. What the far view took from its table (a mark in the alpha channel, POST.mark:
   // lines too fine for this picture's pixels) is drawn here again with the pixels of the screen: a few reads of the table, and only there. So the lines run on
   // as far towards the vanishing point as the screen can show them, also where the picture itself is small
-  const last = grow => postMat(LK.GLSL + LINES + FAR_LINES + `uniform sampler2D t, tb; uniform vec2 px, uOut; uniform float kb, asp, vg;
+  const last = grow => postMat(LK.GLSL + LINES + FAR_LINES + `uniform sampler2D t, tb; uniform vec2 px; uniform float kb, asp, vg; uniform vec3 uAX, uAY, uLX, uLY; uniform float uLn; varying vec3 vRay;
     float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec4 q0 = texture2D(t, vUv); ` + grow + `
-      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x; vec2 at = vUv * 2.0 - 1.0; if (m > 0.06 && farSide(at, 3.0 * px)) { vec3 hi = lkSrgb(farAgain(at, 2.0 / uOut)), e = abs(hi - c); if (m > 0.94 && max(e.r, max(e.g, e.b)) < 0.3) c = hi; else c += m * (hi - lkSrgb(farAgain(at, 2.0 * px))); }
+      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x; if (uLn > 0.5 && m > 0.06 && (abs(uAEye.z) < uG.z || sign(uAEye.z) * vRay.z < 1.5 * (abs(uLX.z) + abs(uLY.z)))) { // across the chasm, not into our own gallery, where a trace of glow could look like the mark
+        vec3 hi = lkSrgb(farAgain(vRay, uAX, uAY)), e = abs(hi - c); if (m > 0.94 && max(e.r, max(e.g, e.b)) < 0.3) c = hi; else c += m * (hi - lkSrgb(farAgain(vRay, uLX, uLY))); }
       vec3 l = c * c, b = texture2D(tb, vUv).rgb; b = b * b * 2.0 * kb; l = 1.0 - (1.0 - l) * (1.0 - min(b, 0.98));
       vec2 q = (vUv - 0.5) * vec2(min(1.0, asp * 1.35), 1.0); float v = 1.0 - vg * smoothstep(0.12, 0.92, dot(q, q) * 2.6); c = sqrt(l * v);
       gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
-    }`, Object.assign({}, LK.U, { t: { value: null }, tb: { value: null }, px: { value: V2() }, uOut: { value: V2() }, kb: { value: 1 }, asp: { value: 1 }, vg: { value: 0.62 }, tFac: { value: LKX.white }, uARot: { value: new THREE.Matrix3() }, uATan: { value: V2() }, uAEye: { value: new THREE.Vector3() } }), { shaderTextureLOD: true });
+    }`, Object.assign({}, LK.U, { t: { value: null }, tb: { value: null }, px: { value: V2() }, uLn: { value: 0 }, uAX: { value: V3() }, uAY: { value: V3() }, uLX: { value: V3() }, uLY: { value: V3() }, kb: { value: 1 }, asp: { value: 1 }, vg: { value: 0.62 }, tFac: { value: LKX.white }, uARot: { value: new THREE.Matrix3() }, uATan: { value: V2() }, uAEye: { value: new THREE.Vector3() } }), { shaderTextureLOD: true });
   // enlarged: Catmull-Rom in 5 reads, a little extra bite where there is detail, and never beyond the darkest and lightest of the four pixels around, so no halos
   POST.fine = last(`vec2 p = vUv / px - 0.5, i = floor(p), f = p - i, c0 = (i + 0.5) * px; const float A = 0.75;
       vec2 f2 = f * f, f3 = f2 * f, w0 = -A * f3 + 2.0 * A * f2 - A * f, w1 = (2.0 - A) * f3 + (A - 3.0) * f2 + 1.0, w2 = (A - 2.0) * f3 + (3.0 - 2.0 * A) * f2 + A * f, w3 = A * f3 - A * f2, w12 = w1 + w2;
@@ -5856,6 +5858,7 @@ function postInit() {
       vec3 a0 = texture2D(t, c0).rgb, a1 = texture2D(t, c0 + vec2(px.x, 0.0)).rgb, a2 = texture2D(t, c0 + vec2(0.0, px.y)).rgb, a3 = texture2D(t, c0 + px).rgb, lo = min(min(a0, a1), min(a2, a3)), hi0 = max(max(a0, a1), max(a2, a3));
       c = clamp(c, lo, hi0);`);
   POST.out = last('vec3 c = q0.rgb;');
+  POST.copy = postMat('uniform sampler2D t; void main() { gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }', { t: { value: null } });
   POST.put = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { t: { value: null }, d: { value: null } }, depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'precision highp float; precision highp sampler2D; uniform sampler2D t, d; out vec4 o; void main() { ivec2 p = ivec2(gl_FragCoord.xy); o = texelFetch(t, p, 0); gl_FragDepth = texelFetch(d, p, 0).r; }' });
 }
 POST.made = POST.count = 0; const postFree = o => { if (o) { o.rt.dispose(); o.b.forEach(r => r.dispose()); o.t.forEach(r => r.dispose()); } };
@@ -5879,12 +5882,14 @@ function postPass(mat, src, dst, src2) { const u = mat.uniforms; u.t.value = src
 const lkOut = () => typeof LOB !== 'undefined' && (LOB.on || LOB.opening) ? LK.out0 || (LK.out0 = new THREE.WebGLRenderTarget(64, 64)) : null;
 const lkSizeV = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
 function lkRender(scn, cam) {
-  const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(lkOut()); renderer.render(scn, cam); LK.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, kind: 'full' }; return; } LK.sizeOf(T.pr, lkSizeV); renderer.setClearColor(0x000000, 1); const fine = renderer.domElement.width > lkSizeV.x + 1 && (LK.big() || Q.uq > 1);      // enlarged with crisp edges (nine reads for every pixel of the screen): not on the lighter steps of a phone
+  const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(lkOut()); renderer.render(scn, cam); LK.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, kind: 'full' }; return; } LK.sizeOf(T.pr, lkSizeV); renderer.setClearColor(0x000000, 1); const grown = renderer.domElement.width > lkSizeV.x + 1, fine = grown && LK.big();      // enlarged with crisp edges on a large screen; for a phone nine reads for every pixel of the screen are too much
   if (!POST.scn) postInit(); if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
   stillFine(scn, cam); if (POST.w !== lkSizeV.x || POST.h !== lkSizeV.y) if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
   const kind = stillDraw(scn, cam); if (kind === 'skip') { LK.stats = Object.assign({}, LK.stats, { kind, calls: 0, tris: 0 }); return; }
   const calls = STILL.calls, tris = STILL.tris, B = POST.b, S = POST.t, ac = renderer.autoClear; renderer.autoClear = false;
-  const om = fine ? POST.fine : POST.out, u = om.uniforms, P = cam.projectionMatrix.elements, dst = lkOut(), cv = dst || renderer.domElement; u.asp.value = lkSizeV.x / lkSizeV.y; u.uOut.value.set(cv.width, cv.height); u.tFac.value = FAR.t1 ? FAR.t1.texture : LKX.white; u.uARot.value.setFromMatrix4(cam.matrixWorld); u.uAEye.value.setFromMatrixPosition(cam.matrixWorld); u.uATan.value.set(1 / P[0], 1 / P[5]);
+  const om = fine ? POST.fine : POST.out, u = om.uniforms, P = cam.projectionMatrix.elements, dst = lkOut(), cv = dst || renderer.domElement; u.asp.value = lkSizeV.x / lkSizeV.y; u.tFac.value = FAR.t1 ? FAR.t1.texture : LKX.white; const m = u.uARot.value.setFromMatrix4(cam.matrixWorld); u.uAEye.value.setFromMatrixPosition(cam.matrixWorld); u.uATan.value.set(1 / P[0], 1 / P[5]); u.uLn.value = grown && FAR.t1 ? 1 : 0;
+  for (const [x, y, w, h] of [[u.uAX, u.uAY, cv.width, cv.height], [u.uLX, u.uLY, lkSizeV.x, lkSizeV.y]]) { x.value.set(2 / (P[0] * w), 0, 0).applyMatrix3(m); y.value.set(0, 2 / (P[5] * h), 0).applyMatrix3(m); }      // how the ray changes from one pixel to the next, on the screen and in the picture
+  if (!Q.post && !grown) { postPass(POST.copy, POST.rt, dst); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
   if (!Q.post) { u.tb.value = LKX.black; u.kb.value = 0; u.vg.value = 0; postPass(om, POST.rt, dst); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
   postPass(POST.down0, POST.rt, B[0]); postPass(POST.down, B[0], B[1]); postPass(POST.down, B[1], B[2]); postPass(POST.down, B[2], B[3]);
   postPass(POST.up, B[3], S[2], B[2]); postPass(POST.up, S[2], S[1], B[1]); postPass(POST.up, S[1], S[0], B[0]);
@@ -5950,7 +5955,10 @@ LK.bloom = 1.0; LK.vig = 0.62;
 // ---------- quality ----------
 // pr: pixels per CSS pixel (capped by the phone's own), uq: shader detail 0..2, post: finishing pass, ms: edge smoothing samples, rep: reach of real balusters in metres
 const LKQ = { Low: { pr: 1, uq: 0, post: false, ms: 4, rep: 9 }, Medium: { pr: 1.25, uq: 1, post: true, ms: 4, rep: 13 }, High: { pr: 1.75, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, Ultra: { pr: 2.6, uq: 2, post: true, ms: 4, rep: 24, ns: 4 } };
-const LKA = [{ pr: 0.7, uq: 0, post: false, ms: 4, rep: 9 }, { pr: 0.85, uq: 0, post: true, ms: 2, rep: 9 }, { pr: 1, uq: 1, post: true, ms: 2, rep: 11 }, { pr: 1.2, uq: 1, post: true, ms: 4, rep: 13 }, { pr: 1.4, uq: 2, post: true, ms: 4, rep: 15 }, { pr: 1.6, uq: 2, post: true, ms: 4, rep: 17 }, { pr: 1.85, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, { pr: 2.2, uq: 2, post: true, ms: 4, rep: 20, ns: 2 }];
+// lines: on a phone the canvas has the pixels of the screen, and the finest far lines are drawn with those (POST). For the vanishing point that does more than a finer picture, so Auto takes
+// it first; but it costs about as much as the next finer picture, so the three lightest steps go without
+const LKA = [{ pr: 0.7, uq: 0, post: false, ms: 4, rep: 9 }, { pr: 0.85, uq: 0, post: true, ms: 2, rep: 9 }, { pr: 1, uq: 1, post: true, ms: 2, rep: 11 }, { pr: 1, uq: 1, post: true, ms: 2, rep: 11 }, { pr: 1.2, uq: 1, post: true, ms: 4, rep: 13 }, { pr: 1.4, uq: 2, post: true, ms: 4, rep: 15 }, { pr: 1.6, uq: 2, post: true, ms: 4, rep: 17 }, { pr: 1.85, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, { pr: 2.2, uq: 2, post: true, ms: 4, rep: 20, ns: 2 }];
+LKA.forEach((q, i) => { q.lines = i > 2; });
 LK.qualityNames = ['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Safe']; LK.quality = 'Auto'; LK.auto = { i: Math.max(0, Math.min(LKA.length - 1, LS.get('autoLevel3', 0))), cap: LKA.length - 1, n: 0, sum: 0, good: 0, capT: 0, kept: 0, wait: 1.5, last: 0 }; LK.q = LKA[LK.auto.i];
 // The levels were made for a phone (360 x 644 = 0.23 million CSS pixels). A tablet has five times as many and got five times the work at every level.
 // So a screen larger than LK.AREA gets fewer pixels per CSS pixel: on a tablet each level draws 2.2 times the phone's pixels, not 5.3 times
@@ -5964,9 +5972,9 @@ if (typeof ResizeObserver === 'function') try { new ResizeObserver(l => { const 
 LK.sizeOf = (pr, v) => { const d = pr >= LK.dpr() - 1e-4 ? LK.devSize() : null; return d ? v.set(d.w, d.h) : v.set(Math.max(2, Math.floor(LK.vw() * pr)), Math.max(2, Math.floor(LK.vh() * pr))); };
 LK.capped = pr => Math.min(pr, Math.sqrt(LK.MAXPX / Math.max(1, LK.vw() * LK.vh())));
 LK.prFor = pr => { const d = LK.dpr(), p = Math.min(d, pr * (LK.big() ? Math.sqrt(LK.AREA / (LK.vw() * LK.vh())) : 1)); return LK.capped(p > 0.94 * d ? d : p); };      // nearly as fine as the screen (2.6 of 2.625): exactly as fine, or sharp and soft stripes run through every pattern
-// The canvas: the pixels of the screen, whatever the picture has. The last pass brings the picture to them (POST), instead of the browser, which stretches it softly and by any fraction,
-// and draws the finest lines there itself. A large screen in motion: at most 2.4 times as fine as the picture
-LK.outFor = pr => SAFE.on || !LK.warmed || LK.outPlain ? pr : LK.capped(Math.min(LK.dpr(), LK.big() ? pr * 2.4 : 99));
+// The canvas. On a phone from the fourth step of Auto on: the pixels of the screen, whatever the picture has. The last pass brings the picture to them (POST), instead of the browser, which
+// stretches it by any fraction, and draws the finest lines there itself. On a large screen at most 2.4 times as fine as the picture
+LK.outFor = pr => SAFE.on || !LK.warmed || LK.outPlain ? pr : LK.big() ? LK.capped(Math.min(LK.dpr(), pr * 2.4)) : LK.q.lines ? LK.capped(LK.dpr()) : pr;
 LK.setFull = on => { LK.full = !!on; LS.set('fullSharp', LK.full); lkApplyQ(LK.q); };
 function lkApplyQ(q) { LK.q = q; if (LK.still) LK.still.hi = false; LK.repR = q.rep; T.pr = window.__forcePR || LK.prFor(q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
 LK.setQuality = (name, quiet) => {
@@ -6470,11 +6478,10 @@ vec3 facade(float yy, float xl, float k, float X, float sx, float m, float fy, f
   float w = smoothstep(0.18, 0.34, fy), lv = clamp(log2(max(mix(0.75 * fy, 0.5, w), 1e-4)) + 5.0, 0.0, 4.0), g = lines(fy) * (1.0 + 0.57 * w), e = uEmD.z > 0.5 ? emShare(vec2(X, k + uEmD.w + (yy - uPRail.z) / uG.y), vec2(max(0.5 * fx, 1e-4), max(0.5 * fy, 1e-3))) : 0.0;
   if (g < 0.01) return facMix(ph, r, 5.0, z, e); vec3 c = facMix(ph, r, lv, z, e); if (w < 0.01) return c; vec3 a = facMix(ph, r, 5.0, z, e); return max(a + g * (c - a), 0.0);
 }
-// the whole way to it, for the last pass. p: place in the picture (-1 .. 1), px: size of a pixel in it
-uniform mat3 uARot; uniform vec3 uAEye; uniform vec2 uATan;
-bool farSide(vec2 p, vec2 px) { return abs(uAEye.z) < uG.z || sign(uAEye.z) * dot(vec3(uARot[0].z, uARot[1].z, uARot[2].z), vec3(p * uATan, -1.0)) < length(vec2(uARot[0].z, uARot[1].z) * px * uATan); }      // does it look across at all? (or into our own gallery, where a trace of glow could be taken for the mark). px: so far beside the line it still counts
-vec3 farAgain(vec2 p, vec2 px) {
-  vec3 o = uAEye, d = uARot * vec3(p * uATan, -1.0), dx = uARot * vec3(px.x * uATan.x, 0.0, 0.0), dy = uARot * vec3(0.0, px.y * uATan.y, 0.0); if (abs(d.z) < 1e-6) d.z = 1e-6;
+// the whole way to it, for the last pass. d: the ray, dx, dy: its change from one pixel to the next
+uniform vec3 uAEye;
+vec3 farAgain(vec3 d, vec3 dx, vec3 dy) {
+  vec3 o = uAEye; if (abs(d.z) < 1e-6) d.z = 1e-6;
   float s = d.z > 0.0 ? 1.0 : -1.0; if (abs(o.z) > uG.z) { s = o.z > 0.0 ? -1.0 : 1.0; d.z = s * max(s * d.z, 1e-6); }      // from the walkway: always across, also for a pixel just beside the line where the far side ends
   float t = (s * uG.z - o.z) / d.z, L = uG.x, H = uG.y; vec3 q = o + d * t, gx = t * (dx - d * (dx.z / d.z)), gy = t * (dy - d * (dy.z / d.z)); float k = floor((q.y - uPRail.z) / H), xl = mod(q.x, L); if (s > 0.0) xl = L - xl;
   return facade(q.y - k * H, xl, k, (o.x + d.x * (s * uG.w - o.z) / d.z) / L, -s * d.x / abs(d.z), d.y / abs(d.z), length(vec2(gx.y, gy.y)) / H, length(vec2(gx.x, gy.x)) / L * (s * uG.w - o.z) / (s * uG.z - o.z)) * lkDim(t * length(d));
@@ -7266,7 +7273,7 @@ async function shadersAgain(then) { START.hold3D = true; try { await shadersFirs
 // ---------- shaders without waiting ----------
 const matList = () => { const g = new THREE.PlaneGeometry(1, 1), l = []; MATC.forEach(m => l.push(new THREE.Mesh(g, m))); return l.concat(lib.children); };      // the pictures of the far view draw single pieces, the library many at once: two programs each
 // the edge shader ('unseen') is in it too: first needed at the edge of the library, where a jump must not wait for it
-function warmList() { const l = []; if (PN.ready) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { heldPlace(); if (typeof ledWarm === 'function') ledWarm(); streaks(0, 0); ffInit(); const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } if (!POST.scn) postInit(); for (const k of ['down0', 'down', 'up', 'out', 'fine', 'put']) l.push(new THREE.Mesh(POST.quad.geometry, POST[k])); l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
+function warmList() { const l = []; if (PN.ready) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { heldPlace(); if (typeof ledWarm === 'function') ledWarm(); streaks(0, 0); ffInit(); const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } if (!POST.scn) postInit(); for (const k of ['down0', 'down', 'up', 'out', 'copy', 'put', LK.big() ? 'fine' : 'out']) l.push(new THREE.Mesh(POST.quad.geometry, POST[k])); l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
 async function shadersFirst(list, say, limit) { // true: every one is ready
   limit = limit || 90000;
   const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), real = gl.getProgramParameter, stop = {}, scn = new THREE.Scene(), t0 = performance.now(), seen = new Set(); let waiting = [], n = 0;
@@ -7339,7 +7346,7 @@ $('sSpeed').onchange = () => { SPEED.on = $('sSpeed').checked; LS.set('speedOn',
 const speedSize = () => { const e = renderer.domElement, w = POST.w || e.width, h = POST.h || e.height; return w + ' x ' + h + (e.width > w + 1 ? ', shown at ' + e.width + ' x ' + e.height : ''); };
 const speedQ = () => LK.quality + (LK.quality === 'Auto' ? ' ' + (LK.auto.i + 1) + '/' + LKA.length : '') + (LK.full ? ', full sharpness' : '');
 // one line for the settings: what is drawn now, of what the screen has. So one can see whether the setting is the reason for a soft picture
-function qualityNow() { const v = LK.sizeOf(T.pr, new THREE.Vector2()), s = LK.devSize(), q = SAFE.on ? 'Safe' : LK.quality === 'held' ? 'Auto' : LK.quality; return q + ': ' + (q === 'Auto' ? 'step ' + (LK.auto.i + 1) + ' of ' + LKA.length + ', ' : '') + v.x + ' x ' + v.y + ' of ' + s.w + ' x ' + s.h + ' pixels' + (!SAFE.on && FAR.mesh && !FAR.level ? ', simple far view' : ''); }
+function qualityNow() { const v = LK.sizeOf(T.pr, new THREE.Vector2()), s = LK.devSize(), q = SAFE.on ? 'Safe' : LK.quality === 'held' ? 'Auto' : LK.quality; return q + ': ' + (q === 'Auto' ? 'step ' + (LK.auto.i + 1) + ' of ' + LKA.length + ', ' : '') + v.x + ' x ' + v.y + ' of ' + s.w + ' x ' + s.h + ' pixels' + (!SAFE.on && FAR.mesh && !FAR.level ? ', simple far view' : LK.outFor(T.pr) > T.pr * 1.01 ? ', the far lines at ' + (LK.big() && LK.outFor(T.pr) < LK.dpr() - 0.01 ? 'more' : 'all') + ' of them' : ''); }
 LK.now = () => scene3 && renderer ? qualityNow() : '';
 function speedShow() {
   if (!SPEED.on) { if (SPEED.el) SPEED.el.style.display = 'none'; return; }
