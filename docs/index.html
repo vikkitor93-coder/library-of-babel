@@ -5887,7 +5887,7 @@ function lkRender(scn, cam) {
   stillFine(scn, cam); if (POST.w !== lkSizeV.x || POST.h !== lkSizeV.y) if (postSize(lkSizeV.x, lkSizeV.y, Q.ms) === false) { lkRender(scn, cam); return; }
   const kind = stillDraw(scn, cam); if (kind === 'skip') { LK.stats = Object.assign({}, LK.stats, { kind, calls: 0, tris: 0 }); return; }
   const calls = STILL.calls, tris = STILL.tris, B = POST.b, S = POST.t, ac = renderer.autoClear; renderer.autoClear = false;
-  const om = fine ? POST.fine : POST.out, u = om.uniforms, P = cam.projectionMatrix.elements, dst = lkOut(), cv = dst || renderer.domElement; u.asp.value = lkSizeV.x / lkSizeV.y; u.tFac.value = FAR.t1 ? FAR.t1.texture : LKX.white; const m = u.uARot.value.setFromMatrix4(cam.matrixWorld); u.uAEye.value.setFromMatrixPosition(cam.matrixWorld); u.uATan.value.set(1 / P[0], 1 / P[5]); u.uLn.value = grown && FAR.t1 ? 1 : 0;
+  const om = fine ? POST.fine : POST.out, u = om.uniforms, P = cam.projectionMatrix.elements, dst = lkOut(), cv = dst || renderer.domElement; u.asp.value = lkSizeV.x / lkSizeV.y; u.tFac.value = FAR.t1 ? FAR.t1.texture : LKX.white; const m = u.uARot.value.setFromMatrix4(cam.matrixWorld); u.uAEye.value.setFromMatrixPosition(cam.matrixWorld); u.uATan.value.set(1 / P[0], 1 / P[5]); u.uLn.value = grown && Q.lines && FAR.t1 ? 1 : 0;
   for (const [x, y, w, h] of [[u.uAX, u.uAY, cv.width, cv.height], [u.uLX, u.uLY, lkSizeV.x, lkSizeV.y]]) { x.value.set(2 / (P[0] * w), 0, 0).applyMatrix3(m); y.value.set(0, 2 / (P[5] * h), 0).applyMatrix3(m); }      // how the ray changes from one pixel to the next, on the screen and in the picture
   if (!Q.post && !grown) { postPass(POST.copy, POST.rt, dst); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
   if (!Q.post) { u.tb.value = LKX.black; u.kb.value = 0; u.vg.value = 0; postPass(om, POST.rt, dst); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
@@ -5956,7 +5956,7 @@ LK.bloom = 1.0; LK.vig = 0.62;
 // pr: pixels per CSS pixel (capped by the phone's own), uq: shader detail 0..2, post: finishing pass, ms: edge smoothing samples, rep: reach of real balusters in metres
 const LKQ = { Low: { pr: 1, uq: 0, post: false, ms: 4, rep: 9 }, Medium: { pr: 1.25, uq: 1, post: true, ms: 4, rep: 13 }, High: { pr: 1.75, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, Ultra: { pr: 2.6, uq: 2, post: true, ms: 4, rep: 24, ns: 4 } };
 // lines: on a phone the canvas has the pixels of the screen, and the finest far lines are drawn with those (POST). For the vanishing point that does more than a finer picture, so Auto takes
-// it first; but it costs about as much as the next finer picture, so the three lightest steps go without
+// it first; but it costs about as much as the next finer picture, so the three lightest steps go without, and so do the ones chosen by hand (they would cost up to a quarter more)
 const LKA = [{ pr: 0.7, uq: 0, post: false, ms: 4, rep: 9 }, { pr: 0.85, uq: 0, post: true, ms: 2, rep: 9 }, { pr: 1, uq: 1, post: true, ms: 2, rep: 11 }, { pr: 1, uq: 1, post: true, ms: 2, rep: 11 }, { pr: 1.2, uq: 1, post: true, ms: 4, rep: 13 }, { pr: 1.4, uq: 2, post: true, ms: 4, rep: 15 }, { pr: 1.6, uq: 2, post: true, ms: 4, rep: 17 }, { pr: 1.85, uq: 2, post: true, ms: 4, rep: 17, ns: 2 }, { pr: 2.2, uq: 2, post: true, ms: 4, rep: 20, ns: 2 }];
 LKA.forEach((q, i) => { q.lines = i > 2; });
 LK.qualityNames = ['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Safe']; LK.quality = 'Auto'; LK.auto = { i: Math.max(0, Math.min(LKA.length - 1, LS.get('autoLevel3', 0))), cap: LKA.length - 1, n: 0, sum: 0, good: 0, capT: 0, kept: 0, wait: 1.5, last: 0 }; LK.q = LKA[LK.auto.i];
@@ -7353,7 +7353,7 @@ $('sSpeed').onchange = () => { SPEED.on = $('sSpeed').checked; LS.set('speedOn',
 const speedSize = () => { const e = renderer.domElement, w = POST.w || e.width, h = POST.h || e.height; return w + ' x ' + h + (e.width > w + 1 ? ', shown at ' + e.width + ' x ' + e.height : ''); };
 const speedQ = () => LK.quality + (LK.quality === 'Auto' ? ' ' + (LK.auto.i + 1) + '/' + LKA.length : '') + (LK.full ? ', full sharpness' : '');
 // one line for the settings: what is drawn now, of what the screen has. So one can see whether the setting is the reason for a soft picture
-function qualityNow() { const v = LK.sizeOf(T.pr, new THREE.Vector2()), o = LK.sizeOf(LK.outFor(T.pr), new THREE.Vector2()), s = LK.devSize(), q = SAFE.on ? 'Safe' : LK.quality === 'held' ? 'Auto' : LK.quality; return q + ': ' + (q === 'Auto' ? 'step ' + (LK.auto.i + 1) + ' of ' + LKA.length + ', ' : '') + v.x + ' x ' + v.y + ' of ' + s.w + ' x ' + s.h + ' pixels' + (!SAFE.on && FAR.mesh && !FAR.level ? ', simple far view' : o.x > v.x + 1 ? ', far lines ' + o.x + ' x ' + o.y : ''); }
+function qualityNow() { const v = LK.sizeOf(T.pr, new THREE.Vector2()), o = LK.sizeOf(LK.outFor(T.pr), new THREE.Vector2()), s = LK.devSize(), q = SAFE.on ? 'Safe' : LK.quality === 'held' ? 'Auto' : LK.quality; return q + ': ' + (q === 'Auto' ? 'step ' + (LK.auto.i + 1) + ' of ' + LKA.length + ', ' : '') + v.x + ' x ' + v.y + ' of ' + s.w + ' x ' + s.h + ' pixels' + (!SAFE.on && FAR.mesh && !FAR.level ? ', simple far view' : LK.q.lines && o.x > v.x + 1 ? ', far lines ' + o.x + ' x ' + o.y : ''); }
 LK.now = () => scene3 && renderer ? qualityNow() : '';
 function speedShow() {
   if (!SPEED.on) { if (SPEED.el) SPEED.el.style.display = 'none'; return; }
@@ -7825,7 +7825,7 @@ function ensureSafe() {
   if (typeof fallQ !== 'undefined' && fallQ.shift) { fallQ.shift = 0; setFallOffset(0); }   // a new place replaces any floors still pending from a fall
   pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallT = 0; pl.settle = 20; pl.slip = null;
   if (!COL.boxes.length || st.fly) return;
-  if (!edgeReady() && Math.abs(st.z) < railZ()) { EDGE.safe = true; return; }   // out over the chasm, as after a fall to the bottom: whether there is ground is known when the edges are (edges.js, edgeRequest)
+  if (Math.abs(st.z) < railZ()) { if (!edgeReady()) { EDGE.safe = true; return; } edgeTick(); }   // out over the chasm, as after a fall to the bottom: whether there is ground is known when the edges are (edges.js, edgeRequest)
   cellBoxes(); const h = plH();
   const stuck = hitAt(st.x, st.y, st.z, h) >= 0;
   let floor = false; for (let d = 0; d <= 1.2 && !floor; d += 0.1) if (hitAt(st.x, st.y - d - 0.02, st.z, 0.02) >= 0) floor = true;
@@ -16737,7 +16737,7 @@ function watchDial(size, s) {
   const f = ledFloor(), p = numParts(f), txt = p.plain ? p.text.replace(/\u2212/g, '-') : (p.sign.replace(/\u2212/g, '-') + p.m.slice(0, 4)); g.fillStyle = '#15120f'; g.fillRect(-46, 52, 92, 28); g.fillStyle = '#f4eee0'; g.fillRect(-44, 54, 88, 24);
   pgT(g, P, txt, 0, 73, 19, { f: 'sign', c: blk, a: 'center', max: 84, min: 12 }); pgT(g, P, 'floor', 0, 46, 16.5, { f: 'sign', w: 400, c: blk, a: 'center' }); if (!p.plain) pgT(g, P, 'x 10^' + p.e, 0, 98, 16.5, { f: 'sign', w: 400, c: blk, a: 'center' });
   pgT(g, P, 'metres a second', 0, p.plain ? 111 : 120, 16.5, { f: 'sign', w: 400, c: red, a: 'center' });
-  WT.left = pl.falling && ETA.dial; if (WT.left) { pgT(g, P, 'to the bottom' + (WT.left[1] ? ', ' + WT.left[1] : ''), 0, -31, 14, { f: 'sign', w: 400, c: red, a: 'center', max: 104, min: 12 }); pgT(g, P, WT.left[0], 0, -12, 19, { f: 'sign', w: 600, c: red, a: 'center', max: 126, min: 13 }); }      // how long the fall still takes: under it, between the 9 and the 3, there is room for the longest number
+  WT.left = pl.falling && ETA.dial; if (WT.left) { pgT(g, P, 'to the bottom' + (WT.left[1] ? ', ' + WT.left[1] : ''), 0, -31, 15, { f: 'sign', w: 400, c: red, a: 'center', max: 110, min: 14.2 }); pgT(g, P, WT.left[0], 0, -12, 19, { f: 'sign', w: 600, c: red, a: 'center', max: 134, min: 14.2 }); }      // how long the fall still takes: under it, between the 9 and the 3, there is room for the longest number
   // the hands: hours and minutes in black, the speed in red
   const t = ledTime(), mi = t % 60, ho = (t / 60) % 12, hand = (a, l, wd, c) => { g.save(); g.rotate(a * Math.PI / 180); g.fillStyle = c; g.beginPath(); g.moveTo(-wd, 10); g.lineTo(-wd * 0.6, -l); g.lineTo(0, -l - 6); g.lineTo(wd * 0.6, -l); g.lineTo(wd, 10); g.closePath(); g.fill(); g.restore(); };
   hand(ho * 30, 52, 4, blk); hand(mi * 6, 80, 2.8, blk);

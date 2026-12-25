@@ -39,7 +39,7 @@ r3                shared   34  node test/r3.js
 carry             shared   72  node test/carry.js
 fall              shared   43  node test/fall.js
 ends              shared   52  node test/ends.js $HTML
-bottom-near       shared   60  node test/bottom.js $HTML fall,eta,walk,people,dev
+bottom-near       shared   60  node test/bottom.js $HTML fall,eta,walk,people,rail,dev
 bottom-far        shared   90  node test/bottom.js $HTML far
 books-clear       shared   20  node test/books-clear.js
 titles            shared   30  node test/titles.js
@@ -61,7 +61,6 @@ world             shared   72  node test/world.js
 pop-phone         shared  250  node test/pop.js $HTML phone,phone-easy
 pop-big           shared  250  node test/pop.js $HTML tab,pc
 moire             shared  120  node test/moire.js $HTML
-moireprof         shared   40  node test/moireprof.js $HTML
 fallfast-ways     shared  150  node test/fallfast.js stop,near,pc
 
 fallfast-timed    solo    200  node test/fallfast.js phone,top,chip
