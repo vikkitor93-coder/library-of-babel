@@ -15496,13 +15496,13 @@ const BabelProfile = (function () {
         const o = parse(dec.decode(body.subarray(4, 4 + jn))); part = { t: o.t, k: o.k, v: unpack(o.v, body.subarray(4 + jn)) };
       } catch (e) { throw e.why ? e : fail(BROKEN); }
       if (i === 0) { if (part.t !== 'about' || !isObj(part.v) || !Number.isInteger(part.v.parts)) throw fail(BROKEN); about = part.v; about.locked = !!H.head.lock; if (onlyAbout) return about; }
-      else { check(part); if (take) await take(part); }
+      else { try { check(part); } catch (e) { e.part = part.t + ' ' + part.k; throw e; } if (take) await take(part); }
       i++;
     }
   }
 
   // ---------- is a part what it says it is? Never trusted: it came in a file ----------
-  const ID = /^[A-Za-z0-9_:.|~-]{1,90}$/, id = x => typeof x === 'string' && ID.test(x) && !BAD(x);
+  const ID = /^[A-Za-z0-9_:.,|~-]{1,90}$/, id = x => typeof x === 'string' && ID.test(x) && !BAD(x);
   const NUM = ['side', 'shelf', 'vol', 'page', 'words', 'df', 'ds', 'across', 'down', 'frames', 'shots', 'fw', 'fh', 'width', 'height', 'x', 'y', 'z', 'yaw', 'pitch'];
   const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'shared', 'freported', 'reported'];
   const MAPS = ['lay', 'life', 'read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks', 'state', 'before-square', 'mpMe'];

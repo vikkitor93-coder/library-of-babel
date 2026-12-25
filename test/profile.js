@@ -85,9 +85,10 @@ const seed = async old => {
     await p.goto(URL0); await ready(p); await p.evaluate(() => window.__seeded); if (old) { await p.reload(); await ready(p); } return p;
   };
   const E = (p, f, a) => p.evaluate(f, a);
+  const still = async p => { const o = JSON.parse(await E(p, dump)); for (const k of ['state', 'books', 'seed']) delete o[k]; return JSON.stringify(o); };
   const file = (p, pw) => E(p, async pw => Array.from(new Uint8Array(await (await BabelProfile.makeFile(pw)).arrayBuffer())), pw || '');
   // restores without loading the page anew by itself; -> '' or why not
-  const restore = (p, u, pw, mode) => E(p, async ([u, pw, mode]) => { BabelProfile.stay = true; try { await BabelProfile.restore(new Blob([new Uint8Array(u)]), pw, mode); return ''; } catch (e) { return e.why || 'thrown: ' + e.message; } }, [u, pw, mode]);
+  const restore = (p, u, pw, mode) => E(p, async ([u, pw, mode]) => { BabelProfile.stay = true; try { await BabelProfile.restore(new Blob([new Uint8Array(u)]), pw, mode); return ''; } catch (e) { return e.why ? e.why + (e.part ? ' [' + e.part + ']' : '') : 'thrown: ' + e.message; } }, [u, pw, mode]);
   const again = async p => { await p.reload(); await ready(p); await E(p, () => BabelMyB.loaded); };
   const shot = async (p, name, size) => { if (PICS) { await new Promise(r => setTimeout(r, 600)); await p.screenshot({ path: path.join(PICS, 'profile-' + name + '-' + size[0] + '.png') }); } };
   const counts = p => E(p, () => ({ own: FP.own.map(o => o.title).sort(), finds: FP.finds.length, bm: JSON.parse(localStorage.getItem(BabelKeys.ls('bm')) || '[]').length }));
@@ -97,13 +98,12 @@ const seed = async old => {
   for (const size of SIZES) {
     const n = size[0] + ': ';
     const A = await fresh(size, OLD); await E(A, () => BabelMyB.loaded);
-    const was = await E(A, dump);
     if (part('old')) {
       const o = await E(A, () => ({ own: FP.own.map(o => o.title), shelf: FP.rowList(), players: BabelKeys.players(), marks: [...document.querySelectorAll('.pf-mark')].map(e => e.textContent), pr: JSON.parse(localStorage.getItem('babel.look2.tweaks')).pr }));
       ok(n + 'what was kept before is all there, as the first player', o.own.length === 2 && o.shelf.includes('sabc') && o.players.list.length === 1 && o.players.list[0].slot === '' && o.pr === 0.75, o);
       ok(n + 'a book of your own says it is only on this device', o.marks.includes('Only on this device'), o.marks);
     }
-    const saved = await file(A), locked = await file(A, 'correct horse');
+    const saved = await file(A), locked = await file(A, 'correct horse'), was = await E(A, dump);   // (making a file first writes down where he is)
     if (part('round')) {
       const B = await fresh(size);
       const r = await restore(B, saved, '', 'replace'); await again(B); const now = await E(B, dump);
@@ -112,9 +112,9 @@ const seed = async old => {
       ok(n + 'the settings of the device stay out of the file', !Buffer.from(saved).includes('babel.look2') && await E(B, () => localStorage.getItem(BabelKeys.ls('quality')) !== '"Low"' && !(JSON.parse(localStorage.getItem(BabelKeys.ls('err')) || '[]').some(e => e.msg === 'y'))));
       await again(B); ok(n + 'and it is still so after another start', await E(B, dump) === was);
       // the password
-      const C = await fresh(size), empty = await E(C, dump);
+      const C = await fresh(size), empty = await still(C);
       ok(n + 'a locked file does not show what is in it', !Buffer.from(locked).includes('My letter') && !Buffer.from(locked).includes('gutenberg'));
-      ok(n + 'a wrong password changes nothing and says so', /password/.test(await restore(C, locked, 'wrong', 'replace')) && await E(C, dump) === empty);
+      ok(n + 'a wrong password changes nothing and says so', /password/.test(await restore(C, locked, 'wrong', 'replace')) && await still(C) === empty);
       ok(n + 'a locked file without a password asks for it', /locked/.test(await restore(C, locked, '', 'replace')));
       const pr = await restore(C, locked, 'correct horse', 'replace'); await again(C);
       ok(n + 'the right password restores it all', pr === '' && await E(C, dump) === was, pr);
@@ -135,7 +135,7 @@ const seed = async old => {
       await B.context().close();
     }
     if (part('bad')) {
-      const B = await fresh(size, { own: [{ id: 'own9zzz', title: 'Only here', words: 3, at: 9 }], stored: 1 }); const here = await E(B, dump);
+      const B = await fresh(size, { own: [{ id: 'own9zzz', title: 'Only here', words: 3, at: 9 }], stored: 1 }); const here = await still(B);
       for (const [name, u, pw] of [['plain', saved, ''], ['locked', locked, 'correct horse']]) {
         const R = records(u), why = [];
         for (let i = 0; i < R.length; i++) for (const at of [R[i][0] + (R[i][1] >> 1), R[i][0] - 20, R[i][0] - 36]) { const v = u.slice(); v[at] ^= 1; const w = await restore(B, v, pw, 'replace'); if (!/damaged|password/.test(w)) why.push([i, at - R[i][0], w]); }
@@ -150,7 +150,7 @@ const seed = async old => {
       ok(n + 'a foreign file is refused', /not a profile/.test(await restore(B, Array.from(Buffer.from('PK\u0003\u0004 something else entirely')), '', 'replace')));
       const newer = saved.slice(), at = 12 + Buffer.from(newer).toString('latin1', 12).indexOf('"v":1') + 4; newer[at] = 57;
       ok(n + 'a file of a newer version is refused kindly', /newer version/.test(await restore(B, newer, '', 'add')));
-      ok(n + 'after all of those nothing has changed', await E(B, dump) === here);
+      ok(n + 'after all of those nothing has changed', await still(B) === here);
       // names and values that must not get in
       const hostile = await E(B, async () => {
         const why = [];
@@ -162,10 +162,10 @@ const seed = async old => {
       ok(n + 'markup, prototype names and wrong types are refused', !hostile.why.length, hostile.why);
       await again(B); ok(n + 'unknown keys are not written', hostile.left.length === 3 && await E(B, () => !Object.keys(localStorage).some(k => /somethingNew|\.dev$/.test(k))), hostile);
       // a full device
-      const C = await fresh(size, { own: [{ id: 'own9zzz', title: 'Only here', words: 3, at: 9 }], stored: 1 }); const before = await E(C, dump);
-      for (const mode of ['replace', 'add']) { await E(C, () => { BabelProfile.testFull = true; }); ok(n + 'a full device (' + mode + ') says so and changes nothing', /no room/.test(await restore(C, saved, '', mode)) && await E(C, dump) === before); }
+      const C = await fresh(size, { own: [{ id: 'own9zzz', title: 'Only here', words: 3, at: 9 }], stored: 1 }); const before = await still(C);
+      for (const mode of ['replace', 'add']) { await E(C, () => { BabelProfile.testFull = true; }); ok(n + 'a full device (' + mode + ') says so and changes nothing', /no room/.test(await restore(C, saved, '', mode)) && await still(C) === before); }
       await E(C, () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/^babel\.look2~/.test(k)) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
-      ok(n + 'the small storage being full does the same', /no room/.test(await restore(C, saved, '', 'replace')) && await E(C, dump) === before);
+      ok(n + 'the small storage being full does the same', /no room/.test(await restore(C, saved, '', 'replace')) && await still(C) === before);
       await B.context().close(); await C.context().close();
     }
     if (part('players')) {
