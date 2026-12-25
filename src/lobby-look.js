@@ -7,46 +7,56 @@
 // =====================================================================
 const LOOKS = {
   FIG: ['Woman', 'Man', 'Slender', 'Sturdy'], H: [1.50, 1.65, 1.80, 1.95], CUT: ['Short', 'Side', 'Bob', 'Long', 'Bun', 'Curly', 'Ring'], CUTNAME: ['Short', 'Parted', 'Bob', 'Long', 'Bun', 'Curls', 'Half bald', 'Bald'],
-  CLOTH: ['#efede7', '#7f888f', '#525a69', '#727a6c', '#a8946f', '#8b685e'], CLOTHNAME: ['Linen white', 'Slate', 'Indigo', 'Moss', 'Ochre', 'Brick'],
+  CLOTH: ['#efede7', '#aaa59b', '#7f888f', '#a9b3b8', '#525a69', '#6a5f6b', '#727a6c', '#9aa088', '#a8946f', '#c8b896', '#8b685e', '#ad8f82'], CLOTHNAME: ['Linen white', 'Stone', 'Slate', 'Pale grey', 'Indigo', 'Plum', 'Moss', 'Sage', 'Ochre', 'Sand', 'Brick', 'Clay'],   // two of each kind: the first is in the four numbers, the second needs the two more
   TONE: [0, 1, 2, 7, 3, 4, 5], HAIRNAME: ['Black', 'Dark brown', 'Brown', 'Light brown', 'Blond', 'Grey', 'Auburn'],
   MORE: ['Nothing', 'Scarf', 'Cap', 'Satchel', 'Apron', 'Slippers'],
+  // twelve faces: jaw, cheeks, how far the nose stands out, its width, chin, mouth (friendly), lips, tip of the nose, its bridge, brows (height, slant, thickness), age
+  FACES: [[0, 0.01, 0, 0, 0, 0.8, 0.2, 0.3, 0, 0.7, -0.4, 1, 0], [0.05, 0.06, -0.3, 0.10, -0.5, 1.15, 0.4, 0.7, -0.3, 0.9, -0.6, 1, 0], [-0.10, -0.02, 1.1, -0.12, 0.8, 0.55, -0.2, -0.3, 0.9, 0.5, -0.2, 0.9, 0], [0.09, 0.02, 0.2, 0.20, 0.6, 0.7, 0.2, 0, 0.2, 0.5, -0.3, 1.1, 0],
+    [-0.04, 0.04, -1, -0.10, -0.6, 0.9, 0.7, 1, -0.6, 1, -0.7, 0.85, 0], [-0.05, -0.05, 0.9, 0.05, 0.5, 0.6, -0.6, -0.6, 1, 0.3, -1, 1.15, 1], [0.08, 0.05, 0.5, 0.18, 0, 1, -0.3, -0.2, 0.4, 0.6, -1.1, 1.2, 0.9], [-0.08, -0.01, 0.5, -0.15, 1, 0.35, 0, 0.4, -0.2, 0.3, 0.25, 0.95, 0],
+    [0.02, 0.02, -0.1, 0.24, -0.2, 0.8, 0.95, 0.3, -0.6, 0.8, -0.3, 1.1, 0], [0, 0, 1.3, 0.02, 0.2, 0.6, 0, -1, 1.3, 0.5, -0.5, 1.15, 0.4], [0.03, 0.07, -0.8, 0.02, -0.9, 1.25, 0.5, 1.1, -0.5, 1.15, -0.8, 0.8, 0], [0, 0.02, 0.2, 0.10, -0.3, 1.15, -0.5, 0, 0.2, 0.8, -1.1, 1, 1.1]],
   // the colour of what is worn over it, for each colour of the smock: always one that goes with it
   SCARF: ['#85584e', '#c4b594', '#b3a487', '#d2cab8', '#5c6456', '#d0c6b2'], CAP: ['#62656a', '#4d5359', '#a39b8b', '#4e534b', '#5e5143', '#544845'], APRON: ['#79826f', '#d3cdc0', '#c3bdb0', '#d2ccbe', '#5f5347', '#cfc6b6'], BAG: '#705745', SLIPPER: ['#7a604e', '#836c55', '#7a604e', '#6c5748', '#5d4c3f', '#554b46']
 };
 // one choice: { fig 0 woman | 1 man | 2 slender | 3 sturdy, beard 0|1 (only the man), skin 0..6 (LOOKS.TONE, from light to dark), cut 0..7 (7: bald), hair 0..6, h 0..3, sleeve 0|1 (long), cloth 0..5, glasses 0|1, more 0..5 }
-const lookFix = c => { const n = (v, m) => Math.max(0, Math.min(m, Math.round(+v || 0))), o = { fig: n(c.fig, 3), beard: n(c.beard, 1), skin: n(c.skin, 6), cut: n(c.cut, 7), hair: n(c.hair, 6), h: n(c.h, 3), sleeve: n(c.sleeve, 1), cloth: n(c.cloth, 5), glasses: n(c.glasses, 1), more: n(c.more, 5) }; if (o.fig !== 1) o.beard = 0; if (o.cut === 7) o.hair = 1; return o; };
+// and what goes into two more numbers, where the server passes them on (version 2): { face 0..11 or -1 (as the name has it), fine 0..2 (5 cm each on top of h), shade 0|1 (the second colour), also 0..5 (one more extra) }
+const lookFix = c => { const n = (v, m) => Math.max(0, Math.min(m, Math.round(+v || 0))), o = { fig: n(c.fig, 3), beard: n(c.beard, 1), skin: n(c.skin, 6), cut: n(c.cut, 7), hair: n(c.hair, 6), h: n(c.h, 3), sleeve: n(c.sleeve, 1), cloth: n(c.cloth, 5), glasses: n(c.glasses, 1), more: n(c.more, 5), face: c.face == null || c.face < 0 ? -1 : n(c.face, 11), fine: n(c.fine, 2), shade: n(c.shade, 1), also: n(c.also, 5) }; if (o.fig !== 1) o.beard = 0; if (o.cut === 7) o.hair = 1; if (o.h === 3) o.fine = 0; if (!o.more) { o.more = o.also; o.also = 0; } if (o.also === o.more) o.also = 0; return o; };
+const LOOK_TWO = c => c.face < 0 && !c.fine && !c.shade && !c.also ? 0 : 1 + (((c.face + 1) * 3 + c.fine) * 2 + c.shade) * 6 + c.also;   // 0..468 of 1024: room for more one day
 // The numbers: [f, s, a, b]. An old page takes f % 2 for the figure, s % 8 for the skin: it is right about both nearly always (there is not room enough for all, the rest goes where one skin is left over).
 // Apart from these two there is one number of 16 bits, f >> 1 (4), s >> 3 (2), a (5), b (5). It begins at 224: below lie all the looks of before (f < 2, s < 8, a < 7, b < 5)
 const LOOK_N = 50 * 4 * 2 * 6 * 2 * 6, LOOK_ROOM = 65536 - 224, LOOK_GAP = LOOK_ROOM - 2 * LOOK_N, LOOK_OVER = LOOK_N - 2 * LOOK_GAP;   // 28800 looks for each of five (woman, slender; man, man with a beard, sturdy) and each skin
 const lookPut = (side, skin, i) => { const q = i + 224; return [side | (q >> 12) << 1, skin | (q >> 10 & 3) << 3, q >> 5 & 31, q & 31]; };
-function lookPack(c) {
-  c = lookFix(c); const hs = c.cut === 7 ? 49 : c.cut * 7 + c.hair, i = ((((hs * 4 + c.h) * 2 + c.sleeve) * 6 + c.cloth) * 2 + c.glasses) * 6 + c.more, tone = LOOKS.TONE[c.skin];
+const lookPack = c => { c = lookFix(c); const x = LOOK_TWO(c), l = lookFour(c); return x ? l.concat([x >> 5, x & 31]) : l; };   // the first four alone are a whole look, for old pages and an old server
+function lookFour(c) {
+  const hs = c.cut === 7 ? 49 : c.cut * 7 + c.hair, i = ((((hs * 4 + c.h) * 2 + c.sleeve) * 6 + c.cloth) * 2 + c.glasses) * 6 + c.more, tone = LOOKS.TONE[c.skin];
   if (c.fig === 0 || c.fig === 2) return lookPut(1, tone, i + (c.fig ? LOOK_N : 0)); if (c.fig === 1) return lookPut(0, tone, i + (c.beard ? LOOK_N : 0));
   if (i < LOOK_GAP) return lookPut(0, tone, 2 * LOOK_N + i); if (i < 2 * LOOK_GAP) return lookPut(1, tone, 2 * LOOK_N + i - LOOK_GAP); const t = c.skin * LOOK_OVER + i - 2 * LOOK_GAP; return lookPut(t < LOOK_ROOM ? 0 : 1, 6, t % LOOK_ROOM);
 }
 function lookOpen(l) { // null: a look of before (or numbers that no page of ours sends)
+  const c = lookOpenFour(l); if (!c) return null; Object.assign(c, { face: -1, fine: 0, shade: 0, also: 0 }); const x = l.length > 5 && [4, 5].every(k => Number.isInteger(l[k]) && l[k] >= 0 && l[k] < 32) ? l[4] * 32 + l[5] - 1 : -1; if (x < 0 || x >= 468) return c;
+  c.also = x % 6; c.shade = Math.floor(x / 6) % 2; c.fine = Math.floor(x / 12) % 3; c.face = Math.floor(x / 36) - 1; return lookFix(c);
+}
+function lookOpenFour(l) {
   if (!Array.isArray(l)) return null; const [f, s, a, b] = [0, 1, 2, 3].map(k => Number.isInteger(l[k]) && l[k] >= 0 && l[k] < 32 ? l[k] : 0), side = f & 1, tone = s & 7; let i = ((f >> 1) << 12 | (s >> 3) << 10 | a << 5 | b) - 224, fig, beard = 0, skin = LOOKS.TONE.indexOf(tone); if (i < 0) return null;
   if (tone === 6) { i += side * LOOK_ROOM; skin = Math.floor(i / LOOK_OVER); if (skin > 6) return null; i = i % LOOK_OVER + 2 * LOOK_GAP; fig = 3; } else if (i < 2 * LOOK_N) { const second = i >= LOOK_N; i %= LOOK_N; if (side) fig = second ? 2 : 0; else { fig = 1; beard = second ? 1 : 0; } } else { fig = 3; i += side * LOOK_GAP - 2 * LOOK_N; }
   const take = n => { const v = i % n; i = (i - v) / n; return v; }, more = take(6), glasses = take(2), cloth = take(6), sleeve = take(2), h = take(4), hs = i; return { fig, beard, skin, cut: hs === 49 ? 7 : hs / 7 | 0, hair: hs === 49 ? 1 : hs % 7, h, sleeve, cloth, glasses, more };
 }
-// a look of before as a choice, for the mirror: the same figure, skin and hair colour, the nearest height, and the hair they had
-function lookFrom(l, id) { const c = lookOpen(l); if (c) return c; const p = lookPerson(l, { id }), k = npcLookOf(p), h = p.h; return lookFix({ fig: k.beard ? 1 : p.look.fem ? 2 : 3, beard: k.beard, skin: Math.max(0, LOOKS.TONE.indexOf(SKIN.indexOf(p.skin))), cut: k.hair === 'Bald' ? 7 : LOOKS.CUT.indexOf(k.hair), hair: HAIR.indexOf(p.hair), h: LOOKS.H.reduce((b, v, i) => Math.abs(v - h) < Math.abs(LOOKS.H[b] - h) ? i : b, 0), cloth: 0 }); }
+// a look of before as a choice, for the mirror: the same skin and hair colour, the nearest figure and height, and the hair they had
+function lookFrom(l, id) { const c = lookOpen(l); if (c) return c; const p = lookPerson(l, { id }), k = npcLookOf(p), h = Math.round((p.h - 1.5) / 0.05); return lookFix({ fig: k.beard ? 1 : p.look.fem ? 2 : 3, beard: k.beard, skin: Math.max(0, LOOKS.TONE.indexOf(SKIN.indexOf(p.skin))), cut: k.hair === 'Bald' ? 7 : LOOKS.CUT.indexOf(k.hair), hair: HAIR.indexOf(p.hair), h: Math.floor(h / 3), fine: h % 3, cloth: 0 }); }
 const npcLookOf = p => { p.d = p.d || npcDims(p); return npcLook(p); };
 function lookRandom(quiet) { // quiet: for somebody new, who has not chosen anything yet: nothing extra
-  const r = n => Math.floor(Math.random() * n), fig = [0, 0, 0, 1, 1, 1, 2, 2, 3, 3][r(10)], fem = fig === 0 || fig === 2; return lookFix({ fig, beard: fig === 1 && r(10) < 4, skin: r(7), cut: fem ? [0, 1, 2, 2, 3, 3, 3, 4, 4, 5][r(10)] : [0, 0, 0, 1, 1, 1, 5, 4, 6, 7][r(10)], hair: r(7), h: fem ? [0, 1, 1, 1, 2, 2][r(6)] : [1, 1, 2, 2, 2, 3][r(6)], sleeve: r(3) === 0, cloth: r(6), glasses: r(4) === 0, more: quiet ? 0 : r(10) < 3 ? 0 : 1 + r(5) });
+  const r = n => Math.floor(Math.random() * n), fig = [0, 0, 0, 1, 1, 1, 2, 2, 3, 3][r(10)], fem = fig === 0 || fig === 2, more = quiet || r(10) < 3 ? 0 : 1 + r(5); return lookFix({ fig, beard: fig === 1 && r(10) < 4, skin: r(7), cut: fem ? [0, 1, 2, 2, 3, 3, 3, 4, 4, 5][r(10)] : [0, 0, 0, 1, 1, 1, 5, 4, 6, 7][r(10)], hair: r(7), h: fem ? [0, 0, 1, 1, 1, 2][r(6)] : [1, 1, 1, 2, 2, 3][r(6)], fine: r(3), sleeve: r(3) === 0, cloth: r(6), shade: r(2), glasses: r(4) === 0, more, also: more && r(3) === 0 ? 1 + r(5) : 0, face: r(12) });
 }
-// the person that is drawn. who: { name, id, slot }. A chosen look has its face from the name (the same in one's own mirror and for the others); one of before has it from the id, and wears its seat's colour, as it did
+// the person that is drawn. who: { name, id, slot }. A chosen face is its own; without one the name decides (the same in one's own mirror and for the others). One of before has it from the id, and wears its seat's colour, as it did
 function lookPerson(l, who) {
   const c = lookOpen(l); who = who || {}; if (!c) {
     const n = i => Math.abs((l && l[i]) | 0), cloth = who.slot != null && who.slot >= 0 && typeof mpColour === 'function' ? mpColour(who.slot) : LOOKS.CLOTH[0];
     return { i: (who.slot | 0) + 1, key: 'mp' + who.id, name: who.name, h: 1.62 + (n(3) % 5) * 0.04, w: 1, skin: SKIN[n(1) % SKIN.length], hair: HAIR[n(2) % HAIR.length], cloth, wear: { cloth }, bed: 0, seed: strSeed(String(who.id)), side: 0, look: { fem: n(0) & 1 } };
   }
-  const fem = c.fig === 0 || c.fig === 2 ? 1 : 0, cloth = LOOKS.CLOTH[c.cloth], more = ['', 'scarf', 'cap', 'satchel', 'apron', 'slippers'][c.more];
-  return { i: (who.slot | 0) + 1, key: 'mp' + who.id, name: who.name, h: LOOKS.H[c.h], w: 1, skin: SKIN[LOOKS.TONE[c.skin]], hair: HAIR[c.hair], cloth, bed: 0, seed: strSeed('face ' + String(who.name || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') + c.fig), side: 0, look: { fem, hair: c.cut === 7 ? 'Bald' : LOOKS.CUT[c.cut], beard: c.beard },
-    wear: { fig: c.fig, wide: [0.95, 1.07, 1, 1][c.fig], cloth, sleeve: c.sleeve, glasses: c.glasses, more, moreCol: more ? { scarf: LOOKS.SCARF, cap: LOOKS.CAP, apron: LOOKS.APRON, slippers: LOOKS.SLIPPER }[more] ? { scarf: LOOKS.SCARF, cap: LOOKS.CAP, apron: LOOKS.APRON, slippers: LOOKS.SLIPPER }[more][c.cloth] : LOOKS.BAG : '' } };
+  const fem = c.fig === 0 || c.fig === 2 ? 1 : 0, cloth = LOOKS.CLOTH[c.cloth * 2 + c.shade], NAME = ['', 'scarf', 'cap', 'satchel', 'apron', 'slippers'], COL = { scarf: LOOKS.SCARF[c.cloth], cap: LOOKS.CAP[c.cloth], apron: (c.more === 1 || c.also === 1) && c.cloth && c.cloth !== 4 ? '#54504b' : LOOKS.APRON[c.cloth], slippers: LOOKS.SLIPPER[c.cloth], satchel: LOOKS.BAG }, more = [c.more, c.also].filter(Boolean).sort().map(i => NAME[i]);
+  return { i: (who.slot | 0) + 1, key: 'mp' + who.id, name: who.name, h: +(LOOKS.H[c.h] + c.fine * 0.05).toFixed(2), w: 1, skin: SKIN[LOOKS.TONE[c.skin]], hair: HAIR[c.hair], cloth, bed: 0, seed: strSeed('face ' + (c.face < 0 ? String(who.name || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') : c.face) + c.fig), side: 0, look: { fem, hair: c.cut === 7 ? 'Bald' : LOOKS.CUT[c.cut], beard: c.beard },
+    wear: { fig: c.fig, face: c.face, wide: [0.95, 1.07, 1, 1][c.fig], cloth, sleeve: c.sleeve, glasses: c.glasses, more, col: COL } };
 }
-
-const lookSmock = () => { const c = lookOpen(mpMe().look); return ['a white', 'a slate-grey', 'an indigo', 'a moss-green', 'an ochre', 'a brick-red'][c ? c.cloth : 0]; };   // for words about it (interact.js)
+const lookSmock = () => { const c = lookOpen(mpMe().look); return ['a white', 'a stone-grey', 'a slate-grey', 'a pale grey', 'an indigo', 'a plum-coloured', 'a moss-green', 'a sage-green', 'an ochre', 'a sand-coloured', 'a brick-red', 'a clay-red'][c ? c.cloth * 2 + c.shade : 0]; };   // for words about it (interact.js)
 
 // ---------- what is worn over the smock: shapes in the frame of the bodies' pieces (metres for a body of 1.72 m, the hips at the origin, facing -z, +x the right-hand side) ----------
 const LOOKWEAR = (function () {
@@ -94,11 +104,11 @@ const LOOKWEAR = (function () {
   const rounded = (w, h, r, y0) => { const o = [], y = (y0 || 0); for (const [cx, cy, a0] of [[w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, 1], [-w / 2 + r, -h / 2 + r, 2], [w / 2 - r, -h / 2 + r, 3]]) for (let k = 0; k < 3; k++) { const a = (a0 + k / 2) * Math.PI / 2; o.push([cx + Math.cos(a) * r, y + cy + Math.sin(a) * r]); } return o; };
 
   // ---------- satchel: a strap from the right shoulder across the chest, the bag behind the left hip, clear of the arm that swings and high enough to sit ----------
-  function satchel(q) {
+  function satchel(q, over) {
     const C = cloth(q), S = shape('satchel'), M = shape('buckle'), up = [0, 1, 0], W = [[B.TOR, 1]], on = (a, y) => { const d = [-Math.sin(a), 0, -Math.cos(a)], o = [0, y, 0.004], r = C.hit(o, d); return add(o, d, r ? r.t : 0.14); };
     const x = unit(sub([...on(2.05, 0)], on(3.35, 0)).map((v, i) => i === 1 ? 0 : -v)), d = cross(x, up), at = on(2.62, -0.02), far = Math.max(...[2.1, 2.35, 2.62, 2.9, 3.2].flatMap(a => [-0.08, -0.03, 0.04].map(y => dot(sub(on(a, y), at), d)))), c = add(at, d, far + 0.001);
     const P1 = [0.106, 0.522, 0.004], P2 = add(c, up, 0.070), P3 = [on(1.62, 0.085)[0], 0.085, 0.0], mid = add(add(add([0, 0, 0], P1, 0.36), P2, 0.32), P3, 0.32), u = unit(sub(P1, mid)), nn = unit(cross(sub(P1, P2), sub(P3, P2))), v = cross(nn, u), n = 26;   // one plane through the shoulder, the hip and the top of the bag
-    band(S, C, n, true, i => { const a = i / n * TAU, d = add(add([0, 0, 0], u, Math.cos(a)), v, Math.sin(a)); return [mid, d, nn]; }, 0.032, 0.0060, 0.008);
+    band(S, C, n, true, i => { const a = i / n * TAU, d = add(add([0, 0, 0], u, Math.cos(a)), v, Math.sin(a)); return [mid, d, nn]; }, 0.032, 0.0060 + (over || 0), 0.008 + (over || 0) * 0.6);
     slab(S, c, x, up, d, rounded(0.235, 0.180, 0.022), 0.052, W, 0.95); slab(S, add(add(c, d, 0.049), up, 0.018), x, up, d, rounded(0.243, 0.148, 0.030), 0.008, W, 1);
     for (const k of [-1, 1]) { slab(S, add(add(add(c, d, 0.056), x, k * 0.062), up, -0.045), x, up, d, rounded(0.018, 0.075, 0.004), 0.005, W, 1); slab(M, add(add(add(c, d, 0.0605), x, k * 0.062), up, -0.050), x, up, d, rounded(0.024, 0.020, 0.004), 0.004, W, 1); }
     return [{ q: S.done(), k: 'leather' }, { q: M.done(), k: 'brass' }];
@@ -172,6 +182,7 @@ const LOOKWEAR = (function () {
   // the two that read as a woman and a man, and the two between; and a face of one's own, more often friendly than not. r: chance that belongs to the person
   function figure(k, w, r) {
     const f = w.fig, F = [{ ga: 0.91, neck: -0.07, shape: { waist: 0.15, hip: 0.07, bust: 0.017 } }, { ga: 1.10, neck: 0.09, shape: { waist: -0.02, hip: -0.04, bust: 0.004 } }, { ga: 1, neck: 0 }, { ga: 1, neck: 0 }][f], g = (a, b, n) => a + (b - a) * r(20 + n), m = f === 1, l = f === 0; k.ga *= F.ga; k.neck = F.neck; k.shape = F.shape || null;
+    if (w.face >= 0) { const [jaw, cheek, nose, nosew, chin, smile, lips, tip, bump, lift, tilt, thick, age] = LOOKS.FACES[w.face]; Object.assign(k.face, { jaw: jaw + (l ? -0.055 : m ? 0.05 : 0), cheek, nose: nose + (l ? -0.3 : m ? 0.3 : 0), nosew: nosew + (l ? -0.05 : m ? 0.04 : 0), chin: chin + (l ? -0.3 : m ? 0.4 : 0), smile, lips: lips + (l ? 0.6 : m ? -0.3 : 0), tip: tip + (l ? 0.3 : 0), bump: bump - (l ? 0.4 : 0), lift: lift + (l ? 0.35 : m ? -0.2 : 0), tilt, thick: thick * (l ? 0.72 : m ? 1.25 : 1), age }); return; }
     Object.assign(k.face, { jaw: g(-0.10, 0.09, 1) + (l ? -0.055 : m ? 0.06 : 0), cheek: g(-0.02, 0.035, 2), nose: g(-1.2, 1.3, 3) + (l ? -0.35 : m ? 0.35 : 0), nosew: g(-0.18, 0.22, 4) + (l ? -0.05 : m ? 0.05 : 0), chin: g(-1, 1, 5) + (l ? -0.3 : m ? 0.5 : 0),
       smile: g(0.15, 1.25, 6), lips: g(-0.4, 0.8, 7) + (l ? 0.7 : m ? -0.3 : 0), tip: g(-0.9, 1.3, 8) + (l ? 0.4 : 0), bump: g(-0.8, 1.3, 9) - (l ? 0.4 : 0), lift: g(0.25, 1.15, 10) + (l ? 0.35 : m ? -0.2 : 0), tilt: g(-1.1, 0.25, 11), thick: g(0.75, 1.15, 12) * (l ? 0.72 : m ? 1.25 : 1) });
   }
@@ -185,16 +196,17 @@ const LOOKWEAR = (function () {
   }
   const longHair = q => { const p = q.p.slice(); for (let i = 0; i < q.nv; i++) p[i * 3 + 2] += 0.020 * S01((0.56 - p[i * 3 + 1]) / 0.12); return Object.assign({}, q, { p }); };   // clear of the back of somebody who bends forward
   function wear(k, w, colour, r) {
-    if (w.fig != null && r) figure(k, w, r); const Q = PN.pieces(), name = k.wear[0][0], top = Q[name] && once('hem' + name, () => hem(Q[name])), hn = 'hair' + k.hair, X = [], sub = { [name]: top }, col = colour(w.moreCol || '#888'); if (!top) return;
-    const put = l => { for (const e of l) if (e.sub) sub[e.sub] = e.q; else X.push({ q: e.q, g: e.g || 1, col: e.k === 'brass' ? [0.62, 0.45, 0.22] : e.k === 'wire' ? [0.42, 0.33, 0.20] : e.k === 'leather' ? colour(LOOKS.BAG) : col, fin: FIN[e.k], o: Object.assign({ plain: true }, e.o) }); };
+    if (w.fig != null && r) figure(k, w, r); const Q = PN.pieces(), name = k.wear[0][0], top = Q[name] && once('hem' + name, () => hem(Q[name])), hn = 'hair' + k.hair, X = [], sub = { [name]: top }, on = w.more || []; if (!top) return;
+    const put = (l, what) => { for (const e of l) if (e.sub) sub[e.sub] = e.q; else X.push({ q: e.q, g: e.g || 1, col: e.k === 'brass' ? [0.62, 0.45, 0.22] : e.k === 'wire' ? [0.42, 0.33, 0.20] : colour(w.col[what]), fin: FIN[e.k], o: Object.assign({ plain: true }, e.o) }); }, hair = (k, f) => { if (sub[hn] || Q[hn]) sub[hn] = once(k + (sub[hn] || Q[hn]).key + hn, () => Object.assign(f(sub[hn] || Q[hn]), { key: k + ((sub[hn] || Q[hn]).key || '') })); };   // key: what has been done to this hair already
     k.tuck = 0.030;   // the knees stay behind the hem, also when they bend
-    if (k.hair === 'Long' && Q.hairLong) sub.hairLong = once('longer', () => longHair(Q.hairLong));
-    if (w.more === 'scarf') { put(once('scarf' + top.name, () => scarf(top))); if (/^(Long|Bob|Curly|Bun)$/.test(k.hair) && Q[hn]) sub[hn] = once('over' + hn, () => overScarf(sub[hn] || Q[hn])); }
-    if (w.more === 'cap') { put(once('cap', cap)); if (k.hair && Q[hn]) sub[hn] = once('under' + hn, () => underCap(sub[hn] || Q[hn])); }
-    if (w.more === 'satchel') put(once('satchel' + top.name, () => satchel(top))); if (w.more === 'apron') put(once('apron' + top.name, () => apron(top))); if (w.more === 'slippers' && Q.leg) put(once('slippers', () => slippers(Q.leg)));
+    if (k.hair === 'Long') hair('long', longHair); const has = n => on.includes(n);
+    if (has('scarf')) { put(once('scarf' + top.name, () => scarf(top)), 'scarf'); if (/^(Long|Bob|Curly|Bun)$/.test(k.hair)) hair('over', overScarf); }
+    if (has('cap')) { put(once('cap', cap), 'cap'); if (k.hair) hair('under', underCap); }
+    if (has('apron')) put(once('apron' + top.name, () => apron(top)), 'apron'); if (has('satchel')) put(once('satchel' + top.name + has('apron'), () => satchel(top, has('apron') ? 0.0085 : 0)), 'satchel');   // its strap lies over the apron
+    if (has('slippers') && Q.leg) put(once('slippers', () => slippers(Q.leg)), 'slippers');
     if (k.beard && Q.beard) sub.beard = once('beard', () => beard(Q.beard)); if (w.glasses) put(once('glasses', glasses)); if (X.length) k.extra = X; if (Object.keys(sub).length) k.sub = sub;
   }
   // all of it for one figure, one thing at a time, so that no choice has to wait (lobby-mirror.js, while the panel opens)
-  function* ready(fem) { const Q = PN.pieces(), T2 = fem ? 'F' : 'M'; for (const n of ['tunic' + T2, 'smock' + T2]) { if (!Q[n]) continue; for (const [k, f] of [['scarf', scarf], ['satchel', satchel], ['apron', apron]]) { once(k + n, () => f(once('hem' + n, () => hem(Q[n])))); yield; } } once('cap', cap); yield; once('glasses', glasses); yield; if (Q.leg) once('slippers', () => slippers(Q.leg)); yield; }
+  function* ready(fem) { const Q = PN.pieces(), T2 = fem ? 'F' : 'M'; for (const n of ['tunic' + T2, 'smock' + T2]) { if (!Q[n]) continue; for (const [k, f] of [['scarf', scarf], ['satchel', satchel], ['apron', apron]]) { once(k + n + (f === satchel ? false : ''), () => f(once('hem' + n, () => hem(Q[n])))); yield; } } once('cap', cap); yield; once('glasses', glasses); yield; if (Q.leg) once('slippers', () => slippers(Q.leg)); yield; }
   return { wear, made, CAP, ready };
 })();
