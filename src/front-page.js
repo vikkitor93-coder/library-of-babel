@@ -69,7 +69,7 @@ const FP = (function () {
   fp.meta = (b, e) => Object.assign({ id: b.id, fill: b.fill, seed: b.seed }, e, b.kind === 'life' && fp.life ? { title: lifeTitle(), by: '' } : {});
   fp.titlePage = (b, e) => { const a = ftTitle(fp.meta(b, e)); let s = ''; for (let l = 0; l < FT.LINES; l++) s += (a[l] || '').padEnd(FT.COLS); return s; };
   fp.book = (id, lang) => {
-    const b = fp.item(id); if (!b || !/^(book|life|own|row)$/.test(b.kind)) return Promise.reject(new Error('This book is no longer on the front page.'));
+    const b = fp.item(id); if (!b || !/^(book|life|own|row)$/.test(b.kind)) return Promise.reject(new Error('This book is no longer on its shelf.'));
     const e = fp.ed(b, lang), key = id + '|' + e.lang; let m = fp.mem.find(x => x.key === key);
     if (!m) { m = { key, p: (async () => { if (b.kind === 'row') { const v = b.row.v, str = await fp.rowText(b); fp.pages.set(key, [v.first, v.last, v.words]); return { key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: e.title, by: e.by, src: null, str, toc: v.toc, first: v.first, last: v.last, words: v.words }; } const src = await fp.source(b, e), meta = fp.meta(b, e), s = frontSet(src, meta); fp.pages.set(key, [s.first, s.last, s.words]); return Object.assign({ key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: meta.title, by: e.by, src }, s); })() }; m.p.catch(() => { fp.mem = fp.mem.filter(x => x !== m); }); }
     fp.mem = [m].concat(fp.mem.filter(x => x !== m)).slice(0, 3); return m.p;
@@ -131,22 +131,23 @@ const FP = (function () {
     if (spot) fp.spots();
   }
   fp.pick = (row, id, still) => {
-    fp.sel[row] = id; put('front', fp.sel); const box = $('fp' + row); let on = null; box.querySelectorAll('.fb').forEach(x => { const y = x.dataset.id === id; x.classList.toggle('on', y); x.setAttribute('aria-pressed', y); if (y) on = x; }); card(row);
+    fp.sel[row] = id; put('front', fp.sel); const box = $('fp' + row); let on = null; if (!box || !box.querySelector('.fc')) return;   // not drawn yet: the page of the books (first.js) draws it when it comes up
+    box.querySelectorAll('.fb').forEach(x => { const y = x.dataset.id === id; x.classList.toggle('on', y); x.setAttribute('aria-pressed', y); if (y) on = x; }); card(row);
     if (on && !still) { const s = box.querySelector('.fs-x'), l = on.offsetLeft, r = l + on.offsetWidth, m = 30; if (l - m < s.scrollLeft) s.scrollTo({ left: l - m, behavior: 'smooth' }); else if (r + m > s.scrollLeft + s.clientWidth) s.scrollTo({ left: r + m - s.clientWidth, behavior: 'smooth' }); }
   };
   // one section for every shelf there is now
   const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (!want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } };
-  fp.draw = row => { sections(); for (const r of row && fp.rowList().includes(row) ? [row] : fp.rowList()) { const old = $('fp' + r).querySelector('.fs-x'), x = old ? old.scrollLeft : null; shelf(r); const s = $('fp' + r).querySelector('.fs-x'), on = s.querySelector('.on'); if (x != null) s.scrollLeft = x; if (on && (on.offsetLeft < s.scrollLeft || on.offsetLeft + on.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2; $('fp' + r).classList.toggle('hidden', !fp.items(r).length); } if (fp.after) fp.after(); };
+  fp.draw = row => { if (fp.view !== 'books') { if (fp.home) fp.home(); if (fp.after) fp.after(); return; } sections(); for (const r of row && fp.rowList().includes(row) ? [row] : fp.rowList()) { const old = $('fp' + r).querySelector('.fs-x'), x = old ? old.scrollLeft : null; shelf(r); const s = $('fp' + r).querySelector('.fs-x'), on = s.querySelector('.on'); if (x != null) s.scrollLeft = x; if (on && (on.offsetLeft < s.scrollLeft || on.offsetLeft + on.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2; $('fp' + r).classList.toggle('hidden', !fp.items(r).length); } if (fp.after) fp.after(); };
   fp.card = card;
   fp.do = (what, id, from) => { if (fp.act) return fp.act(what, id); fp.wait = [what, id]; if (from) { from.classList.add('busy'); from.textContent = 'One moment\u2026'; } };
-  // ---------- the button at the bottom: progress while the library is built, then the way in ----------
-  fp.say = m => { const t = $('loadMsg'); if (t) t.textContent = m; if (!fp.ready) $('fpInT').textContent = fp.wantIn ? 'Going in, one moment\u2026' : m; };
+  // ---------- the way in, on the first screen (first.js) ----------
   fp.setIn = (text, small) => { $('fpInT').textContent = text; $('fpInS').innerHTML = small || ''; };
   // whole pixels, so that the books of the row and the marked ones meet without a seam; at least four slips fit side by side
-  const size = () => { const w = Math.min($('fpRows') && $('fpRows').clientWidth || root.clientWidth || innerWidth, 470); root.style.setProperty('--w', Math.max(26, Math.min(35, Math.floor(w * 0.0765))) + 'px'); }; addEventListener('resize', size);
+  const size = () => { const w = Math.min($('fpRows') && $('fpRows').clientWidth || root.clientWidth || innerWidth, 470); root.style.setProperty('--w', Math.max(26, Math.min(35, Math.floor(w * 0.0765))) + 'px'); }; addEventListener('resize', size); fp.size = size;
   // ---------- show, hide ----------
-  fp.show = () => { fp.on = true; root.classList.remove('hidden', 'gone'); root.classList.add('front'); $('fp').classList.remove('hidden'); $('fpBar').classList.remove('hidden'); size(); fp.draw(); const up = () => root.classList.add('up'); if (fp.up) up(); else requestAnimationFrame(() => requestAnimationFrame(() => { fp.up = true; if (fp.on) up(); })); };
-  fp.skip = () => { fp.on = false; root.classList.remove('front', 'up'); $('fp').classList.add('hidden'); $('fpBar').classList.add('hidden'); };
+  // view: 'home' (the first screen) or 'books' (first.js)
+  fp.show = view => { fp.on = true; root.classList.remove('hidden', 'gone'); root.classList.add('front'); fp.view = ''; fp.page(view || fp.startView || 'home', { still: true, top: true }); fp.startView = null; const up = () => root.classList.add('up'); if (fp.up) up(); else requestAnimationFrame(() => requestAnimationFrame(() => { fp.up = true; if (fp.on) up(); })); };
+  fp.skip = () => { fp.on = false; root.classList.remove('front', 'up', 'books'); for (const id of ['fh', 'fp', 'fw']) $(id).classList.add('hidden'); };
   if (document.fonts && document.fonts.load) document.fonts.load('600 17px Slip').then(() => { if (fp.on) document.querySelectorAll('#fpRows .slip>span').forEach(fit); }).catch(() => {});
   $('fpRows').innerHTML = '<section class="fs" id="fpA"></section><section class="fs" id="fpB"></section>';
   $('fpRows').addEventListener('click', e => {
@@ -154,12 +155,9 @@ const FP = (function () {
     if (b.classList.contains('fb')) fp.pick(row, b.dataset.id); else if (b.dataset.lang != null) { fp.lang[fp.sel[row]] = b.dataset.lang; put('lang', fp.lang); fp.draw(row); } else if (b.dataset.do) fp.do(b.dataset.do, fp.sel[row], b);
   });
   $('fp').addEventListener('scroll', () => fp.spots(), { passive: true });
-  $('fpIn').onclick = () => { if (fp.ready && fp.act) fp.act('in'); else { fp.wantIn = true; fp.say('Going in, one moment\u2026'); } };
-  $('fpMap').onclick = () => fp.do('map'); $('fpFind').onclick = () => fp.do('find');
+  $('fpIn').onclick = () => { if (fp.ready && fp.act) fp.act('in'); else { fp.wantIn = true; fp.say(fp.msg); } };
+  $('fpMap').onclick = () => fp.do('map');
   const add = document.createElement('button'); add.type = 'button'; add.id = 'fpAdd'; add.textContent = '+ Add a book'; add.onclick = () => fp.do('paste', 'new'); $('fpTop').appendChild(add);
-  // a page that was updated while he plays goes straight back to where he was; the news may come a moment later (app.js, boot)
-  const hot = window.claude && window.claude.hot, d = hot && hot.data, want = qs.get('front') === '1' || !qs.get('seed');
-  if (want && !(d && d.recipe && !(d.front && d.front.up))) { if (hot && hot.ready && !d) { fp.late = setTimeout(() => { fp.late = 0; fp.show(); }, 700); fp.on = true; } else fp.show(); }
   return fp;
 })();
 Object.assign(window, { FP, FT, FRONT_BOOKS, FRONT_CURIOS, FRONT_SERIES, LIFE, frontUnzip, frontUnpack, frontSet, frontFlow, frontFold, frontPlain });

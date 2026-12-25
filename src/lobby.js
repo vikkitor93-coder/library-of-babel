@@ -39,13 +39,13 @@ function* lobWarm() { // each picture goes to the chip by itself, with a breath 
 }
 
 // ---------- going there ----------
-async function lobGo() {
-  if (LOB.on || LOB.opening) return; const front = FP.on, t0 = performance.now(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook();
+async function lobGo(at) {   // at: where to stand (x, z, turned to), else at the door or where he stood
+  if (LOB.on || LOB.opening) return; const direct = !!FP.direct, front = FP.on || direct, t0 = performance.now(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook();
   LOB.opening = true; START.want = false;
-  if (front) { FP.skip(); document.body.classList.remove('infront'); const l = $('loading'); l.classList.remove('gone', 'hidden', 'still', 'real'); startSay('Opening the lobby\u2026'); if (!LOB.built) startWay(); } else { settleAnchor(); if (!LOB.built) toast('Opening the lobby\u2026', 4000); }
-  try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; toast('The lobby cannot be shown on this device. Its books are on the front page.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
+  if (front) { FP.skip(); document.body.classList.remove('infront'); const l = $('loading'); l.classList.remove('gone', 'hidden', 'still'); startSay('Opening the lobby\u2026'); if (!LOB.built) startWay(); } else { settleAnchor(); if (!LOB.built) toast('Opening the lobby\u2026', 4000); }
+  try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; if (!direct) toast('The lobby cannot be shown on this device. Its books are on the page Books worth reading.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
-  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
+  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (at) lobSpawn(at); else if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
   lobFrame(performance.now(), 0); mpEnter(); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500, true); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
@@ -274,17 +274,15 @@ function lobMarks() { $('lobMarkList').innerHTML = $('bmList') ? '' : ''; render
 {
   document.body.appendChild(lobEl('div', 'lobFade'));
   const w = lobEl('div', 'lobWait', '<span>The library is getting ready\u2026</span><button type="button" id="lobStayB">Stay here</button>', 'bar enamel hidden'); $('heldBox').after(w); $('lobStayB').onclick = lobStay;
-  const list = lobEl('button', 'bList', '<svg class="i"><use href="#i-books"/></svg>List'); $('hudbtns').prepend(list); list.onclick = () => frontShow();
+  const list = lobEl('button', 'bList', '<svg class="i"><use href="#i-books"/></svg>List'); $('hudbtns').prepend(list); list.onclick = () => frontShow('books');
   const m = lobEl('button', 'bLobby', '<b>Lobby</b><span>The room with the bookcases, the doors and the gallery</span>', 'big2'); $('bFront').after(m); m.onclick = () => { closeAll(); if (LOB.on) toast('You are in the lobby.'); else lobGo(); };
-  const f = lobEl('button', 'fpLobby', 'Lobby'); $('fpTop').appendChild(f); f.onclick = () => { if (!FP.ready) { FP.goal = 'lobby'; FP.wantIn = true; FP.say('Opening the lobby\u2026'); } else lobGo(); };
   const s = document.createElement('section'); s.id = 'lobMarkSheet'; s.className = 'sheet hidden'; s.setAttribute('aria-label', 'Bookmarks'); s.innerHTML = '<div class="sh-head"><h2>Bookmarks</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><div class="card" id="lobMarkList"></div></div>'; document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
   window.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('input,textarea,select') || e.repeat || e.ctrlKey || e.metaKey || e.key.toLowerCase() !== 'l' || ed.on || sheetOpen() || FP.on || pose) return; if (LOB.on) { if (START.been) { lobLeave(); } } else if (START.done) lobGo(); });
-  // the front page: what the way in leads to
-  FP.after = (old => () => { if (old) old(); $('fpLobby').classList.toggle('hidden', FP.goal !== 'library'); if (LOB.on || LOB.built) LOBAT.clear(); })(FP.after);
+  FP.after = (old => () => { if (old) old(); if (LOB.on || LOB.built) LOBAT.clear(); })(FP.after);
   window.addEventListener('pagehide', () => { if (LOB.on && !START.done && !START.want) LS.set('starting', null); });   // closed while the library was being built behind the lobby: that is no start that broke off
 }
 // the shapes and letters are made while the front page is up and nothing else goes on: then the room is there soon after the tap
-setTimeout(function idle() { if (!FP.on || LOB.prep || LOB.failed) return; if (!FP.ready || document.hidden || sheetOpen()) { setTimeout(idle, 600); return; } if (FP.goal !== 'lobby') return; lobPrep().catch(e => safeLog('the lobby: ' + e.message)); }, 1500);
+setTimeout(function idle() { if (!FP.on || LOB.prep || LOB.failed) return; if (!FP.ready || document.hidden || sheetOpen()) { setTimeout(idle, 600); return; } if (FP.goal !== 'lobby' && START.been) return; lobPrep().catch(e => safeLog('the lobby: ' + e.message)); }, 1500);
 window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.built; }, go: () => lobGo(), hang: (...a) => wallHang(...a), figure: p => lobFigure(p) };
 /*@dev*/
 // dev: buttons of the dev tools

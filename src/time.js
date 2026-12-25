@@ -34,6 +34,7 @@ const BabelTime = window.BabelTime = (() => {
   }
   return {
     get mode() { return mode; }, now, own, day,
+    get rate() { return mode === 'world' && W ? W.speed * mult : T.timeScale / 60 * mult; },   // game minutes a real second
     onChange(f) { subs.add(f); return () => subs.delete(f); },
     // c = what the server sent; rttMs = from sending "hi" to getting it (half of that has passed since the server wrote its time)
     joinWorld(c, rttMs) {

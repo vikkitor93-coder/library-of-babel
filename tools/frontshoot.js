@@ -1,4 +1,4 @@
-// Pictures of the front page and the reading view:  node tools/frontshoot.js <html> <outdir> [name,...] [WxH]
+// Pictures of the first screen, the books worth reading and the reading view:  node tools/frontshoot.js <html> <outdir> [name,...] [WxH]
 const { chromium } = require('../test/node_modules/playwright'); const fs = require('fs'), path = require('path');
 const [HTML, OUT, WANT, SIZE] = process.argv.slice(2), NM = path.join(__dirname, '../test/node_modules'), want = n => !WANT || WANT === 'all' || WANT.split(',').includes(n), [W, H] = (SIZE || '412x905').split('x').map(Number);
 (async () => {
@@ -11,9 +11,9 @@ const [HTML, OUT, WANT, SIZE] = process.argv.slice(2), NM = path.join(__dirname,
   await p.route('**/*', r => { const u = r.request().url(); if (u.startsWith('http://app.test/')) return r.fulfill({ body: fs.readFileSync(HTML), contentType: 'text/html' }); if (u.includes('three.min.js')) return r.fulfill({ body: fs.readFileSync(NM + '/three/build/three.min.js'), contentType: 'text/javascript' }); if (u.includes('/examples/js/')) return r.fulfill({ body: fs.readFileSync(path.join(NM, 'three/examples/js/', u.split('/examples/js/')[1])), contentType: 'text/javascript' }); if (u.startsWith('blob:') || u.startsWith('data:')) return r.continue(); return r.abort(); });
   const E = (f, a) => p.evaluate(f, a), wait = ms => p.waitForTimeout(ms), shot = async n => { await p.screenshot({ path: path.join(OUT, n + '.png') }); console.log(n, W + 'x' + H); }, t0 = Date.now();
   await p.addInitScript(() => { try { if (!localStorage.getItem('babel.look2.paper')) localStorage.setItem('babel.look2.paper', '"light"'); } catch (e) { } });
-  await p.goto('http://app.test/?seed=7&front=1'); if (want('early')) { await wait(500); await shot('early'); }
+  await p.goto('http://app.test/?seed=7&front=' + (WANT === 'home' ? 1 : 'books')); if (want('early')) { await wait(500); await shot('early'); }
   await p.waitForFunction(() => window.FP && FP.ready, null, { timeout: 90000 }); console.log('ready after', Date.now() - t0, 'ms'); await wait(5000);
-  if (want('front')) await shot('front');
+  if (WANT === 'home') await shot('home'); if (want('front')) await shot('front');
   if (want('card')) { await p.tap('.fb[data-id="stormfield"]'); await wait(900); await shot('card'); }
   if (want('down')) { await E(() => { document.getElementById('fp').scrollTop = 9999; }); await wait(700); await shot('down'); await E(() => { document.getElementById('fp').scrollTop = 0; }); }
   if (want('end')) { await E(() => { document.querySelector('#fpA .fs-x').scrollLeft = 9999; }); await wait(500); await p.tap('.fb[data-id="new"]'); await wait(700); await shot('end'); }

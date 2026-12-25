@@ -1,0 +1,84 @@
+# The full list, one test (or part of one) per line:   name  lane  seconds  command
+# lane: solo = it measures time, runs alone on an empty machine; shared = runs beside another; node = no browser.
+# seconds: about how long it takes alone (only used to start the long ones first). $HTML = the built one-file page, $SITE = the built public page.
+comments          node      1  node test/comments.js
+address           node      5  node test/address.js
+front-type        node      5  node test/front-type.js
+front-tales       node      5  node test/front-tales.js
+door-worker       node      5  node test/door-worker.js
+smoke             shared   60  node test/smoke.js
+
+lobby-phone-a     shared   90  SIZE=phone ONLY=a node test/lobby.js
+lobby-phone-bt    shared   90  SIZE=phone ONLY=b,t node test/lobby.js
+lobby-phone-gep   shared  100  SIZE=phone ONLY=g,e,p node test/lobby.js
+lobby-pc-a        shared   70  SIZE=pc ONLY=a node test/lobby.js
+lobby-pc-bt       shared   80  SIZE=pc ONLY=b,t node test/lobby.js
+lobby-pc-gep      shared  100  SIZE=pc ONLY=g,e,p node test/lobby.js
+lobbyclick        shared   82  node test/lobbyclick.js
+lobby-mirror      shared   10  node test/lobby-mirror.js
+mp-first          shared   90  ONLY=first,two node test/mp.js
+mp-server         shared  100  ONLY=server,old node test/mp.js
+mp-dev            solo     60  ONLY=dev node test/mp.js
+
+edges-quick       shared  100  ONLY=quick,books node test/edges.js
+edges-walls       shared  110  ONLY=jag,walls,stairs node test/edges.js
+edges-map         shared  110  ONLY=fall,map node test/edges.js
+edges-misc        shared   60  ONLY=misc,shots node test/edges.js
+mapfix-sweep      shared  180  ONLY=sweep,left,view node test/mapfix.js
+mapfix-right      shared  160  ONLY=right,3d node test/mapfix.js
+
+share-pages       shared  150  ONLY=coder,kinds,paste node test/share.js
+share-store       shared  100  ONLY=site,store node test/share.js
+front-read        shared   80  ONLY=read,lang,walk,own node test/front.js
+front-codes       shared   80  ONLY=life,codes,hot,small,sizes node test/front.js
+first-look        shared   90  ONLY=a,s node test/first.js $HTML
+first-back        shared   90  ONLY=b node test/first.js $HTML
+first-open        shared  110  ONLY=o,w node test/first.js $HTML
+easyread          shared  150  node test/easyread.js
+easyread-pairs    shared  150  node test/easyread-pairs.js
+ui                shared   35  node test/ui.js
+run               shared   93  node test/run.js
+r3                shared   34  node test/r3.js
+carry             shared   72  node test/carry.js
+fall              shared   43  node test/fall.js
+ends              shared   52  node test/ends.js $HTML
+bottom-near       shared   60  node test/bottom.js $HTML fall,eta,walk,people,dev
+bottom-far        shared   90  node test/bottom.js $HTML far
+books-clear       shared   20  node test/books-clear.js
+titles            shared   30  node test/titles.js
+rows              shared   41  node test/rows.js
+numbers           shared   40  node test/numbers.js
+mybooks           shared   90  node test/mybooks.js
+site              shared  110  node test/site.js
+door              shared  200  node test/door.js
+paint             shared   60  node test/paint.js
+paint-share       shared   55  node test/paint-share.js
+gif-gallery       shared   60  node test/gif-gallery.js
+immersive         shared  225  node test/immersive.js $HTML
+immersive-fall    shared   53  node test/immersive-fall.js $SITE
+railjump          shared   22  node test/railjump.js
+time              shared   35  node test/time.js $HTML
+hover             shared   11  node test/hover.js
+npc               shared   31  node test/npc.js
+world             shared   72  node test/world.js
+pop-phone         shared  250  node test/pop.js $HTML phone,phone-easy
+pop-big           shared  250  node test/pop.js $HTML tab,pc
+fallfast-ways     shared  150  node test/fallfast.js stop,near,pc
+
+fallfast-timed    solo    200  node test/fallfast.js phone,top,chip
+freeze            solo    200  node test/freeze.js $HTML
+turn              solo    150  node test/turn.js $HTML
+lobby-freeze      solo    145  node test/lobby-freeze.js $HTML
+start             solo    135  node test/start.js $HTML
+speed             solo    105  node test/speed.js $HTML
+lod               solo     55  node test/lod.js $HTML
+gif               solo    150  node test/gif.js
+letterpic         solo    124  node test/letterpic.js
+paint-import      solo     90  node test/paint-import.js
+paint-big         solo    100  node test/paint-big.js
+wholebook         solo     28  node test/wholebook.js
+lens              solo     60  node test/lens.js
+sound             solo     36  node test/sound.js
+
+# only in the quick check: the freeze test on one size (the full list has all three)
+freeze-short      quick    70  node test/freeze.js $HTML pc

@@ -5,7 +5,7 @@ let workerGo = null; const workerUp = new Promise(r => { workerGo = r; });
 const WH = new Map();   // place of every front-page book looked up so far: key -> promise of { side, shelf, vol, floor, seg, r }. Found by the same maths as every search: worker, 'find'
 const frontRecipe = (id, lang) => ({ b: { k: 'w', id, lang: lang || '' }, df: 0, ds: 0 });
 function frontCoords(id, lang) {
-  const it = FP.item(id); if (!it) return Promise.reject(new Error(/^own/.test(id) ? 'this text is no longer on this phone' : 'this book is no longer on the front page')); if (it.code || it.find) return refFor(it).then(refCoords);
+  const it = FP.item(id); if (!it) return Promise.reject(new Error(/^own/.test(id) ? 'this text is no longer on this phone' : 'this book is no longer on its shelf')); if (it.code || it.find) return refFor(it).then(refCoords);
   const lg = it.make ? '' : FP.ed(it, lang).lang, key = id + '|' + lg + '|' + layoutSig(); let p = WH.get(key);
   if (!p) {
     const at = it.place;   // a book he put somewhere by hand (mybooks.js): it stands there, not where its text belongs
@@ -238,7 +238,7 @@ async function codeGo(s) { // "Type numbers" takes a code, too
 $('rMoreB').onclick = () => { const b = st.book; if (!b) return; $('mWalk').classList.toggle('hidden', !FP.on); $('mPut').classList.toggle('hidden', !!b.fb); $('mToc').classList.toggle('hidden', !(b.fb && b.fb.toc.length > 2 && (b.fb.fill !== 'noise' || b.fb.kind === 'row'))); $('mTextT').textContent = 'Copy page ' + (readerPage(b) + 1); openSheet('rMore'); };
 $('mCopy').onclick = async () => { const b = st.book; try { if (!b.c && !b.fb) await b.where; const s = await codeOf(refOf(b)); goBack(); if (await copyText(s, 'Place', () => ask({ head: 'Copy this code', text: 'Copying is blocked here. Hold a finger on the code, choose all of it and copy it.', value: s, yes: 'Done' }))) toast('Place copied: ' + s.length + ' letters. Whoever gets them can paste them under Map, Type numbers.', 4500); } catch (e) { toast(e.message || 'Its place is not known yet.', 5000); } };
 $('mPut').onclick = async () => { const b = st.book; let ref; try { if (!b.c) await b.where; ref = refOf(b); } catch (e) { } if (!ref) { toast('Its place is not known yet.'); return; } const first = b.name || b.fb && b.fb.title || (b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40)).replace(/\s+/g, ' ').trim() : '') || 'Book ' + BM.fmtInt(b.c.vol + 1);
-  goBack(); const name = await ask({ head: 'Put on the front page', text: 'It gets a slip among the curiosities, on this phone. What should the slip say?', value: first.slice(0, 40), yes: 'Put it there' }); if (!name) return; const f = { id: 'find' + Date.now().toString(36), name, ref, note: (b.runs.length || b.fb || b.name ? '' : 'You put it here. ') + 'It opens at page ' + (ref.page + 1) + '.', at: Date.now() }; MyB.addFind(f); };
+  goBack(); const name = await ask({ head: 'Put with the books worth reading', text: 'It gets a slip among the curiosities, on this device. What should the slip say?', value: first.slice(0, 40), yes: 'Put it there' }); if (!name) return; const f = { id: 'find' + Date.now().toString(36), name, ref, note: (b.runs.length || b.fb || b.name ? '' : 'You put it here. ') + 'It opens at page ' + (ref.page + 1) + '.', at: Date.now() }; MyB.addFind(f); };
 $('mWalk').onclick = () => { const b = st.book; if (!b) return; const n = b.name || (b.fb ? b.fb.title : ''); Promise.all([b.c ? b.c : withWork('Finding its place\u2026', () => b.where, 20000), b.fb ? otherVolumes(b.fb.id) : b.set ? b.set.vols.filter((_, i) => i !== b.set.k).map(v => v.coords) : []]).then(([c, more]) => standBefore(Object.assign({}, c, { r: b.recipe || c.r }), n, more)).catch(e => { if (!e.cancelled) toast('Its place could not be found.'); }); };
 $('mText').onclick = () => { const b = st.book, p = readerPage(b); goBack(); copyText(BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE).match(/.{80}/g).join('\n'), 'Page ' + (p + 1)); };
 $('mToc').onclick = () => { const b = st.book; $('tocList').innerHTML = b.fb.toc.map(e => `<button type="button" data-p="${e.p}"><span>${esc(typo(e.t, '', b.fb.lang))}</span><b>${e.p + 1}</b></button>`).join(''); goBack(); openSheet('rToc'); };
@@ -273,34 +273,24 @@ $('lifeGo').onclick = async () => {
 // ---------- coming and going ----------
 // what the front page asks for. Reading works as soon as this script runs; walking, the map and the finder need the library
 function frontAct(what, id) {
-  if (!FP.ready && /^(walk|map|find|in)$/.test(what)) { FP.wait = [what, id]; toast('One moment, the library is still being built.', 2500); if (what === 'in') FP.wantIn = true; return; }
+  if (!FP.ready && /^(walk|map|find|in|lobby|gallery|first|words)$/.test(what)) { FP.wait = [what, id]; if (/^(walk|map|find)$/.test(what)) toast('One moment, the library is still being built.', 2500); if (what === 'in') FP.wantIn = true; return; }
   let it = FP.item(id); if (it && it.kind === 'series' && /^(read|start|walk|number)$/.test(what)) { it = FP.serTarget(it, what); id = it.id; }   // the card of a pair: its first volume, or the one he is in
   const lang = it && FP.ed(it).lang;
-  if (what === 'in') frontIn(); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
+  if (what === 'in') frontIn(); else if (what === 'lobby') lobGo(); else if (what === 'gallery') lobGo(LOBGAL); else if (what === 'first') libraryStart(); else if (what === 'words') frontWords(id); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
   else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else MyB.act(what, id);
 }
-function frontPlace() { const f = numParts(st.floor), s = numParts(st.seg), side = sideName(sideOf(st.z)); return f.plain && s.plain && (f.text + s.text).length < 16 ? 'Floor ' + esc(f.text) + ', segment ' + esc(s.text) + ', ' + side.toLowerCase() : side + ', floor ' + (f.plain ? esc(f.text) : f.sign + f.m.slice(0, 4) + '\u00d710<sup>' + f.e + '</sup>'); }
-function frontDone(saved) { // the library is ready: the bar at the bottom becomes the way in
-  FP.ready = true; FP.work = frontSpot; FP.spots(); START.been = !!saved && saved.been !== false; FP.used = START.been; $('loading').classList.add('still'); if (FP.goal !== 'lobby') frontGoal(!START.been || saved.lob); else frontGoal(true); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else { if (w) frontAct(w[0], w[1]); if (scene3) setTimeout(chasmPicture, 700); }
+function frontDone(saved) { // the library is ready: the way in answers
+  FP.ready = true; FP.work = frontSpot; FP.spots(); START.been = !!saved && saved.been !== false; FP.used = START.been; $('loading').classList.add('still'); frontGoal(!!(saved && saved.lob)); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else if (w) frontAct(w[0], w[1]);
 }
-// the drawing behind the title turns into the real thing: one picture of the chasm at night, where he is, drawn once. His own time and view are put back at once
-function chasmPicture() {
-  if (!START.quick || !FP.on || !scene3 || SAFE.on || pl.falling || window.__noRender || sheetOpen() || $('chasm') || document.hidden) return; const K = { t: st.time, y: st.yaw, p: st.pitch, v: LK.view, pr: T.pr }, c = document.createElement('canvas'), t0 = performance.now();
-  try {
-    LK.view = { x: 20, z: 0, y: 3.62, x0: st.x, z0: st.z }; st.yaw = -Math.PI / 2; st.pitch = 0; st.time = Math.floor(st.time / 1440) * 1440 + 1410; LK.snapTime(); T.pr = Math.max(K.pr, Math.min(window.devicePixelRatio || 1, 1.75, window.__forcePR || 9)); if (START.chasmPr) T.pr = Math.min(T.pr, START.chasmPr); K.q = LK.q; LK.q = Object.assign({}, K.q, { ns: 1 }); LK.still.on = false; resize(); render();
-    const q = renderer.domElement; c.width = q.width; c.height = q.height; c.getContext('2d').drawImage(q, 0, 0); c.id = 'chasm'; c.setAttribute('aria-hidden', 'true'); if (!safeLook(false)) { $('pic').appendChild(c); requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('real'))); }
-  } catch (e) { safeLog('the picture for the front page: ' + e.message); }
-  st.time = K.t; st.yaw = K.y; st.pitch = K.p; LK.view = K.v; T.pr = K.pr; if (K.q) LK.q = K.q; LK.still.on = true; LK.snapTime(); resize(); NPC.dirty = true; FP.picMs = Math.round(performance.now() - t0);
-}
-// where the way in leads: to the lobby the first time and when he was there last, else to the place in the library where he was
-function frontGoal(lobby) { if (window.__noLobby || LOB.failed) lobby = false; FP.goal = lobby ? 'lobby' : 'library'; const back = START.been || LOB.built; FP.setIn(back ? 'Go back in' : 'Walk in', !back ? '' : lobby ? 'The lobby' : frontPlace()); if (FP.after) FP.after(); }
+// where the way in leads: back to where he was, in the library or in the lobby; the first time to the start of the library
+function frontGoal(lobby) { if (window.__noLobby || LOB.failed) lobby = false; FP.goal = lobby ? 'lobby' : 'library'; FP.isBack = START.been || LOB.built || !!lobby; FP.setIn(FP.isBack ? 'Go on where you were' : 'Walk in', FP.isBack ? lastLine() : ''); FP.home(); if (FP.after) FP.after(); }
 function frontIn() { if (FP.goal === 'lobby') { lobGo(); return; } closeAll(); frontGone(); const p = FP.pend; FP.pend = null; if (p) bookBack(p); }   // back to where he was; the book he had open there opens again
 function frontGone() {
-  if (!FP.on || !FP.ready) return; FP.used = true; if (!START.done) { FP.skip(); $('loading').classList.remove('gone', 'hidden', 'still', 'real'); updateHud(true); worldGo(); return; }     // the first time: the library is built now, behind the picture of the chasm
+  if (!FP.on || !FP.ready) return; FP.used = true; if (!START.done) { FP.skip(); $('loading').classList.remove('gone', 'hidden', 'still'); updateHud(true); worldGo(); return; }     // the first time: the library is built now, behind the drawing of the galleries
   FP.on = false; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop();
 }
-function frontShow() { // from the menu, or on coming back
-  const was = LOB.on || LOB.opening || !START.been; closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); if (LOB.on) { LOB.kept = true; lobClose(); START.want = false; } document.body.classList.add('infront'); FP.show(); $('fp').scrollTop = 0; $('loading').classList.add('still'); frontGoal(was); saveSoon(); setTimeout(chasmPicture, 1200);
+function frontShow(view) { // from the menu, or on coming back. view: 'books' for that page
+  const was = !!(LOB.on || LOB.opening || !START.been && LOB.built); placeShot(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); if (LOB.on) { LOB.kept = true; lobClose(); START.want = false; } document.body.classList.add('infront'); FP.show(view || 'home'); $('loading').classList.add('still'); frontGoal(was); saveSoon();
 }
 $('bFront').onclick = () => frontShow();
 FP.act = frontAct; if (FP.on) document.body.classList.add('infront');

@@ -122,13 +122,13 @@ const MyB = (function () {
   }
   function tidyShelves() { FP.lay.shelves = FP.lay.shelves.filter(s => FP.items(s.id).length); for (const k in FP.lay.order) if (!FP.rowList().includes(k)) delete FP.lay.order[k]; }
   function showOnShelf(row, id) { // the front page with that book chosen and in view
-    FP.sel[row] = id; if (!FP.on) return; FP.draw(); FP.pick(row, id); const sec = $('fp' + row); if (!sec) return; const s = sec.querySelector('.fs-x'), on = s.querySelector('.on'); if (on) s.scrollTo({ left: on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2, behavior: reduced() ? 'auto' : 'smooth' }); $('fp').scrollTo({ top: row === 'A' ? 0 : sec.offsetTop, behavior: reduced() ? 'auto' : 'smooth' });
+    FP.sel[row] = id; if (!FP.on) return; FP.page('books'); FP.pick(row, id); const sec = $('fp' + row); if (!sec) return; const s = sec.querySelector('.fs-x'), on = s.querySelector('.on'); if (on) s.scrollTo({ left: on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2, behavior: reduced() ? 'auto' : 'smooth' }); $('fp').scrollTo({ top: row === 'A' ? 0 : sec.offsetTop, behavior: reduced() ? 'auto' : 'smooth' });
   }
   $('plNext').onclick = async () => {
     if (P.row === '+' && !val('plNew')) { $('plMsg').textContent = 'Give the new shelf a name.'; $('plNew').focus(); return; }
     if (P.mode === 'add') { placeStep(); return; }
     await loaded; const id = P.id, row = putOnShelf(id), name = FP.row(row).head; changed();
-    if (P.mode === 'find') { goBack(); FP.sel[row] = id; if (FP.on) FP.draw(); toast('It is on the front page, on the shelf \u201c' + name + '\u201d.', 3500); } else { closeAll(); showOnShelf(row, id); }
+    if (P.mode === 'find') { goBack(); FP.sel[row] = id; if (FP.on) FP.draw(); toast('It is on the page Books worth reading, on the shelf \u201c' + name + '\u201d.', 3500); } else { closeAll(); showOnShelf(row, id); }
   };
 
   // ---------- step 3: its place in the library ----------
@@ -148,7 +148,7 @@ const MyB = (function () {
   }
   async function givenPlace() { // what the form says -> { r, side, shelf, vol } and the coordinates
     let r, side, shelf, vol; const code = $('plCode').value.trim(), L = G.layout;
-    if (code) { const ref = await codeOpen(code); if (ref.w) throw new Error('That code is for a book of the front page, not for a place. Give a floor and a segment.'); r = ref.mv === 2 ? ref.r : await recipeMoved(ref.r); side = ref.side; shelf = ref.shelf; vol = ref.vol; }
+    if (code) { const ref = await codeOpen(code); if (ref.w) throw new Error('That code is for one of the books worth reading, not for a place. Give a floor and a segment.'); r = ref.mv === 2 ? ref.r : await recipeMoved(ref.r); side = ref.side; shelf = ref.shelf; vol = ref.vol; }
     else {
       side = +$('plSide').value; shelf = Number($('plShelfNo').value) - 1; vol = Number($('plVol').value) - 1;
       if (!(Number.isInteger(shelf) && shelf >= 0 && shelf < L.shelves)) throw new Error('Shelf is a number from 1 to ' + L.shelves + '.'); if (!(Number.isInteger(vol) && vol >= 0 && vol < L.perShelf)) throw new Error('Book is a number from 1 to ' + BM.fmtInt(L.perShelf) + '.');
@@ -217,7 +217,7 @@ const MyB = (function () {
   async function move(id) { await loaded; const it = FP.item(id); if (it && FP.can(it)) shelfStep('move', id, titleOf(it)); }
   async function remove(id) {
     await loaded; const it = FP.item(id); if (!it || !FP.can(it)) return; const o = ownOf(id), f = findOf(id);
-    if (!await ask({ head: o ? 'Delete this book?' : 'Take it off the front page?', text: o ? '\u201c' + o.title + '\u201d will be deleted. This cannot be undone.' : f ? '\u201c' + f.name + '\u201d stays where it is in the library. Only the slip goes.' : '\u201c' + titleOf(it) + '\u201d leaves the shelf. You can put it back at the bottom of the front page.', yes: o ? 'Delete' : 'Take it off', no: 'Keep it' })) return;
+    if (!await ask({ head: o ? 'Delete this book?' : 'Take it off its shelf?', text: o ? '\u201c' + o.title + '\u201d will be deleted. This cannot be undone.' : f ? '\u201c' + f.name + '\u201d stays where it is in the library. Only the slip goes.' : '\u201c' + titleOf(it) + '\u201d leaves the shelf. You can put it back at the bottom of the front page.', yes: o ? 'Delete' : 'Take it off', no: 'Keep it' })) return;
     if (o) { FP.own = FP.own.filter(x => x !== o); ownDrop(id); } else if (f) FP.finds = FP.finds.filter(x => x !== f); else FP.lay.gone.push(id);
     frontForget(id); if (o) forgetPlaceRead(id); for (const k in FP.lay.order) FP.lay.order[k] = FP.lay.order[k].filter(x => x !== id || !(o || f)); tidyShelves(); changed(); if (FP.on) FP.draw();
   }
@@ -265,7 +265,7 @@ const MyB = (function () {
     const out = []; for (let p = 0; p < BM.PAGES; p++) { if (p % 10 === 0) out.push({ title: 'Pages ' + (p + 1) + ' to ' + Math.min(p + 10, BM.PAGES), blocks: [] }); const L = []; for (let l = 0; l < BM.LINES; l++) L.push(line(p * BM.PAGE + l * BM.COLS)); out[out.length - 1].blocks.push({ k: 'pg', page: p + 1, t: L.join('\n') }); } return out;
   }
   async function fromItem(id, lang) { // a book of the front page -> { id, title, by, lang, B | str | content, c }
-    const it = FP.item(id); if (!it) throw new Error('this book is no longer on the front page');
+    const it = FP.item(id); if (!it) throw new Error('this book is no longer on its shelf');
     if (it.code || it.find) { const ref = await refFor(it); if (ref.w && FP.item(ref.w[0])) return fromItem(ref.w[0], ref.w[1]); const c = await refCoords(ref), r = await call('open', { c: { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) } }); return { id, title: it.slip, content: r.content, c }; }
     if (it.make) return { id, title: it.ed[0].title, str: it.make(), c: await frontCoords(id) };
     const e = FP.ed(it, lang), B = await FP.book(id, e.lang); return { id: id + (B.lang ? '-' + B.lang : ''), title: B.title, by: B.by, lang: B.lang, B, str: B.str, c: await frontCoords(id, e.lang) };

@@ -299,7 +299,7 @@ function zoomScene(z) {
   st.yaw = Math.atan2(-dx, -dz); st.pitch = Math.atan2(dy, Math.hypot(dx, dz)); lensTo(z, true); return far ? far.p.name + ', ' + far.p.doing : '';
 }
 async function scene_(name) {
-  closeSheet('dev'); recEvent('scene', name);
+  closeSheet('dev'); recEvent('scene', name); pl.railShow = false;
   if (name === 'front') { frontShow(); }
   else if (name === 'origin') { teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, 40); }
   else if (name === 'find') { $('fText').value = 'hello world'; $('fFill').value = 'random'; openSheet('finder'); await runFind(false); await goFound(); }
@@ -311,7 +311,7 @@ async function scene_(name) {
   else if (name === 'zoom') { zoomScene(4); }
   else if (name === 'stairwell') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 0.9; st.z = -(wallZ() + 0.6); st.yaw = 0; st.pitch = 0.05; toast('In the stairwell. Walk up the left flight, turn at the landing.'); }
   else if (name === 'railing') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() + 0.4); st.yaw = Math.PI; st.pitch = -0.2; toast('At the railing. Jump to get up on it.'); }
-  else if (name === 'railwalk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 8; st.z = -(railZ() + 0.7); st.y = 0.02; st.yaw = Math.PI; st.pitch = -0.35; ensureSafe(); if (!devHud) $('dHud').click(); toast('Jump to get up on the rail. Turn and walk along it.', 3500); }
+  else if (name === 'railwalk') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 8; st.z = -(railZ() + 0.7); st.y = 0.02; st.yaw = Math.PI; st.pitch = -0.35; ensureSafe(); if (!devHud) $('dHud').click(); pl.railShow = true; toast('Jump to get up on the rail. Turn and walk along it.', 3500); }
   else if (name === 'falling') { teleport(BM.S(0), BM.S(0), 0, null, null); st.x = 20; st.z = -(railZ() - 0.6); st.y = 1.5; st.yaw = Math.PI; st.pitch = -0.5; }
   else if (name === 'zero') { teleport(BM.S(-1), BM.S(0), 0, null, null); toast('Floor \u22121. The stairwell is behind the left opening by the clock.'); }
 }
@@ -396,13 +396,14 @@ window.BabelTests = { lensTo, lensStep, LENS, zoomScene, get EDGE() { return EDG
 async function boot(hot) {
   const again = !!(hot && hot.recipe) && !(hot.front && hot.front.up) && !START.tries;   // the page was updated while he plays: straight back into the library, not to the front page
   if (FP.late) { clearTimeout(FP.late); FP.late = 0; if (!again) FP.show(); } else if (!again && !FP.on && hot && hot.recipe && START.tries) { FP.show(); document.body.classList.add('infront'); } if (again && FP.on) { FP.skip(); document.body.classList.remove('infront'); }
+  if (FP.direct && (START.tries || again)) { FP.direct = null; $('plFirst').classList.add('hidden'); if (!again) { FP.show('home'); document.body.classList.add('infront'); } }   // the last start broke off: not straight into the next one
   if (BUILD.kind !== 'app') try { const t = BabelStore.layout.unpack(await BabelStore.get('layout')); if (t) { TPL = t; G = TPL.g; } } catch (e) { logError('The saved room layout could not be used: ' + e.message); }   // before anything is built from it
   startWorker(); workerGo();
   const tm = LK.times = {}; LS.set('autoLevel', 1);   // nothing of the 3D view is touched here: that begins when he goes in (worldGo, start.js)
   /*@dev*/ if (devOn) setDev(true); /*@/dev*/
   const saved = (hot && hot.recipe) ? hot : LS.get('state', null);
   if (saved && saved.mv !== 2 && !LS.get('before-square', null)) LS.set('before-square', { state: saved, books: LS.get('books', null), bm: LS.get('bm', []), finds: LS.get('finds', []) });   // what was saved before the library became square: kept once, untouched
-  try { if (saved) await applyState(saved, !FP.on); else teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, null); }
+  try { if (saved) await applyState(saved, !FP.on && (!FP.direct || FP.direct === 'last')); else teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, null); }
   catch (e) { logError('Could not restore your place: ' + e.message); teleport(BM.S(0), BM.S(0), 0, { b: { k: 'o' }, df: 0, ds: 0 }, null); }
   if (!saved || !saved.books) restoreBooks(LS.get('books', null)); syncHeld();
   setTimeout(loadGlowList, 3000);   // the bookmarked books glow again; places saved in the old arrangement are brought over
@@ -411,7 +412,7 @@ async function boot(hot) {
   tm.place = Math.round(performance.now());
   if (FP.on && saved && saved.book) FP.pend = saved.book;
   tm.ready = Math.round(performance.now()); updateHud(true);
-  if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; worldGo(); }
+  if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; if (FP.direct) directGo(saved); else worldGo(); }
   window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => snapshotState());
 }
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(d => boot(d)); else boot(window.claude && window.claude.hot && window.claude.hot.data || null);
