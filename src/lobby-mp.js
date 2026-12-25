@@ -14,7 +14,7 @@ const mpUrl = () => String(BUILD.live || '');
 const MP_WORDS = ['Quiet', 'Patient', 'Curious', 'Gentle', 'Wandering', 'Hopeful', 'Drowsy', 'Careful', 'Bright', 'Humble'], MP_WHO = ['Reader', 'Scholar', 'Clerk', 'Pilgrim', 'Seeker', 'Scribe', 'Visitor', 'Keeper'];
 function mpMe() { // a name and a looks of my own, made up here; nothing about the person
   let m = LS.get('mpMe', null); const r = n => Math.floor(Math.random() * n);
-  if (!m || !m.name) { let name; do name = MP_WORDS[r(MP_WORDS.length)] + ' ' + MP_WHO[r(MP_WHO.length)]; while (name.length > 16); m = { name, look: [r(2), r(8), r(7), r(5)] }; LS.set('mpMe', m); }
+  if (!m || !m.name) { let name; do name = MP_WORDS[r(MP_WORDS.length)] + ' ' + MP_WHO[r(MP_WHO.length)]; while (name.length > 16); m = { name: String(LS.get('who', '') || name).slice(0, 16), look: [r(2), r(8), r(7), r(5)] }; LS.set('mpMe', m); }
   return m;
 }
 // twenty colours, one for each seat

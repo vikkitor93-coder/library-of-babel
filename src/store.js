@@ -28,20 +28,20 @@ window.BabelStore = (function () {
   }
 
   // ---------- keeping things on this device: IndexedDB, else localStorage, else only while the page is open ----------
-  let db = null;
-  const open = () => db || (db = new Promise(res => { try { const r = indexedDB.open('babel-store', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = r.onblocked = () => res(null); setTimeout(() => res(null), 3000); } catch (e) { res(null); } }));
-  async function tx(mode, fn) { const d = await open(); if (!d) throw new Error('no database'); return new Promise((res, rej) => { const t = d.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error); }); }
+  const dbs = new Map();   // one for each player (keys.js), and the common one for what belongs to the device
+  const open = name => dbs.get(name) || dbs.set(name, new Promise(res => { try { const r = indexedDB.open(name, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = r.onblocked = () => res(null); setTimeout(() => res(null), 3000); } catch (e) { res(null); } })).get(name);
+  async function tx(mode, k, fn) { const d = await open(BabelKeys.store(k).db); if (!d) throw new Error('no database'); return new Promise((res, rej) => { const t = d.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error); }); }
   const mem = new Map();
   async function read(k) {
     if (mem.has(k)) return mem.get(k);
-    let v; try { v = await tx('readonly', s => s.get(k)); } catch (e) { }
-    if (v === undefined) try { const s = localStorage.getItem('babel.store.' + k); if (s != null) v = JSON.parse(s); } catch (e) { }
+    let v; try { v = await tx('readonly', k, s => s.get(k)); } catch (e) { }
+    if (v === undefined) try { const s = localStorage.getItem(BabelKeys.store(k).ls); if (s != null) v = JSON.parse(s); } catch (e) { }
     if (!mem.has(k)) mem.set(k, v === undefined ? null : v); return mem.get(k);
   }
   async function write(k, v) {
-    mem.set(k, v); const ls = 'babel.store.' + k;
-    try { await tx('readwrite', s => v == null ? s.delete(k) : s.put(v, k)); try { localStorage.removeItem(ls); } catch (e) { } return true; }
-    catch (e) { try { await tx('readwrite', s => s.delete(k)); } catch (x) { } try { if (v == null) localStorage.removeItem(ls); else localStorage.setItem(ls, JSON.stringify(v)); return true; } catch (x) { return false; } }
+    if (BabelKeys.frozen) return true; mem.set(k, v); const ls = BabelKeys.store(k).ls;
+    try { await tx('readwrite', k, s => v == null ? s.delete(k) : s.put(v, k)); try { localStorage.removeItem(ls); } catch (e) { } return true; }
+    catch (e) { try { await tx('readwrite', k, s => s.delete(k)); } catch (x) { } try { if (v == null) localStorage.removeItem(ls); else localStorage.setItem(ls, JSON.stringify(v)); return true; } catch (x) { return false; } }
   }
 
   // ---------- taking in changes from both sides: base = what this device started from, mine = here, theirs = on the site ----------
