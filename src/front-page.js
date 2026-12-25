@@ -5,7 +5,7 @@ const FP = (function () {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const get = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
   // sel: the chosen book of each shelf. at: where he stopped, by 'id|lang'. lang: the language he chose. own: his texts (the texts themselves: front.js). finds: books he put here himself. life: his answers
-  // lay: how the shelves were changed (mybooks.js). pub: what came with the public page. dev: may change everything (the site owner's builds, mybooks.js)
+  // lay: how the shelves were changed (mybooks.js). pub: what came with the public page. dev: may change everything (the site author's builds, mybooks.js)
   const fp = { on: false, up: false, ready: false, act: null, wait: null, wantIn: false, sel: Object.assign({ A: '', B: '' }, get('front', {})), at: get('read', {}), lang: get('lang', {}), own: get('own', []), finds: get('finds', []), life: get('life', null), get, put, esc, pages: new Map(), mem: [], ownText: null, editText: null, pub: new Set(), dev: false, after: null, work: null, nums: get('nums', {}), fresh: new Set() };
   fp.lay = Object.assign({ shelves: [], order: {}, gone: [], edits: {} }, get('lay', {}));
   // ---------- what stands on the shelves ----------
@@ -59,7 +59,7 @@ const FP = (function () {
     const L = (out[row] || []).filter(b => !fp.hidden(b.id)); return row === 'A' ? L.concat([NEWBOOK]) : L;
   };
   fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || null;
-  // may this one be edited, moved and taken away here? What was added on this phone: always. What came with the page: only in the site owner's builds
+  // may this one be edited, moved and taken away here? What was added on this phone: always. What came with the page: only in the site author's builds
   fp.can = b => b.kind !== 'new' && (fp.dev || (b.kind === 'own' || b.kind === 'find') && !fp.pub.has(b.id));
   fp.ed = (b, lang) => b.ed.find(e => e.lang === (lang != null ? lang : fp.lang[b.id])) || b.ed[0];
   const kept = (b, e) => fp.at[b.id + '|' + e.lang];

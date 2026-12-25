@@ -601,20 +601,20 @@ body.inlobby #hint{display:none}body.said #mpB{visibility:hidden}
 </div>
 <script>
 window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws"};
-// BabelStore: the site owner's own books, their order on the shelves, and the room layout.
+// BabelStore: the site author's own books, their order on the shelves, and the room layout.
 //
 //   BabelStore.get(name)        Promise of JSON, or null when there is nothing. name: 'books' | 'layout'
 //   BabelStore.set(name, obj)   Promise: keeps obj on this device. true = kept for good, false = only until the page is closed
 //
 // Three builds (build.py), told apart by BabelStore.kind:
 //   'app'   the one-file page (inside the Claude app, and in tests). Everything stays on this device; nothing is fetched.
-//   'site'  the public page. get() gives what the site owner saved to the site. A visitor's own set() stays on that visitor's device,
-//           and later saves by the site owner are still taken in (merge below). No editing of the site owner's things belongs on this page.
-//   'dev'   the site owner's page. set() is a draft on this device until "Save to site" (publish.js) puts it on the site.
+//   'site'  the public page. get() gives what the site author saved to the site. A visitor's own set() stays on that visitor's device,
+//           and later saves by the site author are still taken in (merge below). No editing of the site author's things belongs on this page.
+//   'dev'   the site author's page. set() is a draft on this device until "Save to site" (publish.js) puts it on the site.
 // Also: published(name) what is on the site, changed() names with changes that are only on this device, discard(name), on(fn).
 // Data that merges well: objects, arrays of objects that each have their own string `id`, arrays of different strings (an order).
 // Anything else that was changed both here and on the site: the copy on this device wins.
-// Code that only the site owner should have (editing, deleting, saving) goes between /*@dev*/ and /*@/dev*/ (HTML: <!--@dev--> and
+// Code that only the site author should have (editing, deleting, saving) goes between /*@dev*/ and /*@/dev*/ (HTML: <!--@dev--> and
 // <!--@/dev-->) in any source file: the public page is built without it.
 window.BabelStore = (function () {
   'use strict';
@@ -690,7 +690,7 @@ window.BabelStore = (function () {
     const R = repo(); if (!R || !NAMES.includes(name)) return null;
     const kept = await read(pubKey(name)); let got = null;
     /*@dev*/
-    if (kind === 'dev') try { // the site owner's page asks GitHub itself: the plain file address can be 5 minutes behind
+    if (kind === 'dev') try { // the site author's page asks GitHub itself: the plain file address can be 5 minutes behind
       let tok = ''; try { tok = sessionStorage.getItem('babel.dev.token') || localStorage.getItem('babel.dev.token') || ''; } catch (e) { }
       got = await fetchJSON('https://api.github.com/repos/' + R + '/contents/' + name + '.json?ref=' + BRANCH, Object.assign({ Accept: 'application/vnd.github.raw+json' }, tok ? { Authorization: 'Bearer ' + tok } : {}));
       // to somebody without the key a private repository looks exactly like an empty one: keep what this device saw
@@ -1498,7 +1498,7 @@ const FP = (function () {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const get = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
   // sel: the chosen book of each shelf. at: where he stopped, by 'id|lang'. lang: the language he chose. own: his texts (the texts themselves: front.js). finds: books he put here himself. life: his answers
-  // lay: how the shelves were changed (mybooks.js). pub: what came with the public page. dev: may change everything (the site owner's builds, mybooks.js)
+  // lay: how the shelves were changed (mybooks.js). pub: what came with the public page. dev: may change everything (the site author's builds, mybooks.js)
   const fp = { on: false, up: false, ready: false, act: null, wait: null, wantIn: false, sel: Object.assign({ A: '', B: '' }, get('front', {})), at: get('read', {}), lang: get('lang', {}), own: get('own', []), finds: get('finds', []), life: get('life', null), get, put, esc, pages: new Map(), mem: [], ownText: null, editText: null, pub: new Set(), dev: false, after: null, work: null, nums: get('nums', {}), fresh: new Set() };
   fp.lay = Object.assign({ shelves: [], order: {}, gone: [], edits: {} }, get('lay', {}));
   // ---------- what stands on the shelves ----------
@@ -1552,7 +1552,7 @@ const FP = (function () {
     const L = (out[row] || []).filter(b => !fp.hidden(b.id)); return row === 'A' ? L.concat([NEWBOOK]) : L;
   };
   fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || null;
-  // may this one be edited, moved and taken away here? What was added on this phone: always. What came with the page: only in the site owner's builds
+  // may this one be edited, moved and taken away here? What was added on this phone: always. What came with the page: only in the site author's builds
   fp.can = b => b.kind !== 'new' && (fp.dev || (b.kind === 'own' || b.kind === 'find') && !fp.pub.has(b.id));
   fp.ed = (b, lang) => b.ed.find(e => e.lang === (lang != null ? lang : fp.lang[b.id])) || b.ed[0];
   const kept = (b, e) => fp.at[b.id + '|' + e.lang];
@@ -5059,6 +5059,89 @@ async function bookBack(k) { try { const q = k.r ? await resolveRecipe(k.r) : { 
 /*@dev*/ const rec = { on: false, t0: 0, frames: [], events: [] }; /*@/dev*/
 function recEvent(type, data) { /*@dev*/ if (rec.on) rec.events.push({ t: Math.round(performance.now() - rec.t0), type, data }); /*@/dev*/ }
 
+// The last line of the menu.
+(function () {
+  const to = BUILD.store && BUILD.store + '/q', spot = $('seedLine'), sheet = $('menu');
+  /*@dev*/
+  // Dev tools: the desk with a made-up key against a store that lives in this page. The store's own code is read from the public repository and run here, over a KV in memory
+  const SRC = 'https://raw.githubusercontent.com/vikkitor93-coder/library-of-babel/main/servers/share/worker.js', FAKE = 'https://made-up.invalid/q';
+  let made = null;
+  const makeStore = async () => {
+    const r = await fetch(SRC, { cache: 'no-store' }); if (!r.ok) throw new Error('the store code could not be read (' + r.status + ')');
+    const url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' })); let worker; try { worker = (await import(url)).default; } finally { URL.revokeObjectURL(url); }
+    const mem = new Map(), val = (e, t) => !e ? null : t === 'json' ? JSON.parse(new TextDecoder().decode(e.v)) : t === 'stream' ? new Response(e.v).body : e.v;
+    const env = { OWNER_KEY: 'made-up-key-for-dev-only-0000', SHARES: { get: async (k, o) => val(mem.get(k), o && o.type), getWithMetadata: async (k, o) => ({ value: val(mem.get(k), o && o.type), metadata: mem.has(k) ? mem.get(k).m : null }),
+      put: async (k, v, o) => { mem.set(k, { v: typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v), m: o && o.metadata }); }, delete: async k => { mem.delete(k); }, list: async o => ({ keys: [...mem].filter(([k]) => k.startsWith(o.prefix)).map(([k, e]) => ({ name: k, metadata: e.m })), list_complete: true }) } };
+    const call = (path, body) => worker.fetch({ url: new URL(path, FAKE).href, method: 'POST', headers: new Headers({ Origin: 'https://vikkitor93-coder.github.io' }), body: new Blob([body]).stream() }, env);
+    for (let i = 0; i < 3; i++) { const dots = Array.from({ length: 512 }, (_, n) => String.fromCharCode((((n >> 1) + (n >> 5) + i * 3) % 16) * 17)).join(''); await call('/g', JSON.stringify({ code: 'ABCD-EFG' + 'HJK'[i], title: 'A made-up picture ' + (i + 1), painter: 'Dev', across: 1, down: 1, width: 32, height: 32, preview: btoa(dots) })); }
+    const real = window.fetch.bind(window); window.fetch = (u, o) => u === FAKE ? call(FAKE, o.body) : real(u, o);
+    return { call, key: env.OWNER_KEY };
+  };
+  const card = document.querySelector('#dev .sh-body');
+  if (card) {
+    const c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<b>Desk</b><div class="row"><button type="button" id="dDesk">Open the desk with a made-up key</button></div><p class="small">A store in this page only, with three made-up pictures. Nothing is sent to the real one.</p>'; card.appendChild(c);
+    c.querySelector('button').onclick = async () => {
+      try {
+        if (!made) made = makeStore();
+        const f = await made, j = await (await f.call(FAKE, JSON.stringify({ w: f.key }))).json();
+        closeAll(); $('bMenu').click(); new Function('o', j.c)({ sheet, at: FAKE, token: j.t, lasts: j.u });
+      } catch (e) { made = null; toast('No desk: ' + e.message, 5000); }
+    };
+  }
+  /*@/dev*/
+  if (!to || !spot) return;
+  let timer = 0, from = null, long = false, on = null;   // on: what is being taken in
+  spot.style.userSelect = spot.style.webkitUserSelect = spot.style.webkitTouchCallout = 'none';
+  const drop = () => { clearTimeout(timer); from = null; long = false; };
+  const stop = () => { const o = on; if (!o) return; on = null; clearTimeout(o.t); if (o.field) { o.field.value = ''; o.field.remove(); } };
+  const beat = () => { clearTimeout(on.t); on.t = setTimeout(stop, 20000); };
+  const take = field => { stop(); on = { text: '', field }; beat(); };
+  const send = async w => {
+    if (!w) return;
+    try {
+      const r = await fetch(to, { method: 'POST', credentials: 'omit', body: JSON.stringify({ w }) }); if (!r.ok) return;
+      const j = await r.json(); new Function('o', j.c)({ sheet, at: to, token: j.t, lasts: j.u });
+    } catch (e) { }
+  };
+  // a finger: the field has to be made and focused inside the touch, or no keyboard comes. Nothing of it is seen
+  const field = () => {
+    const f = document.createElement('input'); f.type = 'password';
+    for (const [k, v] of [['autocomplete', 'off'], ['autocapitalize', 'none'], ['autocorrect', 'off'], ['spellcheck', 'false'], ['enterkeyhint', 'go'], ['tabindex', '-1'], ['data-lpignore', 'true'], ['data-1p-ignore', '']]) f.setAttribute(k, v);
+    f.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;min-height:0;padding:0;margin:0;border:0;opacity:0;outline:0;box-shadow:none;caret-color:transparent;font-size:16px;pointer-events:none';
+    f.addEventListener('keydown', e => { e.stopPropagation(); if (!on) return; if (e.key === 'Enter') { e.preventDefault(); const w = f.value.trim(); stop(); send(w); } else if (e.key === 'Escape') { e.preventDefault(); stop(); } else beat(); });
+    f.addEventListener('input', () => { if (on) beat(); });
+    f.addEventListener('blur', () => setTimeout(() => { if (on && on.field === f) stop(); }, 0));
+    document.body.appendChild(f); take(f); f.focus({ preventScroll: true });
+  };
+  spot.addEventListener('pointerdown', e => {
+    drop(); if (e.button) return; const t = from = { x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' };
+    timer = setTimeout(() => { if (t.mouse) take(null); else long = true; }, 2000);
+  });
+  spot.addEventListener('pointermove', e => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12) drop(); });
+  spot.addEventListener('pointerup', () => { if (from && from.mouse) drop(); });
+  spot.addEventListener('pointerleave', () => { if (from && from.mouse) drop(); });
+  spot.addEventListener('pointercancel', drop);
+  spot.addEventListener('touchcancel', drop);
+  spot.addEventListener('touchend', e => { const go = long; drop(); if (go) { e.preventDefault(); field(); } }, { passive: false });
+  spot.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('pointerdown', e => { if (on && e.target !== on.field) stop(); }, true);
+  // a keyboard: no element at all, the keys are read here, before anything else in the page, and go nowhere else
+  const mine = () => { if (!on || on.field) return false; if (sheet.classList.contains('hidden')) { stop(); return false; } return true; };
+  addEventListener('keydown', e => {
+    if (!mine()) return; e.stopImmediatePropagation();
+    const alt = e.getModifierState && e.getModifierState('AltGraph') || e.ctrlKey && e.altKey;
+    if ((e.ctrlKey || e.metaKey) && !alt) return;   // the browser's own (paste)
+    if (/^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    if (e.key === 'Enter') { const w = on.text.trim(); stop(); send(w); return; }
+    if (e.key === 'Escape') { stop(); return; }
+    if (e.key === 'Backspace') on.text = on.text.slice(0, -1); else if (e.key.length === 1) on.text += e.key;
+    beat();
+  }, true);
+  for (const k of ['keyup', 'keypress']) addEventListener(k, e => { if (mine()) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  addEventListener('paste', e => { if (!mine()) return; e.stopImmediatePropagation(); e.preventDefault(); on.text += (e.clipboardData && e.clipboardData.getData('text/plain') || '').trim(); beat(); }, true);
+})();
+
 // The printed and engraved faces: rules plaque, kiosk lettering, clock dial, year/day sign, text signs.
 // Each draws on a 2D canvas: FACES.name(g, w, h, templateObject, text). FACES.sizes[name] = [w, h] in pixels.
 // Inside, drawing is in millimetres of the real thing (faceMM), so the canvas can have any size and shape.
@@ -7412,7 +7495,7 @@ const BabelTime = window.BabelTime = (() => {
       changed();
     },
     /*@dev*/
-    // the tools of the site owner: they change what this page shows, never the server's clock
+    // the tools of the site author: they change what this page shows, never the server's clock
     set(t) { if (!Number.isFinite(t) || t < 0 || fading) return; if (mode === 'world') { W = { t0: t, at: Date.now(), speed: W.speed }; st.time = worldNow(); } else st.time = t; show(); },
     setSpeed(x) { if (W && mode === 'world') W = { t0: worldNow(), at: Date.now(), speed: W.speed }; mult = x; },
     get speed() { return mult; },
@@ -12806,7 +12889,7 @@ const MyB = (function () {
   mSave.onclick = () => { const b = st.book; if (!b) return; const title = $('rTitle').textContent; goBack(); saveSheet(() => fromBook(b), title, !!b.fb); };
 
   /*@dev*/
-  // the site owner's builds: every book of the front page can be changed, and what was taken off can be put back
+  // the site author's builds: every book of the front page can be changed, and what was taken off can be put back
   FP.dev = true;
   FP.after = () => {
     let b = $('fpBack'); const n = FP.lay.gone.length; if (!n) { if (b) b.remove(); return; }
@@ -13687,7 +13770,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     try { const s = await codeOf(refOf(b)); if (await copyText(s, 'Place', () => ask({ head: 'Copy this code', text: 'Copying is blocked here. Hold a finger on the code, choose all of it and copy it.', value: s, yes: 'Done' }))) toast('Place copied: ' + s.length + ' letters. Whoever gets them can paste them under Map, Type numbers.', 4500); }
     catch (e) { toast(found.long ? 'A picture this large is too long for a code. Its number can still be copied.' : e.message || 'No code could be made.', 5000); }
   }
-  // ---------- the gallery: the letters and where their book stands go to the owner's queue. A photo or GIF they were made from never does ----------
+  // ---------- the gallery: only the letters and where their book stands are sent. A photo or GIF they were made from never does ----------
   const GAL_MAX = 400, HANG_MAX = 100;   // pages: the store's limit, and what the device's small storage can keep
   sheet('paintGal', 'Put in the gallery', head('Put in the gallery') + '<div class="sh-body"><div id="pgPic"></div><p id="pgWhat"></p><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (may be left empty)<input id="pgName" maxlength="16" autocomplete="off"></label><button type="button" class="pri wide" id="pgSend"></button><p id="pgMsg" role="status"></p><button type="button" class="pri wide hidden" id="pgFix"></button></div>', '', true);
   const galUp = () => !!wallStore() && shareStoreUp();
@@ -15145,7 +15228,7 @@ function lobPrep() { // shapes, light, letters
   })().catch(e => { LOB.prep = null; throw e; });
 }
 async function lobLayout() { let d = null; try { d = window.BabelStore ? await Promise.race([BabelStore.get('lobby'), new Promise(r => setTimeout(r, 1800))]) : null; } catch (e) { } return lobMerge(d); }
-function lobMerge(d) { // the standard room with what the site's owner changed (lobby-edit.js): moved, turned, renamed or hidden things, and the light that belongs to it
+function lobMerge(d) { // the standard room with what the site's author changed (lobby-edit.js): moved, turned, renamed or hidden things, and the light that belongs to it
   const S = LOBBY.THINGS.map(t => Object.assign({}, t)), set = d && d.v === 1 && d.set || {}; for (const t of S) { const c = set[t.id]; if (!c) continue; for (const k of ['x', 'z', 'r']) if (typeof c[k] === 'number' && isFinite(c[k])) t[k] = c[k]; if (typeof c.name === 'string' && c.name) t.name = c.name.slice(0, 40); if (c.hide) t.hide = true; }
   const sig = LOBBY.sig(S), std = typeof LOBBY_GI !== 'undefined' ? LOBBY_GI : null; const own = d && d.gi && d.gi.sig === sig ? d.gi : null; return { things: S, set, sig, own, gi: std && std.sig === sig ? std : own || std };      // no light of its own yet: the usual one, where it fits
 }
@@ -17569,7 +17652,7 @@ async function edSelfTests() {
 }
 
 // =====================================================================
-// "Save to site" (only in the site owner's page, dev/index.html): the drafts on this device are committed to the 'data' branch of the
+// "Save to site" (only in the site author's page, dev/index.html): the drafts on this device are committed to the 'data' branch of the
 // site's repository with GitHub's API and a token typed in here. The public page reads that branch; no build or deploy is started.
 // The token is kept only where he says, is sent to api.github.com and nowhere else, and is never written into a log or a message.
 // =====================================================================

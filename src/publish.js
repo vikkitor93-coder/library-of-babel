@@ -1,5 +1,5 @@
 // =====================================================================
-// "Save to site" (only in the site owner's page, dev/index.html): the drafts on this device are committed to the 'data' branch of the
+// "Save to site" (only in the site author's page, dev/index.html): the drafts on this device are committed to the 'data' branch of the
 // site's repository with GitHub's API and a token typed in here. The public page reads that branch; no build or deploy is started.
 // The token is kept only where he says, is sent to api.github.com and nowhere else, and is never written into a log or a message.
 // =====================================================================

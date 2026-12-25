@@ -54,7 +54,7 @@ const BabelTime = window.BabelTime = (() => {
       changed();
     },
     /*@dev*/
-    // the tools of the site owner: they change what this page shows, never the server's clock
+    // the tools of the site author: they change what this page shows, never the server's clock
     set(t) { if (!Number.isFinite(t) || t < 0 || fading) return; if (mode === 'world') { W = { t0: t, at: Date.now(), speed: W.speed }; st.time = worldNow(); } else st.time = t; show(); },
     setSpeed(x) { if (W && mode === 'world') W = { t0: worldNow(), at: Date.now(), speed: W.speed }; mult = x; },
     get speed() { return mult; },

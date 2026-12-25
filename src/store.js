@@ -1,17 +1,17 @@
-// BabelStore: the site owner's own books, their order on the shelves, and the room layout.
+// BabelStore: the site author's own books, their order on the shelves, and the room layout.
 //
 //   BabelStore.get(name)        Promise of JSON, or null when there is nothing. name: 'books' | 'layout'
 //   BabelStore.set(name, obj)   Promise: keeps obj on this device. true = kept for good, false = only until the page is closed
 //
 // Three builds (build.py), told apart by BabelStore.kind:
 //   'app'   the one-file page (inside the Claude app, and in tests). Everything stays on this device; nothing is fetched.
-//   'site'  the public page. get() gives what the site owner saved to the site. A visitor's own set() stays on that visitor's device,
-//           and later saves by the site owner are still taken in (merge below). No editing of the site owner's things belongs on this page.
-//   'dev'   the site owner's page. set() is a draft on this device until "Save to site" (publish.js) puts it on the site.
+//   'site'  the public page. get() gives what the site author saved to the site. A visitor's own set() stays on that visitor's device,
+//           and later saves by the site author are still taken in (merge below). No editing of the site author's things belongs on this page.
+//   'dev'   the site author's page. set() is a draft on this device until "Save to site" (publish.js) puts it on the site.
 // Also: published(name) what is on the site, changed() names with changes that are only on this device, discard(name), on(fn).
 // Data that merges well: objects, arrays of objects that each have their own string `id`, arrays of different strings (an order).
 // Anything else that was changed both here and on the site: the copy on this device wins.
-// Code that only the site owner should have (editing, deleting, saving) goes between /*@dev*/ and /*@/dev*/ (HTML: <!--@dev--> and
+// Code that only the site author should have (editing, deleting, saving) goes between /*@dev*/ and /*@/dev*/ (HTML: <!--@dev--> and
 // <!--@/dev-->) in any source file: the public page is built without it.
 window.BabelStore = (function () {
   'use strict';
@@ -87,7 +87,7 @@ window.BabelStore = (function () {
     const R = repo(); if (!R || !NAMES.includes(name)) return null;
     const kept = await read(pubKey(name)); let got = null;
     /*@dev*/
-    if (kind === 'dev') try { // the site owner's page asks GitHub itself: the plain file address can be 5 minutes behind
+    if (kind === 'dev') try { // the site author's page asks GitHub itself: the plain file address can be 5 minutes behind
       let tok = ''; try { tok = sessionStorage.getItem('babel.dev.token') || localStorage.getItem('babel.dev.token') || ''; } catch (e) { }
       got = await fetchJSON('https://api.github.com/repos/' + R + '/contents/' + name + '.json?ref=' + BRANCH, Object.assign({ Accept: 'application/vnd.github.raw+json' }, tok ? { Authorization: 'Bearer ' + tok } : {}));
       // to somebody without the key a private repository looks exactly like an empty one: keep what this device saw

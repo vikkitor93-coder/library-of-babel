@@ -20,7 +20,7 @@ function lobPrep() { // shapes, light, letters
   })().catch(e => { LOB.prep = null; throw e; });
 }
 async function lobLayout() { let d = null; try { d = window.BabelStore ? await Promise.race([BabelStore.get('lobby'), new Promise(r => setTimeout(r, 1800))]) : null; } catch (e) { } return lobMerge(d); }
-function lobMerge(d) { // the standard room with what the site's owner changed (lobby-edit.js): moved, turned, renamed or hidden things, and the light that belongs to it
+function lobMerge(d) { // the standard room with what the site's author changed (lobby-edit.js): moved, turned, renamed or hidden things, and the light that belongs to it
   const S = LOBBY.THINGS.map(t => Object.assign({}, t)), set = d && d.v === 1 && d.set || {}; for (const t of S) { const c = set[t.id]; if (!c) continue; for (const k of ['x', 'z', 'r']) if (typeof c[k] === 'number' && isFinite(c[k])) t[k] = c[k]; if (typeof c.name === 'string' && c.name) t.name = c.name.slice(0, 40); if (c.hide) t.hide = true; }
   const sig = LOBBY.sig(S), std = typeof LOBBY_GI !== 'undefined' ? LOBBY_GI : null; const own = d && d.gi && d.gi.sig === sig ? d.gi : null; return { things: S, set, sig, own, gi: std && std.sig === sig ? std : own || std };      // no light of its own yet: the usual one, where it fits
 }

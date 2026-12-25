@@ -638,7 +638,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     try { const s = await codeOf(refOf(b)); if (await copyText(s, 'Place', () => ask({ head: 'Copy this code', text: 'Copying is blocked here. Hold a finger on the code, choose all of it and copy it.', value: s, yes: 'Done' }))) toast('Place copied: ' + s.length + ' letters. Whoever gets them can paste them under Map, Type numbers.', 4500); }
     catch (e) { toast(found.long ? 'A picture this large is too long for a code. Its number can still be copied.' : e.message || 'No code could be made.', 5000); }
   }
-  // ---------- the gallery: the letters and where their book stands go to the owner's queue. A photo or GIF they were made from never does ----------
+  // ---------- the gallery: only the letters and where their book stands are sent. A photo or GIF they were made from never does ----------
   const GAL_MAX = 400, HANG_MAX = 100;   // pages: the store's limit, and what the device's small storage can keep
   sheet('paintGal', 'Put in the gallery', head('Put in the gallery') + '<div class="sh-body"><div id="pgPic"></div><p id="pgWhat"></p><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (may be left empty)<input id="pgName" maxlength="16" autocomplete="off"></label><button type="button" class="pri wide" id="pgSend"></button><p id="pgMsg" role="status"></p><button type="button" class="pri wide hidden" id="pgFix"></button></div>', '', true);
   const galUp = () => !!wallStore() && shareStoreUp();

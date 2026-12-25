@@ -313,7 +313,7 @@ const MyB = (function () {
   mSave.onclick = () => { const b = st.book; if (!b) return; const title = $('rTitle').textContent; goBack(); saveSheet(() => fromBook(b), title, !!b.fb); };
 
   /*@dev*/
-  // the site owner's builds: every book of the front page can be changed, and what was taken off can be put back
+  // the site author's builds: every book of the front page can be changed, and what was taken off can be put back
   FP.dev = true;
   FP.after = () => {
     let b = $('fpBack'); const n = FP.lay.gone.length; if (!n) { if (b) b.remove(); return; }
