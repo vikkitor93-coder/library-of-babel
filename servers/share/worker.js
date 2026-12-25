@@ -12,6 +12,7 @@
 //   POST /g                hand in a painting (hangs on the wall at once, or waits, see below)
 //   GET  /g?page=n         the paintings on the wall, pinned first, then newest, 12 a page
 //   GET  /g/preview/<id>   small grey picture of a painting on the wall
+//   GET  /g/film/<id>      the small moving picture of a GIF on the wall
 //   POST /g/report/<id>    report a painting; 3 visitors hide it
 //   GET  /owner            the owner's page (and /owner/... calls, which need the key)
 //   GET  /owner/limits     today's use of the free limits (needs the key)
@@ -65,6 +66,9 @@ let salt = null;
 // Paintings. KV keys (a ":" or lower case never occurs in a share id):
 //   g:<id>   one record per painting, the source of truth (value and metadata)
 //   gp:<id>  its preview: width, height (2 bytes each), then 4 bits a pixel
+//   gm:<id>  a GIF's moving picture: width, height, number of small frames, then
+//            the time of each in ms (2 bytes each), then the frames, 4 bits a
+//            pixel, each from a whole byte on
 //   gr:<id>  who reported it
 //   gw       the wall: the records of the paintings on it, in display order
 //            (s: 1 once the paintings that were waiting have been dealt with)
@@ -80,6 +84,13 @@ const REPORTS_TO_HIDE = 3;
 const PREVIEW_SIDE = 320;
 const PREVIEW_MAX = 40960;
 const SUBMIT_MAX = 70000;
+// A GIF also sends a moving picture: a strip of small frames.
+const FILM_MAX = 204800; // bytes of all its frames together
+const SHOTS_MAX = 48; // small frames
+const SHOT_SIDE = 128;
+const FRAMES_MAX = 4100; // frames of the GIF itself (10 books of 410 pages)
+const FILM_SUBMIT_MAX = SUBMIT_MAX + 4 * Math.ceil(FILM_MAX / 3) + 500;
+const FILM_FIELDS = ["frames", "fw", "fh", "times", "film"];
 const DAY_MS = 24 * HOUR_MS;
 const SETTLE_MS = 120000; // older than this, KV shows the same everywhere
 let wallCopy = null; // { wall, read }: the newest wall this instance has seen
@@ -153,10 +164,11 @@ export default {
       }
     }
 
-    if (path === "/g" || path === "/g/" || path.startsWith("/g/preview/")) {
+    if (path === "/g" || path === "/g/" || path.startsWith("/g/preview/") || path.startsWith("/g/film/")) {
       try {
         if (!hasStore(env)) return json(500, { error: "setup" }, cors);
         if (path.startsWith("/g/preview/")) return await publicPreview(path.slice(11), env, cors);
+        if (path.startsWith("/g/film/")) return await publicPreview(path.slice(8), env, cors, "gm:");
         return await wallPage(new URL(request.url).searchParams.get("page"), env, cors);
       } catch (err) {
         return storeError(err, cors);
@@ -354,8 +366,8 @@ const CODE_CHARS = /^[2-9A-HJKMNP-Z]+$/;
 
 async function handIn(request, env, cors) {
   if (!hasStore(env)) return json(500, { error: "setup" }, cors);
-  if (Number(request.headers.get("Content-Length") || 0) > SUBMIT_MAX) return json(413, { error: "too_big" }, cors);
-  const raw = await readLimited(request.body, SUBMIT_MAX);
+  if (Number(request.headers.get("Content-Length") || 0) > FILM_SUBMIT_MAX) return json(413, { error: "too_big" }, cors);
+  const raw = await readLimited(request.body, FILM_SUBMIT_MAX);
   if (raw === null) return json(413, { error: "too_big" }, cors);
   let body;
   try {
@@ -363,10 +375,12 @@ async function handIn(request, env, cors) {
   } catch (e) {
     return json(400, { error: "bad_data" }, cors);
   }
-  const fields = ["code", "title", "painter", "across", "down", "width", "height", "preview"];
+  const fields = ["code", "title", "painter", "across", "down", "width", "height", "preview", ...FILM_FIELDS];
   if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).every((k) => fields.includes(k))) {
     return json(400, { error: "bad_data" }, cors);
   }
+  const moving = FILM_FIELDS.some((k) => body[k] !== undefined);
+  if (!moving && raw.length > SUBMIT_MAX) return json(413, { error: "too_big" }, cors);
   const bad = (field) => json(400, { error: "bad_field", field }, cors);
 
   const code = cleanCode(body.code);
@@ -388,6 +402,12 @@ async function handIn(request, env, cors) {
   }
   const pixels = atob(b64);
   if (pixels.length !== size) return bad("preview");
+  let film = null;
+  if (moving) {
+    const made = readFilm(body);
+    if (typeof made === "string") return bad(made);
+    film = made;
+  }
 
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code + " " + across + "x" + down)));
   const id = idChars(digest).slice(0, 10);
@@ -405,8 +425,10 @@ async function handIn(request, env, cors) {
   new DataView(picture.buffer).setUint16(2, height);
   for (let i = 0; i < size; i++) picture[4 + i] = pixels.charCodeAt(i);
   await env.SHARES.put("gp:" + id, picture);
+  if (film) await env.SHARES.put("gm:" + id, film.bytes);
   const now = Date.now();
   let record = { id, state: "waiting", code, title, painter, across, down, at: now, shown: 0, pin: 0, kept: 0, u: now };
+  if (film) Object.assign(record, { frames: film.frames, shots: film.shots, fw: film.fw, fh: film.fh });
   // What the owner once removed waits for the owner, whatever the setting.
   if (old) record.held = 1;
   else if ((await readSettings(env)).auto && (await readWall(env)).list.length < WALL_MAX) record = hung(record, now);
@@ -481,6 +503,31 @@ async function showWaiting(env) {
     const ids = new Set(added.map((p) => p.id));
     await changeWall(env, (list) => (added.length || done ? [...list.filter((p) => !ids.has(p.id)), ...added] : null), done);
   }
+}
+
+// The moving picture of a GIF as it was sent, checked and packed: all its fields
+// or none. Returns the name of the first field that is wrong.
+function readFilm(body) {
+  const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  const { frames, fw, fh, times, film } = body;
+  if (!whole(frames, 2, FRAMES_MAX)) return "frames";
+  if (!whole(fw, 1, SHOT_SIDE)) return "fw";
+  if (!whole(fh, 1, SHOT_SIDE)) return "fh";
+  if (!Array.isArray(times) || times.length < 2 || times.length > Math.min(SHOTS_MAX, frames) || !times.every((t) => whole(t, 20, 60000))) return "times";
+  const shots = times.length;
+  const size = shots * Math.ceil((fw * fh) / 2);
+  if (size > FILM_MAX || typeof film !== "string" || film.length !== 4 * Math.ceil(size / 3) || !/^[A-Za-z0-9+/]*={0,2}$/.test(film)) return "film";
+  const dots = atob(film);
+  if (dots.length !== size) return "film";
+  const at = 6 + 2 * shots;
+  const bytes = new Uint8Array(at + size);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0, fw);
+  view.setUint16(2, fh);
+  view.setUint16(4, shots);
+  times.forEach((t, i) => view.setUint16(6 + 2 * i, t));
+  for (let i = 0; i < size; i++) bytes[at + i] = dots.charCodeAt(i);
+  return { frames, shots, fw, fh, bytes };
 }
 
 // A place code, or "~storeid" with an optional "~code", as after the # of a link.
@@ -565,6 +612,8 @@ function publicFields(p) {
   return {
     id: p.id, code: p.code, title: p.title, painter: p.painter, across: p.across, down: p.down,
     pinned: p.pin > 0, preview: "/g/preview/" + p.id + "?v=" + p.at,
+    // Only a GIF has these.
+    ...(p.shots ? { frames: p.frames, shots: p.shots, fw: p.fw, fh: p.fh, film: "/g/film/" + p.id + "?v=" + p.at } : {}),
   };
 }
 
@@ -583,19 +632,19 @@ async function wallPage(wanted, env, cors) {
   return response;
 }
 
-async function sendPreview(id, env, headers, cache) {
-  const body = await env.SHARES.get("gp:" + id, { type: "stream" });
+async function sendPreview(id, env, headers, cache, key = "gp:") {
+  const body = await env.SHARES.get(key + id, { type: "stream" });
   if (body === null) return json(404, { error: "not_found" }, headers);
   return new Response(body, {
     headers: { ...headers, "Content-Type": "application/octet-stream", "Cache-Control": cache, "X-Content-Type-Options": "nosniff" },
   });
 }
 
-async function publicPreview(id, env, cors) {
+async function publicPreview(id, env, cors, key) {
   if (PAINTING_ID.test(id)) {
     let found = (await readWall(env, 30000)).list.some((p) => p.id === id);
     if (!found) found = (await readWall(env)).list.some((p) => p.id === id);
-    if (found) return sendPreview(id, env, cors, "public, max-age=86400");
+    if (found) return sendPreview(id, env, cors, "public, max-age=86400", key);
   }
   return json(404, { error: "not_found" }, cors);
 }
@@ -660,6 +709,10 @@ async function owner(path, request, env) {
   if (path.startsWith("/owner/preview/") && method === "GET") {
     const id = path.slice(15);
     return PAINTING_ID.test(id) ? sendPreview(id, env, {}, "no-store") : json(404, { error: "not_found" }, {});
+  }
+  if (path.startsWith("/owner/film/") && method === "GET") {
+    const id = path.slice(12);
+    return PAINTING_ID.test(id) ? sendPreview(id, env, {}, "no-store", "gm:") : json(404, { error: "not_found" }, {});
   }
   if (path === "/owner/rebuild" && method === "POST") return rebuild(env);
   if (path === "/owner/act" && method === "POST") return act(request, env);
@@ -770,6 +823,7 @@ async function act(request, env) {
   } else {
     await changeWall(env, (list) => (list.some((p) => p.id === id) ? without(list, id) : null));
     await env.SHARES.delete("gp:" + id);
+    if (record.shots) await env.SHARES.delete("gm:" + id);
     await env.SHARES.delete("gr:" + id);
   }
   return json(200, { ok: true, painting: next }, {});
@@ -1061,6 +1115,32 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
     }).catch(function () { pictures.delete(id); });
   }
 
+  // A GIF moves here too. Its file: width, height, frames, a time for each, dots.
+  function move(canvas, id) {
+    var name = "film:" + id;
+    if (!pictures.has(name)) pictures.set(name, call("/owner/film/" + id).then(function (r) { return r.arrayBuffer(); }));
+    pictures.get(name).then(function (buffer) {
+      var u = new Uint8Array(buffer), w = u[0] * 256 + u[1], h = u[2] * 256 + u[3], n = u[4] * 256 + u[5];
+      var step = Math.ceil(w * h / 2), start = 6 + 2 * n, at = 0;
+      function show() {
+        if (!canvas.isConnected) return;
+        canvas.width = w; canvas.height = h;
+        var c = canvas.getContext("2d"), image = c.createImageData(w, h), from = start + at * step;
+        for (var i = 0; i < w * h; i++) {
+          var v = (i % 2 ? u[from + (i >> 1)] & 15 : u[from + (i >> 1)] >> 4) * 17;
+          image.data.set([v, v, v, 255], i * 4);
+        }
+        c.putImageData(image, 0, 0);
+        canvas.dataset.drawn = "1";
+        canvas.dataset.shot = at;
+        var wait = u[6 + 2 * at] * 256 + u[7 + 2 * at];
+        at = (at + 1) % n;
+        setTimeout(show, wait);
+      }
+      show();
+    }).catch(function () { pictures.delete(name); paint(canvas, id); });
+  }
+
   function button(label, action, p, sure) {
     var b = el("button", "", label), armed = false;
     b.type = "button";
@@ -1078,11 +1158,12 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
   function card(p, kind) {
     var box = el("div", "card"), canvas = el("canvas"), row = el("div", "row");
     box.dataset.id = p.id;
-    paint(canvas, p.id);
+    if (p.shots) move(canvas, p.id);
+    else paint(canvas, p.id);
     var title = el("div", "title", p.title);
     if (p.auto && !p.looked && p.at > seen) { title.prepend(el("span", "new", "NEW")); box.dataset.fresh = "1"; }
     box.append(canvas, title,
-      el("div", "info", (p.painter || "no name") + ", " + p.across + " x " + p.down + " pages" + (p.pin ? ", pinned" : "")),
+      el("div", "info", (p.painter || "no name") + ", " + p.across + " x " + p.down + " pages" + (p.shots ? ", GIF of " + p.frames + " frames" : "") + (p.pin ? ", pinned" : "")),
       el("div", "info", p.code));
     if (kind !== "shown") row.append(button("Approve", "approve", p), button("Refuse", "refuse", p, true));
     if (kind === "shown") row.append(p.pin ? button("Unpin", "unpin", p) : button("Pin", "pin", p));
