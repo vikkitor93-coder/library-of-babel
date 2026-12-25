@@ -3,6 +3,7 @@
 # seconds: about how long it takes alone (only used to start the long ones first). $HTML = the built one-file page, $SITE = the built public page.
 comments          node      1  node test/comments.js
 address           node      5  node test/address.js
+far-marks         node      2  node test/far-marks.js
 front-type        node      5  node test/front-type.js
 front-tales       node      5  node test/front-tales.js
 door-worker       node      5  node test/door-worker.js
@@ -85,7 +86,7 @@ fallfast-timed    solo    200  node test/fallfast.js phone,top,chip
 freeze            solo    200  node test/freeze.js $HTML
 turn              solo    150  node test/turn.js $HTML
 lobby-freeze      solo    145  node test/lobby-freeze.js $HTML
-start             solo    135  node test/start.js $HTML
+start             solo    240  node test/start.js $HTML
 speed             solo    105  node test/speed.js $HTML
 lod               solo     55  node test/lod.js $HTML
 gif               solo    150  node test/gif.js

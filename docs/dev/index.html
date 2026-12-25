@@ -688,7 +688,7 @@ body.inlobby #hint{display:none}body.said #mpB{visibility:hidden}
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws"};
+window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "858b392660"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -702,7 +702,7 @@ window.BabelKeys = (function () {
     'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'imm', 'roomTools', 'hung', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
     'freported', 'reported', 'seed', 'nonudge', 'open', 'timeRate'];
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
-  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'speedOn', 'starting', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
+  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'speedOn', 'starting', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
     'stored', 'unsaved', 'filed', 'nudged'];
   const EACH = ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last'];   // of the device, but about one player's things: one for each
   // IndexedDB 'babel-look2', store 'places': all of it is the player's. These are the kinds of name there are
@@ -1761,7 +1761,7 @@ const FP = (function () {
     const note = b.kind === 'life' && fp.life ? LIFE.care(fp.life) ? 'A page for you.' : 'The book about you, as far as it goes. It stood on its shelf before you were born.' : e.note;
     box.innerHTML = `<h3${e.lang && e.lang !== 'en' ? ` lang="${esc(e.lang)}"` : ''}>${esc(b.kind === 'life' && fp.life ? lifeTitle() : e.title)}</h3>` + (by || b.ed.length > 1 ? `<p class="by"><span>${esc(by)}</span>${b.ed.length > 1 ? `<span class="lang" role="group" aria-label="Language">${b.ed.map(x => `<button type="button" data-lang="${esc(x.lang)}" class="${x === e ? 'on' : ''}" aria-pressed="${x === e}">${esc(x.name || x.lang)}</button>`).join('')}</span>` : ''}</p>` : '')
       + (note ? `<p class="note"${e.lang && e.lang !== 'en' ? ` lang="${esc(e.lang)}"` : ''}>${esc(note)}</p>` : '') + (window.BabelProfile ? BabelProfile.mark(b) : '') + `<div class="go">${go}</div>` + (real ? `<p class="meta">${esc(metaOf(b, e, pg))}</p>` : '') + (spot ? `<div class="spot" data-spot="${esc(key)}" data-sig="${sig}">${spotHTML(b.where, kn && kn.sig === sig ? kn : null)}</div>` : '') + (e.fact ? `<p class="fact">${esc(e.fact)}</p>` : '') + (more ? `<div class="more">${more}</div>` : '');
-    if (real && !pg) { const m = box.querySelector('.meta'); fp.book(b.id, e.lang).then(() => { if (m.isConnected) m.textContent = metaOf(b, e, fp.pages.get(key)); }).catch(() => {}); }   // the pages are known a moment later: only that line changes
+    if (real && !pg) { const m = box.querySelector('.meta:not(.pf-mark)'); fp.book(b.id, e.lang).then(() => { if (m.isConnected) m.textContent = metaOf(b, e, fp.pages.get(key)); }).catch(() => {}); }   // the pages are known a moment later: only that line changes
     if (spot) fp.spots();
   }
   fp.pick = (row, id, still) => {
@@ -2590,7 +2590,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 #hereFull{font:400 15px/1.75 var(--cond);letter-spacing:.015em}#hereFull .small{font:inherit}
 .bm-row{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.bm-row:first-child{border-top:0}.bm-row>div{flex:1;font-size:13px;line-height:1.4;color:var(--mute);overflow-wrap:anywhere}.bm-row.sub{padding-left:14px}.bm-row .ib{padding:0;display:grid;place-items:center}.bm-row .ib .i{width:19px;height:19px}.bm-row b{font:500 16px/1.3 var(--cond);color:var(--ink)}
 .dims,.dims tbody{display:block}.dims tr{display:block;padding:9px 0;border-top:1px solid var(--line)}.dims tr:first-child{border-top:0;padding-top:0}.dims td{display:block}.dims td:first-child{font:500 16px/1.3 var(--cond);color:var(--ink)}.dims td:nth-child(2){color:var(--ink)}.dims td:last-child:not(:first-child){font-style:italic;font-size:13px}
-#qualSel{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#qualSel button{padding:2px 6px}
+#qualSel,#farSel{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#qualSel button,#farSel button{padding:2px 6px}
 #bPhoto{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:11px}#bPhoto .i{color:var(--ox)}
 @media (min-width:700px){.dims tr{display:grid;grid-template-columns:150px 1fr;column-gap:16px}.dims td:first-child{grid-row:1/3}.dims td:last-child:not(:first-child){grid-column:2}}
 </style>
@@ -2601,7 +2601,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">You are here</div><div id="hereFull"></div>
       <div class="row"><button type="button" id="bmHere">Bookmark</button><button type="button" id="cpFloor">Copy floor</button><button type="button" id="cpSeg">Copy segment</button></div></div>
     <div class="card" id="lookCard"><div class="big">See the library</div><div id="tourBox"><p class="small" style="margin-top:0">Go to the best views.</p><div id="tourList" class="cols"></div></div>
-      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNow" style="margin:7px 0 0"></p><p class="small" id="qualNote" style="margin:3px 0 0"></p><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button></div></div>
+      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNow" style="margin:7px 0 0"></p><p class="small" id="qualNote" style="margin:3px 0 0"></p><p class="small" style="margin:10px 0 6px">Far view (the other side of the chasm)</p><div id="farSel" role="group" aria-label="Far view"></div><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button></div></div>
       <button type="button" id="bPhoto"><svg class="i"><use href="#i-photo"/></svg>Hide everything for a picture</button><p class="small" style="margin-top:6px">You can still walk and look. Tap once to bring the buttons back.</p></div>
     <div class="card"><div class="big">Bookmarks</div><div id="bmList"></div></div>
     <div class="card"><div class="big">Settings</div>
@@ -5302,9 +5302,9 @@ function recEvent(type, data) { /*@dev*/ if (rec.on) rec.events.push({ t: Math.r
   }
   /*@/dev*/
   if (!to || !spot) return;
-  let timer = 0, from = null, long = false, on = null;   // on: what is being taken in
+  let timer = 0, from = null, long = 0, on = null, ask = null, shut = false;   // on: what is being taken in
   spot.style.userSelect = spot.style.webkitUserSelect = spot.style.webkitTouchCallout = 'none';
-  const drop = () => { clearTimeout(timer); from = null; long = false; };
+  const drop = () => { clearTimeout(timer); from = null; long = 0; };
   const stop = () => { const o = on; if (!o) return; on = null; clearTimeout(o.t); if (o.field) { o.field.value = ''; o.field.remove(); } };
   const beat = () => { clearTimeout(on.t); on.t = setTimeout(stop, 20000); };
   const take = field => { stop(); on = { text: '', field }; beat(); };
@@ -5316,27 +5316,44 @@ function recEvent(type, data) { /*@dev*/ if (rec.on) rec.events.push({ t: Math.r
     } catch (e) { }
   };
   // a finger: the field has to be made and focused inside the touch, or no keyboard comes. Nothing of it is seen
-  const field = () => {
-    const f = document.createElement('input'); f.type = 'password';
+  const field = plain => {
+    const f = document.createElement('input'); f.type = plain ? 'text' : 'password';
     for (const [k, v] of [['autocomplete', 'off'], ['autocapitalize', 'none'], ['autocorrect', 'off'], ['spellcheck', 'false'], ['enterkeyhint', 'go'], ['tabindex', '-1'], ['data-lpignore', 'true'], ['data-1p-ignore', '']]) f.setAttribute(k, v);
-    f.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;min-height:0;padding:0;margin:0;border:0;opacity:0;outline:0;box-shadow:none;caret-color:transparent;font-size:16px;pointer-events:none';
+    if (plain) for (const [k, v] of [['inputmode', 'url'], ['aria-autocomplete', 'none'], ['data-bwignore', ''], ['data-form-type', 'other']]) f.setAttribute(k, v);
+    f.style.cssText = 'position:fixed;left:' + (plain ? '-100px' : '0') + ';top:0;width:1px;height:1px;min-height:0;padding:0;margin:0;border:0;opacity:0;outline:0;box-shadow:none;caret-color:transparent;font-size:16px;pointer-events:none';
     f.addEventListener('keydown', e => { e.stopPropagation(); if (!on) return; if (e.key === 'Enter') { e.preventDefault(); const w = f.value.trim(); stop(); send(w); } else if (e.key === 'Escape') { e.preventDefault(); stop(); } else beat(); });
     f.addEventListener('input', () => { if (on) beat(); });
     f.addEventListener('blur', () => setTimeout(() => { if (on && on.field === f) stop(); }, 0));
     document.body.appendChild(f); take(f); f.focus({ preventScroll: true });
   };
+  const buzz = n => { const u = navigator.userActivation; if (navigator.vibrate && (!u || u.hasBeenActive)) try { navigator.vibrate(n); } catch (e) { } };
+  // the longer hold: asked for inside the touch. Where that is not to be had, a field whose keyboard offers it
+  const fetched = () => {
+    stop(); const me = ask = { at: Date.now() }, c = navigator.clipboard;
+    const live = () => { const a = ask === me && !sheet.classList.contains('hidden') && Date.now() - me.at < 20000; if (ask === me) ask = null; return a; };
+    let p = null; if (!shut && c && c.readText) try { p = c.readText(); } catch (e) { }
+    if (!p) { field(true); return; }
+    p.then(s => { if (!live()) return; const w = String(s).trim(); if (/^[^\s\p{C}]{16,200}$/u.test(w)) send(w); }, () => { shut = true; if (live()) field(true); });
+  };
   spot.addEventListener('pointerdown', e => {
     drop(); if (e.button) return; const t = from = { x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' };
-    timer = setTimeout(() => { if (t.mouse) take(null); else long = true; }, 2000);
+    timer = setTimeout(() => {
+      if (t.mouse) { take(null); return; }
+      long = 1; buzz(30); timer = setTimeout(() => { long = 2; buzz([30, 90, 30]); }, 2000);
+    }, 2000);
   });
   spot.addEventListener('pointermove', e => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12) drop(); });
   spot.addEventListener('pointerup', () => { if (from && from.mouse) drop(); });
   spot.addEventListener('pointerleave', () => { if (from && from.mouse) drop(); });
   spot.addEventListener('pointercancel', drop);
   spot.addEventListener('touchcancel', drop);
-  spot.addEventListener('touchend', e => { const go = long; drop(); if (go) { e.preventDefault(); field(); } }, { passive: false });
+  spot.addEventListener('touchend', e => {
+    const go = long; drop(); if (!go) return; e.preventDefault();
+    const t = e.changedTouches[0], r = spot.getBoundingClientRect(); if (t.clientX < r.left || t.clientX > r.right || t.clientY < r.top || t.clientY > r.bottom) return;
+    if (go === 1) field(); else fetched();
+  }, { passive: false });
   spot.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('pointerdown', e => { if (on && e.target !== on.field) stop(); }, true);
+  addEventListener('pointerdown', e => { ask = null; if (on && e.target !== on.field) stop(); }, true);
   // a keyboard: no element at all, the keys are read here, before anything else in the page, and go nowhere else
   const mine = () => { if (!on || on.field) return false; if (sheet.classList.contains('hidden')) { stop(); return false; } return true; };
   addEventListener('keydown', e => {
@@ -7649,7 +7666,7 @@ LK.warm = async say => {
 function safeTick(dt) { if (!scene3 || (SAFE.t += dt) < 1) return; SAFE.t = 0; SAFE.n++; const bad = safeLook(SAFE.n < 4); if (bad && !SAFE.on) goSafe(bad); }
 // the phone took the picture away (memory, other apps): three.js builds everything again, we refill the pictures taken at start-up
 function safeContext(cv) {
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); SAFE.lost++; SAFE.n = 99;      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); SAFE.lost++; SAFE.n = 99; farLost();      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
     safeLog('the phone took the graphics memory away (' + SAFE.lost + ')'); clearTimeout(SAFE.lt); SAFE.lt = setTimeout(() => toast('The picture is gone for the moment. If it does not come back, open the page again.', 6000), 5000); }, false);
   cv.addEventListener('webglcontextrestored', () => { clearTimeout(SAFE.lt); setTimeout(() => { try {
     POST.w = 0; POST.okPx = 0; STILL.whole = false; POST.other = null; STILL.kept = false; SAFE.seen = 0; renderer.info.programs.forEach(p => { p.safeOk = false; }); if (FAR.t0) { FAR.tkey = ''; } if (LK.quality === 'Auto') { LK.auto.i = Math.max(0, LK.auto.i - 2); lkApplyQ(LKA[LK.auto.i]); }
@@ -7708,14 +7725,72 @@ function startWay(now) {
 // 0: a simple one (FAR.easy), there at once. 1: the real one without what is only seen zoomed in, at the ends of the library or mirrored in the floor (FAR.lite). 2: all of it (FAR.mat).
 // Drivers differ by a factor of hundred in the time they need to prepare a shader, and one that needs very long can hang the whole device. So nothing is guessed: the shaders
 // needed anyway (the shelf in front of you, marble, people) are timed at every start, and a step is only taken where that says it will be quick.
-// The marks (farView in the storage): 'trying 1' or 'trying 2' is set before the driver is asked, 'ok 1' or 'ok 2' after twenty pictures with it. A mark 'trying' that is still there at the
-// next start means it hung: that step is never taken by itself again. After a start that broke off none is. The button in the menu (farTry) takes them on request.
+// What is kept on the device:
+//  farView  'trying <step> <version>' is set before the driver is asked, 'ok 1' or 'ok 2' after twenty pictures with it. A mark 'trying' still there at the next start means it hung.
+//  farNo    what speaks against a step: {v: version of the far shaders (build.py), at: date, top: highest step taken by itself, n1, n2: how often that step hung with this version}.
+//           Only a hang or measured slowness is written. It is tried again by itself after a new version and after 30 days; a step that hung twice never, until the next version.
+//  farPick  his own choice under Picture quality: 'auto', 'full' or 'simple'.
+// A start that did not finish for another reason makes only that one start begin with the simple view.
 START.farMax = window.__farMax || 12;    // so many ms a picture may the real far view cost when he looks across, or it is not used
 START.farQuick = window.__farMax || 700;   // the slowest of the ordinary shaders may take this many ms, or the real far view is not prepared by itself
-const farMark = String(LS.get('farView', '')), farLimit = window.__farView ? 2 : START.tries > 0 || /^(off|trying|trying 1)$/.test(farMark) ? 0 : farMark === 'trying 2' || farMark === 'only 1' ? 1 : 2;
-START.farTop = farLimit; if (/^trying/.test(farMark)) LS.set('farView', farLimit ? 'only 1' : 'off');
-START.farOff = farLimit === 0; if (START.farOff && farMark !== 'off') LS.set('farView', 'off');      // also after a start that broke off: it stays with the simple one until he asks for more
-function farTry() { START.farOff = false; START.farTop = 2; START.farQuick = 1e9; START.farN = 0; FAR.asked = false; toast('Preparing the full view. A slow device may stall for a while. It appears by itself, and if it works here it is remembered.', 9000); farFull(); }
+START.farVer = (window.BABEL_BUILD && window.BABEL_BUILD.farVer) || '';
+const farPick = () => { const p = LS.get('farPick', 'auto'); return p === 'full' || p === 'simple' ? p : 'auto'; };
+const farNo = () => { const r = LS.get('farNo', null); return r && typeof r === 'object' ? r : null; };
+function farNote(to, hung, v) {
+  v = v === undefined ? START.farVer : v; const r = farNo(), same = r && r.v === v, n = { v, at: Date.now(), top: to - 1, n1: same && r.n1 || 0, n2: same && r.n2 || 0 };
+  if (hung) n['n' + to]++; LS.set('farNo', n);
+}
+function farAllowed() {      // the highest step Auto takes
+  const r = farNo(); if (!r) return 2; const same = r.v === START.farVer; if (same && r.n1 >= 2) return 0;
+  if (same && Date.now() - r.at < 30 * 864e5) return r.top; return same && r.n2 >= 2 ? 1 : 2;
+}
+const farRetrying = top => { const r = farNo(); return farPick() === 'auto' && !!r && r.top < top; };      // something remembered is tried again: only at a quiet moment
+{
+  const mark = String(LS.get('farView', '')), hung = /^trying(?: ([12]))?(?: (\S+))?$/.exec(mark);
+  if (hung) { const to = +hung[1] || 1; farNote(to, true, hung[2] || ''); LS.set('farView', to > 1 ? 'ok 1' : null); if (farPick() === 'full') LS.set('farPick', 'auto'); }
+  else if (mark === 'off' || mark === 'only 1') LS.set('farView', mark === 'off' ? null : 'ok 1');      // marks without a version: an old one, tried again
+}
+const farLimit = window.__farView ? 2 : START.tries > 0 || farPick() === 'simple' ? 0 : farPick() === 'full' ? 2 : farAllowed();
+START.farTop = farLimit; START.farOff = farLimit === 0; START.farRetry = farRetrying(farLimit); if (farPick() === 'full') START.farQuick = 1e9;
+// the step being tried. A page that is put away or closed takes its mark back, unless its thread had stood still: then the mark stays
+const FARTRY = { to: 0, was: null, t: 0, at: 0, stall: false, gen: 0, iv: 0 };
+const farBeat = () => { const n = performance.now(); if (n - FARTRY.t > 3000) FARTRY.stall = true; FARTRY.t = n; };
+function farMark(to) { FARTRY.to = to; LS.set('farView', 'trying ' + to + ' ' + START.farVer); FARTRY.t = FARTRY.at = performance.now(); clearInterval(FARTRY.iv); FARTRY.iv = document.hidden ? 0 : setInterval(farBeat, 250); }
+function farUnmark(v) { clearInterval(FARTRY.iv); FARTRY.iv = 0; FARTRY.to = 0; FARTRY.stall = false; LS.set('farView', v || null); }
+const farAway = () => FAR.level > 1 || FARTRY.was === 'ok 1' ? 'ok 1' : null;      // closed or put away before he looked across: no verdict
+function farHidden() { if (!FARTRY.to) return; if (FARTRY.iv) farBeat(); clearInterval(FARTRY.iv); FARTRY.iv = 0; if (!FARTRY.stall) LS.set('farView', farAway()); }
+window.addEventListener('pagehide', farHidden);
+document.addEventListener('visibilitychange', () => { if (document.hidden) farHidden(); else if (FARTRY.to) { const s = FARTRY.stall; farMark(FARTRY.to); FARTRY.stall = s; } });
+// the picture was lost while a step was tried: that counts like a hang (safe.js)
+function farLost() { const to = FARTRY.to; if (!to || document.hidden) return; FARTRY.gen++; farNote(to, true); farUnmark(to > 1 ? 'ok 1' : null); START.farTop = to - 1; START.farOff = true; if (farPick() === 'full') LS.set('farPick', 'auto'); }
+function farSimple() {
+  START.farTop = 0; START.farOff = true; if (FARTRY.to) farUnmark(FARTRY.was); if (!FAR.mesh || !FAR.level) return;
+  FAR.level = 0; FAR.full = false; LK.fit = true; FAR.mesh.material = FAR.easy; LK.farCap = START.easyCap;
+}
+// Far view under Picture quality
+function farChoose(p) {
+  LS.set('farPick', p); if (p === 'simple') { farSimple(); return; }
+  const top = p === 'full' ? 2 : Math.max(FAR.level || 0, farAllowed()); START.farTop = top; START.farOff = top === 0; START.farQuick = p === 'full' ? 1e9 : window.__farMax || 700; START.farRetry = farRetrying(top); START.farN = 0;
+  if (p === 'full' && FAR.level < 2) toast('Preparing the full view. A slow device may stall for a while. It appears by itself, and if it works here it is remembered.', 9000);
+  farFull();
+}
+const farTooSlow = () => { if (farPick() === 'full') { LS.set('farPick', 'auto'); toast('The full view is too slow on this device.', 6000); } };
+// The mark must be on the disk before the driver is asked: what is written to the storage is in the page at once, but a phone that hangs as a whole may lose it.
+// So at least a second goes by, and a picture is drawn, between the mark and the work
+async function farSettle() {
+  do {
+    await new Promise(r => setTimeout(r, Math.max(0, 1000 - (performance.now() - FARTRY.at))));
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  } while (FARTRY.to && (document.hidden || performance.now() - FARTRY.at < 1000));
+}
+// three seconds standing still (a menu counts), not falling
+async function farQuiet(to) {
+  let last = '', since = 0;
+  for (;;) {
+    if (START.farTop < to || SAFE.on) return false; const now = performance.now(), k = [st.x, st.y, st.z, st.yaw, st.pitch].map(v => v.toFixed(2)).join();
+    if (k !== last || pl.falling || document.hidden) { last = k; since = now; } else if (now - since >= 3000) return true; await new Promise(r => setTimeout(r, 200));
+  }
+}
 async function farFull() {
   if (FAR.asked || SAFE.on || !FAR.mesh || FAR.level >= START.farTop) return; FAR.asked = true;
   try { while (FAR.level < START.farTop && !SAFE.on) if (!await farStep(FAR.level + 1)) break; } catch (e) { safeLog('the far view: ' + e.message); } FAR.asked = false;
@@ -7734,14 +7809,19 @@ const farCapOf = c => { let i = 0; while (i + 1 < LKA.length && c * farRays(i + 
 async function farStep(to) {
   const no = why => { safeLog('far view, step ' + to + ': ' + why + '. It stays at step ' + FAR.level); START.farTop = FAR.level; START.farOff = FAR.level < 2; return false; }, slow = Math.round(START.link || 0);
   if (to === 1 && slow > START.farQuick) return no('an ordinary shader took ' + slow + ' ms here'); if (to === 2 && START.lite > 3 * START.farQuick) return no('step 1 took ' + START.lite + ' ms');
-  const was = String(LS.get('farView', '')), t0 = performance.now(), big = to > 1, mat = big ? FAR.mat : FAR.lite, M = new THREE.Mesh(FAR.mesh.geometry, mat), [q, blur] = farTabInit(), Q = new THREE.Mesh(FAR.mesh.geometry, big ? FAR.tabMat : FAR.tabLite); LS.set('farView', 'trying ' + to);
-  const ready = await shadersFirst([M, Q, blur], null, 3e5); if (SAFE.on || !FAR.mesh) return false; if (!ready) return no('not ready after 5 minutes');
-  FAR.tkey = ''; lkUniforms(TPL); farTable(to); await chipDone(60000); const cost = await farCost(M); START.farMs = Math.round(cost * farRays(0) * 10) / 10; const need = LK.quality === 'Auto' ? cost * farRays(0) : cost * farRays(-1);
-  if (need > START.farMax) { LS.set('farView', FAR.level ? 'only 1' : 'off'); return no('looking across it would cost ' + Math.round(need) + ' ms a picture'); } if (SAFE.on) return false;
+  const t0 = performance.now(), big = to > 1, mat = big ? FAR.mat : FAR.lite, M = new THREE.Mesh(FAR.mesh.geometry, mat), [q, blur] = farTabInit(), Q = new THREE.Mesh(FAR.mesh.geometry, big ? FAR.tabMat : FAR.tabLite), was = LS.get('farView', null), gen = FARTRY.gen;
+  const gone = () => gen !== FARTRY.gen, stop = () => { if (!gone() && FARTRY.to) farUnmark(was); return false; }, off = () => gone() || SAFE.on || !FAR.mesh || START.farTop < to;
+  FARTRY.was = was; farMark(to); await farSettle(); if (off()) return stop();
+  const ready = await shadersFirst([M, Q, blur], null, 3e5); if (off()) return stop(); if (!ready) { farNote(to, true); stop(); return no('not ready after 5 minutes'); }
+  if (START.farRetry) { farUnmark(was); if (!await farQuiet(to) || off()) return false; farMark(to); await farSettle(); if (off()) return stop(); }      // warmed without a stop; measured and put in place only when he has time
+  FAR.tkey = ''; lkUniforms(TPL); farTable(to); await chipDone(60000); const cost = await farCost(M); if (off()) return stop(); START.farMs = Math.round(cost * farRays(0) * 10) / 10; const need = LK.quality === 'Auto' ? cost * farRays(0) : cost * farRays(-1);
+  if (need > START.farMax) { farNote(to, false); farUnmark(FAR.level ? 'ok 1' : null); farTooSlow(); return no('looking across it would cost ' + Math.round(need) + ' ms a picture'); }
   LK.farCap = farCapOf(cost); if (LK.quality === 'Auto') { LK.auto.i = Math.min(LK.auto.i, LK.farCap); Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); }      // the size of the picture first, then the new view
-  FAR.level = to; LK.fit = true; FAR.full = to > 1; FAR.mesh.material = mat; START.farN = 0; if (!big) START.lite = Math.round(performance.now() - t0); FAR.fullMs = Math.round(performance.now() - t0); START.farWas = was;
-  while (START.farN <= (window.__farMax ? -1 : 30) && FAR.level === to && !SAFE.on && !(/ok 2/.test(was))) await new Promise(r => setTimeout(r, 200));      // twenty pictures with it before the next step
-  if (FAR.level !== to) return false; LS.set('farView', 'ok ' + to); return !SAFE.on;
+  FAR.level = to; LK.fit = true; FAR.full = to > 1; FAR.mesh.material = mat; START.farN = 0; if (!big) START.lite = Math.round(performance.now() - t0); FAR.fullMs = Math.round(performance.now() - t0);
+  while (START.farN <= (window.__farMax ? -1 : 30) && FAR.level === to && !SAFE.on && was !== 'ok 2') await new Promise(r => setTimeout(r, 200));      // twenty pictures with it before the next step
+  if (FAR.level !== to || gone()) return stop();
+  farUnmark('ok ' + to); const r = farNo(); if (r && r.top < to) LS.set('farNo', Object.assign(r, { top: to }));
+  return !SAFE.on;
 }
 // all shaders have to be made again while he plays (the graphics memory was lost, or he leaves Safe): the last picture stands until they are ready, the page goes on
 async function shadersAgain(then) { START.hold3D = true; try { await shadersFirst(warmList(), null, 60000); if (then) then(); } catch (e) { safeLog('shaders again: ' + e.message); } START.hold3D = false; if (STILL) STILL.kept = false; }
@@ -7797,12 +7877,11 @@ function startGoing() { startMark('first pictures'); START.left = 6; START.slow 
 // Every start begins with the lightest step. A quality he has chosen himself comes on once pictures in motion have been quick enough for it
 LK.stillLight = () => LK.q === LKA[0]; const lightFirst = () => { START.up = { n: 0, sum: 0 }; if (LK.quality === 'Auto') LK.auto.i = 0; if (LK.quality !== 'Safe' && !SAFE.on) lkApplyQ(LKA[0]); };
 const farAcross = () => { const z = camera.position.z; return Math.abs(z) < railZ() || -Math.cos(st.yaw) * (z > 0 ? 1 : -1) < -0.25; };      // does he look towards the other side?
-function farBack(ms) { START.farTop = FAR.level = 0; LK.fit = true; FAR.full = false; START.farOff = true; FAR.mesh.material = FAR.easy; LK.farCap = START.easyCap; LS.set('farView', 'off'); safeLog('the real far view was too slow here (' + ms + ' ms a picture): the simple one again'); }
-window.addEventListener('pagehide', () => { if (/^trying/.test(String(LS.get('farView', '')))) LS.set('farView', FAR.level > 1 || START.farWas === 'ok 1' ? 'ok 1' : null); });      // closed before he looked across: no verdict
+function farBack(ms) { farNote(1, false); farSimple(); LS.set('farView', null); farTooSlow(); safeLog('the real far view was too slow here (' + ms + ' ms a picture): the simple one again'); }
 function startWatch(dt) {
   // smooth comes first: on Auto, at its lightest step and still under 30 pictures a second with the real far view: back to the simple one
   if (FAR.level && LK.quality === 'Auto' && LK.auto.i === 0 && LK.auto.ms !== START.farSeen) { START.farSeen = LK.auto.ms; START.farHeavy = LK.auto.ms > 33 ? (START.farHeavy || 0) + 1 : 0; if (START.farHeavy > 3 && !window.__farMax) { START.farHeavy = 0; farBack(Math.round(LK.auto.ms)); } }
-  // looking across for thirty pictures counts as 'it works'. Three pictures in a row slower than 150 ms: back to the simple view, for good. (If the driver itself hangs, nothing here runs any more; then the mark does it at the next start)
+  // looking across for thirty pictures counts as 'it works'. Three pictures in a row slower than 150 ms: back to the simple view, and remembered. (If the driver itself hangs, nothing here runs any more; then the mark does it at the next start)
   if (LK.stats && LK.stats.kind === 'full') { if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1; START.bad = dt > 0.15 ? (START.bad || 0) + 1 : 0;
     if (START.bad >= 3 && !window.__farMax) { START.bad = 0; if (FAR.level) farBack(Math.round(dt * 1000)); if (LK.quality === 'Auto' && LK.auto.i > 0) { LK.auto.i = 0; Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 0.5 }); lkApplyQ(LKA[0]); } } }
   if (START.up && LK.quality !== 'Auto') { const u = START.up; if (LK.stats && LK.stats.kind === 'full' && dt < 1) { u.n++; u.sum += dt; if (u.n >= 30) { START.up = null; if (u.sum / u.n < 0.04) lkApplyQ(LKQ[LK.quality] || LK.q); else { const q = LK.quality; LK.setQuality('Auto'); toast(q + ' would be too heavy for this device. Now on Auto.', 5000); } } } } else if (START.up) START.up = null;
@@ -7815,13 +7894,13 @@ window.BabelStart = START;
 
 // ---------- how fast is it? A small readout, and a test whose result can be photographed ----------
 const SPEED = { on: LS.get('speedOn', false), run: false, js: 0, el: null };
-function speedMenu() { $('fullBox').classList.toggle('hidden', !(window.innerWidth * window.innerHeight > LK.AREA)); $('sFull').checked = LK.full; $('sSpeed').checked = SPEED.on; let b = $('bFarTry'); if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'bFarTry'; b.textContent = 'Try the full view across the chasm (a slow device may stall for a while)'; b.onclick = () => { b.classList.add('hidden'); farTry(); }; $('bSpeed').after(b); } b.classList.toggle('hidden', !(typeof devOn !== 'undefined' && devOn && FAR.level < 2 && !FAR.asked && !SAFE.on && scene3)); }
+function speedMenu() { $('fullBox').classList.toggle('hidden', !(window.innerWidth * window.innerHeight > LK.AREA)); $('sFull').checked = LK.full; $('sSpeed').checked = SPEED.on; const p = farPick(); $('farSel').innerHTML = [['auto', 'Auto'], ['full', 'Full'], ['simple', 'Simple']].map(([k, n]) => `<button type="button" data-far="${k}" class="${k === p ? 'on' : ''}" aria-pressed="${k === p}">${n}</button>`).join(''); $('farSel').querySelectorAll('button').forEach(b => b.onclick = () => { farChoose(b.dataset.far); speedMenu(); $('qualNow').textContent = LK.now(); }); }
 $('sFull').onchange = () => LK.setFull($('sFull').checked);
 $('sSpeed').onchange = () => { SPEED.on = $('sSpeed').checked; LS.set('speedOn', SPEED.on); speedShow(); };
 const speedSize = () => { const e = renderer.domElement, w = POST.w || e.width, h = POST.h || e.height; return w + ' x ' + h + (e.width > w + 1 ? ', shown at ' + e.width + ' x ' + e.height : ''); };
 const speedQ = () => LK.quality + (LK.quality === 'Auto' ? ' ' + (LK.auto.i + 1) + '/' + LKA.length : '') + (LK.full ? ', full sharpness' : '');
 // one line for the settings: what is drawn now, of what the screen has. So one can see whether the setting is the reason for a soft picture
-function qualityNow() { const v = LK.sizeOf(T.pr, new THREE.Vector2()), o = LK.sizeOf(LK.outFor(T.pr), new THREE.Vector2()), s = LK.devSize(), q = SAFE.on ? 'Safe' : LK.quality === 'held' ? 'Auto' : LK.quality; return q + ': ' + (q === 'Auto' ? 'step ' + (LK.auto.i + 1) + ' of ' + LKA.length + ', ' : '') + v.x + ' x ' + v.y + ' of ' + s.w + ' x ' + s.h + ' pixels' + (!SAFE.on && FAR.mesh && !FAR.level ? ', simple far view' : LK.q.lines && o.x > v.x + 1 ? ', far lines ' + o.x + ' x ' + o.y : ''); }
+function qualityNow() { const v = LK.sizeOf(T.pr, new THREE.Vector2()), o = LK.sizeOf(LK.outFor(T.pr), new THREE.Vector2()), s = LK.devSize(), q = SAFE.on ? 'Safe' : LK.quality === 'held' ? 'Auto' : LK.quality; return q + ': ' + (q === 'Auto' ? 'step ' + (LK.auto.i + 1) + ' of ' + LKA.length + ', ' : '') + v.x + ' x ' + v.y + ' of ' + s.w + ' x ' + s.h + ' pixels' + (FAR.mesh ? ', far view: ' + (SAFE.on || !FAR.level ? 'simple' : FAR.level > 1 ? 'full' : 'without fine detail') : '') + (LK.q.lines && FAR.level && o.x > v.x + 1 ? ', far lines ' + o.x + ' x ' + o.y : ''); }
 LK.now = () => scene3 && renderer ? qualityNow() : '';
 function speedShow() {
   if (!SPEED.on) { if (SPEED.el) SPEED.el.style.display = 'none'; return; }
