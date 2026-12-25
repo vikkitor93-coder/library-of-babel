@@ -73,7 +73,7 @@ const MyB = (function () {
     for (const i of ['ownBy', 'ownText', 'ownFile']) lab(i).classList.toggle('hidden', what === 'slip');
     lab('ownSlip').classList.toggle('hidden', what !== 'book' && what !== 'slip'); lab('ownTitle').classList.toggle('hidden', what === 'slip');
     hint.textContent = what === 'new' ? 'Up to 1.3 million letters fit into one book. Text files (.txt) work.' : what === 'slip' ? '' : 'Leave an empty line between paragraphs. # starts a heading, * * * is a break, | keeps a line as it is.';
-    $('ownUndo').classList.toggle('hidden', !(editing && FP.lay.edits[editing.id]));
+    $('ownUndo').classList.toggle('hidden', !(editing && FP.lay.edits[editing.id])); $('ownReal').classList.toggle('hidden', what !== 'new');
   }
   const guess = () => { if (ownTitled || editing) return; try { $('ownTitle').value = asTitle(frontPlain((ownRaw != null ? ownRaw : $('ownText').value).slice(0, 6000)).title); } catch (e) { } };
   $('ownTitle').oninput = () => { ownTitled = !!$('ownTitle').value.trim(); }; $('ownText').oninput = () => { msg(''); if (!$('ownText').readOnly) { ownRaw = null; guess(); } };
@@ -103,7 +103,7 @@ const MyB = (function () {
   function shelfStep(mode, id, title) {
     const row = mode === 'add' ? 'A' : rowOf(id) || 'B', L = FP.items(row), i = L.findIndex(b => b.id === id), after = i >= 0 ? L.slice(i + 1).find(b => b.kind !== 'new') : null;
     P = { mode, id, title, row, before: after ? after.id : null };
-    $('placeSheet').querySelector('h2').textContent = mode === 'add' ? 'Add a book, step 2 of 3' : mode === 'find' ? 'Which shelf?' : 'Move'; $('plNext').textContent = mode === 'add' ? 'Next' : 'Put it there';
+    $('placeSheet').querySelector('h2').textContent = mode === 'add' ? 'Add a book, step 2 of 3' : mode === 'find' || mode === 'real' ? 'Which shelf?' : 'Move'; $('plNext').textContent = mode === 'add' ? 'Next' : 'Put it there';
     $('plShelf1').classList.remove('hidden'); $('plShelf2').classList.add('hidden'); $('plMsg').textContent = ''; $('plNew').value = '';
     $('plRow').innerHTML = FP.rowList().map(r => `<option value="${r}">${esc(FP.row(r).head)}</option>`).join('') + '<option value="+">A new shelf\u2026</option>'; $('plRow').value = row; listDraw();
     openSheet('placeSheet'); $('placeSheet').querySelector('.sh-body').scrollTop = 0;
@@ -127,6 +127,7 @@ const MyB = (function () {
   $('plNext').onclick = async () => {
     if (P.row === '+' && !val('plNew')) { $('plMsg').textContent = 'Give the new shelf a name.'; $('plNew').focus(); return; }
     if (P.mode === 'add') { placeStep(); return; }
+    if (P.mode === 'real') { $('plNext').disabled = true; await loaded; await keepReal(); $('plNext').disabled = false; return; }
     await loaded; const id = P.id, row = putOnShelf(id), name = FP.row(row).head; changed();
     if (P.mode === 'find') { goBack(); FP.sel[row] = id; if (FP.on) FP.draw(); toast('It is on the front page, on the shelf \u201c' + name + '\u201d.', 3500); } else { closeAll(); showOnShelf(row, id); }
   };
@@ -223,6 +224,21 @@ const MyB = (function () {
   }
   async function addFind(f) { // "Put on the front page" in the reader: then he says on which shelf
     await loaded; FP.finds.push(f); FP.sel.B = f.id; changed(); if (FP.on) FP.draw(); shelfStep('find', f.id, f.name);
+  }
+
+  // ---------- a fetched real book (realbooks.js): the same shelves and the same true place as any own text ----------
+  async function addReal(ids) {
+    await loaded; if (ids.every(id => ownOf(id))) { closeAll(); if (FP.on) showOnShelf(rowOf(ids[0]) || 'A', ids[0]); toast('It is already on the front page.', 3000); return; }
+    const t = FP.temp.find(x => x.id === ids[0]) || ownOf(ids[0]); if (!t) return; shelfStep('real', ids[0], t.title); P.ids = ids;
+  }
+  async function keepReal() {
+    const ids = P.ids.filter(id => !ownOf(id)); let row = P.row;
+    for (let i = ids.length - 1; i >= 0; i--) {   // the last volume first: each then goes in before the one after it
+      const t = FP.temp.find(x => x.id === ids[i]); if (!t) continue; FP.own.push(Object.assign({}, t)); P.row = row; row = putOnShelf(ids[i]); P.before = ids[i]; FP.temp = FP.temp.filter(x => x.id !== ids[i]);
+    }
+    LS.set('rbtemp', FP.temp); changed(); closeAll(); showOnShelf(row, ids[0]);
+    for (const id of ids) await trueLine(id);
+    toast(FP.on ? 'It is on the shelf.' : 'It is on the front page, on the shelf \u201c' + FP.row(row).head + '\u201d.', 3500);
   }
 
   // ---------- books put somewhere by hand: there, the library shows them ----------
@@ -326,6 +342,6 @@ const MyB = (function () {
     if (what === 'paste') add(false); else if (what === 'file') add(true); else if (what === 'save') save(id); else if (what === 'edit' || what === 'rename') edit(id); else if (what === 'move') move(id); else if (what === 'place') changePlace(id); else if (what === 'remove') remove(id);
   }
   if (FP.on) FP.draw();   // the links on the card that only now lead somewhere
-  return { act, addFind, loaded, plantedAt, docFor, fromItem, fromBook };
+  return { act, addFind, addReal, loaded, plantedAt, docFor, fromItem, fromBook };
 })();
 /*@dev*/ window.BabelMyB = Object.assign({ openShelf: (c, slot) => openShelf(c, slot) }, MyB); /*@/dev*/   // tests
