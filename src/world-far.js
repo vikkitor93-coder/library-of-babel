@@ -120,6 +120,7 @@ vec3 facade(float yy, float xl, float k, float X, float sx, float m, float fy, f
 }
 // the whole way to it, for the last pass. p: place in the picture (-1 .. 1), px: size of a pixel in it
 uniform mat3 uARot; uniform vec3 uAEye; uniform vec2 uATan;
+bool farSide(vec2 p, vec2 px) { return abs(uAEye.z) < uG.z || sign(uAEye.z) * dot(vec3(uARot[0].z, uARot[1].z, uARot[2].z), vec3(p * uATan, -1.0)) < length(vec2(uARot[0].z, uARot[1].z) * px * uATan); }      // does it look across at all? (or into our own gallery, where a trace of glow could be taken for the mark). px: so far beside the line it still counts
 vec3 farAgain(vec2 p, vec2 px) {
   vec3 o = uAEye, d = uARot * vec3(p * uATan, -1.0), dx = uARot * vec3(px.x * uATan.x, 0.0, 0.0), dy = uARot * vec3(0.0, px.y * uATan.y, 0.0); if (abs(d.z) < 1e-6) d.z = 1e-6;
   float s = d.z > 0.0 ? 1.0 : -1.0; if (abs(o.z) > uG.z) { s = o.z > 0.0 ? -1.0 : 1.0; d.z = s * max(s * d.z, 1e-6); }      // from the walkway: always across, also for a pixel just beside the line where the far side ends
@@ -473,7 +474,7 @@ void main() {
   }
   sum = clamp(sum / N, 0.0, 1.0); if (inTab) { gl_FragColor = vec4(sqrt(sum), sp / N); return; }
   if (uSeam > 0.5) sum = mix(sum, vec3(0.1, 0.25, 0.9) * lum(sum) * 1.6, 0.35);   // dev: what the far view paints
-  gl_FragColor = vec4(lkSrgb(sum), 1.0 - max(clamp(sg / N, 0.0, 1.0), uSeam > 0.5 ? 0.0 : st / N * TABMARK));
+  gl_FragColor = vec4(lkSrgb(sum), 1.0 - max(sg > 0.07 * N ? min(sg / N, 1.0) : 0.0, uSeam > 0.5 ? 0.0 : st / N * TABMARK));
 }`;
 // The simple far view, there at once and on every device. One straight piece of code without loops: the railing across the chasm, behind it the shelves, the wall with its
 // doorways, the ceiling or the floor, from the same pictures as the real one, and the light of the lamps in the same straight columns

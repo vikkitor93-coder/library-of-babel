@@ -184,7 +184,7 @@ vec3 lkTone(vec3 x) { x *= uGS.y; vec3 a = x * (2.51 * x + 0.03), b = x * (2.43 
 vec3 lkSrgb(vec3 c) { return mix(1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308))); }
 vec4 lkOut(vec3 c, float glow) { // glow 0..1: how much of this pixel feeds the bloom
   if (uGS.z > 0.5) return vec4(sqrt(clamp(c * 0.5, 0.0, 1.0)), 1.0);     // capture for the far pictures: linear light / 2, square-root coded
-  return vec4(lkSrgb(lkTone(c)), 1.0 - glow);
+  return vec4(lkSrgb(lkTone(c)), 1.0 - glow * step(0.07, glow));      // a trace of glow is none: that little is a mark of the far view's (POST.mark)
 }
 // light in the gallery (in front of the wall): irradiance for normal n at distance w from the chasm centre, height y above the floor.
 // Local frame of the left gallery: z = -w, so a normal with z < 0 looks at the wall.
@@ -839,7 +839,7 @@ function postInit() {
     float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec4 q0 = texture2D(t, vUv); ` + grow + `
-      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x; if (m > 0.06) { vec2 p = vUv * 2.0 - 1.0; vec3 hi = lkSrgb(farAgain(p, 2.0 / uOut)), e = abs(hi - c); if (m > 0.94 && max(e.r, max(e.g, e.b)) < 0.3) c = hi; else c += m * (hi - lkSrgb(farAgain(p, 2.0 * px))); }
+      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x; vec2 at = vUv * 2.0 - 1.0; if (m > 0.06 && farSide(at, 3.0 * px)) { vec3 hi = lkSrgb(farAgain(at, 2.0 / uOut)), e = abs(hi - c); if (m > 0.94 && max(e.r, max(e.g, e.b)) < 0.3) c = hi; else c += m * (hi - lkSrgb(farAgain(at, 2.0 * px))); }
       vec3 l = c * c, b = texture2D(tb, vUv).rgb; b = b * b * 2.0 * kb; l = 1.0 - (1.0 - l) * (1.0 - min(b, 0.98));
       vec2 q = (vUv - 0.5) * vec2(min(1.0, asp * 1.35), 1.0); float v = 1.0 - vg * smoothstep(0.12, 0.92, dot(q, q) * 2.6); c = sqrt(l * v);
       gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);

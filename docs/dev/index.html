@@ -5400,7 +5400,7 @@ vec3 lkTone(vec3 x) { x *= uGS.y; vec3 a = x * (2.51 * x + 0.03), b = x * (2.43 
 vec3 lkSrgb(vec3 c) { return mix(1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308))); }
 vec4 lkOut(vec3 c, float glow) { // glow 0..1: how much of this pixel feeds the bloom
   if (uGS.z > 0.5) return vec4(sqrt(clamp(c * 0.5, 0.0, 1.0)), 1.0);     // capture for the far pictures: linear light / 2, square-root coded
-  return vec4(lkSrgb(lkTone(c)), 1.0 - glow);
+  return vec4(lkSrgb(lkTone(c)), 1.0 - glow * step(0.07, glow));      // a trace of glow is none: that little is a mark of the far view's (POST.mark)
 }
 // light in the gallery (in front of the wall): irradiance for normal n at distance w from the chasm centre, height y above the floor.
 // Local frame of the left gallery: z = -w, so a normal with z < 0 looks at the wall.
@@ -6055,7 +6055,7 @@ function postInit() {
     float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec4 q0 = texture2D(t, vUv); ` + grow + `
-      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x; if (m > 0.06) { vec2 p = vUv * 2.0 - 1.0; vec3 hi = lkSrgb(farAgain(p, 2.0 / uOut)), e = abs(hi - c); if (m > 0.94 && max(e.r, max(e.g, e.b)) < 0.3) c = hi; else c += m * (hi - lkSrgb(farAgain(p, 2.0 * px))); }
+      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x; vec2 at = vUv * 2.0 - 1.0; if (m > 0.06 && farSide(at, 3.0 * px)) { vec3 hi = lkSrgb(farAgain(at, 2.0 / uOut)), e = abs(hi - c); if (m > 0.94 && max(e.r, max(e.g, e.b)) < 0.3) c = hi; else c += m * (hi - lkSrgb(farAgain(at, 2.0 * px))); }
       vec3 l = c * c, b = texture2D(tb, vUv).rgb; b = b * b * 2.0 * kb; l = 1.0 - (1.0 - l) * (1.0 - min(b, 0.98));
       vec2 q = (vUv - 0.5) * vec2(min(1.0, asp * 1.35), 1.0); float v = 1.0 - vg * smoothstep(0.12, 0.92, dot(q, q) * 2.6); c = sqrt(l * v);
       gl_FragColor = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
@@ -6687,6 +6687,7 @@ vec3 facade(float yy, float xl, float k, float X, float sx, float m, float fy, f
 }
 // the whole way to it, for the last pass. p: place in the picture (-1 .. 1), px: size of a pixel in it
 uniform mat3 uARot; uniform vec3 uAEye; uniform vec2 uATan;
+bool farSide(vec2 p, vec2 px) { return abs(uAEye.z) < uG.z || sign(uAEye.z) * dot(vec3(uARot[0].z, uARot[1].z, uARot[2].z), vec3(p * uATan, -1.0)) < length(vec2(uARot[0].z, uARot[1].z) * px * uATan); }      // does it look across at all? (or into our own gallery, where a trace of glow could be taken for the mark). px: so far beside the line it still counts
 vec3 farAgain(vec2 p, vec2 px) {
   vec3 o = uAEye, d = uARot * vec3(p * uATan, -1.0), dx = uARot * vec3(px.x * uATan.x, 0.0, 0.0), dy = uARot * vec3(0.0, px.y * uATan.y, 0.0); if (abs(d.z) < 1e-6) d.z = 1e-6;
   float s = d.z > 0.0 ? 1.0 : -1.0; if (abs(o.z) > uG.z) { s = o.z > 0.0 ? -1.0 : 1.0; d.z = s * max(s * d.z, 1e-6); }      // from the walkway: always across, also for a pixel just beside the line where the far side ends
@@ -7040,7 +7041,7 @@ void main() {
   }
   sum = clamp(sum / N, 0.0, 1.0); if (inTab) { gl_FragColor = vec4(sqrt(sum), sp / N); return; }
   if (uSeam > 0.5) sum = mix(sum, vec3(0.1, 0.25, 0.9) * lum(sum) * 1.6, 0.35);   // dev: what the far view paints
-  gl_FragColor = vec4(lkSrgb(sum), 1.0 - max(clamp(sg / N, 0.0, 1.0), uSeam > 0.5 ? 0.0 : st / N * TABMARK));
+  gl_FragColor = vec4(lkSrgb(sum), 1.0 - max(sg > 0.07 * N ? min(sg / N, 1.0) : 0.0, uSeam > 0.5 ? 0.0 : st / N * TABMARK));
 }`;
 // The simple far view, there at once and on every device. One straight piece of code without loops: the railing across the chasm, behind it the shelves, the wall with its
 // doorways, the ceiling or the floor, from the same pictures as the real one, and the light of the lamps in the same straight columns
