@@ -42,7 +42,7 @@ const server = a => {
     await q.until(() => /own time again/.test(document.getElementById('toast').textContent), 40000); c = await q.read(); ok('said in one line', /^Your own time again in the library: day 3, 10:0\d\. The shared lobby keeps real time \(UTC\)\.$/.test(c.toast), c.toast);
     const before = c.t; await q.E(() => BabelLobby.go()); ok('back in the lobby: the real clock', await q.until(() => BabelLobby.on && BabelTime.mode === 'world', 60000));
     c = await q.read(); ok('and it is the server\u2019s', c.day === 3 && c.clock.startsWith('09:3') && c.own >= before && c.own < before + 8, c);
-    await q.E(() => BabelLobby.lobLeave()); await q.until(() => !BabelLobby.on, 60000); await q.W(3000); c = await q.read(); ok('each line only once', !/own time again/.test(c.toast) && c.mode === 'own', c.toast);
+    await q.E(() => { document.getElementById('toast').textContent = ''; BabelLobby.lobLeave(); }); await q.until(() => !BabelLobby.on, 60000); await q.W(3000); c = await q.read(); ok('each line only once', !/own time again/.test(c.toast) && c.mode === 'own', c.toast);
     await q.ctx.close();
   }
   if (part('old')) {
