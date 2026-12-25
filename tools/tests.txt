@@ -30,6 +30,11 @@ lobby-mirror-pc   shared  120  ONLY=glass SIZE=pc node test/lobby-mirror.js
 mp-first          shared   90  ONLY=first,two node test/mp.js
 mp-server         shared  100  ONLY=server,old node test/mp.js
 mp-dev            solo     60  ONLY=dev node test/mp.js
+body-poses        node      6  ONLY=poses node test/lobby-body.js
+body-stand        shared   60  ONLY=stand,wild,seat node test/lobby-body.js
+body-say          shared   90  ONLY=say node test/lobby-body.js
+body-proto        shared  150  ONLY=proto node test/lobby-body.js
+body-cost         shared  110  ONLY=cost node test/lobby-body.js
 
 edges-quick       shared  100  ONLY=quick,books node test/edges.js
 edges-walls       shared  110  ONLY=jag,walls,stairs node test/edges.js

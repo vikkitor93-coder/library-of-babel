@@ -89,23 +89,22 @@ const mirLook = () => { const me = mpMe(); return lookPerson(me.look, { name: me
 const mirKey = () => { const me = mpMe(); return me.look.join() + '|' + me.name + (lookOpen(me.look) ? '' : '|' + (MP.state === 'on' ? MP.id + MP.slot : '')); };
 function mirSelf(now, dt) { // the own figure, only while the glass can show it
   const m = LOB.me, near = Math.abs(m.x) < MIRROR.w / 2 + 0.45 && m.x < LOBBY.MAIN.x1; let f = MIR.f; if (f && f.gone) f = MIR.f = null;
-  if (!near && !MIR.open || !MIR.rect && !MIR.open) { if (f && f.m.visible) { f.m.visible = f.under.visible = false; LOB.bust++; } return; }
-  const k = mirKey(); if (k !== MIR.key || !f) { const n = lobFigure(mirLook()); if (!n) return; if (f) f.remove(); f = MIR.f = n; MIR.key = k; if (f.layers) f.layers(2); else { f.m.layers.set(2); f.under.layers.set(2); } f.mir4 = true; MIR.pose = { x: m.x, z: m.z, phase: 0, stride: 0 }; dt = 0; }
-  if (!f.m.visible) { f.m.visible = f.under.visible = true; LOB.bust++; dt = 0; }
-  if (MIR.open) { const q = mirDemo(dt); if (f.pose) f.pose(q, dt); else { f.set(q.x, q.z, q.yaw, 0, 0); f.m.position.y = q.y; } return; }
-  if (f.pose && typeof lobMe === 'function') { f.pose(lobMe(), dt); return; }
-  const p = MIR.pose, d = Math.hypot(m.x - p.x, m.z - p.z), to = d > 0.002 && d < 1 ? 1 : 0; if (to) p.phase += d * Math.PI / 0.65; const was = p.stride; p.stride += Math.max(-5 * dt, Math.min(5 * dt, to - p.stride)); if (d > 0 || p.yaw !== m.yaw || was !== p.stride || p.y !== m.y) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.y = m.y; f.set(m.x, m.z, m.yaw, p.phase, p.stride); f.m.position.y = m.y; }
+  if (!near && !MIR.open || !MIR.rect && !MIR.open) { if (f) f.show(false); return; }
+  const k = mirKey(); if (k !== MIR.key || !f) { const n = lobFigure(mirLook()); if (!n) return; if (f) f.remove(); f = MIR.f = n; MIR.key = k; f.layers(LOBSELF); f.mir4 = true; dt = 0; }
+  if (!f.m.visible) { f.show(true); dt = 0; }
+  f.pose(MIR.open ? mirDemo(dt) : lobMe(), dt);
 }
 function mirDemo(dt) { // before the open panel: turned by hand; Jump, Crouch and Wave show how it looks
   const q = { x: LOB.me.x, y: 0, z: LOB.me.z, yaw: Math.PI + MIR.turn, pitch: 0, vx: 0, vz: 0, vy: 0, air: false, crouch: false, sprint: false, sit: null, gesture: null }, D = MIR.demo; if (!D) return q; D.t += dt;
-  if (D.k === 'jump') { const v = 4.2, t = D.t - 0.12; if (t > 0) { q.y = Math.max(0, v * t - 4.905 * t * t); q.vy = v - 9.81 * t; q.air = q.y > 0; } if (t > 2 * v / 9.81 + 0.4) MIR.demo = null; } else if (D.k === 'crouch') { q.crouch = D.t < 1.6; if (D.t > 2.1) MIR.demo = null; } else { q.gesture = { n: 0, t: D.t }; if (D.t > 2.6) MIR.demo = null; }
+  if (D.k === 'jump') { const t = D.t - 0.3, G = PH.GRAV, V = PH.JUMP; if (t < 0) q.pre = -t < LBODY.GATHER ? -t : 0; else if (t < 2 * V / G) { q.y = V * t - G * t * t / 2; q.vy = V - G * t; q.air = true; } else if (t > 2 * V / G + 0.6) MIR.demo = null; }
+  else if (D.k === 'crouch') { q.crouch = D.t < 1.7; if (D.t > 2.4) MIR.demo = null; } else if (D.t < LBODY.GLEN[LBODY.WAVE]) q.gesture = { n: LBODY.WAVE, t: D.t }; else MIR.demo = null;
   return q;
 }
 // ---------- every picture (lobFrame) ----------
 function mirFrame(now, dt) {
   if (!MIR.ready) return; const shown = !$('mirSheet').classList.contains('hidden'); if (MIR.open && !shown) mirClose(); if (LOBHAND.m && LOBHAND.m.layers.mask !== 64) LOBHAND.m.layers.set(6);
   if (MIR.open) mirStand(dt); else if (MIR.view) mirAway(dt);
-  const c = LD.cam, m = LOB.me; c.position.set(m.x, m.y + LOB.eye + MIR.lift, m.z); c.rotation.set(m.pitch, m.yaw, 0); c.updateMatrixWorld(); MIR.rect = mirSeen(c); mirSelf(now, dt);
+  const c = LD.cam, m = LOB.me; c.position.set(m.x, m.y + LOB.eye + MIR.lift, m.z); c.rotation.set(m.pitch, m.yaw, 0); c.updateMatrixWorld(); MIR.rect = mirSeen(c); { const L = LOBPEOPLE.cams, i = L.indexOf(MIR.cam); if (MIR.rect) { mirEye(c); if (i < 0) L.push(MIR.cam); } else if (i >= 0) L.splice(i, 1); } mirSelf(now, dt);
   // the simple way needs its picture of the room, and a new one when day turns to night
   if (!MIR.job && MIR.rect && mirSimple() && Math.abs(LD.day - MIR.day) > (MIR.day < -1 ? 0 : LD.day === 0 || LD.day === 1 ? 0.001 : 0.12)) MIR.job = mirStill(); if (MIR.job && MIR.job.next().done) MIR.job = null;
   // Auto: too slow with the mirror in view, although the picture is already drawn with few points -> the simple way from now on
@@ -126,7 +125,7 @@ function mirStand(dt) {
 function mirShift(x, y) { const c = LD.cam, w = innerWidth, h = innerHeight, k = [w, h, Math.round(x * 2) / 2, Math.round(y * 2) / 2].join(); if (MIR.shift === k) return; MIR.shift = k; if (x || y) c.setViewOffset(w, h, Math.round(x * 2) / 2, Math.round(y * 2) / 2, w, h); else c.clearViewOffset(); LOB.bust++; }
 function mirAway(dt) { const v = MIR.view, k = 1 - Math.exp(-dt * 8); MIR.lift -= MIR.lift * k; v.ox -= v.ox * k; v.oy -= v.oy * k; if (Math.abs(MIR.lift) < 0.002 && Math.abs(v.ox) + Math.abs(v.oy) < 0.6) { MIR.lift = 0; MIR.view = null; mirShift(0, 0); return; } mirShift(v.ox, v.oy); }
 async function mirOpen() {
-  if (!LOB.on || !MIR.ready || MIR.open || LOB.leaving) return; const m = LOB.me; LOB.glide = null; pl.crouch = false; MIR.back = { look: mpMe().look.slice() }; MIR.turn = 0; MIR.spin = 0; MIR.demo = null; closeAll(); MIR.view = { x: m.x, z: m.z, yaw: m.yaw, pitch: m.pitch, eye: LOB.eye + MIR.lift, ox: 0, oy: 0 }; MIR.open = true; mirTab('figure'); openSheet('mirSheet'); mirPaint();
+  if (!LOB.on || !MIR.ready || MIR.open || LOB.leaving) return; const m = LOB.me; lobStill(); LOB.glide = null; if (pl.crouch) setCrouch(false); MIR.back = { look: mpMe().look.slice() }; MIR.turn = 0; MIR.spin = 0; MIR.demo = null; closeAll(); MIR.view = { x: m.x, z: m.z, yaw: m.yaw, pitch: m.pitch, eye: LOB.eye + MIR.lift, ox: 0, oy: 0 }; MIR.open = true; mirTab('figure'); openSheet('mirSheet'); mirPaint();
   if (!START.done) toast('You appear in the mirror as soon as the library is ready.', 3500);
 }
 function mirClose() { MIR.open = false; MIR.spin = 0; MIR.demo = null; mirTell(true); const m = LOB.me; if (MIRROR.z - m.z < 1.1) lobGlide(m.x, MIRROR.z - 1.35, Math.PI, 0); else { m.pitch = 0; } }

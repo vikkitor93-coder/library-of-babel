@@ -4,12 +4,16 @@
 ^src/(profile|keys)\.js$                  : profile found front-read site
 ^src/(app|front|front-page|mybooks|store|found|lobby-mp)\.js$ : profile
 ^src/lobby\.js$                        : lobby lobbyclick
-^src/lobby-(geo|gi|draw)\.js$          : lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze
+^src/lobby-(geo|gi|draw)\.js$          : lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
 ^src/lobby-(bake|edit)\.js$            : lobby-phone-gep lobby-pc-gep lobby-mirror
 ^src/lobby-wall\.js$                   : lobby-phone-gep lobby-pc-gep gif-gallery paint-share
-^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp lobby-mirror
+^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp body-cost body-proto lobby-mirror
+^src/lobby-mp\.js$                     : mp body-proto body-say
+^src/lobby-body\.js$                   : body mp-first lobby-phone-gep
+^src/lobby-move\.js$                   : body-stand body-proto lobby-phone-a lobby-pc-a lobbyclick
+^src/lobby-say\.js$                    : body-say mp-first
+^src/lobby-show\.js$                   : body-stand body-cost
 ^src/lobby-(mirror|look)\.js$          : lobby-mirror mp lobby lobbyclick lobby-freeze
-^src/lobby-mp\.js$                     : mp
 ^src/lobby\.css$                       : lobby-phone lobbyclick
 ^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire
 ^src/look\.js$                         : world speed turn lod start moire
