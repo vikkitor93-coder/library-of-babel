@@ -31,7 +31,7 @@ share-pages       shared  150  ONLY=coder,kinds,paste node test/share.js
 share-store       shared  100  ONLY=site,store node test/share.js
 front-read        shared   80  ONLY=read,lang,walk,own node test/front.js
 front-codes       shared   80  ONLY=life,codes,hot,small,sizes node test/front.js
-first-look        shared   90  ONLY=a,s node test/first.js $HTML
+first-look        shared   90  ONLY=a,s,d node test/first.js $HTML
 first-back        shared   90  ONLY=b node test/first.js $HTML
 first-open        shared  110  ONLY=o,w node test/first.js $HTML
 easyread          shared  150  node test/easyread.js
@@ -42,7 +42,7 @@ r3                shared   34  node test/r3.js
 carry             shared   72  node test/carry.js
 fall              shared   43  node test/fall.js
 ends              shared   52  node test/ends.js $HTML
-bottom-near       shared   60  node test/bottom.js $HTML fall,eta,walk,people,dev
+bottom-near       shared   60  node test/bottom.js $HTML fall,eta,walk,people,rail,dev
 bottom-far        shared   90  node test/bottom.js $HTML far
 books-clear       shared   20  node test/books-clear.js
 titles            shared   30  node test/titles.js
