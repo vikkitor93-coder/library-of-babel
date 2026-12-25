@@ -84,7 +84,7 @@ const BabelTime = window.BabelTime = (() => {
 const TIME_STEPS = [['Real time', REAL_RATE], ['Slow', 0.2], ['As now', 1], ['Fast', 4], ['Very fast', 24]];
 function timeWords(r) {   // how long a day lasts at r game minutes a second
   if (!(r > 0)) return 'Time stands still.'; const s = 1440 / r, n = (v, one) => { const k = v < 10 ? Math.round(v * 10) / 10 : Math.round(v); return k + ' ' + one + (k === 1 ? '' : 's'); };
-  return 'A day lasts ' + (s < 100 ? n(s, 'second') : s < 6000 ? n(s / 60, 'minute') : s <= 172800.5 ? n(s / 3600, 'hour') : n(s / 86400, 'day')) + (Math.abs(r - REAL_RATE) < 1e-6 ? ', as long as a real one.' : '.');
+  return 'A day lasts ' + (s < 59.5 ? n(s, 'second') : s < 6000 ? n(s / 60, 'minute') : s <= 172800.5 ? n(s / 3600, 'hour') : n(s / 86400, 'day')) + (Math.abs(r - REAL_RATE) < 1e-6 ? ', as long as a real one.' : '.');
 }
 // the slider: 0 stands still, then evenly by times from a day in ten days to a day in ten seconds
 const TIME_LO = Math.log(1 / 600), TIME_SPAN = Math.log(TIME_MAX) - TIME_LO;
@@ -102,7 +102,7 @@ function timeShow() {
 (function timeSetting() {
   const kept = LS.get('timeRate', null); if (Number.isFinite(kept) && kept >= 0 && kept <= TIME_MAX) T.timeScale = kept * 60;
   const d = document.createElement('div'); d.id = 'timeSet';
-  d.innerHTML = '<p class="small" style="margin:14px 0 6px">Speed of time, playing alone</p><div class="row" role="group" aria-label="Speed of time" style="margin-top:0">' + TIME_STEPS.map(([n, r]) => '<button type="button" data-trate="' + r + '">' + n + '</button>').join('') + '</div><input type="range" id="sTime" min="0" max="1000" step="1" aria-label="Any speed, from standing still to a day in ten seconds" style="width:100%;min-height:44px"><p class="small" id="timeWords" role="status" style="margin:0"></p>';
+  d.innerHTML = '<p class="small" style="margin:14px 0 6px">Speed of time, playing alone</p><div class="row" role="group" aria-label="Speed of time" style="margin-top:0">' + TIME_STEPS.map(([n, r]) => '<button type="button" data-trate="' + r + '">' + n + '</button>').join('') + '</div><input type="range" id="sTime" min="0" max="1000" step="1" aria-label="Any speed, from standing still to a day in ten seconds" style="width:100%;margin:0;min-height:44px"><p class="small" id="timeWords" role="status" style="margin:0"></p>';
   $('sndBox').after(d);
   d.querySelectorAll('[data-trate]').forEach(b => b.onclick = () => timeRate(+b.dataset.trate));
   $('sTime').oninput = e => { const p = +e.target.value, near = TIME_STEPS.find(x => Math.abs(timePos(x[1]) - p) <= 9); timeRate(near ? near[1] : timeAt(p)); };
