@@ -6,6 +6,7 @@ address           node      5  node test/address.js
 front-type        node      5  node test/front-type.js
 front-tales       node      5  node test/front-tales.js
 door-worker       node      5  node test/door-worker.js
+books-worker      node      5  node test/books-worker.js
 found-worker      node      5  node test/found-worker.js
 store-runtime     node      8  node test/store-runtime.js
 found-phone       shared  170  SIZE=phone node test/found.js
