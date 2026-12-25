@@ -1,12 +1,12 @@
 // The front page, first part: the shelf, the slips and the card. It runs before three.js has been asked for (FRONT.md), so it stands in the first moments and can be looked at while the
 // library is built. What needs the library (reading, walking there, own texts, place codes) is in front.js, inside the app: it takes over with FP.act; a tap that comes earlier waits in FP.wait.
 const FP = (function () {
-  const $ = id => document.getElementById(id), root = $('loading'), qs = new URLSearchParams(location.search), KEY = 'babel.look2.';
+  const $ = id => document.getElementById(id), root = $('loading'), qs = new URLSearchParams(location.search);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const get = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  const get = (k, d) => { try { const v = localStorage.getItem(BabelKeys.ls(k)); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, put = (k, v) => { if (BabelKeys.frozen) return true; try { localStorage.setItem(BabelKeys.ls(k), JSON.stringify(v)); return true; } catch (e) { return false; } };
   // sel: the chosen book of each shelf. at: where he stopped, by 'id|lang'. lang: the language he chose. own: his texts (the texts themselves: front.js). finds: books he put here himself. life: his answers
   // lay: how the shelves were changed (mybooks.js). pub: what came with the public page. dev: may change everything (the site author's builds, mybooks.js)
-  const fp = { on: false, up: false, ready: false, act: null, wait: null, wantIn: false, sel: Object.assign({ A: '', B: '' }, get('front', {})), at: get('read', {}), lang: get('lang', {}), own: get('own', []), finds: get('finds', []), life: get('life', null), get, put, esc, pages: new Map(), mem: [], ownText: null, editText: null, pub: new Set(), dev: false, after: null, work: null, nums: get('nums', {}), fresh: new Set() };
+  const fp = { on: false, up: false, ready: false, act: null, wait: null, wantIn: false, sel: Object.assign({ A: '', B: '' }, get('front', {})), at: get('read', {}), lang: get('lang', {}), own: get('own', []), temp: get('rbtemp', []), finds: get('finds', []), life: get('life', null), get, put, esc, pages: new Map(), mem: [], ownText: null, editText: null, pub: new Set(), dev: false, after: null, work: null, nums: get('nums', {}), fresh: new Set() };
   fp.lay = Object.assign({ shelves: [], order: {}, gone: [], edits: {} }, get('lay', {}));
   // ---------- what stands on the shelves ----------
   const LIFEBOOK = { id: 'life', slip: 'Your Life', kind: 'life', fill: 'blank', seed: 7, ed: [{ lang: 'en', name: 'English', title: 'Your Life', by: '', year: '', note: 'Answer a few questions and read the book about you. It stood on its shelf before you were born.' }] };
@@ -44,9 +44,10 @@ const FP = (function () {
   // the books that come with the page, as they were written
   const given = () => FRONT_BOOKS.map(b => Object.assign({ kind: 'book', home: 'A' }, b)).concat(FRONT_BOOKS.some(b => b.id === 'life') ? [] : [Object.assign({ home: 'A' }, LIFEBOOK)], FRONT_CURIOS.map(c => ({ id: c.id, slip: c.slip, kind: 'curio', home: 'B', make: c.make, code: c.code, ed: [{ lang: 'en', title: c.title, note: c.note }] })), FRONT_SERIES.map(s => ({ id: 'ser-' + s.id, slip: s.slip, kind: 'series', home: 'B', ser: s, ed: [{ lang: 'en', title: s.title, by: s.by, year: s.year, note: s.note }] })));
   fp.original = id => given().find(b => b.id === id) || null;
+  const ownItem = o => ({ id: o.id, slip: o.title, kind: 'own', home: 'A', fill: 'blank', seed: 1, at: o.at, place: o.place || null, where: o.where || '', ed: [{ lang: '', title: o.title, by: o.by || '', year: '', note: o.note || (fp.pub.has(o.id) ? '' : 'Your own text.'), words: o.words }] });
   // every book there is, whatever shelf it is on; home: the shelf it stands on until somebody moves it
   fp.all = () => { const g = given().map(changed); return g.filter(b => b.home === 'A').concat(
-    fp.own.map(o => ({ id: o.id, slip: o.title, kind: 'own', home: 'A', fill: 'blank', seed: 1, at: o.at, place: o.place || null, where: o.where || '', ed: [{ lang: '', title: o.title, by: o.by || '', year: '', note: o.note || (fp.pub.has(o.id) ? '' : 'Your own text.'), words: o.words }] })),
+    fp.own.map(ownItem),
     g.filter(b => b.home === 'B'),
     fp.finds.map(f => ({ id: f.id, slip: f.name, kind: 'find', home: 'B', find: f, ed: [{ lang: '', title: f.name, note: f.note || '' }] })), volItems); };
   fp.rowList = () => ['A', 'B'].concat(fp.lay.shelves.map(s => s.id));
@@ -58,7 +59,7 @@ const FP = (function () {
     for (const b of all) if (!used.has(b.id) && !b.vol) out[rows.includes(b.home) ? b.home : 'A'].push(b);
     const L = (out[row] || []).filter(b => !fp.hidden(b.id)); return row === 'A' ? L.concat([NEWBOOK]) : L;
   };
-  fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || null;
+  fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || fp.temp.filter(o => o.id === id).map(ownItem)[0] || null;   // temp: real books fetched and not (yet) on a shelf (realbooks.js)
   // may this one be edited, moved and taken away here? What was added on this phone: always. What came with the page: only in the site author's builds
   fp.can = b => b.kind !== 'new' && (fp.dev || (b.kind === 'own' || b.kind === 'find') && !fp.pub.has(b.id));
   fp.ed = (b, lang) => b.ed.find(e => e.lang === (lang != null ? lang : fp.lang[b.id])) || b.ed[0];
@@ -69,7 +70,7 @@ const FP = (function () {
   fp.meta = (b, e) => Object.assign({ id: b.id, fill: b.fill, seed: b.seed }, e, b.kind === 'life' && fp.life ? { title: lifeTitle(), by: '' } : {});
   fp.titlePage = (b, e) => { const a = ftTitle(fp.meta(b, e)); let s = ''; for (let l = 0; l < FT.LINES; l++) s += (a[l] || '').padEnd(FT.COLS); return s; };
   fp.book = (id, lang) => {
-    const b = fp.item(id); if (!b || !/^(book|life|own|row)$/.test(b.kind)) return Promise.reject(new Error('This book is no longer on the front page.'));
+    const b = fp.item(id); if (!b || !/^(book|life|own|row)$/.test(b.kind)) return Promise.reject(new Error('This book is no longer on its shelf.'));
     const e = fp.ed(b, lang), key = id + '|' + e.lang; let m = fp.mem.find(x => x.key === key);
     if (!m) { m = { key, p: (async () => { if (b.kind === 'row') { const v = b.row.v, str = await fp.rowText(b); fp.pages.set(key, [v.first, v.last, v.words]); return { key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: e.title, by: e.by, src: null, str, toc: v.toc, first: v.first, last: v.last, words: v.words }; } const src = await fp.source(b, e), meta = fp.meta(b, e), s = frontSet(src, meta); fp.pages.set(key, [s.first, s.last, s.words]); return Object.assign({ key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: meta.title, by: e.by, src }, s); })() }; m.p.catch(() => { fp.mem = fp.mem.filter(x => x !== m); }); }
     fp.mem = [m].concat(fp.mem.filter(x => x !== m)).slice(0, 3); return m.p;
@@ -123,43 +124,42 @@ const FP = (function () {
     const act = (what, cls, text) => `<button type="button" class="${cls}" data-do="${what}">${text}</button>`;
     const go = b.kind === 'new' ? act('paste', 'rd', 'Paste a text') + act('file', 'wk2', 'Choose a file') : life ? act('life', 'rd', 'Answer the questions') : act('read', 'rd', a && a.end ? 'Read again' : a && a.p > 0 ? 'Go on, page ' + (a.p + 1) : 'Read') + act('walk', 'wk', 'Walk to it') + (b.kind === 'find' ? act('gal', 'wk', 'To the gallery') : '');
     const can = fp.can(b), more = (a && a.p > 0 && !a.end ? act('start', 'ln', 'From the start') : '') + (b.kind === 'life' && fp.life ? act('life', 'ln', 'Change my answers') : '') + (b.kind !== 'new' && !life ? act('save', 'ln', 'Save as a file') : '')
+      + (/^(own|find)$/.test(b.kind) && window.BabelFound && BabelFound.can() ? act('show', 'ln', 'Show it to everyone') : '')
       + (can ? (b.kind !== 'life' ? act('edit', 'ln', 'Edit') : '') + act('move', 'ln', 'Move') + (b.kind === 'own' ? act('place', 'ln', 'Change its place') : '') + act('remove', 'ln', b.kind === 'find' ? 'Take it off' : 'Delete') : '');
     const note = b.kind === 'life' && fp.life ? LIFE.care(fp.life) ? 'A page for you.' : 'The book about you, as far as it goes. It stood on its shelf before you were born.' : e.note;
     box.innerHTML = `<h3${e.lang && e.lang !== 'en' ? ` lang="${esc(e.lang)}"` : ''}>${esc(b.kind === 'life' && fp.life ? lifeTitle() : e.title)}</h3>` + (by || b.ed.length > 1 ? `<p class="by"><span>${esc(by)}</span>${b.ed.length > 1 ? `<span class="lang" role="group" aria-label="Language">${b.ed.map(x => `<button type="button" data-lang="${esc(x.lang)}" class="${x === e ? 'on' : ''}" aria-pressed="${x === e}">${esc(x.name || x.lang)}</button>`).join('')}</span>` : ''}</p>` : '')
-      + (note ? `<p class="note"${e.lang && e.lang !== 'en' ? ` lang="${esc(e.lang)}"` : ''}>${esc(note)}</p>` : '') + `<div class="go">${go}</div>` + (real ? `<p class="meta">${esc(metaOf(b, e, pg))}</p>` : '') + (spot ? `<div class="spot" data-spot="${esc(key)}" data-sig="${sig}">${spotHTML(b.where, kn && kn.sig === sig ? kn : null)}</div>` : '') + (e.fact ? `<p class="fact">${esc(e.fact)}</p>` : '') + (more ? `<div class="more">${more}</div>` : '');
-    if (real && !pg) { const m = box.querySelector('.meta'); fp.book(b.id, e.lang).then(() => { if (m.isConnected) m.textContent = metaOf(b, e, fp.pages.get(key)); }).catch(() => {}); }   // the pages are known a moment later: only that line changes
+      + (note ? `<p class="note"${e.lang && e.lang !== 'en' ? ` lang="${esc(e.lang)}"` : ''}>${esc(note)}</p>` : '') + (window.BabelProfile ? BabelProfile.mark(b) : '') + `<div class="go">${go}</div>` + (real ? `<p class="meta">${esc(metaOf(b, e, pg))}</p>` : '') + (spot ? `<div class="spot" data-spot="${esc(key)}" data-sig="${sig}">${spotHTML(b.where, kn && kn.sig === sig ? kn : null)}</div>` : '') + (e.fact ? `<p class="fact">${esc(e.fact)}</p>` : '') + (more ? `<div class="more">${more}</div>` : '');
+    if (real && !pg) { const m = box.querySelector('.meta:not(.pf-mark)'); fp.book(b.id, e.lang).then(() => { if (m.isConnected) m.textContent = metaOf(b, e, fp.pages.get(key)); }).catch(() => {}); }   // the pages are known a moment later: only that line changes
     if (spot) fp.spots();
   }
   fp.pick = (row, id, still) => {
-    fp.sel[row] = id; put('front', fp.sel); const box = $('fp' + row); let on = null; box.querySelectorAll('.fb').forEach(x => { const y = x.dataset.id === id; x.classList.toggle('on', y); x.setAttribute('aria-pressed', y); if (y) on = x; }); card(row);
+    fp.sel[row] = id; put('front', fp.sel); const box = $('fp' + row); let on = null; if (!box || !box.querySelector('.fc')) return;   // not drawn yet: the page of the books (first.js) draws it when it comes up
+    box.querySelectorAll('.fb').forEach(x => { const y = x.dataset.id === id; x.classList.toggle('on', y); x.setAttribute('aria-pressed', y); if (y) on = x; }); card(row);
     if (on && !still) { const s = box.querySelector('.fs-x'), l = on.offsetLeft, r = l + on.offsetWidth, m = 30; if (l - m < s.scrollLeft) s.scrollTo({ left: l - m, behavior: 'smooth' }); else if (r + m > s.scrollLeft + s.clientWidth) s.scrollTo({ left: r + m - s.clientWidth, behavior: 'smooth' }); }
   };
   // one section for every shelf there is now
-  const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (!want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } };
-  fp.draw = row => { sections(); for (const r of row && fp.rowList().includes(row) ? [row] : fp.rowList()) { const old = $('fp' + r).querySelector('.fs-x'), x = old ? old.scrollLeft : null; shelf(r); const s = $('fp' + r).querySelector('.fs-x'), on = s.querySelector('.on'); if (x != null) s.scrollLeft = x; if (on && (on.offsetLeft < s.scrollLeft || on.offsetLeft + on.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2; $('fp' + r).classList.toggle('hidden', !fp.items(r).length); } if (fp.after) fp.after(); };
-  fp.card = card;
+  const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (s.id !== 'fnRow' && !want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } for (const id of ['fnRow', 'fnEnd']) if ($(id)) box.appendChild($(id)); };   // found.js's own row stays last
+  fp.draw = row => { if (fp.view !== 'books') { if (fp.home) fp.home(); if (fp.after) fp.after(); return; } sections(); for (const r of row && fp.rowList().includes(row) ? [row] : fp.rowList()) { const old = $('fp' + r).querySelector('.fs-x'), x = old ? old.scrollLeft : null; shelf(r); const s = $('fp' + r).querySelector('.fs-x'), on = s.querySelector('.on'); if (x != null) s.scrollLeft = x; if (on && (on.offsetLeft < s.scrollLeft || on.offsetLeft + on.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2; $('fp' + r).classList.toggle('hidden', !fp.items(r).length); } if (fp.after) fp.after(); };
+  fp.card = card; fp.fit = fit;
   fp.do = (what, id, from) => { if (fp.act) return fp.act(what, id); fp.wait = [what, id]; if (from) { from.classList.add('busy'); from.textContent = 'One moment\u2026'; } };
-  // ---------- the button at the bottom: progress while the library is built, then the way in ----------
-  fp.say = m => { const t = $('loadMsg'); if (t) t.textContent = m; if (!fp.ready) $('fpInT').textContent = fp.wantIn ? 'Going in, one moment\u2026' : m; };
+  // ---------- the way in, on the first screen (first.js) ----------
   fp.setIn = (text, small) => { $('fpInT').textContent = text; $('fpInS').innerHTML = small || ''; };
   // whole pixels, so that the books of the row and the marked ones meet without a seam; at least four slips fit side by side
-  const size = () => { const w = Math.min($('fpRows') && $('fpRows').clientWidth || root.clientWidth || innerWidth, 470); root.style.setProperty('--w', Math.max(26, Math.min(35, Math.floor(w * 0.0765))) + 'px'); }; addEventListener('resize', size);
+  const size = () => { const w = Math.min($('fpRows') && $('fpRows').clientWidth || root.clientWidth || innerWidth, 470); root.style.setProperty('--w', Math.max(26, Math.min(35, Math.floor(w * 0.0765))) + 'px'); }; addEventListener('resize', size); fp.size = size;
   // ---------- show, hide ----------
-  fp.show = () => { fp.on = true; root.classList.remove('hidden', 'gone'); root.classList.add('front'); $('fp').classList.remove('hidden'); $('fpBar').classList.remove('hidden'); size(); fp.draw(); const up = () => root.classList.add('up'); if (fp.up) up(); else requestAnimationFrame(() => requestAnimationFrame(() => { fp.up = true; if (fp.on) up(); })); };
-  fp.skip = () => { fp.on = false; root.classList.remove('front', 'up'); $('fp').classList.add('hidden'); $('fpBar').classList.add('hidden'); };
+  // view: 'home' (the first screen) or 'books' (first.js)
+  fp.show = view => { fp.on = true; document.body.classList.add('infront'); root.classList.remove('hidden', 'gone'); root.classList.add('front'); fp.view = ''; fp.page(view || fp.startView || 'home', { still: true, top: true }); fp.startView = null; const up = () => root.classList.add('up'); if (fp.up) up(); else requestAnimationFrame(() => requestAnimationFrame(() => { fp.up = true; if (fp.on) up(); })); };
+  fp.skip = () => { fp.on = false; root.classList.remove('front', 'up', 'books'); for (const id of ['fh', 'fp', 'fw']) $(id).classList.add('hidden'); };
   if (document.fonts && document.fonts.load) document.fonts.load('600 17px Slip').then(() => { if (fp.on) document.querySelectorAll('#fpRows .slip>span').forEach(fit); }).catch(() => {});
   $('fpRows').innerHTML = '<section class="fs" id="fpA"></section><section class="fs" id="fpB"></section>';
   $('fpRows').addEventListener('click', e => {
-    const b = e.target.closest('button'), sec = b && b.closest('.fs'); if (!sec) return; const row = sec.id.slice(2);
+    const b = e.target.closest('button'), sec = b && b.closest('.fs'); if (!sec || sec.id === 'fnRow') return; const row = sec.id.slice(2);
     if (b.classList.contains('fb')) fp.pick(row, b.dataset.id); else if (b.dataset.lang != null) { fp.lang[fp.sel[row]] = b.dataset.lang; put('lang', fp.lang); fp.draw(row); } else if (b.dataset.do) fp.do(b.dataset.do, fp.sel[row], b);
   });
   $('fp').addEventListener('scroll', () => fp.spots(), { passive: true });
-  $('fpIn').onclick = () => { if (fp.ready && fp.act) fp.act('in'); else { fp.wantIn = true; fp.say('Going in, one moment\u2026'); } };
-  $('fpMap').onclick = () => fp.do('map'); $('fpFind').onclick = () => fp.do('find');
+  $('fpIn').onclick = () => { if (fp.ready && fp.act) fp.act('in'); else { fp.wantIn = true; fp.say(fp.msg); } };
+  $('fpMap').onclick = () => fp.do('map');
   const add = document.createElement('button'); add.type = 'button'; add.id = 'fpAdd'; add.textContent = '+ Add a book'; add.onclick = () => fp.do('paste', 'new'); $('fpTop').appendChild(add);
-  // a page that was updated while he plays goes straight back to where he was; the news may come a moment later (app.js, boot)
-  const hot = window.claude && window.claude.hot, d = hot && hot.data, want = qs.get('front') === '1' || !qs.get('seed');
-  if (want && !(d && d.recipe && !(d.front && d.front.up))) { if (hot && hot.ready && !d) { fp.late = setTimeout(() => { fp.late = 0; fp.show(); }, 700); fp.on = true; } else fp.show(); }
   return fp;
 })();
 Object.assign(window, { FP, FT, FRONT_BOOKS, FRONT_CURIOS, FRONT_SERIES, LIFE, frontUnzip, frontUnpack, frontSet, frontFlow, frontFold, frontPlain });

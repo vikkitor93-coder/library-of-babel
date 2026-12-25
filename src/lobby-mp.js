@@ -14,7 +14,7 @@ const mpUrl = () => String(BUILD.live || '');
 const MP_WORDS = ['Quiet', 'Patient', 'Curious', 'Gentle', 'Wandering', 'Hopeful', 'Drowsy', 'Careful', 'Bright', 'Humble'], MP_WHO = ['Reader', 'Scholar', 'Clerk', 'Pilgrim', 'Seeker', 'Scribe', 'Visitor', 'Keeper'];
 function mpMe() { // a name and a looks of my own, made up here; nothing about the person
   let m = LS.get('mpMe', null); const r = n => Math.floor(Math.random() * n);
-  if (!m || !m.name) { let name; do name = MP_WORDS[r(MP_WORDS.length)] + ' ' + MP_WHO[r(MP_WHO.length)]; while (name.length > 16); m = { name, look: [r(2), r(8), r(7), r(5)] }; LS.set('mpMe', m); }
+  if (!m || !m.name) { let name; do name = MP_WORDS[r(MP_WORDS.length)] + ' ' + MP_WHO[r(MP_WHO.length)]; while (name.length > 16); m = { name: String(LS.get('who', '') || name).slice(0, 16), look: [r(2), r(8), r(7), r(5)] }; LS.set('mpMe', m); }
   return m;
 }
 // twenty colours, one for each seat
@@ -153,7 +153,7 @@ function mpShow() {
 {
   const b = lobEl('button', 'mpB', 'Join others', 'enamel'); document.body.appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
   const s = document.createElement('section'); s.id = 'mpSheet'; s.className = 'sheet half hidden'; s.setAttribute('aria-label', 'Others in the lobby');
-  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><p class="small">Joined, others see your figure, its name and where it stands, and everybody has the same clock. No account; nothing about you is sent.</p></div>';
+  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><p class="small">Joined, others see your figure, its name and where it stands, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent.</p></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
   b.onclick = () => { $('mpNameIn').value = mpMe().name; mpShow(); openSheet('mpSheet'); };
   $('mpJoin').onclick = () => { closeAll(); LS.set('mpAlone', false); MP.stopped = false; MP.notBefore = 0; if (MP.state !== 'on') mpJoin(); };

@@ -66,11 +66,12 @@ function pgWrap(g, P, s, x, y, size, maxW, lh, o) { // wrapped handwriting; retu
   for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > maxW && line) { pgT(g, P, line, x, y, size, o); y += lh; line = wd; } else line = t; }
   if (line) { pgT(g, P, line, x, y, size, o); y += lh; } return y;
 }
+const ledTick = () => { const t = ledTime(), r = window.BabelTime ? BabelTime.rate : 1; return Math.floor(t / (r > 4 ? Math.ceil(r / 8) : 1)); };   // when a slip with the time is written again
 const ledTime = () => window.BabelTime && typeof BabelTime.now === 'function' ? BabelTime.now() : st.time;
 function ledDay(t) { const d = Math.floor(t / 1440), y = Math.floor(d / 365); return (y ? 'Year ' + y + ', day ' + (d % 365 + 1) : 'Day ' + (d + 1)) + ', ' + clockStr(t); }
 const ledFloor = () => typeof fallQ !== 'undefined' && fallQ.shift ? numNear(st.floor, fallQ.shift) : st.floor;
 const ledShortNum = s => { const p = numParts(s); return (p.plain ? p.text : p.sign + p.m.slice(0, 4) + 'x10^' + p.e).replace(/\u2212/g, '-'); };   // short enough for a slip
-function ledHereKey() { return numShort(ledFloor()) + '|' + numShort(st.seg) + '|' + sideOf(st.z) + '|' + Math.floor(ledTime()); }
+function ledHereKey() { return numShort(ledFloor()) + '|' + numShort(st.seg) + '|' + sideOf(st.z) + '|' + ledTick(); }
 
 const LDP = {
   contents(g, P) {
