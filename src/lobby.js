@@ -39,13 +39,13 @@ function* lobWarm() { // each picture goes to the chip by itself, with a breath 
 }
 
 // ---------- going there ----------
-async function lobGo() {
-  if (LOB.on || LOB.opening) return; const front = FP.on, t0 = performance.now(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook();
+async function lobGo(at) {   // at: where to stand (x, z, turned to), else at the door or where he stood
+  if (LOB.on || LOB.opening) return; const direct = !!FP.direct, front = FP.on || direct, t0 = performance.now(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook();
   LOB.opening = true; START.want = false;
-  if (front) { FP.skip(); document.body.classList.remove('infront'); const l = $('loading'); l.classList.remove('gone', 'hidden', 'still', 'real'); startSay('Opening the lobby\u2026'); if (!LOB.built) startWay(); } else { settleAnchor(); if (!LOB.built) toast('Opening the lobby\u2026', 4000); }
-  try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; toast('The lobby cannot be shown on this device. Its books are on the front page.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
+  if (front) { FP.skip(); document.body.classList.remove('infront'); const l = $('loading'); l.classList.remove('gone', 'hidden', 'still'); startSay('Opening the lobby\u2026'); if (!LOB.built) startWay(); } else { settleAnchor(); if (!LOB.built) toast('Opening the lobby\u2026', 4000); }
+  try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; if (!direct) toast('The lobby cannot be shown on this device. Its books are on the page Books worth reading.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
-  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
+  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; LOB.going = null; LOB.glide = null; if (at) lobSpawn(at); else if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
   lobFrame(performance.now(), 0); mpEnter(); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500, true); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
@@ -74,7 +74,7 @@ function lobClose() { // the room is put away (its shapes and pictures stay in m
 const LOBPX = [0.25e6, 0.45e6, 0.8e6, 1.3e6, 2.1e6, 3.4e6];
 function lobPr() { const q = LK.quality, i = q === 'Low' || q === 'Safe' ? 1 : q === 'Medium' ? 2 : q === 'High' ? 4 : q === 'Ultra' ? 5 : LOB.lv; return Math.min(window.devicePixelRatio || 1, Math.sqrt(LOBPX[i] / (LK.vw() * LK.vh()))); }
 function lobSize() {
-  LK.sized(); const w = LK.vw(), h = LK.vh(), pr = window.__forcePR || lobPr(); LOB.pr = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); LD.cam.aspect = w / h; LD.cam.updateProjectionMatrix(); LOB.key = '';
+  LK.sized(); const w = LK.vw(), h = LK.vh(), pr = LOB.sharp || window.__forcePR || lobPr(); LOB.pr = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); LD.cam.aspect = w / h; LD.cam.updateProjectionMatrix(); LOB.key = '';
   const W = renderer.domElement.width, H = renderer.domElement.height; if (LOB.rt && (LOB.rt.width !== W || LOB.rt.height !== H)) { LOB.rt.dispose(); LOB.rt = null; }
   if (!LOB.rt && renderer.capabilities.isWebGL2 && !SAFE.on && !LOB.flat) { LOB.rt = new THREE.WebGLMultisampleRenderTarget(W, H, { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: true }); LOB.rt.samples = Math.min(4, renderer.capabilities.maxSamples || 4); LOB.rt.texture.generateMipmaps = false; }
 }
@@ -137,7 +137,7 @@ let lobFace = null;
 function lobDrawing() { // the page on the easel: rings, drawn with letters
   if (lobFace) return lobFace; const S = ' .:-=+*#%@'; return lobFace = Array.from({ length: 40 }, (_, y) => Array.from({ length: 80 }, (_, x) => { const u = (x - 39.5) / 40, v = (y - 19.5) / 20, r = Math.hypot(u, v), a = Math.atan2(v, u); if (r > 0.97) return ' '; const k = 0.5 + 0.5 * Math.sin(r * 15 - a * 3); return S[Math.max(0, Math.min(9, Math.round(k * k * (1.1 - 0.5 * r) * 9)))]; }).join(''));
 }
-function lobText(q) { const k = q.key, t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
+function lobText(q) { const k = q.key, t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
 function lobSigns(all) { // draws again what has changed
   const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
@@ -150,9 +150,13 @@ function lobLists() {
   const rows = FP.rowList(), all = r => FP.items(r), mine = b => b.kind === 'own' || b.kind === 'find', more = rows.slice(2).flatMap(all);
   return { worth: all('A').filter(b => !mine(b) && !/^(new|series)$/.test(b.kind)), curios: all('B').filter(b => !mine(b) && b.kind !== 'series'), pairs: rows.flatMap(all).filter(b => b.kind === 'series'), yours: all('A').concat(all('B')).filter(mine).concat(more.filter(b => b.kind !== 'series'), [FP.item('new')]) };
 }
+// "Found by visitors" (found.js) has no case of its own (the room's light is baked): the lower shelf of "Your books" is theirs while there are any
+const lobVisitors = () => window.BabelFound ? BabelFound.entries() : [];
 function lobShelves() { // which book stands in which place
   const L = lobLists(), put = new Map(), N = LOBBY.CASE.SLOTS, by = {}; for (const s of LOB.B.slots) (by[s.id] = by[s.id] || []).push(s);
-  for (const id of ['worth', 'curios', 'yours']) { const S = by[id]; if (!S) continue; const l = L[id], pages = l.length > N ? Math.ceil(l.length / (N - 1)) : 1, p = (LOB.page[id] || 0) % pages, show = pages > 1 ? l.slice(p * (N - 1), (p + 1) * (N - 1)) : l; show.forEach((b, i) => put.set(S[i].no, { item: b, slip: b.kind === 'new' ? 'Add your own' : b.slip || FP.ed(b).title })); if (pages > 1) put.set(S[N - 1].no, { more: id, slip: 'More books' }); }
+  const V = lobVisitors(), half = LOBBY.CASE.COLS;
+  for (const id of ['worth', 'curios', 'yours']) { const S = by[id]; if (!S) continue; const N = id === 'yours' && V.length ? half : LOBBY.CASE.SLOTS, l = L[id], pages = l.length > N ? Math.ceil(l.length / (N - 1)) : 1, p = (LOB.page[id] || 0) % pages, show = pages > 1 ? l.slice(p * (N - 1), (p + 1) * (N - 1)) : l; show.forEach((b, i) => put.set(S[i].no, { item: b, slip: b.kind === 'new' ? 'Add your own' : b.slip || FP.ed(b).title })); if (pages > 1) put.set(S[N - 1].no, { more: id, slip: 'More books' }); }
+  if (by.yours && V.length) { const S = by.yours, room = S.length - half, l = V.length > room ? V.slice(0, room - 1) : V; l.forEach((e, i) => put.set(S[half + i].no, { found: e, slip: e.title.length > 44 ? e.title.slice(0, 42) + '\u2026' : e.title })); if (V.length > room) put.set(S[S.length - 1].no, { foundAll: true, slip: 'All of them' }); }
   if (by.pairs) L.pairs.slice(0, 4).forEach((s, i) => FP.serOf(s.ser.id).slice(0, 2).forEach((v, k) => put.set(by.pairs[i * 2 + k].no, { item: v, pair: s, slip: v.slip })));
   if (by.table) lobTable().slice(0, 4).forEach((x, i) => put.set(by.table[i].no, { shared: x, slip: x.name }));
   const g = LOB.paper.getContext('2d'), old = LOB.put; let n = 0; for (const [no, x] of put) { const was = LOB.slip && LOB.slip[no]; if (was !== x.slip) { ldSlip(g, no, x.slip); (LOB.slip = LOB.slip || {})[no] = x.slip; n++; } } const same = old.size === put.size && [...put.keys()].every(k => old.has(k)); LOB.put = put;
@@ -198,6 +202,8 @@ function lobReadBook(x, lang) {
 function lobGot(x) { if (!x.shared.fresh) return; const S = BabelShare; S.note.gone(); if (S.pending === x.shared.got) S.pending = null; const q = LOBAT.get(lobKey(x)); lobShared(x.shared.got, lobName(q)); }
 function lobName(q) { if (!q || !q.ref) return ''; const r = q.ref; if (r.w) { const b = FP.item(r.w[0]); return b ? b.slip || FP.ed(b).title : ''; } if (r.head) return r.head.title || ''; const b = r.r && r.r.b; return b && b.t ? b.t.replace(/\s+/g, ' ').trim().slice(0, 34) : 'Book ' + BM.fmtInt((q.c || { vol: 0 }).vol + 1); }
 function lobBook(x) { // the list for one place on a shelf or on the table
+  if (x.foundAll) return [['See all of them', () => BabelFound.list()]];
+  if (x.found) { const e = x.found, walk = e.kind === 'place' || e.kind === 'text'; return [[e.kind === 'link' ? 'Open the page' : 'Read', () => BabelFound.open(e, 'read')]].concat(walk ? [['Walk to it', () => { lobKeep(); BabelFound.open(e, 'walk'); }]] : [], [['About it, and report', () => BabelFound.list(e.id)]]); }
   if (x.more) return [['See more books', () => { LOB.page[x.more] = (LOB.page[x.more] || 0) + 1; lobShelves(); }]];
   if (x.shared) { const A = [['Read', () => lobReadBook(x)], ['Take', () => { lobTake(x); }], ['Go there', () => lobWith(x, q => { lobGot(x); lobKeep(); standBefore(q.c, lobName(q)); })]]; if (!x.shared.fresh) A.push(['Take it off the table', () => { LS.set('shared', LS.get('shared', []).filter(y => JSON.stringify(y.got) !== JSON.stringify(x.shared.got))); lobContents(); }]); return A; }
   const b = x.item; if (b.kind === 'new') return [['Paste a text', () => FP.act('paste', 'new')], ['Choose a file', () => FP.act('file', 'new')]];
@@ -274,17 +280,15 @@ function lobMarks() { $('lobMarkList').innerHTML = $('bmList') ? '' : ''; render
 {
   document.body.appendChild(lobEl('div', 'lobFade'));
   const w = lobEl('div', 'lobWait', '<span>The library is getting ready\u2026</span><button type="button" id="lobStayB">Stay here</button>', 'bar enamel hidden'); $('heldBox').after(w); $('lobStayB').onclick = lobStay;
-  const list = lobEl('button', 'bList', '<svg class="i"><use href="#i-books"/></svg>List'); $('hudbtns').prepend(list); list.onclick = () => frontShow();
+  const list = lobEl('button', 'bList', '<svg class="i"><use href="#i-books"/></svg>List'); $('hudbtns').prepend(list); list.onclick = () => frontShow('books');
   const m = lobEl('button', 'bLobby', '<b>Lobby</b><span>The room with the bookcases, the doors and the gallery</span>', 'big2'); $('bFront').after(m); m.onclick = () => { closeAll(); if (LOB.on) toast('You are in the lobby.'); else lobGo(); };
-  const f = lobEl('button', 'fpLobby', 'Lobby'); $('fpTop').appendChild(f); f.onclick = () => { if (!FP.ready) { FP.goal = 'lobby'; FP.wantIn = true; FP.say('Opening the lobby\u2026'); } else lobGo(); };
   const s = document.createElement('section'); s.id = 'lobMarkSheet'; s.className = 'sheet hidden'; s.setAttribute('aria-label', 'Bookmarks'); s.innerHTML = '<div class="sh-head"><h2>Bookmarks</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><div class="card" id="lobMarkList"></div></div>'; document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
   window.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('input,textarea,select') || e.repeat || e.ctrlKey || e.metaKey || e.key.toLowerCase() !== 'l' || ed.on || sheetOpen() || FP.on || pose) return; if (LOB.on) { if (START.been) { lobLeave(); } } else if (START.done) lobGo(); });
-  // the front page: what the way in leads to
-  FP.after = (old => () => { if (old) old(); $('fpLobby').classList.toggle('hidden', FP.goal !== 'library'); if (LOB.on || LOB.built) LOBAT.clear(); })(FP.after);
+  FP.after = (old => () => { if (old) old(); if (LOB.on || LOB.built) LOBAT.clear(); })(FP.after);
   window.addEventListener('pagehide', () => { if (LOB.on && !START.done && !START.want) LS.set('starting', null); });   // closed while the library was being built behind the lobby: that is no start that broke off
 }
 // the shapes and letters are made while the front page is up and nothing else goes on: then the room is there soon after the tap
-setTimeout(function idle() { if (!FP.on || LOB.prep || LOB.failed) return; if (!FP.ready || document.hidden || sheetOpen()) { setTimeout(idle, 600); return; } if (FP.goal !== 'lobby') return; lobPrep().catch(e => safeLog('the lobby: ' + e.message)); }, 1500);
+setTimeout(function idle() { if (!FP.on || LOB.prep || LOB.failed) return; if (!FP.ready || document.hidden || sheetOpen()) { setTimeout(idle, 600); return; } if (FP.goal !== 'lobby' && START.been) return; lobPrep().catch(e => safeLog('the lobby: ' + e.message)); }, 1500);
 window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.built; }, go: () => lobGo(), hang: (...a) => wallHang(...a), figure: p => lobFigure(p) };
 /*@dev*/
 // dev: buttons of the dev tools
