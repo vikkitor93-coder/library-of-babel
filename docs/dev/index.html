@@ -13481,7 +13481,8 @@ const RealBooks = (function () {
     d.innerHTML = '<b>Real books</b><div class="row">' + [['ws', 'Wikisource sample'], ['pg', 'Gutenberg copy sample'], ['ia', 'Internet Archive sample'], ['link', 'Pasted link sample'], ['down', 'Source is down'], ['slow', 'Slow source'], ['big', 'Too big'], ['nottext', 'Not text'], ['', 'Real sources again']].map(x => '<button type="button" data-real="' + x[0] + '">' + x[1] + '</button>').join('') + '</div><p class="small">The samples are made up and stay in this page.</p>';
     devBox.appendChild(d); d.onclick = e => { const b = e.target.closest('[data-real]'); if (b) tryOut(b.dataset.real); };
   }
-  Object.assign(window.BabelReal, { times, samples, show, tab, linkResult, load, volumes, htmlText, epubText, iaQuery, unwrap, letters, entryOf, get made() { return made; }, get results() { return results; } });
+  Object.assign(window.BabelReal, { times, samples, show, tab, linkResult, load, volumes, htmlText, epubText, iaQuery, unwrap, letters, entryOf });
+  Object.defineProperties(window.BabelReal, { made: { get: () => made }, results: { get: () => results } });
   /*@/dev*/
   return { open };
 })();

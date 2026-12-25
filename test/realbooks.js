@@ -91,7 +91,7 @@ async function source(r) {
     const until = (f, a, t = 30000) => page.waitForFunction(f, a, { timeout: t });
     const load = async () => { await page.goto('http://app.test/?seed=7&front=1'); await until(() => window.BabelFront && window.BabelReal && window.BabelMyB && BabelFront.FP.ready, null, 90000); await E(() => { window.__noRender = true; BabelFront.FP.on && BabelFront.FP.draw(); }); await W(300); };
     const shot = async n => { if (SHOTS) { await W(250); await page.screenshot({ path: path.join(SHOTS, 'real-' + size + '-' + n + '.png') }); } };
-    const txt = s => E(s => (document.querySelector(s) || {}).textContent || '', s), shown = s => E(s => { const e = document.querySelector(s); return !!e && e.getBoundingClientRect().width > 0; }, s);
+    const txt = s => E(s => (document.querySelector(s) || {}).textContent || '', s), shown = s => E(s => { const e = document.querySelector(s); return !!e && e.checkVisibility() && e.getBoundingClientRect().width > 0; }, s);
     const reading = () => until(() => !document.getElementById('reader').classList.contains('hidden'));
     const tidy = () => E(() => { const el = document.getElementById('finder'), bad = []; for (const b of el.querySelectorAll('#fReal button,#fReal select,#fReal input,#fReal summary,#fTabs button')) { const q = b.getBoundingClientRect(); if (!q.width) continue; if (q.left < -0.5 || q.right > innerWidth + 0.5) bad.push('out: ' + (b.id || b.textContent)); if (q.height < 39.5) bad.push('low: ' + (b.id || b.textContent)); } const body = el.querySelector('.sh-body'); if (body.scrollWidth > body.clientWidth + 1) bad.push('scrolls sideways'); return bad; });
     const closeAll = () => E(() => BabelFront.t.closeAll());
