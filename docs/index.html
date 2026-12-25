@@ -16621,7 +16621,8 @@ window.BabelProfile = BabelProfile;
       finds = finds.map(f => { const w = f.from === cid && f.ref && f.ref.w, id = w && renamed.get(w[0]); return id ? Object.assign({}, f, { ref: Object.assign({}, f.ref, { w: [id, w[1]] }) }) : f; });
       const newFinds = [];
       if (about.with.marks) {
-        for (const v of got.cfind) { const f = C.find(v, own); if (f) newFinds.push(Object.assign({ id: 'findg' + rnd(8), from: cid }, f)); }
+        const before = finds.filter(f => f.from === cid);   // a find that was here already keeps its number, so it keeps its place on the shelf
+        for (const v of got.cfind) { const f = C.find(v, own); if (!f) continue; const i = before.findIndex(o => o.name === f.name && o.note === f.note); newFinds.push(Object.assign({ id: i < 0 ? 'findg' + rnd(8) : before.splice(i, 1)[0].id, from: cid }, f)); }
         finds = finds.filter(f => f.from !== cid).concat(newFinds);
         const sets = new Map(); bm = bm.filter(b => b.from !== cid);
         for (const v of got.cmark) { const b = C.mark(v, own); if (!b) continue; if (b.set) { if (!sets.has(b.set)) sets.set(b.set, 's' + rnd(6)); b.set = sets.get(b.set); } bm.push(Object.assign(b, { from: cid })); }
@@ -16637,7 +16638,7 @@ window.BabelProfile = BabelProfile;
         }
       }
       // the shelf, in order: what stood there, then what is new
-      const order = (lay.order[shelf.id] || []).slice(); for (const id of entries.map(e => e.id).concat(newFinds.map(f => f.id))) if (!order.includes(id)) order.push(id); lay.order[shelf.id] = order;
+      const here = new Set(next.map(o => o.id).concat(finds.map(f => f.id))), order = (lay.order[shelf.id] || []).filter(id => here.has(id)); for (const id of entries.map(e => e.id).concat(newFinds.map(f => f.id))) if (!order.includes(id)) order.push(id); lay.order[shelf.id] = order;
       for (const k of Object.keys(FP.at)) { const i = k.indexOf('|'), id = renamed.get(k.slice(0, i)); if (id) { FP.at[id + k.slice(i)] = FP.at[k]; delete FP.at[k]; } }
       FP.own = next; FP.finds = finds; FP.lay = lay;
       const kept = LS.set('own', next) && LS.set('finds', finds) && LS.set('lay', lay) && LS.set('bm', bm) && LS.set('hung', hung) && LS.set('read', FP.at);

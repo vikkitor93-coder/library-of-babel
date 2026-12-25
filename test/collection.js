@@ -3,7 +3,7 @@
 //     tools/locked.sh node test/collection.js      SIZE=phone or pc   ONLY=give,link,file,update,bad,dev   PICS=<folder>: pictures coll-*.png
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), zlib = require('zlib');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'build', 'coll-site'), APPFILE = path.join(ROOT, 'build', 'coll-app.html'), STORE = 'https://store.test';
-const SITE = 'https://tester.github.io/library-of-Babel/', DEV = SITE + 'dev/', APP = 'http://app.test/', PICS = process.env.PICS;
+const SITE = 'https://tester.github.io/library-of-Babel/', DEV = SITE + 'dev/', APP = 'https://app.test/', PICS = process.env.PICS;
 let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS ' : 'FAIL ') + n + (!p && i !== undefined ? ' (' + (typeof i === 'string' ? i : JSON.stringify(i)).slice(0, 600) + ')' : '')); };
 const part = n => !process.env.ONLY || process.env.ONLY.split(',').includes(n);
 
@@ -78,6 +78,7 @@ function opened(u) {
   const closeColl = p => E(p, () => BabelColl.close());
   const has = p => E(p, async () => ({ own: await Promise.all(FP.own.map(async o => ({ id: o.id, title: o.title, from: o.from || '', text: await FP.ownText(o.id).catch(() => null) }))), shelves: FP.lay.shelves.map(s => [s.name, !!s.given, (FP.lay.order[s.id] || []).length]), finds: FP.finds.map(f => f.name), bm: JSON.parse(localStorage.getItem(BabelKeys.ls('bm')) || '[]').map(b => b.name), hung: JSON.parse(localStorage.getItem(BabelKeys.ls('hung')) || '[]').map(x => x.painter) }));
   const textsKept = p => E(p, () => new Promise(res => { const r = indexedDB.open('babel-look2', 1); r.onupgradeneeded = () => r.result.createObjectStore('places'); r.onsuccess = () => { const q = r.result.transaction('places').objectStore('places').getAllKeys(); q.onsuccess = () => { r.result.close(); res(q.result.filter(k => /^(own:|gal-)/.test(k)).length); }; }; }));
+  const brief = h => h.own.map(o => o.title.slice(0, 6) + ':' + o.id.slice(4, 8)).join() + ' ' + JSON.stringify([h.shelves, h.finds, h.bm, h.hung]);
   const nothing = async p => { const h = await has(p); return !h.own.length && !h.shelves.length && !h.finds.length && !h.bm.length && !h.hung.length && await textsKept(p) === 0; };
   const made = (p, pw, opt) => E(p, async ([pw, opt]) => Array.from(new Uint8Array(await (await BabelCollApp.pack(FP.own.filter(o => o.id !== 'ownsecret' && !o.from), Object.assign({ name: 'Family books', line: 'For the winter.', from: 'Anna' }, opt), pw)).arrayBuffer())), [pw || '', opt || {}]);
   const give = async (p, u, name) => { await E(p, () => BabelColl.close()); await E(p, u => { BabelColl.showBlob(new Blob([new Uint8Array(u)])); }, u); await settled(p); };
@@ -139,12 +140,12 @@ function opened(u) {
       await C.click('#rShare'); await C.waitForTimeout(500); ok(n + 'a received book is not sent on', /given to you/.test(await C.textContent('#toast')) && await E(C, () => !window.__clip && document.getElementById('askSheet').classList.contains('hidden')));
       await C.reload(); await ready(C); h = await has(C); ok(n + 'it is still there after another start', h.own.length === 2 && h.shelves.length === 1);
       await C.goto(SITE); await ready(C); await C.goto(link); await settled(C); await C.click('#clKeep'); await C.waitForFunction(() => document.getElementById('collIn').classList.contains('hidden')); const h2 = await has(C);
-      ok(n + 'the same collection opened again doubles nothing', JSON.stringify(h2) === JSON.stringify(h) && await textsKept(C) === 3, [h2, await textsKept(C)]);
+      ok(n + 'the same collection opened again doubles nothing', JSON.stringify(h2) === JSON.stringify(h) && await textsKept(C) === 3, await textsKept(C) + ' ' + brief(h2) + ' was ' + brief(h));
       // update
       if (part('update')) {
         await E(A, async () => { await BabelFront.t.ownPut('own1aaa', 'Dear you,\n\nthe letter, written anew.'); FP.forget('own1aaa'); FP.own.push({ id: 'own4ddd', title: 'A new one', words: 2, at: 4000 }); await BabelFront.t.ownPut('own4ddd', 'New here.'); });
         await give(C, await made(A, '', { marks: true, pics: true })); await C.click('#clKeep'); await C.waitForFunction(() => FP.own.length === 3); const u = await has(C);
-        ok(n + 'a newer one updates that shelf: the new book added, the changed one replaced', u.shelves.length === 1 && u.shelves[0][2] === 4 && u.own.length === 3 && u.own.some(o => /written anew/.test(o.text)) && !u.own.some(o => o.text === TEXTS.own1aaa) && u.finds.length === 1 && u.bm.length === 1 && u.hung.length === 1 && await textsKept(C) === 4, u);
+        ok(n + 'a newer one updates that shelf: the new book added, the changed one replaced', u.shelves.length === 1 && u.shelves[0][2] === 4 && u.own.length === 3 && u.own.some(o => /written anew/.test(o.text)) && !u.own.some(o => o.text === TEXTS.own1aaa) && u.finds.length === 1 && u.bm.length === 1 && u.hung.length === 1 && await textsKept(C) === 4, await textsKept(C) + ' ' + brief(u));
       }
       await wait(C, '.clGone button'); await C.locator('.clGone button').click(); await wait(C, '#askSheet:not(.hidden)'); await C.click('#askNo'); ok(n + '"Remove this shelf" asks first', (await has(C)).shelves.length === 1);
       await C.locator('.clGone button').click(); await wait(C, '#askSheet:not(.hidden)'); await C.click('#askYes'); await C.waitForFunction(() => !FP.own.length);
@@ -201,7 +202,7 @@ function opened(u) {
       await C.context().close();
       // too large for a link
       const rnd = await E(A, () => { const r = () => Array.from(crypto.getRandomValues(new Uint8Array(60000)), x => String.fromCharCode(33 + x % 90)).join(''); window.__big = async (count, size) => { for (let i = 0; i < count; i++) { let t = ''; while (t.length < size) t += r(); const id = 'ownbig' + FP.own.length; await BabelFront.t.ownPut(id, t.slice(0, size)); FP.own.push({ id, title: 'Big ' + i, words: 1, at: 1 }); } }; return true; });
-      await E(A, () => window.__big(3, 1000000));
+      await E(A, () => window.__big(3, 1150000));
       const three = await E(A, async () => { const books = FP.own.filter(o => /^ownbig/.test(o.id)); const l = await BabelCollApp.makeLink(books, { name: 'Big' }, BabelFile.job()); return l; });
       ok(n + 'a large collection goes in three pieces', !!rnd && three.split('~')[1].split('.').length === 3, three);
       const E2 = await fresh(size, SITE); await E(E2, l => BabelColl.showLink(BabelColl.findLink(l)), three); await wait(E2, '#clKeep'); ok(n + 'and they come back together', /3 books/.test(await screen(E2))); await E2.context().close();
@@ -221,4 +222,4 @@ function opened(u) {
   }
   ok('no errors in the page', !errors.length, errors.slice(0, 6));
   await browser.close(); console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => { console.error(e); console.log('FAIL stopped at ' + (String(e.stack).match(/collection\.js:\d+/g) || []).join(' ')); console.log(String(e.message).split('\n').filter(l => /Timeout|waiting for|intercepts|resolved|Error/.test(l)).slice(0, 4).map(l => l.trim().slice(0, 190)).join('\n')); process.exit(1); });
