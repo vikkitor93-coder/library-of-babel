@@ -5,7 +5,8 @@
 // Straight columns (night views): the warm light (red clearly above blue) of the two nearest columns on each side of the vanishing
 //   point, its centre row by row, and a straight line fitted through those rows (upper part: horizon to top; lower part: horizon to
 //   bottom, in vpbotnight the reflection in the ground). dev = largest and 95th percentile distance from the line, in 3D pixels.
-//   skew = how far the fitted line's ends are from the true direction of a vertical (level camera: from vertical). Good: p95 <= 1.5, skew <= 1.
+//   skew = how far the fitted line's ends are from the true direction of a vertical (level camera: from vertical). Good: p95 <= 1.5, skew <= 1; in the reflection 30 % more:
+//   it is soft on purpose (three pixels), and the reference itself does not keep to 1.5 there.
 // Vanishing point (all views): rings of 10..300 pixels round it (along the floors for x, the vertical when looking up or down).
 //   contrast = standard deviation of brightness along the ring after taking out slow changes; flat = longest stretch of the ring
 //   where 12 neighbouring pixels differ by less than 1 %. Good: contrast at 10..200 >= 30 % of that at 300, flat <= 20 %; next to the point see REFR.
@@ -149,7 +150,7 @@ function analyse(name, d) {
     }
     const axis = level && !vpx.inf ? vpx.x : V.inf ? d.w / 2 : V.x;
     res.columns = [].concat(...groups.map(g => columns(d, V, axis, g)));
-    for (const c of res.columns) for (const p of c.parts) if (p.p95 !== undefined) { if (p.p95 > 1.5) res.fails.push(c.name + ' ' + p.part + ' bent'); if (level && p.skew > 1) res.fails.push(c.name + ' ' + p.part + ' not vertical'); }
+    for (const c of res.columns) for (const p of c.parts) if (p.p95 !== undefined) { const soft = p.part === 'reflection' ? 1.3 : 1; if (p.p95 > 1.5 * soft) res.fails.push(c.name + ' ' + p.part + ' bent'); if (level && p.skew > soft) res.fails.push(c.name + ' ' + p.part + ' not vertical'); }
     const got = res.columns.filter(c => c.parts.some(p => p.p95 !== undefined)).length; if (got < (level ? 4 : 2)) res.fails.push('only ' + got + ' columns measured');
   }
   return res;
