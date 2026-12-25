@@ -84,7 +84,7 @@ function opened(u) {
 
   for (const size of SIZES) {
     const n = size[0] + ': ';
-    const A = await fresh(size, DEV, GIVER);
+    const A = await fresh(size, DEV + '?seed=7&front=books', GIVER);
     // ---------- choosing, a file, what is in it ----------
     await E(A, () => document.getElementById('fpBooks').click()); await wait(A, '#fpColl button'); await A.locator('#fpColl').scrollIntoViewIfNeeded(); await shot(A, 'way-in', size);
     await A.locator('#fpColl button').click(); await wait(A, '#collShare #csName');
