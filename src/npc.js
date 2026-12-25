@@ -206,16 +206,16 @@ const TURN = (ry) => d => Object.assign(STAND(d), { ryaw: ry });
 const LOOK = d => Object.assign(STAND(d), { neck: [0.05, 0.7, 0] });
 // [duration (game minutes), pose spec]; enter keys start from STAND at the approach point, exit keys end there
 const ACTS = {
-  stand: { w: 3, pose: 'stand', in: [], hold: STAND, alt: LOOK, altW: m => smooth(0.5 + 0.5 * Math.sin(m * 0.4)) * 0.8 - 0.4, out: [], stay: [8, 30] },
+  stand: { w: 3, pose: 'stand', in: [], hold: STAND, alt: LOOK, altW: s => smooth(0.5 + 0.5 * Math.sin(s * 0.4)) * 0.8 - 0.4,   /* altW: s is in seconds (npc-acts.js) */ out: [], stay: [8, 30] },
   read: { w: 4, pose: 'read', in: [[1.1, d => SH_REACH(d, -0.4)], [0.8, SH_PULL], [0.8, SH_READ]], hold: SH_READ, out: [[0.7, SH_PULL], [1.0, d => Object.assign(SH_REACH(d, -0.4), { book: 1 })], [0.9, d => Object.assign(STAND(d), { sw: 0.03 })]],
     outToss: [[0.7, SH_PULL], [0.8, TOSS], [0.8, STAND]], toss: 0.5, stay: [60, 240] },
   readSit: { w: 3, pose: 'readSit', in: [[1.1, d => SH_REACH(d, -0.5)], [0.8, SH_PULL], [1.0, d => Object.assign(SQUAT(-0.2, Math.PI)(d), { book: 1 })], [1.0, SIT_READ]], hold: SIT_READ,
     out: [[1.0, d => Object.assign(SQUAT(-0.2, Math.PI)(d), { book: 1, sw: 0.05 })], [1.0, d => Object.assign(SH_PULL(d), { sw: 0.5 })], [1.0, d => Object.assign(SH_REACH(d, -0.5), { book: 1 })], [0.9, d => Object.assign(STAND(d), { sw: 0.03 })]],
     outToss: [[1.0, d => Object.assign(SQUAT(-0.2, Math.PI)(d), { book: 1, sw: 0.05 })], [1.0, d => Object.assign(SH_PULL(d), { sw: 0.5 })], [0.8, TOSS], [0.8, STAND]], toss: 0.5, stay: [90, 300] },
-  kiosk: { w: 2, pose: 'eat', in: [[1.0, EAT_REACH(1)], [0.9, EAT(0)]], hold: EAT(0), alt: EAT(1), altW: m => { const u = (m % 0.12) / 0.12; return u < 0.5 ? smooth(u * 2) : smooth(2 - u * 2); }, out: [[1.0, EAT_REACH(-1)], [0.8, d => Object.assign(STAND(d), { sw: 0.02 })]], stay: [40, 90], res: 'kiosk' },
+  kiosk: { w: 2, pose: 'eat', in: [[1.0, EAT_REACH(1)], [0.9, EAT(0)]], hold: EAT(0), alt: EAT(1), out: [[1.0, EAT_REACH(-1)], [0.8, d => Object.assign(STAND(d), { sw: 0.02 })]], stay: [40, 90], res: 'kiosk' },
   fountain: { w: 1.5, pose: 'drink', in: [[1.2, DRINK]], hold: DRINK, out: [[1.1, STAND]], stay: [8, 20], res: 'fountain' },
   bath: { w: 1.5, pose: 'toilet', in: [[0.9, TURN(Math.PI)], [1.4, TOILET]], hold: TOILET, out: [[1.3, TURN(Math.PI)], [0.8, STAND]], stay: [40, 120], res: 'toilet' },
-  sink: { w: 0, pose: 'sink', in: [[1.0, SINK(0)]], hold: SINK(0), alt: SINK(0.05), altW: m => 0.5 + 0.5 * Math.sin(m * 30), out: [[0.9, STAND]], stay: [10, 20], res: 'sink' },
+  sink: { w: 0, pose: 'sink', in: [[1.0, SINK(0)]], hold: SINK(0), alt: SINK(0.05), altW: s => 0.5 + 0.5 * Math.sin(s * 9.4),   /* rubbing hands, one and a half times a second */ out: [[0.9, STAND]], stay: [10, 20], res: 'sink' },
   dangle: { w: 2, pose: 'dangle', in: [[1.6, SQUAT(-0.12)], [1.0, DANGLE_SIT], [1.2, DANGLE_OUT], [1.3, DANGLE(0)]], hold: DANGLE(-1), alt: DANGLE(1), altW: m => 0.5 + 0.5 * Math.sin(m * 2.5), out: [[1.3, DANGLE_OUT], [1.2, DANGLE_SIT], [1.0, SQUAT(-0.12)], [1.2, STAND]], stay: [60, 240] },
   lean: { w: 2, pose: 'lean', in: [[1.5, LEAN]], hold: LEAN, alt: d => Object.assign(LEAN(d), { neck: [-0.3, 0.6, 0] }), altW: m => 0.5 + 0.5 * Math.sin(m * 0.3), out: [[1.3, STAND]], stay: [30, 120] },
   stairs: { w: 0.6, pose: 'sitStair', in: [[0.9, TURN(Math.PI)], [1.0, d => Object.assign(SQUAT(0.2, Math.PI)(d), { legL: { t: [-0.12, -0.11 + d.ankle, -0.3], f: 'floor', pole: [0, 1, -0.5] }, legR: { t: [0.12, -0.11 + d.ankle, -0.3], f: 'floor', pole: [0, 1, -0.5] } })], [1.0, STAIR_SIT]], hold: STAIR_SIT, out: [[1.2, TURN(Math.PI)], [0.9, STAND]], stay: [60, 180] },
@@ -301,10 +301,11 @@ function poseAt(p, time, js, detail) {
     walkJS(d, js, _pt[0], _pt[2], _pt[1], yaw, f / stepLen * Math.PI + p.i, NK.AMP * Math.min(1, sp / NK.WALK));
     st0.pose = 'walk'; st0.speed = sp;
   } else {
+    if (js !== _jsS) st0.sec = actSec(e, m);   // seconds, for the movements (npc-acts.js); asking where someone is (npcState) does not touch it
     const u = m - e.tA, K = D.in, O = e.out, hold0 = e.dIn, hold1 = e.t1 - e.tA - e.dOut;
     if (u < hold0) { let a = 0, i = 0; while (i < K.length - 1 && u >= a + K[i][0]) { a += K[i][0]; i++; } const from = i ? keyJS(p, e, K, i - 1) : standJS(p, e.A, _jsA); blendJS(js, from, keyJS(p, e, K, i), smooth((u - a) / K[i][0])); }
-    else if (u < hold1 || !O.length) { st0.until = e.t1 - e.dOut; const h = holdJS(p, e, false); if (D.alt && detail) blendJS(js, h, holdJS(p, e, true), Math.max(0, Math.min(1, D.altW(m + p.i * 1.7)))); else copyJS(js, h); }
-    else { const v = u - hold1; let a = 0, i = 0; while (i < O.length - 1 && v >= a + O[i][0]) { a += O[i][0]; i++; } const from = i ? keyJS(p, e, O, i - 1) : holdJS(p, e, false); const to = keyJS(p, e, O, i); blendJS(js, from, to, smooth((v - a) / O[i][0])); }
+    else if (u < hold1 || !O.length) { st0.until = e.t1 - e.dOut; if (D.alt && detail) actHold(p, e, js, st0.sec || 0, secLeft(e, m)); else copyJS(js, holdJS(p, e, false)); }
+    else { const v = u - hold1; let a = 0, i = 0; while (i < O.length - 1 && v >= a + O[i][0]) { a += O[i][0]; i++; } const from = i ? keyJS(p, e, O, i - 1) : restJS(p, e); const to = keyJS(p, e, O, i); blendJS(js, from, to, smooth((v - a) / O[i][0])); }
     if (e.toss) { if (m >= e.tRel && m < e.tLand + 0.2) { js.book = 3; js.fly = Math.min(1, (m - e.tRel) / NK.FLY); } else if (m >= e.tLand) js.book = 0; }
   }
   st0.x = js.x; st0.y = js.y; st0.z = js.z; st0.yaw = js.yaw; st0.m = m;
@@ -616,7 +617,7 @@ function drawPerson(e, js, s) {
   e.dtp = dtp; if (e.near2) nearPose(e, js, s);
   // book: open between the hands, closed in the right hand, or flying to where it lands
   if (js.book === 2) {
-    setPart('book', i, _bookM); const tp = ((e.state ? e.state.m : 0) + p.i * 3.1) % 9, turn = tp < 0.8 ? smooth(tp / 0.8) : -1; // a page turns every 9 game minutes (seconds)
+    setPart('book', i, _bookM); const tp = (((e.state && e.state.sec || 0) + p.i * 3.1) % 9 + 9) % 9, turn = tp < 0.8 ? smooth(tp / 0.8) : -1; // a page turns every 9 seconds
     if (turn >= 0) { child(_M[12], _bookM, 0, 0, 0.012, _qq[3].setFromAxisAngle(_v[0].set(0, 1, 0), -.40 - (Math.PI - .80) * turn)); _M[12].scale(_S.set(1, 1, 1 - 2 * turn || .01)); setPart('page', i, _M[12]); } else setPart('page', i, _Z);
   } else { setPart('book', i, _Z); setPart('page', i, _Z); }
   const cb = _B[5]; // the right hand

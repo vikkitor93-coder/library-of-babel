@@ -2,7 +2,7 @@
 import io, json, math, pathlib, sys
 import numpy as np, cv2
 from PIL import Image
-ROOT = pathlib.Path(__file__).resolve().parent.parent; ART = ROOT / 'build' / 'art'; CHK = ART / 'check'; REF = pathlib.Path('/mnt/user-data/uploads/2dbb30b6-image.png')
+ROOT = pathlib.Path(__file__).resolve().parent.parent; ART = ROOT / 'build' / 'art'; CHK = ART / 'check'; REF = ROOT / 'build' / 'ref.png'
 f32 = np.float32
 def load(n): p = next(ART / f'{n}.{e}' for e in ('webp', 'png') if (ART / f'{n}.{e}').exists()); return np.asarray(Image.open(p).convert('RGB')).astype(f32) / 255
 def save(n, a): CHK.mkdir(parents=True, exist_ok=True); Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(CHK / f'{n}.jpg', quality=92); print('  ', CHK / f'{n}.jpg')
