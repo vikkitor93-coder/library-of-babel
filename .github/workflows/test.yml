@@ -1,0 +1,37 @@
+# The full test list, spread over standard runners. Started by hand, or by a push to a branch called test-*. Never on main, never touches Pages.
+# No secrets, read-only, nothing is uploaded. The test browser can reach nothing outside the runner (test/offline.js).
+name: tests
+on:
+  workflow_dispatch:
+  push:
+    branches: ['test-*']
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0              # one test reads the lobby server as it first was, from the history
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: what the tests need
+        run: cd test && npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.66.1 three@0.128.0 miniflare@4.20260730.0
+      - name: the real servers cannot be reached
+        run: echo "0.0.0.0 babel-live.vikkitor93.workers.dev babel-share.vikkitor93.workers.dev" | sudo tee -a /etc/hosts >/dev/null
+      - name: tests
+        env:
+          NO_LOCK: '1'
+        run: google-chrome --version && tools/check.sh full --shard ${{ matrix.part }}/12 --jobs 1

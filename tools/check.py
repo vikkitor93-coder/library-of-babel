@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""tools/check.sh quick [range]   what the changed files need (default range: main..HEAD, and what is not committed), plus smoke, comments, a short freeze check
+tools/check.sh full              everything, once per release
+tools/check.sh status            the lines of the run so far (for a short look while it runs)
+  --dry  only say what would run     --no-cache  run again what has passed on the same page before     --jobs N  side by side (default: the cores)
+  --shard i/N  one of N parts of the list, for runners side by side
+  --only a,b  just these            --html FILE  test this built page instead of building one
+The lists: tools/tests.txt, tools/test-map.txt. A pass is remembered by the md5 of the built pages and of the test, in .test-cache beside the repository (TEST_CACHE)."""
+import os, re, subprocess, sys, time, hashlib, pathlib, concurrent.futures as cf, threading
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent; T = ROOT / 'tools'; OUT = ROOT / 'build' / 'check-logs'
+CACHE = pathlib.Path(os.environ.get('TEST_CACHE') or ROOT.parent / '.test-cache')
+FAILLINE = re.compile(r'^\s*(FAIL\b|not ok\b)|RUN FAILED|^CRASH\b|\b[1-9]\d* FAILED\b', re.M)
+
+def rows(p): return [l.split() for l in p.read_text().split('\n') if l.strip() and not l.startswith('#')]
+TESTS = {}
+for l in (T / 'tests.txt').read_text().split('\n'):
+    if l.strip() and not l.startswith('#'): n, lane, secs, cmd = l.split(None, 3); TESTS[n] = (lane, int(secs), cmd)
+FULL = [n for n, v in TESTS.items() if v[0] != 'quick']
+
+def expand(name):
+    got = [n for n in FULL if n == name or n.startswith(name + '-')]
+    if not got and name != '-': sys.exit('check: tools/test-map.txt names a test that is not in tools/tests.txt: ' + name)
+    return got
+
+def git(*a): return subprocess.run(['git', '-C', str(ROOT)] + list(a), capture_output=True, text=True, check=True).stdout
+
+def changed(rng):
+    if '..' not in rng: rng += '..HEAD'
+    files = set(git('diff', '--name-only', rng).split('\n')) | set(git('diff', '--name-only', 'HEAD').split('\n')) | set(git('ls-files', '--others', '--exclude-standard').split('\n'))
+    return sorted(f for f in files if f)
+
+def select(files):
+    MAP = []
+    for l in (T / 'test-map.txt').read_text().split('\n'):
+        if l.strip() and not l.startswith('#'): pat, names = l.rsplit(' : ', 1); MAP.append((re.compile(pat.strip()), names.split()))
+    pick, why = [], []
+    for f in files:
+        names = []
+        m = re.match(r'test/([\w-]+)\.js$', f)
+        own = [n for n, v in TESTS.items() if m and ('test/%s.js' % m.group(1)) in v[2] and v[0] != 'quick']
+        if own: names = own
+        else:
+            hit = [ns for p, ns in MAP if p.search(f)]
+            names = [x for ns in hit for x in ns] if hit else ['full']
+        got = FULL if 'full' in names else [t for x in names for t in (expand(x) if x not in TESTS else [x]) if x != '-']
+        why.append('  %s -> %s' % (f, 'everything' + ('' if 'full' in names else '') if got == FULL else ' '.join(got) or 'nothing more'))
+        pick += got
+    return list(dict.fromkeys(pick)), why
+
+def md5(*parts):
+    h = hashlib.md5()
+    for p in parts: h.update(p if isinstance(p, bytes) else str(p).encode()); h.update(b'\0')
+    return h.hexdigest()
+
+def tree_hash(d):
+    d = pathlib.Path(d)
+    return md5(*[x for f in sorted(d.rglob('*')) if f.is_file() and 'node_modules' not in f.parts for x in (f.relative_to(d), f.read_bytes())]) if d.is_dir() else (md5(d.read_bytes()) if d.is_file() else '-')
+
+def build(html):
+    b = ROOT / 'build'; b.mkdir(exist_ok=True)
+    if not html:
+        html = b / 'index.html'
+        r = subprocess.run(['python3', 'build.py', str(html)], cwd=ROOT, capture_output=True, text=True)
+        if r.returncode: print(r.stdout + r.stderr); sys.exit('check: the build failed')
+    r = subprocess.run(['python3', 'build.py', '--site', str(b / 'check-site'), '--store', '', '--live', ''], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode: print(r.stdout + r.stderr); sys.exit('check: the site build failed')
+    return pathlib.Path(html).resolve(), b / 'check-site' / 'index.html'
+
+lock = threading.Lock()
+def say(line):
+    with lock:
+        print(line, flush=True)
+        with open(OUT / 'summary.txt', 'a') as f: f.write(line + '\n')
+
+def one(name, html, site, key, lane):
+    log = OUT / (name + '.log'); cmd = TESTS[name][2]; env = dict(os.environ, HTML=str(html), SITE=str(site), NODE_OPTIONS=(os.environ.get('NODE_OPTIONS', '') + ' --require=' + str(ROOT / 'test' / 'offline.js')).strip())
+    inner = 'S=$(date +%%s); env %s; c=$?; echo "@secs $(($(date +%%s)-S))"; exit $c' % re.sub(r'((?:^|\s)[A-Z_]+=\S+\s+)*node ', lambda m: m.group(0).replace('node ', 'timeout %d nice node ' % int(os.environ.get('TEST_TIMEOUT', 1500))), cmd, count=1)
+    argv = ['bash', '-c', inner] if lane == 'node' or os.environ.get('NO_LOCK') else [str(T / 'locked.sh'), 'bash', '-c', inner]
+    env['LANE'] = lane
+    for _ in range(12):
+        with open(log, 'w') as f: c = subprocess.run(argv, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT).returncode
+        if c != 75: break   # 75: the queue gave up waiting: join it again
+    text = log.read_text(errors='replace'); secs = (re.findall(r'@secs (\d+)', text) or ['?'])[-1]
+    bad = FAILLINE.search(text)
+    good = c == 0 and not bad
+    first = '' if good else ' | '.join([l.strip()[:150] for l in text.split('\n') if FAILLINE.search(l)][:2]) or 'exit %d' % c
+    if good and key: CACHE.mkdir(parents=True, exist_ok=True); (CACHE / key).write_text('%s %ss %s\n' % (name, secs, time.strftime('%Y-%m-%d %H:%M')))
+    return good, secs, first
+
+def main():
+    a = sys.argv[1:]
+    def take(f, d=None):
+        if f not in a: return d
+        i = a.index(f); v = a[i + 1]; del a[i:i + 2]; return v
+    def flag(f):
+        if f in a: a.remove(f); return True
+        return False
+    dry, nocache = flag('--dry'), flag('--no-cache')
+    jobs = int(take('--jobs', os.cpu_count())); only = take('--only'); html = take('--html'); shard = take('--shard')
+    mode = a[0] if a else ''
+    if mode == 'status':
+        p = OUT / 'summary.txt'; print(p.read_text() if p.exists() else 'no run yet'); return 0
+    if mode == 'list':
+        for n in FULL: print(n, TESTS[n][0])
+        return 0
+    if mode == 'full': names, why = list(FULL), []
+    elif mode == 'quick':
+        files = changed(a[1] if len(a) > 1 else 'main'); names, why = select(files)
+        always = ['comments', 'smoke'] + ([] if 'freeze' in names else ['freeze-short'])
+        names = list(dict.fromkeys(always + names))
+    else: print(__doc__); return 2
+    if only: names = [n for x in only.split(',') for n in ([x] if x in TESTS else expand(x))]; why = []
+    if shard:   # the longest first, each into the part with the least in it: the same parts on every runner
+        i, n = map(int, shard.split('/')); bins = [[0, []] for _ in range(n)]
+        for t in sorted(names, key=lambda t: (-TESTS[t][1], t)): b = min(bins, key=lambda b: b[0]); b[0] += TESTS[t][1] + 10; b[1].append(t)
+        names = [t for t in names if t in bins[i - 1][1]]; print('part %s: %s' % (shard, ' '.join(names)))
+    for w in why: print(w)
+    if dry:
+        for lane in ('node', 'shared', 'solo', 'quick'):
+            s = [n for n in names if TESTS[n][0] == lane]
+            if s: print('%s (%d, about %d s of tests): %s' % ('solo' if lane == 'quick' else lane, len(s), sum(TESTS[n][1] for n in s), ' '.join(s)))
+        sh = sum(TESTS[n][1] for n in names if TESTS[n][0] == 'shared'); so = sum(TESTS[n][1] for n in names if TESTS[n][0] in ('solo', 'quick'))
+        print('rough time on an idle machine: %.0f min' % ((sh / max(1, min(jobs, 1.6)) + so + 20) / 60)); return 0
+    OUT.mkdir(parents=True, exist_ok=True); (OUT / 'summary.txt').write_text(''); t0 = time.time()
+    html, site = build(html)
+    pages = md5(html.read_bytes(), site.read_bytes(), (site.parent / 'dev' / 'index.html').read_bytes())
+    helpers = md5(*[(ROOT / 'test' / h).read_bytes() for h in ('slow.js', 'fbloop.js', 'door-kv.js', 'front-care.js', 'places.js', 'offline.js')])
+    servers = md5(*[tree_hash(os.environ.get(k) or d) for k, d in [('WORKER', ROOT.parent / 'library-of-babel/servers'), ('STORE_WORKER', ROOT.parent / 'library-of-babel/servers'), ('LIVE_JS', ROOT.parent / 'n-mp-server/servers/live'), ('', ROOT.parent / 'pubgif/servers')]])
+    sources = md5(tree_hash(ROOT / 'src'), tree_hash(ROOT / 'books'), tree_hash(ROOT / 'build.py'))
+    say('%s run, %d entries, page %s, started %s' % (mode, len(names), pages[:8], time.strftime('%H:%M')))
+    keys, run, cached = {}, [], 0
+    for n in names:
+        lane, secs, cmd = TESTS[n]
+        f = re.search(r'test/[\w-]+\.js', cmd).group(0)
+        keys[n] = None if n == 'comments' else md5(pages, (ROOT / f).read_bytes(), helpers, cmd, servers, sources if lane == 'node' else '')
+        if keys[n] and not nocache and (CACHE / keys[n]).exists(): cached += 1; say('ok   %-18s passed before on this page: %s' % (n, (CACHE / keys[n]).read_text().strip().split(' ', 1)[1]))
+        else: run.append(n)
+    failed, again = [], []
+    def do(n, lane):
+        good, secs, first = one(n, html, site, keys[n], lane)
+        if not good and lane == 'shared' and jobs > 1: again.append((n, first)); say('?    %-18s %ss failed beside another test, will run alone: %s' % (n, secs, first[:120])); return
+        say('%s %-18s %ss%s' % ('ok  ' if good else 'FAIL', n, secs, '' if good else '  ' + first))
+        if not good: failed.append(n)
+    for n in [n for n in run if TESTS[n][0] == 'node']: do(n, 'node')
+    shared = sorted([n for n in run if TESTS[n][0] == 'shared'], key=lambda n: -TESTS[n][1])
+    if 'smoke' in shared: shared.remove('smoke'); shared.insert(0, 'smoke')
+    with cf.ThreadPoolExecutor(max(1, jobs)) as ex: list(ex.map(lambda n: do(n, 'shared'), shared))
+    for n, first in again:
+        good, secs, f2 = one(n, html, site, keys[n], 'solo')
+        say('%s %-18s %ss %s' % ('ok  ' if good else 'FAIL', n, secs, 'passed alone (flaky beside another: %s)' % first[:100] if good else 'alone too: ' + f2))
+        if not good: failed.append(n)
+    for n in [n for n in run if TESTS[n][0] in ('solo', 'quick')]: do(n, 'solo')
+    if os.environ.get('GITHUB_ACTIONS'):   # annotations can be read without signing in; logs cannot
+        lines = (OUT / 'summary.txt').read_text().split('\n')
+        print('::notice title=part %s::%s' % (shard, '%0A'.join(l[:200] for l in lines if l.startswith(('ok ', 'FAIL', '?')))))
+        for n in failed:
+            why = [l[:300] for l in (OUT / (n + '.log')).read_text(errors='replace').split('\n') if FAILLINE.search(l) or 'Error' in l][:6] or (OUT / (n + '.log')).read_text(errors='replace').split('\n')[-6:]
+            print('::error title=%s::%s' % (n, '%0A'.join(why)))
+    say('%s: %d run, %d from before, %d failed%s, %.1f min (waiting for the queue included)' % ('FAILED' if failed else 'PASSED', len(run), cached, len(failed), ' (' + ' '.join(failed) + ')' if failed else '', (time.time() - t0) / 60))
+    say('logs: %s' % OUT)
+    return 1 if failed else 0
+
+if __name__ == '__main__': sys.exit(main())
