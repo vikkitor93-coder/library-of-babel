@@ -917,7 +917,8 @@ async function act(request, env) {
 // with a colon, which can lead to a user's page or another site, by that of links.
 
 const FOUND_KINDS = ["place", "source", "text", "link"];
-const FOUND_ONCE = { place: true, source: true, text: false, link: false };
+// Nothing stored: every kind shows at once. A switch on the desk wins over this.
+const FOUND_ONCE = { place: true, source: true, text: true, link: true };
 const FOUND_SOURCES = {
   ia: /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/,
   gutenberg: /^[1-9]\d{0,6}$/,
