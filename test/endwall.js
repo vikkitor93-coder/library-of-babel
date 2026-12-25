@@ -1,6 +1,6 @@
 // The ends of the library are closed: at every end and corner, in both galleries, near and far, by day and at night, there is one wall from the floor to the ceiling, and nothing behind it shows.
 //   tools/locked.sh node test/endwall.js [html] [phone,pc] [closed,alike,walk,dev]
-// Looked at are the pixels whose way from the eye meets the end of the library first, with nothing in between: on the walkway between the railing and the wall, over the chasm as far as one sees.
+// Looked at are the pixels whose way from the eye meets the end of the library first, with nothing in between: on the walkway between the railing and the pilasters, over the chasm as far as one sees.
 // closed: the rooms behind the wall (the last stairwell reaches 1.1 m past the end) are taken away: not one of these pixels may change. Before, the stairs showed there, seen from outside
 // alike:  the same pixels drawn by the far view alone, and by the simple and the full one: the same wall. Before, the simple view drew the wall behind the eye there, upside down, for an eye close to the rest area
 // walk:   along the wall of the gallery and into the corner: the wall stops you where it stands
@@ -11,12 +11,12 @@ const route = r => { const u = r.request().url(); if (u.startsWith('http://app.t
 function inPage() {
   const B = BabelTests, W = BabelWorld, st = B.st, F = W.far, K = window.__end = {}; window.__noRender = true; LOOK.still.on = false; W.lod.fadeMs = 0; const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
   K.draw = () => { window.__noRender = false; W.render(); window.__noRender = true; const s = W.renderer.domElement; cv.width = s.width; cv.height = s.height; cx.drawImage(s, 0, 0); return cx.getImageData(0, 0, cv.width, cv.height); };
-  // d: how far from the end the eye stands, w: how far from the middle of the chasm, h: its height over the floor; turn: away from looking straight at the wall, to the chasm (+) or the gallery wall (-)
+  // d: how far from the end the eye stands, w: how far from the middle of the chasm, h: its height over the floor; turn: away from looking straight at the end, to the gallery's wall (+) or to the chasm (-)
   K.go = (col, side, o) => { const L = B.G.segLen, hi = col === 'high', sg = side ? 1 : -1, x = hi ? L - o.d : o.d, z = sg * o.w; Object.assign(st, { paused: true, fly: true, time: o.time, x, z, y: o.h - 1.62, yaw: (hi ? -Math.PI / 2 : Math.PI / 2) + (hi ? 1 : -1) * sg * -o.turn, pitch: o.pitch || 0 }); if (B.pl) { B.pl.falling = false; B.pl.vy = 0; } LOOK.snapTime(); B.NPC.off = true; if (window.BabelFarPeople) BabelFarPeople.on = false; B.edgeTick(); K.draw(); K.draw(); };
-  const V = new THREE.Vector3(); K.mask = (m, col) => { // the pixels that look at the end wall and at nothing else
+  const V = new THREE.Vector3(); K.mask = (m, col, lim) => { // the pixels that look at the end wall and at nothing else
     const c = W.camera, o = c.position, L = B.G.segLen, H = B.G.floorH, X = col === 'high' ? L : 0, R = B.railZ(), D = B.wallZ(), n = m.width * m.height, k = new Uint8Array(n); c.updateMatrixWorld(); const sgx = Math.sign(X - o.x), walk = Math.abs(o.z) > R; let sum = 0;
     for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) { V.set((x + 0.5) / m.width * 2 - 1, 1 - (y + 0.5) / m.height * 2, 0.5).unproject(c).sub(o); if (V.x * sgx <= 1e-6) continue; const t = (X - o.x) / V.x, py = o.y + V.y * t, pz = o.z + V.z * t, az = Math.abs(pz), at = xx => { const q = (xx - o.x) / V.x; return [o.y + V.y * q, Math.abs(o.z + V.z * q)]; };
-      if (walk) { if (Math.sign(pz) !== Math.sign(o.z) || az < R + 0.35 || az > D - 0.03 || py < 0.12 || py > 3.3) continue; let hit = false; for (const q of [1.2, 1.4, 1.6, 1.9]) if (Math.abs(o.x - X) > q) { const [hy, hz] = at(col === 'high' ? L - q : q); if (hz > D - 0.75 && hy < 1.45) hit = true; } if (hit) continue; }      // the fountain between the doorways
+      if (walk) { if (Math.sign(pz) !== Math.sign(o.z) || az < R + 0.35 || az > D - lim || py < 0.12 || py > 3.3) continue; let hit = false; for (const q of [1.2, 1.4, 1.6, 1.9]) if (Math.abs(o.x - X) > q) { const [hy, hz] = at(col === 'high' ? L - q : q); if (hz > D - 0.75 && hy < 1.45) hit = true; } if (hit) continue; }      // the fountain between the doorways
       else if (az > R - 0.45 || Math.abs(py) > 2.4 * H || (K.y0 != null && (py < K.y0 + 0.1 || py > K.y1 - 0.35))) continue;
       k[y * m.width + x] = 1; sum++; }
     k.n = sum; return k; };
@@ -25,7 +25,7 @@ function inPage() {
   K.ends = () => { const E = B.EDGE.far, H = B.G.floorH; K.y0 = E && isFinite(E.fLo) && Math.abs(E.fLo) < 50 ? E.fLo * H : null; K.y1 = E && isFinite(E.fHi) && Math.abs(E.fHi) < 50 ? (E.fHi + 1) * H - 0.3 : 1e9; if (K.y0 == null) K.y0 = K.y1 < 1e8 ? -1e9 : null; };
 }
 // [name, d, w, h, turn, pitch]
-const EYES = [['4 m from it on the walkway', 4, 16.75, 1.65, 0.05, 0], ['close to the gallery wall', 3, 17.96, 1.65, 0.12, 0], ['over the chasm, falling past', 7, 6, 2.2, -0.1, -0.1]];
+const EYES = [['4 m from it on the walkway', 4, 16.75, 1.65, 0.05, 0], ['close to the gallery wall', 3, 17.96, 1.65, 0.12, 0], ['over the chasm, falling past', 7, 6, 2.2, -0.1, -0.1], ['at the railing, close to the end', 1.6, 15.7, 1.65, 0.55, -0.1]];
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errs = [];
   const open = async (size, safe) => { const [w, h] = SIZES[size], p = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: size === 'phone', hasTouch: size === 'phone' })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route('**/*', route); await p.addInitScript(s => { window.__noLobby = true; if (s) localStorage.setItem('babel.look2.quality', '"Safe"'); else { window.__farView = true; window.__farMax = 1e9; } }, safe);
@@ -35,7 +35,7 @@ const EYES = [['4 m from it on the walkway', 4, 16.75, 1.65, 0.05, 0], ['close t
     const p = await open(size, safe), worst = {}; let seen = 1e9;
     for (const [row, col, side] of CELLS) {
       await p.evaluate(([r, c, s]) => BabelTests.quickGo(r, c, s), [row, col, side]); await p.waitForFunction(() => BabelTests.EDGE.info && !BabelTests.EDGE.req, null, { timeout: 30000 }); await p.waitForTimeout(300);
-      const r = await p.evaluate(({ col, side, EYES, safe }) => { const K = __end, F = BabelWorld.far, out = []; for (const time of [600, 1410]) for (const [name, d, w, h, turn, pitch] of EYES) { K.go(col, side, { d, w, h, turn, pitch, time }); K.ends(); const a = K.draw(), k = K.mask(a, col), e = { name, time, n: k.n / k.length }; e.closed = K.cmp(a, K.hide(m => m.userData.interior, K.draw), k).share;
+      const r = await p.evaluate(({ col, side, EYES, safe }) => { const K = __end, F = BabelWorld.far, out = []; for (const time of [600, 1410]) for (const [name, d, w, h, turn, pitch] of EYES) { K.go(col, side, { d, w: Math.min(w, (col === 'low') === (side === 0) ? 99 : 17.5), h, turn, pitch, time });      // beside the shelves (no rest area at this end) one cannot stand that close K.ends(); const a = K.draw(), rest = (col === 'low') === (side === 0), k = K.mask(a, col, 0.45), k1 = K.mask(a, col, rest ? 0.31 : 0.45), e = { name, time, n: k.n / k.length }; e.closed = K.cmp(a, K.hide(m => m.userData.interior, K.draw), k1).share;      // up to the pilaster at the very end
           if (!safe) { const m = F.mesh.material; F.mesh.material = F.easy; e.easy = K.cmp(a, K.draw(), k).share; F.mesh.material = m; const g = BabelTests.EDGE.grp, all = () => { const v = g && g.visible; if (g) g.visible = false; try { return K.draw(); } finally { if (g) g.visible = v; } }; e.far = K.cmp(a, K.hide(() => true, all), k).share; F.mesh.material = F.easy; e.farEasy = K.cmp(a, K.hide(() => true, all), k).share; F.mesh.material = m; }
           out.push(e); } return out; }, { col, side, EYES, safe });
       for (const e of r) { seen = Math.min(seen, e.n); for (const q of ['closed', 'easy', 'far', 'farEasy']) if (e[q] != null) { const w = worst[q] = worst[q] || { v: -1 }; if (e[q] > w.v) Object.assign(w, { v: e[q], at: `${row} ${col}, ${side ? 'right' : 'left'} gallery, ${e.name}, ${e.time > 1000 ? 'night' : 'day'}` }); } }
