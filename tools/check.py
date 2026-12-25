@@ -15,7 +15,7 @@ CACHE = pathlib.Path(os.environ.get('TEST_CACHE') or ROOT.parent / '.test-cache'
 FAILLINE = re.compile(r'^\s*(FAIL\b|not ok\b)|RUN FAILED|^CRASH\b|\b[1-9]\d* FAILED\b', re.M)
 
 # timing tests that read the built page they are given, so that the released page can be run through them for comparison
-COMPARE = {'freeze', 'turn', 'lobby-freeze', 'start', 'speed', 'lod', 'fallfast-timed', 'letterpic', 'lens', 'mp-first'}
+COMPARE = {'freeze', 'turn', 'lobby-freeze', 'start', 'speed', 'lod', 'fallfast-timed', 'letterpic', 'lens', 'mp-first', 'sound', 'world'}   # times, and pixels drawn by another driver
 
 def fails_of(text):
     """{name of a failed check: the first time in its line, in ms, or None}"""
@@ -167,6 +167,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True); (OUT / 'summary.txt').write_text(''); t0 = time.time()
     html, site = build(html)
     servers_now()
+    if not os.environ.get('MINIFLARE_DIR'): os.environ['MINIFLARE_DIR'] = str(next((d for d in (ROOT.parent / 'n-store-tools', ROOT / 'test') if (d / 'node_modules' / 'miniflare').exists()), ROOT / 'test'))
     pages = md5(html.read_bytes(), site.read_bytes(), (site.parent / 'dev' / 'index.html').read_bytes())
     helpers = md5(*[(ROOT / 'test' / h).read_bytes() for h in ('slow.js', 'fbloop.js', 'door-kv.js', 'front-care.js', 'places.js', 'offline.js')])
     servers = md5(*[tree_hash(os.environ[k]) if os.environ.get(k) else '-' for k in ('WORKER', 'STORE_WORKER', 'LIVE_JS')])
@@ -180,6 +181,11 @@ def main():
         if keys[n] and not nocache and (CACHE / keys[n]).exists(): cached += 1; say('ok   %-18s passed before on this page: %s' % (n, (CACHE / keys[n]).read_text().strip().split(' ', 1)[1]))
         else: run.append(n)
     failed, again = [], []
+    def beside_released(n, secs, first):   # fails here: does the released page fail the same on this machine?
+        log = OUT / (n + '.log'); new = log.read_text(errors='replace')
+        one(n, pathlib.Path(baseline).resolve(), site, None, 'solo'); base = log.read_text(errors='replace'); log.write_text(new); (OUT / (n + '.released.log')).write_text(base)
+        if as_released(new, base): say('ok   %-18s %ss as the released page does on this machine: %s' % (n, secs, first[:120]))
+        else: say('FAIL %-18s %ss  %s | released page: %s' % (n, secs, first, fails_of(base) or 'passes')); failed.append(n)
     def do(n, lane):
         good, secs, first = one(n, html, site, keys[n], lane)
         if not good and lane == 'shared' and (jobs > 1 or os.environ.get('GITHUB_ACTIONS')): again.append((n, first)); say('?    %-18s %ss failed beside another test, will run alone: %s' % (n, secs, first[:120])); return
@@ -191,6 +197,7 @@ def main():
     with cf.ThreadPoolExecutor(max(1, jobs)) as ex: list(ex.map(lambda n: do(n, 'shared'), shared))
     for n, first in again:
         good, secs, f2 = one(n, html, site, keys[n], 'solo')
+        if not good and baseline and n in COMPARE: beside_released(n, secs, f2); continue
         say('%s %-18s %ss %s' % ('ok  ' if good else 'FAIL', n, secs, 'passed alone (flaky beside another: %s)' % first[:100] if good else 'alone too: ' + f2))
         if not good: failed.append(n)
     for n in [n for n in run if TESTS[n][0] in ('solo', 'quick')]:
@@ -199,9 +206,7 @@ def main():
         good, secs, first = one(n, html, site, keys[n], 'solo')
         if not good: good, secs, first = one(n, html, site, keys[n], 'solo')
         if good: say('ok   %-18s %ss' % (n, secs)); continue
-        new = (OUT / (n + '.log')).read_text(errors='replace'); one(n, pathlib.Path(baseline).resolve(), site, None, 'solo'); base = (OUT / (n + '.log')).read_text(errors='replace'); (OUT / (n + '.log')).write_text(new); (OUT / (n + '.released.log')).write_text(base)
-        if as_released(new, base): say('ok   %-18s %ss as the released page does on this machine: %s' % (n, secs, first[:120]))
-        else: say('FAIL %-18s %ss  %s | released page: %s' % (n, secs, first, fails_of(base) or 'passes')); failed.append(n)
+        beside_released(n, secs, first)
     if os.environ.get('GITHUB_ACTIONS'):   # annotations can be read without signing in; logs cannot
         lines = (OUT / 'summary.txt').read_text().split('\n')
         print('::notice title=part %s::%s' % (shard, '%0A'.join(l[:200] for l in lines if l.startswith(('ok ', 'FAIL', '?')))))
