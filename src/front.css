@@ -7,8 +7,7 @@
 #loading.front.up #pic{transform:translateY(calc(var(--v) - var(--vy)))}
 #loading.front.hidden #pic{transform:translateY(calc(var(--v) - var(--vy))) scale(1.7);transition-timing-function:ease-in}
 #loading.front.still #pic::before{animation:none;opacity:.8;transition:opacity 1.6s}
-#chasm{position:absolute;left:0;top:calc(var(--vy) - 50%);width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.6s ease-in-out;-webkit-mask-image:linear-gradient(#000 74%,transparent);mask-image:linear-gradient(#000 74%,transparent)}#loading.real #chasm{opacity:1}#loading.real #pic svg{opacity:0;transition:opacity .5s 1.5s}#loading.front.real #pic::before{opacity:.42}
-#fp{position:absolute;inset:0;z-index:2;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:calc(var(--sb) + 96px)}#fp::-webkit-scrollbar,.fs-x::-webkit-scrollbar{display:none}
+#fp{position:absolute;inset:0;z-index:2;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:calc(var(--sb) + 28px)}#fp::-webkit-scrollbar,.fs-x::-webkit-scrollbar{display:none}
 #fpTop{position:relative;padding:120px 20px 17px;text-align:center;background:linear-gradient(180deg,rgba(12,14,21,0) 60px,rgba(12,14,21,.6) 130px,rgba(12,14,21,.6))}
 #fpTop h1{margin-bottom:6px}#fpTop p{margin:0;font:italic 400 15px/1.4 var(--serif);color:#cbbfa6}
 #fpRows{opacity:0;transform:translateY(46px);transition:opacity .7s .25s,transform .9s .2s cubic-bezier(.2,.7,.2,1)}
@@ -21,7 +20,7 @@
 .fs-w{position:relative}.fs-w::after{content:"";position:absolute;z-index:4;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(12,14,21,.5),rgba(12,14,21,0) 20px calc(100% - 34px),rgba(12,14,21,.62))}
 .fs-r{position:relative;display:flex;width:max-content;min-width:100%;padding:10px calc(var(--w) * 1) 42px;overflow:hidden;isolation:isolate}
 .fs-r::before{content:"";position:absolute;z-index:-2;left:0;right:0;bottom:0;height:56px;background:linear-gradient(180deg,rgba(24,22,26,.62),rgba(28,26,30,.3) 16px,rgba(28,26,30,0) 25px),linear-gradient(180deg,rgba(0,0,0,0) 27px,#fff 27.5px 28.6px,rgba(120,116,112,.12) 30px,rgba(60,58,62,.24) 44px,rgba(20,18,22,.6) 53px,#0c0b0f),var(--vein) 0 0/720px 72px,linear-gradient(180deg,#cfc9c1,#f3efe8 27px,#dedad4 28px,#cbc7c2)}
-.vol,.fs-r::after{--band:linear-gradient(180deg,rgba(0,0,0,0),rgba(90,86,84,.07) 1.5px,rgba(255,255,255,1) 3px,rgba(255,255,255,.6) 5px,rgba(90,86,84,.24) 7px,rgba(90,86,84,.1) 8.5px,rgba(0,0,0,0) 11px);
+.vol,.fs-r::after,#fhSlips::before{--band:linear-gradient(180deg,rgba(0,0,0,0),rgba(90,86,84,.07) 1.5px,rgba(255,255,255,1) 3px,rgba(255,255,255,.6) 5px,rgba(90,86,84,.24) 7px,rgba(90,86,84,.1) 8.5px,rgba(0,0,0,0) 11px);
 background-color:#fbfaf7;background-image:linear-gradient(90deg,#fdfcf9 2.5px,rgba(70,48,10,.55) 3px,rgba(80,56,14,0) 5px calc(100% - 5px),rgba(70,48,10,.55) calc(100% - 3px),#dfdcd5 calc(100% - 2.5px)),linear-gradient(180deg,rgba(50,32,6,.62),rgba(255,240,196,.4) 55%,rgba(110,76,18,.4)),repeating-linear-gradient(90deg,#a77c2f 0 .5px,#e3c06d .9px 1.5px,#f3dd9c 1.9px,#c99b45 2.6px),
 linear-gradient(90deg,rgba(38,36,44,.7),rgba(70,68,76,.2) 7%,rgba(90,88,96,.05) 20%,rgba(255,255,255,.5) 36%,rgba(255,255,255,.2) 56%,rgba(90,88,96,.07) 80%,rgba(70,68,76,.24) 94%,rgba(38,36,44,.74)),linear-gradient(180deg,rgba(255,252,244,.5),rgba(255,250,240,0) 24%,rgba(60,64,92,0) 58%,rgba(60,64,92,.17)),linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0) 2.5px,rgba(70,66,60,.24) 5px,rgba(0,0,0,0) 7px),linear-gradient(0deg,rgba(40,38,34,.4),rgba(255,255,255,.4) 3px,rgba(70,66,60,.16) 6px,rgba(0,0,0,0) 9px),var(--band),var(--band),var(--band),var(--band),var(--hide,none);
 background-size:var(--w) var(--t),100% var(--t),100% var(--t),var(--w) var(--bh),100% var(--bh),100% 9px,100% 9px,100% 11px,100% 11px,100% 11px,100% 11px,130px 130px;
@@ -61,30 +60,19 @@ background-position:0 0,0 0,0 0,0 var(--t),0 var(--t),0 var(--t),0 100%,0 calc(v
 #loading .ln{flex:none;min-height:48px;padding:0 10px;margin:0 -10px;border:0;background:none;color:var(--dim);font:400 15px/1.2 var(--cond);text-decoration:underline;text-decoration-color:rgba(170,166,156,.5);text-underline-offset:4px}
 .fc .more{display:flex;flex-wrap:wrap;gap:4px 22px;margin:4px 0 0}
 .lang{display:inline-flex;margin-left:auto;gap:2px}#loading .lang button{min-height:48px;min-width:44px;margin:-9px 0;padding:0 9px;border:0;background:none;font:400 15.5px/1 var(--cond);color:var(--dim)}#loading .lang .on{color:#fff;text-decoration:underline;text-decoration-color:var(--rail2);text-decoration-thickness:2px;text-underline-offset:7px}
-/* the bar: the painted rail is the way in */
-#fpBar{position:absolute;z-index:3;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:14px calc(var(--sr) + 8px) calc(var(--sb) + 12px) calc(var(--sl) + 8px);background:linear-gradient(180deg,rgba(12,14,21,0),#0c0e15 14px)}
-#loading #fpMap,#loading #fpFind{flex:none;width:54px;min-height:60px;padding:0;border:0;background:none;color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:400 12.5px/1 var(--cond)}#fpBar .i{color:#e6dcc6}
-#loading #fpIn{position:relative;flex:1;min-height:62px;padding:4px 14px;overflow:hidden;border:0;border-radius:31px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#fff;font:500 22px/1.1 var(--cond);letter-spacing:.03em;background:#2a2024;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 6px 18px rgba(0,0,0,.45)}
-#fpFill{position:absolute;inset:0;border-radius:inherit;transform-origin:0 50%;background:linear-gradient(180deg,rgba(255,255,255,.0),rgba(255,255,255,.3) 13%,rgba(255,255,255,.07) 30%,rgba(0,0,0,0) 56%,rgba(0,0,0,.34)),var(--rail)}
-#loading:not(.still) #fpFill{animation:load 9s cubic-bezier(.1,.6,.2,1) both}
-#fpInT,#fpInS{position:relative;white-space:nowrap}#fpInS{font:400 13px/1.15 var(--cond);letter-spacing:.02em;color:#ffe9e2}#fpInS:empty{display:none}#fpInS sup{font-size:.74em;line-height:0}
-#loading:not(.still) #fpInT{font-size:17px;font-weight:400}
-#loading #fpIn:active #fpFill{filter:brightness(.84)}
 #fpRows .fs+.fs{margin-top:0;padding-top:26px}
 /* lying down: the title and the way in at the left, the shelves at the right */
-@media (max-height:520px) and (min-width:560px){#loading{--v:78px;--bh:92px}#chasm{transform:scale(1.5)}
+@media (max-height:520px) and (min-width:560px){#loading{--v:78px;--bh:92px}
 #loading.front.up #pic{transform:translate(-29vw,calc(var(--v) - var(--vy)))}#loading.front.hidden #pic{transform:translate(-29vw,calc(var(--v) - var(--vy))) scale(1.7)}
 #fp{left:42%;padding-bottom:calc(var(--sb) + 16px);background:linear-gradient(90deg,rgba(12,14,21,.5),#0c0e15 46px)}#fpTop{position:fixed;left:0;top:0;width:42%;bottom:0;padding:128px 10px 0 calc(var(--sl) + 14px)}#fpTop h1{font-size:clamp(20px,3.7vw,38px)}#fpTop p{font-size:14px}
-#fpBar{right:58%;padding-right:6px}#loading #fpMap,#loading #fpFind{width:46px}#fpA{padding-top:12px}#loading #fpAdd{left:calc(var(--sl) + 10px);right:auto}.fs h2{font-size:19px}.fc{padding-top:11px}}
+#fpA{padding-top:12px}.fs h2{font-size:19px}.fc{padding-top:11px}}
 /* low screens (the Claude app leaves 360 x 644 on a small phone, about 412 x 740 on a bigger one): tighter, and the two buttons come before the note, so that they can be seen at once */
 @media (max-height:850px) and (max-width:559px){#loading{--v:62px;--bh:124px}#fpTop{padding-top:100px;padding-bottom:12px}.fc{display:flex;flex-direction:column}.fc .go{order:1;margin-top:6px}.fc .note{order:2;margin-top:11px}.fc .meta,.fc .spot{order:3}.fc .fact{order:4}.fc .more{order:5}}
 @media (max-height:720px) and (max-width:559px){#loading{--v:44px;--bh:88px}#fpTop{padding-top:66px;padding-bottom:9px}#fpTop h1{margin-bottom:3px}#fpTop p,.fs>p{font-size:14px}.fs h2{font-size:20px}.fs-r{padding-top:5px;padding-bottom:36px}.fs-r::before{height:50px}.fs-r::after{bottom:36px}.fs{background:linear-gradient(180deg,rgba(12,14,21,.6),rgba(12,14,21,.82) 80px,rgba(12,14,21,.93) 180px,var(--night) 245px)}.fc{padding-top:9px}.fc h3{font-size:22px}}
-@media (min-width:760px) and (min-height:521px){#fpBar{justify-content:center}#loading #fpIn{max-width:460px}.fc{max-width:760px}#fpTop{padding-top:140px}}
+@media (min-width:760px) and (min-height:521px){.fc{max-width:760px}#fpTop{padding-top:140px}}
 /* ---------- the page answers: a press on any button, and a sheen on the way in while the library is being built ---------- */
 .fb:active .pull{translate:0 -5px}
 #loading button:not(.fb):active{scale:.965}
-#loading:not(.still) #fpIn::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,rgba(255,240,224,0) 32%,rgba(255,240,224,.17) 50%,rgba(255,240,224,0) 68%);transform:translateX(-100%);animation:fpsheen 2.8s ease-in-out infinite}
-@keyframes fpsheen{to{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){.fb:active .pull{translate:none}#loading button:not(.fb):active{scale:none;opacity:.8}}
 /* the light and shadow of a book that is under the mouse, or has the keyboard */
 .fb .vol::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .17s;background:radial-gradient(120% 62% at 50% 30%,rgba(255,190,96,.34),rgba(255,190,96,.1) 55%,rgba(255,190,96,0) 78%);box-shadow:0 9px 13px -2px rgba(12,8,6,.8),-8px 4px 13px -4px rgba(4,4,10,.6),8px 4px 13px -4px rgba(4,4,10,.6)}
@@ -134,7 +122,7 @@ body.infront .sheet{z-index:55}
 #rBar #rAa{gap:1px;align-items:baseline;padding:2px 12px 2px 8px;line-height:44px}#rAa b{font-size:21px}#rAa b+b{font-size:16px}#rAa[aria-expanded=true]{color:var(--railt,#dcaa9d)}
 #rType{position:absolute;z-index:4;left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 60px);display:flex;padding:0;border:0;background:#181615;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.5)}#rType.hidden{display:none}#rType button{width:64px;min-height:54px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--ivory);border-radius:0;box-shadow:none}#rType button+button{border-left:1px solid rgba(255,255,255,.14)}#rType b{font-weight:500}#rType button:disabled{opacity:.35}#rType:not(.hidden)~#rTrail{bottom:calc(var(--sb) + 124px)}
 /* ---------- your own books (mybooks.js): add, place, save. Plain on purpose ---------- */
-#loading #fpAdd{position:absolute;right:calc(var(--sr) + 10px);top:calc(var(--st) + 6px);min-height:48px;padding:0 14px;border:1.5px solid #8d867a;background:rgba(12,14,21,.72);color:#f4ecd8;font:400 15px/1 var(--cond)}
+#loading #fpAdd,#loading #fpHome{position:absolute;right:calc(var(--sr) + 10px);top:calc(var(--st) + 6px);min-height:48px;padding:0 14px;border:1.5px solid #8d867a;background:rgba(12,14,21,.72);color:#f4ecd8;font:400 15px/1 var(--cond)}#loading #fpHome{right:auto;left:calc(var(--sl) + 10px);display:flex;align-items:center;gap:4px;padding:0 15px 0 8px}
 .fc .spot .meta{margin-top:4px}.fc .spot button.ln{max-width:100%;text-align:left}
 #plList{margin:8px 0}#plList button{display:block;width:100%;margin:4px 0;min-height:44px;border-style:dashed;color:var(--mute)}#plList button.on{border-style:solid;color:var(--ivory)}#plList p{margin:0;padding:6px 4px;font:400 16px/1.3 var(--cond);color:var(--ink)}
 .big2{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:60px;margin:0 0 9px;padding:8px 14px;text-align:left}.big2 b{font:500 18px/1.25 var(--cond)}.big2 span{font:400 14px/1.35 var(--cond);opacity:.8}

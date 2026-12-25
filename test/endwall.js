@@ -1,0 +1,57 @@
+// The ends of the library are closed: at every end and corner, in both galleries, near and far, by day and at night, there is one wall from the floor to the ceiling, and nothing behind it shows.
+//   tools/locked.sh node test/endwall.js [html] [phone,pc] [closed,alike,walk,dev]
+// Looked at are the pixels whose way from the eye meets the end of the library first, with nothing in between: on the walkway between the railing and the wall, over the chasm as far as one sees.
+// closed: the rooms behind the wall (the last stairwell reaches 1.1 m past the end) are taken away: not one of these pixels may change. Before, the stairs showed there, seen from outside
+// alike:  the same pixels drawn by the far view alone, and by the simple and the full one: the same wall. Before, the simple view drew the wall behind the eye there, upside down, for an eye close to the rest area
+// walk:   along the wall of the gallery and into the corner: the wall stops you where it stands
+const { chromium } = require('./node_modules/playwright'), fs = require('fs'), path = require('path'); const HTML = process.argv[2] && process.argv[2].endsWith('.html') ? process.argv[2] : process.env.HTML || path.join(__dirname, '../build/index.html'), A = process.argv.slice(2).filter(a => !a.endsWith('.html')), NM = path.join(__dirname, 'node_modules');
+const SIZES = { phone: [360, 644], pc: [800, 440] }, WANT = (A.find(a => /phone|pc/.test(a)) || 'phone,pc').split(','), PART = (A.find(a => /closed|alike|walk|dev/.test(a)) || 'closed,alike,walk,dev').split(',');
+let bad = 0; const ok = (n, c, i) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (i != null ? '  ' + i : '')); if (!c) bad++; };
+const route = r => { const u = r.request().url(); if (u.startsWith('http://app.test/')) return r.fulfill({ body: fs.readFileSync(HTML), contentType: 'text/html' }); if (u.includes('three.min.js')) return r.fulfill({ body: fs.readFileSync(path.join(NM, 'three/build/three.min.js')), contentType: 'text/javascript' }); if (u.startsWith('blob:') || u.startsWith('data:')) return r.continue(); return r.abort(); };
+function inPage() {
+  const B = BabelTests, W = BabelWorld, st = B.st, F = W.far, K = window.__end = {}; window.__noRender = true; LOOK.still.on = false; W.lod.fadeMs = 0; const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  K.draw = () => { window.__noRender = false; W.render(); window.__noRender = true; const s = W.renderer.domElement; cv.width = s.width; cv.height = s.height; cx.drawImage(s, 0, 0); return cx.getImageData(0, 0, cv.width, cv.height); };
+  // d: how far from the end the eye stands, w: how far from the middle of the chasm, h: its height over the floor; turn: away from looking straight at the wall, to the chasm (+) or the gallery wall (-)
+  K.go = (col, side, o) => { const L = B.G.segLen, hi = col === 'high', sg = side ? 1 : -1, x = hi ? L - o.d : o.d, z = sg * o.w; Object.assign(st, { paused: true, fly: true, time: o.time, x, z, y: o.h - 1.62, yaw: (hi ? -Math.PI / 2 : Math.PI / 2) + (hi ? 1 : -1) * sg * -o.turn, pitch: o.pitch || 0 }); if (B.pl) { B.pl.falling = false; B.pl.vy = 0; } LOOK.snapTime(); B.NPC.off = true; if (window.BabelFarPeople) BabelFarPeople.on = false; B.edgeTick(); K.draw(); K.draw(); };
+  const V = new THREE.Vector3(); K.mask = (m, col) => { // the pixels that look at the end wall and at nothing else
+    const c = W.camera, o = c.position, L = B.G.segLen, H = B.G.floorH, X = col === 'high' ? L : 0, R = B.railZ(), D = B.wallZ(), n = m.width * m.height, k = new Uint8Array(n); c.updateMatrixWorld(); const sgx = Math.sign(X - o.x), walk = Math.abs(o.z) > R; let sum = 0;
+    for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) { V.set((x + 0.5) / m.width * 2 - 1, 1 - (y + 0.5) / m.height * 2, 0.5).unproject(c).sub(o); if (V.x * sgx <= 1e-6) continue; const t = (X - o.x) / V.x, py = o.y + V.y * t, pz = o.z + V.z * t, az = Math.abs(pz), at = xx => { const q = (xx - o.x) / V.x; return [o.y + V.y * q, Math.abs(o.z + V.z * q)]; };
+      if (walk) { if (Math.sign(pz) !== Math.sign(o.z) || az < R + 0.35 || az > D - 0.03 || py < 0.12 || py > 3.3) continue; let hit = false; for (const q of [1.2, 1.4, 1.6, 1.9]) if (Math.abs(o.x - X) > q) { const [hy, hz] = at(col === 'high' ? L - q : q); if (hz > D - 0.75 && hy < 1.45) hit = true; } if (hit) continue; }      // the fountain between the doorways
+      else if (az > R - 0.45 || Math.abs(py) > 2.4 * H || (K.y0 != null && (py < K.y0 + 0.1 || py > K.y1 - 0.35))) continue;
+      k[y * m.width + x] = 1; sum++; }
+    k.n = sum; return k; };
+  K.cmp = (a, b, k) => { let n = 0, s = 0; for (let i = 0; i < k.length; i++) if (k[i]) { const d = (Math.abs(a.data[i * 4] - b.data[i * 4]) + Math.abs(a.data[i * 4 + 1] - b.data[i * 4 + 1]) + Math.abs(a.data[i * 4 + 2] - b.data[i * 4 + 2])) / 3; s += d; if (d > 8) n++; } return { share: n / Math.max(1, k.n), mean: s / Math.max(1, k.n) }; };
+  K.hide = (f, g) => { const l = W.lib.children.filter(m => m.visible && f(m)); l.forEach(m => { m.visible = false; }); try { return g(); } finally { l.forEach(m => { m.visible = true; }); } };
+  K.ends = () => { const E = B.EDGE.far, H = B.G.floorH; K.y0 = E && isFinite(E.fLo) && Math.abs(E.fLo) < 50 ? E.fLo * H : null; K.y1 = E && isFinite(E.fHi) && Math.abs(E.fHi) < 50 ? (E.fHi + 1) * H - 0.3 : 1e9; if (K.y0 == null) K.y0 = K.y1 < 1e8 ? -1e9 : null; };
+}
+// [name, d, w, h, turn, pitch]
+const EYES = [['4 m from it on the walkway', 4, 16.75, 1.65, 0.05, 0], ['close to the gallery wall', 3, 17.96, 1.65, 0.12, 0], ['over the chasm, falling past', 7, 6, 2.2, -0.1, -0.1]];
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errs = [];
+  const open = async (size, safe) => { const [w, h] = SIZES[size], p = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: size === 'phone', hasTouch: size === 'phone' })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route('**/*', route); await p.addInitScript(s => { window.__noLobby = true; if (s) localStorage.setItem('babel.look2.quality', '"Safe"'); else { window.__farView = true; window.__farMax = 1e9; } }, safe);
+    await p.goto('http://app.test/?seed=7&dev=1'); await p.waitForFunction(() => window.BabelTests && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 200000 }); await p.evaluate(() => { window.__noRender = true; }); await p.waitForFunction(s => BabelStart.done && (s || BabelWorld.far.full), safe, { timeout: 200000 }).catch(() => console.log('the full far view did not come')); await p.evaluate(inPage); return p; };
+  const CELLS = []; for (const row of ['top', 'mid', 'bottom']) for (const col of ['low', 'high']) for (const side of [0, 1]) CELLS.push([row, col, side]);
+  if (PART.includes('closed') || PART.includes('alike')) for (const size of WANT) for (const safe of size === 'phone' ? [false, true] : [false]) {
+    const p = await open(size, safe), worst = {}; let seen = 1e9;
+    for (const [row, col, side] of CELLS) {
+      await p.evaluate(([r, c, s]) => BabelTests.quickGo(r, c, s), [row, col, side]); await p.waitForFunction(() => BabelTests.EDGE.info && !BabelTests.EDGE.req, null, { timeout: 30000 }); await p.waitForTimeout(300);
+      const r = await p.evaluate(({ col, side, EYES, safe }) => { const K = __end, F = BabelWorld.far, out = []; for (const time of [600, 1410]) for (const [name, d, w, h, turn, pitch] of EYES) { K.go(col, side, { d, w, h, turn, pitch, time }); K.ends(); const a = K.draw(), k = K.mask(a, col), e = { name, time, n: k.n / k.length }; e.closed = K.cmp(a, K.hide(m => m.userData.interior, K.draw), k).share;
+          if (!safe) { const m = F.mesh.material; F.mesh.material = F.easy; e.easy = K.cmp(a, K.draw(), k).share; F.mesh.material = m; const g = BabelTests.EDGE.grp, all = () => { const v = g && g.visible; if (g) g.visible = false; try { return K.draw(); } finally { if (g) g.visible = v; } }; e.far = K.cmp(a, K.hide(() => true, all), k).share; F.mesh.material = F.easy; e.farEasy = K.cmp(a, K.hide(() => true, all), k).share; F.mesh.material = m; }
+          out.push(e); } return out; }, { col, side, EYES, safe });
+      for (const e of r) { seen = Math.min(seen, e.n); for (const q of ['closed', 'easy', 'far', 'farEasy']) if (e[q] != null) { const w = worst[q] = worst[q] || { v: -1 }; if (e[q] > w.v) Object.assign(w, { v: e[q], at: `${row} ${col}, ${side ? 'right' : 'left'} gallery, ${e.name}, ${e.time > 1000 ? 'night' : 'day'}` }); } }
+    }
+    const T = `${size}${safe ? ', Safe' : ''}: `, say = q => `${(worst[q].v * 100).toFixed(2)} % of the wall's pixels differ, most at ${worst[q].at}`;
+    ok(T + 'the views see the wall', seen > 0.03, `at least ${(seen * 100).toFixed(0)} % of each picture`);
+    if (PART.includes('closed')) ok(T + 'closed at all four corners and both ends, both galleries: nothing behind the wall shows', worst.closed.v < 0.002, say('closed'));
+    if (PART.includes('alike') && !safe) { ok(T + 'the same with the simple far view behind it', worst.easy.v < 0.01, say('easy')); ok(T + 'near and far alike: the full far view alone draws the same wall', worst.far.v < 0.02, say('far')); ok(T + 'and so does the simple one', worst.farEasy.v < 0.02, say('farEasy')); }
+    await p.close();
+  }
+  if (PART.includes('walk') || PART.includes('dev')) { const p = await open('phone', false);
+    if (PART.includes('walk')) { let worst = 9, out = 0; const from = []; for (const [row, col, side] of CELLS) { await p.evaluate(([r, c, s]) => BabelTests.quickGo(r, c, s), [row, col, side]); await p.waitForFunction(() => BabelTests.EDGE.info && !BabelTests.EDGE.req, null, { timeout: 30000 });
+        const r = await p.evaluate(([col, side]) => { const B = BabelTests, st = B.st, L = B.G.segLen, hi = col === 'high', sg = side ? 1 : -1, l = []; st.fly = false; st.paused = true; for (const w of [15.75, 16.75, 17.95]) for (const lean of [-0.6, 0, 0.6]) { Object.assign(st, { x: hi ? L - 2.4 : 2.4, z: sg * w, y: 0.03 }); B.pl.vx = B.pl.vy = B.pl.vz = 0; B.edgeTick(); B.sim(200, 0, -1, (hi ? -Math.PI / 2 : Math.PI / 2) + lean); l.push([hi ? L - st.x : st.x, Math.abs(st.z), st.y]); } return l; }, [col, side]);
+        for (const [d, z, y] of r) if (z < 18.3) { worst = Math.min(worst, d); if (d < 0.2) { out++; from.push([row, col, side, d.toFixed(2), z.toFixed(2)].join(' ')); } } }
+      ok('walking into the corners, straight and at a slant: the wall holds, nobody gets behind it', out === 0 && worst < 0.5, `closest ${worst.toFixed(2)} m ${from.slice(0, 3).join(' / ')}`); }
+    if (PART.includes('dev')) { const r = await p.evaluate(async () => { const E = BabelTests.EDGE; if (!E.tour) return null; BabelTests.st.fly = false; window.__noRender = true; E.tourMs = 60; const l = []; const t = E.tour(n => l.push([n, BabelTests.edgeAt(1, 0), BabelTests.edgeAt(-1, 0), BabelTests.edgeAt(0, -1), BabelTests.edgeAt(0, 1)].join())); await t; return l; }); ok('dev: a walk to each of the eight ends', r && r.length === 8 && new Set(r).size === 8 && r.every(q => /,0/.test(q)), r ? r.join(' | ') : 'no such walk'); }
+    await p.close(); }
+  ok('no errors', !errs.length, errs.slice(0, 2).join(' / ')); await b.close(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error('FAILED', e); process.exit(2); });
