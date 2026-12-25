@@ -43,7 +43,7 @@
 ^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
 ^src/(start|safe)\.js$                 : start freeze
 ^src/speed\.js$                        : speed turn
-^src/time\.js$                         : time mp-first
+^src/time\.js$                           : time mp-first npc lobby-phone-a
 ^src/(app\.js|shell\.html)$            : ui run front-read site lens
 ^src/(editor|publish)\.js$             : site door
 ^src/art-(gi|img)\.js$                 : world lod lobby-phone-a
