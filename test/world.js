@@ -27,11 +27,11 @@ const route = r => { const u = r.request().url();
   const pics = {}, res = {}; for (const n of ['vpnight', 'vpbotnight', 'vpupnight', 'vpday', 'vpupday', 'vpdownday']) { pics[n] = await VP.shootView(vp, n); res[n] = VP.analyse(n, pics[n]); }
   for (const n of ['vpday', 'vpnight']) {
     const d = pics[n], at = res[n].vp, mean = (r0, r1) => { const c = [0, 0, 0]; let k = 0; for (let y = Math.floor(at.y - r1); y <= at.y + r1; y++) for (let x = Math.floor(at.x - r1); x <= at.x + r1; x++) { const r = Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y); if (r < r0 || r >= r1 || x < 0 || y < 0 || x >= d.w || y >= d.h) continue; const i = (y * d.w + x) * 4; if (n === 'vpnight' && d.px[i] >= d.px[i + 2] - 8) continue; /* at night only the blue surfaces: how much of a ring the warm columns fill is another matter */ c[0] += d.px[i]; c[1] += d.px[i + 1]; c[2] += d.px[i + 2]; k++; } return c.map(v => Math.round(v / k)); };
-    const far = mean(20, 40), near = mean(140, 200);
+    const far = n === 'vpnight' ? mean(40, 70) : mean(20, 40), near = mean(140, 200);      // at night nearer in the columns stand so close that every pixel has some of their light (the reference has it too: 26,31,50 against 16,23,44)
     ok('no haze or fog, ' + n.slice(2) + ': the far colour does not depend on distance', far.every((v, i) => Math.abs(v - near[i]) <= Math.max(8, 0.1 * near[i])), 'far ' + far.join(',') + ' near ' + near.join(','));
   }
   const why = (list, f) => list.map(n => n + ': ' + (f(res[n]).join(', ') || 'ok')).join('; ');
-  ok('columns of light are straight (within 1.5 pixels)', ['vpnight', 'vpbotnight', 'vpupnight'].every(n => !VP.straightFails(res[n]).length), why(['vpnight', 'vpbotnight', 'vpupnight'], VP.straightFails));
+  ok('columns of light are straight (within 1.5 pixels)', ['vpnight', 'vpbotnight', 'vpupnight'].every(n => !VP.straightFails(res[n]).length), why(['vpnight', 'vpbotnight', 'vpupnight'], r => VP.straightFails(r).concat((r.columns || []).flatMap(c => c.parts.filter(p => p.p95 > 1.5 || p.skew > 1).map(p => `${c.name} ${p.part.slice(0, 5)} ${p.p95.toFixed(1)}/${p.skew.toFixed(1)}`)))));
   ok('crisp vanishing point: no flat area, the lines keep their contrast', Object.values(res).every(r => r.rings && !VP.vpFails(r).length), why(Object.keys(res), VP.vpFails));
   await vctx.close();
   // draw calls and triangles: walking, along the corridor, up, down, falling
