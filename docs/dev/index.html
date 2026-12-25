@@ -17422,7 +17422,7 @@ function lobFigure(p) {
     p, m, under, b, q: null, x: 0, y: 0, z: 0, idle: false,
     // draw: false only works out how it goes on (it is not in the picture, or its turn comes later: f.draw()); the body is taken along
     pose(q, dt, draw) {
-      const v = LBODY.pose(b, q, dt); f.q = q; since += dt || 1; if (draw !== false) return f.draw(); const dx = v[C.px] - f.x, dz = v[C.pz] - f.z; m.position.x += dx; m.position.z += dz; under.position.x += dx; under.position.z += dz; f.x += dx; f.z += dz; return f; },
+      const v = LBODY.pose(b, q, dt); f.q = b.q; /* (its own copy: whoever asks may use one record for all) */ since += dt || 1; if (draw !== false) return f.draw(); const dx = v[C.px] - f.x, dz = v[C.pz] - f.z; m.position.x += dx; m.position.z += dz; under.position.x += dx; under.position.z += dz; f.x += dx; f.z += dz; return f; },
     draw() {
       const v = b.p, q = f.q, dt = since; if (scene !== LD.scene) { scene = LD.scene; scene.add(m, under); m.material = own(); under.material = lobSpotMat(); }   // (dev: the room was built anew)
       const x = v[C.px], z = v[C.pz], gy = lobTop(x, z, q.y + 0.27), y = q.air ? gy : q.y; stands += (Math.min(1, Math.max(0, q.y - gy) / 1.2) - stands) * (1 - Math.exp(-dt / 0.05));
