@@ -1,4 +1,5 @@
 // =====================================================================
+// a trial line for the quick run
 // people: 2-4 per rest area (novella), the same people at the same place every visit (from the location and the day).
 // Each follows a day plan driven by the in-game clock, so people out of sight cost nothing: their place is worked out
 // from the time. Every plan step is: walk there along a path (real walking speed, speeding up and slowing down),
