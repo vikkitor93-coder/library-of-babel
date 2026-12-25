@@ -37,7 +37,7 @@
 ^src/gal\.js$                          : lobby-phone-gep gif-gallery
 ^src/wholebook\.js$                    : wholebook
 ^src/map\.js$                          : mapfix edges-map
-^src/(math|worker|rows-math)\.js$      : address clamp numbers rows share
+^src/(math|worker|rows-math)\.js$      : address numbers rows share
 ^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
 ^src/(start|safe)\.js$                 : start freeze
 ^src/speed\.js$                        : speed turn

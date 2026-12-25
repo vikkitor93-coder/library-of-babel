@@ -3,5 +3,8 @@
 const path = require('path');
 try {
   const { chromium } = require(require.resolve('playwright', { paths: [__dirname] })), launch = chromium.launch;
-  chromium.launch = function (o) { o = Object.assign({}, o); o.args = (o.args || []).concat('--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost', '--no-proxy-server'); return launch.call(this, o); };
+  chromium.launch = function (o) { o = Object.assign({}, o); o.args = (o.args || []);
+    // TEST_GL=vulkan (the runners): draw as the machine the tests were written on does, through a software Vulkan driver, not SwiftShader, which is several times slower
+    if (process.env.TEST_GL === 'vulkan') o.args = o.args.filter(a => !/^--use-(gl|angle)=/.test(a)).concat('--use-angle=vulkan', '--ignore-gpu-blocklist', '--disable-gpu-compositing', '--disable-gpu-rasterization', '--disable-gpu-watchdog');
+    o.args = o.args.concat('--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost', '--no-proxy-server'); return launch.call(this, o); };
 } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; }

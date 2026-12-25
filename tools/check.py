@@ -4,6 +4,8 @@ tools/check.sh full              everything, once per release
 tools/check.sh status            the lines of the run so far (for a short look while it runs)
   --dry  only say what would run     --no-cache  run again what has passed on the same page before     --jobs N  side by side (default: the cores)
   --shard i/N  one of N parts of the list, for runners side by side
+  --baseline FILE  the released page: a timing test that fails is compared with it, not judged by limits from another machine
+  --leave a,b  not these
   --only a,b  just these            --html FILE  test this built page instead of building one
 The lists: tools/tests.txt, tools/test-map.txt. A pass is remembered by the md5 of the built pages and of the test, in .test-cache beside the repository (TEST_CACHE)."""
 import os, re, subprocess, sys, time, hashlib, pathlib, concurrent.futures as cf, threading
@@ -12,11 +14,33 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent; T = ROOT / 'tools'; OUT =
 CACHE = pathlib.Path(os.environ.get('TEST_CACHE') or ROOT.parent / '.test-cache')
 FAILLINE = re.compile(r'^\s*(FAIL\b|not ok\b)|RUN FAILED|^CRASH\b|\b[1-9]\d* FAILED\b', re.M)
 
-def rows(p): return [l.split() for l in p.read_text().split('\n') if l.strip() and not l.startswith('#')]
+# timing tests that read the built page they are given, so that the released page can be run through them for comparison
+COMPARE = {'freeze', 'turn', 'lobby-freeze', 'start', 'speed', 'lod', 'fallfast-timed', 'letterpic', 'lens', 'mp-first'}
+
+def fails_of(text):
+    """{name of a failed check: the first time in its line, in ms, or None}"""
+    got = {}
+    for l in text.split('\n'):
+        m = re.match(r'\s*FAIL\s+(.*)', l)
+        if m:
+            name = re.split(r'\s{2,}| \(', m.group(1))[0]; ms = re.findall(r'(\d+) ms|"worst":(\d+)', l[l.find(name) + len(name):])
+            got[name] = max(got.get(name) or 0, int(ms[0][0] or ms[0][1])) if ms else got.get(name)
+    return got
+
+def as_released(new, base):
+    """every check that fails also fails on the released page, on this same machine, and no slower by half as much again"""
+    n, b = fails_of(new), fails_of(base)
+    return bool(n) and all(k in b and (v is None or b[k] is None or v <= b[k] * 1.5 + 100) for k, v in n.items())
 TESTS = {}
 for l in (T / 'tests.txt').read_text().split('\n'):
     if l.strip() and not l.startswith('#'): n, lane, secs, cmd = l.split(None, 3); TESTS[n] = (lane, int(secs), cmd)
+TESTS = {n: v for n, v in TESTS.items() if (ROOT / re.search(r'test/[\w-]+\.js', v[2]).group(0)).exists()}   # a test may be listed before it has arrived
 FULL = [n for n, v in TESTS.items() if v[0] != 'quick']
+
+def limit(name):
+    """how long one test may take: three times its normal time, at least 3 and at most 10 minutes. One that hangs ends; the others go on."""
+    if os.environ.get('TEST_TIMEOUT'): return int(os.environ['TEST_TIMEOUT'])
+    return min(600, max(180, 3 * TESTS[name][1]))
 
 def expand(name):
     got = [n for n in FULL if n == name or n.startswith(name + '-')]
@@ -75,7 +99,7 @@ def say(line):
 
 def one(name, html, site, key, lane):
     log = OUT / (name + '.log'); cmd = TESTS[name][2]; env = dict(os.environ, HTML=str(html), SITE=str(site), NODE_OPTIONS=(os.environ.get('NODE_OPTIONS', '') + ' --require=' + str(ROOT / 'test' / 'offline.js')).strip())
-    inner = 'S=$(date +%%s); env %s; c=$?; echo "@secs $(($(date +%%s)-S))"; exit $c' % re.sub(r'((?:^|\s)[A-Z_]+=\S+\s+)*node ', lambda m: m.group(0).replace('node ', 'timeout %d nice node ' % int(os.environ.get('TEST_TIMEOUT', 1500))), cmd, count=1)
+    inner = 'S=$(date +%%s); env %s; c=$?; echo "@secs $(($(date +%%s)-S))"; exit $c' % re.sub(r'((?:^|\s)[A-Z_]+=\S+\s+)*node ', lambda m: m.group(0).replace('node ', 'timeout -k 10 %d nice node ' % limit(name)), cmd, count=1)
     argv = ['bash', '-c', inner] if lane == 'node' or os.environ.get('NO_LOCK') else [str(T / 'locked.sh'), 'bash', '-c', inner]
     env['LANE'] = lane
     for _ in range(12):
@@ -84,9 +108,26 @@ def one(name, html, site, key, lane):
     text = log.read_text(errors='replace'); secs = (re.findall(r'@secs (\d+)', text) or ['?'])[-1]
     bad = FAILLINE.search(text)
     good = c == 0 and not bad
+    late = c in (124, 137)   # ended by timeout
     first = '' if good else ' | '.join([l.strip()[:150] for l in text.split('\n') if FAILLINE.search(l)][:2]) or 'exit %d' % c
+    if late: first = 'TOO LONG, stopped after %d s%s' % (limit(name), (': ' + first) if FAILLINE.search(text) else '')
     if good and key: CACHE.mkdir(parents=True, exist_ok=True); (CACHE / key).write_text('%s %ss %s\n' % (name, secs, time.strftime('%Y-%m-%d %H:%M')))
     return good, secs, first
+
+def servers_now():
+    """The store's and the lobby's server as they are public now (not as a clone beside this one last checked them out). Set WORKER etc. to test others."""
+    pub = ROOT.parent / 'library-of-babel'; out = ROOT / 'build' / 'public-servers'
+    if not (pub / '.git').exists(): return   # a runner: the repository's own servers/
+    def g(*a, **k): return subprocess.run(['git', '-C', str(pub)] + list(a), capture_output=True, timeout=30, **k)
+    try:
+        sha = (g('ls-remote', 'origin', 'refs/heads/main').stdout.decode().split() or ['HEAD'])[0]
+        if g('cat-file', '-e', sha + '^{commit}').returncode: g('fetch', '-q', 'origin', 'main')
+    except subprocess.TimeoutExpired: sha = 'HEAD'
+    tar = g('archive', sha, 'servers')
+    if tar.returncode: return
+    out.mkdir(parents=True, exist_ok=True); subprocess.run(['tar', '-x', '-C', str(out)], input=tar.stdout, check=True)
+    for k, f in [('WORKER', 'share/worker.js'), ('STORE_WORKER', 'share/worker.js'), ('LIVE_JS', 'live/live.js')]:
+        if not os.environ.get(k) and (out / 'servers' / f).exists(): os.environ[k] = str(out / 'servers' / f)
 
 def main():
     a = sys.argv[1:]
@@ -97,7 +138,7 @@ def main():
         if f in a: a.remove(f); return True
         return False
     dry, nocache = flag('--dry'), flag('--no-cache')
-    jobs = int(take('--jobs', os.cpu_count())); only = take('--only'); html = take('--html'); shard = take('--shard')
+    jobs = int(take('--jobs', os.cpu_count())); only = take('--only'); html = take('--html'); shard = take('--shard'); baseline = take('--baseline'); leave = (take('--leave') or '').split(',')
     mode = a[0] if a else ''
     if mode == 'status':
         p = OUT / 'summary.txt'; print(p.read_text() if p.exists() else 'no run yet'); return 0
@@ -115,6 +156,7 @@ def main():
         i, n = map(int, shard.split('/')); bins = [[0, []] for _ in range(n)]
         for t in sorted(names, key=lambda t: (-TESTS[t][1], t)): b = min(bins, key=lambda b: b[0]); b[0] += TESTS[t][1] + 10; b[1].append(t)
         names = [t for t in names if t in bins[i - 1][1]]; print('part %s: %s' % (shard, ' '.join(names)))
+    names = [n for n in names if n not in leave]
     for w in why: print(w)
     if dry:
         for lane in ('node', 'shared', 'solo', 'quick'):
@@ -124,9 +166,10 @@ def main():
         print('rough time on an idle machine: %.0f min' % ((sh / max(1, min(jobs, 1.6)) + so + 20) / 60)); return 0
     OUT.mkdir(parents=True, exist_ok=True); (OUT / 'summary.txt').write_text(''); t0 = time.time()
     html, site = build(html)
+    servers_now()
     pages = md5(html.read_bytes(), site.read_bytes(), (site.parent / 'dev' / 'index.html').read_bytes())
     helpers = md5(*[(ROOT / 'test' / h).read_bytes() for h in ('slow.js', 'fbloop.js', 'door-kv.js', 'front-care.js', 'places.js', 'offline.js')])
-    servers = md5(*[tree_hash(os.environ.get(k) or d) for k, d in [('WORKER', ROOT.parent / 'library-of-babel/servers'), ('STORE_WORKER', ROOT.parent / 'library-of-babel/servers'), ('LIVE_JS', ROOT.parent / 'n-mp-server/servers/live'), ('', ROOT.parent / 'pubgif/servers')]])
+    servers = md5(*[tree_hash(os.environ[k]) if os.environ.get(k) else '-' for k in ('WORKER', 'STORE_WORKER', 'LIVE_JS')])
     sources = md5(tree_hash(ROOT / 'src'), tree_hash(ROOT / 'books'), tree_hash(ROOT / 'build.py'))
     say('%s run, %d entries, page %s, started %s' % (mode, len(names), pages[:8], time.strftime('%H:%M')))
     keys, run, cached = {}, [], 0
@@ -139,7 +182,7 @@ def main():
     failed, again = [], []
     def do(n, lane):
         good, secs, first = one(n, html, site, keys[n], lane)
-        if not good and lane == 'shared' and jobs > 1: again.append((n, first)); say('?    %-18s %ss failed beside another test, will run alone: %s' % (n, secs, first[:120])); return
+        if not good and lane == 'shared' and (jobs > 1 or os.environ.get('GITHUB_ACTIONS')): again.append((n, first)); say('?    %-18s %ss failed beside another test, will run alone: %s' % (n, secs, first[:120])); return
         say('%s %-18s %ss%s' % ('ok  ' if good else 'FAIL', n, secs, '' if good else '  ' + first))
         if not good: failed.append(n)
     for n in [n for n in run if TESTS[n][0] == 'node']: do(n, 'node')
@@ -150,7 +193,15 @@ def main():
         good, secs, f2 = one(n, html, site, keys[n], 'solo')
         say('%s %-18s %ss %s' % ('ok  ' if good else 'FAIL', n, secs, 'passed alone (flaky beside another: %s)' % first[:100] if good else 'alone too: ' + f2))
         if not good: failed.append(n)
-    for n in [n for n in run if TESTS[n][0] in ('solo', 'quick')]: do(n, 'solo')
+    for n in [n for n in run if TESTS[n][0] in ('solo', 'quick')]:
+        if not baseline or n not in COMPARE: do(n, 'solo'); continue
+        # on a machine that fixed limits were not measured on: once more, then the released page through the same test
+        good, secs, first = one(n, html, site, keys[n], 'solo')
+        if not good: good, secs, first = one(n, html, site, keys[n], 'solo')
+        if good: say('ok   %-18s %ss' % (n, secs)); continue
+        new = (OUT / (n + '.log')).read_text(errors='replace'); one(n, pathlib.Path(baseline).resolve(), site, None, 'solo'); base = (OUT / (n + '.log')).read_text(errors='replace'); (OUT / (n + '.log')).write_text(new); (OUT / (n + '.released.log')).write_text(base)
+        if as_released(new, base): say('ok   %-18s %ss as the released page does on this machine: %s' % (n, secs, first[:120]))
+        else: say('FAIL %-18s %ss  %s | released page: %s' % (n, secs, first, fails_of(base) or 'passes')); failed.append(n)
     if os.environ.get('GITHUB_ACTIONS'):   # annotations can be read without signing in; logs cannot
         lines = (OUT / 'summary.txt').read_text().split('\n')
         print('::notice title=part %s::%s' % (shard, '%0A'.join(l[:200] for l in lines if l.startswith(('ok ', 'FAIL', '?')))))

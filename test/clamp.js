@@ -1,4 +1,4 @@
-const fs=require('fs');const src=fs.readFileSync('../src/math.js','utf8').replace("if (typeof module !== 'undefined') module.exports = BM;","")+fs.readFileSync('../src/worker.js','utf8');
+const fs=require('fs');const src=fs.readFileSync(__dirname+'/../src/math.js','utf8').replace("if (typeof module !== 'undefined') module.exports = BM;","")+fs.readFileSync(__dirname+'/../src/worker.js','utf8');
 const msgs=[];global.self={postMessage:m=>msgs.push(m)};global.performance=require('perf_hooks').performance;
 new Function('self','performance',src)(global.self,global.performance);
 const BM=require('../src/math.js');const L={shelves:8,perShelf:1600};

@@ -29,9 +29,15 @@ jobs:
           node-version: 22
       - name: what the tests need
         run: cd test && npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.66.1 three@0.128.0 miniflare@4.20260730.0
+      - name: a software Vulkan driver
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers >/dev/null
       - name: the real servers cannot be reached
         run: echo "0.0.0.0 babel-live.vikkitor93.workers.dev babel-share.vikkitor93.workers.dev" | sudo tee -a /etc/hosts >/dev/null
+      - name: the released page, to compare the timing tests with
+        run: mkdir /tmp/released && git archive origin/main build.py src books vendor | tar -x -C /tmp/released && python3 /tmp/released/build.py /tmp/released/index.html
       - name: tests
         env:
           NO_LOCK: '1'
-        run: google-chrome --version && tools/check.sh full --shard ${{ matrix.part }}/12 --jobs 1
+          TEST_GL: vulkan
+          TEST_TIMEOUT: '600'          # one test may take 10 minutes at most here
+        run: google-chrome --version && tools/check.sh full --shard ${{ matrix.part }}/12 --jobs 1 --baseline /tmp/released/index.html --leave gif

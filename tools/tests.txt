@@ -3,7 +3,6 @@
 # seconds: about how long it takes alone (only used to start the long ones first). $HTML = the built one-file page, $SITE = the built public page.
 comments          node      1  node test/comments.js
 address           node      5  node test/address.js
-clamp             node      5  node test/clamp.js
 front-type        node      5  node test/front-type.js
 front-tales       node      5  node test/front-tales.js
 door-worker       node      5  node test/door-worker.js
@@ -33,6 +32,7 @@ share-store       shared  100  ONLY=site,store node test/share.js
 front-read        shared   80  ONLY=read,lang,walk,own node test/front.js
 front-codes       shared   80  ONLY=life,codes,hot,small,sizes node test/front.js
 easyread          shared  150  node test/easyread.js
+easyread-pairs    shared  150  node test/easyread-pairs.js
 ui                shared   35  node test/ui.js
 run               shared   93  node test/run.js
 r3                shared   34  node test/r3.js
