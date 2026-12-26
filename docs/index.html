@@ -6708,8 +6708,8 @@ LK.goTour = async i => {
 //   By day the light comes from long strips overhead: one very wide light, so only a broad shade is left around the feet.
 // The patch under the feet (npc.js, lobby-people.js) shrinks as much as the shadow comes in, both over a third of a second and by the distance: nothing pops.
 // =====================================================================
-const SHADE = LK.shade = { soft: false, thin: false, pick: { soft: LS.get('softShadow', null), thin: LS.get('softLight', null) }, held: 0, made: [0, 0], NC: 13, NP: 4, MAX: 6, FAR: [10, 14], g: null, casters: [], rc: null, tick: 0, ms: 0, drawn: 0,
-  LAMPS: null, DAYR: 1.5, on() { return this.soft && !SAFE.lost; } };
+const SHADE = LK.shade = { soft: false, thin: false, pick: { soft: LS.get('softShadow', null), thin: LS.get('softLight', null) }, held: 0, made: [0, 0], NC: 13, NS: 5, NP: 4, MAX: 6, FAR: [10, 14], g: null, casters: [], rc: null, tick: 0, ms: 0, drawn: 0,
+  LAMPS: null, DAYR: 1.3, PLAIN: 7, on() { return this.soft; } };
 
 // ---------- the switches ----------
 // null: not chosen by him: on, but not at Low quality and not in Safe. held: Auto has taken them away for a while because the pictures came too slowly (1: the shadows, 2: both)
@@ -6734,14 +6734,15 @@ SHADE.faster = () => { if (!SHADE.held || performance.now() - SHADE.heldAt < 600
 
 // ---------- the shader ----------
 const SH_COVER = `
-uniform vec4 uCap[${SHADE.NC * 2}]; uniform int uNC; uniform vec4 uPl[${SHADE.NP * 3}]; uniform int uNP; uniform vec4 uBo;     // the pieces: both ends with their thickness; the flat ones: middle, half across, half up; the ball around everything
+uniform vec4 uCap[${(SHADE.NC + SHADE.NS) * 2}]; uniform int uNC, uFrom; uniform vec4 uPl[${SHADE.NP * 3}]; uniform int uNP; uniform vec4 uBo, uBt;     // the pieces: both ends with their thickness (after them a plainer body of five); the flat ones: middle, half across, half up; a slim upright piece around everything
 uniform vec4 uK;   // how much of it is there (lamps, day), the contact with the ground, 0
 varying vec3 vW;
 float disc(float x) { x = clamp(x * 0.5 + 0.5, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }      // the share of a round lamp on one side of a line
 // how much of a lamp (a ball of radius R, L away towards l) is hidden from o. e: half a pixel, so that the edge is never harder than the picture can show
-float hidden(vec3 o, vec3 l, float L, float R, float e) {
-  vec3 c = uBo.xyz - o; float t = clamp(dot(c, l), 0.0, L); c -= l * t; float w = uBo.w + R * t / L + e, v = 1.0; if (dot(c, c) > w * w) return 0.0;
-  for (int i = 0; i < ${SHADE.NC}; i++) { if (i >= uNC) break;
+float hidden(vec3 o, vec3 l, float L, float R, float e, int from) {
+  float t, w, v = 1.0; { vec3 u = uBt.xyz - uBo.xyz, r = o - uBo.xyz; float uu = dot(u, u) + 1e-6, ud = dot(u, l), ur = dot(u, r), lr = dot(l, r), s = clamp((ur - ud * lr) / max(uu - ud * ud, 1e-5), 0.0, 1.0); t = clamp(ud * s - lr, 0.0, L); s = clamp((ur + ud * t) / uu, 0.0, 1.0); r += l * t - u * s; w = uBo.w + R * t / L + e; if (dot(r, r) > w * w) return 0.0; }
+  int to = from == 0 ? uNC : uNC == 0 ? 0 : ${SHADE.NC + SHADE.NS};
+  for (int i = from; i < to; i++) {
     vec4 a = uCap[2 * i], b = uCap[2 * i + 1]; vec3 u = b.xyz - a.xyz, r = o - a.xyz; float uu = dot(u, u) + 1e-6, ud = dot(u, l), ur = dot(u, r), lr = dot(l, r), s = clamp((ur - ud * lr) / max(uu - ud * ud, 1e-5), 0.0, 1.0);
     t = clamp(ud * s - lr, 0.0, L); s = clamp((ur + ud * t) / uu, 0.0, 1.0); float d = length(r + l * t - u * s), k = mix(a.w, b.w, s); w = R * t / L + e; v *= 1.0 - disc((d + k) / w) + disc((d - k) / w); }
   for (int i = 0; i < ${SHADE.NP}; i++) { if (i >= uNP) break;
@@ -6770,8 +6771,8 @@ void main() {
   vec3 P = vP, N = normalize(vN), o = vW + vec3(N.x * vSg, N.y, N.z * vSg) * 0.002; bool room = P.z < -uG.w - 0.05; vec3 la = vec3(0.0), E;
   float day = 0.0, sh = 0.0; vec3 dl = vec3(0.0); int me = room ? P.x < 1.5 ? 1 : isBath(P) > 0.5 ? 3 : 2 : 0; float X = !room && P.x > 0.5 * uG.x ? P.x - uG.x : P.x; 
   for (int i = 0; i < 8; i++) { if (i >= uNL) break; int k = int(uLk[i].y + 0.5); if (k != me) continue; vec3 l = uLs[i].xyz - vec3(X, P.yz); float r2 = dot(l, l), r = sqrt(r2), c = dot(N, l) / r; if (c <= 0.0) continue; if (uLk[i].z > 0.5) c *= max(l.y / r, 0.0);
-    l /= r; l.xz *= vSg; float h = hidden(o, l, r, uLs[i].w, e); if (h > 0.002) dl += (k == 0 ? uLampC[0] : k == 1 ? uLampC[1] : k == 2 ? uLampC[2] : uLampC[3]) * (h * uLk[i].x * c / (r2 + 0.03)); }
-  if (!room && uDay.x > 0.01) { vec3 l = vec3(0.0, uStrip.y, -uStrip.x - 0.9) - vec3(0.0, P.yz); float r = length(l), c = dot(N, l) / r; if (c > 0.0) { l /= r; l.xz *= vSg; day = hidden(o, l, r, ${SHADE.DAYR.toFixed(2)}, e) * (0.35 + 0.35 * c); } }
+    l /= r; l.xz *= vSg; float h = hidden(o, l, r, uLs[i].w, e, uFrom); if (h > 0.002) dl += (k == 0 ? uLampC[0] : k == 1 ? uLampC[1] : k == 2 ? uLampC[2] : uLampC[3]) * (h * uLk[i].x * c / (r2 + 0.03)); }
+  if (!room && uDay.x > 0.01) { vec3 l = vec3(0.0, uStrip.y, -uStrip.x - 0.9) - vec3(0.0, P.yz); float r = length(l), c = dot(N, l) / r; if (c > 0.0) { l /= r; l.xz *= vSg; day = hidden(o, l, r, ${SHADE.DAYR.toFixed(2)}, e, ${SHADE.NC}) * (0.35 + 0.35 * c); } }
   float t = touching(o); if (dl.r + dl.g + day + t < 0.004) { gl_FragColor = vec4(1.0); return; }
   // the light here, as LK_FS has it: all but the lamps (E), and the lamps (la)
   if (vG.r + vG.g + vG.b > 0.0001) {
@@ -6793,8 +6794,8 @@ vec3 tone(vec3 c) { c *= uX.x; c = clamp(c * (2.51 * c + 0.03) / (c * (2.43 * c 
 void main() {
   float e = 0.35 * length(fwidth(vW)) + 0.0015; if (uX.z > 0.5) { gl_FragColor = vec4(1.0); return; }
   vec3 N = normalize(vN), o = vW + N * 0.002; float dl = 0.0, day = 0.0;
-  for (int i = 0; i < 8; i++) { if (i >= uNL) break; vec3 l = uLs[i].xyz - vW; float r2 = dot(l, l), r = sqrt(r2), c = dot(N, l) / r; if (c <= 0.0) continue; l /= r; dl += hidden(o, l, r, uLs[i].w, e) * uLk[i].x * c / (r2 + 0.03); }
-  if (uDay.x > 0.01) { float x = vW.x > 6.2 ? 9.1 : 3.2 * clamp(vW.x * 0.5, -1.0, 1.0); vec3 l = vec3(x, 4.0, vW.z) - vW; float r = length(l), c = dot(N, l) / r; if (c > 0.0) day = hidden(o, l / r, r, 1.7, e) * (0.35 + 0.35 * c); }
+  for (int i = 0; i < 8; i++) { if (i >= uNL) break; vec3 l = uLs[i].xyz - vW; float r2 = dot(l, l), r = sqrt(r2), c = dot(N, l) / r; if (c <= 0.0) continue; l /= r; dl += hidden(o, l, r, uLs[i].w, e, uFrom) * uLk[i].x * c / (r2 + 0.03) * smoothstep(uLk[i].y, uLk[i].y * 0.7, r); }
+  if (uDay.x > 0.01) { float x = vW.x > 6.2 ? 9.1 : 3.2 * clamp(vW.x * 0.5, -1.0, 1.0); vec3 l = vec3(x, 4.0, vW.z) - vW; float r = length(l), c = dot(N, l) / r; if (c > 0.0) day = hidden(o, l / r, r, 1.7, e, ${SHADE.NC}) * (0.35 + 0.35 * c); }
   float t = touching(o); if (dl + day + t < 0.004) { gl_FragColor = vec4(1.0); return; }
   vec2 g = texture2D(tL, vG.xy).ra * vG.zw; g *= g * 4.0; vec2 h = vec2(g.x * (1.0 - day * uK.y), g.y - min(dl, g.y * 0.94) * uK.x), p = curve(g), q = curve(h);
   vec3 a = p.x * uDay + p.y * uLamp + uNight * (0.30 + 0.70 * min(1.3, p.x)), b = (q.x * uDay + q.y * uLamp + uNight * (0.30 + 0.70 * min(1.3, p.x))) * (1.0 - t * uK.z);
@@ -6805,7 +6806,7 @@ const shV = n => Array.from({ length: n }, () => new THREE.Vector4());
 // so a sample may be darkened only once for each caster. That and where to look at all is in the stencil: first a plain body around the space a shadow can fill (shadeHull) marks what
 // lies in it or before it, without drawing anything; then the pieces of the building are drawn only where that mark stands, and count it up by one
 function shadeMat(lobby) { // every caster has its own numbers, all share one program
-  const u = { uCap: { value: shV(SHADE.NC * 2) }, uNC: { value: 0 }, uPl: { value: shV(SHADE.NP * 3) }, uNP: { value: 0 }, uBo: { value: new THREE.Vector4() }, uK: { value: new THREE.Vector4() }, uLs: { value: shV(8) }, uLk: { value: shV(8) }, uNL: { value: 0 }, uCell: { value: new THREE.Vector4() } };
+  const u = { uCap: { value: shV((SHADE.NC + SHADE.NS) * 2) }, uNC: { value: 0 }, uFrom: { value: 0 }, uBt: { value: new THREE.Vector4() }, uPl: { value: shV(SHADE.NP * 3) }, uNP: { value: 0 }, uBo: { value: new THREE.Vector4() }, uK: { value: new THREE.Vector4() }, uLs: { value: shV(8) }, uLk: { value: shV(8) }, uNL: { value: 0 }, uCell: { value: new THREE.Vector4() } };
   return new THREE.ShaderMaterial({ uniforms: Object.assign(u, lobby ? { tL: { value: LD.tex.light }, uDay: LD.U.uDay, uLamp: LD.U.uLamp, uNight: LD.U.uNight, uX: LD.U.uX } : LK.U), vertexShader: lobby ? SH_LVS : SH_VS, fragmentShader: lobby ? SH_LFS : SH_FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1.6, polygonOffsetUnits: -4, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.IncrementStencilOp, stencilRef: 2,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, extensions: { derivatives: true, shaderTextureLOD: true } });
 }
@@ -6856,9 +6857,13 @@ function shadeBody(c, P, h, smock) {
     at(s, A, 0, -0.032 * h, 0, 0.036, T, 0, 0, 0, 0.026); at(2 + s, K, 0, 0, 0, smock ? 0.105 : 0.060, A, 0, 0, 0, 0.040); at(4 + s, H, 0, 0, 0, smock ? 0.100 : 0.085, K, 0, 0, 0, smock ? 0.105 : 0.060);
     at(9 + s, S, 0, 0, 0, 0.055, E, 0, 0, 0, 0.044); at(11 + s, E, 0, 0, 0, 0.044, W, (P[W] - P[E]) * 0.32, (P[W + 1] - P[E + 1]) * 0.32, (P[W + 2] - P[E + 2]) * 0.32, 0.030); }
   at(6, 0, 0, 0, 0, 0.130, 0, ux * 0.86, uy * 0.86, uz * 0.86, 0.105); at(7, 6, -ux * n * 0.02, -uy * n * 0.02, -uz * n * 0.02, 0.060, 27, -ux * n * 0.02, -uy * n * 0.02, -uz * n * 0.02, 0.060); at(8, 3, hx * 0.05 * h, hy * 0.05 * h, hz * 0.05 * h, 0.075, 3, hx * 0.15 * h, hy * 0.15 * h, hz * 0.15 * h, 0.098);
+  { const N = SHADE.NC, A0 = 21, A1 = 42, k = 0.090; at(N, 15, 0, 0, 0, k, A0, 0, 0, 0, 0.045); at(N + 1, 36, 0, 0, 0, k, A1, 0, 0, 0, 0.045); at(N + 2, 0, 0, 0, 0, 0.140, 0, ux * 0.80, uy * 0.80, uz * 0.80, 0.135); at(N + 3, 6, 0, 0, 0, 0.060, 27, 0, 0, 0, 0.060); at(N + 4, 3, 0, 0, 0, 0.070, 3, hx * 0.14 * h, hy * 0.14 * h, hz * 0.14 * h, 0.098); }     // 15, 36: the hips; 21, 42: the ankles
   c.n = SHADE.NC; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (let i = 0; i < c.n * 2; i++) { const q = C[i]; x0 = Math.min(x0, q.x - q.w); y0 = Math.min(y0, q.y - q.w); z0 = Math.min(z0, q.z - q.w); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.w); z1 = Math.max(z1, q.z + q.w); }
-  c.box = [x0, y0, z0, x1, y1, z1]; c.ball = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0]; let r = 0; for (let i = 0; i < c.n * 2; i++) r = Math.max(r, Math.hypot(C[i].x - c.ball[0], C[i].y - c.ball[1], C[i].z - c.ball[2]) + C[i].w); c.ball[3] = r;
+  c.box = [x0, y0, z0, x1, y1, z1]; c.ball = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0];
+  // the slim piece around it: from between the ankles to the head, as thick as it must be
+  const a = c.lo, b = c.hi; a.set((P[21] + P[42]) / 2, (P[22] + P[43]) / 2, (P[23] + P[44]) / 2, 0); b.set(P[3] + hx * 0.12 * h, P[4] + hy * 0.12 * h, P[5] + hz * 0.12 * h, 0); for (let i = 0; i < c.n * 2; i++) shadeThick(c, C[i].x, C[i].y, C[i].z, C[i].w);
 }
+function shadeThick(c, x, y, z, r) { const a = c.lo, b = c.hi, ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, s = Math.max(0, Math.min(1, ((x - a.x) * ux + (y - a.y) * uy + (z - a.z) * uz) / (ux * ux + uy * uy + uz * uz + 1e-9))); a.w = Math.max(a.w, Math.hypot(a.x + ux * s - x, a.y + uy * s - y, a.z + uz * s - z) + r); }
 const SH_PART = ['torso', 'head', 'uArm', 'fArm', 'hand', 'thigh', 'shin', 'foot'];
 function shadePerson(c, e) { // one of the library's people: the joints are where the parts hang (npc.js, drawPerson)
   const G0 = NPC.group.position, o = e.idx * 16, P = shJ, h = e.p.d.h, part = k => NPC.parts[PI_[k]].instanceMatrix.array, put = (j, a) => { P[j] = a[o + 12] + G0.x; P[j + 1] = a[o + 13] + G0.y; P[j + 2] = a[o + 14]; };
@@ -6875,7 +6880,7 @@ function shadePlateM(c, m, o, x, y, z, G0, w) { // the closed book in a hand (HA
   if (c.np >= SHADE.NP) return; const i = c.np++ * 3, X = m[o] * x + m[o + 4] * y + m[o + 8] * z + m[o + 12] + G0.x, Y = m[o + 1] * x + m[o + 5] * y + m[o + 9] * z + m[o + 13] + G0.y, Z = m[o + 2] * x + m[o + 6] * y + m[o + 10] * z + m[o + 14], la = 1 / (Math.hypot(m[o + 4], m[o + 5], m[o + 6]) || 1), lb = 1 / (Math.hypot(m[o + 8], m[o + 9], m[o + 10]) || 1);
   c.pl[i].set(X, Y, Z, 0); c.pl[i + 1].set(m[o + 4] * la, m[o + 5] * la, m[o + 6] * la, w.W / 2); c.pl[i + 2].set(m[o + 8] * lb, m[o + 9] * lb, m[o + 10] * lb, w.L / 2); shadeGrow(c, X, Y, Z, 0.22);
 }
-function shadeGrow(c, x, y, z, r) { const b = c.box, B = c.ball, d = Math.hypot(x - B[0], y - B[1], z - B[2]) + r; if (d > B[3]) B[3] = d; b[0] = Math.min(b[0], x - r); b[1] = Math.min(b[1], y - r); b[2] = Math.min(b[2], z - r); b[3] = Math.max(b[3], x + r); b[4] = Math.max(b[4], y + r); b[5] = Math.max(b[5], z + r); }
+function shadeGrow(c, x, y, z, r) { const b = c.box; shadeThick(c, x, y, z, r); b[0] = Math.min(b[0], x - r); b[1] = Math.min(b[1], y - r); b[2] = Math.min(b[2], z - r); b[3] = Math.max(b[3], x + r); b[4] = Math.max(b[4], y + r); b[5] = Math.max(b[5], z + r); }
 
 // ---------- one's own figure: nobody sees it here, but it throws a shadow. It moves as the figures of the lobby do (lobby-body.js) ----------
 const SHME = { b: null, d: null, M: null, ch: null, on: -1, t: 0 };
@@ -6898,7 +6903,7 @@ function shadeJoints(c, M, h, smock, ox, oy, oz) { // the joints as LBODY.fk and
 
 // ---------- every picture ----------
 function shadeCaster(lobby) { // one that throws a shadow: its numbers, and what it is drawn with
-  const c = { id: null, w: 0, cap: null, pl: null, n: 0, np: 0, up: [0, 1, 0], box: [0, 0, 0, 0, 0, 0], ball: [0, 0, 0, 0], reach: [0, 0, 0, 0, 0, 0], hull: [], lobby, parts: [] }, mat = shadeMat(lobby); c.mat = mat; c.i = SHADE.casters.length + 1; mat.stencilRef = 2 * c.i;
+  const c = { id: null, w: 0, cap: null, pl: null, n: 0, np: 0, up: [0, 1, 0], box: [0, 0, 0, 0, 0, 0], ball: [0, 0, 0, 0], reach: [0, 0, 0, 0, 0, 0], hull: [], lo: new THREE.Vector4(), hi: new THREE.Vector4(), lobby, parts: [] }, mat = shadeMat(lobby); c.mat = mat; c.i = SHADE.casters.length + 1; mat.stencilRef = 2 * c.i;
   const g = new THREE.BufferGeometry(), at = new THREE.BufferAttribute(new Float32Array(3600), 3), m = c.mask = new THREE.Mesh(g, shadeMask()); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', at); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); m.material.stencilRef = 2 * c.i; m.frustumCulled = false; m.matrixAutoUpdate = false; m.raycast = () => { }; m.renderOrder = 1 + c.i * 0.01; m.userData.c = c; m.onBeforeRender = shadeBefore; m.onAfterRender = shadeAfter; m.visible = false; (lobby ? SHADE.lg : SHADE.g).add(m); c.U = mat.uniforms; c.cap = c.U.uCap.value; c.pl = c.U.uPl.value; return c;
 }
 const shadeHide = c => { c.mask.visible = false; for (const q of c.parts) q.m.visible = false; if (c.rail) for (const m of c.rail.values()) m.visible = false; };
@@ -6927,13 +6932,14 @@ const _shP = [];
 function shadeReach(c, lamps, y0, day) {
   const b = c.box, r = c.reach, y1 = b[4] + 0.06, yb = y0 - 0.06, H = Math.max(b[4] - y0, 0.05), a = c.mask.geometry.attributes.position, A = a.array, hull = c.hull; let n = 0, moved = false; hull.length = 0; const v = (x, y, z) => { if (Math.abs(A[n] - x) + Math.abs(A[n + 1] - y) + Math.abs(A[n + 2] - z) > 1e-4) { moved = true; A[n] = x; A[n + 1] = y; A[n + 2] = z; } n += 3; };
   r[0] = r[2] = 1e9; r[3] = r[5] = -1e9; r[1] = yb; r[4] = y1;
-  const go = (x, y, z, R) => {
-    const P = _shP, up = y - b[4]; P.length = 0; const k = up > 0.12 ? Math.min(12, H / up) : 12; for (const X of [b[0], b[3]]) for (const Z of [b[2], b[5]]) { for (const e of [-0.1, 0.1]) P.push([X + e, Z + e], [X + e, Z - e]); const dx = X - x, dz = Z - z, l = Math.hypot(dx, dz), f = l * k > 9 ? 9 / (l * k) : 1, w = Math.min(2, R * k * f * Math.hypot(l, up) / Math.max(up, 0.3)); for (const e of [-w, w]) P.push([X + dx * k * f + e, Z + dz * k * f + e], [X + dx * k * f + e, Z + dz * k * f - e]); }
+  const go = (x, y, z, R, most) => {
+    const P = _shP, up = y - b[4]; P.length = 0; const k = up > 0.12 ? Math.min(12, H / up) : 12; for (const X of [b[0], b[3]]) for (const Z of [b[2], b[5]]) { for (const e of [-0.1, 0.1]) P.push([X + e, Z + e, X + e, Z + e], [X + e, Z - e, X + e, Z - e]); const dx = X - x, dz = Z - z, l = Math.hypot(dx, dz), m = most ? Math.max(0.2, most - l) : 9, f = l * k > m ? m / (l * k) : 1, w = Math.min(2, R * k * f * Math.hypot(l, up) / Math.max(up, 0.3)); for (const e of [-w, w]) for (const g of [-w, w]) P.push([X + dx * k * f + e, Z + dz * k * f + g, X + Math.sign(e) * 0.1, Z + Math.sign(g) * 0.1]); }
     P.sort((p, q) => p[0] - q[0] || p[1] - q[1]); const L = [], turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]); for (const p of P) { while (L.length > 1 && turn(L[L.length - 2], L[L.length - 1], p) <= 0) L.pop(); L.push(p); } const lo = L.length + 1; for (let i = P.length - 2; i >= 0; i--) { const p = P[i]; while (L.length >= lo && turn(L[L.length - 2], L[L.length - 1], p) <= 0) L.pop(); L.push(p); } L.pop();
-    const N = L.length; if (n + N * 36 > A.length) return; for (let i = 0; i < N; i++) { const p = L[i], q = L[(i + 1) % N]; hull.push(p[0], yb, p[1], p[0], y1, p[1]); r[0] = Math.min(r[0], p[0]); r[3] = Math.max(r[3], p[0]); r[2] = Math.min(r[2], p[1]); r[5] = Math.max(r[5], p[1]);
-      v(p[0], yb, p[1]); v(q[0], y1, q[1]); v(q[0], yb, q[1]); v(p[0], yb, p[1]); v(p[0], y1, p[1]); v(q[0], y1, q[1]); if (i > 1) { const o = L[0], m = L[i - 1]; v(o[0], y1, o[1]); v(p[0], y1, p[1]); v(m[0], y1, m[1]); v(o[0], yb, o[1]); v(m[0], yb, m[1]); v(p[0], yb, p[1]); } }
+    const N = L.length; if (n + N * 36 > A.length) return; for (let i = 0; i < N; i++) { const p = L[i], q = L[(i + 1) % N]; hull.push(p[0], yb, p[1]); if (!c.me) hull.push(p[2], y1, p[3]); else { const d = Math.hypot(p[0] - p[2], p[1] - p[3]), q = d > 0.05 ? Math.min(1, 0.35 / d) : 0; hull.push(p[2] + (p[0] - p[2]) * q, y1 + (yb - y1) * Math.max(q, d > 0.05 ? 0 : 0.6), p[3] + (p[1] - p[3]) * q); }     // (one's own: the eye is inside; what is nearer than a hand's breadth is no wall)
+      r[0] = Math.min(r[0], p[0]); r[3] = Math.max(r[3], p[0]); r[2] = Math.min(r[2], p[1]); r[5] = Math.max(r[5], p[1]);
+      v(p[0], yb, p[1]); v(q[2], y1, q[3]); v(q[0], yb, q[1]); v(p[0], yb, p[1]); v(p[2], y1, p[3]); v(q[2], y1, q[3]); if (i > 1) { const o = L[0], m = L[i - 1]; v(o[2], y1, o[3]); v(p[2], y1, p[3]); v(m[2], y1, m[3]); v(o[0], yb, o[1]); v(m[0], yb, m[1]); v(p[0], yb, p[1]); } }
   };
-  for (const l of lamps) go(l[0], l[1], l[2], l[3]); if (day) for (const d of day) go(d[0], d[1], d[2], d[3]); if (moved || c.mask.geometry.drawRange.count !== n / 3) { a.updateRange.count = n; a.needsUpdate = true; c.mask.geometry.setDrawRange(0, n / 3); } c.mask.visible = true; return r;
+  for (const l of lamps) go(l[0], l[1], l[2], l[3], l[4]); if (day) for (const d of day) go(d[0], d[1], d[2], d[3]); if (moved || c.mask.geometry.drawRange.count !== n / 3) { a.updateRange.count = n; a.needsUpdate = true; c.mask.geometry.setDrawRange(0, n / 3); } c.mask.visible = true; return r;
 }
 function shadeBlob(e, w) { // the patch under somebody's feet gives way to the shadow
   const k = Math.max(0.02, 1 - w), was = e.shk || 1; if (Math.abs(k - was) < 0.01 && !(k === 1 && was !== 1)) return; e.shk = k; if (!NPC.parts) return; const a = NPC.parts[PI_.shadow].instanceMatrix.array, o = e.idx * 16; for (const i of [0, 2, 8, 10]) a[o + i] *= k / was; e.fresh = true;
@@ -6944,7 +6950,7 @@ function shadeSlots(want, lobby, dt) { // who has a place: whoever had one keeps
   const s = SHADE.jump ? 1 : Math.min(1, dt / 0.35); for (const c of L) { if (c.id == null) continue; c.w += Math.max(-s, Math.min(s, c.want - c.w)); if (c.w <= 0.002 && !c.want) { c.id = null; c.w = 0; shadeHide(c); } }
 }
 function shadeUniforms(c) {
-  const U = c.U; U.uNC.value = c.n; U.uNP.value = c.np; U.uBo.value.set(...c.ball); U.uK.value.set(0.96 * c.w, 0.85 * c.w, c.w, 0);
+  const U = c.U; U.uNC.value = c.n; U.uNP.value = c.np; U.uBo.value.copy(c.lo); U.uBt.value.copy(c.hi); U.uFrom.value = c.far && c.n ? SHADE.NC : 0; U.uK.value.set(0.96 * c.w, 0.85 * c.w, c.w, 0);
   let s = c.w; for (let i = 0; i < c.n * 2; i++) { const q = c.cap[i]; s = s * 1.37 + q.x + q.y * 3 + q.z * 7; } for (let i = 0; i < c.np * 3; i++) { const q = c.pl[i]; s = s * 1.37 + q.x + q.y * 3 + q.z * 7; } c.mat.opacity = s;     // (nothing reads the opacity but STILL, which sees by it that something has moved)
 }
 const shadeSee = c => { for (const p of _shB.f.planes) { let out = true; for (let i = 0; i < c.hull.length && out; i += 3) if (p.normal.x * c.hull[i] + p.normal.y * c.hull[i + 1] + p.normal.z * c.hull[i + 2] + p.constant > 0) out = false; if (out) return false; } return true; };
@@ -6957,7 +6963,7 @@ function shadeTick() {
   const me = on && !(st.fly || pl.falling || pose || LK.view || (SAFE.on && SHADE.pick.soft !== true)); if (me) want.push(['me', 1, c => shadeMe(c, false)]);
   const last = L.length > SHADE.MAX ? Math.sqrt(L[SHADE.MAX].d3) : 1e9; for (let i = 0; i < Math.min(SHADE.MAX, L.length); i++) { const e = L[i], d = Math.sqrt(e.d3), w = Math.min(1, Math.max(0, (far - d) / ((f0 - n0) * z)), Math.max(0, (last - d) / 0.8)); if (w > 0) want.push([e, w, c => { shadePerson(c, e); return true; }]); }
   const bk = on && shadeBooks(); if (bk) want.push(['books', 1, bk]);
-  shadeSlots(want, false, dt); SHADE.jump = false; for (const e of NPC.list || []) if (e.shw) e.shs = 0; shadeLook(camera); let n = 0;
+  shadeSlots(want, false, dt); SHADE.jump = false; for (const c of SHADE.casters) { c.me = c.id === 'me' || c.id === 'lob me'; c.far = typeof c.id === 'object' && c.id && c.id.d3 > (SHADE.PLAIN * z) ** 2; } for (const e of NPC.list || []) if (e.shw) e.shs = 0; shadeLook(camera); let n = 0;
   for (const c of SHADE.casters) { if (c.lobby) { shadeHide(c); continue; } if (c.id == null) continue; if (typeof c.id === 'object') { if (!c.id.posed) { c.id = null; shadeHide(c); continue; } } if (!c.get(c)) { shadeHide(c); continue; }
     if (typeof c.id === 'object') { c.id.shs = 1; c.id.shw = c.w; shadeBlob(c.id, c.w); } n += shadeDraw(c) ? 1 : 0; }
   for (const e of NPC.list || []) if (e.shw && !e.shs) { e.shw = 0; shadeBlob(e, 0); } SHADE.drawn = n; SHADE.ms = performance.now() - now;
@@ -6970,7 +6976,7 @@ function shadeDraw(c) { // where it stands: segment, floor, side; which lamps; w
   U.uNL.value = nl; const dy = LK.U.uDay.value.x > 0.01 && !room; if (!W.length && !dy) W.push([x, y0 + 3.9, zz, 0.1]); shadeReach(c, W, y0, dy ? [[(c.box[0] + c.box[3]) / 2, fi * H + LK.U.uStrip.value.y, sg * -(LK.U.uStrip.value.x + 0.9), SHADE.DAYR]] : null); shadeUniforms(c); const r = c.reach; if (!shadeSee(c)) { shadeHide(c); return false; }
   let k = 0; const put = (soup, s, f) => { const q = shadePart(c, k, soup), M = cellMatrix(s, f, side), a = s * S, bx = side ? [a + S - r[3], r[1] - f * H, r[2], a + S - r[0], r[4] - f * H, r[5]] : [r[0] - a, r[1] - f * H, r[2], r[3] - a, r[4] - f * H, r[5]]; if (side) { bx[2] = -r[5]; bx[5] = -r[2]; }
     if (!shadeFill(q, soup, bx, i => { const j = meshCell(i.m, s, f, side); if (j < 0 || j >= i.m.instanceMatrix.count) return false; const t = i.m.instanceMatrix.array, o = j * 16; return Math.abs(t[o] - (side ? -1 : 1)) < 1e-6 && Math.abs(t[o + 5] - 1) < 1e-6 && Math.abs(t[o + 12] - M.elements[12]) < 0.01; })) return; q.m.matrix.copy(M); q.m.matrixWorldNeedsUpdate = true; if (q.m.parent !== SHADE.g) SHADE.g.add(q.m); k++; };
-  const R = SHADE.rc.sets; for (let s = Math.floor((r[0]) / S); s <= Math.floor(r[3] / S); s++) { if (Math.abs(zz) < wallZ() + 1.5) put(R.gal, s, fi); if (Math.max(-r[2], r[5]) > wallZ()) { if (X > 1.2 && X < 5.6 || X > S - 1) put(R.in, s, fi); if (X < 1.8 || X > S - 1.3) for (let f = fi - 1; f <= fi + 1; f++) put(R.st, s, f); } }
+  const R = SHADE.rc.sets; for (let s = Math.floor((r[0]) / S); s <= Math.floor(r[3] / S); s++) { const deep = Math.abs(zz) - wallZ(), door = Math.abs(deep) < 0.9 && X > 0.1 && X < 3; if (deep < 0 || door) put(R.gal, s, fi); if ((deep > 0 || door) && s === si) { if (X > 1.5) put(R.in, s, fi); if (X < 1.5) for (let f = fi - 1; f <= fi + 1; f++) put(R.st, s, f); } }     // a wall in between: what is behind it has another lamp
   for (; k < c.parts.length; k++) c.parts[k].m.visible = false; shadeRail(c, r, fi, side, si); return true;
 }
 // the railing is not in the list of pieces: it is drawn piece by piece around the player (REP). Those within reach, from the same shapes
@@ -6984,7 +6990,7 @@ function shadeRail(c, r, fi, side, si) {
 const SH_BK = [];
 function shadeBooks() {
   if (typeof eachLying === 'undefined') return null; const cam = camera.position, L = SH_BK; L.length = 0; eachLying((x, y, z, ry) => { const d = Math.hypot(x - cam.x, y + fallQ.off - cam.y, z - cam.z); if (d < 7) L.push([d, x, y + fallQ.off, z, ry]); }); if (!L.length) return null; L.sort((a, b) => a[0] - b[0]);
-  return c => { const G2 = GEO.BOOK, end = Math.min(7, L.length > SHADE.NP ? L[SHADE.NP][0] : 7); c.n = 0; c.np = 0; const [, x, y, z] = L[0], s = [1, 0, 0, 0, 0, 0, 1, 0]; c.box = [x, y, z, x, y, z]; c.ball[0] = x; c.ball[1] = y; c.ball[2] = z; c.ball[3] = 0;
+  return c => { const G2 = GEO.BOOK, end = Math.min(7, L.length > SHADE.NP ? L[SHADE.NP][0] : 7); c.n = 0; c.np = 0; const [, x, y, z] = L[0], s = [1, 0, 0, 0, 0, 0, 1, 0]; c.box = [x, y, z, x, y, z]; c.ball[0] = x; c.ball[1] = y; c.ball[2] = z; c.lo.set(x, y, z, 0); c.hi.set(x, y + 0.001, z, 0);
     for (const q of L.slice(0, SHADE.NP)) { const k = Math.min(1, end - q[0]); if (k <= 0) continue; const co = Math.cos(q[4]), si = Math.sin(q[4]); s[0] = co; s[2] = -si; s[4] = si; s[6] = co; shadePlate(c, q[1], q[2] + G2.T * 0.42, q[3], s, 0, G2.W / 2 * k, G2.L / 2 * k); } return c.np > 0; };
 }
 // the lobby, before it is drawn (lobby.js, lobDraw)
@@ -6993,10 +6999,10 @@ function shadeLob() {
   if (!SHADE.lg) { SHADE.lg = new THREE.Group(); SHADE.lg.matrixAutoUpdate = false; } if (SHADE.lg.parent !== LD.scene) LD.scene.add(SHADE.lg); SHADE.lg.visible = true; const key = LD.batches.concat(LD.books).map(m => m.id).join(); if (key !== SHADE.lk) { SHADE.lk = key; for (const c of SHADE.casters) if (c.lobby) for (const q of c.parts) { q.g.dispose(); q.soup = null; } SHADE.lrc = shadeLobby(); }
   const cam = LD.cam, want = on ? [['lob me', 1, c => shadeMe(c, true)]] : [], L = !on ? [] : LOBPEOPLE.list.filter(f => f.m.visible && f !== MIR.f && f.x != null).map(f => [Math.hypot(f.x - cam.position.x, f.z - cam.position.z), f]).sort((a, b) => a[0] - b[0]), last = L.length > SHADE.MAX ? L[SHADE.MAX][0] : 1e9;
   for (const [d, f] of L.slice(0, SHADE.MAX)) { const w = Math.min(1, Math.max(0, (last - d) / 0.8)); if (w > 0) want.push([f, w, c => { if (!SHME.fm) { SHME.fm = Array.from({ length: 14 }, () => new THREE.Matrix4()); SHME.fc = new THREE.Matrix4(); } LBODY.fk(f.b.p, f.p.d, SHME.fm, SHME.fc, 0, 0, 0); shadeJoints(c, SHME.fm, f.p.d.h, true, 0, 0, 0); c.np = 0; return true; }]); }
-  shadeSlots(want, true, dt); SHADE.jump = false; for (const f of LOBPEOPLE.list) if (f.shw) f.shs = 0; let n = 0, live = false; shadeLook(cam); const lamps = LD.B.lamps.filter(l => !l.strip && !l.spot), day = LD.U.uDay.value.x > 0.01, soup = SHADE.lrc;
+  shadeSlots(want, true, dt); SHADE.jump = false; for (const c of SHADE.casters) if (c.lobby) { c.me = c.id === 'lob me'; c.far = c.id && typeof c.id === 'object' && Math.hypot(c.id.x - LD.cam.position.x, c.id.z - LD.cam.position.z) > 4.5; } for (const f of LOBPEOPLE.list) if (f.shw) f.shs = 0; let n = 0, live = false; shadeLook(cam); const lamps = LD.B.lamps.filter(l => !l.strip && !l.spot), day = LD.U.uDay.value.x > 0.01, soup = SHADE.lrc;
   for (const c of SHADE.casters) { if (!c.lobby || c.id == null) { if (c.lobby) shadeHide(c); continue; } if (c.w !== c.want) live = true; c.get(c); if (typeof c.id === 'object') { const f = c.id; f.shs = 1; if (f.shw !== c.w) { f.shw = c.w; shadeSpot(f); } else shadeSpot(f); }
-    // the five lamps that give this one the most light; the sixth has none left, so none of them comes or goes at once
-    const [x, , z] = c.ball, W = lamps.map(l => [l.power / ((l.x - x) ** 2 + (l.y - 1) ** 2 + (l.z - z) ** 2), l]).sort((a, b) => b[0] - a[0]), rest = W.length > 5 ? W[5][0] : 0, U = c.U, R = []; let k = 0; for (const [e, l] of W.slice(0, 5)) { if ((l.x > 6.2) !== (x > 6.2)) continue; const r = Math.max(l.r, 0.13); U.uLs.value[k].set(l.x, l.y, l.z, r); U.uLk.value[k].set(0.95 * l.power * Math.min(1, (e - rest) / (0.3 * e)), 0, 0, 0); k++; R.push([l.x, l.y, l.z, r]); } U.uNL.value = k;
+    // the three lamps that give this one the most light; the fourth has none left, so none of them comes or goes at once. far: beyond that its light is lost among the others'
+    const [x, , z] = c.ball, W = lamps.map(l => [l.power / ((l.x - x) ** 2 + (l.y - 1) ** 2 + (l.z - z) ** 2), l]).sort((a, b) => b[0] - a[0]), rest = W.length > 3 ? W[3][0] : 0, U = c.U, R = []; let k = 0; for (const [e, l] of W.slice(0, 3)) { const far = 3.6 * Math.sqrt(l.power); if ((l.x > 6.2) !== (x > 6.2) || Math.hypot(l.x - x, l.z - z) > far) continue; const r = Math.max(l.r, 0.13); U.uLs.value[k].set(l.x, l.y, l.z, r); U.uLk.value[k].set(0.95 * l.power * Math.min(1, (e - rest) / (0.3 * e)), far, 0, 0); k++; R.push([l.x, l.y, l.z, r, far]); } U.uNL.value = k;
     shadeReach(c, R, Math.min(0, c.box[1]), day ? [[x > 6.2 ? 9.1 : 3.2 * Math.max(-1, Math.min(1, x * 0.5)), 4, z, 1.7]] : null); shadeUniforms(c); if (!shadeSee(c) && !MIR.rect) { shadeHide(c); continue; } const q = shadePart(c, 0, soup); if (!q.m.parent) SHADE.lg.add(q.m); if (shadeFill(q, soup, c.reach)) n++; }
   for (const f of LOBPEOPLE.list) if (f.shw && !f.shs) { f.shw = 0; shadeSpot(f); } if (live) LOB.bust++; SHADE.drawn = n; SHADE.ms = performance.now() - now;
 }
