@@ -1,4 +1,4 @@
-// look 1
+// look 2
 import { createHash } from "node:crypto";
 const STORE = "https://babel-share.vikkitor93.workers.dev", LIVE = "https://babel-live.vikkitor93.workers.dev", WEB = "https://vikkitor93-coder.github.io";
 const sum = (b) => createHash("sha256").update(b).digest("hex").slice(0, 12);
@@ -19,6 +19,7 @@ const film = g && g.paintings.find((p) => p.film);
 if (film) await ask("a moving picture", STORE + film.film);
 await ask("found by visitors", STORE + "/f", { tell: (j) => ({ entries: j.list.length, once: j.once, fields: [...new Set(j.list.flatMap(Object.keys))] }) });
 await ask("a free name", STORE + "/n/a-name-nobody-has-taken", { text: true });
+await ask("a name, only its head", STORE + "/n/a-name-nobody-has-taken", { method: "HEAD" });
 await ask("a reserved name", STORE + "/n/library", { text: true });
 await ask("an unknown share", STORE + "/s/2222222", { text: true });
 await ask("an unknown path", STORE + "/nothing-here", { text: true });
