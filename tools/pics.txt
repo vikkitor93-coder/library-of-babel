@@ -1,6 +1,4 @@
-a rays 0
-b rays 48
-a pic dictsroom,dicts,dictsnear,galbench 1280x800 1 pc
-a pic dicts,dictsnear,arrive 360x640 2 phone
-b pic dictsroom,isl,islnear,arrive 1280x800 1 pc
-b pic isl,islnear 360x640 2 phone
+a rays 256
+b rays 0
+a pic dictsroom,dicts,dictsnear,arrive,n-dictsroom 1280x800 1 pc
+a pic dicts,dictsnear,n-dicts 360x640 2 phone
