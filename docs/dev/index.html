@@ -9995,8 +9995,9 @@ function rotOf(M, q) { _n[9].extractRotation(M); return q.setFromRotationMatrix(
 // thighs and its middle drops as a curtain to the seat, and the back lies flat on the seat: nothing goes below it.
 // At the railing (rail) the smock is pulled up: it ends just behind the balusters, which stand between the legs.
 // Bones that are not a joint are written straight into the skeleton: T is the trunk, R the pelvis at size 1.
-function skirtBones(set, out, side, T, H, K, h, C, w, rail) {
-  const t = T.elements, B = PN.B, dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14], up = smooth(Math.max(0, Math.min(1, (Math.atan2(-(dx * t[8] + dy * t[9] + dz * t[10]), -(dx * t[4] + dy * t[5] + dz * t[6])) - .55) / .65)));
+function thighUp(t, H, K) { const dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14]; return smooth(Math.max(0, Math.min(1, (Math.atan2(-(dx * t[8] + dy * t[9] + dz * t[10]), -(dx * t[4] + dy * t[5] + dz * t[6])) - .55) / .65))); }   // how far a thigh is raised, 0 hanging .. 1 as when sitting
+function skirtBones(set, out, side, T, H, K, h, C, w, rail, cap) { // cap: never more seated than that (in the lobby: one raised leg of somebody who runs is no seat)
+  const t = T.elements, B = PN.B, dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14], up = Math.min(cap == null ? 1 : cap, thighUp(t, H, K));
   const flat = Math.hypot(dx, dz) || 1, fx = dx / flat, fz = dz / flat, seat = H[13] - .095 * h - .045, short = Math.max(.008, .07 * w - .062), reach = rail ? short : .72 * flat / h, s = rail ? 1 + (short / .44 - 1) * up : 1;
   set(B.SFL + side, limbBone(_n[6], H[12], H[13], H[14], H[12] + dx * s, H[13] + dy * s, H[14] + dz * s, t[0], t[1], t[2], h, C.TH));
   const wide = (o, k) => { const ax = (side ? 1 : -1) * C.HX * (1 - k), az = 0; for (let r = 0; r < 3; r++) { const a = out[o + r], c = out[o + 8 + r]; out[o + 12 + r] += a * ax + c * az; out[o + r] = a * k; out[o + 8 + r] = c * k; } }, loose = 1 + .16 * up;   // around the leg's own axis
@@ -10051,12 +10052,12 @@ function nearPose(e, js, s) {   // e.chest, e.breath, e.hands: only in the lobby
     set(bb + 8, _n[4].multiplyMatrices(HM, _n[8].compose(_nv[0].set(sg * C.T1[0], C.T1[1], C.T1[2]), _nq[3].setFromAxisAngle(ZAX, -sg * hv[3]).multiply(_nq[7].setFromAxisAngle(YAX, sg * hv[2])), ONE)));
   }
   // legs
-  if (e.chest) rotOf(R, _nq[0]); let bare = 0;
+  if (e.chest) rotOf(R, _nq[0]); const cap = e.chest ? Math.min(thighUp(T.elements, TL.elements, KL.elements), thighUp(T.elements, TR.elements, KR.elements)) : null; let bare = 0;
   for (let side = 0; side < 2; side++) {
     const bb = side ? B.LR : B.LL, TM = side ? TR : TL, t = TM.elements, K = (side ? KR : KL).elements, A = side ? AR : AL, a = A.elements; hinge(t[12], t[13], t[14], K[12], K[13], K[14], a[12], a[13], a[14], TM, -1); const hx = _hg[0], hy = _hg[1], hz = _hg[2];
     const U = limbBone(_n[4], t[12], t[13], t[14], K[12], K[13], K[14], hx, hy, hz, h, C.TH), F = limbBone(_n[5], K[12], K[13], K[14], a[12], a[13], a[14], hx, hy, hz, h, C.SH); set(bb + 1, U); rotOf(U, _nq[1]); set(bb + 3, F); rotOf(F, _nq[4]); _nv[1].set(h, h, h);
     set(bb, _n[6].compose(_nv[2].set(t[12], t[13], t[14]), _nq[2].copy(_nq[0]).slerp(_nq[1], .5), _nv[1])); set(bb + 2, _n[6].compose(_nv[2].set(K[12], K[13], K[14]), _nq[2].copy(_nq[1]).slerp(_nq[4], .5), _nv[1]));
-    if (L.smock || L.skirt) bare = Math.max(bare, skirtBones(set, out, side, T, t, K, h, C, d.w, pose === 'dangle'));   // after the knee: the hem is made from it
+    if (L.smock || L.skirt) bare = Math.max(bare, skirtBones(set, out, side, T, t, K, h, C, d.w, pose === 'dangle', cap));   // after the knee: the hem is made from it
     _n[8].multiplyMatrices(A, FOOT_OUT[side]); rotOf(_n[8], _nq[5]); if (js.cover > .01) _nq[5].slerp(_nq[3].copy(_nq[4]).multiply(_nq[7].setFromEuler(_eu.set(-.35, 0, 0))).multiply(_nq[7].setFromAxisAngle(YAX, side ? -.45 : .45)), Math.min(1, js.cover * 1.5)); { const f = h * (1 - .45 * Math.min(1, js.cover * 1.5)); set(bb + 5, _n[6].compose(_nv[2].set(a[12], a[13], a[14]), _nq[5], _nv[3].set(f, f, f))); } set(bb + 4, _n[6].compose(_nv[2], _nq[2].copy(_nq[4]).slerp(_nq[5], .5), _nv[1]));
   }
   const mt = nearMats(asleep, bare > .5); if (q.m.material !== mt) q.m.material = mt;
@@ -17387,7 +17388,11 @@ const LBODY = (function () {
 // =====================================================================
 const LOBPEOPLE = { list: [], n: 0, cams: [], ms: 0, cpu: false, drawn: 0 }, LOBSELF = 2;   // LOBSELF: the layer of one's own body: LD.cam does not look at it
 const _lj = { cover: 0, book: 0, item: 0 }, _ls = { pose: 'stand' }, _lb = [0, 0], _lsp = typeof THREE !== 'undefined' ? new THREE.Sphere() : null, _lpm = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
-function lobLight(x, z, o) { // the light on the floor at a place, between the four dots of its picture nearest to it (daylight, lamps: 0 .. 1)
+function lobLight(x, z, o) { // the light somebody stands in: that of the floor there. On a table or a bench the floor below lies in its shadow: then that of the open floor around it
+  const under = (x, z, all) => LOB.B.solids.some(b => { if (!all && !lobLow(b)) return false; const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.c - dz * b.s) < b.hx + 0.14 && Math.abs(dx * b.s + dz * b.c) < b.hz + 0.14; }); if (!under(x, z)) return lobFloorLight(x, z, o);
+  let n = 0, a = 0, b = 0; for (const r of [0.6, 0.95, 1.3, 1.7]) { for (let i = 0; i < 8; i++) { const X = x + Math.sin(i * Math.PI / 4) * r, Z = z + Math.cos(i * Math.PI / 4) * r; if (!lobInside(X, Z) || under(X, Z, true)) continue; lobFloorLight(X, Z, o); a += o[0]; b += o[1]; n++; } if (n > 2) break; } if (!n) return lobFloorLight(x, z, o); o[0] = a / n; o[1] = b / n; return o;
+}
+function lobFloorLight(x, z, o) { // between the four dots of the floor's light picture nearest to a place (daylight, lamps: 0 .. 1)
   const s = LOB.B.surfs.find(s => s.name === (x > 6.2 ? 'gfloor' : 'floor')), LM = LOB.B.LM, L = LOB.light.L, u = Math.max(0, Math.min(s.w - 1.001, 1 + (x - s.O[0]) / s.mw * (s.w - 3))), v = Math.max(0, Math.min(s.h - 1.001, 1 + (s.O[2] - z) / s.mh * (s.h - 3))), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
   for (let k = 0; k < 2; k++) { const at = (p, q) => L[((s.y + q) * LM.W + s.x + p) * 2 + k]; o[k] = ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b) / 255; } return o;
 }
@@ -17419,22 +17424,23 @@ function lobFigure(p) {
   const e = { p, near2: true, chest: new THREE.Matrix4(), breath: 2.2, hands: ['rest', 'rest'], dtp: 1, slot: { sk, body, hq: [new THREE.Quaternion(), new THREE.Quaternion()], hv: [[0, 0, 0, 0], [0, 0, 0, 0]], look: [0, 0], fresh: true, m: { material: null } } }; body.used = true;
   const b = LBODY.make(p.d, p.seed), C = LBODY.C; let since = 0, scene = LD.scene, stands = 0;
   const f = {
-    p, m, under, b, q: null, x: 0, y: 0, z: 0, idle: false,
+    p, m, under, b, light: null, q: null, x: 0, y: 0, z: 0, idle: false,
     // draw: false only works out how it goes on (it is not in the picture, or its turn comes later: f.draw()); the body is taken along
     pose(q, dt, draw) {
       const v = LBODY.pose(b, q, dt); f.q = b.q; /* (its own copy: whoever asks may use one record for all) */ since += dt || 1; if (draw !== false) return f.draw(); const dx = v[C.px] - f.x, dz = v[C.pz] - f.z; m.position.x += dx; m.position.z += dz; under.position.x += dx; under.position.z += dz; f.x += dx; f.z += dz; return f; },
     draw() {
       const v = b.p, q = f.q, dt = since; if (scene !== LD.scene) { scene = LD.scene; scene.add(m, under); m.material = own(); under.material = lobSpotMat(); }   // (dev: the room was built anew)
       const x = v[C.px], z = v[C.pz], gy = lobTop(x, z, q.y + 0.27), y = q.air ? gy : q.y; stands += (Math.min(1, Math.max(0, q.y - gy) / 1.2) - stands) * (1 - Math.exp(-dt / 0.05));
+      lobLight(x, z, _lb); if (!f.light) f.light = _lb.slice(); const w_ = 1 - Math.exp(-dt / 0.12); for (let k = 0; k < 2; k++) f.light[k] += (_lb[k] - f.light[k]) * w_;   // (it changes gently, also in a jump onto something)
       LBODY.fk(v, p.d, _M, e.chest, x, q.y, z); const ge = q.gesture && q.gesture.t < LBODY.GLEN[q.gesture.n] - 0.25 ? q.gesture.n : -1, sp = Math.hypot(b.vx, b.vz), way = q.sit ? 'lap' : b.run > 0.5 && !b.air ? 'run' : sp > 0.3 ? 'walk' : 'rest'; e.hands[0] = ge === LBODY.SHRUG ? 'open' : way; e.hands[1] = ge === LBODY.WAVE || ge === LBODY.HOLD ? 'wave' : ge === LBODY.POINT ? 'point' : ge === LBODY.SHRUG || ge === LBODY.BECKON ? 'open' : way;
       e.dtp = since; since = 0; nearPose(e, _lj, _ls); if (cpu) f.bend(P.array, N.array, li.array, x, q.y, z); else sk.boneTexture.needsUpdate = true; m.position.set(cpu ? 0 : x, cpu ? 0 : q.y, cpu ? 0 : z); if (cpu) g.boundingSphere.center.set(x, q.y + 0.85, z);
-      lobLight(x, z, _lb); if (!cpu) for (const k of m.material) k.uniforms.uLi.value.set(_lb[0], _lb[1]);
+      if (!cpu) for (const k of m.material) k.uniforms.uLi.value.set(f.light[0], f.light[1]);
       // the patch lies between the feet, on whatever they stand on, and never over its edge
       const fx = (v[C.x0] + v[C.x1]) / 2, fz = (v[C.z0] + v[C.z1]) / 2, k = Math.min(1 - 0.5 * stands, lobRim(fx, fz, y)); under.position.set(fx, y + (y > 0.02 ? 0.004 : 0.0135), fz); under.scale.set(k, 1, k); under.visible = k > 0.1; f.x = x; f.y = q.y; f.z = z; f.idle = !b.air && !q.sit && b.go === 0 && !q.gesture && !b.F[0].sw && !b.F[1].sw && b.ht > 1; if (cpu) { for (const w of [P, N, li]) w.needsUpdate = true; } LOB.bust++; return f; },
     set(x, z, yaw, phase, stride) { const o = stride && b.on ? f.q : null; return f.pose({ x, y: 0, z, yaw, vx: o ? (x - o.x) * 30 : 0, vz: o ? (z - o.z) * 30 : 0 }, o ? 1 / 30 : 0); },   // each call is a thirtieth of a second further
     // the bent body as numbers: for a chip that cannot do it itself, and for the tests
-    bend(pos, nor, li, X, Y, Z) { const B = sk.boneMatrices, P0 = a.position.array, N0 = a.normal.array, bi = a.skinIndex.array, bw = a.skinWeight.array; lobLight(X, Z, _lb); for (let i = 0; i < n; i++) { const x0 = P0[i * 3], y0 = P0[i * 3 + 1], z0 = P0[i * 3 + 2], u0 = N0[i * 3], u1 = N0[i * 3 + 1], u2 = N0[i * 3 + 2]; let x = 0, y = 0, z = 0, A = 0, C = 0, D = 0, w = 0; for (let k = 0; k < 4; k++) { const t = bw[i * 4 + k]; if (!t) continue; const b = bi[i * 4 + k] * 16; w += t; x += t * (B[b] * x0 + B[b + 4] * y0 + B[b + 8] * z0 + B[b + 12]); y += t * (B[b + 1] * x0 + B[b + 5] * y0 + B[b + 9] * z0 + B[b + 13]); z += t * (B[b + 2] * x0 + B[b + 6] * y0 + B[b + 10] * z0 + B[b + 14]); A += t * (B[b] * u0 + B[b + 4] * u1 + B[b + 8] * u2); C += t * (B[b + 1] * u0 + B[b + 5] * u1 + B[b + 9] * u2); D += t * (B[b + 2] * u0 + B[b + 6] * u1 + B[b + 10] * u2); }
-      if (!w) { pos[i * 3] = X; pos[i * 3 + 1] = Y + 1; pos[i * 3 + 2] = Z; continue; }   /* a corner under the clothes, never drawn */ w = 1 / w; pos[i * 3] = X + x * w; pos[i * 3 + 1] = Y + y * w; pos[i * 3 + 2] = Z + z * w; if (!nor) continue; const h = 1 / (Math.hypot(A, C, D) || 1); nor[i * 3] = A * h; nor[i * 3 + 1] = C * h; nor[i * 3 + 2] = D * h; const k = (0.80 + 0.20 * C * h) * (0.86 + 0.14 * Math.min(1, Math.max(0, y * w))) * 255; li[i * 4] = _lb[0] * k; li[i * 4 + 1] = _lb[1] * k; } },
+    bend(pos, nor, li, X, Y, Z) { const B = sk.boneMatrices, P0 = a.position.array, N0 = a.normal.array, bi = a.skinIndex.array, bw = a.skinWeight.array, lit = f.light; for (let i = 0; i < n; i++) { const x0 = P0[i * 3], y0 = P0[i * 3 + 1], z0 = P0[i * 3 + 2], u0 = N0[i * 3], u1 = N0[i * 3 + 1], u2 = N0[i * 3 + 2]; let x = 0, y = 0, z = 0, A = 0, C = 0, D = 0, w = 0; for (let k = 0; k < 4; k++) { const t = bw[i * 4 + k]; if (!t) continue; const b = bi[i * 4 + k] * 16; w += t; x += t * (B[b] * x0 + B[b + 4] * y0 + B[b + 8] * z0 + B[b + 12]); y += t * (B[b + 1] * x0 + B[b + 5] * y0 + B[b + 9] * z0 + B[b + 13]); z += t * (B[b + 2] * x0 + B[b + 6] * y0 + B[b + 10] * z0 + B[b + 14]); A += t * (B[b] * u0 + B[b + 4] * u1 + B[b + 8] * u2); C += t * (B[b + 1] * u0 + B[b + 5] * u1 + B[b + 9] * u2); D += t * (B[b + 2] * u0 + B[b + 6] * u1 + B[b + 10] * u2); }
+      if (!w) { pos[i * 3] = X; pos[i * 3 + 1] = Y + 1; pos[i * 3 + 2] = Z; continue; }   /* a corner under the clothes, never drawn */ w = 1 / w; pos[i * 3] = X + x * w; pos[i * 3 + 1] = Y + y * w; pos[i * 3 + 2] = Z + z * w; if (!nor) continue; const h = 1 / (Math.hypot(A, C, D) || 1); nor[i * 3] = A * h; nor[i * 3 + 1] = C * h; nor[i * 3 + 2] = D * h; const k = (0.80 + 0.20 * C * h) * (0.86 + 0.14 * Math.min(1, Math.max(0, y * w))) * 255; li[i * 4] = lit[0] * k; li[i * 4 + 1] = lit[1] * k; } },
     show(on) { if (m.visible !== on) { m.visible = on; under.visible = on; LOB.bust++; } return f; },
     layers(k) { m.layers.set(k); under.layers.set(k); return f; },
     remove() { if (m.parent) m.parent.remove(m, under); g.dispose(); under.geometry.dispose(); if (!cpu) { sk.boneTexture.dispose(); for (const k of m.material) k.dispose(); } body.used = false; const i = LOBPEOPLE.list.indexOf(f); if (i >= 0) LOBPEOPLE.list.splice(i, 1); LOB.bust++; }
