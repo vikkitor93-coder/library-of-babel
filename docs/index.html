@@ -774,7 +774,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "8e7039bf84", "ver": "b4dd71b28c"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "8e7039bf84", "ver": "0e0b485cab"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -789,7 +789,7 @@ window.BabelKeys = (function () {
     'freported', 'reported', 'seed', 'nonudge', 'open', 'timeRate',
     'giver', 'collas'];   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
-  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'speedOn', 'starting', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
+  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
     'stored', 'unsaved', 'filed', 'nudged',
     'keepOff', 'keepBad', 'lastFull'];   // the game kept on the device (keep.js): taken away by hand, and a version that could not be kept. lastFull: the last picture of his place (place.js)
   const EACH = ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last', 'lastFull'];   // of the device, but about one player's things: one for each
@@ -890,14 +890,14 @@ window.BabelKeep = (function () {
     // a device that had no room twice is left alone for three days, or every visit would fetch all of it for nothing
     let b = null; try { b = JSON.parse(box('localStorage', BAD)); } catch (e) { } const before = await kept(K.ver); if (before) K.no = before.no; if (!before && b && b.n > 1 && Date.now() - b.at < 72 * HOUR) { K.why = 'no room'; if (K.no != null && j.no > K.no) newer(j.v); return; }
     let r = await reg(), m = await kept(j.v); if (!r) { K.state = 'coming'; tell(); r = await sw.register('sw.js', { updateViaCache: 'none' }); if (!r) return; } else if (!m) await r.update();
-    const w = r.installing || r.waiting; if (w && !m) { K.state = 'coming'; tell(); await settled(w); } K.state = ''; m = await kept(j.v); const mine = await kept(K.ver);
+    const w = r.installing || r.waiting; if (w && !m) { K.state = 'coming'; tell(); await settled(w); } K.state = ''; if (K.off) { await drop(); return; } m = await kept(j.v); const mine = await kept(K.ver);
     if (m) { box('localStorage', BAD, null); K.bytes = m.bytes; if (j.v !== K.ver && !(K.no > m.no)) newer(j.v); return; } K.bytes = mine ? mine.bytes : 0;
     // it could not be kept. A device that cannot take the new version in for a day must not stay on the old one: then the store goes, and the page comes from the net again
     b = b && (b.v === j.v || !mine && Date.now() - b.at < 72 * HOUR) ? b : { v: j.v, at: Date.now(), n: 0 }; b.n++; box('localStorage', BAD, JSON.stringify(b)); K.why = 'could not be kept'; if (!mine && K.no != null && j.no > K.no) { newer(j.v); return; }      // there was too little room and the old one had to go: the next opening comes from the net
     if (mine && mine.no < j.no && b.n > 2 && Date.now() - b.at > 24 * HOUR) { await drop(); newer(j.v); }
   }
   function newer(v) { if (K.next === v) return; K.next = v; tell(); }
-  K.set = async on => { box('localStorage', OFF, on ? null : 'true'); box('localStorage', BAD, null); if (on) await check(); else await drop(); tell(); };
+  K.set = async on => { box('localStorage', OFF, on ? null : 'true'); box('localStorage', BAD, null); if (busy) await busy; if (on) await check(); else await drop(); tell(); };      // a check that is just going on ends first, or it would bring back what he takes away
   Object.assign(K, { check, drop, kept, controlled, carry: o => !!box('sessionStorage', CARRY, JSON.stringify(o)) });
   if (sw) { document.addEventListener('visibilitychange', () => { if (!document.hidden && K.up && Date.now() - (K.at || 0) > HOUR / 2) check(); }); setInterval(() => { if (!document.hidden && K.up) check(); }, 2 * HOUR); if (/[?&]fresh\b/.test(location.search)) drop(); }
   return K;
@@ -3130,7 +3130,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">You are here</div><div id="hereFull"></div>
       <div class="row"><button type="button" id="bmHere">Bookmark</button><button type="button" id="cpFloor">Copy floor</button><button type="button" id="cpSeg">Copy segment</button></div></div>
     <div class="card" id="lookCard"><div class="big">See the library</div><div id="tourBox"><p class="small" style="margin-top:0">Go to the best views.</p><div id="tourList" class="cols"></div></div>
-      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNow" style="margin:7px 0 0"></p><p class="small" id="qualNote" style="margin:3px 0 0"></p><p class="small" style="margin:10px 0 6px">Far view (the other side of the chasm)</p><div id="farSel" role="group" aria-label="Far view"></div><p class="small" id="farNow" style="margin:7px 0 0" role="status"></p><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button></div></div>
+      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNow" style="margin:7px 0 0"></p><p class="small" id="qualNote" style="margin:3px 0 0"></p><p class="small" style="margin:10px 0 6px">Far view (the other side of the chasm)</p><div id="farSel" role="group" aria-label="Far view"></div><p class="small" id="farNow" style="margin:7px 0 0" role="status"></p><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button><button type="button" id="bFirstView">First view</button></div><p class="small" style="margin:6px 0 0">First view: the picture as at the first start, with Auto for everything. <span id="verNow"></span></p></div>
       <button type="button" id="bPhoto"><svg class="i"><use href="#i-photo"/></svg>Hide everything for a picture</button><p class="small" style="margin-top:6px">You can still walk and look. Tap once to bring the buttons back.</p></div>
     <div class="card"><div class="big">Bookmarks</div><div id="bmList"></div></div>
     <div class="card"><div class="big">Settings</div>
@@ -3880,6 +3880,6 @@ self.onmessage = function (e) {
 })();
 </script>
 
-<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.fc194e396c.js"], "a/art.fd6caaee84.js");</script>
+<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.b61fee4f49.js"], "a/art.fd6caaee84.js");</script>
 </body>
 </html>

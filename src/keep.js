@@ -60,14 +60,14 @@ window.BabelKeep = (function () {
     // a device that had no room twice is left alone for three days, or every visit would fetch all of it for nothing
     let b = null; try { b = JSON.parse(box('localStorage', BAD)); } catch (e) { } const before = await kept(K.ver); if (before) K.no = before.no; if (!before && b && b.n > 1 && Date.now() - b.at < 72 * HOUR) { K.why = 'no room'; if (K.no != null && j.no > K.no) newer(j.v); return; }
     let r = await reg(), m = await kept(j.v); if (!r) { K.state = 'coming'; tell(); r = await sw.register('sw.js', { updateViaCache: 'none' }); if (!r) return; } else if (!m) await r.update();
-    const w = r.installing || r.waiting; if (w && !m) { K.state = 'coming'; tell(); await settled(w); } K.state = ''; m = await kept(j.v); const mine = await kept(K.ver);
+    const w = r.installing || r.waiting; if (w && !m) { K.state = 'coming'; tell(); await settled(w); } K.state = ''; if (K.off) { await drop(); return; } m = await kept(j.v); const mine = await kept(K.ver);
     if (m) { box('localStorage', BAD, null); K.bytes = m.bytes; if (j.v !== K.ver && !(K.no > m.no)) newer(j.v); return; } K.bytes = mine ? mine.bytes : 0;
     // it could not be kept. A device that cannot take the new version in for a day must not stay on the old one: then the store goes, and the page comes from the net again
     b = b && (b.v === j.v || !mine && Date.now() - b.at < 72 * HOUR) ? b : { v: j.v, at: Date.now(), n: 0 }; b.n++; box('localStorage', BAD, JSON.stringify(b)); K.why = 'could not be kept'; if (!mine && K.no != null && j.no > K.no) { newer(j.v); return; }      // there was too little room and the old one had to go: the next opening comes from the net
     if (mine && mine.no < j.no && b.n > 2 && Date.now() - b.at > 24 * HOUR) { await drop(); newer(j.v); }
   }
   function newer(v) { if (K.next === v) return; K.next = v; tell(); }
-  K.set = async on => { box('localStorage', OFF, on ? null : 'true'); box('localStorage', BAD, null); if (on) await check(); else await drop(); tell(); };
+  K.set = async on => { box('localStorage', OFF, on ? null : 'true'); box('localStorage', BAD, null); if (busy) await busy; if (on) await check(); else await drop(); tell(); };      // a check that is just going on ends first, or it would bring back what he takes away
   Object.assign(K, { check, drop, kept, controlled, carry: o => !!box('sessionStorage', CARRY, JSON.stringify(o)) });
   if (sw) { document.addEventListener('visibilitychange', () => { if (!document.hidden && K.up && Date.now() - (K.at || 0) > HOUR / 2) check(); }); setInterval(() => { if (!document.hidden && K.up) check(); }, 2 * HOUR); if (/[?&]fresh\b/.test(location.search)) drop(); }
   return K;
