@@ -25,7 +25,8 @@ const strBytes = s => { const x = new Uint8Array(BM.N); for (let i = 0; i < BM.N
 // is this one of the books of the shelf? Their title page is nearly empty; then the whole text is compared
 async function frontKnow(content) {
   let n = 0; for (let i = 0; i < BM.PAGE; i++) if (!content[i]) n++; if (n < 2300) return null; const head = BM.textOf(content, 0, BM.PAGE);
-  for (const it of FP.all()) { if (!/^(book|life|own)$/.test(it.kind) || it.kind === 'life' && !FP.life) continue; for (const e of it.ed) try { if (FP.titlePage(it, e) !== head) continue; const B = await FP.book(it.id, e.lang); let i = BM.PAGE; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } } return null;
+  for (const it of FP.all()) { if (!/^(book|life|own)$/.test(it.kind) || it.kind === 'life' && !FP.life) continue; for (const e of it.ed) try { if (FP.titlePage(it, e) !== head) continue; const B = await FP.book(it.id, e.lang); let i = BM.PAGE; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } }
+  const d = DICT.byTitle(head); if (d) try { const B = await FP.book(d, 'en'); let i = 0; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } return null;
 }
 
 // ---------- the reading view: one column of real letters, drawn from the 410 pages; the page view stays one tap away ----------
@@ -73,7 +74,7 @@ function plainHTML(b, m, runs) { // the letters exactly as they are, with the pa
   put(b.t.length); return o;
 }
 function flowMake(B) { // blocks, the pages that begin in each, running lengths; a book whose parts stand on scattered pages (@page) is read part by part
-  if (B.flow) return B.flow; const F = B.flow = B.raw ? plainFlow(B) : frontFlow(B.str, B.first, B.last, B.src), n = F.blocks.length; F.cum = new Float64Array(n + 1); F.marks = new Map(); F.blocks.forEach((b, i) => { F.cum[i + 1] = F.cum[i] + b.t.length + 20; });
+  if (B.flow) return B.flow; const F = B.flow = B.raw ? plainFlow(B) : B.mkFlow ? B.mkFlow() : frontFlow(B.str, B.first, B.last, B.src), n = F.blocks.length; F.cum = new Float64Array(n + 1); F.marks = new Map(); F.blocks.forEach((b, i) => { F.cum[i + 1] = F.cum[i] + b.t.length + 20; });
   for (const q of F.pages) { if (!F.marks.has(q.b)) F.marks.set(q.b, []); F.marks.get(q.b).push(q); }
   const at = B.fill === 'noise' ? [...String(B.src).matchAll(/^@page +(\d+)/gm)].map(m => m[1] - 1) : [], cut = [0]; for (const p of at) { const q = F.pages.find(x => x.p === p); if (q && q.b && !q.c) cut.push(q.b); } cut.sort((a, b) => a - b); F.sec = [...new Set(cut)].map((b0, i, a) => ({ b0, b1: i + 1 < a.length ? a[i + 1] : n })).filter(s => s.b1 > s.b0); return F;
 }
@@ -87,7 +88,7 @@ function blockHTML(F, i, B) {
   const b = F.blocks[i], m = F.marks.get(i) || [], a = `data-b="${i}"`;
   if (b.toc) return `<div class="toc" ${a}>${m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join('')}${b.toc.map(e => `<a data-p="${e.p}" role="link" tabindex="0"><span>${esc(typo(e.t, '', B.lang))}</span><b>${e.p + 1}</b></a>`).join('')}</div>`;
   if (B.raw) return `<p${b.k === 'p' ? '' : ` class="${b.k}"`} ${a}>${plainHTML(b, m, B.of.runs)}</p>`;
-  let x = rich(b.t, m, B); if (B.id === 'life') x = x.replace('findahelpline.com', '<a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a>');   // the quiet page (LIFE.care): the one address in a book that leads out of the library
+  let x = b.h ? '<b>' + rich(b.t.slice(0, b.h), m, B) + '</b>' + rich(b.t.slice(b.h), [], B) : rich(b.t, m, B); if (B.id === 'life') x = x.replace('findahelpline.com', '<a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a>');   // the quiet page (LIFE.care): the one address in a book that leads out of the library
   return b.k === 'h' ? `<h3 ${a}>${x}</h3>` : b.k === 'b' ? `<p class="b" ${a}>${m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join('')}*&ensp;*&ensp;*</p>` : `<p${b.k === 'p' ? '' : ` class="${b.k}"`} ${a}>${x}</p>`;
 }
 function flowDraw(sec) {
@@ -179,7 +180,7 @@ async function frontRead(id, lang, opt) {
   try {
     if (it.code || it.find) { const ref = await refFor(it); if (ref.w && FP.item(ref.w[0])) return frontRead(ref.w[0], ref.w[1], { page: ref.page }); const c = await withWork('Finding the book\u2026', () => frontCoords(id), 20000); await openBookAt(c, { page: ref.page || 0, recipe: c.r }); if (st.book) { st.book.name = it.slip; readerHead(); } return; }
     if (it.make) { const s = it.make(); b = { c: null, content: strBytes(s), runs: [], page: 0, why: null, set: null, fb: null, any: it.id === 'flip' ? 'flip' : 'any', name: it.ed[0].title, recipe: { b: { k: 'c', id }, df: 0, ds: 0 } }; }
-    else { const B = it.kind === 'row' ? await withWork('Finding the book\u2026', () => FP.book(id, lang), 20000) : await FP.book(id, lang); b = { c: null, runs: [], page: 0, why: null, set: it.kind === 'row' ? { vols: FP.serOf(it.ser), k: it.k - 1, ser: it.ser } : null, fb: B, recipe: frontRecipe(B.id, B.lang) }; let x = null; Object.defineProperty(b, 'content', { get: () => x || (x = strBytes(B.str)) }); }
+    else { const B = it.kind === 'row' || it.kind === 'dict' ? await withWork(it.kind === 'dict' ? 'Fetching the volume\u2026' : 'Finding the book\u2026', () => FP.book(id, lang), 40000) : await FP.book(id, lang); b = { c: null, runs: [], page: 0, why: null, set: it.kind === 'row' ? { vols: FP.serOf(it.ser), k: it.k - 1, ser: it.ser } : null, fb: B, recipe: frontRecipe(B.id, B.lang) }; let x = null; Object.defineProperty(b, 'content', { get: () => x || (x = strBytes(B.str)) }); }
   } catch (e) { if (!e.cancelled) toast('This book could not be opened: ' + e.message, 4000); return; }
   showBook(b, opt); RV.ms = Math.round(performance.now() - t0); placeLater(b, frontCoords(id, lang)); recEvent('front', id);
 }

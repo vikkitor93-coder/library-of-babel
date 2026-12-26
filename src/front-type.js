@@ -314,4 +314,4 @@ function ftInflate(d) {
   return Uint8Array.from(out);
 }
 const frontPack = src => require('zlib').deflateRawSync(Buffer.from(src, 'utf8'), { level: 9, memLevel: 9 }).toString('base64');   // Node only
-if (typeof module !== 'undefined') module.exports = { FT, frontUnzip, frontUnpack, frontPack, frontSet, frontFlow, frontFold, frontPlain, frontCant, ftParse, ftInflate, ftIsNoise, ftNoise, ftWrap, ftListed };
+if (typeof module !== 'undefined') module.exports = { FT, ftTitle, frontUnzip, frontUnpack, frontPack, frontSet, frontFlow, frontFold, frontPlain, frontCant, ftParse, ftInflate, ftIsNoise, ftNoise, ftWrap, ftListed };

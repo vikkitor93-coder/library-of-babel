@@ -11,7 +11,8 @@ var LOBBY = (function () {
   const H = 4.3, WALL = 0.4, MAIN = { x0: -6, x1: 6, z0: -7, z1: 7 }, GAL = { x0: 6.4, x1: 11.8, z0: -7, z1: 7 }, ARCH = { z: 0, w: 2.3, spring: 1.95 };
   const BOUNDS = { x0: -600, x1: 1180, z0: -700, z1: 700 };                 // centimetres, as the protocol counts
   const SPAWN = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) SPAWN.push([[0, -0.85, 0.85, -1.7, 1.7][c], 5.75 - r * 0.8]);   // the first is yours when you are alone
-  const CASE = { W: 3.0, D: 0.42, Y: [0.15, 0.585, 1.145, 1.725, 2.13], TOP: 2.54, COLS: 5, STEP: 0.545, SLOTS: 10 }, BK = { W: 0.25, H: 0.345, T: 0.036 }, SLIP = { W: 0.30, H: 0.17 };
+  const CASE = { W: 3.0, D: 0.42, Y: [0.15, 0.585, 1.145, 1.725, 2.13], TOP: 2.54, COLS: 5, STEP: 0.545, SLOTS: 10 }, DICTS = { W: 3.0, D: 0.36, ROWS: 5, PER: 23, Y0: 0.17, STEP: 0.41, TOP: 2.17, H: 2.55 },      // the case of dictionaries: how many thick volumes on a shelf, the first shelf, from shelf to shelf, the underside of its front board, its height
+    BK = { W: 0.25, H: 0.345, T: 0.036 }, SLIP = { W: 0.30, H: 0.17 };
   const DOOR = { w: 1.46, spring: 2.06 }, PIC = 1.2, PICY = 1.72;
 
   // ---------- what stands where. The dev version can move, turn, rename or hide any of these (lobby.js); wall: a door sits in that wall and slides along it ----------
@@ -29,7 +30,8 @@ var LOBBY = (function () {
     { id: 'code', kind: 'desk', name: 'Type a code or number', x: 1.78, z: 0.75, r: -12 },
     { id: 'paint', kind: 'easel', name: 'Paint a page', x: 3.5, z: -1.2, r: -26 },
     { id: 'table', kind: 'table', name: 'Shared with you', x: 0, z: -2.4, r: 0 },
-    { id: 'bench', kind: 'bench', name: 'Bench', x: -6, z: 0, r: 90 }
+    { id: 'dicts', kind: 'dicts', name: 'Dictionaries', x: -6, z: 0, r: 90 },
+    { id: 'bench', kind: 'bench', name: 'Bench', x: 8.86, z: -2.24, r: -90 }
   ].concat(Array.from({ length: 12 }, (_, i) => ({ id: 'pic' + i, kind: 'frame', name: 'Frame ' + (i + 1), x: 0, z: 0, r: 0 })));      // a frame of the gallery: x is how far it hangs from its usual place, along its wall
 
   // ---------- finishes. t: which picture (marble, carpet, paper = the sheet with slips, covers, spines and a white spot, signs, art, clock); g: gloss, r: roughness, m: metal ----------
@@ -130,8 +132,8 @@ var LOBBY = (function () {
       yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); for (const x of [-2.0, 2.0]) pilaster(x, 0.5, true); for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
       yield; M = null; for (const z of [-3.5, 0, 3.5]) beamX(z, MAIN.x0, MAIN.x1); yield; for (const x of [-2, 2]) beamZ(x, MAIN.z0, MAIN.z1); yield; for (const x of [-4, 4]) strip(x, -6.5, 6.5); for (const z of [-5.25, -1.75, 1.75, 5.25]) pendant(0, 3.8, z);
       yield;   // the clock and the day over the bench
-      M = M4(MAIN.x0, 0, 0, 90); id = 'clock'; { const q = GEO.types.clock({ params: {} }, [0.72, 0.72, 0.05]); for (const p of q) { p.geo.translate(0, 2.62, 0.055); if (p.finish === 'clock') { const g = soup(p.geo), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] = 0.25 + U[i + 1] * 0.75; add(g, 'clock', { keep: true }); } else if (p.finish === 'steel') add(p.geo, 'steel'); } }
-      add(cbox(1.02, 0.17, 0.03, 0.004, 0, 1.98, 0.02), 'steel'); { const g = quad(1.0, 0.15, 0, 1.98, 0.0365), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] *= 0.15; add(g, 'clock', { keep: true }); }
+      M = M4(MAIN.x0, 0, 0, 90); id = 'clock'; { const q = GEO.types.clock({ params: {} }, [0.72, 0.72, 0.05]); for (const p of q) { p.geo.translate(0, 2.97, 0.055); if (p.finish === 'clock') { const g = soup(p.geo), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] = 0.25 + U[i + 1] * 0.75; add(g, 'clock', { keep: true }); } else if (p.finish === 'steel') add(p.geo, 'steel'); } }
+      add(cbox(1.02, 0.17, 0.03, 0.004, 0, 3.46, 0.02), 'steel'); { const g = quad(1.0, 0.15, 0, 3.46, 0.0365), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] *= 0.15; add(g, 'clock', { keep: true }); }
       M = null; }
     // the arch to the gallery
     { id = 'arch'; const path = [[ARCH.w / 2, 0]].concat(arcOf(0, ARCH.w, ARCH.spring, 18), [[-ARCH.w / 2, 0]]); for (const [x, r, rm] of [[MAIN.x1, -90, 'main'], [GAL.x0, 90, 'gal']]) { room = rm; M = M4(x, 0, ARCH.z, r); casing(path, ARCH.w, ARCH.spring); if (rm === 'main') plate('arch', 1.7, 0.42, 0, 3.61, 0.02, 250); }
@@ -214,6 +216,25 @@ var LOBBY = (function () {
         const pair = t.id === 'pairs'; for (const [r, y] of [[0, Y[2]], [1, Y[1]]]) for (let c = 0; c < (pair ? 4 : 5); c++) { const x = pair ? (c < 2 ? -0.53 : 0.53) + (c % 2 ? 0.129 : -0.129) : (c - 2) * CASE.STEP, n = r * (pair ? 4 : 5) + c, k = seedOf(t.id + n) - 0.5; slot(n, new THREE.Matrix4().makeTranslation(x, y + 0.001, D - 0.115).multiply(new THREE.Matrix4().makeRotationX(-0.13)), k * (pair ? 0.02 : 0.05), pair ? (c % 2 ? 0.024 : -0.024) : 0); }
         pick('case', -W / 2, 0, 0, W / 2, TOP + 0.45, 0.2);
       },
+      // the dictionaries: five shelves of thick volumes, one for each language, its name on the back, the continents on the edges of the shelves. The page writes them (lobby.js); how many
+      // places there are is fixed, so that the baked light fits whatever languages there are
+      dicts(t) {
+        const { W, D, ROWS, PER, Y0, STEP, TOP, H: HH } = DICTS, sd = 0.11, iw = W - 2 * sd, zb = 0.03, G = [], y = i => Y0 + (ROWS - 1 - i) * STEP;
+        for (const k of [-1, 1]) G.push(cbox(sd, TOP - 0.02, D, 0.005, k * (W / 2 - sd / 2), TOP / 2, D / 2, 'bk')); G.push(cbox(W + 0.06, 0.13, D + 0.03, 0.006, 0, 0.065, D / 2 + 0.015, 'bk'));
+        for (let i = 0; i < ROWS; i++) G.push(cbox(iw, 0.045, D - 0.025, 0.004, 0, y(i) - 0.0225, D / 2 - 0.008, 'klr')); G.push(cbox(W, 0.29, D, 0.005, 0, TOP + 0.145, D / 2, 'k'), cbox(W + 0.05, 0.03, D + 0.025, 0.008, 0, TOP + 0.013, D / 2 + 0.012, 'k'), cbox(W + 0.06, 0.03, D + 0.03, 0.008, 0, TOP + 0.3, D / 2 + 0.015, 'k'), cbox(W + 0.13, 0.04, D + 0.065, 0.012, 0, TOP + 0.332, D / 2 + 0.032, 'k'), cbox(W + 0.18, 0.03, D + 0.09, 0.006, 0, HH - 0.015, D / 2 + 0.045, 'k')); add(G, 'marble', { cut: 0.55 });
+        add(flat([-iw / 2, 0.13, zb], [iw, 0, 0], [0, TOP - 0.13, 0], 8, 10), 'marble'); sign(t.id, 'stone', 2.5, 0.2, 0, TOP + 0.158, D + 0.002, 190);
+        const q = iw / PER, hw = 0.052, h = BK.H, zf = D - 0.055, arc = [[-hw, -0.02], [-hw * 0.72, -0.0065], [0, 0], [hw * 0.72, -0.0065], [hw, -0.02]], nn = [[-0.9, 0.43], [-0.36, 0.93], [0, 1], [0.36, 0.93], [0.9, 0.43]], [rx, ry, rw, rh] = PAPER.spine, S = PAPER.S;
+        for (let i = 0; i < ROWS; i++) {
+          for (const k of [-1, 1]) sign('de' + i + (k < 0 ? 'a' : 'b'), 'edge', iw / 2, 0.036, k * iw / 4, y(i) - 0.0225, D - 0.0195, 490);
+          add(flat([-iw / 2 + 0.01, y(i) + h - 0.003, zf - 0.022], [iw - 0.02, 0, 0], [0, 0, -0.2], 7, 1), 'gilt'); const P = [], N = [], U = [];
+          for (let j = 0; j < PER; j++) { const xc = -iw / 2 + (j + 0.5) * q, no = i * PER + j;
+            for (let a = 0; a < 4; a++) { const A = arc[a], B = arc[a + 1], u = v => (rx + 0.5 + (v / hw * 0.5 + 0.5) * (rw - 1)) / S, V = [1 - (ry + rh - 0.5) / S, 1 - (ry + 0.5) / S]; for (const [p, m, e] of [[A, nn[a], 0], [B, nn[a + 1], 0], [B, nn[a + 1], 1], [A, nn[a], 0], [B, nn[a + 1], 1], [A, nn[a], 1]]) { P.push(xc + p[0], y(i) + e * h, zf + p[1]); N.push(m[0], 0, m[1]); U.push(u(p[0]), V[e]); } }
+            const g = grid([0.045, 0.3].map(v => [-0.72, 0, 0.72].map(k => [xc + k * hw, y(i) + v, zf + (k ? -0.005 : 0.0015)])), { dir: [0, 0, 1] }), gu = g.attributes.uv.array, gp = g.attributes.position.array; for (let k = 0; k < gu.length / 2; k++) { gu[k * 2] = (gp[k * 3] - xc) / (hw * 1.44) + 0.5; gu[k * 2 + 1] = (gp[k * 3 + 1] - y(i) - 0.045) / 0.255; }
+            const w = { key: 'dn' + no, style: 'tome', id, w: 38, h: 126, mw: hw * 1.44, mh: 0.255, g }; signs.push(w); add(g, 'sign', { keep: true, sign: w }); pick('dict', xc - q / 2, y(i) - 0.02, zf - 0.05, xc + q / 2, y(i) + h, zf + 0.02, { n: no }); }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); add(g, 'spine', { keep: true });
+        }
+        solid(-W / 2 - 0.03, 0, W / 2 + 0.03, D + 0.04); pick('case', -W / 2, 0, 0, W / 2, HH, 0.2);
+      },
       desk(t) {
         const w = 1.24, d = 0.56; add([cbox(w, 0.1, d, 0.006, 0, 0.05, 0, 'b'), cbox(w - 0.12, 0.74, d - 0.1, 0.005, 0, 0.47, 0), mould(rect(w - 0.36, 0.42, 0, 0.42), [[0, -0.001], [0, 0.006], [0.01, 0.012], [0.022, 0.012], [0.032, 0.003], [0.034, -0.001]], { closed: true, z: d / 2 - 0.05 }), cbox(w - 0.06, 0.04, d - 0.04, 0.012, 0, 0.855, 0), cbox(w + 0.04, 0.05, d + 0.06, 0.008, 0, 0.9, 0)], 'marble', { cut: 0.4 });
         plate(t.id, 1.0, 0.19, 0, 0.735, d / 2 - 0.044, 330); solid(-w / 2 - 0.02, -d / 2 - 0.03, w / 2 + 0.02, d / 2 + 0.03, 0.925, { on: [{ u0: -0.35, u1: 0.35, v0: -0.19, v1: 0.23, y: 1.045, k: -0.546, v: 0.02 }] });   /* (the sloping rest, with the book or the keys on it) */ pick('desk', -w / 2 - 0.02, 0.3, -d / 2, w / 2 + 0.02, 1.25, d / 2 + 0.03, { key: t.id });
@@ -238,7 +259,7 @@ var LOBBY = (function () {
       },
       bench() { add([cbox(1.9, 0.07, 0.46, 0.012, 0, 0.42, 0.29), cbox(1.78, 0.04, 0.4, 0.008, 0, 0.37, 0.28), cbox(0.22, 0.36, 0.36, 0.008, -0.66, 0.18, 0.27, 'b'), cbox(0.22, 0.36, 0.36, 0.008, 0.66, 0.18, 0.27, 'b')], 'marble', { cut: 0.4 }); solid(-0.95, 0, 0.95, 0.53, 0.455); for (let i = 0; i < 3; i++) seat((i - 1) * 0.6, 0.455, 0.27, i); pick('bench', -0.95, 0, 0.05, 0.95, 0.5, 0.53); }
     };
-    for (const t of T) { room = 'main'; id = t.id; free = /^(desk|table|easel)$/.test(t.kind); M = M4(t.x, 0, t.z, t.r); (make[t.kind] || (() => { }))(t); yield; } M = null; free = false;
+    for (const t of T) { room = t.x > MAIN.x1 + 0.2 ? 'gal' : 'main'; id = t.id; free = /^(desk|table|easel)$/.test(t.kind); M = M4(t.x, 0, t.z, t.r); (make[t.kind] || (() => { }))(t); yield; } M = null; free = false;
 
     // walls you cannot walk through, with their openings (doors are closed off by the page until they are open)
     const S = (x0, z0, x1, z1, more) => solids.push(Object.assign({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, c: 1, s: 0, top: 9 }, more)), far = -9;
@@ -261,7 +282,7 @@ var LOBBY = (function () {
     for (const p of B.parts) { const a = p.g.attributes, F = FIN[p.fin]; P.set(a.position.array, p.at * 3); N.set(a.normal.array, p.at * 3); alb.fill(F.e ? -2 : p.fin === 'sign' || p.slot ? -1 : F.a, p.at / 3, (p.at + p.n) / 3); if (p.lm) { luv.set(a.luv.array, p.at * 2); lm.push([p.at, p.n, B.surfs.indexOf(p.lm)]); } }
     return { P, N, luv, alb, lm, LM: B.LM, surfs: B.surfs.map(s => ({ O: s.O, U: s.U, V: s.V, x: s.x, y: s.y, w: s.w, h: s.h, mw: s.mw, mh: s.mh })), lamps: B.lamps, S: 4, strip: 13, lamp: 0.95 };
   }
-  return { bakeInput, H, WALL, MAIN, GAL, ARCH, BOUNDS, SPAWN, CASE, BK, SLIP, DOOR, PIC, PICY, THINGS, FIN, PAPER, ART, build, steps, sig, pack, bookGeo };
+  return { bakeInput, H, WALL, MAIN, GAL, ARCH, BOUNDS, SPAWN, CASE, DICTS, BK, SLIP, DOOR, PIC, PICY, THINGS, FIN, PAPER, ART, build, steps, sig, pack, bookGeo };
 })();
 /* To change in n-live/PROTOCOL.md (and its worker) for this room: x is -600..1180, z is -700..700 centimetres (it says -500..500 for both);
    the arrival places are LOBBY.SPAWN (20, metres). Heading and poses fit as they are. */
