@@ -20653,7 +20653,7 @@ function bookPaint(g, P) {
   pgT(g, P, 'SHELF ' + (b.shelf + 1) + ' \u00b7 BOOK ' + BM.fmtInt(b.vol + 1), 150, y + 212, 17, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });
   const n = bookNumNow(b); pgT(g, P, 'No. ' + (n ? n.text : '\u2026'), 150, y + 240, 14, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });
   BK.minPx = P.min;
-  const tip = IMM.touchDev ? ['swipe left to read it,', 'down to put it back, up to keep it'] : ['Enter reads it, S puts it back,', 'W keeps it'];
+  const tip = IMM.touchDev ? ['swipe left to read it,', 'down to put it back, up to keep it'] : ['Enter reads it, Ctrl+F searches it,', 'S puts it back, W keeps it'];
   tip.forEach((l, i) => pgT(g, P, l, 165, P.h - 40 + i * 17, 13, { a: 'center', c: LDI.soft, max: 200 }));
 }
 
