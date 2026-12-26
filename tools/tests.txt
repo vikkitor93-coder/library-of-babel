@@ -117,6 +117,12 @@ choice-hang       shared  120  ONLY=hang node test/choice.js $HTML
 choice-lost       shared   90  ONLY=lost node test/choice.js $HTML
 choice-taps       shared   90  ONLY=taps node test/choice.js $HTML
 choice-auto       shared   70  ONLY=auto node test/choice.js $HTML
+safe-look         shared   60  ONLY=safe node test/lost.js $HTML
+lost-simple       shared  110  ONLY=simple node test/lost.js $HTML
+lost-full         shared  110  ONLY=full node test/lost.js $HTML
+lost-ready        shared  130  ONLY=ready node test/lost.js $HTML
+lost-fault        shared   80  ONLY=fault node test/lost.js $HTML
+lost-ways         shared  100  ONLY=ways node test/lost.js $HTML
 speedtest-quick   shared   60  ONLY=quick,fail node test/speedtest.js $HTML
 speedtest-stop    shared   70  ONLY=stop node test/speedtest.js $HTML
 speedtest-phone   shared  130  ONLY=all SIZE=phone node test/speedtest.js $HTML

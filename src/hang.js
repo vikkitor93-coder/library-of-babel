@@ -179,8 +179,8 @@ async function hangKeep(id) { if (!HV.on || !id) return; const p = HV.pic, set =
 // Each picture and each book that is sent in gets a random key of its own. It is made here and kept (on the device and in the profile file) BEFORE it is sent; the store keeps a hash of it. Who has
 // the key may change that one thing or take it down. Entries: { id, key, of }. of: what was sent last and is without an answer yet. Sent once more it goes with the same key, and on the wall it is
 // known by it. The key goes into the body of what is sent and nowhere else: no link, no message, no log
-function ownKeys(kept, dropped) { // kept(list): keeps it; kept(): reads it
-  const all = () => kept().filter(x => x && x.id && x.key), put = L => { kept(L.slice(0, 100)); if (dropped) L.slice(100).forEach(dropped); }, but = (e, id) => all().filter(x => x.key !== e.key && x.id !== id);
+function ownKeys(kept, older) { // kept(list): keeps it; kept(): reads it. older(entry): not one of the last twelve
+  const all = () => kept().filter(x => x && x.id && x.key), put = L => { kept(L.slice(0, 100)); if (older) L.slice(12).forEach(older); }, but = (e, id) => all().filter(x => x.key !== e.key && x.id !== id);
   return {
     all, find: (id, of) => all().find(x => x.id === id || !!of && x.of === of),
     begin(of, old) { // old: { id, key } of the one that is changed
@@ -199,7 +199,7 @@ async function hangSend(body, no, old) {
   const e = hangKeys.begin(hangOf(body.code, body.across, body.down), old), b64 = b => { let s = ''; for (const v of b) s += String.fromCharCode(v); return btoa(s); }, p = Uint8Array.from(body.preview), bare = p.slice(); if (no) bare[bare.length - 1] &= 240;
   let r = await hangPost('/g', Object.assign({}, body, { preview: b64(bare), key: e.key }, no ? { hang: no - 1 } : {}, old ? { replace: old.id } : {}), 60000), keyed = true;
   if (r.status === 400 && r.j.error === 'bad_data') { if (old) r.j.error = 'old_store'; else { keyed = false; r = await hangPost('/g', Object.assign({}, body, { preview: b64(p) }), 60000); } }   // an older store: no keys there, and how it hangs goes with the small picture
-  const j = r.j; if (r.status === 200) { const id = j.status === 'refused' ? '' : j.id; hangKeys.end(e, id, keyed && j.mine); if (old && id && id !== old.id) { WALL.gone.add(old.id); IDB.del('gal-src-' + old.id); } WALL.gone.delete(id); } else if (!keyed || r.status < 500 && r.status !== 403 && r.status !== 429) hangKeys.undo(e, old);
+  const j = r.j; if (r.status === 200) { const id = j.status === 'refused' ? '' : j.id; hangKeys.end(e, id, keyed && j.mine); if (old && id && id !== old.id) WALL.gone.add(old.id); WALL.gone.delete(id); } else if (!keyed || r.status < 500 && r.status !== 403 && r.status !== 429) hangKeys.undo(e, old);
   return r;
 }
 // takes one's own picture off everybody's wall
@@ -262,4 +262,4 @@ const hvTab = t => { document.querySelectorAll('#hvTabs button').forEach(b => { 
 @media (min-width:900px) and (min-height:521px){#paintGal.wall{left:auto;right:18px;top:50%;bottom:auto;transform:translateY(-50%);width:372px;margin:0;max-height:calc(100% - 40px);border-radius:6px;box-shadow:0 0 0 1px #0b0a09,0 10px 34px rgba(8,6,3,.5);animation:none}#paintGal.wall>.sh-body{padding:14px 16px 14px}#paintGal.wall #hvTabs{display:none}#paintGal.wall #hvPages{display:block}#paintGal.wall .hvPage{visibility:visible;margin-bottom:8px}}
 @media (max-height:520px) and (min-width:600px){#paintGal.wall{left:auto;right:0;top:0;bottom:0;width:min(336px,47%);max-height:none;border-radius:0}}</style>`);
 }
-/*@dev*/ window.BabelHang = { HV, keys: hangKeys, open: hangOpen, plan: hvPlan, ready: hvReady, change: hangChange, preset: hvPreset, changed: hvChanged, says: () => $('hvSays').textContent, letters: k => HV.made && HV.made.get(k || 0), fit: wallFit, style: wallStyle, styleNo: wallStyleNo, frame: wallFrame }; /*@/dev*/
+/*@dev*/ window.BabelHang = { HV, PT, keys: hangKeys, open: hangOpen, plan: hvPlan, ready: hvReady, change: hangChange, preset: hvPreset, changed: hvChanged, says: () => $('hvSays').textContent, letters: k => HV.made && HV.made.get(k || 0), fit: wallFit, style: wallStyle, styleNo: wallStyleNo, frame: wallFrame }; /*@/dev*/
