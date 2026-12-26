@@ -138,7 +138,7 @@ function hvMesh(c, sharp) { // the sheet with the picture, just before the frame
 }
 function hvBare() { if (HV.mesh) { LD.scene.remove(HV.mesh); HV.mesh.geometry.dispose(); HV.mesh.material.dispose(); HV.mesh = null; } }
 function hvWall() { // stand before the frame, with the panel under or beside it
-  const w = HV.src.at != null ? HV.src.at : -1; HV.i = w >= 0 ? w : WALLORD[0]; const m = LOB.me; HV.back = { x: m.x, z: m.z, y: m.y, yaw: m.yaw, pitch: m.pitch }; lobStill(); LOB.glide = null; WALL.job = null; wallDull(); const old = WALL.list[HV.i]; if (old) wallFilmDrop(old); HV.wall = true; HV.size = ''; HV.view = null; HV.draft = null; document.body.classList.add('hanging'); $('paintGal').classList.add('wall', 'half'); $('hvTouch').classList.remove('hidden');
+  const w = HV.src.at != null ? HV.src.at : -1; HV.i = w >= 0 ? w : WALLORD[0]; const m = LOB.me; HV.back = { x: m.x, z: m.z, y: m.y, yaw: m.yaw, pitch: m.pitch }; lobStill(); LOB.glide = null; wallDull(); const old = WALL.list[HV.i]; if (old) wallFilmDrop(old); HV.wall = true; HV.size = ''; HV.view = null; HV.draft = null; document.body.classList.add('hanging'); $('paintGal').classList.add('wall', 'half'); $('hvTouch').classList.remove('hidden');
 }
 
 // ---------- open, every picture, close ----------

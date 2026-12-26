@@ -50,26 +50,29 @@ async function sharpLetters(w) { // -> { data, n, d, same }. The book is read as
 // ---------- the chip: letters into a picture ----------
 const SHARP_FS = `
 precision highp int; precision highp sampler2D; precision highp sampler2DArray;
-uniform sampler2D uT; uniform sampler2DArray uA; uniform vec4 uO; uniform ivec4 uG; uniform vec3 uPaper, uInk;   // uO: letters and lines in a dot, height, which size of the prints; uG: pages across, down, looks each way in a dot
+uniform sampler2D uT; uniform sampler2DArray uA; uniform vec4 uO; uniform ivec4 uG; uniform vec3 uPaper, uInk; uniform float uSoft;   // uO: letters and lines in a dot, height, which size of the prints; uG: pages across, down, looks each way in a dot
+int letter(ivec2 c) { return c.x < 0 || c.y < 0 || c.x >= uG.x * 80 || c.y >= uG.y * 40 ? 0 : int(texelFetch(uT, ivec2((c.y % 40) * 80 + c.x % 80, (c.y / 40) * uG.x + c.x / 80), 0).r * 255.0 + 0.5); }
+float dark(ivec2 c) { int n = letter(c); return n > 0 ? textureLod(uA, vec3(0.5, 0.5, float(n)), 7.0).r : 0.0; }   // how dark a letter is as a whole
 void main() { // the player's own rule (letterpic.js): a dot gets the share of ink that the letters under it have
   vec2 at = vec2(gl_FragCoord.x, uO.z - gl_FragCoord.y); float sum = 0.0; int N = uG.z;
   for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) {
-    vec2 q = (at - 0.5 + (vec2(float(i), float(j)) + 0.5) / float(N)) * uO.xy, f = floor(q); ivec2 c = ivec2(f); if (c.x < 0 || c.y < 0 || c.x >= uG.x * 80 || c.y >= uG.y * 40) continue;
-    int n = int(texelFetch(uT, ivec2((c.y % 40) * 80 + c.x % 80, (c.y / 40) * uG.x + c.x / 80), 0).r * 255.0 + 0.5); if (n > 0) sum += textureLod(uA, vec3(q - f, float(n)), uO.w).r;
+    vec2 q = (at - 0.5 + (vec2(float(i), float(j)) + 0.5) / float(N)) * uO.xy, f = floor(q); int n = letter(ivec2(f)); if (n > 0) sum += textureLod(uA, vec3(q - f, float(n)), uO.w).r;
   }
-  gl_FragColor = vec4(mix(uPaper, uInk, sum / float(N * N)), 1.0);
+  sum /= float(N * N); if (uSoft > 0.0) { // large letters: part of their ink lies between them as an even grey. The picture is as dark as before, and what it shows is seen from close by, too
+    vec2 q = at * uO.xy - 0.5, f = fract(q); ivec2 c = ivec2(floor(q)); sum = mix(sum, mix(mix(dark(c), dark(c + ivec2(1, 0)), f.x), mix(dark(c + ivec2(0, 1)), dark(c + ivec2(1, 1)), f.x), f.y), uSoft); }
+  gl_FragColor = vec4(mix(uPaper, uInk, sum), 1.0);
 }`;
 const sharpProgram = () => (renderer.info.programs || []).find(p => p.name === 'BabelLetters');   // (safe.js leaves this one out when it looks for faulty shaders: a fault here is dealt with here)
 function sharpMake(p) { // what the chip needs, still without asking the driver for anything
   const paper = BabelLetters.PAPER.map(v => v / 255), ink = BabelLetters.INKC.map(v => v / 255), t = SHARP.text = new THREE.DataTexture(new Uint8Array(BM.PAGE), BM.PAGE, 1, THREE.LuminanceFormat), a = SHARP.prints = new THREE.DataTexture2DArray(p.big, 64, 128, 95);
   Object.assign(t, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false, unpackAlignment: 1 }); Object.assign(a, { format: THREE.RedFormat, type: THREE.UnsignedByteType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, unpackAlignment: 1 }); a.needsUpdate = true;
-  const m = SHARP.mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: t }, uA: { value: a }, uO: { value: new THREE.Vector4() }, uG: { value: [1, 1, 1, 0] }, uPaper: { value: new THREE.Vector3(...paper) }, uInk: { value: new THREE.Vector3(...ink) } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SHARP_FS, depthTest: false, depthWrite: false }); m.type = 'BabelLetters';
+  const m = SHARP.mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: t }, uA: { value: a }, uO: { value: new THREE.Vector4() }, uG: { value: [1, 1, 1, 0] }, uPaper: { value: new THREE.Vector3(...paper) }, uInk: { value: new THREE.Vector3(...ink) }, uSoft: { value: 0 } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SHARP_FS, depthTest: false, depthWrite: false }); m.type = 'BabelLetters';
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; SHARP.scn = new THREE.Scene(); SHARP.scn.add(mesh); SHARP.cam = new THREE.Camera(); return mesh;
 }
 function sharpRT(W, H) { const t = new THREE.WebGLRenderTarget(W, H, { format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }); return t; }
 function sharpPut(rt, data, nx, ny) { // these letters into that picture
   const m = SHARP.mat, U = m.uniforms, cw = rt.width / (nx * 80), n = cw > 12 ? 1 : cw > 2 ? 2 : cw > 1 ? 3 : 4, t = SHARP.text; t.image = { data, width: BM.PAGE, height: nx * ny }; t.needsUpdate = true;
-  U.uO.value.set(nx * 80 / rt.width, ny * 40 / rt.height, rt.height, Math.max(0, Math.log2(64 / cw / n) - (n > 1 ? 0.35 : 0.5))); U.uG.value = [nx, ny, n, 0]; const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(rt); try { renderer.render(SHARP.scn, SHARP.cam); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; }
+  U.uO.value.set(nx * 80 / rt.width, ny * 40 / rt.height, rt.height, Math.max(0, Math.log2(64 / cw / n) - (n > 1 ? 0.35 : 0.5))); U.uG.value = [nx, ny, n, 0]; U.uSoft.value = 0.4 * Math.max(0, Math.min(1, (cw - 3) / 5)); const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(rt); try { renderer.render(SHARP.scn, SHARP.cam); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; }
 }
 async function sharpChip() { // 'ready' or 'off'. The prints in small pieces, the shader without waiting for the driver, and one small picture to see whether it draws truly
   if (SHARP.chip !== 'none') return SHARP.chip; const gl = renderer.getContext(), lost = SAFE.lost, gone = () => lost !== SAFE.lost || gl.isContextLost(); if (SAFE.on) return 'off'; if (!renderer.capabilities.isWebGL2 || gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) < 95) return SHARP.chip = 'off'; SHARP.chip = 'making';
@@ -94,9 +97,9 @@ function sharpFree(s, all) { // all: its letters, too
 function wallDull() { for (const s of [...SHARP.list.values()]) sharpFree(s, true); }
 function sharpFrame(s, now) { let t = now % s.total, k = 0; while (k < s.n - 1 && t >= s.d[k]) t -= s.d[k++]; return k; }
 function sharpDraw(s, k) { const t0 = performance.now(), per = s.w.across * s.w.down * BM.PAGE; sharpPut(s.rt, s.data.subarray(k * per, (k + 1) * per), s.w.across, s.w.down); s.k = k; s.seen++; if (s.n > 1 && s.slow && s.slow.length < 4) sharpTime(s); SHARP.stats.drawn++; SHARP.stats.worst = Math.max(SHARP.stats.worst, performance.now() - t0); LOB.bust++; }
-function sharpHang(s, tex, out) { const old = s.mesh; s.mesh = wallFace(s.i, s.w, tex, (u, v) => [u, v], 0.003); s.mesh.material.uniforms.uArt = ldPicture(-1, s.alpha); s.mesh.material.transparent = s.alpha < 1; s.mesh.renderOrder = 2; LD.scene.add(s.mesh); if (old) { LD.scene.remove(old); old.geometry.dispose(); old.material.dispose(); } LOB.bust++; void out; }
+function sharpHang(s, tex) { const old = s.mesh; s.mesh = wallFace(s.i, s.w, tex, (u, v) => [u, v], 0.003); s.mesh.material.uniforms.uArt = ldPicture(-1, s.alpha); s.mesh.material.transparent = s.alpha < 1; s.mesh.renderOrder = 2; LD.scene.add(s.mesh); if (old) { LD.scene.remove(old); old.geometry.dispose(); old.material.dispose(); } LOB.bust++; }
 function sharpFit(s, now) { // a picture of the right size for it: made when it is first seen, and anew when he has come much closer or gone much farther
-  let [W, H] = sharpSize(s.w, s.px); const room = SHARPMAX.mem - 3e6 - sharpUsed(s); while (sharpBytes(W, H) > room && W > 64 && H > 64) { W = Math.round(W * 0.8); H = Math.round(H * 0.8); } if (s.rt && (W === s.rt.width && H === s.rt.height || W < s.rt.width && W > s.rt.width * 0.6)) return; if (s.rt && now - s.sizeT < 350) return; s.sizeT = now;
+  let [W, H] = sharpSize(s.w, s.px); const room = SHARPMAX.mem - 3e6 - sharpUsed(s); while (sharpBytes(W, H) > room && W > 64 && H > 64) { W = Math.round(W * 0.8); H = Math.round(H * 0.8); } if (s.rt && (W === s.rt.width && H === s.rt.height || W < s.rt.width && W > s.rt.width * 0.6 && Math.max(s.rt.width, s.rt.height) <= SHARP.cap)) return; if (s.rt && now - s.sizeT < 350) return; s.sizeT = now;
   const old = s.rt, rt = sharpRT(W, H); s.rt = rt; sharpDraw(s, s.n > 1 ? sharpFrame(s, now) : 0); if (s.mesh) s.mesh.material.uniforms.tA.value = rt.texture; else sharpHang(s, rt.texture); if (old) old.dispose(); SHARP.stats.made++; SHARP.stats.bytes = sharpUsed();
   s.slow = [];
 }
