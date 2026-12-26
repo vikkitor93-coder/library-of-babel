@@ -113,7 +113,7 @@ pop-big           shared  250  node test/pop.js $HTML tab,pc
 moire             shared  120  node test/moire.js $HTML
 lamps-phone       shared  180  node test/lamps.js $HTML phone
 lamps-pc          shared  240  node test/lamps.js $HTML pc
-nightzoom-phone   shared   90  node test/nightzoom.js $HTML phone straight,steps,rail
+nightzoom-phone   shared   90  node test/nightzoom.js $HTML phone straight,steps,dots,rail
 nightzoom-pc      shared  120  node test/nightzoom.js $HTML pc
 fallfast-ways     shared  150  node test/fallfast.js stop,near,pc
 

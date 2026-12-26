@@ -766,7 +766,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "9a358e381b"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "79471e1b07"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -7163,7 +7163,7 @@ const FAR_LOW = `float lowest(float x) { return uBnd.z + ((x - uEdge.z) * uEdge.
 const LINES = `
 uniform float uSee;      // from dusk to dawn through the glass (from 1.3x on: 1): the lamps' light where it truly falls. Without a glass it is gathered into even columns (see shx below)
 // How far behind the railing lies what a ray of slope m shows that comes in at height yy over the floor: ceiling, wall or floor. fy: floors to a pixel, for small ones the mean. The front of the floor edge: 0
-float seenAt(float yy, float m, float fy) { float D = uG.w - uG.z, t = uG.y - 0.36, M = max(abs(m), 1e-3), w = max(0.0, t - M * D) / t; return mix(clamp((m > 0.0 ? t - yy : yy) / M, 0.0, D) * clamp(yy / max(fy * uG.y, 1e-3) + 0.5, 0.0, 1.0), w * D + (1.0 - w) * 0.5 * min(D, t / M), smoothstep(0.15, 0.4, fy)); }
+float seenAt(float yy, float m, float fy) { float D = uG.w - uG.z, t = uG.y - 0.36, M = max(abs(m), 1e-3), w = max(0.0, t - M * D) / t; return mix(clamp((m > 0.0 ? t - yy : yy) / M, 0.0, D), w * D + (1.0 - w) * 0.5 * min(D, t / M), smoothstep(0.15, 0.4, fy)); }
 float lines(float n) { return 1.0 - smoothstep(0.42, 0.52, n); }                                      // how much of the lines is left
 float wideAs(float n) { return mix(n, 0.5, smoothstep(0.18, 0.34, n)); }                                    // how wide the filter is, measured in what repeats
 float colI(float x) { return 0.5 * (x / (1.0 + x * x) + atan(x)); }                                                     // the profile across a column of light, 1 / (1 + x x)^2, added up from its middle
@@ -7182,7 +7182,8 @@ vec3 facEmpty(float ph, float row, float lv) { float l0 = floor(lv); vec3 q = mi
 vec3 facMix(float ph, float r, float lv, float z, float e) { vec3 c = vec3(0.0); if (z < 0.999) { c = facRead(ph, r, lv); if (e > 0.001) c = mix(c, facEmpty(ph, r, lv), e); } return z > 0.001 ? mix(c, facRead(ph, 128.0 + r, lv), z) : c; }      // z: share of the rest areas, e: of galleries without books
 // yy, xl: place on floor k of segment si; m: slope of the ray, sx: how far it moves along per metre of depth (shx); fy, fx: floors and segments in a pixel; X: place along the gallery in segments (after the last book)
 vec3 facade(float yy, float xl, float k, float X, float sx, float m, float fy, float fx) {
-  float r = clamp((m < 0.0 ? -1.0 : 1.0) * log(abs(m) + sqrt(m * m + 1.0)) / 4.78756 * 63.5 + 64.0, 0.5, 127.5), ph = yy / uG.y, z = zoneS((xl + sx * (uG.w - uG.z)) / uG.x, (xl + sx * mix(uG.w - uG.z, seenAt(yy, m, fy), uSee) - mix(0.5 * uShelf.z, uLampP[0].x, uSee)) / uG.x, fx);      // the true slope: held at 4 (as it was) the floors near the line of the vanishing points were much too pale looking up and too grey looking down, and that looked like haze
+  float r = clamp((m < 0.0 ? -1.0 : 1.0) * log(abs(m) + sqrt(m * m + 1.0)) / 4.78756 * 63.5 + 64.0, 0.5, 127.5), ph = yy / uG.y, D = uG.w - uG.z, xw = (xl + sx * D) / uG.x, x0 = (xl - mix(0.5 * uShelf.z, uLampP[0].x, uSee)) / uG.x, z = zoneS(xw, x0 + sx * mix(D, seenAt(yy, m, fy), uSee) / uG.x, fx), cv = clamp(yy / max(fy * uG.y, 1e-3) + 0.5, 0.0, 1.0);      // the true slope: held at 4 (as it was) the floors near the line of the vanishing points were much too pale looking up and too grey looking down, and that looked like haze
+  if (uSee > 0.0 && cv < 1.0 && fy < 0.4) z = mix(zoneS(xw, x0 + sx * mix(D, 0.0, uSee) / uG.x, fx), z, max(cv, smoothstep(0.15, 0.4, fy)));      // at the edge of the floor the light of both, before it and behind it, each by its share of the pixel. Looked up at a depth between them, the edge met the light of the lamp somewhere, and there stood a single bright dot
   // the table holds tents, as wide as 1/32 .. 1 floor to each side. 3/4 of a pixel is as sharp as a pixel itself, half a floor leaves only the lines (LINES), a whole one the mean
   float w = smoothstep(0.18, 0.34, fy), lv = clamp(log2(max(mix(0.75 * fy, 0.5, w), 1e-4)) + 5.0, 0.0, 4.0), g = lines(fy) * (1.0 + 0.57 * w), e = uEmD.z > 0.5 ? emShare(vec2(X, k + uEmD.w + (yy - uPRail.z) / uG.y), vec2(max(0.5 * fx, 1e-4), max(0.5 * fy, 1e-3))) : 0.0;
   if (g < 0.01) return facMix(ph, r, 5.0, z, e); vec3 c = facMix(ph, r, lv, z, e); if (w < 0.01) return c; vec3 a = facMix(ph, r, 5.0, z, e); return max(a + g * (c - a), 0.0);
@@ -7279,7 +7280,8 @@ vec4 railFar(float xl, float y, vec2 gx, vec2 gy) {
     bool post = low && abs(q) < mix(0.16, 0.118, uSee); if (low && !post) b = uPost.z + floor((xl - uPost.z) / uPost.w + 0.5) * uPost.w;      // a post is square, as wide as its front and its side together: up to its very edge no baluster, or a slit of light would stand there
     y -= (xl - b) * shg * shm / (1.0 + shg * shg) * (1.0 - w) * uSee; y = low ? clamp(y, 0.04, 0.999) : max(y, 1.135);      // how high the ray is where it passes the middle of it
     xl = b + mix(post ? mix(q, clamp(q, -0.085, 0.085), uSee) : (xl - b) * c, xl - b, w); k = min(k, s * 4.0 / f); gx.x *= k; gy.x *= k; a = mix(1.0, 1.0 / c, w); }
-  vec4 r = railPic(xl, y, gx, gy, 0.0); r.a = min(1.0, r.a * a); if (h > 0.94 && h < 1.1) r.a = mix(r.a, 1.0, uSee * smoothstep(0.1, 0.4, abs(shm))); return r; }      // no light through the slit between the cap and the pipe over it, but seen level
+  vec4 r = railPic(xl, y, gx, gy, 0.0); r.a = min(1.0, r.a * a); if (h > -0.08 && h < 1.1) r.a = max(r.a, uSee * max(h < 0.056 ? 1.0 : h < 1.0 ? smoothstep(2.0, 4.0, abs(shg)) : 0.0, h > 0.94 ? smoothstep(0.1, 0.4, abs(shm)) : 0.0)); return r; }
+  // no light where none comes through: under the balusters, at a slant between them (they stand closer than they are thick), and in the slit between the cap and the pipe over it, but seen level
 // Our own railing seen from the walkway. The picture is flat, and along the gallery it is seen at a slant: its balusters and posts would be squeezed to thin lines with holes
 // between them, where the real ones, which are round, stand one behind the other as a closed white row. So every baluster and every post is looked up at the place
 // where this ray passes it: a round one is as wide from every side, a square one a little wider. d: the ray's direction in the frame of the gallery.
