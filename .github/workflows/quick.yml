@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -40,7 +40,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only lobby-pc-gep,lobby-phone-gep,ahead-lib-b,ahead-lob-b,ahead-both,ahead-lost,npc,immersive,lobby-pc-bt,lost-ready,lost-full,comments --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only first-fit,profile-keys,profile-pc,front-read,lens,coll-phone,coll-pc,share-store,ends,hover,found-worker,found-pc,front-codes,hang-sum,hang-photo,choice-slow,choice-qual,choice-taps,choice-auto,far-marks,speedtest-quick,speedtest-stop,notes-sum,notes-touch,notes-pc,paint-share,paint-import,immersive-fall,lobby-mirror-pack,body-stand,mp-first,mp-server,mp-dev,body-proto,body-say,moire,lamps-phone,lamps-pc,mapfix-sweep,mapfix-right,edges-map,names-worker,names-pc,paint,bottom-far,endwall-phone,bottom-near,endwall-pc,endwall-walk,endcap-phone,endcap-pc,books-worker,door-worker,line-runtime,pictures-worker,store-runtime,visits-runtime,visits-worker --shard ${{ matrix.part }}/5 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
