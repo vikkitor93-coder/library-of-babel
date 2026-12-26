@@ -25,7 +25,7 @@ const DB_READ = (() => {
 const DB_INDIC = /^(hi|mr|ne|sa|gu|pa|bn|as|or|si|ta|te|kn|ml|ur)$/;
 function dbRead(latin, code) {
   let s = String(latin).normalize('NFC'); if (/^[ -~]*$/.test(s) && !/[cjwxq]/i.test(s)) return s;
-  if (DB_INDIC.test(code)) s = s.replace(/cch?|ch?/gi, x => { const y = { cch: 'cch', cc: 'cch', ch: 'chh', c: 'ch' }[x.toLowerCase()]; return x[0] === 'C' ? 'C' + y.slice(1) : y; }).replace(/(^|[\s-]|(?![aeiouāīūēōæ])\p{L})ṛ(?=(?![aeiouāīūēōæh])\p{L})/giu, '$1ri').replace(/ṅ(?![gkGK])/g, 'ng');
+  if (DB_INDIC.test(code)) s = s.normalize('NFD').replace(/([aeiou]\p{M}*?)[\u0303\u0360](\p{M}*)(?=(.?))/giu, (m, a, b, c) => a + b + (/[pbm]/i.test(c) ? 'm' : 'n')).normalize('NFC').replace(/cch?|ch?/gi, x => { const y = { cch: 'cch', cc: 'cch', ch: 'chh', c: 'ch' }[x.toLowerCase()]; return x[0] === 'C' ? 'C' + y.slice(1) : y; }).replace(/(^|[\s-]|(?![aeiouāīūēōæ])\p{L})ṛ(?=(?![aeiouāīūēōæh])\p{L})/giu, '$1ri').replace(/ṅ(?![gkGK])/g, 'ng');
   if (code === 'zh') s = s.replace(/([ln])[üǖǘǚǜ]/gi, '$1yu').replace(/[\u2070-\u209c\u00b9\u00b2\u00b3]+/g, x => x.includes('\u207f') ? 'n' : '');   // the figures of the tones go, as the accents do
   const A = DB_READ[''], B = DB_READ[code] || A;
   const up = c => !!c && c !== c.toLowerCase();
