@@ -36,6 +36,8 @@ edges-misc        shared   60  ONLY=misc,shots node test/edges.js
 mapfix-sweep      shared  180  ONLY=sweep,left,view node test/mapfix.js
 mapfix-right      shared  160  ONLY=right,3d node test/mapfix.js
 
+coll-phone        shared  150  SIZE=phone node test/collection.js
+coll-pc           shared  150  SIZE=pc node test/collection.js
 share-pages       shared  150  ONLY=coder,kinds,paste node test/share.js
 share-store       shared  100  ONLY=site,store node test/share.js
 front-read        shared   80  ONLY=read,lang,walk,own node test/front.js

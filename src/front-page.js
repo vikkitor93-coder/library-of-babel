@@ -51,7 +51,9 @@ const FP = (function () {
     g.filter(b => b.home === 'B'),
     fp.finds.map(f => ({ id: f.id, slip: f.name, kind: 'find', home: 'B', find: f, ed: [{ lang: '', title: f.name, note: f.note || '' }] })), volItems); };
   fp.rowList = () => ['A', 'B'].concat(fp.lay.shelves.map(s => s.id));
-  fp.row = r => fp.rows[r] || { head: (fp.lay.shelves.find(s => s.id === r) || {}).name || 'Shelf', sub: '' };
+  fp.row = r => { if (fp.rows[r]) return fp.rows[r]; const s = fp.lay.shelves.find(x => x.id === r) || {}; return { head: s.name || 'Shelf', sub: s.given ? 'Received. Only on this device.' : '' }; };
+  // a book or a find that came in a collection somebody gave (coll-app.js): read and walked to like one's own, but not changed, sent on or shown
+  fp.given = id => { const x = fp.own.find(o => o.id === id) || fp.finds.find(o => o.id === id); return !!x && !!x.from; };
   // the books of one shelf, in order. The empty place for a new one always ends the first shelf
   fp.items = row => {
     const all = fp.all(), byId = new Map(all.map(b => [b.id, b])), rows = fp.rowList(), used = new Set(), out = {};
@@ -61,7 +63,7 @@ const FP = (function () {
   };
   fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || fp.temp.filter(o => o.id === id).map(ownItem)[0] || null;   // temp: real books fetched and not (yet) on a shelf (realbooks.js)
   // may this one be edited, moved and taken away here? What was added on this phone: always. What came with the page: only in the site author's builds
-  fp.can = b => b.kind !== 'new' && (fp.dev || (b.kind === 'own' || b.kind === 'find') && !fp.pub.has(b.id));
+  fp.can = b => b.kind !== 'new' && !fp.given(b.id) && (fp.dev || (b.kind === 'own' || b.kind === 'find') && !fp.pub.has(b.id));
   fp.ed = (b, lang) => b.ed.find(e => e.lang === (lang != null ? lang : fp.lang[b.id])) || b.ed[0];
   const kept = (b, e) => fp.at[b.id + '|' + e.lang];
   // ---------- the text of a book of the shelf: its source set as the 410 pages. The last few are kept ----------
@@ -124,7 +126,7 @@ const FP = (function () {
     const act = (what, cls, text) => `<button type="button" class="${cls}" data-do="${what}">${text}</button>`;
     const go = b.kind === 'new' ? act('paste', 'rd', 'Paste a text') + act('file', 'wk2', 'Choose a file') : life ? act('life', 'rd', 'Answer the questions') : act('read', 'rd', a && a.end ? 'Read again' : a && a.p > 0 ? 'Go on, page ' + (a.p + 1) : 'Read') + act('walk', 'wk', 'Walk to it') + (b.kind === 'find' ? act('gal', 'wk', 'To the gallery') : '');
     const can = fp.can(b), more = (a && a.p > 0 && !a.end ? act('start', 'ln', 'From the start') : '') + (b.kind === 'life' && fp.life ? act('life', 'ln', 'Change my answers') : '') + (b.kind !== 'new' && !life ? act('save', 'ln', 'Save as a file') : '')
-      + (/^(own|find)$/.test(b.kind) && window.BabelFound && BabelFound.can() ? act('show', 'ln', 'Show it to everyone') : '')
+      + (/^(own|find)$/.test(b.kind) && !fp.given(b.id) && window.BabelFound && BabelFound.can() ? act('show', 'ln', 'Show it to everyone') : '')
       + (can ? (b.kind !== 'life' ? act('edit', 'ln', 'Edit') : '') + act('move', 'ln', 'Move') + (b.kind === 'own' ? act('place', 'ln', 'Change its place') : '') + act('remove', 'ln', b.kind === 'find' ? 'Take it off' : 'Delete') : '');
     const note = b.kind === 'life' && fp.life ? LIFE.care(fp.life) ? 'A page for you.' : 'The book about you, as far as it goes. It stood on its shelf before you were born.' : e.note;
     box.innerHTML = `<h3${e.lang && e.lang !== 'en' ? ` lang="${esc(e.lang)}"` : ''}>${esc(b.kind === 'life' && fp.life ? lifeTitle() : e.title)}</h3>` + (by || b.ed.length > 1 ? `<p class="by"><span>${esc(by)}</span>${b.ed.length > 1 ? `<span class="lang" role="group" aria-label="Language">${b.ed.map(x => `<button type="button" data-lang="${esc(x.lang)}" class="${x === e ? 'on' : ''}" aria-pressed="${x === e}">${esc(x.name || x.lang)}</button>`).join('')}</span>` : ''}</p>` : '')
