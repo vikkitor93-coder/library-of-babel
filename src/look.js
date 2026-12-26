@@ -849,7 +849,9 @@ function postInit() {
     float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec4 q0 = texture2D(t, vUv); ` + grow + `
-      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x; if (uLn > 0.5 && m > 0.06 && (abs(uAEye.z) < uG.z || sign(uAEye.z) * vRay.z < 1.5 * (abs(uLX.z) + abs(uLY.z)))) { // across the chasm, not into our own gallery, where a trace of glow could look like the mark
+      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x;
+      if (uLn > 0.5 && m > 0.06 && uGS.w < 0.999) { float y = (1.0 - texture2D(t, (floor(vUv / px) + 0.5) * px).a) / ${POST.mark}; if (y < 0.05 || y > 1.2) m = 0.0; }      // at the rim of a lamp the glow falls to nothing within a pixel, and somewhere on the way it is as large as the mark: single grey dots stood there, now here, now there. So the pixel itself is asked
+      if (uLn > 0.5 && m > 0.06 && (abs(uAEye.z) < uG.z || sign(uAEye.z) * vRay.z < 1.5 * (abs(uLX.z) + abs(uLY.z)))) { // across the chasm, not into our own gallery, where a trace of glow could look like the mark
         vec3 hi = lkSrgb(farAgain(vRay, uAX, uAY)), e = abs(hi - c); if (m > 0.94 && max(e.r, max(e.g, e.b)) < 0.3) c = hi; else c += m * (hi - lkSrgb(farAgain(vRay, uLX, uLY))); }
       vec3 l = c * c, b = texture2D(tb, vUv).rgb; b = b * b * 2.0 * kb; l = 1.0 - (1.0 - l) * (1.0 - min(b, 0.98));
       vec2 q = (vUv - 0.5) * vec2(min(1.0, asp * 1.35), 1.0); float v = 1.0 - vg * smoothstep(0.12, 0.92, dot(q, q) * 2.6); c = sqrt(l * v);

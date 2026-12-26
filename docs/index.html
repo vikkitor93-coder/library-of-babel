@@ -713,7 +713,7 @@ body:has(#mirSheet:not(.hidden)) :is(#mpB,#aim,#cross,#ctrl,#sayB){visibility:hi
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "93a53cb2c5"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "f971da425f"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -6469,7 +6469,9 @@ function postInit() {
     float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec4 q0 = texture2D(t, vUv); ` + grow + `
-      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x; if (uLn > 0.5 && m > 0.06 && (abs(uAEye.z) < uG.z || sign(uAEye.z) * vRay.z < 1.5 * (abs(uLX.z) + abs(uLY.z)))) { // across the chasm, not into our own gallery, where a trace of glow could look like the mark
+      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x;
+      if (uLn > 0.5 && m > 0.06 && uGS.w < 0.999) { float y = (1.0 - texture2D(t, (floor(vUv / px) + 0.5) * px).a) / ${POST.mark}; if (y < 0.05 || y > 1.2) m = 0.0; }      // at the rim of a lamp the glow falls to nothing within a pixel, and somewhere on the way it is as large as the mark: single grey dots stood there, now here, now there. So the pixel itself is asked
+      if (uLn > 0.5 && m > 0.06 && (abs(uAEye.z) < uG.z || sign(uAEye.z) * vRay.z < 1.5 * (abs(uLX.z) + abs(uLY.z)))) { // across the chasm, not into our own gallery, where a trace of glow could look like the mark
         vec3 hi = lkSrgb(farAgain(vRay, uAX, uAY)), e = abs(hi - c); if (m > 0.94 && max(e.r, max(e.g, e.b)) < 0.3) c = hi; else c += m * (hi - lkSrgb(farAgain(vRay, uLX, uLY))); }
       vec3 l = c * c, b = texture2D(tb, vUv).rgb; b = b * b * 2.0 * kb; l = 1.0 - (1.0 - l) * (1.0 - min(b, 0.98));
       vec2 q = (vUv - 0.5) * vec2(min(1.0, asp * 1.35), 1.0); float v = 1.0 - vg * smoothstep(0.12, 0.92, dot(q, q) * 2.6); c = sqrt(l * v);
@@ -7267,9 +7269,9 @@ vec4 farGlobe(vec3 o, float side, float y0, float ta, float te, bool chasm, floa
   x += place.x * (uG.w - abs(q.z)) + place.y * (uLampP[0].x - 0.5 * uShelf.z) - uLampP[0].x; x -= uG.x * floor(x / uG.x + 0.5); x *= sqrt(v2 / g2);
   float y = (u.y * v.x - u.x * v.y) / sqrt(v2) * sign(v.y), d = length(vec2(x, y)), R = r + 0.85 * px; if (d > max(R, 0.3)) return vec4(0.0);      // nearly every pixel ends here
   float c = smoothstep(R, r - 0.85 * px, d) * (1.0 - 0.115 * px * px / (r * r)) / sqrt(1.0 + px * px * px * px * 82.0), rod = 0.0;
-  if (px < 0.03 && d < 0.3) { // the rod, up to the ceiling, seen from any side
-    vec2 e = vec2(-tn * gD.x * gD.y / sqrt(g2 * v2), abs(v.y) / sqrt(v2)); float k = max(length(e), 0.05), h = dot(vec2(x, y), e) / (k * k), w = h < 0.13 ? mix(0.062, 0.011, smoothstep(0.1, 0.125, h)) : 0.009;
-    rod = clamp((w - abs(x * e.y - y * e.x) / k) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / px) * clamp((h - 0.07) * k / px + 0.5, 0.0, 1.0) * clamp((uG.y - 0.36 - uLampP[0].y - h) * k / px + 0.5, 0.0, 1.0) * smoothstep(0.03, 0.015, px) * (1.0 - c); }
+  if (px < 0.03 && d < 0.3) { // its collar, the rod and the rose at the ceiling, seen from any side
+    vec2 e = vec2(-tn * gD.x * gD.y / sqrt(g2 * v2), abs(v.y) / sqrt(v2)); float k = max(length(e), 0.05), h = dot(vec2(x, y), e) / (k * k), w = h < 0.13 ? mix(0.062, 0.011, smoothstep(0.1, 0.125, h)) : mix(0.009, 0.05, smoothstep(0.175, 0.185, h));
+    rod = clamp((w - abs(x * e.y - y * e.x) / k) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / px) * clamp((h - 0.07) * k / px + 0.5, 0.0, 1.0) * clamp((uG.y - 0.3 - uLampP[0].y - h) * k / px + 0.5, 0.0, 1.0) * smoothstep(0.03, 0.015, px) * (1.0 - c); }
   if (c + rod < 0.002) return vec4(0.0);
   if (chasm) { float z = side * (uG.z - 0.235) - o.z, a = max(z / v.y, 0.0) * v.x + o.y - y0, f = max(z / u.y, 0.0), b = u.x * f + o.y - y0, s = 0.1 * f * sqrt(v2) / abs(v.y) + 1e-4, k = 0.1 / r; a = b + (a - b) * k; hp *= k; f = unhid(a + 0.06, b + 0.06, s, hp) * unhid(uG.y - 0.42 - a, uG.y - 0.42 - b, s, hp); c *= f; rod *= f; }      // k: a far lamp is drawn larger than it is (r), what the floors leave of it is that of the true one
   return vec4(c, rod, min(d / r, 1.0), px);
@@ -7277,9 +7279,9 @@ vec4 farGlobe(vec3 o, float side, float y0, float ta, float te, bool chasm, floa
 vec3 globeCol(vec4 g) { return uLampC[0] * mix(7.0, min(7.0, 2.3 / max(lum(uLampC[0]), 0.1)) * (1.0 - 0.58 * g.z * g.z), smoothstep(0.03, 0.012, g.w)); }      // small: a bright dot; large: opal glass, a little darker towards its rim, like the real one near you
 #define GLOBEROD (uDay * 0.25 + uNight * 0.3 + uLampC[0] * 0.055)
 float globeFeed(float a, float px) { return a * min(1.0, lum(uLampC[0])) * 0.8 / (1.0 + (1.0 - clamp(uGS.w, 0.0, 1.0)) * px * (3.0 + 13.0 * px)); }      // what of it feeds the bloom, a: how much of the picture's pixel it is. At night, when every bit of it counts (look.js, POST.down0), the smaller ones feed it less
-// Seen as it is without a glass, a rest area's light at a slant is an even column from floor to floor (farLamp). Through the glass, where a floor is large in the picture, it is there where it truly
+// Seen as it is without a glass, a rest area's light at a slant is an even column from floor to floor (farLamp). Through the glass, where a floor is large on the screen (20 .. 36 CSS pixels), it is there where it truly
 // falls, or the column would run on over the floor edges, like a tube of light in front of them. How much of that: 0 .. 1 (by day the lamps add next to nothing: 0). It sets the lamps' place as well. fy: a pixel up and down, in metres
-float seeTrue(float fy) { float k = uTab.z * smoothstep(30.0, 60.0, uTab.w * uG.y / max(fy, 1e-4)); place = (1.0 - k) * vec2(shx, min(slt, 1.0)); return k * (1.0 - clamp(uGS.w, 0.0, 1.0)); }
+float seeTrue(float fy) { float k = uTab.z * smoothstep(20.0, 36.0, uG.y / (uTab.w * max(fy, 1e-4))); place = (1.0 - k) * vec2(shx, min(slt, 1.0)); return k * (1.0 - clamp(uGS.w, 0.0, 1.0)); }
 // alpha of the picture: what feeds the bloom, at night in even steps from nothing on, beside the mark of the table (0 .. POST.mark). By day, for the strips of light, a trace is none
 float feedCode(float g) { return uGS.w > 0.999 ? g * step(0.07, g) : g > 0.002 ? GLOWMARK + g * (1.0 - GLOWMARK) : 0.0; }
 `;
