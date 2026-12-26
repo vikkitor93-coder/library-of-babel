@@ -15,7 +15,7 @@ CACHE = pathlib.Path(os.environ.get('TEST_CACHE') or ROOT.parent / '.test-cache'
 FAILLINE = re.compile(r'^\s*(FAIL\b|not ok\b)|RUN FAILED|^CRASH\b|\b[1-9]\d* FAILED\b', re.M)
 
 # timing tests that read the built page they are given, so that the released page can be run through them for comparison
-COMPARE = {'freeze', 'freeze-short', 'turn', 'lobby-freeze', 'start', 'speed', 'lod', 'fallfast-timed', 'letterpic', 'lens', 'mp-first', 'sound', 'world'}   # times, and pixels drawn by another driver
+COMPARE = {'freeze', 'turn', 'lobby-freeze', 'start', 'speed', 'lod', 'fallfast-timed', 'letterpic', 'lens', 'mp-first', 'sound', 'world'}   # times, and pixels drawn by another driver
 
 def fails_of(text):
     """{name of a failed check: the first time in its line, in ms, or None}"""
@@ -36,69 +36,6 @@ for l in (T / 'tests.txt').read_text().split('\n'):
     if l.strip() and not l.startswith('#'): n, lane, secs, cmd = l.split(None, 3); TESTS[n] = (lane, int(secs), cmd)
 TESTS = {n: v for n, v in TESTS.items() if (ROOT / re.search(r'test/[\w-]+\.js', v[2]).group(0)).exists()}   # a test may be listed before it has arrived
 FULL = [n for n, v in TESTS.items() if v[0] != 'quick']
-
-# ---------- a timing entry that fails: the new and the released page measured in turn, judged by the median of each check ----------
-TIMING = {'freeze', 'freeze-short', 'turn', 'lobby-freeze', 'start', 'speed', 'lod', 'fallfast-timed'}   # of COMPARE, those that measure time
-# the checks where less time is better: only these are compared by their times; every other one passes or fails as the released page's does
-TIMED = re.compile(r'stands? still|no stop|within about|after reading|before the big shader')
-
-def checks_of(text):
-    """{name of a check: (passed, its time in ms or None)}; a name that comes twice: passed only if both did, the longer time"""
-    got = {}
-    for l in text.split('\n'):
-        m = re.match(r'\s*(PASS|FAIL)\s+(.*)', l)
-        if not m: continue
-        rest = re.sub(r' \(\d+ ms\)', '', m.group(2)); name = re.split(r'\s{2,}| \(', rest)[0]; tail = rest[len(name):]
-        # a time before a bracket of details is the check's own; "worst" in there is something else (the longest single step)
-        v = re.search(r'longest stop (\d+)', tail) or re.match(r'\s+(\d+) \{', tail) or re.search(r'"worst":(\d+)', tail) or re.search(r'(\d+) ?ms\b', tail)
-        v = int(v.group(1)) if v else None; ok = m.group(1) == 'PASS'
-        if name in got: ok = ok and got[name][0]; v = max([x for x in (v, got[name][1]) if x is not None], default=None)
-        got[name] = (ok, v)
-    return got
-
-def median(v):
-    v = sorted(v); n = len(v)
-    return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
-
-def judge(name, news, rels):
-    """one check over some runs of each page (each run: checks_of). (passed, the line with every number)"""
-    n = [r[name] for r in news if name in r]; o = [r[name] for r in rels if name in r]
-    nv = [v for _, v in n if v is not None]; ov = [v for _, v in o if v is not None]
-    show = lambda l: '/'.join(map(str, l)) if l else '-'
-    numbers = 'new %s, released %s' % (show(nv), show(ov)) + ('; medians %d and %d' % (median(nv), median(ov)) if nv and ov else '')
-    over = lambda runs: sum(1 for ok, _ in runs if ok) * 2 <= len(runs)
-    if len(n) * 2 <= len(news): return False, '%s: did not run on the new page (%s)' % (name, numbers)
-    # the median is within the check's own limit exactly when more than half of the runs are
-    if sum(1 for ok, _ in n if ok) * 2 > len(news): return True, '%s: within its limit (%s)' % (name, numbers)
-    both = bool(o) and over(o); head = 'both over the limit: ' if both else 'new over the limit: '
-    if nv and ov and TIMED.search(name):
-        a, b = median(nv), median(ov); allow = b * 1.1
-        if re.search(r'playing|walking', name): allow = min(allow, b + 50)
-        return a <= allow, '%s: %snew %d, released %d (%s)' % (name, head, a, b, numbers)
-    return both, '%s: %s(not compared by time; %s)' % (name, head, numbers)
-
-def medians(first_fails, run_new, run_old):
-    """new, released, new, released ...: three of each, five when a check is still worse. (passed, lines)"""
-    news, rels, names = [], [], list(first_fails)
-    def verdict():
-        for r in news:
-            names.extend(k for k, (ok, _) in r.items() if not ok and k not in names)
-        return [judge(k, news, rels) for k in names]
-    for rounds in (3, 2):
-        for _ in range(rounds): news.append(checks_of(run_new(names))); rels.append(checks_of(run_old(names)))
-        got = verdict()
-        if all(ok for ok, _ in got): break
-    return all(ok for ok, _ in got), ['%s  %s' % ('ok' if ok else 'WORSE', t) for ok, t in got]
-
-def narrowed(name, cmd, names):
-    """only the sizes and parts that the failing checks are about, where the test can be told"""
-    sizes = [s for s in ('pc', 'tab', 'phone+') if any(k.startswith((s + ':', s + ', ')) for k in names)]
-    if name == 'freeze' and sizes and all(k.startswith(('pc:', 'tab:', 'phone+:')) for k in names): return cmd + ' ' + ','.join(sizes)
-    if name == 'lobby-freeze' and names:
-        part = lambda k: 'chip' if 'slow chip' in k else 'cpu' if k.startswith('slow phone') else 'driver' if k.startswith(('pc:', 'tab:', 'phone+:')) else None
-        parts = [part(k) for k in names]
-        if all(parts): return 'ONLY=%s %s' % (','.join(dict.fromkeys(parts)), cmd)
-    return cmd
 
 def limit(name):
     """how long one test may take: three times its normal time, at least 3 and at most 10 minutes. One that hangs ends; the others go on."""
@@ -174,8 +111,8 @@ def say(line):
         print(line, flush=True)
         with open(OUT / 'summary.txt', 'a') as f: f.write(line + '\n')
 
-def one(name, html, site, key, lane, cmd=None):
-    log = OUT / (name + '.log'); cmd = cmd or TESTS[name][2]; env = dict(os.environ, HTML=str(html), SITE=str(site), NODE_OPTIONS=(os.environ.get('NODE_OPTIONS', '') + ' --require=' + str(ROOT / 'test' / 'offline.js')).strip())
+def one(name, html, site, key, lane):
+    log = OUT / (name + '.log'); cmd = TESTS[name][2]; env = dict(os.environ, HTML=str(html), SITE=str(site), NODE_OPTIONS=(os.environ.get('NODE_OPTIONS', '') + ' --require=' + str(ROOT / 'test' / 'offline.js')).strip())
     inner = 'S=$(date +%%s); env %s; c=$?; echo "@secs $(($(date +%%s)-S))"; exit $c' % re.sub(r'((?:^|\s)[A-Z_]+=\S+\s+)*node ', lambda m: m.group(0).replace('node ', 'timeout -k 10 %d nice node ' % limit(name)), cmd, count=1)
     argv = ['bash', '-c', inner] if lane == 'node' or os.environ.get('NO_LOCK') else [str(T / 'locked.sh'), 'bash', '-c', inner]
     env['LANE'] = lane
@@ -260,18 +197,6 @@ def main():
     failed, again, released = [], [], {}
     def beside_released(n, secs, first):   # fails here: does the released page fail the same on this machine?
         log = OUT / (n + '.log'); new = log.read_text(errors='replace')
-        if n in TIMING and fails_of(new):
-            old = pathlib.Path(baseline).resolve(); seen = []
-            def run(page, what, names):
-                one(n, page, site, None, 'solo', narrowed(n, TESTS[n][2], names)); t = log.read_text(errors='replace'); seen.append('==== %s ====\n%s' % (what, t)); return t
-            good, lines = medians(fails_of(new), lambda names: run(html, 'new', names), lambda names: run(old, 'released', names))
-            log.write_text(new); (OUT / (n + '.released.log')).write_text(''.join(seen))
-            for l in lines: say('     %-18s %s' % (n, l))
-            if good:
-                say('ok   %-18s %ss by medians, new and released page in turn' % (n, secs))
-                if keys[n]: CACHE.mkdir(parents=True, exist_ok=True); (CACHE / keys[n]).write_text('%s %ss by medians beside the released page %s\n' % (n, secs, time.strftime('%Y-%m-%d %H:%M')))
-            else: say('FAIL %-18s %ss  %s' % (n, secs, first)); failed.append(n); released[n] = ' | '.join(l for l in lines if l.startswith('WORSE'))[:400]
-            return
         one(n, pathlib.Path(baseline).resolve(), site, None, 'solo'); base = log.read_text(errors='replace'); log.write_text(new); (OUT / (n + '.released.log')).write_text(base)
         if as_released(new, base): say('ok   %-18s %ss as the released page does on this machine: %s' % (n, secs, first[:120]))
         else: say('FAIL %-18s %ss  %s' % (n, secs, first)); failed.append(n); released[n] = 'on the released page: ' + ('; '.join(sorted(fails_of(base))) or 'it passes')
