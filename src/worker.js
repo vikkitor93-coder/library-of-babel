@@ -148,13 +148,13 @@ function oldPlace(m) {
 const seekBooks = new Map(); let seekIdx = [];
 function seekIndex(key, how) {
   const id = key + '|' + how, had = seekIdx.find(x => x.id === id); if (had) return had;
-  const { C, soft } = seekBooks.get(key), L = new Uint8Array(N), P = new Uint32Array(N); let n = 0, k = 0;
+  const { C, soft, cut } = seekBooks.get(key), L = new Uint8Array(N), P = new Uint32Array(N); let n = 0, k = 0;
   for (let i = 0; i < N; i++) { const c = C[i]; if (c === 0) continue; if (how === 2 && soft[k] === i) { k++; continue; } P[n] = i; L[n++] = how !== 1 && c >= 33 && c <= 58 ? c + 64 : c + 32; }
-  const x = { id, n, C: how === 2 ? C : null, P: n < N / 2 ? P.slice(0, n) : P, s: new TextDecoder('latin1').decode(L.subarray(0, n)) }; seekIdx = [x].concat(seekIdx).slice(0, 3); return x;
+  const x = { id, n, cut, C: how === 2 ? C : null, P: n < N / 2 ? P.slice(0, n) : P, s: new TextDecoder('latin1').decode(L.subarray(0, n)) }; seekIdx = [x].concat(seekIdx).slice(0, 3); return x;
 }
 const seekWord = c => c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122;
-// what stands between letter k and the next: 0 = nothing, 1 = blanks, 2 = the end of a line, which may be either (after a double dash also when the line stops short: such words are cut there)
-function seekGap(x, k) { const P = x.P, b = P[k + 1]; let a = P[k]; if (x.C && a + 1 < b && x.C[a + 1]) a++; const over = Math.floor(a / BM.COLS) !== Math.floor(b / BM.COLS); return b - a === 1 ? over ? 2 : 0 : over && k > 0 && x.s.charCodeAt(k) === 45 && x.s.charCodeAt(k - 1) === 45 ? 2 : 1; }
+// what stands between letter k and the next: 0 = nothing, 1 = blanks, 2 = the end of a line, which may be either (not in a book whose lines end where words end: cut; after a double dash also when the line stops short: such words are cut there)
+function seekGap(x, k) { const P = x.P, b = P[k + 1]; let a = P[k]; if (x.C && a + 1 < b && x.C[a + 1]) a++; const over = Math.floor(a / BM.COLS) !== Math.floor(b / BM.COLS); return b - a === 1 ? over ? x.cut ? 1 : 2 : 0 : over && k > 0 && x.s.charCodeAt(k) === 45 && x.s.charCodeAt(k - 1) === 45 ? 2 : 1; }
 // f: { q: the letters, gap: after which of them (numbers from 0, in order) a blank stands }
 function seekIn(x, f, words, out) {
   const q = f.q, m = q.length, G = new Uint8Array(m); for (const g of f.gap) G[g] = 1;
@@ -260,7 +260,7 @@ self.onmessage = function (e) {
       case 'occ': { // every place a passage occurs in a book
         const s = BM.textOf(m.content, 0, N), out = []; let i = s.indexOf(m.p); while (i >= 0 && out.length < 200) { out.push([i, i + m.p.length]); i = s.indexOf(m.p, i + 1); } post({ id, ok: true, runs: out }); return; }
       case 'seek': { // search in a book: m.key names it; the first time also content (or c, its place); forms: see seekIn. Without forms: only get ready. snips: for so many hits also the words around them
-        if (m.content || m.c) { let C = m.content; if (!C) { const A = BM.coordsToAddr(m.c, LAY); if (!A) { post({ id, ok: false, beyond: true, error: 'Beyond the end of the library' }); return; } C = BM.scramble(A); } seekBooks.delete(m.key); seekBooks.set(m.key, { C, soft: m.soft || null }); while (seekBooks.size > 12) seekBooks.delete(seekBooks.keys().next().value); seekIdx = seekIdx.filter(x => x.id.split('|')[0] !== m.key); }
+        if (m.content || m.c) { let C = m.content; if (!C) { const A = BM.coordsToAddr(m.c, LAY); if (!A) { post({ id, ok: false, beyond: true, error: 'Beyond the end of the library' }); return; } C = BM.scramble(A); } seekBooks.delete(m.key); seekBooks.set(m.key, { C, soft: m.soft || null, cut: !!m.cut }); while (seekBooks.size > 12) seekBooks.delete(seekBooks.keys().next().value); seekIdx = seekIdx.filter(x => x.id.split('|')[0] !== m.key); }
         const B = seekBooks.get(m.key); if (!B) { post({ id, ok: true, need: true }); return; } if (!m.forms) { seekIndex(m.key, 0); post({ id, ok: true }); return; }
         const t0 = performance.now(), hits = seekAll(m), snip = []; for (let i = 0; i < Math.min(m.snips || 0, hits.length / 2); i++) snip.push(seekAround(B.C, hits[2 * i], hits[2 * i + 1])); post({ id, ok: true, hits, snip, ms: performance.now() - t0 }, [hits.buffer]); return;
       }

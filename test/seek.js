@@ -17,6 +17,7 @@ const find = (key, s, o) => { const r = ask('seek', Object.assign({ key, forms: 
 { // the end of a line: a word goes on, or a new one begins; both are found. Inside a line a blank is a blank
   const row = s => s.padEnd(80).slice(0, 80), a = 'x'.repeat(76) + 'libr', s = row(a) + row('ary of the') + row('y'.repeat(75) + ' king') + row('dom come') + row('so far--') + row('and on') + row('the king dom'); ask('seek', { key: 'r', content: bytes(s.padEnd(BM.N)) });
   ok('a word cut at the end of a line', find('r', 'library of').length === 2); ok('two words that meet at the end of a full line', find('r', 'king dom come').length === 2 && find('r', 'kingdom come').length === 2); ok('after a double dash the line may end', find('r', 'far--and').length === 2 && find('r', 'far-- and').length === 2);
+  ask('seek', { key: 'cut', content: bytes(s.padEnd(BM.N)), cut: true }); ok('a book whose lines end where words end: no word goes on in the next line', find('cut', 'library of').length === 0 && find('cut', 'king dom come').length === 2);
   ok('inside a line blanks count', find('r', 'the kingdom').length === 0 && find('r', 'theking').length === 0 && find('r', 'the king').length === 2);
   const w = 'The other the bathe them THE the-end (the)'; ask('seek', { key: 'w', content: bytes(w.padEnd(BM.N)) }); ok('whole words', find('w', 'the', { words: true }).length / 2 === 5 && find('w', 'the').length / 2 === 8, [find('w', 'the', { words: true }).length / 2, find('w', 'the').length / 2]);
 }

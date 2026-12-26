@@ -33,30 +33,43 @@ async function skSoft(b) {
   return out.length ? Uint32Array.from(out) : null;
 }
 // the letters of the book go to the worker once. b.sk: { key, soft }
-function skReady(b) { return b.sk || (b.sk = (async () => { const soft = await skSoft(b), key = 'b' + (++SK.keys); await call('seek', { key, content: b.content, soft }); return { key, soft: !!soft }; })()); }
+function skReady(b) { return b.sk || (b.sk = (async () => { const soft = await skSoft(b), key = 'b' + (++SK.keys); await call('seek', { key, content: b.content, soft, cut: skDict(b) }); return { key, soft: !!soft }; })()); }
 async function skAsk(b, text) {
   for (let n = 0; ; n++) { const k = await skReady(b), r = await call('seek', { key: k.key, forms: skForms(text, k.soft), exact: SK.exact, words: SK.words }); if (!r.need || n) return r; b.sk = null; }   // need: the worker was started anew
 }
 // letters this library has none for (Chinese, say) stand as ? on every page. In a text of the shelf the real letters are known: there they are looked for
 function skReal(b, text) {
-  if (!b.fb || !b.fb.src) return []; const F = flowMake(b.fb), q = text.replace(/\s+/g, ' ').trim().toLowerCase(), out = [];
-  F.blocks.forEach((x, i) => { if (x.toc) return; const t = x.t.toLowerCase(); if (t.length !== x.t.length) return; for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + q.length)) { const S = skSpots(b, i); if (!S) return; const a = S.T.findIndex(v => v >= at); let z = a; while (z + 1 < S.T.length && S.T[z + 1] < at + q.length) z++; if (a >= 0) out.push(S.P[a], S.P[z] + 1); } });
+  if (!skTrue(b)) return []; const F = flowMake(b.fb), q = text.replace(/\s+/g, ' ').trim().toLowerCase(), out = [];
+  F.blocks.forEach((x, i) => { if (x.toc) return; const t = x.t.toLowerCase(); if (t.length !== x.t.length) return; for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + q.length)) { const S = skSpots(b, i); if (!S) return; const a = S.T.findIndex(v => v >= at); let z = a; while (z + 1 < S.T.length && S.T[z + 1] < at + q.length) z++; if (a >= 0 && S.P[z] >= S.P[a]) out.push(S.P[a], S.P[z] + 1); } });
   return Uint32Array.from(out);
 }
 
 // ---------- from the pages to the reading view ----------
 const skFlowOf = b => flowMake(easyBook(b));
 const skStart = x => x.at ? x.at.length ? x.at[0] : BM.N : x.s;
+// A volume of a dictionary has two columns of 38 letters on a page (dict-book.js), and its articles are the blocks of the reading view (x.a: which one; spots: where each begins). Its lines end
+// where words end, and a line of one column does not go on in the other
+const skDict = b => !!(b.fb && b.fb.spots && b.fb.arts), skTrue = b => !!b.fb && (!!b.fb.src || skDict(b));   // skTrue: the real letters of the text are known
+function skColumn(C, p, off, n) { // the places of the next n letters down the column, and on into the next one
+  const out = []; let y = off / BM.COLS | 0, c = off % BM.COLS >= 40 ? 1 : 0; while (out.length < n && p < BM.PAGES) { const a = p * BM.PAGE + y * BM.COLS + c * 42; for (let x = 0; x < 38; x++) if (C[a + x]) out.push(a + x); if (++y >= BM.LINES) { y = 2; if (++c > 1) { c = 0; p++; } } } out.length = Math.min(out.length, n); return out;
+}
+function skArticle(b, x) { // the letters of an article: what the page has no letter for is left out there, so the two are laid side by side and joined again after a gap
+  if (x.a == null) return null; const at = [], f = frontFold(x.t, at), F = []; for (let j = 0; j < f.length; j++) if (f[j] !== ' ') F.push(j); const C = b.content, L = skColumn(C, b.fb.spots[x.a][0], b.fb.spots[x.a][1], F.length + 40), P = [], T = [], same = (i, j) => i < L.length && j < F.length && C[L[i]] + 32 === f.charCodeAt(F[j]);
+  for (let i = 0, j = 0; i < L.length && j < F.length;) { if (same(i, j)) { P.push(L[i++]); T.push(at[F[j++]]); continue; } let d = 1; for (; d < 60; d++) { let q = 0; while (q < 4 && same(i, j + d + q)) q++; if (q === 4) { j += d; break; } q = 0; while (q < 4 && same(i + d + q, j)) q++; if (q === 4) { i += d; break; } } if (d === 60) break; }
+  return P.length ? { P, T } : null;
+}
 // every letter of a block that is not a blank: P = its place in the book, T = its place in the block's text. null: the block cannot be matched (the contents)
 function skSpots(b, i, once) {
-  const x = skFlowOf(b).blocks[i]; if (x.spots !== undefined) return x.spots; const P = [], T = []; let ok = !x.toc;
+  const x = skFlowOf(b).blocks[i]; if (x.spots !== undefined) return x.spots; if (skDict(b)) return x.spots = skArticle(b, x); const P = [], T = []; let ok = !x.toc;
   if (x.at) { for (let j = 0; j < x.t.length; j++) if (x.t[j] !== ' ') { P.push(x.at[j]); T.push(j); } ok = x.at.length > 0; }
   else if (ok) { const at = [], f = frontFold(x.t, at), C = b.fb.str; let c = x.s; for (let j = 0; ok && j < f.length; j++) { if (f[j] === ' ' || f[j] === '\n') continue; while (C[c] === ' ') c++; if (C[c] !== f[j]) ok = false; else { P.push(c++); T.push(at[j]); } } }
   const S = ok ? { P, T } : null; if (!once) x.spots = S; return S;
 }
 const skFind = (n, less) => { let a = 0, z = n; while (a < z) { const m = (a + z) >> 1; if (less(m)) a = m + 1; else z = m; } return a; };   // the first of n for which less() is false
 // the block with letter s of the book, or -1 (a page the reading view leaves out: the title, noise, an empty one)
-function skBlock(b, s) { const L = skFlowOf(b).blocks, i = skFind(L.length, m => skStart(L[m]) <= s) - 1; if (i < 0) return -1; if (L[i].toc) return L[i + 1] && L[i + 1].p === (s / BM.PAGE | 0) || s < L[i].s + BM.PAGE ? i : -1; const S = skSpots(b, i); return S && S.P.length && s <= S.P[S.P.length - 1] ? i : -1; }
+function skBlock(b, s) {
+  if (skDict(b)) { const key = (p, off) => p * 80 + (off % BM.COLS >= 40 ? 40 : 0) + (off / BM.COLS | 0), k = key(s / BM.PAGE | 0, s % BM.PAGE), D = b.fb.spots, a = skFind(D.length, m => key(D[m][0], D[m][1]) <= k) - 1; if (a < 0 || s % BM.PAGE < 2 * BM.COLS) return -1; const F = skFlowOf(b); if (!F.ofArt) { F.ofArt = []; F.blocks.forEach((x, i) => { if (x.a != null) F.ofArt[x.a] = i; }); } return F.ofArt[a]; }
+  const L = skFlowOf(b).blocks, i = skFind(L.length, m => skStart(L[m]) <= s) - 1; if (i < 0) return -1; if (L[i].toc) return L[i + 1] && L[i + 1].p === (s / BM.PAGE | 0) || s < L[i].s + BM.PAGE ? i : -1; const S = skSpots(b, i); return S && S.P.length && s <= S.P[S.P.length - 1] ? i : -1; }
 
 // ---------- the marks ----------
 // R: [[from, to, class, number]] in the letters of el, in order. The small page numbers of the reading view do not count
@@ -79,16 +92,22 @@ function skPage(pre, p) { // a page of the book: #pageText, or one of the two of
 // the text of a block as the reading view shows it is a little shorter: two dashes are one there, three dots one sign. Places in t -> places in what is shown
 function skShown(t, shown) { const M = new Uint32Array(t.length + 1); let j = 0, i = 0; while (i < t.length) { let n = 1; if (t[i] === '-' && shown[j] === '\u2014') { n = 0; while (n < 3 && t[i + n] === '-') n++; } else if (t[i] === '.' && shown[j] === '\u2026') n = 3; for (let q = 0; q < n; q++) M[i + q] = j; i += n; j++; } M[t.length] = j; return M; }
 const skText = el => { let t = ''; const W = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = W.nextNode(); n; n = W.nextNode()) if (!n.parentNode.classList.contains('pm')) t += n.data; return t; };
+// from which to which of its letters letters s .. e of the book are (in a dictionary their places do not always rise)
+function skSpan(S, s, e) { const n = S.P.length; if (S.up === undefined) S.up = S.P.every((p, i) => !i || p > S.P[i - 1]); if (S.up) return [skFind(n, m => S.P[m] < s), skFind(n, m => S.P[m] < e) - 1]; let a = S.P.findIndex(p => p >= s && p < e), z = a; if (a < 0) return [0, -1]; while (z + 1 < n && S.P[z + 1] >= s && S.P[z + 1] < e) z++; return [a, z]; }
 // a stretch of the book inside block i: where it stands in the text on the screen, or null
-function skInBlock(b, i, s, e, M) { const S = skSpots(b, i); if (!S) return null; const a = skFind(S.P.length, m => S.P[m] < s), z = skFind(S.P.length, m => S.P[m] < e) - 1; return z < a ? null : [M[S.T[a]], M[S.T[z] + 1] > M[S.T[z]] ? M[S.T[z] + 1] : M[S.T[z]] + 1]; }
+function skInBlock(b, i, s, e, M) { const S = skSpots(b, i); if (!S) return null; const [a, z] = skSpan(S, s, e); return z < a ? null : [M[S.T[a]], M[S.T[z] + 1] > M[S.T[z]] ? M[S.T[z] + 1] : M[S.T[z]] + 1]; }
 function skPart(sec) { // one part of the reading view (the browser lays out only those near the screen, and only those get marks)
   if (sec._sk === SK.ver) return; sec._sk = SK.ver; const H = skHits(), b = st.book, n = H.length / 2;
+  if (skDict(b)) { // which places lie in which article is worked out once for what was found
+    if (SK.byArt !== H) { SK.byArt = H; SK.arts = new Map(); for (let h = 0; h < n; h++) { const i = skBlock(b, H[2 * h]); if (!SK.arts.has(i)) SK.arts.set(i, []); SK.arts.get(i).push(h); } }
+    for (const el of sec.children) { const i = +el.dataset.b, A = SK.arts.get(i); if (!A) continue; const M = skShown(skFlowOf(b).blocks[i].t, skText(el)), R = A.map(h => { const r = skInBlock(b, i, H[2 * h], H[2 * h + 1], M); return r && [r[0], r[1], 'sk' + (h === SK.here ? ' on' : ''), h]; }).filter(Boolean).sort((x, y) => x[0] - y[0]); skWrap(el, R); } return;
+  }
   for (const el of sec.children) { const i = +el.dataset.b, L = skFlowOf(b).blocks, x = L[i]; if (!x) continue; const s0 = skStart(x), s1 = i + 1 < L.length ? skStart(L[i + 1]) : BM.N; let h = skFind(n, m => H[2 * m + 1] <= s0); if (h >= n || H[2 * h] >= s1) continue;
     if (x.toc) { const A = el.querySelectorAll('a'); for (; h < n && H[2 * h] < s1; h++) { const r = skTocRow(b, x, H[2 * h]); if (A[r]) A[r].classList.add('sk'); } continue; }
     const M = skShown(x.t, skText(el)), R = []; for (; h < n && H[2 * h] < s1; h++) { const r = skInBlock(b, i, H[2 * h], H[2 * h + 1], M); if (r) R.push([r[0], r[1], 'sk' + (h === SK.here ? ' on' : ''), h]); } skWrap(el, R); }
 }
 function skTocRow(b, x, s) { let r = -1; const C = b.content; for (let l = Math.floor(x.s / BM.COLS); l * BM.COLS <= s; l++) for (let c = 0; c < BM.COLS; c++) if (C[l * BM.COLS + c]) { r++; break; } return r; }
-function skFlow() {
+function skFlow() {   // only what is near the screen
   if (!SK.on || !SK.n || !RV.on || RV.drawn !== st.book || !skHits()) return; const P = flowParts(), top = paperTop(), h = flowEl.clientHeight; if (!P.length || !h) return;
   for (let i = skFind(P.length, m => P[m].getBoundingClientRect().bottom < top - h); i < P.length && P[i].getBoundingClientRect().top < top + 2 * h; i++) skPart(P[i]);
 }
@@ -108,7 +127,7 @@ function skClean() { SK.ver++; skStrip($('flowText'), 'sk'); $('flowText').query
 function skAgain() { if (st.book) { skClean(); skDraw(); } }
 
 // ---------- the line, the list ----------
-const skVols = b => b.set && b.set.vols.length > 1 ? b.set.vols : null;
+const skVols = b => b.set && !b.set.dict && b.set.vols.length > 1 ? b.set.vols : null;
 function skOpen(text) {
   const b = st.book; if (!b || SK.moving) return; if (navStack[navStack.length - 1] !== 'reader') { if (!navStack.includes('reader')) return; while (navStack[navStack.length - 1] !== 'reader') goBack(); }
   wdShut(); typeBox(false); flipStop(); const fresh = !SK.on; SK.on = true; SK.k = b.set ? b.set.k : 0; if (fresh) { SK.cur = SK.here = -1; SK.from = null; SK.out = false; }
@@ -137,8 +156,8 @@ if (window.visualViewport) { visualViewport.addEventListener('resize', skFit); v
 const skAt = i => { for (const p of SK.parts) { const n = p.hits.length / 2; if (i < n) return { part: p, i, s: p.hits[2 * i], e: p.hits[2 * i + 1] }; i -= n; } return null; };
 // the words around a place: with the real letters where the text is known, else as they stand on the page
 function skSnip(h) {
-  if (h.part.k !== SK.k) return h.part.snip[h.i] || ['', '', 'Open that volume to read it.']; const b = st.book, C = b.content, i = b.fb && b.fb.src ? skBlock(b, h.s) : -1, x = i >= 0 && skFlowOf(b).blocks[i], S = x && !x.toc && skSpots(b, i), tidy = s => s.replace(/\s+/g, ' ');
-  if (S) { const a = S.T[skFind(S.P.length, m => S.P[m] < h.s)], z = S.T[skFind(S.P.length, m => S.P[m] < h.e) - 1] + 1; return [tidy(x.t.slice(Math.max(0, a - 60), a)), tidy(x.t.slice(a, Math.min(z, a + 160))), tidy(x.t.slice(z, z + 120))]; }
+  if (h.part.k !== SK.k) return h.part.snip[h.i] || ['', '', 'Open that volume to read it.']; const b = st.book, C = b.content, i = skTrue(b) ? skBlock(b, h.s) : -1, x = i >= 0 && skFlowOf(b).blocks[i], S = x && !x.toc && skSpots(b, i), tidy = s => s.replace(/\s+/g, ' ');
+  const span = S && skSpan(S, h.s, h.e); if (S && span[1] >= span[0]) { const a = S.T[span[0]], z = S.T[span[1]] + 1; return [tidy(x.t.slice(Math.max(0, a - 60), a)), tidy(x.t.slice(a, Math.min(z, a + 160))), tidy(x.t.slice(z, z + 120))]; }
   return [tidy(BM.textOf(C, Math.max(0, h.s - 60), h.s)), tidy(BM.textOf(C, h.s, Math.min(h.e, h.s + 160))), tidy(BM.textOf(C, h.e, Math.min(BM.N, h.e + 120)))];
 }
 function skRows() { // only the rows on the screen are there
@@ -198,8 +217,8 @@ function skShow(s) {
   if (WB.on) { const v = WB.r.view, q = s % BM.PAGE, x = v.x + ((p + (v.lead || 0)) % WB.across * BM.COLS + q % BM.COLS) * v.k, y = v.y + (Math.floor((p + (v.lead || 0)) / WB.across) * BM.LINES + Math.floor(q / BM.COLS)) * 2 * v.k, W = wbCv.clientWidth, H = wbCv.clientHeight; if (x < 20 || y < 20 || x > W - 40 || y > H - 40) wholeZoom(1, 0, 0, W / 2 - x, H / 2 - y); skWhole(); return; }
   if (SP.on) { if (spLeft(SP.p) !== spLeft(p)) spreadGo(p); else { SP.p = p; $('rPage').value = p + 1; skDraw(); } return; }
   if (RV.on || SK.out) { const i = skBlock(b, s); if (i >= 0) { SK.out = false; if (!RV.on) { RV.b = b; readerMode(true); flowLook(); } RV.stay = null; skClean(); flowSure(secOf(skFlowOf(b), i), i); const el = flowBlock(i), sec = el.closest('section'); skPart(sec); const m = el.querySelector('mark.sk.on') || el; flowPut(m, 0, Math.round(flowEl.clientHeight * 0.36)); setTimeout(skFlow, 120); return; } }
-  if (RV.on) { SK.out = true; readerMode(false); }   // a page the reading view leaves out: the page itself, until the next place is one of its own again
-  if (p !== b.page) showPage(p); else skDraw(); skSee();
+  const left = RV.on; if (left) { SK.out = true; readerMode(false); }   // a page the reading view leaves out: the page itself, until the next place is one of its own again
+  if (left || p !== b.page) showPage(p); else skDraw(); skSee();
 }
 function skSee() { const m = $('pageText').querySelector('mark.sk.on'), g = $('page'); if (!m) return; const r = m.getBoundingClientRect(), v = g.getBoundingClientRect(); if (r.top < v.top + 12 || r.bottom > v.bottom - 12) g.scrollTop += r.top - v.top - v.height * 0.4; if (r.left < v.left + 6 || r.right > v.right - 6) g.scrollLeft += r.left - v.left - Math.max(0, (v.width - r.width) / 2); }
 async function skMove(h, i) { // a place in another volume: that volume opens, and the search goes with it

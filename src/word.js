@@ -39,12 +39,12 @@ function wdSpan(t, j) {
 const wdAlnum = c => c >= 16 && c <= 25 || c >= 33 && c <= 58 || c >= 65 && c <= 90;   // codes of the library's letters: figures, capitals, small letters
 // the word at letter s of the book: { s, e, text, tries }. tries: what is looked up, in order, each with its place: a line may end inside a word or between two, and a page may not say which
 function wdWord(b, s) {
-  const i = b.fb && b.fb.src ? skBlock(b, s) : -1, S = i >= 0 ? skSpots(b, i) : null, out = [], put = (text, s, e) => { if (text && !out.some(x => x.text === text)) out.push({ text, s, e }); };
+  const i = skTrue(b) ? skBlock(b, s) : -1, S = i >= 0 ? skSpots(b, i) : null, out = [], put = (text, s, e) => { if (text && !out.some(x => x.text === text)) out.push({ text, s, e }); };
   if (S) { // the real letters
-    const t = skFlowOf(b).blocks[i].t, k = skFind(S.P.length, m => S.P[m] < s), r = S.P[k] === s && wdSpan(t, S.T[k]); if (!r) return null; const place = (a, z) => [S.P[skFind(S.T.length, m => S.T[m] < a)], S.P[skFind(S.T.length, m => S.T[m] < z) - 1] + 1];
+    const t = skFlowOf(b).blocks[i].t, k = skDict(b) ? S.P.indexOf(s) : skFind(S.P.length, m => S.P[m] < s), r = S.P[k] === s && wdSpan(t, S.T[k]); if (!r) return null; const place = (a, z) => [S.P[skFind(S.T.length, m => S.T[m] < a)], S.P[skFind(S.T.length, m => S.T[m] < z) - 1] + 1];
     put(t.slice(r[0], r[1]), ...place(r[0], r[1])); wdParts(t, r, S.T[k], (a, z) => put(t.slice(a, z), ...place(a, z)));
   } else {
-    const C = b.content, w0 = Math.max(0, s - 100), t = BM.textOf(C, w0, Math.min(BM.N, s + 100)), r = wdSpan(t, s - w0); if (!r) return null; let [a, z] = r; const row = x => Math.floor((w0 + x) / BM.COLS), edge = x => row(x) * BM.COLS + BM.COLS - w0;   // edge: where the line of letter x ends
+    const C = b.content, w0 = Math.max(0, s - 100), t = BM.textOf(C, w0, Math.min(BM.N, s + 100)), r = wdSpan(t, s - w0); if (!r) return null; let [a, z] = r; if (skDict(b)) { put(t.slice(a, z), w0 + a, w0 + z); return Object.assign({ at: s, tries: out }, out[0]); } const row = x => Math.floor((w0 + x) / BM.COLS), edge = x => row(x) * BM.COLS + BM.COLS - w0;   // edge: where the line of letter x ends
     // a word divided with a hyphen at the end of a line: both halves
     const rest = (x, y) => t.slice(x, y).trim() === ''; if (t[z] === '-' && edge(z) < t.length && rest(z + 1, edge(z)) && WD_IN.test(t[edge(z)])) { const q = wdSpan(t, edge(z)); put(t.slice(a, z) + t.slice(q[0], q[1]), w0 + a, w0 + q[1]); put(t.slice(a, z) + '-' + t.slice(q[0], q[1]), w0 + a, w0 + q[1]); }
     else if (row(a) > 0 && (w0 + a) % BM.COLS === 0) { let h = a - 1; while (h > 0 && t[h] === ' ' && row(h) === row(a) - 1) h--; if (t[h] === '-' && row(h) === row(a) - 1 && WD_IN.test(t[h - 1] || '')) { const q = wdSpan(t, h - 1); put(t.slice(q[0], q[1]) + t.slice(a, z), w0 + q[0], w0 + z); put(t.slice(q[0], q[1]) + '-' + t.slice(a, z), w0 + q[0], w0 + z); } }
@@ -56,7 +56,7 @@ function wdWord(b, s) {
 function wdParts(t, r, j, put) { const q = t.slice(r[0], r[1]); if (!/[\u2010-]/.test(q)) return; let a = j, z = j; while (a > r[0] && !/[\u2010-]/.test(t[a - 1])) a--; while (z < r[1] && !/[\u2010-]/.test(t[z])) z++; put(a, z); }   // of "well-known" the part he touched
 // the letter of the book under a point of the screen, or the nearest one within reach (a finger is wider than a letter); -1: none, or the letters are too small to choose one
 function wdGrid(r, p, x, y, reach) {
-  const cw = r.width / BM.COLS, ch = r.height / BM.LINES, C = st.book.content, s0 = p * BM.PAGE, u = (x - r.left) / cw, v = (y - r.top) / ch, real = !!(st.book.fb && st.book.fb.src); if (!(cw >= 3)) return -1; let best = -1, d = reach;
+  const cw = r.width / BM.COLS, ch = r.height / BM.LINES, C = st.book.content, s0 = p * BM.PAGE, u = (x - r.left) / cw, v = (y - r.top) / ch, real = skTrue(st.book); if (!(cw >= 3)) return -1; let best = -1, d = reach;
   for (let l = Math.max(0, Math.floor(v - reach / ch)); l <= Math.min(BM.LINES - 1, v + reach / ch); l++) for (let c = Math.max(0, Math.floor(u - reach / cw)); c <= Math.min(BM.COLS - 1, u + reach / cw); c++) { const i = s0 + l * BM.COLS + c; if (!wdAlnum(C[i]) && !(real && C[i] === 31)) continue; const k = Math.hypot(Math.max(0, Math.abs(c + 0.5 - u) - 0.5) * cw, Math.max(0, Math.abs(l + 0.5 - v) - 0.5) * ch); if (k < d) { d = k; best = i; } } return best;
 }
 function wdFlow(x, y, reach) { // the reading view: the block at that height, the line in it, the letter in that
@@ -76,7 +76,8 @@ function wdAt(x, y, touch) {
 // ---------- marks: letters s .. e of the book, in the view that is up ----------
 function wdMark(s, e, cls) {
   const b = st.book, C = b.content; if (WB.on) { skWhole(); return; } if (SP.on) { $('spBook').querySelectorAll('.leaf').forEach(l => { const p = +l.dataset.p; if (p >= 0 && p < BM.PAGES) skWrap(l.querySelector('pre'), skOnPage(C, p, s, e).map(r => [...r, cls])); }); return; } if (!RV.on) { skWrap($('pageText'), skOnPage(C, b.page, s, e).map(r => [...r, cls])); return; }
-  const L = skFlowOf(b).blocks; let i = skFind(L.length, m => skStart(L[m]) <= s) - 1; for (i = Math.max(0, i); i < L.length && skStart(L[i]) < e; i++) { const el = flowBlock(i); if (!el || L[i].toc || !skSpots(b, i)) continue; const r = skInBlock(b, i, s, e, skShown(L[i].t, skText(el))); if (r) skWrap(el, [[r[0], r[1], cls]]); }
+  const L = skFlowOf(b).blocks; if (skDict(b)) { const i = skBlock(b, s), el = i >= 0 && flowBlock(i), r = el && skInBlock(b, i, s, e, skShown(L[i].t, skText(el))); if (r) skWrap(el, [[r[0], r[1], cls]]); return; }
+  let i = skFind(L.length, m => skStart(L[m]) <= s) - 1; for (i = Math.max(0, i); i < L.length && skStart(L[i]) < e; i++) { const el = flowBlock(i); if (!el || L[i].toc || !skSpots(b, i)) continue; const r = skInBlock(b, i, s, e, skShown(L[i].t, skText(el))); if (r) skWrap(el, [[r[0], r[1], cls]]); }
 }
 function wdUnmark() { for (const r of [$('pageText'), $('flowText'), $('spBook')]) skStrip(r, 'wd'); if (WB.on) skWhole(); }
 function wdRects() { // where the marked word is on the screen: one box, or null
@@ -85,8 +86,9 @@ function wdRects() { // where the marked word is on the screen: one box, or null
 }
 
 // ---------- the card ----------
-function wdOpen(s, say) { // the word at letter s
-  const b = st.book, w = b && s >= 0 && wdWord(b, s); if (!w) return false; WD.lang = wdLang(b); WD.pass = false; wdTake(w); WD.all = false; WD.on = true; wdEl.classList.remove('hidden', 'top'); wdLook(); return true;
+function wdOpen(s) { // the word at letter s
+  const b = st.book, w = b && s >= 0 && wdWord(b, s); if (!w) return false; WD.lang = wdLang(b); if (skDict(b)) { const i = skBlock(b, s), S = i >= 0 && skSpots(b, i), D = wdDict(); if (S && S.T[S.P.indexOf(w.s)] < skFlowOf(b).blocks[i].h && D.has(b.fb.code)) WD.lang = b.fb.code; }   // the head of an article is a word of that language, the rest is English
+  WD.pass = false; wdTake(w); WD.all = false; WD.on = true; wdEl.classList.remove('hidden', 'top'); wdLook(); return true;
 }
 function wdTake(w) { wdUnmark(); WD.w = w; wdMark(w.s, w.e, 'wd'); }
 async function wdLook(word) { // word: one that does not stand here (a tap on a word in the card)
@@ -131,10 +133,10 @@ function wdPlace() {
 }
 function wdShut() { if (!WD.on) return false; WD.on = false; WD.seq++; WD.w = null; WD.a = null; if (document.activeElement && wdEl.contains(document.activeElement)) document.activeElement.blur(); wdEl.classList.add('hidden'); wdUnmark(); return true; }
 function wdStep(d) { // the word before, the next one: a finger does not always hit
-  const b = st.book, w = WD.w; if (!w) return; const C = b.content, p = Math.floor(w.s / BM.PAGE), lo = RV.on && !SP.on && !WB.on ? 0 : p * BM.PAGE, hi = lo ? lo + BM.PAGE : RV.on && !SP.on && !WB.on ? BM.N : BM.PAGE; let i = d > 0 ? w.e : w.s - 1; for (let n = 0; n < 900 && i >= lo && i < hi; n++, i += d) if (wdAlnum(C[i]) || b.fb && b.fb.src && C[i] === 31) { const q = wdWord(b, i); if (!q || RV.on && !SP.on && !WB.on && skBlock(b, i) < 0) continue; WD.pass = false; wdTake(q); WD.all = false; const r = wdRects(); if (r && RV.on && !SP.on && !WB.on) { const t = paperTop(); if (r.top < t + 20 || r.bottom > t + flowEl.clientHeight - 20) flowEl.scrollTop += r.top - t - flowEl.clientHeight * 0.35; } wdLook(); return; }
+  const b = st.book, w = WD.w; if (!w) return; const C = b.content, p = Math.floor(w.s / BM.PAGE), lo = RV.on && !SP.on && !WB.on ? 0 : p * BM.PAGE, hi = lo ? lo + BM.PAGE : RV.on && !SP.on && !WB.on ? BM.N : BM.PAGE; let i = d > 0 ? w.e : w.s - 1; for (let n = 0; n < 900 && i >= lo && i < hi; n++, i += d) if (wdAlnum(C[i]) || skTrue(b) && C[i] === 31) { const q = wdWord(b, i); if (!q || RV.on && !SP.on && !WB.on && skBlock(b, i) < 0) continue; WD.pass = false; wdTake(q); WD.all = false; const r = wdRects(); if (r && RV.on && !SP.on && !WB.on) { const t = paperTop(); if (r.top < t + 20 || r.bottom > t + flowEl.clientHeight - 20) flowEl.scrollTop += r.top - t - flowEl.clientHeight * 0.35; } wdLook(); return; }
 }
 // a passage: from the held word on to the one under the finger
-function wdPass(s) { const b = st.book, q = s >= 0 && wdWord(b, s), f = WD.from; if (!q || !f) return; const a = Math.min(f.s, q.s), z = Math.max(f.e, q.e); if (WD.w && WD.w.s === a && WD.w.e === z) return; if (a === f.s && z === f.e) { WD.pass = false; wdTake(f); wdLook(); return; } WD.seq++; WD.pass = true; wdTake({ s: a, e: z, at: a, text: wdPlain(b, a, z), tries: [] }); const n = WD.w.text.split(/\s+/).filter(x => WD_IN.test(x)).length; WD.a = null; $('wdHead').innerHTML = `<b>${BM.fmtInt(n)} words</b>`; $('wdSay').classList.add('hidden'); wdStill(); $('wdCopy').classList.remove('hidden'); wdLangs(); wdBody(`<p class="q">${esc(WD.w.text.length > 170 ? WD.w.text.slice(0, 110) + ' \u2026 ' + WD.w.text.slice(-50) : WD.w.text)}</p>`); }
+function wdPass(s) { const b = st.book, q = s >= 0 && wdWord(b, s), f = WD.from; if (!q || !f || skDict(b) && Math.floor(q.s / BM.COLS) !== Math.floor(f.s / BM.COLS)) return; const a = Math.min(f.s, q.s), z = Math.max(f.e, q.e); if (WD.w && WD.w.s === a && WD.w.e === z) return; if (a === f.s && z === f.e) { WD.pass = false; wdTake(f); wdLook(); return; } WD.seq++; WD.pass = true; wdTake({ s: a, e: z, at: a, text: wdPlain(b, a, z), tries: [] }); const n = WD.w.text.split(/\s+/).filter(x => WD_IN.test(x)).length; WD.a = null; $('wdHead').innerHTML = `<b>${BM.fmtInt(n)} words</b>`; $('wdSay').classList.add('hidden'); wdStill(); $('wdCopy').classList.remove('hidden'); wdLangs(); wdBody(`<p class="q">${esc(WD.w.text.length > 170 ? WD.w.text.slice(0, 110) + ' \u2026 ' + WD.w.text.slice(-50) : WD.w.text)}</p>`); }
 function wdPlain(b, s, e) { // letters s .. e as text: with the real letters where they are known
   if (b.fb && b.fb.src) { const L = skFlowOf(b).blocks, out = []; for (let i = Math.max(0, skBlock(b, s)); i < L.length && skStart(L[i]) < e; i++) { const S = skSpots(b, i); if (!S) continue; const a = skFind(S.P.length, m => S.P[m] < s), z = skFind(S.P.length, m => S.P[m] < e) - 1; if (z >= a) out.push(L[i].t.slice(S.T[a], S.T[z] + 1)); } if (out.length) return out.join('\n\n'); }
   return BM.textOf(b.content, s, e).replace(/ +/g, ' ').trim();
@@ -178,7 +180,7 @@ const wdMouseWord = e => e.pointerType === 'mouse' && !wdCoarse() && wdAt(e.clie
 const wdPageNow = () => SP.on ? SP.p : readerPage(st.book), wdViewKey = () => (WB.on ? 'w' : SP.on ? 's' + spLeft(SP.p) : RV.on ? 'f' + RV.p : 'p' + st.book.page) + WD.lang;
 function wdRuns(b, p) { const C = b.content, out = [], s0 = p * BM.PAGE; for (let i = s0; i < s0 + BM.PAGE;) { const c = C[i]; if (!(c >= 33 && c <= 58 || c >= 65 && c <= 90)) { i++; continue; } let e = i; while (e < BM.N && (C[e] >= 33 && C[e] <= 58 || C[e] >= 65 && C[e] <= 90)) e++; const before = i > 0 ? C[i - 1] : 0; if (e - i > 2 && e - i < 25 && !(i === s0 && (before >= 33 && before <= 58 || before >= 65 && before <= 90))) out.push([i, e, BM.textOf(C, i, e).toLowerCase()]); i = e; } return out; }
 async function wdWords(say) { // three letters and more, with no other letter beside them
-  const b = st.book, D = wdDict(); if (!WD.page || !b || !D || !D.many || WB.on) return; const key = wdViewKey(); if (WD.shown === key && !say) return; WD.shown = key; const me = WD.turn = (WD.turn || 0) + 1, P = SP.on ? [spLeft(SP.p), spLeft(SP.p) + 1].filter(p => p >= 0 && p < BM.PAGES) : [wdPageNow()], R = P.flatMap(p => wdRuns(b, p));
+  const b = st.book, D = wdDict(); if (!WD.page || !b || b.fb || !D || !D.many || WB.on) return; const key = wdViewKey(); if (WD.shown === key && !say) return; WD.shown = key; const me = WD.turn = (WD.turn || 0) + 1, P = SP.on ? [spLeft(SP.p), spLeft(SP.p) + 1].filter(p => p >= 0 && p < BM.PAGES) : [wdPageNow()], R = P.flatMap(p => wdRuns(b, p));
   const has = await D.many([...new Set(R.map(r => r[2]))], WD.lang).catch(() => ({})); if (me !== WD.turn || st.book !== b || !WD.page) return; for (const r of [$('pageText'), $('flowText'), $('spBook')]) skStrip(r, 'wr'); const hit = R.filter(r => has[r[2]]); for (const r of hit) wdMark(r[0], r[1], 'wr'); WD.found = hit.map(r => r[2]);
   if (say) { const n = WD.lang && D.langs().find(l => l.code === WD.lang), name = n ? n.name : ''; toast(!Object.keys(has).length && !hit.length ? 'No ' + name + ' word on ' + (P.length > 1 ? 'these pages.' : 'this page.') : hit.length + (hit.length === 1 ? ' word' : ' words') + ' of ' + name + '. Hold one to look it up.', 4000); }
 }
