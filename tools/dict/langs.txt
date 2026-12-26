@@ -1,0 +1,147 @@
+# The languages of the dictionaries. code of Wiktionary, continent, English name, own name, where
+en	Europe	English	English	Britain, Ireland, North America, Australia
+de	Europe	German	Deutsch	Germany, Austria, Switzerland
+fr	Europe	French	français	France, Belgium, Switzerland, Canada, West Africa
+es	Europe	Spanish	español	Spain, Latin America
+it	Europe	Italian	italiano	Italy, Switzerland
+pt	Europe	Portuguese	português	Portugal, Brazil, Angola, Mozambique
+nl	Europe	Dutch	Nederlands	Netherlands, Belgium
+ru	Europe	Russian	русский	Russia
+uk	Europe	Ukrainian	українська	Ukraine
+be	Europe	Belarusian	беларуская	Belarus
+pl	Europe	Polish	polski	Poland
+cs	Europe	Czech	čeština	Czechia
+sk	Europe	Slovak	slovenčina	Slovakia
+hu	Europe	Hungarian	magyar	Hungary
+ro	Europe	Romanian	română	Romania, Moldova
+bg	Europe	Bulgarian	български	Bulgaria
+sh	Europe	Serbo-Croatian	srpskohrvatski	Serbia, Croatia, Bosnia, Montenegro
+sl	Europe	Slovene	slovenščina	Slovenia
+mk	Europe	Macedonian	македонски	North Macedonia
+sq	Europe	Albanian	shqip	Albania, Kosovo
+el	Europe	Greek	ελληνικά	Greece, Cyprus
+sv	Europe	Swedish	svenska	Sweden, Finland
+da	Europe	Danish	dansk	Denmark
+nb	Europe	Norwegian (Bokmål)	norsk bokmål	Norway
+nn	Europe	Norwegian (Nynorsk)	norsk nynorsk	Norway
+is	Europe	Icelandic	íslenska	Iceland
+fo	Europe	Faroese	føroyskt	Faroe Islands
+fi	Europe	Finnish	suomi	Finland
+et	Europe	Estonian	eesti	Estonia
+lv	Europe	Latvian	latviešu	Latvia
+lt	Europe	Lithuanian	lietuvių	Lithuania
+ga	Europe	Irish	Gaeilge	Ireland
+gd	Europe	Scottish Gaelic	Gàidhlig	Scotland
+cy	Europe	Welsh	Cymraeg	Wales
+eu	Europe	Basque	euskara	Basque Country
+ca	Europe	Catalan	català	Catalonia, Andorra
+gl	Europe	Galician	galego	Galicia
+mt	Europe	Maltese	Malti	Malta
+lb	Europe	Luxembourgish	Lëtzebuergesch	Luxembourg
+zh	Asia	Chinese	中文	China, Taiwan, Singapore
+ja	Asia	Japanese	日本語	Japan
+ko	Asia	Korean	한국어	Korea
+hi	Asia	Hindi	हिन्दी	India
+ur	Asia	Urdu	اردو	Pakistan, India
+bn	Asia	Bengali	বাংলা	Bangladesh, India
+pa	Asia	Punjabi	ਪੰਜਾਬੀ	India, Pakistan
+mr	Asia	Marathi	मराठी	India
+gu	Asia	Gujarati	ગુજરાતી	India
+te	Asia	Telugu	తెలుగు	India
+ta	Asia	Tamil	தமிழ்	India, Sri Lanka
+kn	Asia	Kannada	ಕನ್ನಡ	India
+ml	Asia	Malayalam	മലയാളം	India
+ne	Asia	Nepali	नेपाली	Nepal
+si	Asia	Sinhala	සිංහල	Sri Lanka
+th	Asia	Thai	ไทย	Thailand
+lo	Asia	Lao	ລາວ	Laos
+km	Asia	Khmer	ខ្មែរ	Cambodia
+my	Asia	Burmese	မြန်မာ	Myanmar
+vi	Asia	Vietnamese	Tiếng Việt	Vietnam
+id	Asia	Indonesian	bahasa Indonesia	Indonesia
+ms	Asia	Malay	bahasa Melayu	Malaysia, Brunei, Singapore
+jv	Asia	Javanese	basa Jawa	Java
+tl	Asia	Tagalog	Tagalog	Philippines
+ceb	Asia	Cebuano	Sinugboanon	Philippines
+ar	Asia	Arabic	العربية	Middle East, North Africa
+he	Asia	Hebrew	עברית	Israel
+fa	Asia	Persian	فارسی	Iran, Afghanistan
+ps	Asia	Pashto	پښتو	Afghanistan, Pakistan
+kmr	Asia	Kurdish (Northern)	Kurmancî	Turkey, Syria, Iraq
+ckb	Asia	Kurdish (Central)	سۆرانی	Iraq, Iran
+tr	Asia	Turkish	Türkçe	Turkey, Cyprus
+az	Asia	Azerbaijani	azərbaycanca	Azerbaijan, Iran
+hy	Asia	Armenian	հայերեն	Armenia
+ka	Asia	Georgian	ქართული	Georgia
+kk	Asia	Kazakh	қазақша	Kazakhstan
+uz	Asia	Uzbek	oʻzbekcha	Uzbekistan
+ky	Asia	Kyrgyz	кыргызча	Kyrgyzstan
+tk	Asia	Turkmen	türkmençe	Turkmenistan
+tg	Asia	Tajik	тоҷикӣ	Tajikistan
+mn	Asia	Mongolian	монгол	Mongolia
+bo	Asia	Tibetan	བོད་སྐད	Tibet
+sw	Africa	Swahili	Kiswahili	Tanzania, Kenya, Uganda, Congo
+ha	Africa	Hausa	Hausa	Nigeria, Niger
+yo	Africa	Yoruba	Yorùbá	Nigeria, Benin
+ig	Africa	Igbo	Igbo	Nigeria
+am	Africa	Amharic	አማርኛ	Ethiopia
+om	Africa	Oromo	Afaan Oromoo	Ethiopia, Kenya
+so	Africa	Somali	Soomaali	Somalia, Djibouti
+ti	Africa	Tigrinya	ትግርኛ	Eritrea, Ethiopia
+arz	Africa	Egyptian Arabic	مصرى	Egypt
+ary	Africa	Moroccan Arabic	الدارجة	Morocco
+zu	Africa	Zulu	isiZulu	South Africa
+xh	Africa	Xhosa	isiXhosa	South Africa
+af	Africa	Afrikaans	Afrikaans	South Africa, Namibia
+st	Africa	Sotho	Sesotho	Lesotho, South Africa
+tn	Africa	Tswana	Setswana	Botswana, South Africa
+sn	Africa	Shona	chiShona	Zimbabwe
+ny	Africa	Chichewa	Chichewa	Malawi, Zambia
+mg	Africa	Malagasy	Malagasy	Madagascar
+rw	Africa	Kinyarwanda	Ikinyarwanda	Rwanda
+lg	Africa	Luganda	Luganda	Uganda
+ln	Africa	Lingala	lingála	Congo
+wo	Africa	Wolof	Wolof	Senegal, Gambia
+ak	Africa	Akan	Akan	Ghana
+tw	Africa	Twi	Twi	Ghana
+ee	Africa	Ewe	Eʋegbe	Ghana, Togo
+bm	Africa	Bambara	bamanankan	Mali
+ff	Africa	Fula	Fulfulde	West Africa
+kab	Africa	Kabyle	Taqbaylit	Algeria
+nv	North America	Navajo	Diné bizaad	United States
+nci	North America	Nahuatl (Classical)	Nāhuatlahtōlli	Mexico
+nah	North America	Nahuatl	Nāhuatl	Mexico
+nhn	North America	Nahuatl (Central)	Nahuatl	Mexico
+yua	North America	Maya (Yucatec)	Maayaʼ tʼàan	Mexico, Belize
+quc	North America	Kʼicheʼ	Qatzijobʼal	Guatemala
+ht	North America	Haitian Creole	kreyòl ayisyen	Haiti
+jam	North America	Jamaican Creole	Patwa	Jamaica
+chr	North America	Cherokee	ᏣᎳᎩ	United States
+oj	North America	Ojibwe	Anishinaabemowin	Canada, United States
+cr	North America	Cree	Nēhiyawēwin	Canada
+crk	North America	Plains Cree	Nēhiyawēwin	Canada
+iu	North America	Inuktitut	ᐃᓄᒃᑎᑐᑦ	Canada
+kl	North America	Greenlandic	kalaallisut	Greenland
+lkt	North America	Lakota	Lakȟótiyapi	United States
+qu	South America	Quechua	Runasimi	Peru, Bolivia, Ecuador
+gn	South America	Guarani	avañeʼẽ	Paraguay, Bolivia
+ay	South America	Aymara	aymar aru	Bolivia, Peru
+arn	South America	Mapudungun	Mapudungun	Chile, Argentina
+srn	South America	Sranan Tongo	Sranantongo	Suriname
+pap	South America	Papiamentu	Papiamentu	Aruba, Curaçao
+tpw	South America	Old Tupi	abáñe'enga	Brazil
+mi	Oceania	Māori	te reo Māori	New Zealand
+haw	Oceania	Hawaiian	ʻōlelo Hawaiʻi	Hawaii
+sm	Oceania	Samoan	gagana Sāmoa	Samoa
+to	Oceania	Tongan	lea fakatonga	Tonga
+fj	Oceania	Fijian	vosa Vakaviti	Fiji
+ty	Oceania	Tahitian	reo Tahiti	French Polynesia
+rap	Oceania	Rapa Nui	vānanga rapa nui	Easter Island
+tpi	Oceania	Tok Pisin	Tok Pisin	Papua New Guinea
+ho	Oceania	Hiri Motu	Hiri Motu	Papua New Guinea
+mh	Oceania	Marshallese	Kajin M̧ajeļ	Marshall Islands
+ch	Oceania	Chamorro	Fino' Chamoru	Guam
+bi	Oceania	Bislama	Bislama	Vanuatu
+pjt	Oceania	Pitjantjatjara	Pitjantjatjara	Australia
+la	Old languages	Latin	lingua Latina	Rome
+grc	Old languages	Ancient Greek	Ἑλληνική	Greece
