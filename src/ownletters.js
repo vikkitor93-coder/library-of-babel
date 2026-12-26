@@ -2,19 +2,19 @@
 // Words in their own letters. The library has 95 characters, so a word in another alphabet stands in a book as a mark that says which alphabet, and a spelling that can be turned back
 // letter by letter:  {c~kniga} = книга.  Wherever a page is drawn, the word is drawn in its own letters; the page itself, and so the book's place, stay as they are. This holds for every
 // book of the library that has such a mark in it, whoever wrote it. No net, no table of books: the rule is all there is.
-//   OWN.write(word)      a word of any language -> the mark, or the word itself where the library has its letters        OWN.pack(text)  the same for every word of a text
-//   OWN.read(mark)       '{c~kniga}' -> { t: 'книга', s: 'c' }, or null: then it is no mark                               OWN.text(text)  a text with its marks turned back
-//   OWN.line(line)       the marks in one line of a page: [{ a, b, t, rtl, s }], letters a to b of it. Neighbours that belong together are one
-//   OWN.groups(line)     for drawing: what follows a word moves up to it, as far as the next gap of two blanks, so that columns stay where they are
-//   OWN.html(text)       for the reading view       OWN.canvas(g, line, x, y, cw)   one line on a canvas       OWN.show(true | false)   own letters, or the page as it is in the library
-//   OWN.can(s, t)        has this device letters for that script? If not, the page's own spelling is shown, never empty boxes
+//   SCRIPTS.write(word)      a word of any language -> the mark, or the word itself where the library has its letters        SCRIPTS.pack(text)  the same for every word of a text
+//   SCRIPTS.read(mark)       '{c~kniga}' -> { t: 'книга', s: 'c' }, or null: then it is no mark                               SCRIPTS.text(text)  a text with its marks turned back
+//   SCRIPTS.line(line)       the marks in one line of a page: [{ a, b, t, rtl, s }], letters a to b of it. Neighbours that belong together are one
+//   SCRIPTS.groups(line)     for drawing: what follows a word moves up to it, as far as the next gap of two blanks, so that columns stay where they are
+//   SCRIPTS.html(text)       for the reading view       SCRIPTS.canvas(g, line, x, y, cw)   one line on a canvas       SCRIPTS.show(true | false)   own letters, or the page as it is in the library
+//   SCRIPTS.can(s, t)        has this device letters for that script? If not, the page's own spelling is shown, never empty boxes
 // The letter before the ~ :
 //   c Cyrillic (after GOST 7.79 B)   g Greek (Beta Code)   l Latin with accents   h Hebrew (Michigan-Claremont)   a Arabic (Buckwalter)   G Georgian   A Armenian   E Ethiopic (SERA)   C Cherokee
 //   d Devanagari  b Bengali  p Gurmukhi  j Gujarati  t Tamil  e Telugu  n Kannada  m Malayalam  s Sinhala (Harvard-Kyoto)   T Thai  L Lao  K Khmer  M Burmese  B Tibetan   J kana   H Hangul
 //   u Unicode numbers, four figures a letter: {u~732B} = 猫, for Chinese characters, which no spelling can give back
 // In every spelling: # and four figures = the letter with this Unicode number; _ keeps two letters apart that would be read as one ({c~det_skij}); other signs and figures stand for themselves.
 // =====================================================================
-const OWN = (function () {
+const SCRIPTS = (function () {
   'use strict';
   // a run of letters from `from` on, and how each is spelled ("." = no spelling of its own)
   const run = (from, list) => list.split(' ').map((t, i) => [String.fromCodePoint(from + i), t]).filter(x => x[1] !== '.'), pairs = list => list.split(' ').map(x => { const c = [...x]; return [c[0], c.slice(1).join('')]; });
@@ -165,4 +165,4 @@ const OWN = (function () {
   }
   return { write, pack, read, line, text, has, groups, word, html, canvas, show, can, scriptOf, S, FIND, FACE };
 })();
-if (typeof module !== 'undefined') module.exports = OWN; else window.OWN = OWN;
+if (typeof module !== 'undefined') module.exports = SCRIPTS; else window.SCRIPTS = SCRIPTS;

@@ -15,10 +15,10 @@ const BabelWhole = (() => {
     let { x, y, k } = view || {}; if (!(k > 0)) { k = Math.min((W - 8) / S.w, (H - 8) / S.h); x = (W - S.w * k) / 2; y = (H - S.h * k) / 2; }
     const V = { x, y, k, lead }, cw = k * dpr, ox = x * dpr, oy = y * dpr, what = { data, base: 0, first: 0, count: PAGES, nx: across, ny: S.rows, lead, cw, ox, oy, ver: 0 }, g = canvas.getContext('2d');
     layer.draw(what, canvas.width, canvas.height); g.clearRect(0, 0, canvas.width, canvas.height);
-    if (OWN.show() && k >= 2.4) { // words in their own letters, over the page's: where letters are large enough to be read
+    if (SCRIPTS.show() && k >= 2.4) { // words in their own letters, over the page's: where letters are large enough to be read
       g.textBaseline = 'alphabetic'; const f = Math.round(k * 1.66 * dpr * 100) / 100, c0 = Math.max(0, Math.floor(-ox / (COLS * cw))), c1 = Math.min(across - 1, Math.floor((canvas.width - ox) / (COLS * cw))), l0 = Math.max(0, Math.floor(-oy / (2 * cw))), l1 = Math.min(S.rows * LINES - 1, Math.floor((canvas.height - oy) / (2 * cw)));
       for (let r = l0; r <= l1; r++) for (let c = c0; c <= c1; c++) { const p = (r / LINES | 0) * across + c - lead; if (p < 0 || p >= PAGES) continue; const a = p * PAGE + (r % LINES) * COLS; let n = a; while (n < a + COLS && data[n] !== 91) n++; if (n === a + COLS) continue; let l = ''; for (let i = a; i < a + COLS; i++) l += String.fromCharCode(data[i] + 32);
-        const x = ox + c * COLS * cw, y = oy + r * 2 * cw; g.font = f + 'px ' + getComputedStyle(document.getElementById('pageText')).fontFamily; g.fillStyle = '#231b13'; OWN.canvas(g, l, x, y + cw * 1.5, cw, q => { g.fillStyle = 'rgb(255,252,244)'; g.fillRect(x + q.a * cw, y, (q.b - q.a) * cw, 2 * cw); g.fillStyle = '#231b13'; }); }
+        const x = ox + c * COLS * cw, y = oy + r * 2 * cw; g.font = f + 'px ' + getComputedStyle(document.getElementById('pageText')).fontFamily; g.fillStyle = '#231b13'; SCRIPTS.canvas(g, l, x, y + cw * 1.5, cw, q => { g.fillStyle = 'rgb(255,252,244)'; g.fillRect(x + q.a * cw, y, (q.b - q.a) * cw, 2 * cw); g.fillStyle = '#231b13'; }); }
     }
     if (COLS * cw > 24) { g.fillStyle = 'rgba(143,81,69,.45)'; for (let c = 0; c <= across; c++) g.fillRect(Math.round(ox + c * COLS * cw), oy, 1, S.h * cw); for (let r = 0; r <= S.rows; r++) g.fillRect(ox, Math.round(oy + r * LINES * 2 * cw), S.w * cw, 1); }
     /*@dev*/ if (window.BabelStage) { g.save(); g.scale(dpr, dpr); BabelStage.readout(g, { letters: cw }); g.restore(); } /*@/dev*/
