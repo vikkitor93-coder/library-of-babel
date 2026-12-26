@@ -9,7 +9,7 @@
 // =====================================================================
 const DICT = (function () {
   'use strict';
-  const D = typeof DICT_DATA !== 'undefined' ? DICT_DATA : { at: [], langs: [] }, FTY = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? require('./front-type.js') : { frontFold, frontCant, frontUnzip, ftInflate };
+  const D = typeof window !== 'undefined' && window.DICT_TEST ? window.DICT_TEST : typeof DICT_DATA !== 'undefined' ? DICT_DATA : { at: [], langs: [] }, FTY = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? require('./front-type.js') : { frontFold, frontCant, frontUnzip, ftInflate }, rough = typeof dbRough !== 'undefined' ? dbRough : require('./dict-book.js').dbRough;
   const KIND = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb', pn: 'pronoun', pp: 'preposition', po: 'postposition', c: 'conjunction', i: 'interjection', nu: 'number', N: 'name', ph: 'phrase', pr: 'proverb', 'x-': 'prefix', '-x': 'suffix', '-x-': 'part of a word', 'x-x': 'part of a word',
     d: 'determiner', ar: 'article', pt: 'particle', ct: 'contraction', ab: 'abbreviation', ch: 'character', sy: 'sign', l: 'letter', rt: 'root', cl: 'counting word', ro: 'in Latin letters' };
   const PARTS = ['Europe', 'Asia', 'Africa', 'North America', 'South America', 'Oceania', 'Old languages'], CREDIT = 'Wiktionary, CC BY-SA 4.0', full = () => D.at.length > 0 || !!W.DICT_BASE, W = typeof window !== 'undefined' ? window : {};
@@ -19,7 +19,7 @@ const DICT = (function () {
   // as the pages of the library spell it: schön -> schoen, þú -> thu, кот -> kot. Letters they have no spelling for stay what they are
   const MARKS = /[\u0591-\u05c7\u0610-\u061a\u064b-\u065f\u0670\u0640\u200b-\u200f\u00ad]/g, REST = /[^\p{L}\p{M}\p{N}]+/gu;
   function key(w) {
-    let s = String(w).normalize('NFC').toLowerCase(); if (/^[a-z0-9]*$/.test(s)) return s; s = s.replace(MARKS, '');
+    let s = String(w).normalize('NFC').toLowerCase(); if (/^[a-z0-9]*$/.test(s)) return s; s = rough(s.replace(MARKS, ''));
     let o = s; if (!/^[ -~]*$/.test(s)) o = FTY.frontCant(s).length ? [...s].map(c => { const r = FTY.frontFold(c); return r === '?' || r === '*' ? c : r; }).join('') : FTY.frontFold(s);
     const k = o.toLowerCase().replace(REST, ''); return k || s.trim();
   }
@@ -60,10 +60,11 @@ const DICT = (function () {
   }
 
   // ---------- one entry ----------
+  const LISTS = { '=1': 'The Intercontinental Dictionary Series', '=2': 'World Loanword Database' };
   function entry(line, lang) {
     const f = line.split('\t'), to = f[1][0] === '>';
     return to ? { lang, word: f[0], latin: '', sound: '', kind: '', mean: [], base: { word: f[2], how: f[1].slice(1) || 'form of' }, via: null, source: 'Wiktionary' }
-      : { lang, word: f[0], latin: f[2], sound: f[3], kind: KIND[f[1]] || f[1], mean: f.slice(4), base: null, via: null, source: 'Wiktionary' };
+      : { lang, word: f[0], latin: f[2], sound: f[3], kind: LISTS[f[1]] ? '' : KIND[f[1]] || f[1], mean: f.slice(4), base: null, via: null, source: LISTS[f[1]] || 'Wiktionary' };
   }
   const bare = w => String(w == null ? '' : w).normalize('NFC').replace(/[\u00ad\u200b-\u200f]/g, '').replace(/[\u2018\u2019\u02bc]/g, '\'').replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
   async function get(w, lang) { // the entries of a word, best first
@@ -88,7 +89,7 @@ const DICT = (function () {
     if (!l) return Object.assign(a, { state: 'off', say: 'There is no dictionary for this language.' }); if (!w) return Object.assign(a, { say: 'There is no word here.' });
     try {
       let L = await get(w, lang); const s = /^(.{2,})'s?$/i.exec(w); if (!L.length && s) L = await get(s[1], lang);   // the cat's
-      a.entries = (await follow(L.slice(0, 14), lang, 0)).slice(0, 24); if (a.entries.length) { a.state = 'ok'; a.link = link(a.entries[0].word); return a; }
+      a.entries = (await follow(L.slice(0, 14), lang, 0)).slice(0, 24); if (a.entries.length) { a.state = 'ok'; const o = [...new Set(a.entries.map(e => e.source))].filter(x => x !== 'Wiktionary'); if (o.length) a.credit = (a.entries.some(e => e.source === 'Wiktionary') ? CREDIT + '; ' : '') + o.join(' and ') + ', CC BY 4.0'; a.link = link(a.entries[0].word); return a; }
       a.near = await near(w, lang); a.say = 'Not in the ' + l.name + ' dictionary.'; return a;
     } catch (e) { return Object.assign(a, { state: 'away', say: e.code === 'often' ? 'Too many requests from here just now. Try again in a few minutes.' : 'This part of the dictionary is not on this device yet, and the net cannot be reached.' }); }
   }
@@ -118,6 +119,30 @@ const DICT = (function () {
     const k = key(bare(word)); if (!k || off() || kindOf() !== 'full') return []; let t; try { t = await file('a/' + hash(k, 7) % ALSO + '.z'); } catch (e) { return []; }
     const i = t.startsWith(k + '\t') ? 0 : t.indexOf('\n' + k + '\t') + 1; if (!i && !t.startsWith(k + '\t')) return []; const e = t.indexOf('\n', i); return [...t.slice(i + k.length + 1, e < 0 ? undefined : e)].map(c => D.langs[c.charCodeAt(0) - 35]).filter(Boolean).slice(0, 12).map(l => ({ code: l.code, name: l.name }));
   }
-  return { look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
+  // ---------- as books: a volume of a dictionary is a book like any other, its text decides where it stands (dict-book.js). id: dict<version>-<language>-<c: the common words, v: all><volume> ----------
+  const item = id => {
+    const m = /^dict([a-z0-9]+)-([a-z]+)-([cv])(\d+)$/.exec(id || ''), l = m && m[1] === String(D.name || '') && byCode.get(m[2]); if (!l) return null; const ed = m[3], k = +m[4], n = ed === 'c' ? l.common || 0 : l.vols || 0; if (k < 1 || k > n) return null;
+    const a = dictMeta(l, ed, k, n, 0); return { id, kind: 'dict', slip: l.name, vol: true, home: '', fill: 'blank', seed: 1, dict: { code: l.code, ed, k, n }, ed: [{ lang: 'en', name: 'English', title: a.title + (a.by ? ', ' + a.by.charAt(0).toLowerCase() + a.by.slice(1) : ''), by: '', year: '', note: l.where, credit: a.credit }] };
+  };
+  const bookId = (code, ed, k) => 'dict' + D.name + '-' + code + '-' + ed + k;
+  // the volumes of one language: [{ ed, vols: [id, ...] }], the common words first
+  const books = code => { const l = byCode.get(code), ids = (ed, n) => Array.from({ length: n || 0 }, (_, i) => bookId(code, ed, i + 1)); return l ? [{ ed: 'c', vols: ids('c', l.common) }, { ed: 'v', vols: ids('v', l.vols) }].filter(x => x.vols.length) : []; };
+  async function volume(id) { // the book, as FP.book gives it
+    const it = item(id); if (!it) throw new Error('This page does not have this dictionary.'); if (off()) throw new Error('The dictionaries are on the public page. This app cannot reach them.');
+    const { code, ed, k, n } = it.dict, l = byCode.get(code), e = it.ed[0]; let t; try { t = await file('b/' + code + '/' + ed + k + '.z'); } catch (x) { throw new Error(x.code === 'often' ? 'too many requests from here just now. Try again in a few minutes.' : 'this volume is not on this device yet, and the net cannot be reached.'); }
+    const arts = dictArts(t), s = dictSet(arts, dictMeta(l, ed, k, n, arts.length)), flow = s.flow; delete s.flow;
+    return Object.assign({ key: id + '|en', id, lang: 'en', kind: 'dict', fill: 'blank', ed: e, title: e.title, by: '', src: null, arts, mkFlow: () => flow, code }, s);
+  }
+  // where a word stands: { id, page, run: [from, to] }, or null. In the common words first
+  async function where(code, word) {
+    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const h = [a.word, dbKey(dbHead(a.word, a.latin))];
+    const I = await index(code); for (const ed of ['c', 'v']) { const V = I.books[ed]; if (!V) continue; const k = Math.max(0, under(V.map(v => v[0]), h[1])) + 1; for (const j of [k, k - 1]) { if (j < 1) continue; const id = bookId(code, ed, j), B = await FP.book(id, 'en'), i = B.arts.findIndex(a => a.word === h[0]); if (i >= 0) { const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].head.length)] }; } } }
+    return null;
+  }
+  // a volume that was taken from its shelf in the library: known by its title page
+  function byTitle(head) {
+    const w = head.replace(/\s+/g, ' ').trim(); for (const l of D.langs) { const t = frontFold(l.name.toUpperCase()) + (l.list ? ' WORD LIST' : ' DICTIONARY'); if (!w.startsWith(t)) continue; const m = /[Vv]olume (\d+) of (\d+)/.exec(w), ed = /common words/.test(w) ? 'c' : 'v'; return bookId(l.code, ed, m ? +m[1] : 1); } return null;
+  }
+  return { item, books, volume, where, byTitle, credits: true, look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
 })();
 if (typeof module !== 'undefined') module.exports = DICT; else window.DICT = DICT;
