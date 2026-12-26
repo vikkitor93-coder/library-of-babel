@@ -6453,7 +6453,7 @@ function postInit() {
   // to sixteen times the glow when it stood just between them as when it stood across them, and its halo blinked with every hair the view moved
   POST.down0 = postMat(`uniform sampler2D t; uniform vec2 px; uniform float dy;
     vec3 f(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; float w = max(0.0, dot(l, vec3(0.3, 0.5, 0.2)) - 0.93), a = 1.0 - c.a; if (dy < 0.999) a = max(0.0, a - ${POST.glow}) / (1.0 - ${POST.glow}); return l * max(0.0, a - ${POST.mark}) * 1.55 + l * w * 0.5; }
-    vec3 one(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; return l * (max(0.0, 1.0 - c.a - ${POST.glow}) / (1.0 - ${POST.glow}) * 1.26 / max(max(l.r, max(l.g, l.b)), 0.02) + max(0.0, dot(l, vec3(0.3, 0.5, 0.2)) - 0.93) * 0.5); }
+    vec3 one(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; float g = max(0.0, 1.0 - c.a - ${POST.glow}) / (1.0 - ${POST.glow}); return l * (g * 1.26 / max(max(l.r, max(l.g, l.b)), max(g, 0.02)) + max(0.0, dot(l, vec3(0.3, 0.5, 0.2)) - 0.93) * 0.5); }
     void main() {
       vec3 s = vec3(0.0), n = s; if (dy > 0.0) s = 0.25 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0)));
       if (dy < 0.999) { for (int i = 0; i < 16; i++) { float k = float(i), y = floor(k * 0.25); n += one(vec2(k - 4.0 * y, y) - 1.5); } s = mix(n * 0.0625, s, dy); }
