@@ -290,7 +290,8 @@ useSteps.had = new WeakSet();
 // Somebody stands waiting for the library: what is not in the first picture, or comes in softly, is made after it, in small steps between the pictures: the people, the snapshot in the bathroom mirror,
 // the shaders of things that are only seen when he does something, and how much the simple far view costs. When nobody waits (behind the first screen) all of it is made before the library counts as ready
 const LATER = { list: [], p: null, names: [] };
-function later(name, f) { if (waited() !== 'world' || SAFE.on) return false; LATER.list.push(f); LATER.names.push(name); return true; }
+const ALLATONCE = /[?&]seed=/.test(location.search);      // the address of the tests, straight into the library: they look at everything right away
+function later(name, f) { if (waited() !== 'world' || SAFE.on || ALLATONCE) return false; LATER.list.push(f); LATER.names.push(name); return true; }
 function laterRun() {
   return LATER.p || (LATER.p = (async () => { await nap(60); for (let bad = 0; LATER.list.length;) { const lost = PACE.lost; try { await LATER.list[0](); } catch (e) { if (PACE.lost !== lost && bad++ < 3) { await picBack(); continue; } safeLog('after the first picture: ' + e.message); } LATER.list.shift(); START.marks.push([LATER.names.shift() + ' made', Math.round(performance.now())]); } })().finally(() => { LATER.p = null; NPC.hold = false; if (!NPC.fadeT) LK.U.uPAll.value = 1; }));
 }

@@ -20,7 +20,7 @@ const whenIdle = () => new Promise(r => { if (window.requestIdleCallback) reques
 async function breath(job) {
   const lost = PACE.lost; PACE.n++;
   for (;;) {
-    aheadMarks(); const w = waited(), b = veiled(); if (PACE.lost !== lost) throw LOSTPIC;
+    aheadMarks(); const w = waited(), b = veiled(); if (PACE.lost !== lost) throw LOSTPIC; /*@dev*/ if (window.__hold === job) { await nap(40); continue; } /*@/dev*/      // __hold: a test wants to see what it is like meanwhile
     if (w === job) { if (PACE.n % 3 && !document.hidden) await nextTask(); else await startPause(); break; }
     if (w || job === 'lobby' && !b || b && (document.hidden || performance.now() - PACE.tap < 120 && ++PACE.held < 12)) { await nap(w ? 60 : document.hidden || !b ? 400 : 40); continue; }
     PACE.held = 0; if (b) await whenIdle(); else await startPause(); if (waited() && waited() !== job) continue; break;
