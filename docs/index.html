@@ -17588,12 +17588,13 @@ function mirFrame(now, dt) {
 // ---------- the panel ----------
 const mirFree = () => { const r = $('mirSheet').getBoundingClientRect(), W = innerWidth, H = innerHeight, top = 58; return r.width < W * 0.72 ? { x: r.left / 2, y: (top + H) / 2, w: r.left, h: H - top } : { x: W / 2, y: (top + r.top) / 2, w: W, h: Math.max(80, r.top - top) }; };   // what the panel leaves of the picture
 function mirAim() { // where to stand and look so that the whole figure, or its head, fills what the panel leaves free
-  const f = mirFree(), H = innerHeight, t = Math.tan(T.fov * Math.PI / 360), h = MIR.f ? MIR.f.p.h : 1.72, head = MIR.tab === 'hair', span = head ? 0.60 : h + 0.27, wide = head ? 0.56 : 0.95, cy = head ? h * 0.925 : h * 0.5 + 0.05, far = Math.max(span * H / (2 * t * f.h), wide * H / (2 * t * f.w)), D = Math.max(head ? 0.42 : 1.15, Math.min(3.4, far / 2)), eye = head ? h * 0.935 : 1.30;
-  return { z: MIRROR.z - D, eye, pitch: Math.atan2(cy - eye, 2 * D), ox: innerWidth / 2 - f.x, oy: H / 2 - f.y };
+  const f = mirFree(), H = innerHeight, t = Math.tan(T.fov * Math.PI / 360), h = MIR.f ? MIR.f.p.h : 1.72, head = MIR.tab === 'hair' && !MIR.demo, span = head ? 0.60 : h + 0.27, wide = head ? 0.56 : 0.95, cy = head ? h * 0.925 : h * 0.5 + 0.05, far = Math.max(span * H / (2 * t * f.h), wide * H / (2 * t * f.w)), D = Math.max(head ? 0.42 : 1.15, Math.min(3.4, far / 2)), eye = head ? h * 0.935 : 1.30;
+  return { z: MIRROR.z - D, eye, top: f.y - (h + 0.06 - cy) * H / (4 * t * D), pitch: Math.atan2(cy - eye, 2 * D), ox: innerWidth / 2 - f.x, oy: H / 2 - f.y };
 }
 function mirStand(dt) {
   const v = MIR.view, a = mirAim(), k = dt ? 1 - Math.exp(-dt * 5.5) : 0, m = LOB.me; for (const q of ['z', 'eye', 'pitch', 'ox', 'oy']) { v[q] += (a[q] - v[q]) * k; if (Math.abs(a[q] - v[q]) < 1e-4) v[q] = a[q]; } v.x += -v.x * k; if (Math.abs(v.x) < 1e-4) v.x = 0; let t = (Math.PI - v.yaw) % (2 * Math.PI); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; v.yaw += Math.abs(t) < 1e-4 ? t : t * k;
-  m.x = v.x; m.z = v.z; m.yaw = v.yaw; m.pitch = v.pitch; m.y = 0; LOB.vy = 0; MIR.lift = v.eye - LOB.eye; mirShift(v.ox, v.oy);
+  m.x = v.x; m.z = v.z; m.yaw = v.yaw; m.pitch = v.pitch; m.y = 0; LOB.vy = 0; MIR.lift = v.eye - LOB.eye;
+  const up = MIR.f && MIR.f.y > 0 ? MIR.f.y * innerHeight / (4 * Math.tan(T.fov * Math.PI / 360) * (MIRROR.z - v.z)) : 0; mirShift(v.ox, v.oy - Math.max(0, up - Math.max(0, a.top - 72)));   // in a jump the view goes up with the head, before that would leave the picture
   if (MIR.spin) MIR.turn += MIR.spin * 2.4 * dt;
 }
 function mirShift(x, y) { const c = LD.cam, w = innerWidth, h = innerHeight, k = [w, h, Math.round(x * 2) / 2, Math.round(y * 2) / 2].join(); if (MIR.shift === k) return; MIR.shift = k; if (x || y) c.setViewOffset(w, h, Math.round(x * 2) / 2, Math.round(y * 2) / 2, w, h); else c.clearViewOffset(); LOB.bust++; }
