@@ -131,6 +131,12 @@ The Listen button. It reads with the phone's own voice. None of what follows is 
   Salka (Icelandic), trained on Talromur (Reykjavik University), CC BY 4.0, https://repository.clarin.is/repository/xmlui/handle/20.500.12537/312
   eSpeak NG (the sounds of words), GPL 3.0 or later, https://github.com/espeak-ng/espeak-ng , also built for browsers as @diffusionstudio/piper-wasm 1.0.0
   ONNX Runtime Web 1.22.0 and 1.31.1, MIT, https://github.com/microsoft/onnxruntime
+
+
+The world map of the site owner's page comes from the store server: country shapes of Natural Earth 1:110m (public domain,
+https://www.naturalearthdata.com), by way of world-atlas (ISC licence, Copyright 2013-2019 Michael Bostock). Permission to use, copy,
+modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright
+notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES.
 -->
 <html lang="en">
 <head>
@@ -773,10 +779,12 @@ window.BabelKeys = (function () {
   const PROFILE = ['who', 'state', 'before-square', 'books', 'bm', 'finds', 'own', 'own.*', 'lay', 'life', 'read', 'lang', 'front', 'rbtemp', 'rbref', 'rblang', 'sent', 'recent',
     'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'imm', 'roomTools', 'hung', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
     'freported', 'reported', 'seed', 'nonudge', 'open', 'timeRate',
-    'giver', 'collas'];   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
+    'giver', 'collas',   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
+    'myNames'];   // the names given to books (names-app.js), each with the secret that lets this player change it
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
   const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
-    'stored', 'unsaved', 'filed', 'nudged'];
+    'stored', 'unsaved', 'filed', 'nudged',
+    'count', 'noCount'];   // the visit count (visits.js): his own switch, and the owner's "do not count this device"
   const EACH = ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last'];   // of the device, but about one player's things: one for each
   // IndexedDB 'babel-look2', store 'places': all of it is the player's. These are the kinds of name there are
   const PLACES = ['own:*', 'p*', 'gal-*', 'paint-meta', 'paint-t*'];
@@ -2247,9 +2255,20 @@ const BabelShare = (function () {
   }
   // in groups, to be read and typed
   const show = c => c.match(new RegExp('.{1,' + (c.length > 24 ? 8 : 4) + '}', 'g')).join('-');
-  // what a pasted line or the part of an address after # holds: { code } | { old: 'babel:...' } | { id } (kept in a store) | null
+  // ---------- names that people give their books. The store keeps the code a name stands for; the server has the same rules (servers/share) ----------
+  const NAME_MIN = 3, NAME_MAX = 40, FOLD = { '\u00fe': 'th', '\u00e6': 'ae', '\u00f0': 'd', '\u00f8': 'o', '\u00df': 'ss', '\u0153': 'oe', '\u0111': 'd', '\u0142': 'l', '\u0127': 'h', '\u0131': 'i' };
+  const RESERVED = ['admin', 'owner', 'help', 'lobby', 'library', 'babel', 'library-of-babel', 'librarian', 'official', 'moderator', 'support', 'name', 'names', 'share', 'home', 'menu', 'map', 'settings', 'desk', 'found', 'test', 'null', 'undefined'];
+  // what is typed, brought into the form of a name: small letters a to z, digits, single hyphens inside
+  const nameFold = s => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f'\u2019]/g, '').replace(/[^\x00-\x7f]/g, c => FOLD[c] || ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  // does it read as a share code: do its two check characters fit?
+  const readsAsCode = n => { const d = Array.from(clean(n), c => ABC.indexOf(c)); if (d.length < 3 || d.indexOf(-1) >= 0) return false; const [a, b] = sums(d); return !a && !b; };
+  // '' when a name can be had, else why not. A name has a letter, so it is never a floor or a book number
+  const nameProblem = n => (n.length < NAME_MIN ? 'short' : n.length > NAME_MAX ? 'long' : !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(n) ? 'shape' : !/[a-z]/.test(n) ? 'digits' : readsAsCode(n) ? 'code' : RESERVED.includes(n) ? 'reserved' : '');
+
+  // what a pasted line or the part of an address after # holds: { code } | { old: 'babel:...' } | { id } (kept in a store) | { name } (after "name=") | null
   function find(s) {
     let t = String(s || '').trim(); const h = t.lastIndexOf('#'); if (h >= 0) t = t.slice(h + 1).split(/\s/)[0]; try { t = decodeURIComponent(t); } catch (e) { }
+    if (/^name=/i.test(t)) { const name = nameFold(t.slice(5)); return nameProblem(name) ? null : { name }; }
     const old = /babel:[A-Za-z0-9_-]{4,}/.exec(t.replace(/\s+/g, '')); if (old) return { old: old[0] };
     if (t[0] === '~') { const [id, extra, more] = t.slice(1).split('~'), up = String(id).toUpperCase(); return more == null && /^[2-9A-HJKMNP-Z]{7,32}$/.test(up) ? { id: up, extra: extra ? clean(extra) : '' } : null; }
     return /^[A-Za-z0-9\s\-\u2010-\u2015]{6,}$/.test(t) ? { code: clean(t) } : null;
@@ -2265,7 +2284,7 @@ const BabelShare = (function () {
     origin: 'The online store takes nothing from this page.', bad: 'What the online store sent could not be read.', none: 'This link needs the online store, which this page does not have.', other: 'The online store did not take the request. Try again later.'
   };
   const storeErr = k => Object.assign(new Error(WHY[k]), { store: k });
-  const errKind = (status, what) => status === 404 ? 'unknown' : what === 'too_big' ? 'size' : /^(full|slow_down|busy|origin)$/.test(what) ? what : 'other';
+  const errKind = (status, what) => status === 404 ? 'unknown' : what === 'too_big' ? 'size' : /^(full|slow_down|busy|origin|taken|not_yours)$/.test(what) ? what : 'other';
   function httpStore(address) {
     const at = address.replace(/\/+$/, '');
     async function ask(path, opt, take) {
@@ -2276,7 +2295,10 @@ const BabelShare = (function () {
     }
     return {
       async put(bytes) { if (bytes.length > MAXBYTES) throw storeErr('size'); const j = await ask('/s', { method: 'POST', body: bytes }, r => r.json()); if (!j || !/^[2-9A-HJKMNP-Z]{7,32}$/.test(j.id)) throw storeErr('other'); return j.id; },
-      async get(id) { return new Uint8Array(await ask('/s/' + id, {}, r => r.arrayBuffer())); }
+      async get(id) { return new Uint8Array(await ask('/s/' + id, {}, r => r.arrayBuffer())); },
+      // names: { code } | { free: true } | { held: true }; a change: POST /n (take) or /n/<name>
+      async name(name) { const j = await ask('/n/' + name, {}, r => r.json()); if (!j || !(typeof j.code === 'string' || j.free || j.held)) throw storeErr('other'); return j; },
+      async nameSend(name, body) { return ask(name ? '/n/' + name : '/n', { method: 'POST', body: JSON.stringify(body) }, r => r.json()); }
     };
   }
   // what is kept there: 'B' 'L', version 1, the type, then
@@ -2309,7 +2331,7 @@ const BabelShare = (function () {
 
   // SHORT: with a store, a longer code is kept there. MAX: without one (or when it cannot be reached), the longest code still handed on
   const address = typeof window !== 'undefined' && window.BABEL_BUILD && window.BABEL_BUILD.store;
-  return { ABC, SHORT: 100, MAX: 130, FOUND, PLACE, OWN, WHY, store: address ? httpStore(address) : null, encode, decode, show, clean, find, valid, hash, packText, unpackText, packEntry, packPlace, unpackEntry };
+  return { ABC, NAME_MAX, nameFold, nameProblem, SHORT: 100, MAX: 130, FOUND, PLACE, OWN, WHY, store: address ? httpStore(address) : null, encode, decode, show, clean, find, valid, hash, packText, unpackText, packEntry, packPlace, unpackEntry };
 })();
 if (typeof window !== 'undefined') window.BabelShare = BabelShare;
 
@@ -2324,7 +2346,7 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
     box.innerHTML = '<div style="font:500 19px/1.3 Oswald,sans-serif;letter-spacing:.02em"></div><p style="margin:6px 0 10px;font:14px/1.4 Oswald,sans-serif;color:#cbc1ab"></p><button type="button" style="width:100%;max-width:280px;min-height:48px;font:500 17px/1.2 Oswald,sans-serif;border-radius:6px;background:#e8cb93;color:#1c140a;border:1px solid #fff0cf"></button>';
     box.children[0].textContent = head; box.children[1].textContent = text; box.children[2].textContent = label; box.children[2].onclick = act; if (!text) box.children[1].style.display = 'none';
   }
-  const offer = () => card('A book was shared with you', '', 'Open it', () => { if (S.open) S.open(); else { S.wanted = true; S.note.busy(); } });
+  const offer = () => card('A book was shared with you', S.pending && S.pending.name ? 'Its name is ' + S.pending.name + '.' : '', 'Open it', () => { if (S.open) S.open(); else { S.wanted = true; S.note.busy(); } });
   const load = got => { if (got.id == null || !S.store) return; S.loading = S.store.get(got.id); S.loading.catch(e => { if (S.pending === got) S.note.failed(got, e); }); };
   S.note = {
     offer, gone, load,
@@ -2337,8 +2359,10 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
   };
   function arrive(url) {
     const at = String(url).indexOf('#'), h = at < 0 ? '' : String(url).slice(at + 1); if (!h) return false;
-    if (!/^[\w~%:.\-]+$/.test(h) || /^coll~/.test(h)) return false;   // coll~: a collection (coll.js)
+    const named = /^name=/i.test(h);
+    if (!named && (!/^[\w~%:.\-]+$/.test(h) || /^coll~/.test(h))) return false;   // coll~: a collection (coll.js)
     const got = S.find('#' + h);
+    if (named) { if (!got) S.note.fail('There is no book with such a name.'); else if (!S.store) S.note.fail('Names cannot be reached from this copy of the page.'); else { S.pending = got; offer(); } return true; }
     if (!got || got.code && !S.valid(got.code) || got.extra && !S.valid(got.extra)) S.note.fail(); else if (got.id != null && !S.store) S.note.fail(S.WHY.none); else { S.pending = got; offer(); load(got); }
     return true;
   }
@@ -2904,6 +2928,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
   <button type="button" id="mWalk"><b>Walk to it</b><span>Stand in front of its shelf. The book glows.</span></button>
   <button type="button" id="mPut"><b>Put with the books worth reading</b><span>With a slip and a name, on this device.</span></button>
   <button type="button" id="mCopy"><b>Copy place</b><span>A short code for this book and page, to send to somebody.</span></button>
+  <button type="button" id="mName"><b>Give it a name</b><span>Friends type the name and get this book.</span></button>
   <button type="button" id="mText"><b id="mTextT">Copy this page</b><span>Its 40 lines, as they stand on the page.</span></button>
 </div></section>
 <section id="rToc" class="sheet half over hidden" aria-label="Contents"><div class="sh-head"><h2>Contents</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body mo" id="tocList"></div></section>
@@ -2998,7 +3023,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">Open a book there</div><p class="small">Leave empty to just stand there.</p>
     <div class="row"><label>Shelf, 1 to 8 <input id="gShelf" type="number" inputmode="numeric" min="1"></label><label>Book, 1 to 1,600 <input id="gVol" type="number" inputmode="numeric" min="1"></label><label>Page <input id="gPage" type="number" inputmode="numeric" min="1" max="410"></label></div></div>
     <div class="card"><div class="big">Or go by book number</div><p class="small">Every book has a number, from 1 up. Type it, paste it, or open a saved one.</p><label class="f">Book number <input id="gNum" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="1 to 2.6 million digits"></label><label class="f">From a file <input type="file" id="gNumFile" accept=".txt,text/plain"></label></div>
-    <div class="card"><label class="f">Or paste a shared link or code <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
+    <div class="card"><label class="f">A shared link, a code, or a book's name <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
     <div class="row" id="gFoot" style="position:sticky;bottom:-12px;margin:0 -12px;padding:9px 12px 12px;background:#efe6d3;box-shadow:0 -1px 0 var(--line);z-index:1"><button type="button" class="pri" id="gGo" style="flex:1 1 100%;min-height:50px;font-size:18px">Teleport</button><span id="gMsg" class="small"></span></div>
   </div>
 </section>
@@ -3026,6 +3051,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">Settings</div>
       <div class="row"><label style="flex:2 1 200px">Open with <select id="sOpen"></select></label></div>
       <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label></div>
+      <div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="small hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p>
       <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
     <details class="card"><summary>The rules<svg class="i"><use href="#i-down"/></svg></summary><div class="in"><ol class="small"><li>No talking</li><li>No running</li><li>No books removed from shelves</li><li>No writing</li><li>No leaving your assigned area</li></ol></div></details>
     <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
@@ -5356,7 +5382,7 @@ const LOBBY_GI = { sig: "xwxg2p", nv: 160629, V: "7LzXkxtJnuf5cw8NFQgEIgJAZiK11g
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0', RELEASE = '34b';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
+const VERSION = '1.0.0', RELEASE = '35';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -5522,7 +5548,7 @@ async function bookBack(k) { try { const q = k.r ? await resolveRecipe(k.r) : { 
 
 // ---------- recorder ----------
 
-function recEvent(type, data) {  }
+function recEvent(type, data) { if (window.BabelVisits) window.BabelVisits.ev(type, data);  }
 
 // The last line of the menu.
 (function () {
@@ -14675,6 +14701,14 @@ async function shareRead(got, loading) {   // what BabelShare.find made of a lin
   const h = data.head; return Object.assign({ r: { b: { k: 'f', t: data.text, st: h.st | 0, md: h.md, fl: h.fl, sd: h.sd >>> 0, v: x.v || 0, flip: h.flip }, df: x.df || 0, ds: x.ds || 0 }, page: x.page, ls: x.ls, mv: 2 }, slot);
 }
 function shareStand(c) { FP.pend = null; closeAll(); glow.find = { side: c.side, shelf: c.shelf, vol: c.vol, floor: c.floor, seg: c.seg, kind: 'find' }; teleport(c.floor, c.seg, c.side, c.r, c.vol, true); lookAtBook(c); }
+// a name that somebody has given a book -> what BabelShare.find makes of the code it stands for
+const NAMES_AWAY = 'Names cannot be reached now. A share code still works.';
+async function shareName(got) {
+  const S = BabelShare; if (!S.store) throw Object.assign(new Error(NAMES_AWAY), { store: 'none' });
+  let r; try { r = await S.store.name(got.name); } catch (e) { const k = e.store === 'offline' || e.store === 'slow_down' ? e.store : 'busy'; throw Object.assign(new Error(k === 'slow_down' ? 'Too many tries at the names from here. A share code still works.' : NAMES_AWAY), { store: k }); }
+  const found = r.code && S.find('#' + r.code); if (!found) throw Object.assign(new Error('No book has the name ' + got.name + ' yet.'), { noName: true });
+  return found;
+}
 async function shareGo(ref) {   // goes there and opens the book at its page
   await workerUp; if (location.hash) try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { }
   if (ref.ls && ref.ls !== layoutSig()) toast('This code was made with other shelves. The book here is a different one.', 4000);
@@ -14706,7 +14740,14 @@ async function shareOwn(ref) {   // set as a book exactly as on the sender's dev
 async function shareTyped() {   // Map, Type numbers: a shared link or code in the box for codes. false: it is something else
   const v = $('gCode').value.trim(); if (!v || /babel:/.test(v)) return false;
   const coll = BabelColl.findLink(v); if (coll) { $('gCode').value = ''; BabelColl.showLink(coll); return true; }
-  let ref; try { const got = BabelShare.find(v); if (!got) throw 0; ref = await shareRead(got); }
+  const S = BabelShare;
+  let ref, got = S.find(v);
+  // not a link or a whole code: it may be the name of a book
+  const name = !(got && (got.id != null || got.name || got.old || got.code && S.valid(got.code))) && !/[#\/:~]/.test(v) && !S.nameProblem(S.nameFold(v)) ? S.nameFold(v) : '';
+  const codeLike = /^[2-9A-HJKMNP-Z]+$/i.test(v.replace(/[\s\-_.]/g, ''));   // then a code that is not whole was more likely meant than a name
+  if (name) try { got = await shareName({ name }); } catch (e) { if (!codeLike) throw new Error(e.noName ? e.message : e.message + ' (the name)'); }
+  else if (got && got.name) got = await shareName(got);
+  try { if (!got) throw 0; ref = await shareRead(got); }
   catch (e) { if (e && e.store) throw new Error(e.message + ' (place code)'); throw new Error(e && e.message === 'unknown book' ? 'The book of this place code is not here.' : 'That is not a share code or a place code. It has to be copied whole.'); }
   await shareGo(ref); $('gCode').value = ''; return true;
 }
@@ -14716,9 +14757,9 @@ async function shareTyped() {   // Map, Type numbers: a shared link or code in t
     const got = BabelShare.pending; if (!got || busy) return; busy = true; BabelShare.wanted = false; BabelShare.note.busy();
     try {
       while (!FP.ready) await new Promise(r => setTimeout(r, 150));
-      let ref; try { ref = await shareRead(got, got.id != null ? BabelShare.loading : null); }
-      catch (e) { if (BabelShare.pending === got) { if (e.store) BabelShare.note.failed(got, e); else BabelShare.note.fail(e.message === 'unknown book' ? 'The book in this link is not here any more.' : ''); } return; }
-      BabelShare.note.gone(); BabelShare.pending = null; await shareGo(ref); lobShared(got, lobName({ ref, c: null }));
+      let ref, at = got; try { if (got.name) at = await shareName(got); ref = await shareRead(at, at === got && got.id != null ? BabelShare.loading : null); }
+      catch (e) { if (BabelShare.pending === got) { if (e.store) BabelShare.note.failed(got, e); else BabelShare.note.fail(e.noName ? e.message : e.message === 'unknown book' ? 'The book in this link is not here any more.' : ''); } return; }
+      BabelShare.note.gone(); BabelShare.pending = null; await shareGo(ref); lobShared(at, lobName({ ref, c: null }));
     } catch (e) {
       BabelShare.pending = got; BabelShare.note.offer(); BabelShare.note.load(got); if (!e.cancelled) { logError('A shared book could not be opened: ' + e.message); toast('The shared book could not be opened.', 4000); }
     } finally { busy = false; }
@@ -15431,7 +15472,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       const hang = Object.assign({ title: name, painter }, src.hang());
       if (!up) {
         if (!await src.local(hang)) throw new Error('it could not be kept on this device');
-        msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
+        msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true; recEvent('use', 'hung');
       } else {
         const code = await src.code(); if (code == null) { msg('Not sent.'); return; }
         let bytes = ''; for (const v of hang.preview) bytes += String.fromCharCode(v);
@@ -15439,7 +15480,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
         msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000); let r, j = {};
         try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, hang, { preview: btoa(bytes) }, src.extra())) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
         if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
-        if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
+        if (j.status === 'shown' || j.status === 'waiting') recEvent('use', 'hung'); if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
     } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
     finally { if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', () => closeAll()); } } }
@@ -16549,6 +16590,7 @@ const BabelFound = (function () {
       if (r.status !== 200) say(WHY[j.field] || WHY[j.error] || (r.status === 404 ? 'The collection is not there yet.' : 'It was not taken. Try again later.'));
       else {
         LS.set('fname', name); if (window.BabelProfile) BabelProfile.sent(d.kind === 'source' ? x.src + '|' + x.id : d.own && x.fb ? x.fb.id : x.key || '', j); draft = null; $('fnForm').classList.add('hidden');
+        if (j.status === 'shown' && !j.again) recEvent('use', 'shown');
         if (j.status === 'shown') await load(true);   // so that the list and the row hold it already
         say(j.status === 'shown' ? (j.again ? 'It is on the shelf already.' : 'It is on the shelf.') : (j.again ? 'It was sent in before, and waits for a look.' : 'It waits for a look first.'));
         if (j.status === 'shown') { $('fnSee').classList.remove('hidden'); $('fnSee').onclick = () => { goBack(); list(j.id); }; }
@@ -16626,7 +16668,7 @@ const BabelProfile = (function () {
   // ---------- is a part what it says it is? Never trusted: it came in a file ----------
   const ID = /^[A-Za-z0-9_:.,|~-]{1,90}$/, id = x => typeof x === 'string' && ID.test(x) && !BAD(x);
   const NUM = ['side', 'shelf', 'vol', 'page', 'words', 'df', 'ds', 'across', 'down', 'frames', 'shots', 'fw', 'fh', 'width', 'height', 'x', 'y', 'z', 'yaw', 'pitch'];
-  const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'shared', 'freported', 'reported'];
+  const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'shared', 'freported', 'reported', 'myNames'];
   const MAPS = ['lay', 'life', 'read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks', 'state', 'before-square', 'mpMe', 'collas'];
   function walk(v, depth, draft) {
     if (depth > 40) throw fail(BROKEN); if (!v || typeof v !== 'object' || ArrayBuffer.isView(v)) return;
@@ -16657,6 +16699,7 @@ const BabelProfile = (function () {
     if (p.k === 'open' && !(typeof v === 'string' && v.length <= 20)) no();
     if (['own', 'rbtemp', 'finds', 'hung'].includes(p.k) && !v.every(x => isObj(x) && id(x.id))) no();
     if (p.k === 'own' || p.k === 'rbtemp') { if (!v.every(x => typeof x.title === 'string')) no(); }
+    if (p.k === 'myNames' && !v.every(x => isObj(x) && typeof x.name === 'string' && /^[a-z0-9-]{3,40}$/.test(x.name) && typeof x.secret === 'string' && /^[0-9a-f]{32}$/.test(x.secret) && typeof x.code === 'string' && x.code.length <= 200)) no();
     if (p.k === 'finds' && !v.every(x => typeof x.name === 'string' && isObj(x.ref))) no();
     if (p.k === 'bm' && !v.every(x => isObj(x) && typeof x.name === 'string' && isObj(x.r) && (x.set == null || id(x.set)))) no();
     if (p.k === 'lay') {
@@ -16762,6 +16805,9 @@ const BabelProfile = (function () {
       out.lay = { shelves: union(a.shelves || [], b.shelves || [], s => s.id), order, gone: mine.lay ? (a.gone || []) : (b.gone || []), edits };
     }
     if (both('bm')) out.bm = union(mine.bm, theirs.bm, b => JSON.stringify([b.name, b.r, b.side, b.shelf, b.vol, b.page]));
+    if (both('myNames')) {   // one of each name; where this device has lost one and the file has not, the file's
+      const by = new Map(mine.myNames.map(x => [x.name, x])); for (const x of theirs.myNames) { const old = by.get(x.name); if (!old || old.st === 'lost' && x.st !== 'lost') by.set(x.name, x); } out.myNames = [...by.values()];
+    }
     for (const [k, max] of [['recent', 8], ['notes', 20], ['caps', 12], ['hung', 12], ['shared', 4], ['freported', 200], ['reported', 200]]) if (both(k)) out[k] = union(mine[k], theirs[k], x => k === 'recent' ? x.t : x && x.id != null ? x.id : JSON.stringify(x), max);
     for (const k of ['read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks']) if (both(k)) out[k] = Object.assign({}, theirs[k], mine[k]);
     for (const [from, id] of map) for (const k of ['rbref', 'sent']) if (out[k] && theirs[k] && theirs[k][from] && !out[k][id]) out[k][id] = theirs[k][from];
@@ -16891,7 +16937,7 @@ const BabelProfile = (function () {
   let turn = 0;
   async function drawHas() {
     const me = ++turn; $('pfHas').textContent = 'Looking\u2026'; const parts = await present(); if (me !== turn) return;
-    const n = { books: 0, pictures: 0, finds: 0, bookmarks: 0, life: 0, settings: 0, place: 0, other: 0 }, group = { own: 'books', rbtemp: 'books', rbref: 'books', sent: 'books', lay: 'books', hung: 'pictures', finds: 'finds', bm: 'bookmarks', life: 'life', state: 'place', books: 'place', tweaks: 'settings', rsize: 'settings', paper: 'settings', easyread: 'settings', imm: 'settings', ink: 'settings', open: 'settings', timeRate: 'settings' };
+    const n = { books: 0, pictures: 0, finds: 0, bookmarks: 0, life: 0, settings: 0, place: 0, names: 0, other: 0 }, group = { myNames: 'names', own: 'books', rbtemp: 'books', rbref: 'books', sent: 'books', lay: 'books', hung: 'pictures', finds: 'finds', bm: 'bookmarks', life: 'life', state: 'place', books: 'place', tweaks: 'settings', rsize: 'settings', paper: 'settings', easyread: 'settings', imm: 'settings', ink: 'settings', open: 'settings', timeRate: 'settings' };
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i], g = p.t === 'db' ? (p.k.startsWith('own:') ? 'books' : /^(gal-|paint-)/.test(p.k) ? 'pictures' : 'finds') : group[p.k] || 'other';
       let v; try { v = await p.load(); } catch (e) { continue; }
@@ -16900,7 +16946,7 @@ const BabelProfile = (function () {
     }
     const c = await counts(parts), row = (name, what, bytes) => '<tr><td>' + name + '</td><td>' + what + (bytes ? ' \u00b7 ' + size(bytes) : '') + '</td></tr>';
     const books = FP.own.map(o => '<li>' + esc_(o.title) + ' <span>\u2013 ' + STATE[stateOf(o.id)] + '</span></li>').join('');
-    $('pfHas').innerHTML = '<table>' + row('Your books', c.books, n.books) + row('Bookmarks', c.bookmarks, n.bookmarks) + row('Finds', c.finds, n.finds) + row('Pictures', c.pictures, n.pictures) + row('Your Life', c.life ? 'answered' : 'not yet', n.life) + row('Settings', c.settings ? 'yours' : 'as they come', n.settings) + row('Last place', c.place ? 'kept' : 'none yet', n.place) + (n.other ? row('Other', 'notes and such', n.other) : '') + '</table>'
+    $('pfHas').innerHTML = '<table>' + row('Your books', c.books, n.books) + row('Bookmarks', c.bookmarks, n.bookmarks) + row('Finds', c.finds, n.finds) + row('Pictures', c.pictures, n.pictures) + row('Your Life', c.life ? 'answered' : 'not yet', n.life) + row('Settings', c.settings ? 'yours' : 'as they come', n.settings) + row('Last place', c.place ? 'kept' : 'none yet', n.place) + (n.names ? row('Names for books', (lsJSON(K.ls('myNames')) || []).length, n.names) : '') + (n.other ? row('Other', 'notes and such', n.other) : '') + '</table>'
       + (books ? '<details><summary>Who can see your books</summary><ul class="small">' + books + '</ul></details>' : '');
   }
   function drawPlayers() {
@@ -16995,7 +17041,7 @@ const BabelProfile = (function () {
   $('pfPlayers').onclick = e => { const b = e.target.closest('[data-p]'); if (b) toPlayer(b.dataset.p); };
   $('pfNew').onclick = async () => { const name = await ask({ head: 'New player', text: 'Each player on this device has their own books, bookmarks and place.', value: '', yes: 'Start' }); if (name) try { addPlayer(name); } catch (e) { say(e.why || FULL); } };
   $('pfFresh').onclick = async () => {
-    if (!await ask({ head: 'Start afresh?', text: 'Your books, bookmarks, pictures, finds and place on this device will be deleted. This cannot be undone. Save them to a file first if you want them.', yes: 'Delete it all', no: 'Keep it' })) return;
+    if (!await ask({ head: 'Start afresh?', text: ((lsJSON(K.ls('myNames')) || []).length ? 'The names you gave books can then no longer be changed. ' : '') + 'Your books, bookmarks, pictures, finds and place on this device will be deleted. This cannot be undone. Save them to a file first if you want them.', yes: 'Delete it all', no: 'Keep it' })) return;
     try { await afresh(); } catch (e) { say(e.why || FULL); }
   };
 
@@ -17028,6 +17074,175 @@ const BabelProfile = (function () {
   return api;
 })();
 window.BabelProfile = BabelProfile;
+
+// =====================================================================
+// A name of his own for a book: "Give it a name" under More in the open book, and the list "My names" in Your profile.
+// The store keeps only the code a name stands for (servers/share). The secret that lets a name be changed is made here,
+// kept with the player's things ('myNames', so it is in the profile file) and sent only with a change of that name.
+// The rules for names, and opening one: share.js, share-app.js.
+// =====================================================================
+const NM = { book: null, pick: '', free: '', turn: 0, timer: 0, busy: false, asked: new Map() };
+const NM_SURE = 70000;   // the store may show old things for a minute: only after that is "not yours" believed
+const nmList = () => { const l = LS.get('myNames', []); return Array.isArray(l) ? l.filter(e => e && typeof e.name === 'string' && typeof e.secret === 'string') : []; };
+const nmFind = name => nmList().find(e => e.name === name);
+const nmKeep = e => { const l = nmList(), i = l.findIndex(x => x.name === e.name); if (i < 0) l.push(e); else l[i] = e; if (!LS.set('myNames', l)) toast('This device has no room to keep the name. Save your profile to a file.', 5000); };
+const nmDrop = name => LS.set('myNames', nmList().filter(e => e.name !== name));
+const nmUp = () => !!BabelShare.store && shareStoreUp();
+const nmSecret = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+const nmLink = name => { const at = shareBase(); return at ? at + '#name=' + name : ''; };
+const nmSend = (name, body) => BabelShare.store.nameSend(name, body);
+const NM_AWAY = 'Names cannot be reached now.';
+function nmWhy(e) {
+  return { taken: 'That name is taken. Try another.', not_yours: 'This device cannot change that name. If you have just taken it, wait a minute and try again.',
+    slow_down: 'Too many tries from here. Try again later.', full: 'No more names can be taken or changed today. Try tomorrow.' }[e && e.store] || NM_AWAY + ' Try again in a moment.';
+}
+const NM_NOT = { short: 'too short: 3 letters or more', long: 'too long: ' + BabelShare.NAME_MAX + ' letters at most', shape: 'use letters, digits and hyphens', digits: 'needs a letter, so that it is not read as a number', code: 'reads as a share code: change or add a letter', reserved: 'taken' };
+
+// ---------- the sheet ----------
+$('finder').insertAdjacentHTML('beforebegin', '<section id="nameSheet" class="sheet hidden" aria-label="Names for books"><div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2 id="nmHead">Give it a name</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body">'
+  + '<div class="card" id="nmBook"><p style="margin-top:0">Anyone who types the name can open this book.</p>'
+  + '<label class="f">Name<input id="nmIn" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="my-novel"></label><p id="nmState" role="status"></p>'
+  + '<button type="button" class="pri nm-wide" id="nmTake">Take this name</button>'
+  + '<div id="nmDone" class="hidden"><p id="nmNow"></p><div class="row"><button type="button" class="pri" id="nmCopyName">Copy name</button><button type="button" class="pri" id="nmCopyLink">Copy link</button></div></div>'
+  + '<div id="nmCodeRow" class="hidden"><p class="small">Its code, which works without a name:<br><b id="nmCode"></b></p><button type="button" class="nm-wide" id="nmCopyCode">Copy code</button></div></div>'
+  + '<div class="card"><div class="big">My names</div><p id="nmMsg" role="status"></p><div id="nmRows"></div><p class="small">Only this device can change them. Your profile file takes that right along, so keep it to yourself.</p></div></div></section>');
+document.head.insertAdjacentHTML('beforeend', '<style>#nameSheet .nm-wide{display:block;width:100%;min-height:48px;margin-top:9px}#nameSheet input{width:100%;font-size:18px}#nameSheet .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#nameSheet .row button{flex:1 1 120px;min-height:48px}'
+  + '#nmState,#nmNow,#nmMsg{font:500 17px/1.35 var(--cond);overflow-wrap:anywhere;margin:8px 0 0}#nmState:empty,#nmMsg:empty{display:none}#nmState[data-s=free]{color:#3c6a2a}#nmState[data-s=no]{color:var(--ox)}#nmCode{overflow-wrap:anywhere;font:400 15px/1.5 var(--mono)}'
+  + '.nm-one{border-top:1px solid rgba(150,120,70,.35);padding:10px 0 4px}.nm-one:first-child{border-top:0;padding-top:0}.nm-one b{font:500 19px/1.3 var(--cond);overflow-wrap:anywhere}.nm-one span{display:block;font-size:14px;color:var(--mute)}'
+  + '#nameSheet button.pri,#bNames{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 30%,rgba(0,0,0,.16)),#8f5145;border-color:#6b3930;color:#fdf6e6}#nameSheet button.pri:disabled{opacity:.45}#bNames{display:block;width:100%;min-height:48px;margin-top:9px}</style>');
+$('nameSheet').querySelector('[data-back]').onclick = () => goBack(); $('nameSheet').querySelector('[data-close]').onclick = () => closeAll();
+
+const nmState = (text, s) => { $('nmState').textContent = text; $('nmState').dataset.s = s || ''; };
+function nmTakeBtn(on, label) { $('nmTake').disabled = !on; $('nmTake').textContent = label || 'Take this name'; }
+// while he types: can the name be had?
+function nmTyped() {
+  clearTimeout(NM.timer); const turn = ++NM.turn, raw = $('nmIn').value, name = BabelShare.nameFold(raw); NM.free = '';
+  nmTakeBtn(false); $('nmDone').classList.add('hidden'); $('nmTake').classList.remove('hidden');
+  if (!nmUp()) { nmState(NM_AWAY + ' The code still works.', 'no'); return; }
+  if (!raw.trim()) { nmState(''); return; }
+  const why = BabelShare.nameProblem(name), say = (t, s) => nmState((name || raw) + ': ' + t, s);
+  if (why) { say(NM_NOT[why], 'no'); return; }
+  const mine = nmFind(name);
+  if (mine && mine.st !== 'lost') { if (mine.code === NM.book.code) nmDone(mine); else { NM.free = name; say('yours already, on another book', 'free'); nmTakeBtn(true, 'Point it to this book'); } return; }
+  say('looking\u2026');
+  NM.timer = setTimeout(async () => {
+    let r; try { r = await BabelShare.store.name(name); } catch (e) { if (turn === NM.turn) nmState((e.store === 'slow_down' ? 'Too many tries from here.' : NM_AWAY) + ' The code still works.', 'no'); return; }
+    if (turn !== NM.turn) return;
+    if (r.free) { NM.free = name; say('free', 'free'); nmTakeBtn(true); } else say('taken', 'no');
+  }, 450);
+}
+$('nmIn').oninput = nmTyped; $('nmIn').onkeydown = e => { if (e.key === 'Enter' && !$('nmTake').disabled) $('nmTake').click(); };
+function nmDone(e) {
+  nmState(''); $('nmTake').classList.add('hidden'); $('nmDone').classList.remove('hidden');
+  $('nmNow').textContent = e.st === 'waiting' ? e.name + ' is yours. It will open this book once the owner of the library has approved it.' : e.name + ' leads to this book.';
+  $('nmCopyName').onclick = () => copyText(e.name, 'Name'); $('nmCopyLink').onclick = () => copyText(nmLink(e.name), 'Link');
+  $('nmCopyLink').classList.toggle('hidden', !nmLink(e.name));
+}
+// the code of the open book; a long text goes into the store only now, when a name is really taken
+async function nmCode() {
+  const k = NM.book; if (k.code) return k.code; const p = k.plan;
+  if (p.own && !await ask({ head: 'Put this text online?', text: 'This text is only on this device. To give it a name, all of it is put online, where anyone with the name or the link can read it.', yes: 'Put it online', no: 'Keep it here' })) return '';
+  let line; try { line = await withWork('Putting it in the online store\u2026', () => shareStore(p), 90000); } catch (e) { if (e.cancelled || !p.spare) throw e; line = p.spare; }
+  return k.code = BabelShare.clean(line);
+}
+$('nmTake').onclick = async () => {
+  const name = NM.free; if (!name || NM.busy) return; NM.busy = true; nmTakeBtn(false, $('nmTake').textContent);
+  let code = '';
+  try { code = await nmCode(); } catch (e) { if (!e.cancelled) nmState(e.message, 'no'); }
+  try {
+    if (!code) { nmTakeBtn(true); return; }
+    const old = nmFind(name), mine = old && old.st !== 'lost';
+    // the secret is kept before it is sent: an answer that gets lost must not lose the name
+    const e = mine ? old : { name, secret: nmSecret(), code, at: Date.now(), st: 'unsure' }; if (!mine) nmKeep(e);
+    let r;
+    try { r = await nmSend(mine ? name : '', mine ? { do: 'point', secret: e.secret, code } : { name, code, secret: e.secret }); }
+    catch (x) {
+      if (!mine && x.store !== 'offline' && x.store !== 'busy') nmDrop(name);
+      if (mine && x.store === 'not_yours' && Date.now() - old.at > NM_SURE) nmKeep(Object.assign(old, { st: 'lost' }));
+      nmState(name + ': ' + nmWhy(x), 'no'); nmRows(); return;
+    }
+    Object.assign(e, { code, st: r.status === 'waiting' ? 'waiting' : 'ok' }); if (!mine) e.at = Date.now(); nmKeep(e);
+    NM.pick = ''; $('nmIn').value = name; nmDone(e); nmRows();
+    if (!mine) setTimeout(() => nmCheck(name, true), NM_SURE + 5000);   // two may have taken it in the same minute
+  } finally { NM.busy = false; }
+};
+// whose is it now? say: tell him if it is lost
+async function nmCheck(name, say) {
+  const e = nmFind(name); if (!e || e.st === 'lost' || !nmUp()) return;
+  let r; try { r = await nmSend(name, { do: 'mine', secret: e.secret }); } catch (x) { return; }
+  const now = nmFind(name); if (!now || now.secret !== e.secret) return;
+  if (r.mine) nmKeep(Object.assign(now, { code: BabelShare.clean(r.code || now.code), st: r.status === 'waiting' ? 'waiting' : 'ok' }));
+  else if (Date.now() - now.at > NM_SURE) {
+    if (now.st === 'unsure') nmDrop(name); else { nmKeep(Object.assign(now, { st: 'lost' })); if (say) toast('The name ' + name + ' is not yours: somebody took it at the same moment, or it was removed. Choose another.', 7000); }
+  } else return;
+  if (!$('nameSheet').classList.contains('hidden')) nmRows();
+}
+const NM_ST = { waiting: 'waits for the owner of the library', unsure: 'not confirmed yet', lost: 'not yours any more: taken by somebody else at the same moment, or removed' };
+function nmRows() {
+  const box = $('nmRows'); box.innerHTML = ''; const list = nmList();
+  if (!list.length) { box.innerHTML = '<p class="small">None yet. Open a book, then More, then Give it a name.</p>'; return; }
+  for (const e of list.slice().sort((a, b) => b.at - a.at)) {
+    const one = document.createElement('div'); one.className = 'nm-one'; one.dataset.name = e.name;
+    const here = NM.book && NM.book.code === e.code;
+    one.innerHTML = '<b></b><span></span><div class="row"></div>'; one.children[0].textContent = e.name; one.children[1].textContent = NM_ST[e.st] || (here ? 'leads to the book you have open' : '');
+    const add = (act, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.act = act; b.textContent = label; b.onclick = fn; one.children[2].appendChild(b); };
+    if (e.st === 'lost') add('drop', 'Take it off the list', () => { nmDrop(e.name); nmRows(); });
+    else {
+      add('copy', 'Copy name', () => copyText(e.name, 'Name'));
+      if (nmLink(e.name)) add('link', 'Copy link', () => copyText(nmLink(e.name), 'Link'));
+      if (nmUp()) {
+        add('rename', 'Rename', () => nmRename(e.name));
+        if (!NM.book) add('point', 'Point to another book', () => { NM.pick = e.name; closeAll(); toast('Now open the book for ' + e.name + ', then More, then Give it a name.', 6000); });
+        else if (!here) add('point', 'Use for this book', () => { $('nmIn').value = e.name; nmTyped(); $('nmTake').click(); });
+        add('delete', 'Delete', () => nmDelete(e.name));
+      }
+    }
+    box.appendChild(one);
+  }
+}
+const nmMsg = t => { $('nmMsg').textContent = t; if (t) $('nmMsg').scrollIntoView({ block: 'nearest' }); };
+async function nmRename(name) {
+  const typed = await ask({ head: 'Rename ' + name, text: 'The old name stops working.', value: name, yes: 'Rename' }); if (!typed) return;
+  const to = BabelShare.nameFold(typed), why = BabelShare.nameProblem(to); if (to === name) return;
+  if (why) { nmMsg((to || typed) + ': ' + NM_NOT[why]); return; }
+  if (nmFind(to) && nmFind(to).st !== 'lost') { nmMsg(to + ' is one of your names already.'); return; }
+  const e = nmFind(name); if (!e || NM.busy) return; NM.busy = true; nmMsg('');
+  try {
+    const r = await nmSend(name, { do: 'rename', secret: e.secret, to });
+    nmDrop(name); nmKeep({ name: to, secret: e.secret, code: e.code, at: Date.now(), st: r.status === 'waiting' ? 'waiting' : 'ok' });
+    nmMsg(name + ' is now ' + to + '.'); setTimeout(() => nmCheck(to, true), NM_SURE + 5000);
+    if (NM.book && $('nmIn').value) { $('nmIn').value = ''; nmTyped(); }
+  } catch (x) { nmMsg(to + ': ' + nmWhy(x)); } finally { NM.busy = false; }
+  nmRows();
+}
+async function nmDelete(name) {
+  if (!await ask({ head: 'Delete ' + name + '?', text: 'Nobody can open the book by this name after that, and somebody else may take the name.', yes: 'Delete it', no: 'Keep it' })) return;
+  const e = nmFind(name); if (!e || NM.busy) return; NM.busy = true; nmMsg('');
+  try { await nmSend(name, { do: 'delete', secret: e.secret }); nmDrop(name); nmMsg(name + ' is deleted.'); if (NM.book) { $('nmIn').value = ''; nmTyped(); } }
+  catch (x) { nmMsg(name + ': ' + nmWhy(x)); if (x.store === 'not_yours') nmCheck(name); } finally { NM.busy = false; }
+  nmRows();
+}
+function nmShow() {
+  openSheet('nameSheet'); $('nameSheet').querySelector('.sh-body').scrollTop = 0; nmMsg(''); nmRows();
+  // ask after each, not more often than every few minutes
+  for (const e of nmList().slice(-20)) if (e.st !== 'lost' && !(Date.now() - NM.asked.get(e.name) < 180000)) { NM.asked.set(e.name, Date.now()); nmCheck(e.name); }
+}
+// the open book: what it takes to hand it on is worked out first, so that a book that cannot be shared says so at once
+async function nmOpen(b) {
+  if (b.given) { toast(GIVEN, 4000); return; }
+  let plan;
+  try { plan = await withWork('Making the line\u2026', () => sharePlan(b), 60000); }
+  catch (e) { if (e.cancelled) return; if (e.why || e.store) await shareCannot(b, e.why || e.message); else toast('It could not be shared: ' + e.message, 4000); return; }
+  NM.book = { plan, code: plan.code ? BabelShare.clean(plan.code) : '' };
+  $('nmHead').textContent = 'Give it a name'; $('nmBook').classList.remove('hidden'); $('nmIn').value = NM.pick; $('nmIn').disabled = !nmUp();
+  $('nmCodeRow').classList.toggle('hidden', !plan.code); $('nmCode').textContent = plan.code || ''; $('nmCopyCode').onclick = () => copyText(plan.code, 'Code');
+  nmShow(); nmTyped();
+}
+{
+  let busy = false; $('mName').onclick = async () => { const b = st.book; if (!b || busy) return; busy = true; goBack(); try { await nmOpen(b); } finally { busy = false; } };
+  $('pfLook').closest('.card').insertAdjacentHTML('afterend', '<div class="card"><div class="big">Names for books</div><p class="small" style="margin-top:0">The names you have given books.</p><button type="button" id="bNames">My names</button></div>');
+  $('bNames').onclick = () => { NM.book = null; $('nmHead').textContent = 'My names'; $('nmBook').classList.add('hidden'); nmShow(); };
+}
 
 // =====================================================================
 // A collection of books, inside the library (the format, the link and the screen that shows one: coll.js).
@@ -17138,7 +17353,7 @@ window.BabelProfile = BabelProfile;
     if (lock && pw !== $('csPw2').value) { say('The two passwords are not the same.'); $('csPw2').focus(); return; }
     forget(); long('Making the file\u2026', async J => {
       const o = options(), blob = await pack(chosen(), o, pw, J);
-      await BabelProfile.offer($('csOut'), blob, fileName(o.name), say); say('The file is ready. Tap to keep it, or send it.');
+      await BabelProfile.offer($('csOut'), blob, fileName(o.name), say); say('The file is ready. Tap to keep it, or send it.'); recEvent('use', 'coll');
     });
   };
   async function makeLink(books, opt, J) {
@@ -17154,7 +17369,7 @@ window.BabelProfile = BabelProfile;
     const link = await makeLink(chosen(), options(), J), input = h('input', { id: 'csUrl', readonly: '', 'aria-label': 'The private link' }); input.value = link; input.onfocus = () => input.select();
     const copy = h('button', { type: 'button', class: 'wide pri', id: 'csCopy', onclick: () => copyText(link, 'Link') }, 'Copy the link');
     $('csLinkOut').replaceChildren(input, copy, ...(navigator.share ? [h('button', { type: 'button', class: 'wide', id: 'csSend', onclick: async () => { try { await navigator.share({ url: link }); } catch (e) { if (e.name !== 'AbortError') say('It could not be shared. Use Copy.'); } } }, 'Send it')] : []));
-    say('The link is ready.'); $('csLinkOut').scrollIntoView({ block: 'nearest' });
+    say('The link is ready.'); recEvent('use', 'coll'); $('csLinkOut').scrollIntoView({ block: 'nearest' });
   }); };
 
   // ---------- receiving ----------
@@ -19341,7 +19556,7 @@ $('gGo').onclick = async () => {
     // each number is the picked one, exactly, unless its box was changed; long typed numbers are read in the worker
     const typed = v => withWork('Reading the numbers…', () => call('parse', { str: clean(v) }), 20000).then(r => BM.sNorm(r.s)), picked = v => withWork('Working out the place…', prog => call('frombig', { list: [v] }, m => prog(m.progress)), 20000).then(r => BM.sNorm(r.s[0]));
     if (pf && ps) await teleBig(t.F, t.S, side, shelf, vol, page, t.snap); else await teleAt(pf ? await picked(t.F) : await typed(fs), ps ? await picked(t.S) : await typed(ss), side, shelf, vol, page, null);
-  } catch (e) { $('gMsg').textContent = e.cancelled ? 'Cancelled.' : (/book number|fewer books|book is number|place code/.test(e.message) ? '' : 'Could not teleport: ') + e.message; if (!e.cancelled && !/place code|book number|fewer books|book is number/.test(e.message)) logError('Teleport failed: ' + e.message); }
+  } catch (e) { $('gMsg').textContent = e.cancelled ? 'Cancelled.' : (/book number|fewer books|book is number|place code|the name/.test(e.message) ? '' : 'Could not teleport: ') + e.message; if (!e.cancelled && !/place code|book number|fewer books|book is number|the name/.test(e.message)) logError('Teleport failed: ' + e.message); }
 };
 $('mRand').onclick = async () => { const sd = nextSeed(); let c; try { c = (await withWork('Choosing a place…', () => call('addr', { kind: 'rand', seed: sd }))).coords; } catch (e) { return; } c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg); closeAll(); teleport(c.floor, c.seg, c.side, { b: { k: 'r', sd }, df: 0, ds: 0 }, 800); toast('Somewhere at random: ' + fmtPlace(c.floor, c.seg)); };
 
@@ -20354,6 +20569,96 @@ function immFrame(dt, now) {
 }
 
 window.BabelImm = IMM;
+
+// =====================================================================
+// The visit count (server: servers/share/stats.js). A few small messages a visit, each saying what happened since the one before:
+// minutes played and where, the kind of device, how the page runs, how often a part was used. No cookie, no number for the visitor
+// or the visit, nothing kept on the device (but his own switch, and the owner's "do not count this device").
+// "Played" = the page is seen and something was done in the last 2 minutes. One message at the start, one after the first minute and
+// every 5 minutes of play, one when the page is put away. A stretch is taken out of the sums as it is sent: never twice.
+// Browsers driven by a program are not counted. Only the public page counts, and with the real store only at its real address (so that no test or copy adds to the numbers).
+// =====================================================================
+(function () {
+  const to = BUILD.kind === 'site' && BUILD.store ? BUILD.store.replace(/\/+$/, '') : '';
+  const WEB = 'https://vikkitor93-coder.github.io', IDLE = 120000, USES = { book: 0, search: 1, shown: 2, hung: 3, coll: 4 };
+  const asked = !!(navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1');   // Do Not Track, Global Privacy Control
+  const own = () => LS.get('noCount', false) === true;
+  const robot = !!navigator.webdriver;   // a browser that a program drives is nobody's visit
+  const on = () => !!to && !robot && !asked && LS.get('count', true) !== false && !own() && (!/\.workers\.dev$/.test(new URL(to).hostname) || location.origin === WEB);
+  const born = Date.now();
+  let played = 0, sentLen = 0, mark = 60, last = -1e9, tick = Date.now(), pinged = 0, started = false, lost = 0, frames = 0, fpsAll = 0;
+  const places = [0, 0, 0, 0], uses = [0, 0, 0, 0, 0];
+  let rest = 0;   // played seconds not yet sent
+
+  const top = () => navStack[navStack.length - 1] || '';
+  function place() {   // 0 library, 1 lobby, 2 reading, 3 painting, -1 elsewhere (first screen)
+    const t = top();
+    if (/^(paint|gif|flipSheet)/.test(t)) return 3;
+    if (t === 'reader' || t === 'readSheet') return 2;
+    if (LOB.on) return 1;
+    return !FP.on && START.done ? 0 : -1;
+  }
+  function step() {
+    const now = Date.now(), from = tick; tick = now;
+    if (document.visibilityState !== 'visible') return;
+    const d = Math.max(0, Math.min(5000, Math.min(now, last + IDLE) - from)) / 1000; if (!d) return;
+    if (!on()) return;
+    played += d; rest += d;
+    const w = place(); if (w >= 0) places[w] += d;
+    if ((w === 0 || w === 1) && fps > 0) { frames += fps * d; fpsAll += d; }
+    if (played >= mark) { mark = mark < 300 ? 300 : mark + 300; while (played >= mark) mark += 300; send(); }
+  }
+  const lenOf = s => s < 60 ? 0 : s < 300 ? 1 : s < 1200 ? 2 : s < 3600 ? 3 : 4;
+  const phone = () => { try { if (!matchMedia('(pointer:coarse)').matches) return 2; } catch (e) { return 2; } return Math.min(screen.width, screen.height) < 600 ? 0 : 1; };
+  const version = () => { const d = new Date(document.lastModified); return isNaN(d) ? '' : d.toISOString().slice(0, 13).replace('T', ' ') + 'h'; };   // when the page was published
+  // the whole seconds of x go out now, the rest stays for the next time
+  function take(list, i) { const n = Math.floor(list[i]); list[i] -= n; return n; }
+  function send() {
+    if (!on()) return;
+    const m = { k: 1 }, s = Math.floor(rest), now = Date.now(), len = lenOf(played);
+    if (!started) Object.assign(m, { n: 1, a: Math.round((now - born) / 1000), dev: phone(), ver: version(), r: START.tries ? 1 : 0 });
+    else m.a = Math.round((now - born) / 1000);
+    rest -= s;
+    m.s = s; m.p = places.map((x, i) => take(places, i)); m.u = uses.slice(); uses.fill(0);
+    if (len > sentLen) { m.len = [sentLen, len]; sentLen = len; }
+    if (pinged) m.on = Math.round((now - pinged) / 1000);
+    if (m.on > 360) delete m.on;
+    if (m.p[0] + m.p[1] > 0) {
+      m.q = String(LS.get('quality', 'Auto'));
+      m.f = typeof FAR !== 'undefined' && FAR.level > 0 ? 1 : 0;
+      if (fpsAll) m.fps = Math.floor(frames / fpsAll / 10);
+      frames = fpsAll = 0;
+    }
+    if (typeof SAFE !== 'undefined' && SAFE.lost > lost) { m.x = SAFE.lost - lost; lost = SAFE.lost; }
+    started = true; pinged = now;
+    try { fetch(to + '/v', { method: 'POST', body: JSON.stringify(m), keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' }).catch(() => { }); } catch (e) { }
+  }
+  // put away or closed: what has not been said yet goes out now (a phone may close the page without another word)
+  function away() { step(); if (!started || rest >= 1 || uses.some(x => x)) send(); }
+
+  window.BabelVisits = {
+    ev(type, data) {
+      const k = type === 'find' ? 'search' : type === 'open' && data === 'reader' ? 'book' : type === 'use' ? data : '';
+      if (k && on()) uses[USES[k]]++;
+    },
+    own, setOwn(v) { LS.set('noCount', !!v); },
+    ownDevice() { if (LS.get('noCount', null) === null) LS.set('noCount', true); }   // the desk was opened here; a later "count me" stays
+  };
+  if (!to) return;
+  const box = $('sCount'), row = $('countRow');
+  if (box) {
+    row.classList.remove('hidden'); box.checked = !asked && LS.get('count', true) !== false; box.disabled = asked;
+    if (asked) $('countNote').classList.remove('hidden');
+    box.onchange = () => { LS.set('count', box.checked); tick = Date.now(); };
+  }
+  for (const t of ['pointerdown', 'pointermove', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchmove']) addEventListener(t, () => { if (Date.now() - last >= IDLE) { step(); tick = Date.now(); } last = Date.now(); }, { capture: true, passive: true });
+  const words = frontWords; frontWords = function () { window.BabelVisits.ev('find'); return words.apply(this, arguments); };   // "Write anything" on the first screen is a search too
+  setInterval(step, 1000);
+  const first = () => { if (!started && document.visibilityState === 'visible') send(); };
+  setTimeout(first, 1500);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') away(); else { tick = Date.now(); first(); } });
+  addEventListener('pagehide', away);
+})();
 
 
 // =====================================================================

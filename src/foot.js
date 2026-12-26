@@ -7,7 +7,9 @@
   let made = null;
   const makeStore = async () => {
     const r = await fetch(SRC, { cache: 'no-store' }); if (!r.ok) throw new Error('the store code could not be read (' + r.status + ')');
-    const url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' })); let worker; try { worker = (await import(url)).default; } finally { URL.revokeObjectURL(url); }
+    // the store's code may stand in several files: what it brings in is read the same way, and named by an address of this page
+    const made = async (src, base) => { for (const [whole, name] of [...src.matchAll(/from "\.\/([\w-]+\.js)"/g)]) { const q = await fetch(new URL(name, base), { cache: 'no-store' }); if (!q.ok) throw new Error('the store code could not be read (' + q.status + ')'); src = src.split(whole).join('from "' + await made(await q.text(), base) + '"'); } return URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); };
+    const worker = (await import(await made(await r.text(), SRC))).default;
     const mem = new Map(), val = (e, t) => !e ? null : t === 'json' ? JSON.parse(new TextDecoder().decode(e.v)) : t === 'stream' ? new Response(e.v).body : e.v;
     const name = ['OWN', 'ER_KEY'].join(''), env = { [name]: 'made-up-key-for-dev-only-0000', SHARES: { get: async (k, o) => val(mem.get(k), o && o.type), getWithMetadata: async (k, o) => ({ value: val(mem.get(k), o && o.type), metadata: mem.has(k) ? mem.get(k).m : null }),
       put: async (k, v, o) => { mem.set(k, { v: typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v), m: o && o.metadata }); }, delete: async k => { mem.delete(k); }, list: async o => ({ keys: [...mem].filter(([k]) => k.startsWith(o.prefix)).map(([k, e]) => ({ name: k, metadata: e.m })), list_complete: true }) } };
