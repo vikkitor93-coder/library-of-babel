@@ -1,0 +1,46 @@
+# Dictionaries: Wiktionary's data (kaikki.org) -> small files for the game, on a branch of their own (README-data.md).
+name: dictionaries
+on:
+  push:
+    branches: ['test-dict']
+    paths: ['tools/dict/**', 'src/dict.js', 'src/front-type.js', '.github/workflows/dictionaries.yml']
+permissions:
+  contents: write
+concurrency:
+  group: dictionaries
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: pip install -q orjson==3.10.18 "wordfreq[cjk]==3.1.1" && df -h . && nproc && free -g
+      - id: kept
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            out
+            simple
+          key: dict-${{ hashFiles('tools/dict/wikt.py', 'tools/dict/lists.py', 'tools/dict/langs.txt') }}
+      - name: Wiktionary
+        if: steps.kept.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          curl -sSf --retry 3 https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz | gzip -dc | python3 tools/dict/wikt.py out
+          curl -sSf --retry 3 https://kaikki.org/dictionary/downloads/simple/simple-extract.jsonl.gz | gzip -dc | python3 tools/dict/wikt.py simple --simple
+          python3 tools/dict/lists.py out
+      - name: pack
+        run: node --max-old-space-size=14000 tools/dict/pack.js out simple packed
+      - name: put it on its branch
+        shell: bash
+        run: |
+          B=$(cat tools/dict/branch.txt); cp tools/dict/README-data.md packed/README.md; du -sh packed; find packed -type f | wc -l
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          rm -rf /tmp/w; git worktree add -q --detach /tmp/w; cd /tmp/w
+          if [ "$B" = dictionaries ] && git fetch -q --depth 1 origin dictionaries; then git checkout -q -B new FETCH_HEAD; else git checkout -q --orphan new; fi
+          git rm -rfq . || true; cp -r "$GITHUB_WORKSPACE"/packed/. .; git add -A; git commit -qm "Dictionaries, made by tools/dict"; if [ "$B" = dictionaries ]; then git push -q origin HEAD:refs/heads/dictionaries; else git push -qf origin "HEAD:refs/heads/$B"; fi; git rev-parse HEAD

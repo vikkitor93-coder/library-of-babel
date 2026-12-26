@@ -102,29 +102,25 @@ rw	Africa	Kinyarwanda	Ikinyarwanda	Rwanda
 lg	Africa	Luganda	Luganda	Uganda
 ln	Africa	Lingala	lingála	Congo
 wo	Africa	Wolof	Wolof	Senegal, Gambia
-ak	Africa	Akan	Akan	Ghana
-tw	Africa	Twi	Twi	Ghana
+ak	Africa	Akan (Twi)	Akan	Ghana
 ee	Africa	Ewe	Eʋegbe	Ghana, Togo
 bm	Africa	Bambara	bamanankan	Mali
 ff	Africa	Fula	Fulfulde	West Africa
 kab	Africa	Kabyle	Taqbaylit	Algeria
 nv	North America	Navajo	Diné bizaad	United States
 nci	North America	Nahuatl (Classical)	Nāhuatlahtōlli	Mexico
-nah	North America	Nahuatl	Nāhuatl	Mexico
-nhn	North America	Nahuatl (Central)	Nahuatl	Mexico
 yua	North America	Maya (Yucatec)	Maayaʼ tʼàan	Mexico, Belize
 quc	North America	Kʼicheʼ	Qatzijobʼal	Guatemala
 ht	North America	Haitian Creole	kreyòl ayisyen	Haiti
 jam	North America	Jamaican Creole	Patwa	Jamaica
 chr	North America	Cherokee	ᏣᎳᎩ	United States
 oj	North America	Ojibwe	Anishinaabemowin	Canada, United States
-cr	North America	Cree	Nēhiyawēwin	Canada
 crk	North America	Plains Cree	Nēhiyawēwin	Canada
 iu	North America	Inuktitut	ᐃᓄᒃᑎᑐᑦ	Canada
 kl	North America	Greenlandic	kalaallisut	Greenland
 lkt	North America	Lakota	Lakȟótiyapi	United States
 qu	South America	Quechua	Runasimi	Peru, Bolivia, Ecuador
-gn	South America	Guarani	avañeʼẽ	Paraguay, Bolivia
+gug	South America	Guarani	avañeʼẽ	Paraguay, Bolivia
 ay	South America	Aymara	aymar aru	Bolivia, Peru
 arn	South America	Mapudungun	Mapudungun	Chile, Argentina
 srn	South America	Sranan Tongo	Sranantongo	Suriname
