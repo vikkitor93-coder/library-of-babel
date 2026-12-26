@@ -122,6 +122,12 @@ function wallPieces() { // where the pieces of each frame lie in those shapes
   let n = 0; for (const l of LOB.B.lamps) { if (l.strip) continue; const own = l.spot && LOB.B.picks.find(x => x.what === 'picture' && Math.hypot(x.x - l.x, x.z - l.z) < 0.5); if (own) out[own.n].push({ halo: n * 6, y: l.y }); n++; } return WALL.pieces = out;
 }
 const wallTouch = (a, from, count) => { const r = a.updateRange, z = r.count < 0 ? [from, from + count] : [Math.min(r.offset, from), Math.max(r.offset + r.count, from + count)]; r.offset = z[0]; r.count = z[1] - z[0]; a.needsUpdate = true; };   // (three.js sets the count to -1 once it is on the chip)
+function wallLight(i, U, open) { // the wall's light was worked out with a square frame before it, so it is dark behind that. Under a frame of another shape the light round about goes on over the place
+  const B = LOB.B, s = B.surfs.find(s => { const d = [U.x - s.O[0], LOBBY.PICY - s.O[1], U.z - s.O[2]], at = k => d[0] * s[k][0] + d[1] * s[k][1] + d[2] * s[k][2]; if (Math.abs(s.V[1] - 1) > 1e-6 || at('U') < 0.7 || at('U') > s.mw - 0.7) return false; const n = Math.hypot(d[0] - at('U') * s.U[0], d[2] - at('U') * s.U[2]); return n < 0.12; }), t = LD.tex.light; if (!s || !t) return;
+  const d = [U.x - s.O[0], 0, U.z - s.O[2]], u = d[0] * s.U[0] + d[2] * s.U[2], k = B.LM.k, W = B.LM.W, D = t.image.data, base = LOB.light.L, px = (a, b) => [Math.round(s.x + 1 + (u + a) * k), Math.round(s.y + 1 + (LOBBY.PICY + b) * k)], [x0, y0] = px(-0.76, -1.02), [x1, y1] = px(0.76, 0.74);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) for (let c = 0; c < 2; c++) { const o = (y * W + x) * 2 + c; if (!open) { D[o] = base[o]; continue; } const at = (X, Y) => base[(Y * W + X) * 2 + c], f = (x - x0) / (x1 - x0), g = (y - y0) / (y1 - y0); D[o] = Math.max(0, Math.min(255, at(x0, y) * (1 - f) + at(x1, y) * f + at(x, y0) * (1 - g) + at(x, y1) * g - (at(x0, y0) * (1 - f) * (1 - g) + at(x1, y0) * f * (1 - g) + at(x0, y1) * (1 - f) * g + at(x1, y1) * f * g))); }
+  t.needsUpdate = true;
+}
 function wallFrame(i, fw, fh) {
   if (!LD.batches.length || !LD.halo || !LOB.B) return; const L = wallPieces()[i], P = LOBBY.PIC, was = WALL.size[i] || [P, P]; if (Math.abs(was[0] - fw) + Math.abs(was[1] - fh) < 1e-4) return; WALL.size[i] = [fw, fh]; const U = LOB.B.picks.find(x => x.what === 'picture' && x.n === i), dw = (fw - P) / 2, dh = (fh - P) / 2; if (!U) return;
   for (const q of L) {
@@ -130,7 +136,7 @@ function wallFrame(i, fw, fh) {
     for (let j = 0; j < src.length; j += 3) { const lx = (src[j] - U.x) * U.c - (src[j + 2] - U.z) * U.s, ly = src[j + 1] - LOBBY.PICY; let mx = 0, my = 0; if (low) my = -dh; else if (q.p.art != null) { mx = lx * (fw / P - 1); my = ly * (fh / P - 1); } else if (ly > P / 2 + 0.06) my = dh; else { mx = Math.sign(lx) * dw; my = Math.sign(ly) * dh; } const o = q.at * 3 + j; a.array[o] = src[j] + mx * U.c; a.array[o + 1] = src[j + 1] + my; a.array[o + 2] = src[j + 2] - mx * U.s; }
     wallTouch(a, q.at * 3, src.length);
   }
-  const top = LOBBY.PICY + fh / 2 + 0.04, low = LOBBY.PICY - fh / 2 - 0.3; Object.assign(U, { hx: Math.max(0.55, fw / 2 + 0.04), hy: (top - low) / 2, y: (top + low) / 2 }); LOB.bust++;
+  wallLight(i, U, Math.abs(dw) + Math.abs(dh) > 1e-4); const top = LOBBY.PICY + fh / 2 + 0.04, low = LOBBY.PICY - fh / 2 - 0.3; Object.assign(U, { hx: Math.max(0.55, fw / 2 + 0.04), hy: (top - low) / 2, y: (top + low) / 2 }); LOB.bust++;
 }
 
 // ---------- GIFs move ----------

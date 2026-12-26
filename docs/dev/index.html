@@ -660,7 +660,7 @@ body.inlobby #backBox,body.inlobby #fallBox,body.inlobby #poseBox,body.inlobby #
 #where{position:relative}#where #mpB{position:absolute;right:0;top:0;bottom:0;width:46px;min-height:0;padding:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;border-left:1px solid rgba(201,160,99,.28);border-radius:0 3px 3px 0;box-shadow:none;color:var(--ivory);font:400 11px/1.2 var(--cond);letter-spacing:.03em;white-space:nowrap}#mpB .i{width:22px;height:22px;color:var(--brass2)}#where #mpB:active{background:rgba(201,160,99,.3)}
 body.inlobby:not(.lobediting) #where #mpB{display:flex}body.inlobby #where{padding-right:52px}
 /* before a picture: what is not needed for looking steps back while one stands still; it stays usable */
-#ctrl button,#sayB,#bHang{transition:opacity .45s,transform .08s,background-color .12s,box-shadow .18s}body.looking #ctrl button:not(#bUse),body.looking #sayB{opacity:.42}body.looking #ctrl #bUse{opacity:.8}body.looking #cross{opacity:.35}
+#ctrl button,#sayB,#bHang{transition:opacity .45s,transform .08s,background-color .12s,box-shadow .18s}body.looking #ctrl button:not(#bUse),body.looking #sayB{opacity:.42}body.looking #ctrl #bUse{opacity:.8}body.looking #cross{opacity:.2}
 #aim.tight{animation:aimgone .7s 2.6s forwards}@keyframes aimgone{to{opacity:0}}
 #mpTags{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2;display:none}body.inlobby:not(.photo) #mpTags{display:block}
 .mpTag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;padding:2px 7px;border-radius:9px;background:rgba(16,15,14,.78);color:#f4ecd8;font:400 13px/1.3 var(--cond);white-space:nowrap}.mpTag i{width:9px;height:9px;border-radius:50%}
@@ -15506,7 +15506,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   }
   // ---------- the gallery: only the letters and where their book stands are sent. A photo or GIF they were made from never does ----------
   const GAL_MAX = 400, HANG_MAX = 100;   // pages: the store's limit, and what the device's small storage can keep
-  sheet('paintGal', 'How it hangs', head('How it hangs') + '<div class="sh-body"><div id="pgPic"></div><div id="hvBox" class="hidden"></div><div id="pgFields"><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (or nothing)<input id="pgName" maxlength="16" autocomplete="off"></label></div><p id="pgMsg" role="status"></p><button type="button" class="pri wide hidden" id="pgFix"></button><button type="button" class="wide hidden" id="hvGo">See it on the wall</button><div class="pgGo"><button type="button" id="pgBack">Back</button><button type="button" class="pri" id="pgSend"></button></div><p id="pgWhat"></p></div>', 'half', false);
+  sheet('paintGal', 'How it hangs', head('How it hangs') + '<div class="sh-body"><div id="pgPic"></div><div id="hvBox" class="hidden"></div><div id="pgFields"><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (or nothing)<input id="pgName" maxlength="16" autocomplete="off"></label></div><p id="pgMsg" role="status"></p><button type="button" class="pri wide hidden" id="pgFix"></button><button type="button" class="wide hidden" id="hvGo">See it on the wall</button><div class="pgGo"><button type="button" id="pgBack">Back</button><button type="button" class="pri" id="pgSend"></button></div><p id="pgWhat"></p></div>', '', true);
   const galUp = () => !!wallStore() && shareStoreUp();
   // what goes to the gallery: the drawing without the empty pages on its right and at its bottom
   function galCut() {
@@ -15541,7 +15541,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     const content = new Uint8Array(BM.N); for (let i = 0; i < t.length; i++) content[i] = t.charCodeAt(i) - 32; let recipe = { b: { k: 'f', t, st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 }, df: 0, ds: 0 }; c.r = t.length > MAXSTORE ? placeRecipe(c.floor, c.seg) : recipe;
     if (t.length > MAXSTORE) { recipe = { b: { k: 'f', t: '', big: true, st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 }, df: 0, ds: 0 }; if (typeof longText !== 'undefined') longText = { sd: 0, t }; } return { c, page: 0, runs: [], content, recipe };
   };
-  function galWords(o) { const up = galUp() && !(o && o.here); return { up, max: up ? GAL_MAX : HANG_MAX, what: up ? 'What gets sent: the letters of this picture and where its book stands. A photo you used stays on your device. It hangs in the lobby where everyone can see it.' : galUp() ? 'It hangs in your own lobby, on this device, where only you see it.' : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.' }; }
+  function galWords(o) { const up = galUp() && !(o && o.here); return { up, max: up ? GAL_MAX : HANG_MAX, what: up ? 'It hangs in the lobby where everyone can see it. Sent are its letters and where their book stands; a photo you used stays here.' : galUp() ? 'It hangs in your own lobby, on this device: only you see it.' : 'This copy of the page cannot send to the shared gallery. It hangs in your own lobby, on this device: only you see it.' }; }
   function still(s, name, book, o) {
     o = o || {}; const { up, max, what } = galWords(o), size = s.nx * s.ny, rows = () => rowsOf(s), again = (chars, nx, ny) => { const q = surfaceOf(chars, nx, ny); return still(q, name, bookOf(q, name), o); };
     return {
@@ -15565,14 +15565,15 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     galOpen(still(s, (cover && cover.title) || name, book, { found: true }));
   }
   $('ptGal').onclick = () => {
-    unplace(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
+    commit(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
     const s = galCut(); galOpen(still(s, title, async () => await locate([s.nx, s.ny]) ? asBook() : null));
   };
   $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook, { found: true })); };
+  const galName = id => { if ($('paintGal').classList.contains('hv')) hvTab('plate'); $(id).focus({ preventScroll: true }); };   // what is wrong stands under this tab
   $('pgSend').onclick = async () => {
     const btn = $('pgSend'), first = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !first) return;
-    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !first.here; if (!name) { msg('Give it a title first.'); return; }
-    if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); return; } if (t === null || galText(painter, 16) === null) { msg(galField(t === null ? 'title' : 'painter')); return; } }
+    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !first.here; if (!name) { msg('Give it a title first.'); galName('pgTitle'); return; }
+    if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); galName('pgTitle'); return; } if (t === null || galText(painter, 16) === null) { galName(t === null ? 'pgTitle' : 'pgName'); msg(galField(t === null ? 'title' : 'painter')); return; } }
     btn.disabled = true; galFix(null); msg('Getting it ready\u2026'); if (!first.change) LS.set('painter', painter); let done = false, id = '';
     try {
       const src = await hangFinal(first, msg), was = LOB.on ? WALL.list[HV.i] : null; if (turn !== galTurn) return; if (src.limit) { msg(src.limit.msg); galFix(src.limit.label, src.limit.fix); return; }
@@ -16510,7 +16511,7 @@ const BabelGal = (function () {
     for (let k = 0; k < meta.n; k++) { const at = lettersAt(text, meta.w, meta.h, k), chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = at(x, y) + 32; const r = P.shrink({ w: cols, h: lines, chars, changed: 0 }); parts.push(String.fromCharCode.apply(null, r.chars)); await rest(); }
     return { text: parts.join(''), meta: { w: 1, h: 1, n: meta.n, d: meta.d } };
   }
-  const GIFSAYS = (up, n) => up ? 'What gets sent: the letters of the ' + n + ' frames, their timing and a small moving picture. The GIF itself stays on your device. It hangs in the lobby where everyone can see it.' : P.galUp() ? 'It hangs in your own lobby, on this device, where only you see it.' : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.';
+  const GIFSAYS = (up, n) => up ? 'It hangs in the lobby where everyone can see it. Sent are the letters of its ' + n + ' frames and a small moving picture of them; the GIF itself stays here.' : P.galUp() ? 'It hangs in your own lobby, on this device: only you see it.' : 'This copy of the page cannot send to the shared gallery. It hangs in your own lobby, on this device: only you see it.';
   const textOf = async frames => { const parts = []; for (let k = 0; k < frames.length; k++) { const c = frames[k]; for (let i = 0; i < c.length; i += 3200) parts.push(String.fromCharCode.apply(null, c.subarray(i, i + 3200))); if (k % 40 === 39) await rest(); } return parts.join(''); };
   // the frames of a GIF that are not letters yet: they become letters with the final cut (hang.js). pic: gif-import.js
   function source(pic, name, o) { o = o || {}; const up = P.galUp() && !o.here; return { title: name, here: o.here, pic, max: FRAME_PAGES, what: GIFSAYS(up, pic.n), limit: null, build: async c => make(await textOf(c.frames), { w: c.gx, h: c.gy, n: pic.n, d: BabelFlip.pack(pic.times) }, name, o) }; }
@@ -16554,13 +16555,16 @@ const BabelGal = (function () {
   }
 
   // ---------- "Hang your own", from the gallery ----------
-  P.sheet('hangSheet', 'Hang your own', P.head('Hang your own') + '<div class="sh-body"><p>Make a picture for the gallery. At the end, press \u201cTo the gallery\u201d.</p><button type="button" class="big2" id="hgDraw"><b>Draw</b><span>Paint it with a finger or the mouse</span></button><button type="button" class="big2" id="hgPhoto"><b>Photo</b><span>A photo, turned into letters</span></button><button type="button" class="big2" id="hgGif"><b>GIF</b><span>A moving picture: it moves on the wall, too</span></button></div>', 'half', true);
-  const choose = () => openSheet('hangSheet');
+  P.sheet('hangSheet', 'Hang your own', P.head('Hang your own') + '<div class="sh-body"><p>Make a picture for the gallery and press \u201cTo the gallery\u201d. Then you see it on the wall and set how it hangs.</p><button type="button" class="big2" id="hgDraw"><b>Draw</b><span>Paint it with a finger or the mouse</span></button><button type="button" class="big2" id="hgPhoto"><b>Photo</b><span>A photo, turned into letters</span></button><button type="button" class="big2" id="hgGif"><b>GIF</b><span>A moving picture: it moves on the wall, too</span></button><div id="hgMine"></div></div>', 'half', true);
+  function choose() { // with one's own pictures under the three ways
+    const L = wallMine().concat(WALL.list.filter(w => w && !w.mine && hangMine(w))), box = $('hgMine'); box.textContent = ''; if (L.length) { box.innerHTML = '<h3>Your pictures here</h3>'; for (const w of L.slice(0, 12)) { const own = WALL.list.find(q => q && q.id === w.id) || w, r = document.createElement('div'), n = document.createElement('span'), b = document.createElement('button'); r.className = 'hgRow'; n.textContent = (w.title || 'Without a title') + (w.mine ? '' : ', for everybody'); b.type = 'button'; b.textContent = 'Change'; b.setAttribute('aria-label', 'Change how it hangs: ' + (w.title || 'Without a title')); b.onclick = () => hangChange(own); r.append(n, b); box.appendChild(r); } }
+    openSheet('hangSheet');
+  }
   const start = () => { closeAll(); P.open(true); };
   $('hgDraw').onclick = start;
   $('hgPhoto').onclick = () => { start(); $('ptPhoto').click(); };
   $('hgGif').onclick = () => { start(); BabelPaint.gif.open(); $('gfFile').click(); };
-  document.head.insertAdjacentHTML('beforeend', '<style>.gal-film{display:block;margin:0 auto;max-width:100%;image-rendering:auto;box-shadow:0 0 0 1px var(--brass)}#hangSheet .big2{margin-top:8px}#bHang{position:fixed;right:calc(var(--sr) + 8px);top:calc(var(--st) + 72px);z-index:3;display:none;width:60px;min-height:62px;padding:4px 2px;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:400 11px/1.12 var(--cond);letter-spacing:.03em}#bHang .i{width:22px;height:22px;color:var(--brass2)}body.inlobby.ingal:not(.photo) #bHang{display:flex}body.looking #bHang{opacity:.3}body #bHang.away{opacity:0;pointer-events:none}</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>.gal-film{display:block;margin:0 auto;max-width:100%;image-rendering:auto;box-shadow:0 0 0 1px var(--brass)}#hangSheet .big2{margin-top:8px}#hgMine h3{margin:16px 0 4px;font:500 17px/1.2 var(--cond)}.hgRow{display:flex;align-items:center;gap:8px;min-height:50px;border-top:1px solid var(--line)}.hgRow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 16px/1.2 var(--cond)}.hgRow button{flex:none;min-height:44px;margin:0;padding:0 14px}#bHang{position:fixed;right:calc(var(--sr) + 8px);top:calc(var(--st) + 72px);z-index:3;display:none;width:60px;min-height:62px;padding:4px 2px;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:400 11px/1.12 var(--cond);letter-spacing:.03em}#bHang .i{width:22px;height:22px;color:var(--brass2)}body.inlobby.ingal:not(.photo) #bHang{display:flex}body.looking #bHang{opacity:.3}body #bHang.away{opacity:0;pointer-events:none}</style>');
   { const b = document.createElement('button'); b.type = 'button'; b.id = 'bHang'; b.className = 'enamel'; b.innerHTML = '<svg class="i"><use href="#i-frame"/></svg><span>Hang<br>your own</span>'; b.setAttribute('aria-label', 'Hang your own'); b.onclick = choose; document.body.appendChild(b); }
   /*@dev*/
   async function testHang() { // a GIF made here, hung in your own lobby
@@ -17863,6 +17867,12 @@ function wallPieces() { // where the pieces of each frame lie in those shapes
   let n = 0; for (const l of LOB.B.lamps) { if (l.strip) continue; const own = l.spot && LOB.B.picks.find(x => x.what === 'picture' && Math.hypot(x.x - l.x, x.z - l.z) < 0.5); if (own) out[own.n].push({ halo: n * 6, y: l.y }); n++; } return WALL.pieces = out;
 }
 const wallTouch = (a, from, count) => { const r = a.updateRange, z = r.count < 0 ? [from, from + count] : [Math.min(r.offset, from), Math.max(r.offset + r.count, from + count)]; r.offset = z[0]; r.count = z[1] - z[0]; a.needsUpdate = true; };   // (three.js sets the count to -1 once it is on the chip)
+function wallLight(i, U, open) { // the wall's light was worked out with a square frame before it, so it is dark behind that. Under a frame of another shape the light round about goes on over the place
+  const B = LOB.B, s = B.surfs.find(s => { const d = [U.x - s.O[0], LOBBY.PICY - s.O[1], U.z - s.O[2]], at = k => d[0] * s[k][0] + d[1] * s[k][1] + d[2] * s[k][2]; if (Math.abs(s.V[1] - 1) > 1e-6 || at('U') < 0.7 || at('U') > s.mw - 0.7) return false; const n = Math.hypot(d[0] - at('U') * s.U[0], d[2] - at('U') * s.U[2]); return n < 0.12; }), t = LD.tex.light; if (!s || !t) return;
+  const d = [U.x - s.O[0], 0, U.z - s.O[2]], u = d[0] * s.U[0] + d[2] * s.U[2], k = B.LM.k, W = B.LM.W, D = t.image.data, base = LOB.light.L, px = (a, b) => [Math.round(s.x + 1 + (u + a) * k), Math.round(s.y + 1 + (LOBBY.PICY + b) * k)], [x0, y0] = px(-0.76, -1.02), [x1, y1] = px(0.76, 0.74);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) for (let c = 0; c < 2; c++) { const o = (y * W + x) * 2 + c; if (!open) { D[o] = base[o]; continue; } const at = (X, Y) => base[(Y * W + X) * 2 + c], f = (x - x0) / (x1 - x0), g = (y - y0) / (y1 - y0); D[o] = Math.max(0, Math.min(255, at(x0, y) * (1 - f) + at(x1, y) * f + at(x, y0) * (1 - g) + at(x, y1) * g - (at(x0, y0) * (1 - f) * (1 - g) + at(x1, y0) * f * (1 - g) + at(x0, y1) * (1 - f) * g + at(x1, y1) * f * g))); }
+  t.needsUpdate = true;
+}
 function wallFrame(i, fw, fh) {
   if (!LD.batches.length || !LD.halo || !LOB.B) return; const L = wallPieces()[i], P = LOBBY.PIC, was = WALL.size[i] || [P, P]; if (Math.abs(was[0] - fw) + Math.abs(was[1] - fh) < 1e-4) return; WALL.size[i] = [fw, fh]; const U = LOB.B.picks.find(x => x.what === 'picture' && x.n === i), dw = (fw - P) / 2, dh = (fh - P) / 2; if (!U) return;
   for (const q of L) {
@@ -17871,7 +17881,7 @@ function wallFrame(i, fw, fh) {
     for (let j = 0; j < src.length; j += 3) { const lx = (src[j] - U.x) * U.c - (src[j + 2] - U.z) * U.s, ly = src[j + 1] - LOBBY.PICY; let mx = 0, my = 0; if (low) my = -dh; else if (q.p.art != null) { mx = lx * (fw / P - 1); my = ly * (fh / P - 1); } else if (ly > P / 2 + 0.06) my = dh; else { mx = Math.sign(lx) * dw; my = Math.sign(ly) * dh; } const o = q.at * 3 + j; a.array[o] = src[j] + mx * U.c; a.array[o + 1] = src[j + 1] + my; a.array[o + 2] = src[j + 2] - mx * U.s; }
     wallTouch(a, q.at * 3, src.length);
   }
-  const top = LOBBY.PICY + fh / 2 + 0.04, low = LOBBY.PICY - fh / 2 - 0.3; Object.assign(U, { hx: Math.max(0.55, fw / 2 + 0.04), hy: (top - low) / 2, y: (top + low) / 2 }); LOB.bust++;
+  wallLight(i, U, Math.abs(dw) + Math.abs(dh) > 1e-4); const top = LOBBY.PICY + fh / 2 + 0.04, low = LOBBY.PICY - fh / 2 - 0.3; Object.assign(U, { hx: Math.max(0.55, fw / 2 + 0.04), hy: (top - low) / 2, y: (top + low) / 2 }); LOB.bust++;
 }
 
 // ---------- GIFs move ----------
@@ -18621,7 +18631,7 @@ function lobContents() { lobShelves(); lobSigns(); }
 // ---------- what you carry is in your hands here, too: the book in the right one, the pile on the left arm (as heldPlace does it in the library) ----------
 const LOBHAND = { key: '', m: null };
 function lobHand() {
-  const L = CARRY.list, n = LENS.k < 1.9 ? L.length : 0, inHand = n && held && held.kind === 'book' ? 1 : 0, c = LD.cam, key = [n, inHand, c.aspect.toFixed(3), T.fov].join(); if (key === LOBHAND.key) return; LOBHAND.key = key; LOB.bust++;
+  const L = CARRY.list, n = LENS.k < 1.9 && !HV.wall ? L.length : 0, inHand = n && held && held.kind === 'book' ? 1 : 0, c = LD.cam, key = [n, inHand, c.aspect.toFixed(3), T.fov].join(); if (key === LOBHAND.key) return; LOBHAND.key = key; LOB.bust++;
   if (LOBHAND.m) { c.remove(LOBHAND.m); LOBHAND.m.geometry.dispose(); LOBHAND.m = null; } if (!n) return; if (!c.parent) LD.scene.add(c);
   const t = Math.tan(T.fov * Math.PI / 360), H = HOLD.book, th = t * H[2], tw = Math.min(th * c.aspect, th * 0.9), at = []; if (inHand) at.push([H[0] * tw, H[1] * th, -H[2], H[3], H[4], H[5]]);
   const m = Math.min(12, n - inHand), D = 1.05, ph = t * D, land = Math.min(1, Math.max(0, c.aspect - 0.6)), px = -ph * c.aspect * (0.7 - 0.175 * land), py = -ph * (0.80 + 0.036 * m); for (let i = 0; i < m; i++) { const w = hash01(i + 1, 77), v = hash01(i + 1, 78); at.push([px + (w - 0.5) * 0.02, py + (i + 0.5) * (BH * 2 + 0.001), -D + (v - 0.5) * 0.02 - i * 0.008, 0.2, 0.42 + (w - 0.5) * 0.24, 0]); }
@@ -19191,7 +19201,7 @@ function mpSees(x, z) { // is the wall to the gallery in the way?
 function mpFrame(now, dt) { // lobby.js, every picture
   if (MP.state === 'on' && MP.v > 1 && MP.last && LOB.on && mpMode(lobMe()) !== (MP.last.b & 3)) mpSend(); if (LOB.on) sayFrame(now); if (!MP.players.size) return; const start = performance.now(), t = now - MP.delay; let built = false; const due = []; lobLook();
   for (const p of MP.players.values()) {
-    if (p.away || p.hidden) { if (p.fig) { p.fig.remove(); p.fig = null; } if (p.tag) p.tag.style.display = 'none'; if (p.bub) p.bub.style.display = 'none'; continue; }
+    if (p.away || p.hidden || hvHides(p)) { if (p.fig) { p.fig.remove(); p.fig = null; } if (p.tag) p.tag.style.display = 'none'; if (p.bub) p.bub.style.display = 'none'; continue; }
     const q = p.fake && p.act ? p.act(now, Math.min(0.5, (now - (p.was || now)) / 1000)) : mpAt(p, t); if (!q) continue; const g = p.ges; q.gesture = g && now >= g.at && now - g.at < 1000 * LBODY.GLEN[g.n] ? { n: g.n, t: (now - g.at) / 1000 } : p.own || null; p.x = q.x; p.y = q.y; p.z = q.z; p.yaw = q.yaw; const slow = MP.slow || 1;
     if (!p.fig || p.stale) { if (!built && START.done) { built = true; const old = p.fig, f = mpFigure(p); if (f) { if (old) old.remove(); p.fig = f; p.stale = false; f.pose(q, 0); p.skinT = now; p.was = now; continue; } } if (!p.fig) continue; }   // stale: he has changed how he looks
     const d = Math.min(0.5, (now - p.was) / 1000) / slow; p.was = now; if (d <= 0) continue; p.d2 = (q.x - LOB.me.x) ** 2 + (q.z - LOB.me.z) ** 2; p.seen = lobSeen(q.x, q.y, q.z) && (LOBPEOPLE.cams.length || mpSees(q.x, q.z)); const f = p.fig, x = f.x, z = f.z;
@@ -19204,7 +19214,7 @@ function mpFrame(now, dt) { // lobby.js, every picture
 function mpTags(now) { // names over the heads; what somebody says over his name. They give way to every box and button (notes.js), and to each other: the nearer one stays
   const c = LD.cam, L = MP.tagged || (MP.tagged = []); L.length = 0; c.updateMatrixWorld();
   for (const p of MP.players.values()) {
-    if (p.away || p.hidden) continue; const v = _mpV.set(p.fig ? p.fig.x : p.x, p.fig ? p.fig.b.p[LBODY.C.py] + 0.90 * p.fig.p.d.h : p.y + 1.8, p.fig ? p.fig.z : p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
+    if (p.away || p.hidden || HV.wall) continue; const v = _mpV.set(p.fig ? p.fig.x : p.x, p.fig ? p.fig.b.p[LBODY.C.py] + 0.90 * p.fig.p.d.h : p.y + 1.8, p.fig ? p.fig.z : p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
     L.push({ p, far, X: (v.x + 1) / 2 * innerWidth, Y: (1 - v.y) / 2 * innerHeight, show: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 14 && mpSees(p.x, p.z) });
   }
   L.sort((a, b) => a.far - b.far); const top = (NOTES.top || 64) + 6, taken = [];
@@ -19435,7 +19445,7 @@ function hvPlate() { // title and name on the plate, live
 // ---------- on the wall itself ----------
 function hvFree() { const r = $('paintGal').getBoundingClientRect(), W = innerWidth, H = innerHeight; return r.width < W * 0.72 ? { x: r.left / 2, y: H / 2, w: r.left, h: H } : { x: W / 2, y: r.top / 2, w: W, h: Math.max(90, r.top) }; }
 function hvStand(dt) { // before the frame, so that it fills what the panel leaves free
-  const F = LOB.B.picks.find(p => p.what === 'picture' && p.n === HV.i), f = wallFit(HV.P.gx, HV.P.gy, HV.P.style), H = innerHeight, t = Math.tan(T.fov * Math.PI / 360), free = hvFree(), up = f.fh / 2 + 0.36, down = f.fh / 2 + 0.36, ppm = Math.min(free.w / (Math.max(1.12, f.fw) + 0.2), free.h / (up + down)), d = Math.max(0.5, Math.min(5, H / (2 * t * ppm))), real = H / (2 * t * d), eye = LOB.eye + MIR.lift;
+  const F = LOB.B.picks.find(p => p.what === 'picture' && p.n === HV.i), f = wallFit(HV.P.gx, HV.P.gy, HV.P.style), H = innerHeight, t = Math.tan(T.fov * Math.PI / 360), free = hvFree(), up = f.fh / 2 + 0.44, down = f.fh / 2 + 0.36, ppm = Math.min(free.w / (Math.max(1.12, f.fw) + 0.2), free.h / (up + down)), d = Math.max(0.5, Math.min(5, H / (2 * t * ppm))), real = H / (2 * t * d), eye = LOB.eye + MIR.lift;
   const to = { x: F.x + F.s * d, z: F.z + F.c * d, ox: innerWidth / 2 - free.x, oy: H / 2 - free.y - (LOBBY.PICY + (up - down) / 2 - eye) * real }, m = LOB.me, v = HV.view || (HV.view = { x: to.x, z: to.z, ox: to.ox, oy: to.oy }), k = dt ? 1 - Math.exp(-dt * 9) : 1; for (const q in to) { v[q] += (to[q] - v[q]) * k; if (Math.abs(to[q] - v[q]) < 1e-3) v[q] = to[q]; }
   LOB.glide = null; m.x = v.x; m.z = v.z; m.y = 0; m.yaw = Math.atan2(F.s, F.c); m.pitch = 0; mirShift(v.ox, v.oy); HV.px = real * f.fw * (f.box[2] - f.box[0]); HV.py = real * f.fh * (f.box[3] - f.box[1]); const c = LD.cam.view; HV.mid = [innerWidth / 2 - v.ox, H / 2 - v.oy - (LOBBY.PICY - eye) * real]; void c;
 }
@@ -19446,16 +19456,18 @@ function hvMesh(c, sharp) { // the sheet with the picture, just before the frame
 }
 function hvBare() { if (HV.mesh) { LD.scene.remove(HV.mesh); HV.mesh.geometry.dispose(); HV.mesh.material.dispose(); HV.mesh = null; } }
 function hvWall() { // stand before the frame, with the panel under or beside it
-  const w = HV.src.at != null ? HV.src.at : -1; HV.i = w >= 0 ? w : WALLORD[0]; const m = LOB.me; HV.back = { x: m.x, z: m.z, y: m.y, yaw: m.yaw, pitch: m.pitch }; lobStill(); LOB.glide = null; WALL.job = null; wallDull(); const old = WALL.list[HV.i]; if (old) wallFilmDrop(old); HV.wall = true; HV.size = ''; HV.view = null; HV.draft = null; document.body.classList.add('hanging'); $('paintGal').classList.add('wall'); $('hvTouch').classList.remove('hidden');
+  const w = HV.src.at != null ? HV.src.at : -1; HV.i = w >= 0 ? w : WALLORD[0]; const m = LOB.me; HV.back = { x: m.x, z: m.z, y: m.y, yaw: m.yaw, pitch: m.pitch }; lobStill(); LOB.glide = null; WALL.job = null; wallDull(); const old = WALL.list[HV.i]; if (old) wallFilmDrop(old); HV.wall = true; HV.size = ''; HV.view = null; HV.draft = null; document.body.classList.add('hanging'); $('paintGal').classList.add('wall', 'half'); $('hvTouch').classList.remove('hidden');
 }
 
 // ---------- open, every picture, close ----------
 function hangOpen(src) { // paint.js: the sheet is open
-  hvEnd(); HV.src = src; HV.pic = src.pic; const s = $('paintGal'), pic = !!src.pic; $('hvBox').classList.toggle('hidden', !pic); s.classList.toggle('hv', pic); if (!pic) { $('pgPic').replaceChildren(src.el()); return; }
+  hvEnd(); HV.src = src; HV.pic = src.pic; const s = $('paintGal'), pic = !!src.pic; $('hvBox').classList.toggle('hidden', !pic); s.classList.toggle('hv', pic); (pic ? $('hvBox').querySelector('[data-page="plate"]') : $('hvBox').parentNode).insertBefore($('pgFields'), pic ? null : $('pgMsg')); if (!pic) { $('pgPic').replaceChildren(src.el()); return; }
   Object.assign(HV, { on: true, S: Object.assign({ frame: 'square', mat: 'white', zoom: 1, x: 0, y: 0, quarter: 0 }, src.set), P: null, made: null, still: null, shots: [], shot: 0, over: false, sending: false, plated: false, toned: new Map(), live: document.createElement('canvas'), sharp: document.createElement('canvas'), t0: performance.now(), last: 0 }); HV.P = hvPlan(); if (!src.set) hvDefault(); hvTab('pic');
   if (LOB.on && !LOB.leaving && LOB.built) hvWall(); else hvFlat(); hvPlate(); hvChanged(); $('hvGo').classList.toggle('hidden', HV.wall || LOB.failed || src.at != null); cancelAnimationFrame(HV.raf); HV.raf = requestAnimationFrame(hvLoop); hvDraw();
 }
 function hvFlat() { const b = $('pgPic'); b.innerHTML = '<div class="hvFlat"><div class="hvLamp"></div><div class="hvRail"></div><div class="hvPlate"><b id="hvPlateT"></b><span id="hvPlateN"></span></div></div>'; b.querySelector('.hvRail').appendChild(HV.live); if (typeof ART_IMG !== 'undefined' && ART_IMG.marble) b.firstChild.style.backgroundImage = 'radial-gradient(70% 62% at 50% 34%,rgba(255,253,246,.62),rgba(255,253,246,0) 72%),linear-gradient(rgba(60,58,54,.30),rgba(60,58,54,.30)),url(' + ART_IMG.marble + ')'; }
+// somebody stands between: not drawn while one sets how it hangs
+function hvHides(p) { if (!HV.wall) return false; const F = LOB.B.picks.find(q => q.what === 'picture' && q.n === HV.i), dx = p.x - F.x, dz = p.z - F.z, out = dx * F.s + dz * F.c; return out > -0.5 && out < 3.2 && Math.abs(dx * F.c - dz * F.s) < 1.6; }
 function hvDraw() { // one picture of it, if something is new
   if (!HV.dirty) return; HV.dirty = false; const t0 = performance.now(), s = HV.pic.n > 1 ? HV.shots[HV.shot] : HV.still, ready = s && s.ver === HV.ver, big = ready && HV.pic.n === 1, c = big ? HV.sharp : HV.live, f = hvPaint(c, HV.P, big ? 1024 : 512, ready ? s.cv : null);
   if (HV.wall) hvMesh(c, big); else { const r = $('pgPic').querySelector('.hvRail'); if (r && r.firstChild !== c) r.replaceChildren(c); if (r) { const e = Math.min(r.parentNode.clientWidth * 0.8, 340), k = e / 1.5; r.style.width = f.fw * k + 'px'; r.style.height = f.fh * k + 'px'; HV.px = f.fw * k * (f.box[2] - f.box[0]); HV.py = f.fh * k * (f.box[3] - f.box[1]); } } HV.t.drag = performance.now() - t0;
@@ -19467,7 +19479,7 @@ function hvLoop(now) {
 }
 function hvTimes(n) { if (HV.times && HV.times.n === n && HV.times.of === HV.pic) return HV.times; const d = HV.pic.times || 100, N = HV.pic.n, at = k => Array.isArray(d) ? d[k % d.length] : d, L = Array.from({ length: n }, (_, s) => { let t = 0; for (let k = Math.floor(s * N / n); k < Math.floor((s + 1) * N / n); k++) t += at(k); return Math.max(20, t); }); L.all = L.reduce((a, b) => a + b, 0); L.n = n; L.of = HV.pic; return HV.times = L; }
 function hvEnd(done) { // done: it was hung; what is shown stays until the wall has it
-  if (!HV.on) return; HV.on = false; hvMake.job++; clearTimeout(HV.later); clearTimeout(HV.plateT); cancelAnimationFrame(HV.raf); $('hvTouch').classList.add('hidden'); $('paintGal').classList.remove('wall'); document.body.classList.remove('hanging'); HV.toned.clear();
+  if (!HV.on) return; HV.on = false; hvMake.job++; clearTimeout(HV.later); clearTimeout(HV.plateT); cancelAnimationFrame(HV.raf); $('hvTouch').classList.add('hidden'); $('paintGal').classList.remove('wall', 'half'); document.body.classList.remove('hanging'); HV.toned.clear();
   if (HV.wall) { const i = HV.i, m = LOB.me, F = LOB.B.picks.find(p => p.what === 'picture' && p.n === i); mirShift(0, 0); if (LOB.on) { if (done) Object.assign(m, { x: F.x + F.s * 2.1, z: F.z + F.c * 2.1, y: 0, pitch: 0 }); else Object.assign(m, HV.back); } const off = () => { clearInterval(HV.hold); HV.hold = null; hvBare(); HV.wall = false; for (const k in HV.tex) HV.tex[k].dispose(); HV.tex = {}; if (LD.tex.art) { wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; } LOB.bust++; };
     if (HV.hold) clearInterval(HV.hold); if (!done) off(); else { const was = done.was, t = performance.now(); HV.hold = setInterval(() => { const w = WALL.list[i]; if (w !== was && w && w.p || performance.now() - t > 6000 || !LOB.on) off(); }, 100); } }
 }
@@ -19522,10 +19534,11 @@ const hvTab = t => { document.querySelectorAll('#hvTabs button').forEach(b => { 
   }
   addEventListener('resize', () => { HV.dirty = HV.on; });
   document.head.insertAdjacentHTML('beforeend', `<style>#hvTouch{position:fixed;inset:0;z-index:7;touch-action:none;cursor:grab}#hvTouch:active{cursor:grabbing}#hvTouch.hidden{display:none}body.hanging :is(#hud,#ctrl,#cross,#aim,#sayB,#bHang,#mpTags,#sayLines,#sayOwn,#speedBox,#lobWait,.bar){visibility:hidden!important}
-#hvBox.hidden{display:none}#hvTabs{display:flex;gap:4px;margin-bottom:7px}#hvTabs button{flex:1 1 0;min-height:40px;margin:0;padding:0 6px;font:500 16px/1 var(--cond);background:none;border:0;border-bottom:3px solid transparent;border-radius:0;box-shadow:none;opacity:.72}#hvTabs button.on{opacity:1;border-bottom-color:var(--brass)}
+#hvBox.hidden{display:none}#hvTabs{display:flex;gap:4px;margin-bottom:7px}#hvTabs button{flex:1 1 0;min-height:40px;margin:0;padding:0 6px;font:500 16px/1 var(--cond);background:none;border:0;border-bottom:3px solid transparent;border-radius:0;box-shadow:none;opacity:.72}#hvTabs button,#hvTabs button.on{color:#231b13}#hvTabs button.on{opacity:1;border-bottom-color:var(--brassd)}
 #hvPages{display:grid}#hvPages>.hvPage{grid-area:1/1;visibility:hidden;display:flex;flex-direction:column;gap:6px;min-width:0}#hvPages>.hvPage.on{visibility:visible}.hvRow{display:flex;align-items:center;gap:6px;min-width:0}.hvRow>span{flex:0 0 42px;font:400 14px/1.1 var(--cond);color:var(--mute)}.hvRow button{flex:1 1 0;min-width:0;min-height:44px;margin:0;padding:0 5px;font:500 15px/1.05 var(--cond);white-space:nowrap}.hvRow #hvShape{flex:1.7 1 0}.hvRow button.on{background:#2b2722;color:var(--ivory);border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}.hvRow button:disabled{opacity:.38}.hvRow input[type=range]{flex:1 1 0;min-width:0;min-height:44px}.hvRow output{flex:0 0 58px;text-align:right;font:500 15px/1 var(--cond)}
 #hvSays{margin:6px 0 0;min-height:18px;font:400 15px/1.2 var(--cond)}#pgFields{display:flex;gap:8px}#pgFields label.f{flex:1 1 0;min-width:0;margin:0}#pgFields input{width:100%;box-sizing:border-box}#pgMsg:empty{display:none}#pgMsg{margin:6px 0 0}.pgGo{display:flex;gap:8px;margin-top:8px}.pgGo button{flex:1 1 0;min-height:48px;margin:0;font:500 17px/1 var(--cond)}.pgGo #pgSend{flex:1.7 1 0}#pgWhat{margin:7px 0 0;font:400 13px/1.3 var(--cond);color:var(--mute)}
 .hvFlat{position:relative;box-sizing:border-box;width:100%;padding:44px 0 14px;display:flex;flex-direction:column;align-items:center;background:#cfccc6;background-size:cover;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;overflow:hidden}.hvLamp{position:absolute;top:22px;width:110px;height:8px;border-radius:4px;background:linear-gradient(#b9bbbc,#75787a);box-shadow:0 4px 14px 5px rgba(255,250,235,.85)}.hvRail{box-sizing:content-box;border:7px solid #9b9d9e;border-color:#b7b9ba #88898b #7c7e80 #a3a5a6;box-shadow:0 5px 14px rgba(20,18,14,.4),inset 0 0 0 1px rgba(0,0,0,.4);background:#fafafa;line-height:0}.hvRail canvas{display:block;width:100%;height:100%}.hvPlate{margin-top:16px;min-width:190px;max-width:82%;padding:4px 14px;background:#fbfbf9;box-shadow:0 1px 3px rgba(20,18,14,.4);text-align:center;color:#1b1a19;font:500 17px/1.2 var(--cond);overflow:hidden}.hvPlate b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hvPlate span{font-size:12px;font-weight:400;color:#4b463d}
+#paintGal:not(.wall) #hvTabs{display:none}#paintGal:not(.wall) #hvPages{display:block}#paintGal:not(.wall) .hvPage{visibility:visible;margin-bottom:8px}#paintGal:not(.wall) #hvBox{margin-top:10px}#paintGal:not(.wall) .pgGo{position:sticky;bottom:0;z-index:1;padding:6px 0;background:#eadfc9}
 #paintGal.wall{max-height:62%;z-index:21}#paintGal.wall>.sh-head,#paintGal.wall #pgPic,#paintGal.wall #hvGo{display:none}#paintGal.wall>.sh-body{padding-top:4px;padding-bottom:4px}
 @media (min-width:900px) and (min-height:521px){#paintGal.wall{left:auto;right:18px;top:50%;bottom:auto;transform:translateY(-50%);width:372px;margin:0;max-height:calc(100% - 40px);border-radius:6px;box-shadow:0 0 0 1px #0b0a09,0 10px 34px rgba(8,6,3,.5);animation:none}#paintGal.wall>.sh-body{padding:14px 16px 14px}#paintGal.wall #hvTabs{display:none}#paintGal.wall #hvPages{display:block}#paintGal.wall .hvPage{visibility:visible;margin-bottom:8px}}
 @media (max-height:520px) and (min-width:600px){#paintGal.wall{left:auto;right:0;top:0;bottom:0;width:min(336px,47%);max-height:none;border-radius:0}}</style>`);

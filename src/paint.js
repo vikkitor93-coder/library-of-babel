@@ -640,7 +640,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   }
   // ---------- the gallery: only the letters and where their book stands are sent. A photo or GIF they were made from never does ----------
   const GAL_MAX = 400, HANG_MAX = 100;   // pages: the store's limit, and what the device's small storage can keep
-  sheet('paintGal', 'How it hangs', head('How it hangs') + '<div class="sh-body"><div id="pgPic"></div><div id="hvBox" class="hidden"></div><div id="pgFields"><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (or nothing)<input id="pgName" maxlength="16" autocomplete="off"></label></div><p id="pgMsg" role="status"></p><button type="button" class="pri wide hidden" id="pgFix"></button><button type="button" class="wide hidden" id="hvGo">See it on the wall</button><div class="pgGo"><button type="button" id="pgBack">Back</button><button type="button" class="pri" id="pgSend"></button></div><p id="pgWhat"></p></div>', 'half', false);
+  sheet('paintGal', 'How it hangs', head('How it hangs') + '<div class="sh-body"><div id="pgPic"></div><div id="hvBox" class="hidden"></div><div id="pgFields"><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (or nothing)<input id="pgName" maxlength="16" autocomplete="off"></label></div><p id="pgMsg" role="status"></p><button type="button" class="pri wide hidden" id="pgFix"></button><button type="button" class="wide hidden" id="hvGo">See it on the wall</button><div class="pgGo"><button type="button" id="pgBack">Back</button><button type="button" class="pri" id="pgSend"></button></div><p id="pgWhat"></p></div>', '', true);
   const galUp = () => !!wallStore() && shareStoreUp();
   // what goes to the gallery: the drawing without the empty pages on its right and at its bottom
   function galCut() {
@@ -675,7 +675,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     const content = new Uint8Array(BM.N); for (let i = 0; i < t.length; i++) content[i] = t.charCodeAt(i) - 32; let recipe = { b: { k: 'f', t, st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 }, df: 0, ds: 0 }; c.r = t.length > MAXSTORE ? placeRecipe(c.floor, c.seg) : recipe;
     if (t.length > MAXSTORE) { recipe = { b: { k: 'f', t: '', big: true, st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 }, df: 0, ds: 0 }; if (typeof longText !== 'undefined') longText = { sd: 0, t }; } return { c, page: 0, runs: [], content, recipe };
   };
-  function galWords(o) { const up = galUp() && !(o && o.here); return { up, max: up ? GAL_MAX : HANG_MAX, what: up ? 'What gets sent: the letters of this picture and where its book stands. A photo you used stays on your device. It hangs in the lobby where everyone can see it.' : galUp() ? 'It hangs in your own lobby, on this device, where only you see it.' : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.' }; }
+  function galWords(o) { const up = galUp() && !(o && o.here); return { up, max: up ? GAL_MAX : HANG_MAX, what: up ? 'It hangs in the lobby where everyone can see it. Sent are its letters and where their book stands; a photo you used stays here.' : galUp() ? 'It hangs in your own lobby, on this device: only you see it.' : 'This copy of the page cannot send to the shared gallery. It hangs in your own lobby, on this device: only you see it.' }; }
   function still(s, name, book, o) {
     o = o || {}; const { up, max, what } = galWords(o), size = s.nx * s.ny, rows = () => rowsOf(s), again = (chars, nx, ny) => { const q = surfaceOf(chars, nx, ny); return still(q, name, bookOf(q, name), o); };
     return {
@@ -699,14 +699,15 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     galOpen(still(s, (cover && cover.title) || name, book, { found: true }));
   }
   $('ptGal').onclick = () => {
-    unplace(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
+    commit(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
     const s = galCut(); galOpen(still(s, title, async () => await locate([s.nx, s.ny]) ? asBook() : null));
   };
   $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook, { found: true })); };
+  const galName = id => { if ($('paintGal').classList.contains('hv')) hvTab('plate'); $(id).focus({ preventScroll: true }); };   // what is wrong stands under this tab
   $('pgSend').onclick = async () => {
     const btn = $('pgSend'), first = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !first) return;
-    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !first.here; if (!name) { msg('Give it a title first.'); return; }
-    if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); return; } if (t === null || galText(painter, 16) === null) { msg(galField(t === null ? 'title' : 'painter')); return; } }
+    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !first.here; if (!name) { msg('Give it a title first.'); galName('pgTitle'); return; }
+    if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); galName('pgTitle'); return; } if (t === null || galText(painter, 16) === null) { galName(t === null ? 'pgTitle' : 'pgName'); msg(galField(t === null ? 'title' : 'painter')); return; } }
     btn.disabled = true; galFix(null); msg('Getting it ready\u2026'); if (!first.change) LS.set('painter', painter); let done = false, id = '';
     try {
       const src = await hangFinal(first, msg), was = LOB.on ? WALL.list[HV.i] : null; if (turn !== galTurn) return; if (src.limit) { msg(src.limit.msg); galFix(src.limit.label, src.limit.fix); return; }
