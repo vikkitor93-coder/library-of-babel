@@ -17,9 +17,9 @@
 ^src/lobby-show\.js$                   : body-stand body-cost
 ^src/lobby-(mirror|look)\.js$          : lobby-mirror mp lobby lobbyclick lobby-freeze
 ^src/lobby\.css$                       : lobby-phone lobbyclick notes
-^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire endwall endcap
-^src/look\.js$                         : world speed turn lod start moire
-^src/far-check\.js$|^test/moirekit\.js$ : moire
+^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire endwall endcap lamps
+^src/look\.js$                         : world speed turn lod start moire lamps
+^src/far-check\.js$|^test/moirekit\.js$ : moire lamps
 ^src/(faces|foot)\.js$                 : world ends
 ^src/foot\.js$                          : door
 ^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
@@ -36,7 +36,7 @@
 ^src/sound\.js$                        : sound
 ^src/(books|voice)\.js$                : ui easyread titles
 ^src/(front|front-page|front-life)\.js$|^src/front\.css$ : front-read front-codes hover first
-^src/first(-app)?\.(js|css)$|^src/first/ : first front-read hover start freeze found
+^src/first(-app)?\.(js|css)$|^src/first/ : first first-fit front-read hover start freeze found
 ^src/front-(type|books)\.js$|^books/   : front-type front-tales front-read
 ^src/(front-font|fonts)\.css$          : ui front-read
 ^src/series                            : rows front-read
@@ -56,8 +56,9 @@
 ^src/(coll|coll-app|babelfile)\.js$           : coll profile share
 ^src/(profile|keys|front-page|mybooks|share|share-app|publish)\.js$ : coll
 ^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
-^src/(start|safe)\.js$                 : start freeze first far-marks
-^src/speed\.js$                        : speed turn start freeze
+^src/(start|safe)\.js$                 : start freeze first far-marks choice speedtest-stop
+^src/good\.js$                         : choice far-marks speedtest-quick speedtest-stop turn first notes
+^src/speed\.js$                        : speed speedtest choice-taps start freeze notes
 ^src/time\.js$                           : time mp-first npc lobby-phone-a
 ^src/(app\.js|shell\.html)$            : ui run front-read first site lens
 ^src/(editor|publish)\.js$             : site door
@@ -65,7 +66,7 @@
 ^build\.py$                            : site door start
 ^servers/                              : door-worker books-worker found-worker store-runtime door found
 ^vendor/                               : full
-^test/slow\.js$                        : freeze turn lobby-freeze
+^test/slow\.js$                        : freeze turn lobby-freeze choice speedtest
 ^test/fbloop\.js$                      : lobby-phone-a mp-first
 ^test/door-kv\.js$                     : door-worker books-worker found-worker door
 ^test/front-care\.js$                  : front-tales

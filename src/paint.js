@@ -708,7 +708,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     const btn = $('pgSend'), first = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !first) return;
     const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !first.here; if (!name) { msg('Give it a title first.'); galName('pgTitle'); return; }
     if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); galName('pgTitle'); return; } if (t === null || galText(painter, 16) === null) { galName(t === null ? 'pgTitle' : 'pgName'); msg(galField(t === null ? 'title' : 'painter')); return; } }
-    btn.disabled = true; galFix(null); msg('Getting it ready\u2026'); if (!first.change) LS.set('painter', painter); let done = false, id = '';
+    btn.disabled = true; hangBusy(true); galFix(null); msg('Getting it ready\u2026'); if (!first.change) LS.set('painter', painter); let done = false, id = '';
     try {
       const src = await hangFinal(first, msg), was = LOB.on ? WALL.list[HV.i] : null; if (turn !== galTurn) return; if (src.limit) { msg(src.limit.msg); galFix(src.limit.label, src.limit.fix); return; }
       const hang = Object.assign({ title: name, painter }, src.hang());
@@ -726,7 +726,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       }
       if (id) await hangKeep(id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent; hvEnd({ was }); closeAll(); toast(t, 3500); }   // he stands before it
     } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
-    finally { if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', async () => closeAll(), true); } } }
+    finally { hangBusy(false); if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', async () => closeAll(), true); } } }
   };
   // the drawing as a PNG: letters as large as a phone's memory allows (4,000 pixels a side at most)
   function pictureCanvas(s) {

@@ -27,6 +27,7 @@ const SIGNS = [
   /(^|[;{}])\s*(await\s+)?[\w$]+(\.[\w$]+)*\([^()]*(\([^()]*\))*[^()]*\)\s*;/,   // a call that ends in ;
   /(^|[;{}])\s*[\w$]+(\.[\w$]+|\[[\w$]+\])+\s*[-+*/|&]?=(?!=)(?!\s*(?!new |await )[\w$]+\s+[\w$])[^;]*;/,   // an assignment to a field that ends in ;
   /\b(const|let)\s+[\w$]+\s*=[^;]*;/,
+  /\b(if|while) \((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*(?:return\b|[\w$]+(\.[\w$]+)*(\s*[-+*/|&]?=(?!=)|\+\+|\())[^;]*;/,   // a condition and what follows from it, behind words
 ];
 const closes = t => { const bare = t.replace(/"[^"]*"|`[^`]*`|\(\w\)|\b\d\)|[:;]-?[()]/g, ''); let n = { '(': 0, '[': 0, '{': 0 }; for (const c of bare) { if (c in n) n[c]++; const o = { ')': '(', ']': '[', '}': '{' }[c]; if (o && --n[o] < 0) return true; } return false; };   // shuts something that the code before it opened
 // (the second sign only where the code before it on the line leaves a bracket open: a comment over several lines shuts brackets of its own)
@@ -38,7 +39,7 @@ const files = process.argv.length > 2 ? process.argv.slice(2) : fs.readdirSync(S
 let fails = 0; const ok = (n, p) => { if (!p) fails++; console.log((p ? 'PASS ' : 'FAIL ') + n); };
 // the reader itself
 const found = s => comments(s).filter(looks).length;
-ok('it sees code behind a comment', found('if (a) return;   // why const m = Math.max(w, h), cv = 1; cv.width = m;') === 1 && found('x(); // note } else { y(); }') === 1 && found('a(); // then b(); c();') === 1);
+ok('it sees code behind a comment', found('if (a) return;   // why const m = Math.max(w, h), cv = 1; cv.width = m;') === 1 && found('x(); // note } else { y(); }') === 1 && found('a(); // then b(); c();') === 1 && found('n++; // the first after a stop if (a.b && c()) d.e = (d.e || 0) + 1;') === 1);
 ok('and leaves words alone, and // inside strings, templates and expressions', found("const u = 'http://a/b; x();', r = /\\/\\/ y();/g, t = `//${'}'} z();`;   // a word (or two); and more") === 0);
 let looked = 0;
 for (const f of files) for (const c of comments(fs.readFileSync(f, 'utf8'))) { looked++; if (looks(c)) ok(path.basename(f) + ':' + c.line + '  //' + c.text.slice(0, 200), false); }

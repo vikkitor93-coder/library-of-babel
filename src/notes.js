@@ -70,22 +70,29 @@ function noteFixed() { // the buttons and signs that stand where they stand
 const notePut = (e, x, y) => { const s = e.style, l = Math.round(x) + 'px', t = Math.round(y) + 'px'; if (s.left !== l) s.left = l; if (s.top !== t) s.top = t; if (s.bottom !== 'auto') { s.bottom = 'auto'; s.transform = 'none'; } }, noteLet = e => { if (e.style.left) e.style.left = e.style.top = e.style.bottom = e.style.transform = e.style.maxWidth = ''; };
 const noteOpen = e => e && e.childElementCount > 0 && e.getBoundingClientRect().height > 0;
 function notesLay() { // a few times a second (aimShow, lobAim), and when something is said
-  const el = $('aim'), t = $('toast'), S = $('sayLines'), O = $('sayOwn'), B = document.body.classList, before = NOTES.picture === true && !!NOTES.thing, loose = B.contains('falling') || B.contains('editing') || FP.on || sheetOpen();
+  const el = $('aim'), t = $('toast'), S = $('sayLines'), O = $('sayOwn'), Q = $('slowBox'), B = document.body.classList, before = NOTES.picture === true && !!NOTES.thing, loose = B.contains('falling') || B.contains('editing') || FP.on || sheetOpen();
   B.toggle('atpic', before && !loose);   // before a picture the notice is small, and what others say goes to the lower left with one's own words
-  if (loose) { NOTES.boxes = []; NOTES.was = NOTES.col = null; NOTES.key = ''; noteLet(el); noteLet(t); return; }
+  if (loose) { NOTES.boxes = []; NOTES.was = NOTES.col = null; NOTES.key = ''; noteLet(el); noteLet(t); if (Q) noteLet(Q); return; }
   const A = noteFixed().slice(), T = NOTES.thing, E = NOTES.edge, W = innerWidth, H = innerHeight, touch = !hasKeys(), base = { W, H, left: E.left, right: E.right, top: NOTES.top + 8, bottom: E.bottom, touch, thing: T };
-  const aimOn = !el.classList.contains('hidden') && !!el._html, said = B.contains('said'), key = [W, H, NOTES.x, before, aimOn && el._html, said && t.textContent, S && S.textContent, S && S.childElementCount, O && O.childElementCount, T && T.map(v => Math.round(v / 2)), A.map(r => r.map(Math.round))].join('|'); if (key === NOTES.key) return; NOTES.key = key;
+  const aimOn = !el.classList.contains('hidden') && !!el._html, said = B.contains('said'), key = [W, H, NOTES.x, before, aimOn && el._html, said && t.textContent, S && S.textContent, S && S.childElementCount, O && O.childElementCount, Q && Q.textContent + Q.offsetHeight, T && T.map(v => Math.round(v / 2)), A.map(r => r.map(Math.round))].join('|'); if (key === NOTES.key) return; NOTES.key = key;
   NOTES.boxes = A.slice(); const put = r => { A.push(r); NOTES.boxes.push(r); };
+  if (Q) { // the question whether to change back (good.js): under the signs, below every button that stands there, and it stays put while one turns. All else gives way to it
+    const r = Q.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height), drop = x => { let y = NOTES.top + 8; for (let n = 0; n < 12; n++) { const q = A.find(a => noteHit([x, y, x + w, y + h], a, NOTEGAP)); if (!q) break; y = q[3] + NOTEGAP + 1; } return [x, y]; };
+    let q = drop(Math.max(E.left, (W - w) / 2)); if (q[1] + h > E.bottom) q = drop(E.left); notePut(Q, q[0], q[1]); put([q[0], q[1], q[0] + w, q[1] + h]);
+  }
   if (aimOn) {
     const w = Math.ceil(el.getBoundingClientRect().width), h = Math.ceil(el.getBoundingClientRect().height), more = NOTES.x == null ? [] : [[NOTES.x - 2, NOTES.y - 2, NOTES.x + 13, NOTES.y + 20]], p = noteSpot(w, h, Object.assign({}, base, { avoid: A.concat(more), x: NOTES.x, was: NOTES.was, fresh: NOTES.of !== NOTES.last })); NOTES.last = NOTES.of;
     notePut(el, p.x, p.y); NOTES.was = p; put([p.x, p.y, p.x + w, p.y + h]);
   } else NOTES.was = null; el.classList.toggle('tight', aimOn && NOTES.was.k === 'tight' && NOTES.picture === true);
-  for (const e of before ? [O, S] : [O]) while (noteOpen(e)) { // low at the left; where there is little room the oldest line goes first
-    e.style.maxWidth = ''; const r = e.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height), p = noteSpot(w, h, Object.assign({}, base, { avoid: A, thing: T, x: E.left + w / 2, touch: true, was: { k: 'corner' } })); if (before && p.k !== 'corner' && e.childElementCount > 1) { e.firstChild.remove(); continue; } notePut(e, p.x, p.y); put([p.x, p.y, p.x + w, p.y + h]); break; }
-  let list, size, w, h, p; const wide = v => { for (const e of [t, S]) if (e) e.style.maxWidth = v; }; wide(''); for (let narrow = false; ;) { // where there is little room: narrower, beside the thing; then the oldest lines go first
-    list = [said && t, !before && noteOpen(S) && S].filter(Boolean); if (!list.length) { NOTES.col = null; return; } size = list.map(e => { const r = e.getBoundingClientRect(); return [Math.ceil(r.width), Math.ceil(r.height)]; }); w = Math.max(...size.map(s => s[0])); h = size.reduce((s, q) => s + q[1] + 6, -6); p = noteColumn(w, h, Object.assign({}, base, { avoid: A, was: NOTES.col }));
+  const low = e => { while (noteOpen(e)) { // low at the left. Where there is little room the oldest of one's own lines goes, and what others say finds another free place
+    e.style.maxWidth = ''; const r = e.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height), p = noteSpot(w, h, Object.assign({}, base, { avoid: A, thing: T, x: E.left + w / 2, touch: true, was: { k: 'corner' } })); if (before && e.childElementCount > 1 && (p.k === 'tight' || e === O && p.k !== 'corner')) { e.firstChild.remove(); continue; } notePut(e, p.x, p.y); put([p.x, p.y, p.x + w, p.y + h]); break; } };
+  low(O); noteStack([said && t, !before && S], T, A, E, base, put, !before && S); if (before) low(S);   // (before a picture the notice comes first, over the lamp)
+}
+function noteStack(all, T, A, E, base, put, S) { // the column of notices: what of it is to be seen, one under the other. S: the lines of which the oldest may go
+  let list, size, w, h, p; const wide = v => { for (const e of all) if (e) e.style.maxWidth = v; }; wide(''); for (let narrow = false; ;) { // where there is little room: narrower, beside the thing; then the oldest lines go first
+    list = all.filter(e => e && (e.id === 'toast' || noteOpen(e))); if (!list.length) { NOTES.col = null; return; } size = list.map(e => { const r = e.getBoundingClientRect(); return [Math.ceil(r.width), Math.ceil(r.height)]; }); w = Math.max(...size.map(s => s[0])); h = size.reduce((s, q) => s + q[1] + 6, -6); p = noteColumn(w, h, Object.assign({}, base, { avoid: A, was: NOTES.col }));
     const r = [p[0], p[1], p[0] + w, p[1] + h]; if (r[3] <= E.bottom + 1 && !(T && noteHit(r, T, 1)) && !A.some(b => noteHit(r, b, 1))) break;
-    const room = T ? Math.max(T[0] - 12 - E.left, E.right - T[2] - 12) : 0; if (!narrow && room >= 130 && room < w) { narrow = true; wide(Math.floor(room) + 'px'); NOTES.col = null; continue; } if (before || !S || S.childElementCount < 2) break; S.firstChild.remove();
+    const room = T ? Math.max(T[0] - 12 - E.left, E.right - T[2] - 12) : 0; if (!narrow && room >= 130 && room < w) { narrow = true; wide(Math.floor(room) + 'px'); NOTES.col = null; continue; } if (!S || S.childElementCount < 2) break; S.firstChild.remove();
   }
   NOTES.col = [p[0] + w / 2, p[1]]; let y = p[1]; list.forEach((e, i) => { const x = p[0] + (w - size[i][0]) / 2; notePut(e, x, y); put([x, y, x + size[i][0], y + size[i][1]]); y += size[i][1] + 6; });
 }
@@ -95,4 +102,4 @@ function notesLook(k) { // k: what one looks at and from where; '' for nothing
   const S = NOTES.still, now = performance.now(); if (S.k !== k) { S.k = k; S.t = now; } document.body.classList.toggle('looking', !!k && now - S.t > 900);
 }
 window.notesLay = notesLay;   // app.js: a notice may come before all of this is there
-/*@dev*/ window.BabelNotes = { NOTES, toast, say: (t, own) => sayLine(t, own), noteSpot, noteColumn, noteRect, noteHit, noteThing }; /*@/dev*/
+/*@dev*/ window.BabelNotes = { NOTES, slow: on => on === false ? goodBox(null) : goodBox('Slow: 2 pictures a second.', [['Change back', () => {}, true], ['Keep', () => {}]]), toast, say: (t, own) => sayLine(t, own), noteSpot, noteColumn, noteRect, noteHit, noteThing }; /*@/dev*/
