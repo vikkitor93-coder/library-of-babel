@@ -8,14 +8,14 @@
 // The page: the first and the last word of the page and its number at the top, a rule, two columns of 38 letters; what goes on after the first line of an article stands two letters in.
 // =====================================================================
 const DB = { W: 38, GAP: 4, TOP: 2, FIRST: 2, ROWS: 38 };   // FIRST: the page index of the first page with words (0 = title, 1 = how to read it)
-const DB_KIND = { n: 'n.', v: 'v.', a: 'adj.', r: 'adv.', pn: 'pron.', pp: 'prep.', po: 'postp.', c: 'conj.', i: 'interj.', nu: 'num.', N: 'name', ph: 'phr.', pr: 'proverb', 'x-': 'prefix', '-x': 'suffix', '-x-': 'affix', 'x-x': 'affix', d: 'det.', ar: 'article', pt: 'particle', ct: 'contr.', ab: 'abbr.', ch: 'char.', sy: 'sign', l: 'letter', rt: 'root', cl: 'counter' };
+const DB_KIND = { n: 'n.', v: 'v.', a: 'adj.', r: 'adv.', pn: 'pron.', pp: 'prep.', po: 'postp.', c: 'conj.', i: 'interj.', nu: 'num.', N: 'prop.', ph: 'phr.', pr: 'proverb', 'x-': 'prefix', '-x': 'suffix', '-x-': 'affix', 'x-x': 'affix', d: 'det.', ar: 'article', pt: 'particle', ct: 'contr.', ab: 'abbr.', ch: 'char.', sy: 'sign', l: 'letter', rt: 'root', cl: 'counter' };
 const DBT = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? require('./front-type.js') : { get frontFold() { return frontFold; }, get frontCant() { return frontCant; }, get ftTitle() { return ftTitle; } };
 // the library's spelling of a text; letters it has none for are left out
 function dbFold(s) { const f = DBT.frontFold; if (/^[ -~]*$/.test(s)) return s; const bad = DBT.frontCant(s); if (bad.length) { const b = new Set(bad); s = [...s.normalize('NFC')].filter(c => !b.has(c)).join('').replace(/\(\s*[,;]?\s*\)|\[\s*\]|"\s*"/g, '').replace(/\s+([,;.)])/g, '$1'); } return f(s).replace(/\s+/g, ' ').trim(); }
 const dbHead = (word, latin) => DBT.frontCant(word).length ? latin ? dbFold(latin) : '' : DBT.frontFold(word).replace(/\s+/g, ' ').trim();   // how the word stands on the page; '' = it cannot
 const dbKey = head => head.toLowerCase().replace(/[^a-z0-9]+/g, '') || head;
 function dictArts(text) {
-  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0] || a.latin !== f[1]) { const head = dbHead(f[0], f[1]); out.push(a = { word: f[0], latin: f[1], head, key: dbKey(head), kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
+  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1]); out.push(a = { word: f[0], latin: f[1], head, key: dbKey(head), kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
 }
 const dbKinds = (a, fold) => a.kinds.map(([k, m]) => { const n = m.map(fold).filter(Boolean), q = DB_KIND[k]; return (q ? q + ' ' : '') + (n.length > 1 ? n.map((x, i) => (i + 1) + '. ' + x.replace(/[.;]$/, '')).join('; ') : (n[0] || '').replace(/[.;]$/, '')); }).join('. -- ') + '.';
 const dbLetter = k => /^[a-z]/.test(k) ? k[0].toUpperCase() : '0-9';
@@ -55,7 +55,7 @@ function dbHow(meta) { // page 2
   const mid = t => ' '.repeat(Math.max(0, (80 - t.length) >> 1)) + t, o = ['', '', '', '', mid('HOW TO READ THIS BOOK'), ''], par = t => { let c = ''; for (const w of dbFold(t).split(' ')) { if (c.length + w.length + 1 > 60) { o.push(' '.repeat(10) + c); c = ''; } c += (c ? ' ' : '') + w; } o.push(' '.repeat(10) + c, ''); };
   par('The words stand in the order of the alphabet, as they are spelled here: spaces, hyphens and accents do not count. At the head of each page stand its first and its last word.');
   par('This library has only the letters of the Latin alphabet, without accents. ' + (meta.latin ? 'The words of this language are written in letters of its own; here they stand as they are spelled in Latin ones. ' : '') + 'The view Easy read shows every word as it is really written.');
-  par('n. noun, v. verb, adj. adjective, adv. adverb, pron. pronoun, prep. preposition, conj. conjunction, interj. interjection, num. number, det. determiner, phr. phrase, abbr. abbreviation. "name" is the name of a person, a place or a thing.');
+  par('n. noun, v. verb, adj. adjective, adv. adverb, pron. pronoun, prep. preposition, conj. conjunction, interj. interjection, num. number, det. determiner, phr. phrase, abbr. abbreviation, prop. a proper name.');
   if (meta.about) par(meta.about); for (const c of meta.credits || []) par(c); return o;
 }
 // what stands on the title page and on page 2 of volume k (from 1) of n. ed: 'c' the common words, 'v' all of them. l: the language as DICT_DATA has it
