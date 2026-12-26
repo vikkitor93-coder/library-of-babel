@@ -34,10 +34,10 @@ const route = live => r => { const u = r.request().url(); if (u === APP + '/') {
     let A = null;
     if (part('first')) for (const [w, h, touch] of [[360, 644, true], [1280, 800, false]]) { // the first visit ever: one box of words, not two, and joining adds none
       const q = await open('first' + w, { size: [w, h], first: true }); await q.until(() => BabelMP.MP.state === 'on'); await q.wait(1500);
-      const boxes = () => q.E(() => ['hint', 'toast', 'mpB'].filter(id => { const e = document.getElementById(id), s = getComputedStyle(e); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05; }));
+      const boxes = () => q.E(() => ['hint', 'toast'].filter(id => { const e = document.getElementById(id), s = getComputedStyle(e); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05; }));
       const now = await boxes(), said = await q.text('toast'); ok(w + ': first visit, joined: one box, the lobby\u2019s own words', now.join() === 'toast' && /walk/i.test(said), [now, said]);
       if (PICS) await q.p.screenshot({ path: path.join(PICS, 'mp-first-' + w + 'x' + h + '.png') });
-      await q.wait(7000); const after = await boxes(); ok(w + ': then only the button that says who is here', after.join() === 'mpB', after); await q.ctx.close();
+      await q.wait(7000); const after = await boxes(); ok(w + ': then nothing; who is here stands in the sign at the top left', !after.length && await q.E(() => { const b = document.getElementById('mpB'), r = b.getBoundingClientRect(), w = document.getElementById('where').getBoundingClientRect(), line = document.getElementById('wSub').lastElementChild, text = document.createRange(); text.selectNodeContents(document.getElementById('wLine')); return /^1 here$/.test(b.textContent) && /only you/.test(b.getAttribute('aria-label')) && r.width >= 44 && r.height >= 44 && r.left >= w.left && r.right <= w.right + 1 && text.getBoundingClientRect().right <= r.left; }), after); await q.ctx.close();
     }
     if (part('two')) {
     A = await open('A'); ok('entering the lobby joins, without a tap', await joined(0)(A), await A.E(() => BabelMP.MP.state));
