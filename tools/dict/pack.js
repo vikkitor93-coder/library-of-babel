@@ -1,10 +1,11 @@
 // Dictionaries, step 2: the small files of step 1 -> the files the game reads (src/dict.js says what is in them).
 //   node --max-old-space-size=12000 tools/dict/pack.js DATA SIMPLE OUT [codes]
 // OUT/<code>/<n>.z  the words, in the order of DICT.key     OUT/<code>/i.z  which file begins where     OUT/<code>/w.z  the commonest words     OUT/<code>/b.z  is this a word at all (DICT.many)
+// OUT/<code>/v1.z ...   a volume of the dictionary as a book (src/dict-book.js): word, Latin letters, kind, meanings     OUT/<code>/c1.z ...   the same for the common words, where all of them fill many volumes
 // OUT/a/<n>.z       in which languages a word is found (DICT.also)     OUT/langs.json  what there is
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), ROOT = path.join(__dirname, '..', '..'), [DATA, SIMPLE, OUT, only] = process.argv.slice(2);
-const DICT = require(path.join(ROOT, 'src', 'dict.js')), { key, less } = DICT, PIECE = 200000, FORMS = 250000, FEWEST = +process.env.FEWEST || 2000;
+const DICT = require(path.join(ROOT, 'src', 'dict.js')), { key, less } = DICT, BOOK = require(path.join(ROOT, 'src', 'dict-book.js')), COMMON = { en: 3 }, MANY = 2, PIECE = 200000, FORMS = 250000, FEWEST = +process.env.FEWEST || 1950;
 const LANGS = fs.readFileSync(path.join(__dirname, 'langs.txt'), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => { const [code, part, name, own, where] = l.split('\t'); return { code, part, name, own, where }; });
 const text = p => fs.existsSync(p) ? zlib.gunzipSync(fs.readFileSync(p), { maxOutputLength: 4e9 }) : null;
 function* rows(p) { const b = text(p); if (!b) return; for (let a = 0, e; a < b.length; a = e + 1) { e = b.indexOf(10, a); if (e < 0) e = b.length; if (e > a) yield JSON.parse(b.toString('utf8', a, e)); } }
@@ -45,9 +46,17 @@ function one(l, no) {
   const B = new Set(); for (const L of [known, own, ptr.keys()]) for (const w of L) { if (B.size >= 200000) break; if (w.length < 25 && !w.includes(' ') && (L === known || !names.has(w))) B.add(key(w)); } const bits = Buffer.alloc(Math.ceil(B.size * 14 / 8 / 4) * 4 || 4); for (const k of B) for (const i of DICT.spots(k, bits.length * 8)) bits[i >> 3] |= 1 << (i & 7); bytes += put(path.join(dir, 'b.z'), zlib.deflateRawSync(bits));
   // in which languages is it a word: the commonest 20,000 of each
   { const T = new Set(); for (const L of [common, own]) for (const w of L) { if (T.size >= 20000) break; if (w.length < 25 && !names.has(w)) T.add(key(w)); } for (const k of T) { const m = ALSO[DICT.hash(k, 7) % DICT.ALSO]; m.set(k, (m.get(k) || '') + String.fromCharCode(35 + no)); } }
-  bytes += put(path.join(dir, 'i.z'), z(JSON.stringify({ keys, common: common.length })));
-  const o = { code: c, name: l.name, own: l.own, part: l.part, where: l.where, words: own.size, forms: ptr.size, files: keys.length, kb: Math.round(bytes / 1024), src: [...src] };
-  console.log(c.padEnd(4), l.name.padEnd(22), String(own.size).padStart(8), 'words', String(more).padStart(6), 'transl', String(listed).padStart(5), 'lists', String(ptr.size).padStart(8), 'forms', String(lat).padStart(7), 'latin', String(keys.length).padStart(4), 'files', String(o.kb).padStart(6), 'KB, largest', big >> 10); return o;
+  // ---------- the books ----------
+  const by = new Map(), latinOnly = { n: 0 }; for (const r of R) { const q = r[3].split('\t'); if (q[1][0] === '>') continue; let a = by.get(r[1]); if (!a) { const head = BOOK.dbHead(r[1], q[2]); by.set(r[1], a = { w: r[1], head, k: BOOK.dbKey(head), l: [], m: 0, f: freq(r[1]) }); if (head !== BOOK.dbFold(r[1])) latinOnly.n++; }
+    const m = q.slice(4, 10).map(x => x.length > 200 ? x.slice(0, x.lastIndexOf(' ', 197)).replace(/[ ,;:]+$/, '') + '...' : x); a.m += q.length - 4; a.l.push([r[1], q[2], q[1]].concat(m).join('\t')); }
+  const all = [...by.values()].filter(a => a.head), lost = by.size - all.length, sorted = L => L.slice().sort((a, b) => less(a.k, b.k) || less(a.head, b.head) || less(a.w, b.w)), meta = { code: c, name: l.name, latin: latinOnly.n > all.length / 2, src: [...src] }, books = {};
+  const arts = L => BOOK.dictArts(L.map(a => a.l.join('\n')).join('\n'));
+  const cut = L => { const A = arts(L), o = []; for (let i = 0; i < A.length;) { const n = BOOK.dictFit(A, i); if (!n) throw new Error(c + ': an article has no room'); o.push([i, i + n]); i += n; } return o; };
+  const write = (ed, L) => { const V = cut(L); books[ed] = V.map(([a, b], i) => { const part = L.slice(a, b), t = part.map(x => x.l.join('\n')).join('\n'); bytes += put(path.join(dir, ed + (i + 1) + '.z'), z(t)); const r = BOOK.dictSet(BOOK.dictArts(t), BOOK.dictMeta(meta, ed, i + 1, V.length, b - a)); return [part[0].k, b - a, BOOK.dictSum(r.str)]; }); };
+  const whole = sorted(all); write('v', whole); if (books.v.length > MANY) { const want = COMMON[c] || 1, rank = all.slice().sort((a, b) => a.f - b.f || b.m - a.m || less(a.k, b.k)); let lo = 1000, hi = rank.length; while (hi - lo > 100) { const mid = (lo + hi) >> 1; if (cut(sorted(rank.slice(0, mid))).length <= want) lo = mid; else hi = mid; } write('c', sorted(rank.slice(0, lo))); }
+  bytes += put(path.join(dir, 'i.z'), z(JSON.stringify({ keys, common: common.length, books })));
+  const o = { code: c, name: l.name, own: l.own, part: l.part, where: l.where, words: own.size, forms: ptr.size, latin: meta.latin, vols: books.v.length, common: (books.c || []).length, cwords: (books.c || []).reduce((a, v) => a + v[1], 0), files: keys.length, kb: Math.round(bytes / 1024), src: [...src] };
+  console.log(c.padEnd(4), l.name.padEnd(22), String(own.size).padStart(8), 'words', String(more).padStart(6), 'transl', String(listed).padStart(5), 'lists', String(ptr.size).padStart(8), 'forms', String(lat).padStart(7), 'latin', String(keys.length).padStart(4), 'files', String(o.kb).padStart(6), 'KB, largest', big >> 10, 'KB,', o.vols, 'volumes, common', o.common, '(' + o.cwords + ' words), not in the books', lost); return o;
 }
 const done = [], short = []; for (const l of LANGS) { if (only && !only.split(',').includes(l.code)) continue; const o = one(l, done.length); if (o.short != null) short.push({ code: l.code, name: l.name, part: l.part, words: o.short }); else done.push(o); }
 let ab = 0; ALSO.forEach((m, i) => { ab += put(path.join(OUT, 'a', i + '.z'), z([...m].sort((a, b) => less(a[0], b[0])).map(x => x[0] + '\t' + x[1]).join('\n'))); });
