@@ -10,16 +10,22 @@
 //   By day the light comes from long strips overhead: one very wide light, so only a broad shade is left around the feet.
 // The patch under the feet (npc.js, lobby-people.js) shrinks as much as the shadow comes in, both over a third of a second and by the distance: nothing pops.
 // =====================================================================
-const SHADE = LK.shade = { soft: false, thin: false, pick: { soft: LS.get('softShadow', null), thin: LS.get('softLight', null) }, held: 0, NC: 13, NP: 4, MAX: 6, FAR: [10, 14], g: null, casters: [], rc: null, tick: 0, ms: 0, drawn: 0,
+const SHADE = LK.shade = { soft: false, thin: false, pick: { soft: LS.get('softShadow', null), thin: LS.get('softLight', null) }, held: 0, made: [0, 0], NC: 13, NP: 4, MAX: 6, FAR: [10, 14], g: null, casters: [], rc: null, tick: 0, ms: 0, drawn: 0,
   LAMPS: null, DAYR: 1.5, on() { return this.soft && !SAFE.lost; } };
 
 // ---------- the switches ----------
 // null: not chosen by him: on, but not at Low quality and not in Safe. held: Auto has taken them away for a while because the pictures came too slowly (1: the shadows, 2: both)
 const shadeWant = k => { const p = SHADE.pick[k]; return p != null ? !!p : !(SAFE.on || LK.quality === 'Low' || LK.quality === 'Safe'); };
 function shadeApply() {
-  const auto = LK.quality === 'Auto' || LK.quality === 'held', s = shadeWant('soft') && !(auto && SHADE.held >= 1), t = shadeWant('thin') && !(auto && SHADE.held >= 2) && !SAFE.on; if (s !== SHADE.soft && !s) shadeClear();
-  SHADE.soft = s; SHADE.thin = t; LK.U.uThinOn.value = t ? 1 : 0; if (typeof LOB !== 'undefined') LOB.bust++; if (LK.still) LK.still.kept = false;
+  const auto = LK.quality === 'Auto' || LK.quality === 'held', s = shadeWant('soft') && !(auto && SHADE.held >= 1), t = shadeWant('thin') && !(auto && SHADE.held >= 2) && !SAFE.on;
+  SHADE.soft = s; SHADE.thin = t; if (s && LK.warmed) shadeReady(); if (typeof LOB !== 'undefined') LOB.bust++; if (LK.still) LK.still.dyn = '';
 }
+// one of the shaders may still be missing (switched on by hand later): it is made without a stop, and the shadows wait for it
+async function shadeReady() {
+  const go = async (k, m) => { if (!m || SHADE.made[k]) return; SHADE.made[k] = 1; try { await shadersFirst(m === SHADE.stand ? [m, SHADE.stand2] : [m], null, 60000); } catch (e) { safeLog('soft shadows: ' + e.message); } SHADE.made[k] = 2; }; if (scene && lib && !SHADE.stand) shadeWarm(); await go(0, SHADE.stand); if (LOB.built) await go(1, shadeLobWarm());
+}
+// light through things comes and goes over a third of a second
+function shadeThinTick(dt) { const u = LK.U.uThinOn, w = SHADE.thin ? 1 : 0; if (u.value !== w) { u.value = SHADE.jump ? w : u.value + Math.max(-dt / 0.35, Math.min(dt / 0.35, w - u.value)); if (LOB.on) LOB.bust++; } }
 function shadeMenu() { // the two check boxes under Picture quality: what he wants, not what Auto leaves of it just now
   const a = $('sSoft'), b = $('sThin'); if (!a || !b) return; a.checked = shadeWant('soft'); b.checked = shadeWant('thin'); a.onchange = () => SHADE.choose('soft', a.checked); b.onchange = () => SHADE.choose('thin', b.checked);
 }
@@ -50,7 +56,14 @@ float touching(vec3 o) { float v = 1.0; for (int i = 0; i < 2; i++) { if (i >= u
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5; }
 `;
 // The library: the place in its own segment (left gallery), as in the building's shader
-const SH_VS = `attribute vec4 gi; varying vec3 vP, vN, vW; varying vec4 vG; varying float vSg; void main() { vP = position; vN = normal; vG = vec4(gi.rgb * gi.rgb * 6.0, gi.a); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vSg = modelMatrix[0][0]; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const SH_VS = `attribute vec4 gi; varying vec3 vP, vN, vW; varying vec4 vG; varying float vSg; uniform vec4 uCell;
+void main() {
+  vec3 p = position; vP = position; vN = normal; vSg = modelMatrix[0][0]; vG = vec4(gi.rgb * gi.rgb * 6.0, gi.a);
+  #ifdef USE_INSTANCING   /* the pieces of the railing, one by one (world.js, repTick): uCell says where their segment begins, its floor and its side */
+    p = (instanceMatrix * vec4(p, 1.0)).xyz; vN = mat3(instanceMatrix) * normal; vSg = uCell.z; vP = vec3((p.x - uCell.x) * vSg, p.y - uCell.y, p.z * vSg); vN.xz *= vSg; vG = vec4(0.0);
+  #endif
+  vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+}`;
 const SH_FS = `
 varying vec3 vP, vN; varying vec4 vG; varying float vSg; uniform vec4 uLs[8], uLk[8]; uniform int uNL;     // the lamps of a segment: place and size; how strong, which one (hall, stairs, bedroom, bathroom), 1 = a panel, which only shines down
 ${SH_COVER}${LK.GLSL}
@@ -93,7 +106,7 @@ const shV = n => Array.from({ length: n }, () => new THREE.Vector4());
 // The depth of the kept picture (STILL) is one number for a whole point, not one for each of its samples: hence the wide offset. With it the marble under the carpet would count as well,
 // so every caster leaves its number in the stencil and darkens each sample once at most
 function shadeMat(lobby) { // every caster has its own numbers, all share one program
-  const u = { uCap: { value: shV(SHADE.NC * 2) }, uNC: { value: 0 }, uPl: { value: shV(SHADE.NP * 3) }, uNP: { value: 0 }, uBo: { value: new THREE.Vector4() }, uB0: { value: new THREE.Vector3() }, uB1: { value: new THREE.Vector3() }, uK: { value: new THREE.Vector4() }, uLs: { value: shV(8) }, uLk: { value: shV(8) }, uNL: { value: 0 } };
+  const u = { uCap: { value: shV(SHADE.NC * 2) }, uNC: { value: 0 }, uPl: { value: shV(SHADE.NP * 3) }, uNP: { value: 0 }, uBo: { value: new THREE.Vector4() }, uB0: { value: new THREE.Vector3() }, uB1: { value: new THREE.Vector3() }, uK: { value: new THREE.Vector4() }, uLs: { value: shV(8) }, uLk: { value: shV(8) }, uNL: { value: 0 }, uCell: { value: new THREE.Vector4() } };
   return new THREE.ShaderMaterial({ uniforms: Object.assign(u, lobby ? { tL: { value: LD.tex.light }, uDay: LD.U.uDay, uLamp: LD.U.uLamp, uNight: LD.U.uNight, uX: LD.U.uX } : LK.U), vertexShader: lobby ? SH_LVS : SH_VS, fragmentShader: lobby ? SH_LFS : SH_FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1.6, polygonOffsetUnits: -4, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, stencilRef: 1,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, extensions: { derivatives: true, shaderTextureLOD: true } });
 }
@@ -185,6 +198,7 @@ function shadeJoints(c, M, h, smock, ox, oy, oz) { // the joints as LBODY.fk and
 function shadeCaster(lobby) { // one that throws a shadow: its numbers, and what it is drawn with
   const c = { id: null, w: 0, cap: null, pl: null, n: 0, np: 0, up: [0, 1, 0], box: [0, 0, 0, 0, 0, 0], ball: [0, 0, 0, 0], reach: [0, 0, 0, 0, 0, 0], lobby, parts: [] }, mat = shadeMat(lobby); c.mat = mat; c.U = mat.uniforms; c.cap = c.U.uCap.value; c.pl = c.U.uPl.value; return c;
 }
+const shadeHide = c => { for (const q of c.parts) q.m.visible = false; if (c.rail) for (const m of c.rail.values()) m.visible = false; };
 const _shB = typeof THREE !== 'undefined' ? { v: new THREE.Vector4(), m: new THREE.Matrix4(), f: new THREE.Frustum(), b: new THREE.Box3(), s: new THREE.Vector4(), c: new THREE.Vector4(), vp: new THREE.Vector4() } : {};
 // only the part of the screen where it can be: worked out for whichever camera draws (a mirror's, too)
 function shadeBefore(r, sc, cam) {
@@ -210,16 +224,13 @@ function shadeReach(c, lamps, y0, day) {
   const go = (x, y, z, R) => { const k = y - b[4] > 0.12 ? Math.min(12, H / (y - b[4])) : 12, w = Math.min(1.6, R * k); for (const X of [b[0], b[3]]) for (const Z of [b[2], b[5]]) { const dx = X - x, dz = Z - z, l = Math.hypot(dx, dz) * k, f = l > far ? far / l : 1; r[0] = Math.min(r[0], X + dx * k * f - w); r[3] = Math.max(r[3], X + dx * k * f + w); r[2] = Math.min(r[2], Z + dz * k * f - w); r[5] = Math.max(r[5], Z + dz * k * f + w); } };
   for (const l of lamps) go(l[0], l[1], l[2], l[3]); if (day) go((b[0] + b[3]) / 2, y0 + 3.95, day, SHADE.DAYR); return r;
 }
-function shadeClear() { // away, and the patches under the feet back
-  for (const c of SHADE.casters) { c.id = null; c.w = 0; for (const q of c.parts) q.m.visible = false; } if (NPC.list) for (const e of NPC.list) if (e.shw) { e.shw = 0; shadeBlob(e, 0); } if (typeof LOBPEOPLE !== 'undefined') for (const f of LOBPEOPLE.list) if (f.shw) { f.shw = 0; shadeSpot(f); } if (SHADE.g) SHADE.g.visible = false; if (SHADE.lg) SHADE.lg.visible = false;
-}
 function shadeBlob(e, w) { // the patch under somebody's feet gives way to the shadow
   const k = Math.max(0.02, 1 - w), was = e.shk || 1; if (Math.abs(k - was) < 0.01 && !(k === 1 && was !== 1)) return; e.shk = k; if (!NPC.parts) return; const a = NPC.parts[PI_.shadow].instanceMatrix.array, o = e.idx * 16; for (const i of [0, 2, 8, 10]) a[o + i] *= k / was; e.fresh = true;
 }
 const shadeSpot = f => { const k = (f.uk == null ? 1 : f.uk) * (1 - (f.shw || 0)); f.under.scale.set(Math.max(k, 0.001), 1, Math.max(k, 0.001)); };
 function shadeSlots(want, lobby, dt) { // who has a place: whoever had one keeps it while it fades
   const L = SHADE.casters; for (const c of L) c.want = 0; for (const [id, w, get] of want) { let c = L.find(q => q.id === id && q.lobby === lobby); if (!c) { c = L.find(q => q.id == null && q.lobby === lobby); if (!c) { if (L.filter(q => q.lobby === lobby).length >= SHADE.MAX + 1) continue; L.push(c = shadeCaster(lobby)); c.mat.stencilRef = L.length; } c.id = id; c.w = SHADE.jump ? w : 0; } c.want = w; c.get = get; }
-  const s = SHADE.jump ? 1 : Math.min(1, dt / 0.35); for (const c of L) { if (c.id == null) continue; c.w += Math.max(-s, Math.min(s, c.want - c.w)); if (c.w <= 0.002 && !c.want) { c.id = null; c.w = 0; for (const q of c.parts) q.m.visible = false; } }
+  const s = SHADE.jump ? 1 : Math.min(1, dt / 0.35); for (const c of L) { if (c.id == null) continue; c.w += Math.max(-s, Math.min(s, c.want - c.w)); if (c.w <= 0.002 && !c.want) { c.id = null; c.w = 0; shadeHide(c); } }
 }
 function shadeUniforms(c) {
   const U = c.U; U.uNC.value = c.n; U.uNP.value = c.np; U.uBo.value.set(...c.ball); U.uB0.value.set(c.reach[0], c.reach[1], c.reach[2]); U.uB1.value.set(c.reach[3], c.reach[4], c.reach[5]); U.uK.value.set(0.96 * c.w, 0.85 * c.w, c.w, 0);
@@ -229,14 +240,14 @@ const shadeSee = c => _shB.f.intersectsBox(_shB.b.set(_shB.b.min.set(c.reach[0],
 const shadeLook = cam => { cam.updateMatrixWorld(); _shB.f.setFromProjectionMatrix(_shB.m.multiplyMatrices(cam.projectionMatrix, _shB.m.copy(cam.matrixWorld).invert())); };
 // the library, after the people have been placed (world.js, render)
 function shadeTick() {
-  const now = performance.now(), dt = Math.min(0.2, (now - (SHADE.t || now)) / 1000); SHADE.t = now; if (!SHADE.soft || !lib || !NPC.parts || ed.on) { if (SHADE.g) SHADE.g.visible = false; return; }
-  if (!SHADE.g) { SHADE.g = new THREE.Group(); SHADE.g.matrixAutoUpdate = false; } if (SHADE.g.parent !== scene) scene.add(SHADE.g); if (!SHADE.rc || SHADE.rc.lib !== lib) shadeBuild(); SHADE.g.visible = true; SHADE.px = 0;
-  const want = [], z = LENS.k, [n0, f0] = SHADE.FAR, far = f0 * z, L = SHADE.near || (SHADE.near = []); L.length = 0; for (const e of NPC.list || []) if (e.posed && e.d3 < far * far && e.near) L.push(e); L.sort((a, b) => a.d3 - b.d3);
-  const me = !(st.fly || pl.falling || pose || LK.view || (SAFE.on && SHADE.pick.soft !== true)); if (me) want.push(['me', 1, c => shadeMe(c, false)]);
+  const now = performance.now(), dt = Math.min(0.2, (now - (SHADE.t || now)) / 1000); SHADE.t = now; shadeThinTick(dt); const on = SHADE.soft && SHADE.stand && SHADE.made[0] !== 1; if (!lib || !NPC.parts || ed.on || !on && !SHADE.casters.some(c => !c.lobby && c.id != null)) { SHADE.jump = false; if (SHADE.g) SHADE.g.visible = false; return; }
+  if (!SHADE.g) { SHADE.g = new THREE.Group(); SHADE.g.matrixAutoUpdate = false; } if (SHADE.g.parent !== scene) scene.add(SHADE.g); if (!SHADE.rc || SHADE.rc.lib !== lib) { for (const c of SHADE.casters) if (!c.lobby) { for (const q of c.parts) { q.g.dispose(); q.soup = null; q.m.visible = false; } if (c.rail) { for (const m of c.rail.values()) { m.geometry.dispose(); SHADE.g.remove(m); } c.rail = null; } } shadeBuild(); } SHADE.g.visible = true; SHADE.px = 0;
+  const want = [], z = LENS.k, [n0, f0] = SHADE.FAR, far = f0 * z, L = SHADE.near || (SHADE.near = []); L.length = 0; if (on) for (const e of NPC.list || []) if (e.posed && e.d3 < far * far && e.near) L.push(e); L.sort((a, b) => a.d3 - b.d3);
+  const me = on && !(st.fly || pl.falling || pose || LK.view || (SAFE.on && SHADE.pick.soft !== true)); if (me) want.push(['me', 1, c => shadeMe(c, false)]);
   const last = L.length > SHADE.MAX ? Math.sqrt(L[SHADE.MAX].d3) : 1e9; for (let i = 0; i < Math.min(SHADE.MAX, L.length); i++) { const e = L[i], d = Math.sqrt(e.d3), w = Math.min(1, Math.max(0, (far - d) / ((f0 - n0) * z)), Math.max(0, (last - d) / 0.8)); if (w > 0) want.push([e, w, c => { shadePerson(c, e); return true; }]); }
-  const bk = shadeBooks(); if (bk) want.push(['books', 1, bk]);
+  const bk = on && shadeBooks(); if (bk) want.push(['books', 1, bk]);
   shadeSlots(want, false, dt); SHADE.jump = false; for (const e of NPC.list || []) if (e.shw) e.shs = 0; shadeLook(camera); let n = 0;
-  for (const c of SHADE.casters) { if (c.lobby) { for (const q of c.parts) q.m.visible = false; continue; } if (c.id == null) continue; if (typeof c.id === 'object') { if (!c.id.posed) { c.id = null; for (const q of c.parts) q.m.visible = false; continue; } } if (!c.get(c)) { for (const q of c.parts) q.m.visible = false; continue; }
+  for (const c of SHADE.casters) { if (c.lobby) { shadeHide(c); continue; } if (c.id == null) continue; if (typeof c.id === 'object') { if (!c.id.posed) { c.id = null; shadeHide(c); continue; } } if (!c.get(c)) { shadeHide(c); continue; }
     if (typeof c.id === 'object') { c.id.shs = 1; c.id.shw = c.w; shadeBlob(c.id, c.w); } n += shadeDraw(c) ? 1 : 0; }
   for (const e of NPC.list || []) if (e.shw && !e.shs) { e.shw = 0; shadeBlob(e, 0); } SHADE.drawn = n; SHADE.ms = performance.now() - now;
 }
@@ -245,11 +256,18 @@ function shadeDraw(c) { // where it stands: segment, floor, side; which lamps; w
   const y0 = y - fi * H < 1.1 ? fi * H : y, bed = X > 1.5 && Math.abs(zz) < 29.05;
   for (const l of all) { U.uLs.value[nl].set(l[0], l[1], l[2], l[3]); U.uLk.value[nl].set(l[4], l[5], l[6], 0); nl++; const on = LK.U.uLampC.value[l[5]].x > 0.004; if (!on) continue; if (l[5] === 0 ? Math.abs(zz) > wallZ() + 0.9 : !room && Math.abs(zz) < wallZ() - 0.9 || (l[5] === 1) !== (X < 1.5)) continue; if (l[5] === 3 && bed || l[5] === 2 && room && !bed && X > 1.5) continue;
     const lx = l[5] === 0 && X > S / 2 ? l[0] + S : l[0], wx = si * S + (side ? S - lx : lx); if (Math.hypot(wx - x, l[2] * sg - zz) < 14) W.push([wx, l[1] + fi * H, l[2] * sg, l[3]]); }
-  U.uNL.value = nl; const dy = LK.U.uDay.value.x > 0.01 && !room; if (!W.length && !dy) W.push([x, y0 + 3.9, zz, 0.1]); shadeReach(c, W, y0, dy ? sg * -(LK.U.uStrip.value.x + 0.9) : 0); shadeUniforms(c); const r = c.reach; r[4] = Math.min(r[4], (fi + 1) * H - 0.32); if (!shadeSee(c)) { for (const q of c.parts) q.m.visible = false; return false; }
+  U.uNL.value = nl; const dy = LK.U.uDay.value.x > 0.01 && !room; if (!W.length && !dy) W.push([x, y0 + 3.9, zz, 0.1]); shadeReach(c, W, y0, dy ? sg * -(LK.U.uStrip.value.x + 0.9) : 0); shadeUniforms(c); const r = c.reach; r[4] = Math.min(r[4], (fi + 1) * H - 0.32); if (!shadeSee(c)) { shadeHide(c); return false; }
   let k = 0; const put = (soup, s, f) => { const q = shadePart(c, k, soup), M = cellMatrix(s, f, side), a = s * S, bx = side ? [a + S - r[3], r[1] - f * H, r[2], a + S - r[0], r[4] - f * H, r[5]] : [r[0] - a, r[1] - f * H, r[2], r[3] - a, r[4] - f * H, r[5]]; if (side) { bx[2] = -r[5]; bx[5] = -r[2]; }
     if (!shadeFill(q, soup, bx, i => { const j = meshCell(i.m, s, f, side); if (j < 0 || j >= i.m.instanceMatrix.count) return false; const t = i.m.instanceMatrix.array, o = j * 16; return Math.abs(t[o] - (side ? -1 : 1)) < 1e-6 && Math.abs(t[o + 5] - 1) < 1e-6 && Math.abs(t[o + 12] - M.elements[12]) < 0.01; })) return; q.m.matrix.copy(M); q.m.matrixWorldNeedsUpdate = true; if (q.m.parent !== SHADE.g) SHADE.g.add(q.m); k++; };
   const R = SHADE.rc.sets; for (let s = Math.floor((r[0]) / S); s <= Math.floor(r[3] / S); s++) { if (Math.abs(zz) < wallZ() + 1.5) put(R.gal, s, fi); if (Math.max(-r[2], r[5]) > wallZ()) { if (X > 1.2 && X < 5.6 || X > S - 1) put(R.in, s, fi); if (X < 1.8 || X > S - 1.3) for (let f = fi - 1; f <= fi + 1; f++) put(R.st, s, f); } }
-  for (; k < c.parts.length; k++) c.parts[k].m.visible = false; return true;
+  for (; k < c.parts.length; k++) c.parts[k].m.visible = false; shadeRail(c, r, fi, side, si); return true;
+}
+// the railing is not in the list of pieces: it is drawn piece by piece around the player (REP). Those within reach, from the same shapes
+function shadeRail(c, r, fi, side, si) {
+  const L = c.rail || (c.rail = new Map()), z = side ? railZ() : -railZ(), near = r[2] < z + 0.2 && r[5] > z - 0.2 && !ROOM.out; for (const q of L.values()) q.visible = false; if (!near) return; c.U.uCell.value.set(si * G.segLen + (side ? G.segLen : 0), fi * G.floorH, side ? -1 : 1, 0);
+  for (const q of REP.list) { if (!q.railing || !q.mesh.count) continue; const a = q.mesh.instanceMatrix.array, y = fi * G.floorH; let m = L.get(q), n = 0; for (let i = 0; i < q.mesh.count && n < 40; i++) { const o = i * 16, x = a[o + 12]; if (Math.abs(a[o + 13] - y) > 0.01 || a[o + 14] !== 0 || a[o] !== (side ? -1 : 1)) continue; const X = x + a[o + 11]; if (X < r[0] - q.repeat.dx || X > r[3] + q.repeat.dx) continue;
+      if (!m) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, q.geo.attributes[k]); if (q.geo.index) g.setIndex(q.geo.index); m = new THREE.InstancedMesh(g, c.mat, 40); m.frustumCulled = false; m.renderOrder = 1; m.raycast = () => { }; m.userData.c = c; m.onBeforeRender = shadeBefore; m.onAfterRender = shadeAfter; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); L.set(q, m); SHADE.g.add(m); }
+      m.instanceMatrix.array.set(a.subarray(o, o + 16), n++ * 16); } if (m) { m.count = n; m.visible = n > 0; m.instanceMatrix.updateRange.count = n * 16; m.instanceMatrix.needsUpdate = true; } }
 }
 // the books that lie about: the four nearest, each as its upper cover. Their size grows from nothing over the last metre, so none of them turns up at once
 const SH_BK = [];
@@ -260,9 +278,9 @@ function shadeBooks() {
 }
 // the lobby, before it is drawn (lobby.js, lobDraw)
 function shadeLob() {
-  const now = performance.now(), dt = Math.min(0.2, (now - (SHADE.lt || now)) / 1000); SHADE.lt = now; if (!SHADE.soft || !LD.scene || !LD.tex.light || SAFE.on) { if (SHADE.lg) SHADE.lg.visible = false; return; }
-  if (!SHADE.lg) { SHADE.lg = new THREE.Group(); SHADE.lg.matrixAutoUpdate = false; } if (SHADE.lg.parent !== LD.scene) LD.scene.add(SHADE.lg); SHADE.lg.visible = true; const key = LD.batches.concat(LD.books).map(m => m.id).join(); if (key !== SHADE.lk) { SHADE.lk = key; SHADE.lrc = shadeLobby(); }
-  const cam = LD.cam, want = [['lob me', 1, c => shadeMe(c, true)]], L = LOBPEOPLE.list.filter(f => f.m.visible && f !== MIR.f && f.x != null).map(f => [Math.hypot(f.x - cam.position.x, f.z - cam.position.z), f]).sort((a, b) => a[0] - b[0]), last = L.length > SHADE.MAX ? L[SHADE.MAX][0] : 1e9;
+  const now = performance.now(), dt = Math.min(0.2, (now - (SHADE.lt || now)) / 1000); SHADE.lt = now; shadeThinTick(dt); if (!LD.scene || !LD.tex.light) return; const on = SHADE.soft && SHADE.made[1] === 2; if (!on && !SHADE.casters.some(c => c.lobby && c.id != null)) { SHADE.jump = false; if (SHADE.lg) SHADE.lg.visible = false; return; }
+  if (!SHADE.lg) { SHADE.lg = new THREE.Group(); SHADE.lg.matrixAutoUpdate = false; } if (SHADE.lg.parent !== LD.scene) LD.scene.add(SHADE.lg); SHADE.lg.visible = true; const key = LD.batches.concat(LD.books).map(m => m.id).join(); if (key !== SHADE.lk) { SHADE.lk = key; for (const c of SHADE.casters) if (c.lobby) for (const q of c.parts) { q.g.dispose(); q.soup = null; } SHADE.lrc = shadeLobby(); }
+  const cam = LD.cam, want = on ? [['lob me', 1, c => shadeMe(c, true)]] : [], L = !on ? [] : LOBPEOPLE.list.filter(f => f.m.visible && f !== MIR.f && f.x != null).map(f => [Math.hypot(f.x - cam.position.x, f.z - cam.position.z), f]).sort((a, b) => a[0] - b[0]), last = L.length > SHADE.MAX ? L[SHADE.MAX][0] : 1e9;
   for (const [d, f] of L.slice(0, SHADE.MAX)) { const w = Math.min(1, Math.max(0, (last - d) / 0.8)); if (w > 0) want.push([f, w, c => { if (!SHME.fm) { SHME.fm = Array.from({ length: 14 }, () => new THREE.Matrix4()); SHME.fc = new THREE.Matrix4(); } LBODY.fk(f.b.p, f.p.d, SHME.fm, SHME.fc, 0, 0, 0); shadeJoints(c, SHME.fm, f.p.d.h, true, 0, 0, 0); c.np = 0; return true; }]); }
   shadeSlots(want, true, dt); SHADE.jump = false; for (const f of LOBPEOPLE.list) if (f.shw) f.shs = 0; let n = 0, live = false; shadeLook(cam); const lamps = LD.B.lamps.filter(l => !l.strip && !l.spot), day = LD.U.uDay.value.x > 0.01, soup = SHADE.lrc;
   for (const c of SHADE.casters) { if (!c.lobby || c.id == null) { if (c.lobby) for (const q of c.parts) q.m.visible = false; continue; } if (c.w !== c.want) live = true; c.get(c); if (typeof c.id === 'object') { const f = c.id; f.shs = 1; if (f.shw !== c.w) { f.shw = c.w; shadeSpot(f); } else shadeSpot(f); }
@@ -281,5 +299,9 @@ function shadeThrough(o) {
 // its shader is prepared with all the others, before one goes in (start.js: everything in the scene): a stand-in that is never seen
 function shadeWarm() {
   if (SHADE.stand || !shadeWant('soft') || !scene) return; const g = new THREE.BufferGeometry(), z = n => new THREE.BufferAttribute(new Float32Array(3 * n), n); for (const [k, n] of [['position', 3], ['normal', 3], ['gi', 4]]) g.setAttribute(k, z(n)); const m = SHADE.stand = new THREE.Mesh(g, shadeMat(false)); m.visible = false; m.frustumCulled = false; m.raycast = () => { }; scene.add(m);
+  const r = SHADE.stand2 = new THREE.InstancedMesh(g.clone(), m.material, 1); r.visible = false; r.frustumCulled = false; r.raycast = () => { }; scene.add(r); if (!LK.warmed) SHADE.made[0] = 2;
+}
+function shadeLobWarm() { // the lobby's own, made ready with the lobby's few shaders (lobReady)
+  if (SHADE.lstand || !shadeWant('soft')) return null; const g = new THREE.BufferGeometry(), z = n => new THREE.BufferAttribute(new Float32Array(3 * n), n); for (const [k, n] of [['position', 3], ['normal', 3], ['luv', 2], ['li', 2]]) g.setAttribute(k, z(n)); const m = SHADE.lstand = new THREE.Mesh(g, shadeMat(true)); m.frustumCulled = false; return m;
 }
 window.BabelShade = SHADE;

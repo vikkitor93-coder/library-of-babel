@@ -41,7 +41,7 @@ void main() {
     col = col * (1.0 - 0.75 * F * (1.0 - metal)) + m * F * vM.x * uX.y * (0.35 + 0.65 * open);
   }
   #ifdef INSIDE   /* people: a lamp behind them shows at the edges of their clothes, and red in the skin (look.js, LK.THIN) */
-  if (uThinOn > 0.5) for (int i = 0; i < 4; i++) { if (uLm[i].w <= 0.0) break; vec3 h = uLm[i].xyz - vP; float r2 = dot(h, h) + 0.05; h /= sqrt(r2); float nl = dot(N, h), to = max(-dot(V, h), 0.0), g = 1.0 - nv; vec3 k = alb * uLamp * (2.47 / r2);
+  if (uThinOn > 0.001) for (int i = 0; i < 4; i++) { if (uLm[i].w <= 0.0) break; vec3 h = uLm[i].xyz - vP; float r2 = dot(h, h) + 0.05; h /= sqrt(r2); float nl = dot(N, h), to = max(-dot(V, h), 0.0), g = 1.0 - nv; vec3 k = alb * uLamp * (2.47 * uThinOn / r2);
     if (rough > 0.75) col += k * (0.015 + 0.55 * g * g * g) * (0.35 + 0.65 * to * to) * smoothstep(-0.25, 0.75, 0.35 * g - nl) * vec3(1.0, 0.86, 0.70); else { float w = max(0.0, (nl + 0.42) / 1.42); col += k * max(w * w - max(nl, 0.0) * 0.70, 0.0) * vec3(0.55, 0.16, 0.08); } }
   #endif
   if (vM.w > 0.1) col = vM.w > 0.75 ? uLamp * (uX.z > 0.5 && uX.z < 1.5 ? 0.8 : uGlow.y * (0.62 + 0.38 * nv)) : vM.w > 0.4 ? vec3(uGlow.x) : uWay;

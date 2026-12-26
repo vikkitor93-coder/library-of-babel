@@ -466,7 +466,7 @@ void main() {
     env *= 0.35 + 0.65 * open; if (metalness > 0.5) env = mix(vec3(lum(env)), env, 0.55);
   }
   #ifdef PEOPLE
-    vec3 thr = vec3(0.0); if (uThinOn * uThin.x > 0.5) {
+    vec3 thr = vec3(0.0); if (uThinOn > 0.001 && uThin.x > 0.5) {
       float th = 0.0; vec3 ot = vec3(1.0);
       #ifdef USE_SKINNING
         th = vThin;
@@ -483,7 +483,7 @@ void main() {
   #endif
   float dist = length(cameraPosition - vWp); vec3 col = (alb * (1.0 - metalness) * (1.0 - 0.8 * pol * F.x) * E + F * env) * (uGS.z > 0.5 ? vec3(1.0) : lkDim(dist));
   #ifdef PEOPLE
-    if (uThinOn * uThin.x > 0.5) col += thr * lkDim(dist);
+    if (uThinOn > 0.001 && uThin.x > 0.5) col += thr * uThinOn * lkDim(dist);
   #endif
   float el = lum(em) * emk, glow = clamp(el * 0.3, 0.0, 1.0); vec3 emc = em * emk;
   if (el > 0.02) { float d = abs(-P.z - uStrip.x) / max(uStrip.z, 0.01), fall = uFin2.y > 0.5 ? (d < 1.6 ? 1.0 - 0.55 * min(d * d, 1.0) : 0.8) : 0.42 + 0.58 * nv * nv; emc *= min(1.0, 2.3 / el) * fall; }
