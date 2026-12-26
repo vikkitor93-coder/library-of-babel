@@ -6,7 +6,7 @@
 //   SCRIPTS.read(mark)       '{c~kniga}' -> { t: 'книга', s: 'c' }, or null: then it is no mark                               SCRIPTS.text(text)  a text with its marks turned back
 //   SCRIPTS.line(line)       the marks in one line of a page: [{ a, b, t, rtl, s }], letters a to b of it. Neighbours that belong together are one
 //   SCRIPTS.groups(line)     for drawing: what follows a word moves up to it, as far as the next gap of two blanks, so that columns stay where they are
-//   SCRIPTS.html(text)       for the reading view       SCRIPTS.canvas(g, line, x, y, cw)   one line on a canvas       SCRIPTS.show(true | false)   own letters, or the page as it is in the library
+//   SCRIPTS.html(text)       for the reading view       SCRIPTS.canvas(g, line, x, y, cw)   one line on a canvas       SCRIPTS.head(text)  a beginning cut short       SCRIPTS.show(true | false)   own letters, or the page as it is in the library
 //   SCRIPTS.can(s, t)        has this device letters for that script? If not, the page's own spelling is shown, never empty boxes
 // The letter before the ~ :
 //   c Cyrillic (after GOST 7.79 B)   g Greek (Beta Code)   l Latin with accents   h Hebrew (Michigan-Claremont)   a Arabic (Buckwalter)   G Georgian   A Armenian   E Ethiopic (SERA)   C Cherokee
@@ -144,29 +144,34 @@ const SCRIPTS = (function () {
     for (const p of P) { if (g && p.a >= g.z) g = null; if (!g) { let z = l.slice(p.b).search(/ {2}/); z = z < 0 ? l.trimEnd().length : p.b + z; let b = Math.max(z, p.b); while (b < end && l[b] === ' ') b++; G.push(g = { a: p.a, b, z: Math.max(z, p.b), L: [], at: p.a }); } if (p.a > g.at) g.L.push({ a: g.at, b: p.a, t: l.slice(g.at, p.a) }); g.L.push(Object.assign({ own: true }, p)); g.at = p.b; }
     for (const q of G) if (q.at < q.z) q.L.push({ a: q.at, b: q.z, t: l.slice(q.at, q.z) }); return G;
   }
-  // has this device letters for the script? A letter it lacks looks like one that does not exist
-  const known = new Map(); let pen = null;
+  // has this device these letters? One it lacks looks like one that does not exist: then the word is shown as it stands in the page. Each letter is tried once; of Chinese, kana and Hangul one stands for all of the
+  // common block, and Latin, Greek and Cyrillic are everywhere
+  const known = new Map(), BLOCK = [[/[\u3041-\u30ff]/, '\u304b'], [/[\u4e00-\u9fff]/, '\u4e2d'], [/[\uac00-\ud7a3]/, '\ud55c'], [/[\0-\u052f\u1e00-\u206f\u3000-\u3040\uff01-\uff5e]/, '']]; let pen = null, none = null;
+  const look = c => { pen.clearRect(0, 0, 40, 40); pen.fillText(c, 4, 30); const d = pen.getImageData(0, 0, 40, 40).data; let h = 7, n = 0; for (let i = 3; i < d.length; i += 4) { h = Math.imul(h ^ d[i], 16777619); if (d[i]) n++; } return n ? h : 0; };
+  function letter(c) { const b = BLOCK.find(x => x[0].test(c)); if (b) { c = b[1]; if (!c) return true; } let v = known.get(c); if (v === undefined) { const a = look(c); if (!none) none = [look('\u0378'), look('\u{2ffff}')]; known.set(c, v = a ? !none.includes(a) : /[\p{M}\p{Cf}]/u.test(c)); } return v; }
   function can(s, t) {
-    if (typeof document === 'undefined') return true; const k = s[0]; if ('cgl'.includes(k)) return true; if (known.has(k)) return known.get(k);
-    const look = c => { pen.clearRect(0, 0, 40, 40); pen.fillText(c, 4, 30); const d = pen.getImageData(0, 0, 40, 40).data; let h = 7, n = 0; for (let i = 3; i < d.length; i += 4) { h = Math.imul(h ^ d[i], 16777619); if (d[i]) n++; } return n ? h : 0; };
-    try { if (!pen) { const c = document.createElement('canvas'); c.width = c.height = 40; pen = c.getContext('2d', { willReadFrequently: true }); pen.font = '26px ' + FACE; } const c = [...t].find(x => /[\p{L}]/u.test(x)) || t[0], a = look(c); known.set(k, a !== 0 && a !== look('\u0378') && a !== look('\u{2ffff}')); } catch (e) { known.set(k, true); } return known.get(k);
+    if (typeof document === 'undefined') return true;
+    try { if (!pen) { const c = document.createElement('canvas'); c.width = c.height = 40; pen = c.getContext('2d', { willReadFrequently: true }); pen.font = '26px ' + FACE; } if (/^[cgl]+$/.test(s)) return true; for (const c of t) if (!letter(c)) return false; } catch (e) { } return true;
   }
   const FACE = 'system-ui,"Noto Sans","Noto Serif",sans-serif';
   let on = true; const show = v => { if (v !== undefined) on = !!v; return on; };
   // how large, so that it stays in the room its mark takes (cols letters, each w wide where the page's letters are px high)
   const SIZE = { u: 1, J: 1, H: 1, c: 1, g: 1, l: 1, G: 1, A: 1, C: 0.95 }, sizes = new Map();
-  function size(p, w) { const k = p.t + '|' + (p.b - p.a) + '|' + w.toFixed(3); let v = sizes.get(k); if (v) return v; v = SIZE[p.s[0]] || 1.12; if (typeof document !== 'undefined' && pen !== null || can(p.s, p.t)) { if (pen) { pen.font = '26px ' + FACE; const m = pen.measureText(p.t).width / 26, room = (p.b - p.a) * w; if (m * v > room) v = Math.max(0.4, room / m); } } if (sizes.size > 3000) sizes.clear(); sizes.set(k, v); return v; }
+  function size(p, w) { const k = p.t + '|' + (p.b - p.a) + '|' + w.toFixed(3); let v = sizes.get(k); if (v) return v; v = SIZE[p.s[0]] || 1.12; { if (pen) { pen.font = '26px ' + FACE; const m = pen.measureText(p.t).width / 26, room = (p.b - p.a) * w; if (m * v > room) v = Math.max(0.4, room / m); } } if (sizes.size > 3000) sizes.clear(); sizes.set(k, v); return v; }
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // one word as HTML. w: how wide a letter of the page is, in its height (em)
   const word = (p, w) => { const z = w ? size(p, w) : 1; return `<span class="ow${/[cgl]/.test(p.s) ? ' ol' : ''}"${p.rtl ? ' dir="rtl"' : ''}${z !== 1 ? ` style="font-size:${z.toFixed(2)}em"` : ''}>${esc(p.t)}</span>`; };
   // a text for the reading view: letters -> HTML, marks turned back. put: what is done to the rest
   function html(t, put) { const f = put || esc; if (!on || !t.includes('~')) return f(t); let o = '', at = 0; for (const p of line(t)) { if (!can(p.s, p.t)) continue; if (p.a > at) o += f(t.slice(at, p.a)); o += word(p); at = p.b; } return o + (at < t.length || !at ? f(t.slice(at)) : ''); }
-  // one line of a page on a canvas, y = its foot line, cw = how wide a letter is; the font of the page is set already
-  function canvas(g, l, x, y, cw, back) {
-    const G = on ? groups(l) : []; if (!G.length) { if (!back) g.fillText(l, x, y); return false; } const f = g.font, m = /(\d+(?:\.\d+)?)px/.exec(f), px = m ? +m[1] : 10; let at = 0;
-    for (const q of G) { if (!back && q.a > at) g.fillText(l.slice(at, q.a), x + at * cw, y); if (back) back(q); let u = x + q.a * cw; for (const p of q.L) { if (p.own) { g.font = f.replace(/\d+(?:\.\d+)?px.*$/, (px * size(p, cw / px)).toFixed(2) + 'px ' + (/[cgl]/.test(p.s) ? f.slice(f.indexOf('px') + 2) + ',' : '') + FACE); const d = g.direction; g.direction = p.rtl ? 'rtl' : 'ltr'; const al = g.textAlign; g.textAlign = 'left'; g.fillText(p.t, u, y); u += g.measureText(p.t).width; g.direction = d; g.textAlign = al; g.font = f; } else { g.fillText(p.t, u, y); u += p.t.length * cw; } } at = q.b; }
-    if (!back && at < l.length) g.fillText(l.slice(at), x + at * cw, y); return true;
+  // one line of a page on a canvas, y = its foot line, cw = how wide a letter is; the font of the page is set already. back: only the words in other letters and what moves with them (the rest is there already);
+  // it is told of each place first. thick: how much wider a stroke is printed, in em
+  function canvas(g, l, x, y, cw, back, thick) {
+    const G = on ? groups(l) : [], f = g.font, m = /(\d+(?:\.\d+)?)px/.exec(f), px = m ? +m[1] : 10, put = (t, u) => { g.fillText(t, u, y); if (thick) { g.lineWidth = thick * px; g.lineJoin = 'round'; g.strokeStyle = g.fillStyle; g.strokeText(t, u, y); } }; if (!G.length) { if (!back) put(l, x); return false; } let at = 0;
+    for (const q of G) { if (!back && q.a > at) put(l.slice(at, q.a), x + at * cw); if (back) back(q); let u = x + q.a * cw; for (const p of q.L) { if (p.own) { g.font = f.replace(/\d+(?:\.\d+)?px.*$/, (px * size(p, cw / px)).toFixed(2) + 'px ' + (/[cgl]/.test(p.s) ? f.slice(f.indexOf('px') + 2) + ',' : '') + FACE); const d = g.direction; g.direction = p.rtl ? 'rtl' : 'ltr'; const al = g.textAlign; g.textAlign = 'left'; put(p.t, u); u += g.measureText(p.t).width; g.direction = d; g.textAlign = al; g.font = f; } else { put(p.t, u); u += p.t.length * cw; } } at = q.b; }
+    if (!back && at < l.length) put(l.slice(at), x + at * cw); return true;
   }
-  return { write, pack, read, line, text, has, groups, word, html, canvas, show, can, scriptOf, S, FIND, FACE };
+  // how a book begins, cut after so many letters: without half a mark at its end
+  const head = t => on ? text(String(t).replace(/\{[a-zA-Z]?(~[!-z|~]*)?$/, '')) : t;
+  return { write, pack, read, line, text, has, groups, word, html, canvas, head, show, can, scriptOf, S, FIND, FACE };
 })();
 if (typeof module !== 'undefined') module.exports = SCRIPTS; else window.SCRIPTS = SCRIPTS;
