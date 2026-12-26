@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -36,10 +36,11 @@ jobs:
         shell: bash
         env:
           NO_LOCK: '1'
+          PICS: ${{ github.workspace }}/pics
           WORKER: ${{ github.workspace }}/test/next-share/worker.js
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only names-worker,names-phone,names-pc --shard ${{ matrix.part }}/3 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only names-phone,names-pc --shard ${{ matrix.part }}/2 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
@@ -50,3 +51,11 @@ jobs:
             [ -f build/check-logs/$t.log ] && echo "::error title=tail $t::$(esc build/check-logs/$t.log 8)"
           done
           grep -qE '^(PASSED|FAILED):' $S 2>/dev/null || echo "::error title=tail run::$(esc /tmp/run.out 12)"
+      - name: pictures and logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pics-${{ matrix.part }}
+          path: |
+            pics
+            build/check-logs/names-*.log

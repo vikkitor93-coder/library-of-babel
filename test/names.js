@@ -30,7 +30,7 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
   };
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', proxy: { server: 'http://127.0.0.1:9' }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
   const fresh = async (size, url = SITE + 'hall.html?front=books', render = false) => {
-    const ctx = await browser.newContext({ viewport: { width: size[1], height: size[2] }, hasTouch: size[3], isMobile: size[3], permissions: ['clipboard-read', 'clipboard-write'] }), page = await ctx.newPage(); page.setDefaultTimeout(150000);
+    const ctx = await browser.newContext({ viewport: { width: size[1], height: size[2] }, hasTouch: size[3], isMobile: size[3], permissions: ['clipboard-read', 'clipboard-write'] }), page = await ctx.newPage(); page.setDefaultTimeout(+process.env.STEP_MS || 150000);
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); }); page.on('pageerror', e => errors.push('pageerror ' + e.message)); await page.route('**/*', route);
     await page.addInitScript(render => { window.__forcePR = 0.5; window.__noRender = !render; }, render);
     await page.goto(url); await page.waitForFunction(() => window.FP && FP.ready); return page;
@@ -44,7 +44,7 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
   const home = p => E(p, () => { while (BabelTests.goBack()); });
   const openBook = async (p, shelf, vol, page) => { await home(p); await E(p, ([shelf, vol, page]) => BabelTests.openBookAt({ side: 0, shelf, vol, floor: BabelTests.BM.S(7), seg: BabelTests.BM.S(9) }, { page }), [shelf, vol, page]); await reading(p); };
   const nameIt = async p => { await p.click('#rMoreB'); await p.click('#mName'); await until(p, () => !document.getElementById('nameSheet').classList.contains('hidden')); };
-  const stored = p => E(p, () => JSON.parse(localStorage.getItem('babel.look2.myNames') || '[]'));
+  const stored = p => E(p, () => Object.keys(localStorage).filter(k => /^babel\.look2(~\w+)?\.myNames$/.test(k)).flatMap(k => JSON.parse(localStorage.getItem(k) || '[]')));   // (a restored profile lives under another slot)
   const get = async name => (await (await worker.fetch(new Request(STORE + '/n/' + name), env)).json());
   const goBox = async (p, v) => { await home(p); await E(p, () => document.getElementById('mGoTo').onclick()); await p.fill('#gCode', v); await p.click('#gGo'); };
   const clip = p => E(p, () => navigator.clipboard.readText());
@@ -81,9 +81,12 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     if (!process.env.NOLEDGER) {
     step('the ledger');
     // ---------- the ledger's page of doors ----------
-    const d = await fresh(size, SITE + 'hall.html?seed=7', true); await d.click('#fpIn');   // in by the first screen's own button, drawn: the ledger's pages are laid out only then
-    await until(d, () => window.BabelStart && BabelStart.done && window.LOOK && LOOK.stats && !!window.BabelLedger && !document.querySelector('.sheet:not(.hidden)')); await wait(1500);
-    await until(d, () => !!BabelLedger.openIt(3)); await until(d, () => BabelLedger.open > 0.98 && !!BabelLedger.screenOf(3, 129, 423)); await wait(600);
+    const d = await fresh(size, SITE + 'hall.html?seed=7', true); await E(d, () => document.getElementById('fpIn').click());   // in by the first screen's own button, drawn: the ledger's pages are laid out only then
+    await d.waitForFunction(() => window.BabelStart && BabelStart.done && window.LOOK && LOOK.stats && !!window.BabelLedger && !document.querySelector('.sheet:not(.hidden)'), null, { timeout: 240000 }).catch(async e => {
+      console.log('  stuck', JSON.stringify(await E(d, () => ({ done: BabelStart.done, busy: BabelStart.busy, failed: !!BabelStart.failed, want: BabelStart.want, stats: !!(window.LOOK && LOOK.stats), ledger: !!window.BabelLedger, sheets: [...document.querySelectorAll('.sheet:not(.hidden)')].map(x => x.id), fp: FP.on, view: FP.view, say: (document.getElementById('loading').textContent || '').slice(0, 200) })))); throw e; }); await wait(1500);
+    // the ledger is part of immersive mode: switched on in the menu, as a visitor does
+    await E(d, () => { BabelTests.st.paused = true; document.getElementById('bMenu').click(); document.getElementById('sImm').click(); document.querySelector('#menu [data-close]').click(); }); await until(d, () => document.body.classList.contains('imm')); await wait(1000);
+    await until(d, () => !!BabelLedger.openIt(3)); await until(d, () => BabelLedger.open > 0.98 && !!BabelLedger.screenOf(3, 129, 423)).catch(async e => { console.log('  stuck', JSON.stringify(await E(d, () => ({ open: BabelLedger.open, at: BabelLedger.screenOf(3, 129, 423), t: performance.now(), paused: BabelTests.st && BabelTests.st.paused })))); throw e; }); await wait(600);
     const at = await E(d, () => BabelLedger.screenOf(3, 129, 423)); if (size[3]) await d.touchscreen.tap(at[0], at[1]); else await d.mouse.click(at[0], at[1]);
     await until(d, () => { const i = document.getElementById('ldInput'); return i && i.style.display === 'block'; }); await d.fill('#ldInput', 'my-novel'); await d.press('#ldInput', 'Enter'); await reading(d);
     ok(n + 'the name written on the page of doors', JSON.stringify(await where(d)) === JSON.stringify(there), await where(d));
@@ -99,7 +102,7 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     // ---------- a long book: kept in the store, the name leads to its id ----------
     const words = 'the lamp keeper wrote down every word that he had heard from the far side of the shaft, night after night, until the oil ran out and he went on in the dark';
     await home(p); await E(p, () => (document.getElementById('fpFind') || document.getElementById('bFind')).click()); await p.fill('#fText', words); await p.click('#fGo'); await p.waitForSelector('#fOut .fn-show');
-    await E(p, () => [...document.querySelectorAll('#fOut button')].find(b => /^(Read|Open)/.test(b.textContent)).click()); await reading(p); const long = await where(p);
+    await p.click('#fOut [data-go]'); await reading(p); const long = await where(p);
     await nameIt(p); await p.fill('#nmIn', 'the lamp keeper'); await state(p, 'the-lamp-keeper: free'); await p.click('#nmTake'); await until(p, () => !document.getElementById('nmDone').classList.contains('hidden'));
     ok(n + 'a long book: the name leads to its entry in the store', /^~[2-9A-Z]{7,}~/.test((await get('the-lamp-keeper')).code), await get('the-lamp-keeper'));
     const l = await fresh(size, SITE + 'hall.html#name=the-lamp-keeper'); await until(l, () => !!document.querySelector('#shNote button')); await l.click('#shNote button'); await reading(l); ok(n + 'and a friend reads it', (await where(l)).text === long.text, [long, await where(l)]); await l.context().close();
@@ -152,9 +155,9 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     // ---------- the store away, or one that does not know names ----------
     for (const how of ['down', 'old']) {
       mode = how; await openBook(p, 2, 40, 4); await nameIt(p); await p.fill('#nmIn', 'while-away'); s = await state(p, 'Names cannot be reached now. The code still works.'); ok(n + how + ': the box says so, Take is off', s === true && await E(p, () => document.getElementById('nmTake').disabled), s);
-      await p.click('#nmCopyCode'); ok(n + how + ': the code can still be copied', (await clip(p)).replace(/-/g, '') === mine[0].code); if (how === 'down') await shot(p, 'away', size);
+      await p.click('#nmCopyCode'); const copied = await clip(p); ok(n + how + ': the code can still be copied', copied === await text(p, '#nmCode') && await E(p, c => !!BabelShare.find('#' + c), copied), [copied, await text(p, '#nmCode')]); if (how === 'down') await shot(p, 'away', size);
       await goBox(p, 'while-away'); await until(p, () => !/^(|Working\u2026)$/.test(document.getElementById('gMsg').textContent)); ok(n + how + ': the box for codes says so', /Names cannot be reached now\./.test(await text(p, '#gMsg')), await text(p, '#gMsg'));
-      await goBox(p, mine[0].code); await reading(p); ok(n + how + ': a code still opens', (await where(p)).vol === 40);
+      await goBox(p, copied); await reading(p); ok(n + how + ': and that code still opens the book', (await where(p)).vol === 40 && (await where(p)).shelf === 2);
       const a = await fresh(size, SITE + 'hall.html#name=my-novel'); await until(a, () => !!document.querySelector('#shNote button')); await a.click('#shNote button'); await until(a, () => /Try again/.test(document.getElementById('shNote').textContent)); ok(n + how + ': a link offers to try again', /Names cannot be reached now\./.test(await text(a, '#shNote'))); await a.context().close();
     }
     mode = 'up'; await p.context().close();
