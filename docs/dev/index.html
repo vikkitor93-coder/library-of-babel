@@ -556,7 +556,7 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 #loading #plFirst{margin-top:20px;min-height:48px;padding:0 22px;border:1.5px solid #8d867a;background:rgba(12,14,21,.72);color:#f4ecd8;font:400 16px/1 var(--cond)}#loading #plFirst.hidden{display:none}
 /* the note about a new version (keep-app.js), and its line in the menu */
 #keepBox{position:fixed;left:50%;top:calc(var(--st) + 84px);transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 16px);padding:6px 6px 6px 14px;font:400 16px/1.25 var(--cond);letter-spacing:.015em;animation:sheet .3s ease-out}
-body.infront #keepBox{z-index:52;top:auto;bottom:calc(var(--sb) + 10px)}#keepBox p{margin:0;padding:9px 8px 9px 0;text-wrap:balance}#keepBox button{flex:none;min-height:44px;padding:0 14px;color:var(--ivory);background:rgba(255,255,255,.07);border-color:rgba(201,160,99,.6)}#keepBox button.main{background:var(--ox);border-color:var(--brass2);font-weight:500}
+body.infront #keepBox{z-index:52;top:calc(var(--st) + 8px)}#keepBox p{margin:0;padding:9px 8px 9px 0;text-wrap:balance}#keepBox button{flex:none;min-height:44px;padding:0 14px;color:var(--ivory);background:rgba(255,255,255,.07);border-color:rgba(201,160,99,.6)}#keepBox button.main{background:var(--ox);border-color:var(--brass2);font-weight:500}
 #keepLine{align-items:center;flex-wrap:nowrap}#keepLine.hidden{display:none}#keepLine p{flex:1;margin:0}#keepLine button{flex:none}
 /* the last picture of his place while it is made ready (first.js, placeUp): the picture, and a low sign that says so. An open book lies over it */
 #placePic{position:absolute;z-index:1;top:0;left:50%;height:100%;width:auto;max-width:none;transform:translateX(-50%);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -17994,8 +17994,14 @@ window.BabelProfile = BabelProfile;
   function say(text, acts) {
     if (!box) { box = document.createElement('div'); box.id = 'keepBox'; box.className = 'enamel'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
     box.innerHTML = '<p>' + esc(text) + '</p>'; for (const [t, f, main] of acts || []) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (main) b.className = 'main'; b.onclick = f; box.appendChild(b); }
-    if (window.notesLay) notesLay();      // its place among all the short words on the screen (notes.js)
+    lay();
   }
+  // its place: in the game among all the short words on the screen (notes.js). On the first screen over the picture, under the title if there is room, else at the very top: never on a button
+  function lay() {
+    if (window.notesLay) notesLay(); if (!box || !FP.on) return; box.style.top = ''; const h = box.offsetHeight, l = box.getBoundingClientRect(), t = $('fhTop').querySelector('p').getBoundingClientRect(), y = t.bottom + 12;
+    if (![...document.querySelectorAll('#fh button,#fh input,#fh select')].some(e => { const q = e.getBoundingClientRect(); return q.width && q.left < l.right + 6 && q.right > l.left - 6 && q.top < y + h + 8 && q.bottom > y - 4; }) && y + h < innerHeight - 8) box.style.top = Math.round(y) + 'px';
+  }
+  window.addEventListener('resize', () => { if (box) lay(); });
   const away = () => { if (box) box.remove(); box = null; if (window.notesLay) notesLay(); };
   // a quiet moment: nothing open over the view, not falling, no other box or message
   const calm = () => !document.hidden && !sheetOpen() && !document.body.classList.contains('photo') && !document.body.classList.contains('atpic') && !document.body.classList.contains('said') && !SPEED.run && !ed.on && (FP.on ? FP.ready && FP.view === 'home' : (LOB.on ? !LOB.going : START.done && START.left <= 0 && !pl.falling && !pl.dead && !FF.on) && !GOOD.box);

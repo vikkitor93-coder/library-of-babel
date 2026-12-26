@@ -22,8 +22,14 @@
   function say(text, acts) {
     if (!box) { box = document.createElement('div'); box.id = 'keepBox'; box.className = 'enamel'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
     box.innerHTML = '<p>' + esc(text) + '</p>'; for (const [t, f, main] of acts || []) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (main) b.className = 'main'; b.onclick = f; box.appendChild(b); }
-    if (window.notesLay) notesLay();      // its place among all the short words on the screen (notes.js)
+    lay();
   }
+  // its place: in the game among all the short words on the screen (notes.js). On the first screen over the picture, under the title if there is room, else at the very top: never on a button
+  function lay() {
+    if (window.notesLay) notesLay(); if (!box || !FP.on) return; box.style.top = ''; const h = box.offsetHeight, l = box.getBoundingClientRect(), t = $('fhTop').querySelector('p').getBoundingClientRect(), y = t.bottom + 12;
+    if (![...document.querySelectorAll('#fh button,#fh input,#fh select')].some(e => { const q = e.getBoundingClientRect(); return q.width && q.left < l.right + 6 && q.right > l.left - 6 && q.top < y + h + 8 && q.bottom > y - 4; }) && y + h < innerHeight - 8) box.style.top = Math.round(y) + 'px';
+  }
+  window.addEventListener('resize', () => { if (box) lay(); });
   const away = () => { if (box) box.remove(); box = null; if (window.notesLay) notesLay(); };
   // a quiet moment: nothing open over the view, not falling, no other box or message
   const calm = () => !document.hidden && !sheetOpen() && !document.body.classList.contains('photo') && !document.body.classList.contains('atpic') && !document.body.classList.contains('said') && !SPEED.run && !ed.on && (FP.on ? FP.ready && FP.view === 'home' : (LOB.on ? !LOB.going : START.done && START.left <= 0 && !pl.falling && !pl.dead && !FF.on) && !GOOD.box);

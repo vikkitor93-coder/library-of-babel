@@ -555,7 +555,7 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 #loading #plFirst{margin-top:20px;min-height:48px;padding:0 22px;border:1.5px solid #8d867a;background:rgba(12,14,21,.72);color:#f4ecd8;font:400 16px/1 var(--cond)}#loading #plFirst.hidden{display:none}
 /* the note about a new version (keep-app.js), and its line in the menu */
 #keepBox{position:fixed;left:50%;top:calc(var(--st) + 84px);transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 16px);padding:6px 6px 6px 14px;font:400 16px/1.25 var(--cond);letter-spacing:.015em;animation:sheet .3s ease-out}
-body.infront #keepBox{z-index:52;top:auto;bottom:calc(var(--sb) + 10px)}#keepBox p{margin:0;padding:9px 8px 9px 0;text-wrap:balance}#keepBox button{flex:none;min-height:44px;padding:0 14px;color:var(--ivory);background:rgba(255,255,255,.07);border-color:rgba(201,160,99,.6)}#keepBox button.main{background:var(--ox);border-color:var(--brass2);font-weight:500}
+body.infront #keepBox{z-index:52;top:calc(var(--st) + 8px)}#keepBox p{margin:0;padding:9px 8px 9px 0;text-wrap:balance}#keepBox button{flex:none;min-height:44px;padding:0 14px;color:var(--ivory);background:rgba(255,255,255,.07);border-color:rgba(201,160,99,.6)}#keepBox button.main{background:var(--ox);border-color:var(--brass2);font-weight:500}
 #keepLine{align-items:center;flex-wrap:nowrap}#keepLine.hidden{display:none}#keepLine p{flex:1;margin:0}#keepLine button{flex:none}
 /* the last picture of his place while it is made ready (first.js, placeUp): the picture, and a low sign that says so. An open book lies over it */
 #placePic{position:absolute;z-index:1;top:0;left:50%;height:100%;width:auto;max-width:none;transform:translateX(-50%);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -774,7 +774,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "8e7039bf84", "ver": "fda3f939b6"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "8e7039bf84", "ver": "80e02db6fc"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -894,7 +894,7 @@ window.BabelKeep = (function () {
     if (m) { box('localStorage', BAD, null); K.bytes = m.bytes; if (j.v !== K.ver && !(K.no > m.no)) newer(j.v); return; } K.bytes = mine ? mine.bytes : 0;
     // it could not be kept. A device that cannot take the new version in for a day must not stay on the old one: then the store goes, and the page comes from the net again
     b = b && (b.v === j.v || !mine && Date.now() - b.at < 72 * HOUR) ? b : { v: j.v, at: Date.now(), n: 0 }; b.n++; box('localStorage', BAD, JSON.stringify(b)); K.why = 'could not be kept'; if (!mine && K.no != null && j.no > K.no) { newer(j.v); return; }      // there was too little room and the old one had to go: the next opening comes from the net
-    if (mine && b.n > 2 && Date.now() - b.at > 24 * HOUR) { await drop(); newer(j.v); }      // whatever its number says: what has been out there for a day is what counts
+    if (mine && b.n > 2 && Date.now() - b.at > 24 * HOUR) { box('localStorage', BAD, null); await drop(); newer(j.v); }      // whatever its number says: what has been out there for a day is what counts
   }
   function newer(v) { if (K.next === v) return; K.next = v; tell(); }
   K.set = async on => { box('localStorage', OFF, on ? null : 'true'); box('localStorage', BAD, null); if (busy) await busy; if (on) await check(); else await drop(); tell(); };      // a check that is just going on ends first, or it would bring back what he takes away
@@ -3880,6 +3880,6 @@ self.onmessage = function (e) {
 })();
 </script>
 
-<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.b61fee4f49.js"], "a/art.fd6caaee84.js");</script>
+<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.2f85c6deab.js"], "a/art.fd6caaee84.js");</script>
 </body>
 </html>
