@@ -1,5 +1,5 @@
 // =====================================================================
-// Dictionaries: looking a word up. No DOM here. The data lies in small files on the branch "dictionaries" of the game's own repository (made by tools/dict),
+// Dictionaries: looking a word up. No DOM here. The data lies in small files in the game's own repository (refs/dictionaries/..., made by tools/dict),
 // is fetched only when somebody looks something up or opens a dictionary, and stays on the device. The word itself never leaves it: what is asked for is the
 // file with the part of the alphabet that holds the word.
 //   DICT.look(word, lang)  -> { word, lang, name, state: 'ok' | 'none' | 'away' | 'off', say, entries, near, credit, link }    never throws
@@ -9,10 +9,10 @@
 // =====================================================================
 const DICT = (function () {
   'use strict';
-  const D = typeof window !== 'undefined' && window.DICT_TEST ? window.DICT_TEST : typeof DICT_DATA !== 'undefined' ? DICT_DATA : { at: [], langs: [] }, FTY = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? require('./front-type.js') : { frontFold, frontCant, frontUnzip, ftInflate }, rough = typeof dbRough !== 'undefined' ? dbRough : require('./dict-book.js').dbRough;
+  const D = typeof window !== 'undefined' && window.DICT_TEST ? window.DICT_TEST : typeof DICT_DATA !== 'undefined' ? DICT_DATA : { name: '', langs: [] }, FTY = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? require('./front-type.js') : { frontFold, frontCant, frontUnzip, ftInflate }, rough = typeof dbRough !== 'undefined' ? dbRough : require('./dict-book.js').dbRough;
   const KIND = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb', pn: 'pronoun', pp: 'preposition', po: 'postposition', c: 'conjunction', i: 'interjection', nu: 'number', N: 'name', ph: 'phrase', pr: 'proverb', 'x-': 'prefix', '-x': 'suffix', '-x-': 'part of a word', 'x-x': 'part of a word',
     d: 'determiner', ar: 'article', pt: 'particle', ct: 'contraction', ab: 'abbreviation', ch: 'character', sy: 'sign', l: 'letter', rt: 'root', cl: 'counting word', ro: 'in Latin letters' };
-  const PARTS = ['Europe', 'Asia', 'Africa', 'North America', 'South America', 'Oceania', 'Old languages'], CREDIT = 'Wiktionary, CC BY-SA 4.0', full = () => D.at.length > 0 || !!W.DICT_BASE, W = typeof window !== 'undefined' ? window : {};
+  const PARTS = ['Europe', 'Asia', 'Africa', 'North America', 'South America', 'Oceania', 'Old languages'], CREDIT = 'Wiktionary, CC BY-SA 4.0', full = () => !!D.name || !!W.DICT_BASE, W = typeof window !== 'undefined' ? window : {};
   const byCode = new Map(D.langs.map(l => [l.code, l]));
 
   // ---------- the order of the words ----------
@@ -29,14 +29,15 @@ const DICT = (function () {
 
   // ---------- the files: from the device, else from the net ----------
   const CACHE = 'babel-dict', REPO = 'vikkitor93-coder/library-of-babel';
-  // the data lies in a few commits (none over 50 MB, or the second place would not take it), so what is read never changes. Read from GitHub; when GitHub does not give it, from jsDelivr, which reads GitHub
-  const PLACES = [(at, p) => 'https://raw.githubusercontent.com/' + REPO + '/' + at + '/' + p, (at, p) => 'https://cdn.jsdelivr.net/gh/' + REPO + '@' + at + '/' + p];
-  function commit(path) { const f = path.split('/'); if (f[0] === 'a') return D.at[D.also]; const l = byCode.get(f[0] === 'b' ? f[1] : f[0]); return D.at[f[0] === 'b' ? l.bat : l.at]; }
+  // the data lies in a few parts, refs/dictionaries/<version>-<part> (none over 50 MB, or the second place would not take it). A version that is out never changes. Read from GitHub; when GitHub does not
+  // give it, from jsDelivr, which reads GitHub
+  const PLACES = [(at, p) => 'https://raw.githubusercontent.com/' + REPO + '/refs/dictionaries/' + D.name + '-' + at + '/' + p, (at, p) => 'https://cdn.jsdelivr.net/gh/' + REPO + '@refs%2Fdictionaries%2F' + D.name + '-' + at + '/' + p];
+  const partOf = path => { const f = path.split('/'); if (f[0] === 'a') return D.also; const l = byCode.get(f[0] === 'b' ? f[1] : f[0]); return f[0] === 'b' ? l.bat : l.at; };
   const mem = new Map(), KEEP = 24;   // the last pieces read, unpacked
   const off = () => !!(W.claude && typeof W.claude.use === 'function');   // inside the Claude app the page may not reach other sites
   const away = code => Object.assign(new Error(code), { code });
   async function bytes(path) {
-    const from = W.DICT_BASE ? [W.DICT_BASE + path] : PLACES.map(f => f(commit(path), path)), name = from[0]; let c = null; try { c = await caches.open(CACHE); const r = await c.match(name); if (r) return new Uint8Array(await r.arrayBuffer()); } catch (e) { }
+    const from = W.DICT_BASE ? [W.DICT_BASE + path] : PLACES.map(f => f(partOf(path), path)), name = from[0]; let c = null; try { c = await caches.open(CACHE); const r = await c.match(name); if (r) return new Uint8Array(await r.arrayBuffer()); } catch (e) { }
     let why = 'away';
     for (const url of from) {
       const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
@@ -135,8 +136,8 @@ const DICT = (function () {
   }
   // where a word stands: { id, page, run: [from, to] }, or null. In the common words first
   async function where(code, word) {
-    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const h = [a.word, dbKey(dbHead(a.word, a.latin))];
-    const I = await index(code); for (const ed of ['c', 'v']) { const V = I.books[ed]; if (!V) continue; const k = Math.max(0, under(V.map(v => v[0]), h[1])) + 1; for (const j of [k, k - 1]) { if (j < 1) continue; const id = bookId(code, ed, j), B = await FP.book(id, 'en'), i = B.arts.findIndex(a => a.word === h[0]); if (i >= 0) { const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].head.length)] }; } } }
+    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const hd = dbHead(a.word, a.latin), h = [a.word, hd ? dbKey(hd) : a.word];
+    const I = await index(code); for (const ed of ['c', 'v']) { const V = I.books[ed]; if (!V) continue; const k = Math.max(0, under(V.map(v => v[0]), h[1])) + 1; for (const j of [k, k - 1]) { if (j < 1) continue; const id = bookId(code, ed, j), B = await FP.book(id, 'en'), i = B.arts.findIndex(a => a.word === h[0]); if (i >= 0) { const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] }; } } }
     return null;
   }
   // a volume that was taken from its shelf in the library: known by its title page

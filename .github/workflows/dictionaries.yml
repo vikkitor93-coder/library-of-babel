@@ -3,7 +3,7 @@ name: dictionaries
 on:
   push:
     branches: ['test-dict']
-    paths: ['tools/dict/**', 'src/dict.js', 'src/front-type.js', '.github/workflows/dictionaries.yml']
+    paths: ['tools/dict/**', 'src/dict.js', 'src/front-type.js', 'src/ownletters.js', '.github/workflows/dictionaries.yml']
 permissions:
   contents: write
 concurrency:
