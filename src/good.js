@@ -36,18 +36,18 @@ function goodTick() {
   const G = GOOD, now = performance.now(), dt = now - G.t, S = LK.stats, over = sheetOpen(); G.t = now; if (G.mark && !over && !document.hidden && --G.mark === 0) goodTried(); if (START.ask && !G.box && START.done && START.left <= 0 && !over && !document.hidden) goodAsk();
   if (G.slow || over || document.hidden || !START.done || START.left > 0 || START.up || START.prep || START.hold3D || ed.on || FF.on || FF.k > 0 || pl.dead || SPEED.run || SAFE.on || window.__noRender || window.__forcePR || window.__farMax) { goodReset(now); return; }
   const key = [LK.quality, LK.auto.i, FAR.level, LK.full, POST.w, POST.h].join(); if (key !== G.key) { G.key = key; goodReset(now); return; }
-  if (!S || S.kind !== 'full') { G.prev = false; return; } G.drawn++; if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
-  if (!G.prev) { G.prev = true; return; }      // the time since something else than a full picture says nothing
+  if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++;      // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
+  const run = G.prev ? 1 : 0; G.prev = true;      // the first after a rest may look quick, because the chip has it still before it: enough to see that something is slow, not that it is good
   if (dt > 8000) { goodReset(now); return; } if (now - G.from < G.SETTLE || ++G.n < 3) return;
-  G.ring.push([dt, FAR.level && farAcross() ? 1 : 0]); G.sum += dt; while (G.ring.length > 2 && G.sum - G.ring[0][0] >= 2500) G.sum -= G.ring.shift()[0]; if (G.sum < 2000 || now - G.look < 250) return; G.look = now;
+  G.ring.push([dt, FAR.level && farAcross() ? 1 : 0, run]); G.sum += dt; while (G.ring.length > 2 && G.sum - G.ring[0][0] >= 2500) G.sum -= G.ring.shift()[0]; if (G.sum < 2000 || now - G.look < 250) return; G.look = now;
   // the middle one of the last two seconds and more: a single stop (another place, the map) is no slow picture. The mean without the longest is what he sees
-  const l = G.ring.map(r => r[0]).sort((a, b) => a - b), n = l.length, mid = l[(n - 1) >> 1], mean = n > 3 ? (G.sum - l[n - 1]) / (n - 1) : G.sum / n, fps = 1000 / mid, across = G.ring.reduce((a, r) => a + r[1], 0) / n, now1 = goodNow(); if (across > 0.6) START.farSeen = mean;
+  const l = G.ring.map(r => r[0]).sort((a, b) => a - b), n = l.length, mid = l[(n - 1) >> 1], mean = n > 3 ? (G.sum - l[n - 1]) / (n - 1) : G.sum / n, fps = 1000 / mid, across = G.ring.reduce((a, r) => a + r[1], 0) / n, runs = G.ring.reduce((a, r) => a + r[2], 0) / n, now1 = goodNow(); if (across > 0.6) START.farSeen = mean;
   // Auto: smooth comes first. Under thirty pictures a second at its lightest step, looking across the real far view for four seconds: back to the simple one
   if (mean > 33 && across > 0.6 && now1.far === 'auto' && !(now1.q === 'Auto' && now1.i > 0)) { if (!G.heavy) G.heavy = now; } else G.heavy = 0;
   const back = goodOther(now1, fps), own = now1.q !== 'Auto' || now1.far === 'full' && now1.lv > 0, lim = Math.min(G.FPS, back ? back.fps / 2 : own ? G.FPS : 10);
   if (fps < 10 || fps < lim) { goodSlow(now1, fps, back, own); if (!G.slow && G.heavy && now - G.heavy > 4000) { G.heavy = 0; farBack(mean); } return; } if (G.heavy && now - G.heavy > 4000) { G.heavy = 0; farBack(mean); return; }
   if (LS.get('tryNow', null) && !G.mark) goodTried();
-  if (G.sum >= 2400 && (1000 / mean >= G.FPS || fps >= 10 && G.best && 1000 / mean >= 0.8 * G.best) && (!FAR.level || across > 0.6)) goodPut(now1, 1000 / mean);
+  if (G.sum >= 2400 && runs > 0.8 && (1000 / mean >= G.FPS || fps >= 10 && G.best && 1000 / mean >= 0.8 * G.best) && (!FAR.level || across > 0.6)) goodPut(now1, 1000 / mean);
 }
 // the last set that ran well, is lighter than this one and was a good deal faster
 const goodOther = (s, fps) => { const w = goodWeight(s); for (let i = GOOD.sets.length - 1; i >= 0; i--) { const g = GOOD.sets[i]; if (goodWeight(g) < 0.95 * w && g.fps > 1.5 * fps) return g; } return null; };
@@ -94,7 +94,7 @@ function goodRests(now) { // true: no picture this time
 function goodDrawn(now) { /*@dev*/ if (GOOD.fake && goodWeight(goodNow()) > GOOD.fake) { const t = performance.now(); while (performance.now() - t < 900); } /*@/dev*/ if (!GOOD.slow) return; const g = renderer && renderer.getContext(); GOOD.r.at = now; if (g && g.fenceSync && !g.isContextLost()) { GOOD.r.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush(); } else GOOD.r.end = now; }
 // ---------- what the menu says about the picture quality ----------
 function qualSays() {
-  const c = qualChosen(), u = LK.quality, H = HELD.qual, now = LK.now(), again = ' Tap ' + (c === 'Auto' ? 'a quality' : c) + (H ? ' to try it again.' : ' to use it now.'); if (!now) return START.as && c !== START.as ? 'Chosen: ' + c + '. ' + START.as + ' is used for now.' : '';
+  const c = qualChosen(), u = LK.quality, H = HELD.qual, now = LK.now().replace(/, far view: [a-z ]+/, ''), again = ' Tap ' + (c === 'Auto' ? 'a quality' : c) + (H ? ' to try it again.' : ' to use it now.'); if (!now) return START.as && c !== START.as ? 'Chosen: ' + c + '. ' + START.as + ' is used for now.' : '';
   if (START.hold3D) return 'Preparing the picture\u2026 ' + now + '.'; if (START.up) return c + ' follows after the first pictures. Now: ' + now + '.';
   if (SAFE.on && u !== 'Safe') return 'Chosen: ' + c + '. This device could not run the full look, so the simple one is drawn. Tap a quality to try it again.';
   if (u !== c) return 'Chosen: ' + c + '. ' + (H && H.why === 'starts' ? 'The last two starts did not finish, so Safe is used.' : H && H.why === 'lost' ? 'The graphics chip dropped the picture with it, so Auto is used.' : H && H.why === 'slow' ? 'It ran at ' + goodSay(H.fps) + ' the last time, so Auto is used.' : H ? 'The last time, the game stopped with it, so Auto is used.' : 'The last start did not finish, so this one uses Auto.') + again + ' Now: ' + now + '.';

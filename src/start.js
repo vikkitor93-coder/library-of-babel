@@ -121,7 +121,7 @@ function farChoose(p) {
   if (SAFE.on && LK.quality !== 'Safe') leaveSafe();      // Safe because of a fault: he wants to try again
   if (p === 'auto') { const seen = START.farSeen > 33 ? START.farSeen : 0, ms = seen || (START.farMs > START.farMax ? START.farMs : 0); if (FAR.level && ms) { farBack(ms, true, !seen); return; } }
   const top = p === 'full' ? 2 : Math.max(FAR.level || 0, farAllowed()); START.farTop = top; START.farOff = top === 0; START.farQuick = p === 'full' ? 1e9 : window.__farMax || 700; START.farRetry = farRetrying(top); START.farN = 0; if (p === 'auto' && top < 2) START.farWhy = farReason();
-  if (p === 'full' && START.done && FAR.level < 2 && !SAFE.on && FAR.made[2] == null) { START.farTold = true; toast('Preparing the full view. It appears by itself; a slow device may stall for a while.', 6000); }
+  if (p === 'full' && START.done && FAR.level < 2 && !SAFE.on && FAR.made[2] == null) { START.farTold = true; if (!sheetOpen()) toast('Preparing the full view. It appears by itself; a slow device may stall for a while.', 6000); }
   farFull();
 }
 // Auto goes back to the simple view, and remembers for how long (farNo). It is tried again by itself: while he plays (farAgain), or at a later start

@@ -80,7 +80,7 @@ const speedName = x => x.q + (x.step ? ' (step ' + x.step + ' of ' + LKA.length 
 function speedCard(html) { let b = $('speedOut'); if (html == null) { if (b) b.parentNode.remove(); return null; } if (!b) { const s = document.createElement('div'); s.id = 'speedShade'; s.innerHTML = '<div id="speedOut" role="dialog" aria-label="Speed test"></div>'; document.body.appendChild(s); b = $('speedOut'); } b.innerHTML = html; return b; }
 $('bSpeed').onclick = () => {
   closeAll(); if (input.mouseLook) stopMouseLook(); const not = speedNot(), bt = (id, t, c) => `<button type="button" id="${id}"${c ? ' class="' + c + '"' : ''}>${t}</button>`;
-  const b = speedCard('<h3>Speed test</h3><p>' + (not ? esc(not) : 'How fast is this device by day and by night, with the simple and with the full far view?') + '</p><div class="acts">' + (not ? '' : bt('speedQuick', 'Quick<small>' + esc(speedQ()) + ', about 25 seconds</small>', 'pri') + bt('speedAll', 'Complete<small>every quality, about 2 minutes</small>', 'pri')) + bt('speedX', 'Close') + '</div>'); b.className = '';
+  const b = speedCard('<h3>Speed test</h3><p>' + (not ? esc(not) : 'How fast is this device by day and by night, with the simple and with the full far view?') + '</p><div class="acts">' + (not ? '' : bt('speedQuick', 'Quick<small>this quality, 25 seconds</small>', 'pri') + bt('speedAll', 'Complete<small>every quality, 2 minutes</small>', 'pri')) + bt('speedX', 'Close') + '</div>'); b.className = '';
   $('speedX').onclick = () => speedCard(null); if (!not) { $('speedQuick').onclick = () => speedGo(false); $('speedAll').onclick = () => speedGo(true); }
 };
 async function speedGo(all) {
