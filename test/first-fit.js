@@ -37,7 +37,8 @@ const look = ([min, tap]) => {
   for (const id of ['fpIn', 'fpLobby', 'fpBooks', 'fhText', 'fhGo', 'fpMap', 'fhGal', 'fhAdd', 'fhWith']) if (!seen(document.getElementById(id))) bad.push(id + ' is gone');
   for (const s of ['#fpInT', '#fpLobby b', '#fpBooks b', '#fhTop h1']) { const e = fh.querySelector(s); if (!seen(e)) bad.push(s + ' is gone'); }
   // a large screen: the group grows with it, it does not stand small in the middle
-  if (W >= 1800 && H >= 1000) { const a = document.getElementById('fpLobby').getBoundingClientRect(), z = document.getElementById('fhWrite').getBoundingClientRect(), share = (z.right - a.left) / W; if (share < 0.62) bad.push('the group is only ' + px(share * 100) + ' % of the width'); }
+  if (W >= 1800 && H >= 1000) { const a = { left: Math.min(...(document.getElementById('loading').classList.contains('back') ? ['fpLobby', 'fpIn'] : ['fpLobby']).map(i => document.getElementById(i)).filter(e => e.offsetWidth).map(e => e.getBoundingClientRect().left)) },   // coming back the picture of the last place stands first
+      z = document.getElementById('fhWrite').getBoundingClientRect(), share = (z.right - a.left) / W; if (share < 0.62) bad.push('the group is only ' + px(share * 100) + ' % of the width'); }
   return bad;
 };
 (async () => {
