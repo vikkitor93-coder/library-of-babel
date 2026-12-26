@@ -208,7 +208,8 @@ async function farStep(to) {
   return true;
 }
 // all shaders have to be made again while he plays (the graphics memory was lost, or he leaves Safe): the last picture stands until they are ready, the page goes on
-async function shadersAgain(then) { const k = START.holdN = (START.holdN || 0) + 1; START.hold3D = true; try { await shadersFirst(warmList(), null, 60000); if (then && k === START.holdN) then(); } catch (e) { safeLog('shaders again: ' + e.message); } if (k !== START.holdN) return; START.hold3D = false; if (STILL) STILL.kept = false; }      // another change meanwhile: the last one lets go
+async function shadersAgain(then) { const k = START.holdN = (START.holdN || 0) + 1; START.hold3D = true; try { await shadersFirst(warmList(), null, 60000); if (then && k === START.holdN) then(); } catch (e) { safeLog('shaders again: ' + e.message); } if (k !== START.holdN) return; START.hold3D = false; LK.auto.wait = Math.max(LK.auto.wait, 1.5);      // as after the start: the first pictures with new shaders say nothing about the device
+  if (STILL) STILL.kept = false; }      // another change meanwhile: the last one lets go
 // ---------- shaders without waiting ----------
 const matList = () => { const g = new THREE.PlaneGeometry(1, 1), l = []; MATC.forEach(m => l.push(new THREE.Mesh(g, m))); return l.concat(lib.children); };      // the pictures of the far view draw single pieces, the library many at once: two programs each
 // the edge shader ('unseen') is in it too: first needed at the edge of the library, where a jump must not wait for it
