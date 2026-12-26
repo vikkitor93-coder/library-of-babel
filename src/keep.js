@@ -19,8 +19,9 @@ window.BabelKeep = (function () {
   const part = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = ok; s.onerror = () => no(new Error(src)); document.body.appendChild(s); });
   const wait = ms => new Promise(r => setTimeout(r, ms)), painted = () => Promise.race([new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))), wait(150)]);      // the first screen is drawn before the game is read in
   async function again(src) { for (const ms of [0, 1500, 5000, 15000]) { if (ms) await wait(ms); try { await part(src); return true; } catch (e) { } } return false; }
+  let parts = [];
   K.load = (first, art) => {
-    let there; K.art = new Promise(r => { there = r; });
+    parts = first; let there; K.art = new Promise(r => { there = r; });
     for (const src of first) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = src; document.head.appendChild(l); }
     painted().then(() => Promise.allSettled(first.map(part))).then(async l => {
       const lost = l.find(x => x.reason) || !window.THREE && { reason: 'the engine did not start' }; if (!window.BabelStart || lost && !box('sessionStorage', AGAIN)) { if (await mend(lost ? lost.reason : 'the game did not start') || !window.BabelStart) return; }      // without the engine alone the game still has its map, its books and the search
@@ -30,7 +31,10 @@ window.BabelKeep = (function () {
   // a part did not come, or came broken: once more from the net, without the store (true: the page loads again). If that does not help or there is no net, the first screen stays, and says so
   async function mend(err) {
     K.why = String(err && err.message || err); const n = +box('sessionStorage', AGAIN) || 0, j = await ask();
-    if (j !== false && n < 2 && box('sessionStorage', AGAIN, String(n + 1))) { await drop(); location.reload(); return true; } if (window.BabelStart) return false;
+    if (j !== false && n < 2 && box('sessionStorage', AGAIN, String(n + 1))) {
+      await drop(); await Promise.all(parts.map(f => fetch(f, { cache: 'reload' }).catch(() => { })));      // past the browser's own cache, which may hold the broken one
+      location.reload(); return true;
+    } if (window.BabelStart) return false;
     if (window.FP && FP.placeDown) FP.placeDown(); say('Part of the game did not come. Check the connection.'); const b = document.createElement('button'); b.type = 'button'; b.id = 'keepAgain'; b.textContent = 'Try again'; b.onclick = () => { box('sessionStorage', AGAIN, null); location.reload(); };
     b.style.cssText = 'position:fixed;z-index:70;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);min-height:52px;padding:0 26px;font-size:18px'; document.body.appendChild(b);
   }
@@ -56,6 +60,7 @@ window.BabelKeep = (function () {
     let r = await reg(), m = await kept(j.v); if (!r) { K.state = 'coming'; tell(); r = await sw.register('sw.js', { updateViaCache: 'none' }); if (!r) return; } else if (!m) await r.update();
     const w = r.installing || r.waiting; if (w && !m) { K.state = 'coming'; tell(); await settled(w); } K.state = ''; m = await kept(j.v); const mine = await kept(K.ver);
     if (m) { box('localStorage', BAD, null); K.bytes = m.bytes; if (j.v !== K.ver && !(mine && mine.no > m.no)) newer(j.v); return; } K.bytes = mine ? mine.bytes : 0;
+    if (!mine && controlled() && j.v !== K.ver) { newer(j.v); return; }      // there was too little room: the old one had to go, the next opening comes from the net
     // it could not be kept. A device that cannot take the new version in for a day must not stay on the old one: then the store goes, and the page comes from the net again
     let b = null; try { b = JSON.parse(box('localStorage', BAD)); } catch (e) { } b = b && b.v === j.v ? b : { v: j.v, at: Date.now(), n: 0 }; b.n++; box('localStorage', BAD, JSON.stringify(b)); K.why = 'could not be kept'; if (mine && mine.no < j.no && b.n > 2 && Date.now() - b.at > 24 * HOUR) { await drop(); newer(j.v); }
   }
