@@ -49,7 +49,7 @@ function nmTyped() {
   if (mine && mine.st !== 'lost') { if (mine.code === NM.book.code) nmDone(mine); else { NM.free = name; say('yours already, on another book', 'free'); nmTakeBtn(true, 'Point it to this book'); } return; }
   say('looking\u2026');
   NM.timer = setTimeout(async () => {
-    let r; try { r = await BabelShare.store.name(name); } catch (e) { if (turn === NM.turn) nmState(NM_AWAY + ' The code still works.', 'no'); return; }
+    let r; try { r = await BabelShare.store.name(name); } catch (e) { if (turn === NM.turn) nmState((e.store === 'slow_down' ? 'Too many tries from here.' : NM_AWAY) + ' The code still works.', 'no'); return; }
     if (turn !== NM.turn) return;
     if (r.free) { NM.free = name; say('free', 'free'); nmTakeBtn(true); } else say('taken', 'no');
   }, 450);

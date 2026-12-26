@@ -110,7 +110,7 @@ function shareStand(c) { FP.pend = null; closeAll(); glow.find = { side: c.side,
 const NAMES_AWAY = 'Names cannot be reached now. A share code still works.';
 async function shareName(got) {
   const S = BabelShare; if (!S.store) throw Object.assign(new Error(NAMES_AWAY), { store: 'none' });
-  let r; try { r = await S.store.name(got.name); } catch (e) { throw Object.assign(new Error(NAMES_AWAY), { store: e.store === 'offline' ? 'offline' : 'busy' }); }
+  let r; try { r = await S.store.name(got.name); } catch (e) { const k = e.store === 'offline' || e.store === 'slow_down' ? e.store : 'busy'; throw Object.assign(new Error(k === 'slow_down' ? 'Too many tries at the names from here. A share code still works.' : NAMES_AWAY), { store: k }); }
   const found = r.code && S.find('#' + r.code); if (!found) throw Object.assign(new Error('No book has the name ' + got.name + ' yet.'), { noName: true });
   return found;
 }

@@ -10,7 +10,7 @@ const memory = require('./door-kv.js');
 let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS ' : 'FAIL ') + n + (!p && i !== undefined ? ' (' + (typeof i === 'string' ? i : JSON.stringify(i)) + ')' : '')); };
 const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => !process.env.SIZE || s[0] === process.env.SIZE);
 (async () => {
-  const load = async () => (await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(WORKER, 'utf8') + '\n// ' + Math.random()).toString('base64'))).default;
+  const load = async () => (await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(WORKER) + '\n// ' + Math.random()).toString('base64'))).default;
   let worker = await load(), env = { SHARES: memory() }, visitor = 0, mode = 'up', asked = [];
   const route = async r => {
     const q = r.request(), u = q.url();
@@ -50,8 +50,9 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
   const clip = p => E(p, () => navigator.clipboard.readText());
 
   for (const size of SIZES) {
-    const n = size[0] + ': '; mode = 'up'; env = { SHARES: memory() }; worker = await load();
+    const n = size[0] + ': ', step = t => console.log('  .. ' + size[0] + ' ' + t); mode = 'up'; env = { SHARES: memory() }; worker = await load();
     const p = await fresh(size); await openBook(p, 2, 40, 4); const there = await where(p);
+    step('a name');
     // ---------- giving a name ----------
     await p.click('#rMoreB'); await shot(p, 'more', size); await p.click('#mName'); await until(p, () => !document.getElementById('nameSheet').classList.contains('hidden'));
     ok(n + 'it says who can open the book', /Anyone who types the name can open this book\./.test(await text(p, '#nmBook')));
@@ -65,6 +66,7 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     await p.click('#nmCopyLink'); ok(n + 'Copy link', await clip(p) === SITE + 'hall.html#name=my-novel', await clip(p));
     ok(n + 'nothing is wider than the screen', await E(p, () => { const b = document.querySelector('#nameSheet .sh-body'); return b.scrollWidth <= b.clientWidth; }));
 
+    step('the link');
     // ---------- a friend: the link ----------
     const q = await fresh(size, SITE + 'hall.html#name=my-novel'); await until(q, () => !!document.querySelector('#shNote button')); await shot(q, 'link', size);
     await q.click('#shNote button'); await reading(q); const got = await where(q); ok(n + 'the link opens the same book at the same page', JSON.stringify(got) === JSON.stringify(there), [there, got]);
@@ -76,19 +78,24 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     await goBox(q, 'ABCD-EFGH'); await until(q, () => !/^(|Working\u2026)$/.test(document.getElementById('gMsg').textContent));
     ok(n + 'a damaged code is still called that', /not a share code/.test(await text(q, '#gMsg')), await text(q, '#gMsg'));
     await q.context().close();
+    if (!process.env.NOLEDGER) {
+    step('the ledger');
     // ---------- the ledger's page of doors ----------
-    const d = await fresh(size, SITE + 'hall.html?front=library', true); await until(d, () => !FP.on && window.BabelStart && BabelStart.done && !!window.BabelLedger && !document.querySelector('.sheet:not(.hidden)'));   // (drawn: the ledger's pages are laid out only then)
+    const d = await fresh(size, SITE + 'hall.html?seed=7', true); await d.click('#fpIn');   // in by the first screen's own button, drawn: the ledger's pages are laid out only then
+    await until(d, () => window.BabelStart && BabelStart.done && window.LOOK && LOOK.stats && !!window.BabelLedger && !document.querySelector('.sheet:not(.hidden)')); await wait(1500);
     await until(d, () => !!BabelLedger.openIt(3)); await until(d, () => BabelLedger.open > 0.98 && !!BabelLedger.screenOf(3, 129, 423)); await wait(600);
     const at = await E(d, () => BabelLedger.screenOf(3, 129, 423)); if (size[3]) await d.touchscreen.tap(at[0], at[1]); else await d.mouse.click(at[0], at[1]);
     await until(d, () => { const i = document.getElementById('ldInput'); return i && i.style.display === 'block'; }); await d.fill('#ldInput', 'my-novel'); await d.press('#ldInput', 'Enter'); await reading(d);
     ok(n + 'the name written on the page of doors', JSON.stringify(await where(d)) === JSON.stringify(there), await where(d));
     await d.context().close();
+    }
     // the public page itself (no dev handles)
     const pub = await fresh(size, SITE + '#name=my-novel'); await until(pub, () => !!document.querySelector('#shNote button')); await pub.click('#shNote button'); await reading(pub);
     ok(n + 'the public page opens the link too', (await text(pub, '#pageText')).slice(0, 200) === there.text); await pub.context().close();
     const none = await fresh(size, SITE + 'hall.html#name=no-such-book'); await until(none, () => !!document.querySelector('#shNote button')); await none.click('#shNote button'); await until(none, () => /does not open/.test(document.getElementById('shNote').textContent));
     ok(n + 'a link with a name nobody has says so', /No book has the name no-such-book yet\./.test(await text(none, '#shNote'))); await none.context().close();
 
+    step('a long book');
     // ---------- a long book: kept in the store, the name leads to its id ----------
     const words = 'the lamp keeper wrote down every word that he had heard from the far side of the shaft, night after night, until the oil ran out and he went on in the dark';
     await home(p); await E(p, () => (document.getElementById('fpFind') || document.getElementById('bFind')).click()); await p.fill('#fText', words); await p.click('#fGo'); await p.waitForSelector('#fOut .fn-show');
@@ -97,12 +104,14 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     ok(n + 'a long book: the name leads to its entry in the store', /^~[2-9A-Z]{7,}~/.test((await get('the-lamp-keeper')).code), await get('the-lamp-keeper'));
     const l = await fresh(size, SITE + 'hall.html#name=the-lamp-keeper'); await until(l, () => !!document.querySelector('#shNote button')); await l.click('#shNote button'); await reading(l); ok(n + 'and a friend reads it', (await where(l)).text === long.text, [long, await where(l)]); await l.context().close();
 
+    step('taken');
     // ---------- taken by somebody else ----------
     await worker.fetch(new Request(STORE + '/n', { method: 'POST', headers: { Origin: WEB, 'CF-Connecting-IP': '10.9.9.9' }, body: JSON.stringify({ name: 'somebody-elses', code: mine[0].code, secret: 'f'.repeat(32) }) }), env);
     await openBook(p, 3, 7, 0); await nameIt(p); await p.fill('#nmIn', 'somebody elses'); s = await state(p, 'somebody-elses: taken'); ok(n + 'a taken name', s === true, s); await shot(p, 'other', size);
     // ---------- point a name to the open book ----------
     await p.fill('#nmIn', 'my-novel'); s = await state(p, 'my-novel: yours already, on another book'); ok(n + 'one of his own names, on another book', s === true && await text(p, '#nmTake') === 'Point it to this book', s);
     const before = (await get('my-novel')).code; await p.click('#nmTake'); await until(p, () => !document.getElementById('nmDone').classList.contains('hidden')); ok(n + 'pointed to this book', (await get('my-novel')).code !== before);
+    step('My names');
     // ---------- My names, in Your profile ----------
     await home(p); await E(p, () => document.getElementById('bProfile').onclick()); await p.click('#bNames'); await until(p, () => document.querySelectorAll('#nmRows .nm-one').length === 2); await shot(p, 'list', size);
     ok(n + 'My names lists both, with their buttons', await E(p, () => !document.getElementById('nmBook').offsetParent && [...document.querySelectorAll('#nmRows .nm-one')].every(r => r.querySelectorAll('button').length === 5)));
@@ -114,6 +123,7 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     await home(p); await E(p, () => document.getElementById('bProfile').onclick()); await p.click('#bNames'); await p.click('.nm-one[data-name="the-lamp-keeper"] [data-act="delete"]'); await p.click('#askYes'); await until(p, () => !document.querySelector('.nm-one[data-name="the-lamp-keeper"]'));
     ok(n + 'Delete', (await get('the-lamp-keeper')).free && (await stored(p)).length === 1);
 
+    step('the profile file');
     // ---------- the profile file, there and back ----------
     const bytes = await E(p, async () => Array.from(new Uint8Array(await (await BabelProfile.makeFile('')).arrayBuffer())));
     const r = await fresh(size); const back = await E(r, async u => { BabelProfile.stay = true; try { await BabelProfile.restore(new Blob([new Uint8Array(u)]), '', 'replace'); return ''; } catch (e) { return e.why || e.message; } }, bytes); await r.reload(); await until(r, () => window.FP && FP.ready);
@@ -121,6 +131,7 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     await E(r, () => document.getElementById('bProfile').onclick()); await r.click('#bNames'); await r.click('.nm-one [data-act="delete"]'); await r.click('#askYes'); await until(r, () => !document.querySelector('.nm-one')); ok(n + 'and can be changed from there', (await get('my-second-novel')).free);
     await r.context().close();
 
+    step('lost');
     // ---------- a name that is lost ----------
     await openBook(p, 0, 5, 0); await nameIt(p); await p.fill('#nmIn', 'short-lived'); await state(p, 'short-lived: free'); await p.click('#nmTake'); await until(p, () => !document.getElementById('nmDone').classList.contains('hidden'));
     await env.SHARES.put('n:short-lived', JSON.stringify({ c: mine[0].code, k: 'e'.repeat(64), at: 1, u: Date.now() + 1000 })); worker = await load();
@@ -128,14 +139,16 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     await p.reload(); await until(p, () => window.FP && FP.ready); await E(p, () => document.getElementById('bProfile').onclick()); await p.click('#bNames'); await until(p, () => /not yours/.test(document.querySelector('.nm-one[data-name="short-lived"] span').textContent));
     ok(n + 'a name somebody else has now is said to be lost', await E(p, () => document.querySelectorAll('.nm-one[data-name="short-lived"] button').length === 1)); await shot(p, 'lost', size);
 
+    step('the desk');
     // ---------- the owner's desk, as the menu opens it (its root is closed to the page: it is opened here instead) ----------
-    env.OWNER_KEY = KEY; const o = await fresh(size, SITE + 'hall.html?front=library'); await until(o, () => !FP.on);
+    env.OWNER_KEY = KEY; const o = await fresh(size);
     await E(o, async ([to, w]) => { const real = Element.prototype.attachShadow; Element.prototype.attachShadow = function () { return window.__root = real.call(this, { mode: 'open' }); }; const j = await (await fetch(to, { method: 'POST', body: JSON.stringify({ w }) })).json(); const m = document.getElementById('menu'); m.classList.remove('hidden'); m.style.zIndex = 90; new Function('o', j.c)({ sheet: m, at: to, token: j.t, lasts: j.u }); }, [STORE + '/q', KEY]);
     await until(o, () => window.__root && window.__root.querySelector('[data-names="shown"] .card'));
     await E(o, () => window.__root.querySelector('[data-names="waiting"]').previousElementSibling.parentNode.previousElementSibling.scrollIntoView()); await shot(o, 'desk', size);
     await E(o, () => { const c = window.__root.querySelector('[data-names="shown"] [data-name="somebody-elses"]'); const b = [...c.querySelectorAll('button')].find(b => b.textContent === 'Block'); b.click(); b.click(); });
     await until(o, () => !!window.__root.querySelector('[data-names="blocked"] [data-name="somebody-elses"]')); ok(n + 'the owner blocks a name at the desk', (await get('somebody-elses')).held);
     await o.context().close();
+    step('away');
     // ---------- the store away, or one that does not know names ----------
     for (const how of ['down', 'old']) {
       mode = how; await openBook(p, 2, 40, 4); await nameIt(p); await p.fill('#nmIn', 'while-away'); s = await state(p, 'Names cannot be reached now. The code still works.'); ok(n + how + ': the box says so, Take is off', s === true && await E(p, () => document.getElementById('nmTake').disabled), s);

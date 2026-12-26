@@ -11,7 +11,7 @@ const place = (vol, page = 0, k = 'r') => S.encode({ r: { b: k === 'f' ? { k, t:
 const secret = n => n.toString(16).padStart(32, '0');
 const LONG = '~ABCDEFGH~' + S.encode({ at: true, own: true, page: 3 }, '8x1600');   // a text kept in the store under an id
 (async () => {
-  const load = async () => (await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(WORKER, 'utf8') + '\n// ' + Math.random()).toString('base64'))).default;
+  const load = async () => (await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(WORKER) + '\n// ' + Math.random()).toString('base64'))).default;
   let worker = await load(); let kv = memory(); const env = { OWNER_KEY: KEY, SHARES: kv };
   let n = 0; const ip = () => '10.2.' + (n >> 8) + '.' + (n++ & 255);
   const counts = { get: 0, put: 0, delete: 0, list: 0 };
@@ -39,13 +39,13 @@ const LONG = '~ABCDEFGH~' + S.encode({ at: true, own: true, page: 3 }, '8x1600')
 
   // ---------- take, read ----------
   await fresh();
-  ok('a free name', same(await get('my-novel'), { free: true }) && cost() === '1r 0w 0d 0l');
+  { const free = await get('my-novel'), c = cost(), x = await get('my-novel'), c0 = cost(); ok('a free name: 1 read, and 1 a minute for what the owner has blocked', same(free, { free: true }) && same(x, free) && c === '2r 0w 0d 0l' && c0 === '1r 0w 0d 0l', [c, c0]); }
   let r = await take('my-novel', S.show(place(1)), secret(1));
   ok('taken: it shows at once', r.status === 200 && r.j.status === 'shown' && r.j.name === 'my-novel', r.j);
   const c1 = cost(); ok('taking costs 4 reads and 1 write', c1 === '4r 1w 0d 0l', c1);
   r = await send('/n/my-novel', undefined, { origin: 'https://example.com' });
   ok('anyone may read it, and gets the code and nothing else', same(r.j, { code: place(1) }) && r.head['access-control-allow-origin'] === '*', r.j);
-  const stored = await kv.get('n:my-novel', { type: 'json' });
+  const stored = await kv.get('n:my-novel', { type: 'json' }); await take('my-second', place(1), secret(1)); ok('one secret for two names: the store cannot see it', (await kv.get('n:my-second', { type: 'json' })).k !== stored.k);
   ok('the secret is kept hashed only, and no address', /^[0-9a-f]{64}$/.test(stored.k) && !JSON.stringify(stored).includes(secret(1)) && !JSON.stringify(stored).includes('10.2.') && !JSON.stringify((await kv.list({ prefix: 'n:' })).keys).includes(stored.k), stored);
   cost(); r = await take('my-novel', place(1), secret(1)); ok('sent again with the same secret: fine, nothing written', r.status === 200 && counts.put === 0, r.j);
   r = await take('my-novel', place(2), secret(2)); ok('somebody else is told it is taken', r.status === 409 && same(r.j, { error: 'taken' }) && (await get('my-novel')).code === place(1), r.j);
@@ -79,7 +79,7 @@ const LONG = '~ABCDEFGH~' + S.encode({ at: true, own: true, page: 3 }, '8x1600')
   await take('other-one', place(5), secret(5));
   ok('rename onto a taken or reserved name is refused', (await act('new-name', 'rename', secret(1), { to: 'other-one' })).status === 409 && (await act('new-name', 'rename', secret(1), { to: 'owner' })).status === 409 && (await act('new-name', 'rename', secret(1), { to: 'ab' })).status === 400 && (await get('new-name')).code === place(2) && (await get('other-one')).code === place(5));
   cost(); r = await act('new-name', 'delete', secret(1)); const c4 = cost();
-  ok('delete (1 read, 1 delete): free again, for anyone', r.status === 200 && (await get('new-name')).free && c4 === '1r 0w 1d 0l' && (await take('new-name', place(6), secret(6))).status === 200, [r.j, c4]);
+  ok('delete (2 reads, 1 delete): free again, for anyone', r.status === 200 && (await get('new-name')).free && c4 === '2r 0w 1d 0l' && (await take('new-name', place(6), secret(6))).status === 200, [r.j, c4]);
 
   // ---------- two at the same moment ----------
   await fresh();
@@ -105,7 +105,9 @@ const LONG = '~ABCDEFGH~' + S.encode({ at: true, own: true, page: 3 }, '8x1600')
   await fresh(); for (let i = 0; i < 60; i++) await take('admin', place(1), secret(1), { ip: '10.4.0.1' }); cost(); r = await take('fine-name', place(1), secret(1), { ip: '10.4.0.1' });
   ok('after 60 tries an hour nothing is read', r.status === 429 && r.j.error === 'slow_down' && cost() === '0r 0w 0d 0l', r.j);
   await fresh(); await take('to-change', place(1), secret(1), { ip: '10.5.0.1' }); st = []; for (let i = 0; i < 24; i++) st.push((await act('to-change', 'point', secret(1), { code: place(2 + i) }, { ip: '10.5.0.1' })).status);
-  ok('20 changes an hour from one visitor', st.filter(x => x === 200).length === 20 && st[23] === 429, st.join());
+  ok('20 changes a day from one visitor: nobody uses up the day for all', st.filter(x => x === 200).length === 20 && st[23] === 429, st.join());
+  ok('deleting is not held back by that', (await act('to-change', 'delete', secret(1), undefined, { ip: '10.5.0.1' })).status === 200);
+  await fresh(); st = 0; for (let i = 0; i < 605; i++) if ((await send('/n/some-word', undefined, { ip: '10.6.0.1' })).status === 429) st++; ok('600 lookups an hour from one visitor', st === 5, st);
   await fresh(); await kv.put('nd', JSON.stringify({ day: new Date().toISOString().slice(0, 10), n: 199 })); kv.writes = 0;
   st = []; for (let i = 0; i < 7; i++) st.push(await take('day-' + 'abcdefg'[i] + 'x', place(i), secret(20 + i)));
   ok('the day has its number of changes: then "full"', st[0].status === 200 && st[6].status === 429 && st[6].j.error === 'full', st.map(x => x.status));
@@ -124,6 +126,11 @@ const LONG = '~ABCDEFGH~' + S.encode({ at: true, own: true, page: 3 }, '8x1600')
   ok('blocked: it leads nowhere, its maker cannot change it, nobody can take it', (await get('first-book')).held && (await act('first-book', 'point', secret(1), { code: place(3) })).status === 403 && same((await act('first-book', 'mine', secret(1))).j, { mine: false }) && (await take('first-book', place(3), secret(3))).status === 409);
   await owner('nact', { action: 'block', name: 'never-was' }); ok('a name can be blocked before anybody has it', (await take('never-was', place(1), secret(1))).status === 409);
   await owner('nact', { action: 'unblock', name: 'first-book' }); ok('unblocked: free', (await get('first-book')).free);
+  ok('odd words are names like any other', (await get('constructor')).free === true && (await take('constructor', place(2), secret(8))).status === 200 && (await get('constructor')).code === place(2) && (await owner('nact', { action: 'unblock', name: 'constructor' })).status === 404); await owner('nact', { action: 'remove', name: 'constructor' });
+  // the owner blocks it here while its maker changes it far away, where the news has not come
+  { await take('far-block', place(1), secret(1)); const old = Object.fromEntries(await Promise.all(['n:far-block', 'fo'].map(async k => [k, await kv.get(k, { type: 'json' })]))); let lag = true; const E = { worker: await load(), env: { OWNER_KEY: KEY, SHARES: Object.assign({}, kv, { get: async (k, o) => (lag && k in old ? old[k] : kv.get(k, o)) }) } };
+    await owner('nact', { action: 'block', name: 'far-block' }); const x = await act('far-block', 'point', secret(1), { code: place(9) }, E); lag = false; const y = (await send('/n/far-block', undefined, { worker: await load() })).j;
+    ok('a change from an old copy does not undo a block', x.status === 200 && same(y, { held: true }) && (await owner('names')).j.blocked.some(n => n.name === 'far-block') && !(await owner('names')).j.shown.some(n => n.name === 'far-block'), [x.j, y]); await owner('nact', { action: 'unblock', name: 'far-block' }); await owner('nact', { action: 'remove', name: 'far-block' }); }
   await owner('nact', { action: 'remove', name: 'second-book' }); ok('removed: free', (await get('second-book')).free && (await owner('nact', { action: 'remove', name: 'second-book' })).status === 404);
   // wait for me
   ok('the switch', (await owner('fswitch', { kind: 'name', on: false })).j.once.name === false && (await owner('names')).j.once === false);
@@ -132,7 +139,7 @@ const LONG = '~ABCDEFGH~' + S.encode({ at: true, own: true, page: 3 }, '8x1600')
   d = (await owner('names')).j; ok('it is on the desk', d.waiting.length === 1 && d.waiting[0].name === 'to-wait', d.waiting);
   await owner('nact', { action: 'yes', name: 'to-wait' }); ok('approved: it works', (await get('to-wait')).code === place(4));
   ok('pointed elsewhere it waits again', (await act('to-wait', 'point', secret(4), { code: place(6) })).j.status === 'waiting' && (await get('to-wait')).held);
-  ok('the books\' switches are as they were', same((await send('/f')).j.once, { place: true, source: true, text: true, link: true, name: false }));
+  ok('the books\' switches are as they were', same((await send('/f')).j.once, { place: true, source: true, text: true, link: true }));
   await owner('fswitch', { kind: 'name', on: true });
   // the desk in the game, and the owner's page
   const t = (await send('/q', { w: KEY }, { ip: '10.201.0.1' })).j, q = (p, b) => send('/q', { t: t.t, p, b }, { ip: '10.201.0.1' });
