@@ -21,7 +21,7 @@ const text = (body, type, headers) => new Response(body, { status: 200, headers:
 const to = url => new Response(null, { status: 302, headers: { Location: url } });
 
 (async () => {
-  const load = async () => (await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(WORKER, 'utf8') + '\n// ' + Math.random()).toString('base64'))).default;
+  const load = async () => (await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(WORKER) + '\n// ' + Math.random()).toString('base64'))).default;
   let worker = await load(), kv = memory(), env = { SHARES: kv }, waits = [], n = 0;
   const send = async (path, o = {}) => { const h = { 'CF-Connecting-IP': o.ip || '10.1.' + (n >> 8) + '.' + (n++ & 255), Cookie: 'visitor=secret', Referer: WEB + '/page', 'User-Agent': 'TheirBrowser' }; if (o.origin !== null) h.Origin = o.origin || WEB; Object.assign(h, o.headers); asked = [];
     const r = await worker.fetch(new Request(AT + path, { method: o.method || 'GET', headers: h }), o.env || env, { waitUntil: p => waits.push(p) });

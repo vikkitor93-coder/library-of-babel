@@ -205,15 +205,15 @@ vec4 railPic(float xl, float y, vec2 gx, vec2 gy, float back) {
 // Through the glass at night one sees it: by the light of a lamp the lines stood there like hairs. So every baluster, and every ball on a post, is looked up as wide as it is from every side,
 // and where there are many to a pixel their mean covers as much more
 // The picture of the ceiling was taken by day: at night the strip of light in it is no lighter than the stone beside it (z: from the middle of the chasm, f: half a pixel). Without a glass it stays a fine pale line, as one knows it
-vec3 stripOff(vec3 c, float z, float f) { return max(c - uSee * 0.85 * clamp((min(z + f, uStrip.x + 0.085) - max(z - f, uStrip.x - 0.085)) / (2.0 * f), 0.0, 1.0), min(c, vec3(0.35))); }
+vec3 stripOff(vec3 c, float z, float f) { return max(c - uSee * 0.85 * clamp((min(z + f, uStrip.x + 0.085) - max(z - f, uStrip.x - 0.085)) / (2.0 * f), 0.0, 1.0), min(c, vec3(0.12))); }
 vec3 railN() { return mix(vec3(0.0, 0.0, 1.0), normalize(vec3(-shg, 0.0, 1.0)), uSee); }      // which way it faces: round, so towards the eye
 vec4 railFar(float xl, float y, vec2 gx, vec2 gy) {
-  float a = 1.0; if (uSee > 0.0 && uPost.y > 0.0 && y > 0.04 && (y < 1.0 || y > 1.135)) { bool low = y < 1.0;
-    float f = max(length(vec2(gx.x, gy.x)), 1e-5), c = mix(1.0, 1.0 / sqrt(1.0 + shg * shg), uSee), s = low ? uPost.w : uPost.y, w = smoothstep(0.3, 0.8, f / s), k = mix(c, 1.0, w), b = uPost.x + floor((xl - uPost.x) / uPost.y + 0.5) * uPost.y;
-    if (low && abs(xl - b) * c > 0.16) b = uPost.z + floor((xl - uPost.z) / uPost.w + 0.5) * uPost.w;      // beside a post there is no baluster: the post is as wide as it looks, or a slit of light would stand there
+  float a = 1.0, h = y; if (uSee > 0.0 && uPost.y > 0.0 && y > 0.04 && (y < 1.0 || y > 1.135)) { bool low = y < 1.0;
+    float f = max(length(vec2(gx.x, gy.x)), 1e-5), c = mix(1.0, 1.0 / sqrt(1.0 + shg * shg), uSee), s = low ? uPost.w : uPost.y, w = smoothstep(0.3, 0.8, f / s), k = mix(c, 1.0, w), b = uPost.x + floor((xl - uPost.x) / uPost.y + 0.5) * uPost.y, q = mix(1.0, 1.0 / (1.0 + abs(shg)), uSee) * (xl - b);
+    bool post = low && abs(q) < mix(0.16, 0.118, uSee); if (low && !post) b = uPost.z + floor((xl - uPost.z) / uPost.w + 0.5) * uPost.w;      // a post is square, as wide as its front and its side together: up to its very edge no baluster, or a slit of light would stand there
     y -= (xl - b) * shg * shm / (1.0 + shg * shg) * (1.0 - w) * uSee; y = low ? clamp(y, 0.04, 0.999) : max(y, 1.135);      // how high the ray is where it passes the middle of it
-    xl = b + (xl - b) * k; k = min(k, s * 4.0 / f); gx.x *= k; gy.x *= k; a = mix(1.0, 1.0 / c, w); }
-  vec4 r = railPic(xl, y, gx, gy, 0.0); r.a = min(1.0, r.a * a); return r; }
+    xl = b + mix(post ? mix(q, clamp(q, -0.085, 0.085), uSee) : (xl - b) * c, xl - b, w); k = min(k, s * 4.0 / f); gx.x *= k; gy.x *= k; a = mix(1.0, 1.0 / c, w); }
+  vec4 r = railPic(xl, y, gx, gy, 0.0); r.a = min(1.0, r.a * a); if (h > 0.94 && h < 1.1) r.a = mix(r.a, 1.0, uSee * smoothstep(0.1, 0.4, abs(shm))); return r; }      // no light through the slit between the cap and the pipe over it, but seen level
 // Our own railing seen from the walkway. The picture is flat, and along the gallery it is seen at a slant: its balusters and posts would be squeezed to thin lines with holes
 // between them, where the real ones, which are round, stand one behind the other as a closed white row. So every baluster and every post is looked up at the place
 // where this ray passes it: a round one is as wide from every side, a square one a little wider. d: the ray's direction in the frame of the gallery.
@@ -296,7 +296,7 @@ vec2 place;      // at a slant a lamp stands in the middle of its column of ligh
 float unhid(float ray, float mid, float r, float h) { return clamp(0.5 + 0.5 * mix(mid, ray, smoothstep(0.5, 2.5, r / h)) / min(r, h), 0.0, 1.0); }      // ray, mid: how far the ray and the middle of the lamp pass clear of an edge, r: the lamp's radius, h: half a pixel, all at that edge
 vec4 farGlobe(vec3 o, float side, float y0, float ta, float te, bool chasm, bool real, float hp) {
   vec2 u = vec2(y0 + uLampP[0].y - o.y, -side * uLampP[0].z - o.z), v = gD.yz; float v2 = dot(v, v), g2 = v2 + gD.x * gD.x, t = dot(u, v) / v2, px = max(t * length(gDX), 1e-4); if (t < ta || t > te || uLampP[0].w <= 0.0) return vec4(0.0);
-  vec3 q = o + gD * t; float x = mod(q.x, uG.x), r = mix(max(1.13 * clamp(0.05 + 2.0 * px, 0.092, mix(0.15, 0.092, uTab.z)), 0.85 * px), 0.104, real ? clamp((uRepF.z - abs(q.x - uRep.x)) * uRepF.w, 0.0, 1.0) : 0.0), tn = side > 0.0 ? -1.0 : 1.0; if (side > 0.0) x = uG.x - x;
+  vec3 q = o + gD * t; float x = mod(q.x, uG.x), r = mix(max(1.13 * clamp(0.05 + 2.0 * px, 0.092, mix(0.15, clamp(1.8 * px, 0.092, 0.15), uTab.z)), 0.85 * px), 0.104, real ? clamp((uRepF.z - abs(q.x - uRep.x)) * uRepF.w, 0.0, 1.0) : 0.0), tn = side > 0.0 ? -1.0 : 1.0; if (side > 0.0) x = uG.x - x;
   x += place.x * (uG.w + uLampP[0].z) + place.y * (uLampP[0].x - 0.5 * uShelf.z) - uLampP[0].x; x -= uG.x * floor(x / uG.x + 0.5); x *= sqrt(v2 / g2);
   float y = (u.y * v.x - u.x * v.y) / sqrt(v2) * sign(v.y), d = length(vec2(x, y)), R = r + 0.85 * px; if (d > max(R, 0.3)) return vec4(0.0);      // nearly every pixel ends here
   float c = smoothstep(R, r - 0.85 * px, d) * (1.0 - 0.115 * px * px / (r * r)) / sqrt(1.0 + px * px * px * px * 82.0), rod = 0.0;
@@ -407,7 +407,7 @@ void farRoom(int i, vec3 P, vec3 D, float f) { // f: half a pixel in metres
 }
 // what sticks out of the railing plane, seen steeply: from above the floor edge and the pipe of the handrail, from below their undersides
 // One step after the other (q 6, 1, 3, 4), each at most one layer
-void relief(int q, float yy, float xl, float m, float f, float near) { // near 0 .. 1: next to you the true brightness, further off these edges a little darker, so the lines stay crisp
+void relief(int q, float yy, float xl, float m, float f, float near) { // near 0 .. 1: next to you, and through the glass at night, the true brightness, further off these edges a little darker, so the lines stay crisp
   float H = uG.y, M = abs(m), R = uG.z, c = 0.0; vec3 cm = vec3(0.75) * dimK, up = vec3(0.0, m < 0.0 ? 1.0 : -1.0, 0.0);
   if (q == 6) { // the front of the lip that stands out over the chasm: steeply up or down it is all that is seen between one floor and the next, a thin line for each, up to the vanishing point
     float a = m < 0.0 ? -NOSE * M - LIP : NOSE * M - 0.06; c = band(yy / H, 2.0 * f / H, a / H, (a + LIP) / H); layer(1, cm * (m < 0.0 ? mix(0.44, 0.8, near) : mix(0.52, 0.8, near)), vec3(0.0, 0.0, 1.0), vec3(xl, -0.05, -(R - 0.2)), c);
@@ -474,7 +474,7 @@ void trace(float t0) {
       if (uTab.x < -0.5) lod = 0.0;      // the reference: every floor by itself, however small
       if (lod > 0.0) { acc += T * lod * facade(yy, xl, k, (o.x + gD.x * (side * W - o.z) / gD.z) / L, shg, m, fy / H, px) * dimK; tab += T * lod; T *= 1.0 - lod; if (T < 0.02) return; }
       if (!inTab) place = (1.0 - uTab.z) * vec2(shg, sltg);
-      free = T; bool real = !inTab && t0 <= 0.0 && side == own && abs(si) <= uReal.x && abs(k) <= uReal.y; a2 = vec2(tn * gx.x, gx.y); b2 = vec2(tn * gy.x, gy.y); f = 0.5 * fy + 1e-4; near = inTab ? 0.0 : smoothstep(28.0, 12.0, t * gL);
+      free = T; bool real = !inTab && t0 <= 0.0 && side == own && abs(si) <= uReal.x && abs(k) <= uReal.y; a2 = vec2(tn * gx.x, gx.y); b2 = vec2(tn * gy.x, gy.y); f = 0.5 * fy + 1e-4; near = max(uSee, inTab ? 0.0 : smoothstep(28.0, 12.0, t * gL));
       go = real ? 10 : 6;
     } else if (go < 7) { // the floor edge, the pipe of the handrail and the railing itself
       if (go == 3) free = T / max(free, 0.01);
@@ -530,7 +530,7 @@ void trace(float t0) {
       if (!over && !inTab && tw == tz) { float u = (P.y - uShelf.y) / uShelf2.y + 0.63; two = ownLines(u, (abs(a2.y) + abs(b2.y)) / uShelf2.y, 0.11, 0.80); }
       layer(2, c.rgb * dimK, vec3(0.0, 0.0, 1.0), P, c.a > 0.98 ? 1.0 : c.a);
       if (tw == tz) { op = -1; if (c.a < 0.98) last = false; }
-      else if (q.y > yc) layer(3, vec3(0.7) * dimK, vec3(0.0, -1.0, 0.0), vec3(xl, H - 0.36, -W + 0.1), 1.0);
+      else if (q.y > yc && !(uSee > 0.0 && (xp < 0.16 || xp > uShelf.z - 0.14))) layer(3, vec3(0.7) * dimK, vec3(0.0, -1.0, 0.0), vec3(xl, H - 0.36, -W + 0.1), 1.0);
       else if (q.y < y0) layer(3, vec3(0.7) * dimK, vec3(0.0, 1.0, 0.0), vec3(xl, 0.02, -W + 0.1), 1.0);
       else if (xp < 0.16 || xp > uShelf.z - 0.14) layer(3, vec3(0.73 * 0.8) * dimK, vec3(xp < 1.0 ? 1.0 : -1.0, 0.0, 0.0), vec3(xp < 1.0 ? 0.16 : uShelf.z - 0.14, P.y - uSee * max(0.0, P.y - uG.y + 1.05), -uShelf.x + 0.3), 1.0);   // sides of the bookcases (through the glass not into the dark cells inside the cornice)
       else {
