@@ -93,7 +93,8 @@ pop-phone         shared  250  node test/pop.js $HTML phone,phone-easy
 pop-big           shared  250  node test/pop.js $HTML tab,pc
 moire             shared  120  node test/moire.js $HTML
 shade-way         shared   60  node test/shade.js $HTML way,off,menu
-shade-walk        shared   90  node test/shade.js $HTML walk,thin,lobby
+shade-thin        shared   60  node test/shade.js $HTML thin,lobby
+shade-walk        shared   60  SERIES=1 node test/shade.js $HTML walk
 fallfast-ways     shared  150  node test/fallfast.js stop,near,pc
 
 shade-cost        solo     90  node test/shade-cost.js $HTML
