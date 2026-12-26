@@ -15,7 +15,7 @@ const BabelProfile = (function () {
   // ---------- is a part what it says it is? Never trusted: it came in a file ----------
   const ID = /^[A-Za-z0-9_:.,|~-]{1,90}$/, id = x => typeof x === 'string' && ID.test(x) && !BAD(x);
   const NUM = ['side', 'shelf', 'vol', 'page', 'words', 'df', 'ds', 'across', 'down', 'frames', 'shots', 'fw', 'fh', 'width', 'height', 'x', 'y', 'z', 'yaw', 'pitch'];
-  const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'shared', 'freported', 'reported'];
+  const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'shared', 'freported', 'reported', 'myNames'];
   const MAPS = ['lay', 'life', 'read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks', 'state', 'before-square', 'mpMe', 'collas'];
   function walk(v, depth, draft) {
     if (depth > 40) throw fail(BROKEN); if (!v || typeof v !== 'object' || ArrayBuffer.isView(v)) return;
@@ -46,6 +46,7 @@ const BabelProfile = (function () {
     if (p.k === 'open' && !(typeof v === 'string' && v.length <= 20)) no();
     if (['own', 'rbtemp', 'finds', 'hung'].includes(p.k) && !v.every(x => isObj(x) && id(x.id))) no();
     if (p.k === 'own' || p.k === 'rbtemp') { if (!v.every(x => typeof x.title === 'string')) no(); }
+    if (p.k === 'myNames' && !v.every(x => isObj(x) && typeof x.name === 'string' && /^[a-z0-9-]{3,40}$/.test(x.name) && typeof x.secret === 'string' && /^[0-9a-f]{32}$/.test(x.secret) && typeof x.code === 'string' && x.code.length <= 200)) no();
     if (p.k === 'finds' && !v.every(x => typeof x.name === 'string' && isObj(x.ref))) no();
     if (p.k === 'bm' && !v.every(x => isObj(x) && typeof x.name === 'string' && isObj(x.r) && (x.set == null || id(x.set)))) no();
     if (p.k === 'lay') {
@@ -151,6 +152,9 @@ const BabelProfile = (function () {
       out.lay = { shelves: union(a.shelves || [], b.shelves || [], s => s.id), order, gone: mine.lay ? (a.gone || []) : (b.gone || []), edits };
     }
     if (both('bm')) out.bm = union(mine.bm, theirs.bm, b => JSON.stringify([b.name, b.r, b.side, b.shelf, b.vol, b.page]));
+    if (both('myNames')) {   // one of each name; where this device has lost one and the file has not, the file's
+      const by = new Map(mine.myNames.map(x => [x.name, x])); for (const x of theirs.myNames) { const old = by.get(x.name); if (!old || old.st === 'lost' && x.st !== 'lost') by.set(x.name, x); } out.myNames = [...by.values()];
+    }
     for (const [k, max] of [['recent', 8], ['notes', 20], ['caps', 12], ['hung', 12], ['shared', 4], ['freported', 200], ['reported', 200]]) if (both(k)) out[k] = union(mine[k], theirs[k], x => k === 'recent' ? x.t : x && x.id != null ? x.id : JSON.stringify(x), max);
     for (const k of ['read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks']) if (both(k)) out[k] = Object.assign({}, theirs[k], mine[k]);
     for (const [from, id] of map) for (const k of ['rbref', 'sent']) if (out[k] && theirs[k] && theirs[k][from] && !out[k][id]) out[k][id] = theirs[k][from];
@@ -280,7 +284,7 @@ const BabelProfile = (function () {
   let turn = 0;
   async function drawHas() {
     const me = ++turn; $('pfHas').textContent = 'Looking\u2026'; const parts = await present(); if (me !== turn) return;
-    const n = { books: 0, pictures: 0, finds: 0, bookmarks: 0, life: 0, settings: 0, place: 0, other: 0 }, group = { own: 'books', rbtemp: 'books', rbref: 'books', sent: 'books', lay: 'books', hung: 'pictures', finds: 'finds', bm: 'bookmarks', life: 'life', state: 'place', books: 'place', tweaks: 'settings', rsize: 'settings', paper: 'settings', easyread: 'settings', imm: 'settings', ink: 'settings', open: 'settings', timeRate: 'settings' };
+    const n = { books: 0, pictures: 0, finds: 0, bookmarks: 0, life: 0, settings: 0, place: 0, names: 0, other: 0 }, group = { myNames: 'names', own: 'books', rbtemp: 'books', rbref: 'books', sent: 'books', lay: 'books', hung: 'pictures', finds: 'finds', bm: 'bookmarks', life: 'life', state: 'place', books: 'place', tweaks: 'settings', rsize: 'settings', paper: 'settings', easyread: 'settings', imm: 'settings', ink: 'settings', open: 'settings', timeRate: 'settings' };
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i], g = p.t === 'db' ? (p.k.startsWith('own:') ? 'books' : /^(gal-|paint-)/.test(p.k) ? 'pictures' : 'finds') : group[p.k] || 'other';
       let v; try { v = await p.load(); } catch (e) { continue; }
@@ -289,7 +293,7 @@ const BabelProfile = (function () {
     }
     const c = await counts(parts), row = (name, what, bytes) => '<tr><td>' + name + '</td><td>' + what + (bytes ? ' \u00b7 ' + size(bytes) : '') + '</td></tr>';
     const books = FP.own.map(o => '<li>' + esc_(o.title) + ' <span>\u2013 ' + STATE[stateOf(o.id)] + '</span></li>').join('');
-    $('pfHas').innerHTML = '<table>' + row('Your books', c.books, n.books) + row('Bookmarks', c.bookmarks, n.bookmarks) + row('Finds', c.finds, n.finds) + row('Pictures', c.pictures, n.pictures) + row('Your Life', c.life ? 'answered' : 'not yet', n.life) + row('Settings', c.settings ? 'yours' : 'as they come', n.settings) + row('Last place', c.place ? 'kept' : 'none yet', n.place) + (n.other ? row('Other', 'notes and such', n.other) : '') + '</table>'
+    $('pfHas').innerHTML = '<table>' + row('Your books', c.books, n.books) + row('Bookmarks', c.bookmarks, n.bookmarks) + row('Finds', c.finds, n.finds) + row('Pictures', c.pictures, n.pictures) + row('Your Life', c.life ? 'answered' : 'not yet', n.life) + row('Settings', c.settings ? 'yours' : 'as they come', n.settings) + row('Last place', c.place ? 'kept' : 'none yet', n.place) + (n.names ? row('Names for books', (lsJSON(K.ls('myNames')) || []).length, n.names) : '') + (n.other ? row('Other', 'notes and such', n.other) : '') + '</table>'
       + (books ? '<details><summary>Who can see your books</summary><ul class="small">' + books + '</ul></details>' : '');
   }
   function drawPlayers() {
@@ -384,7 +388,7 @@ const BabelProfile = (function () {
   $('pfPlayers').onclick = e => { const b = e.target.closest('[data-p]'); if (b) toPlayer(b.dataset.p); };
   $('pfNew').onclick = async () => { const name = await ask({ head: 'New player', text: 'Each player on this device has their own books, bookmarks and place.', value: '', yes: 'Start' }); if (name) try { addPlayer(name); } catch (e) { say(e.why || FULL); } };
   $('pfFresh').onclick = async () => {
-    if (!await ask({ head: 'Start afresh?', text: 'Your books, bookmarks, pictures, finds and place on this device will be deleted. This cannot be undone. Save them to a file first if you want them.', yes: 'Delete it all', no: 'Keep it' })) return;
+    if (!await ask({ head: 'Start afresh?', text: ((lsJSON(K.ls('myNames')) || []).length ? 'The names you gave books can then no longer be changed. ' : '') + 'Your books, bookmarks, pictures, finds and place on this device will be deleted. This cannot be undone. Save them to a file first if you want them.', yes: 'Delete it all', no: 'Keep it' })) return;
     try { await afresh(); } catch (e) { say(e.why || FULL); }
   };
 

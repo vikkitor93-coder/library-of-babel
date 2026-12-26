@@ -377,6 +377,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
   <button type="button" id="mWalk"><b>Walk to it</b><span>Stand in front of its shelf. The book glows.</span></button>
   <button type="button" id="mPut"><b>Put with the books worth reading</b><span>With a slip and a name, on this device.</span></button>
   <button type="button" id="mCopy"><b>Copy place</b><span>A short code for this book and page, to send to somebody.</span></button>
+  <button type="button" id="mName"><b>Give it a name</b><span>Friends type the name and get this book.</span></button>
   <button type="button" id="mText"><b id="mTextT">Copy this page</b><span>Its 40 lines, as they stand on the page.</span></button>
 <!--@dev-->
   <button type="button" id="rWhy" class="devonly hidden"><b>Why is it here?</b><span>Dev tools: how the place comes out of the text.</span></button><!--@/dev--></div></section>
@@ -472,7 +473,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">Open a book there</div><p class="small">Leave empty to just stand there.</p>
     <div class="row"><label>Shelf, 1 to 8 <input id="gShelf" type="number" inputmode="numeric" min="1"></label><label>Book, 1 to 1,600 <input id="gVol" type="number" inputmode="numeric" min="1"></label><label>Page <input id="gPage" type="number" inputmode="numeric" min="1" max="410"></label></div></div>
     <div class="card"><div class="big">Or go by book number</div><p class="small">Every book has a number, from 1 up. Type it, paste it, or open a saved one.</p><label class="f">Book number <input id="gNum" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="1 to 2.6 million digits"></label><label class="f">From a file <input type="file" id="gNumFile" accept=".txt,text/plain"></label></div>
-    <div class="card"><label class="f">Or paste a shared link or code <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
+    <div class="card"><label class="f">A shared link, a code, or a book's name <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
     <div class="row" id="gFoot" style="position:sticky;bottom:-12px;margin:0 -12px;padding:9px 12px 12px;background:#efe6d3;box-shadow:0 -1px 0 var(--line);z-index:1"><button type="button" class="pri" id="gGo" style="flex:1 1 100%;min-height:50px;font-size:18px">Teleport</button><span id="gMsg" class="small"></span></div>
   </div>
 </section>
