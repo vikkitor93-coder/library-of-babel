@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -38,9 +38,10 @@ jobs:
         shell: bash
         env:
           NO_LOCK: '1'
+          WORKER: ${{ github.workspace }}/test/next-share/worker.js
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only comments,mp-server --shard ${{ matrix.part }}/2 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only comments,smoke,site,door,profile-keys,profile-phone,profile-pc,ui,run,front-read,first-look,first-back,first-open,first-fit,lens,coll-phone,coll-pc,share-pages,share-store,world,ends,found-worker,found-phone,found-pc,hang-own,lobby-phone-gep,gif-gallery,hang-sum,hang-touch,hang-pc,hang-photo,hang-gif,paint-share,paint-import,lobby-phone-a,lobby-pc-a,lobby-mirror-stone,lobby-mirror-pack,lobby-mirror-phone,lobby-mirror-pc,body-stand,mp-first,mp-server,mp-dev,body-proto,body-say,notes-sum,notes-touch,notes-pc,lobby-pc-gep,lobby-phone-bt,lobby-pc-bt,lobbyclick,mapfix-sweep,mapfix-right,edges-map,names-worker,names-phone,names-pc,paint,visits-page,books-worker,door-worker,line-runtime,pictures-worker,store-runtime,visits-desk,visits-runtime,visits-worker --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
