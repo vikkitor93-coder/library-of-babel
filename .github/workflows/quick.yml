@@ -40,7 +40,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only shade-lost,shade-fault,shade-way,ui,carry,lobby-phone-gep,lobby-mirror-pc,lost-full,choice-lost --shard ${{ matrix.part }}/1 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only shade-way,shade-walk,shade-lobby,shade-lost,shade-fault,shade-cost,smoke,lobby-phone-gep,immersive --shard ${{ matrix.part }}/1 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
