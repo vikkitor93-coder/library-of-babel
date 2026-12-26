@@ -8,7 +8,7 @@
 // Its light comes from the baked light of the wall it hangs on. Nothing here is part of LOBBY.build: the baked light fits as before.
 // Camera layers: 0 the room, 2 one's own body (LOBSELF), 4 all figures (for the simple way), 5 the still picture, 6 what only one's own eyes see (the books in the hands).
 // =====================================================================
-const MIR = { ready: false, open: false, f: null, key: '', eye: null, lift: 0, turn: 0, spin: 0, demo: null, tab: 'figure', back: null, view: null, slow: false, bad: 0, n: 0, sum: 0, cam: null, glass: null, still: null, job: null, day: -9, books: null, tw: null, rect: null, stats: { ms: 0, calls: 0, tris: 0, kind: '' }, sendT: 0 };
+const MIR = { ready: false, open: false, f: null, key: '', eye: null, lift: 0, turn: 0, spin: 0, demo: null, tab: 'figure', back: null, view: null, slow: false, bad: 0, n: 0, sum: 0, cam: null, glass: null, still: null, job: null, day: -9, books: null, tw: null, sharp: 0, rect: null, stats: { ms: 0, calls: 0, tris: 0, kind: '' }, sendT: 0 };
 const MIRROR = { w: 1.62, y0: 0.27, spring: 1.72, z: 6.975, D: 0.115 };   // the glass: its width, lower edge, where the arch begins (it ends w / 2 higher), its plane in the room
 const mirTop = () => MIRROR.spring + MIRROR.w / 2;
 const mirArc = (w, y0, sp, n) => { const o = [[w / 2, y0]]; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; o.push([Math.cos(a) * w / 2, sp + Math.sin(a) * w / 2]); } o.push([-w / 2, y0]); return o; };
@@ -24,7 +24,7 @@ function mirWallLight(x, y) { // the baked light of the near wall at this place
 // ---------- its shapes (lobReady) ----------
 function* mirBuild() {
   const { cbox, mould, poly } = GEO.props, B = LOB.B, M = new THREE.Matrix4().makeTranslation(0, 0, 7).multiply(new THREE.Matrix4().makeRotationY(Math.PI)), w = MIRROR.w, y0 = MIRROR.y0, sp = MIRROR.spring, path = mirArc(w, y0, sp, 28), gz = 7 - MIRROR.z, S = LOBBY.PAPER.S, spot = [(LOBBY.PAPER.white[0] + 8) / S, 1 - (LOBBY.PAPER.white[1] + 8) / S], white = [(B.LM.W - 1.5) / B.LM.W, (B.LM.H - 1.5) / B.LM.H];
-  const WOOD = { c: [64, 40, 31], g: 0.62, r: 0.30, m: 0 }, BRASS = { c: [226, 190, 122], g: 1, r: 0.30, m: 1 }, SATIN = { c: [226, 190, 122], g: 1, r: 0.63, m: 1 }, STONE = { c: [240, 241, 246], g: 0.5, r: 0.32, m: 0 }, list = [];
+  const WOOD = { c: [64, 40, 31], g: 0.62, r: 0.30, m: 0 }, BRASS = { c: [226, 190, 122], g: 1, r: 0.30, m: 1 }, SATIN = { c: [226, 190, 122], g: 1, r: 0.78, m: 1 }, STONE = { c: [240, 241, 246], g: 0.5, r: 0.32, m: 0 }, list = [];
   const part = (g, F) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(M); const n = g.attributes.position.count, P = g.attributes.position.array, N = g.attributes.normal.array, col = new Uint8Array(n * 4), mat = new Uint8Array(n * 4), li = new Uint8Array(n * 4), nor = new Int8Array(n * 4), uv = new Float32Array(n * 2), luv = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], ny = N[i * 3 + 1], l = mirWallLight(x, y), k = (0.86 + 0.20 * ny) * (0.80 + 0.20 * Math.min(1, y / 0.25)); for (let j = 0; j < 3; j++) { col[i * 4 + j] = F.c[j]; nor[i * 4 + j] = Math.round(N[i * 3 + j] * 127); } mat[i * 4] = F.g * 255; mat[i * 4 + 1] = F.r * 255; mat[i * 4 + 2] = F.m * 255; li[i * 4] = Math.min(255, l[0] * k); li[i * 4 + 1] = Math.min(255, l[1] * k); uv[i * 2] = spot[0]; uv[i * 2 + 1] = spot[1]; luv[i * 2] = white[0]; luv[i * 2 + 1] = white[1]; }
     list.push({ n, position: P, uv, luv, normal: nor, col, mat, li }); };
@@ -49,7 +49,7 @@ function* mirBuild() {
     fragmentShader: 'varying vec3 vP; uniform samplerCube tS; uniform vec3 uB0, uB1, uBC; uniform vec4 uX; void main() { vec3 R = normalize(vP - cameraPosition), q = (mix(uB0, uB1, step(0.0, R)) - vP) / (R + vec3(1e-5)); float d = max(0.0, min(q.x, min(q.y, q.z))); vec3 c = textureCube(tS, vP + R * d - uBC).rgb; c *= c * 4.0 * uX.x; c = clamp(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0); c = mix(1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308))); gl_FragColor = vec4(c, 1.0); }' }));
   LD.halo.material.side = THREE.DoubleSide;   // the glow of the lamps always faces the eye, so its front is where it was, also in the glass
   MIR.still.renderOrder = -11; MIR.still.layers.set(5); MIR.still.frustumCulled = false; LD.scene.add(MIR.still);
-  const c = MIR.cam = new THREE.PerspectiveCamera(); c.matrixAutoUpdate = false; c.updateMatrixWorld = () => { }; LD.cam.layers.enable(6); MIR.f = null; MIR.key = ''; MIR.day = -9; MIR.ready = true; yield;
+  const c = MIR.cam = new THREE.PerspectiveCamera(); c.matrixAutoUpdate = false; c.updateMatrixWorld = () => { }; LD.cam.layers.enable(6); MIR.f = null; MIR.key = ''; MIR.day = -9; MIR.sharp = 0; MIR.ready = true; yield;
 }
 function* mirWarm() { // at the lobby's start, behind the loading screen: the shaders of the mirror, once, very small
   if (!MIR.ready) return; const c = LD.cam, k = [c.position.clone(), c.rotation.clone()], keep = renderer.getRenderTarget(), rt = new THREE.WebGLRenderTarget(16, 16); c.position.set(0, 1.62, 5); c.rotation.set(0, Math.PI, 0); c.updateMatrixWorld(); if (mirSimple()) { for (const _ of mirStill()) { void _; yield; } }
@@ -62,6 +62,8 @@ function mirTwins() { // what stands free in the room (desks, table, easel, the 
 }
 const mirLoose = () => LD.batches.concat(LD.books).filter(m => m.userData.free != null);
 function* mirStill() { // the room without its people and without what stands free in it, six pictures, one at a time
+  if (!MIR.sharp && !LOB.opening && LOB.built) { MIR.sharp = 1; shadersFirst([MIR.still], null, 60000).then(() => { MIR.sharp = 2; }, () => { MIR.sharp = 2; }); }   // its shader is made aside, the first time it is wanted; until then the glass shows the room itself
+  while (MIR.sharp === 1) yield;
   mirTwins(); const books = LD.books;
   const U = LD.U.uX.value, size = 512, S = MIR.cube || (MIR.cube = {}); if (!S.rt) { S.rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, stencilBuffer: true }); S.cam = new THREE.CubeCamera(0.2, 40, S.rt);   /* stencil: only with it the depth has 24 bits; with 16 the panel shows through the little doors that stand 7 mm before it */ S.cam.position.copy(LD.env.main.uBC.value); S.cam.updateMatrixWorld(true); }
   for (let i = 0; i < 6; i++) { const keep = U.clone(), was = renderer.getRenderTarget(), hid = LOBPEOPLE.list.filter(f => f.m.visible); for (const f of hid) f.m.visible = f.under.visible = false; const h = LD.halo.visible; LD.halo.visible = false; const cut = mirLoose(); for (const m of cut) m.geometry.setDrawRange(0, m.userData.free); U.z = 2; renderer.setRenderTarget(S.rt, i); renderer.autoClear = true; renderer.render(LD.scene, S.cam.children[i]); renderer.setRenderTarget(was); U.copy(keep); for (const m of cut) m.geometry.setDrawRange(0, Infinity); LD.halo.visible = h; for (const f of hid) f.m.visible = f.under.visible = true; yield; }

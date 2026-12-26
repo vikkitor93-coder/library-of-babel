@@ -22,7 +22,12 @@ const FLUSH_MS = 200;
 const TABLE_MAX = 8;
 const TABLE_PER_PLAYER = 3;
 const PERSIST_EVERY = 200;
-const WORLD_SPEED = 1; // game minutes per real second, the same as solo play. Changing it moves the world clock
+// The lobby's clock runs on real time (UTC): a minute of it is a real minute, and day 1 is 24 December 2026, 00:00 UTC.
+// A page takes the game minute as 360 + (now - start) / 1000 * speed (the pages from before this did so too), so `start`
+// is sent as 06:00 of day 1. (The start moment of the earlier, quicker clock stays in storage under "world", unused.)
+const DAY_ONE = Date.UTC(2026, 11, 24);
+const WORLD_START = DAY_ONE + 360 * 60000;
+const WORLD_SPEED = 1 / 60; // game minutes per real second
 const CODE_ABC = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const OPAQUE = /^[\x21-\x7e]+$/; // printable, no spaces: not usable as free text chat
 const BLOCK = ["fuck", "shit", "cunt", "nigger", "nigga", "faggot", "bitch", "whore", "slut", "rapist", "nazi", "hitler", "penis", "vagina", "porn"];
@@ -77,16 +82,13 @@ export class Lobby {
     this.use = { day: today(), n: 0 };
     this.unsaved = 0;
     this.alarmAt = null;
-    this.worldStart = 0; // ms: when the world clock started. Written once, ever; every page works the time out from it
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("p", "q"));
     ctx.blockConcurrencyWhile(async () => {
       for (const [k, v] of await ctx.storage.list()) {
         if (k.startsWith("g:")) this.gone.set(k.slice(2), v);
         else if (k.startsWith("t:")) this.tables.set(k.slice(2), v);
         else if (k === "use") this.use = v;
-        else if (k === "world") this.worldStart = v;
       }
-      if (!this.worldStart) await ctx.storage.put("world", (this.worldStart = Date.now()));
       this.alarmAt = await ctx.storage.getAlarm();
     });
   }
@@ -310,7 +312,7 @@ export class Lobby {
     ws.serializeAttachment(a);
 
     const party = a.party ? this.players(room).filter((p) => p.a.party === a.party).map((p) => p.a.id) : [];
-    send(ws, ["c", { now: Date.now(), start: this.worldStart, speed: WORLD_SPEED }]); // before "w"
+    send(ws, ["c", { now: Date.now(), start: WORLD_START, speed: WORLD_SPEED }]); // before "w"
     send(ws, ["w", {
       id: a.id,
       slot,

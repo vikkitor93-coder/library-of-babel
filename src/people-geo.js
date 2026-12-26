@@ -182,6 +182,17 @@ const PN = (function () {
       fan(over, up);
       if (cut.length === 2) { const [[c0, k0], [c1, k1]] = cut; up.push(c0, c1, k1, c0, k1, k0, c0, k1, c1, c0, k0, k1); }
       if (under.length) fan(under, up); return true; };
+    // a smock over legs that stand further apart or are stronger than the ones it was cut for: from the hips down it is made wider, at each height just so much that it hangs 12 mm clear of this person's own legs, 32 at the hem, which swings by a bone of its own
+    const legs = [], STEP = .02, NB = 48; let room = null; const roomFor = (q, base) => {
+      const A = new Float32Array(NB), F = new Float32Array(NB).fill(9), K = new Float32Array(NB).fill(-9), T = [0, 1, 2].map(() => new Float32Array(NB)), bin = y => Math.max(0, Math.min(NB - 1, Math.round(-y / STEP))), M = .012;
+      for (let i = 0; i < q.nv; i++) { const y = q.p[i * 3 + 1]; if (y > -.04) continue; const b = bin(y), v = (base + i) * 3; A[b] = Math.max(A[b], Math.abs(pos[v])); F[b] = Math.min(F[b], pos[v + 2]); K[b] = Math.max(K[b], pos[v + 2]); }
+      const full = []; for (let b = 0; b < NB; b++) if (A[b] > .05 && K[b] - F[b] > .08) full.push(b); if (full.length < 2) return null;
+      for (let b = 0; b < NB; b++) { if (full.includes(b)) continue; const lo = full.filter(x => x < b).pop(), hi = full.find(x => x > b), l = lo == null ? hi : lo, h = hi == null ? lo : hi, t = h === l ? 0 : (b - l) / (h - l); for (const W of [A, F, K]) W[b] = W[l] * (1 - t) + W[h] * t; }
+      const last = full[full.length - 1], low = q.hem || 0; for (const [Q_, at] of legs) for (let i = 0; i < Q_.nv; i++) { const y = Q_.p[i * 3 + 1]; if (y > -.15 || y < low - .012) continue; const b = Math.min(last, bin(y)), v = (at + i) * 3, x = Math.abs(pos[v]), z0 = (F[b] + K[b]) / 2, c = (K[b] - F[b]) / 2, z = pos[v + 2] - z0, m = M + .020 * S01((low + .12 - y) / .10), round = e => Math.sqrt(Math.max(.3, 1 - e * e));
+        T[0][b] = Math.max(T[0][b], (x + m) / round(z / c) / A[b] - 1); const j = z < 0 ? 1 : 2; T[j][b] = Math.max(T[j][b], (Math.abs(z) + m) / round(x / (A[b] * (1 + T[0][b]))) / c - 1); }
+      for (const t of T) { for (let b = last + 1; b < NB; b++) t[b] = t[last]; for (let n = 0; n < 5; n++) { const w = t.slice(); for (let b = 1; b < NB - 1; b++) t[b] = Math.max(w[b], (w[b - 1] + w[b + 1]) / 2); } }   // no steps: hollows between two heights are filled
+      return { T, F, K }; };
+    const widen = (q, base) => { for (let i = 0; i < q.nv; i++) { const y = q.p[i * 3 + 1]; if (y > -.04) continue; const f = Math.min(NB - 1.001, -y / STEP), b = f | 0, t = f - b, at = W => W[b] * (1 - t) + W[b + 1] * t, on = S01((-y - .04) / .10), v = (base + i) * 3, z0 = (at(room.F) + at(room.K)) / 2, kx = 1 + at(room.T[0]) * on, z = pos[v + 2] - z0, kz = 1 + at(room.T[z < 0 ? 1 : 2]) * on; pos[v] *= kx; pos[v + 2] = z0 + z * kz; const nx = nor[v] / kx, nz = nor[v + 2] / kz, l = Math.hypot(nx, nor[v + 1], nz) || 1; nor[v] = nx / l; nor[v + 1] /= l; nor[v + 2] = nz / l; } };
     for (let g = 0; g < 3; g++) { const start = io; for (const p of parts) { if (p.g !== g) continue; const q = p.q, s = p.side, base = o;
         for (let i = 0; i < q.nv; i++, o++) {
           let x = q.p[i * 3] * s, y = q.p[i * 3 + 1], z = q.p[i * 3 + 2], nx = q.n[i * 3] * s, ny = q.n[i * 3 + 1], nz = q.n[i * 3 + 2], wA = 0, wL = 0, wH = 0;
@@ -203,6 +214,7 @@ const PN = (function () {
           if (p.head && fc.age && z < -.04) { const m = Math.abs(X0), e = y0 - R.NY, on = S01((e - .046) / .010) * S01((.092 - e) / .010); occ[o] = Math.min(1, occ[o] + fc.age * (.40 * G2((m - .018 - (.088 - e) * .42) / .0055) * on + .32 * G2((m - .031) / .012) * G2((e - .1075) / .0050))); }   // older: a line from the nose to the mouth, shade under the eyes
           if (p.fin) for (let j = 0; j < 3; j++) fin[o * 3 + j] = p.fin[j] * 255; col[o * 3] = cr; col[o * 3 + 1] = cgn; col[o * 3 + 2] = cb; if (q.uv) { uv[o * 2] = (Math.min(.992, .003 + q.uv[i * 2] / 65535 * .994) + k.fem) / 2; uv[o * 2 + 1] = q.uv[i * 2 + 1] / 65535 * .994 + .003; } else { uv[o * 2] = white; uv[o * 2 + 1] = .98; }
         }
+        if (k.tuck && k.bare) { if (p.hem) legs.push([q, base]); else if (p.skirt && legs.length) { if (!room) room = roomFor(q, base); if (room) widen(q, base); } }
         for (let i = 0; i < q.nt; i++) { const i0 = q.idx[i * 3], i1 = q.idx[i * 3 + 1], i2 = q.idx[i * 3 + 2], a = i0 + base, b = i1 + base, c = i2 + base;
           // skin that is always under the smock is not drawn at all: the upper arm down to just inside the sleeve. The thighs are only bare at the railing: a group of their own
           if (k.bare && p.head && [i0, i1, i2].every(v => { const y = q.p[v * 3 + 1]; return y < (k.tuck ? .425 : .470) || y < (k.tuck ? .490 : .535) && Math.hypot(q.p[v * 3] / .086, (q.p[v * 3 + 2] + .006) / .092) > 1.12; })) continue;   // the chest and shoulders under the collar

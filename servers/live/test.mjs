@@ -312,19 +312,24 @@ test("hibernation: state, seats and table survive the object being put to sleep"
   await leave(a, b, d);
 });
 
-test("world clock: one start moment for all, written once, kept through hibernation and restart", async () => {
+test("world clock: real time (UTC) for all from a fixed start, the stored moment left alone, the same through hibernation and restart", async () => {
   const dir = mkdtempSync(path(tmpdir(), "live-"));
   let server;
   try {
     worldPuts = 0;
-    const before = Date.now();
+    const START = Date.UTC(2026, 11, 24, 6); // 06:00 of day 1: a page adds its 360 minutes to it
     server = await start({}, { durableObjectsPersist: dir });
     const a = await join(server.url);
     await sleep(1100);
     const b = await join(server.url, { code: "new" }); // another lobby, the same world
     assert.deepEqual([a.clock.start, a.clock.speed], [b.clock.start, b.clock.speed]);
-    assert.equal(a.clock.speed, 1);
-    assert(a.clock.start >= before - 50 && a.clock.start <= a.clock.now);
+    assert.equal(a.clock.speed, 1 / 60);
+    assert.equal(a.clock.start, START);
+    assert(Math.abs(a.clock.now - Date.now()) < 2000, "the true time");
+    // what a page works out: the true time of day (UTC), and days since 24 December 2026
+    const minute = 360 + ((a.clock.now - a.clock.start) / 1000) * a.clock.speed, t = new Date(a.clock.now);
+    assert.equal(Math.floor(minute) % 1440, ((t.getUTCHours() * 60 + t.getUTCMinutes()) + 1440) % 1440);
+    assert.equal(Math.floor(minute / 1440), Math.floor((a.clock.now - Date.UTC(2026, 11, 24)) / 86400000));
     assert(b.clock.now - a.clock.now >= 1000, "the server's time goes on");
     a.move(5, 5);
     const boot = boots;
@@ -338,10 +343,10 @@ test("world clock: one start moment for all, written once, kept through hibernat
     server = await start({}, { durableObjectsPersist: dir }); // as after a new deploy
     const d = await join(server.url);
     assert.equal(d.clock.start, a.clock.start);
-    assert(d.clock.now - d.clock.start >= 14000, "it ran while nobody was online");
+    assert(d.clock.now - a.clock.now >= 14000, "it ran while nobody was online");
     await leave(d);
     await sleep(100);
-    assert.equal(worldPuts, 1, "the start moment is written once");
+    assert.equal(worldPuts, 0, "the stored moment is neither written nor changed");
   } finally {
     await server?.mf.dispose();
     rmSync(dir, { recursive: true, force: true });

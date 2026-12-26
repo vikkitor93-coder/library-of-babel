@@ -46,11 +46,11 @@ A player row is `[slot,id,name,look,x,z,h,s]`. `look` = 4 numbers 0..31. `slot` 
 
 ## World clock
 
-One clock for every player in every lobby. It runs all the time, also while nobody is online, and costs nothing: the server stores one start moment (written once) and never counts.
+One clock for every player in every lobby, on real time (UTC): a game minute is a real minute, the time of day is the true one, and day 1 is 24 December 2026. It runs all the time, also while nobody is online, and costs nothing: its start is a constant and the server never counts.
 
-`now` = server time, `start` = when the world clock started (both ms since 1970), `speed` = game minutes per real second.
+`now` = server time, `start` = 06:00 UTC of day 1 (both ms since 1970), `speed` = game minutes per real second (1/60).
 
-Game minute = `360 + (now + delay - start) / 1000 * speed`, where minute 0 is 00:00 of day 1, so the clock started at 06:00 of day 1. `delay` = half the time from sending `hi` to receiving `c`. From then on the page counts by its own clock. A new `c` comes with every rejoin.
+Game minute = `360 + (now + delay - start) / 1000 * speed`, where minute 0 is 00:00 of day 1 (that is why `start` is 06:00: the 360 is added to it). `delay` = half the time from sending `hi` to receiving `c`. From then on the page counts by its own clock. A new `c` comes with every rejoin. The page shows this clock in the lobby; in the library it shows the player's own time.
 
 In the page: `BabelTime.joinWorld(c, rttMs)` on every `c`, `BabelTime.leaveWorld()` when it gives up on the server or gets `x`.
 

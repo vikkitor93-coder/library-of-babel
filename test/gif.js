@@ -50,10 +50,12 @@ const tricky = gif(40, 32, PAL, [
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); }); page.on('pageerror', e => errors.push('pageerror ' + e.message)); await page.route('**/*', route);
     await page.addInitScript(() => { window.__forcePR = 0.5; window.__noRender = true; window.share = null; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: s => { window.__clip = s; return Promise.resolve(); } } });
       // every stretch the page does not answer for
-      window.__long = []; try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__long.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ entryTypes: ['longtask'] }); } catch (e) { } });
+      window.__long = []; try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__long.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ entryTypes: ['longtask'] }); } catch (e) { }
+      // the far view's one step (its mark reads 'trying' while it runs) ends a few seconds after the page opens, with one long frame
+      const far = setInterval(() => { try { const m = String(localStorage.getItem('babel.look2.farView')); if (m.startsWith('trying')) window.__farTried = true; else if (window.__farTried) { window.__farDone = true; clearInterval(far); } } catch (e) { } }, 100); });
     await page.goto(url); await page.waitForFunction(() => window.BabelPaint && window.BabelFlip && window.FP && FP.ready);
     // the library itself goes on building for a while after the page has opened (its own long stretches): stalls are counted once that is over
-    await page.waitForFunction(() => { const l = window.__long, e = l[l.length - 1]; return performance.now() - (e ? e[0] + e[1] : 0) > 2500; }, null, { polling: 250, timeout: 120000 }).catch(() => { }); return page;
+    await page.waitForFunction(() => { const l = window.__long, e = l[l.length - 1]; return (window.__farDone || performance.now() > 20000) && performance.now() - (e ? e[0] + e[1] : 0) > 2500; }, null, { polling: 250, timeout: 120000 }).catch(() => { }); return page;
   };
   const load = async (page, buf, name) => page.evaluate(async ([b, n]) => { const u = Uint8Array.from(atob(b), c => c.charCodeAt(0)); return BabelPaint.gif.load(u.buffer, n); }, [buf.toString('base64'), name]);
   const set = (page, o) => page.evaluate(o => { for (const [id, v] of Object.entries(o)) { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } }, o);

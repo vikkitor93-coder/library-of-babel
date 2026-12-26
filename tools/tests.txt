@@ -25,7 +25,7 @@ lobby-pc-bt       shared   80  SIZE=pc ONLY=b,t node test/lobby.js
 lobby-pc-gep      shared  100  SIZE=pc ONLY=g,e,p node test/lobby.js
 lobbyclick        shared   82  node test/lobbyclick.js
 lobby-mirror-stone shared  10  ONLY=stone node test/lobby-mirror.js
-lobby-mirror-pack node      3  ONLY=pack node test/lobby-mirror.js
+lobby-mirror-pack node       12  ONLY=pack node test/lobby-mirror.js
 lobby-mirror-phone shared 120  ONLY=glass SIZE=phone node test/lobby-mirror.js
 lobby-mirror-pc   shared  120  ONLY=glass SIZE=pc node test/lobby-mirror.js
 mp-first          shared   90  ONLY=first,two node test/mp.js
