@@ -201,7 +201,7 @@ async function farStep(to) {
   while (START.farN <= (window.__farMax ? -1 : 30) && FAR.level === to && !SAFE.on && !gone() && was !== 'ok 2') {      // thirty pictures with it before the next step. His own choice waits for a few only
     const s = performance.now() - t; if (mine && to === 1 && (s > 3000 || GOOD.drawn - n0 > 6) || START.farN > 8 && s > 10000) break; await new Promise(q => setTimeout(q, 200)); }
   if (FAR.level !== to || gone() || SAFE.on) return stop();
-  farUnmark('ok ' + to); const o = farNo(); if (o && o.top < to) LS.set('farNo', Object.assign(o, { top: to }));
+  farUnmark('ok ' + to); const o = farNo(); if (o && o.top < to && need <= START.farMax) LS.set('farNo', Object.assign(o, { top: to }));      // quick enough for Auto as well
   return true;
 }
 // all shaders have to be made again while he plays (the graphics memory was lost, or he leaves Safe): the last picture stands until they are ready, the page goes on
