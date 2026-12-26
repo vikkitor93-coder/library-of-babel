@@ -77,7 +77,7 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     ok(n + 'a damaged code is still called that', /not a share code/.test(await text(q, '#gMsg')), await text(q, '#gMsg'));
     await q.context().close();
     // ---------- the ledger's page of doors ----------
-    const d = await fresh(size, SITE + 'hall.html?front=library', true);   // (the ledger's pages are only laid out where the library is drawn) await until(d, () => !FP.on && !!window.BabelLedger && !document.querySelector('.sheet:not(.hidden)'));
+    const d = await fresh(size, SITE + 'hall.html?front=library', true); await until(d, () => !FP.on && window.BabelStart && BabelStart.done && !!window.BabelLedger && !document.querySelector('.sheet:not(.hidden)'));   // (drawn: the ledger's pages are laid out only then)
     await until(d, () => !!BabelLedger.openIt(3)); await until(d, () => BabelLedger.open > 0.98 && !!BabelLedger.screenOf(3, 129, 423)); await wait(600);
     const at = await E(d, () => BabelLedger.screenOf(3, 129, 423)); if (size[3]) await d.touchscreen.tap(at[0], at[1]); else await d.mouse.click(at[0], at[1]);
     await until(d, () => { const i = document.getElementById('ldInput'); return i && i.style.display === 'block'; }); await d.fill('#ldInput', 'my-novel'); await d.press('#ldInput', 'Enter'); await reading(d);
