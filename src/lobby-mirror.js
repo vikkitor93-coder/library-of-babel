@@ -113,7 +113,7 @@ function mirDemo(dt) { // before the open panel: turned by hand; Jump, Crouch an
 function mirFrame(now, dt) {
   if (!MIR.ready) return; if (MIR.open && START.done && MIR.f) { const fem = MIR.f.p.look.fem, W = MIR.warm || (MIR.warm = {}); if (!W[fem]) W[fem] = LOOKWEAR.ready(fem); if (W[fem] !== 'done' && W[fem].next().done) W[fem] = 'done'; } const shown = !$('mirSheet').classList.contains('hidden'); if (MIR.open && !shown) mirClose(); if (LOBHAND.m && LOBHAND.m.layers.mask !== 64) LOBHAND.m.layers.set(6);
   if (MIR.open) mirStand(dt); else if (MIR.view) mirAway(dt);
-  const c = LD.cam, m = LOB.me; c.position.set(m.x, m.y + LOB.eye + MIR.lift, m.z); c.rotation.set(m.pitch, m.yaw, 0); c.updateMatrixWorld(); MIR.rect = mirSeen(c); { const L = LOBPEOPLE.cams, i = L.indexOf(MIR.cam); if (MIR.rect) { mirEye(c); if (i < 0) L.push(MIR.cam); } else if (i >= 0) L.splice(i, 1); } mirSelf(now, dt);
+  const c = LD.cam, m = LOB.me; c.position.set(m.x, m.y + LOB.eye + MIR.lift, m.z); c.rotation.set(m.pitch, m.yaw, 0); c.updateMatrixWorld(); MIR.rect = mirSeen(c); { const L = LOBPEOPLE.cams, i = L.indexOf(MIR.cam); if (MIR.rect) { mirEye(c); if (i < 0) L.push(MIR.cam); } else if (i >= 0) L.splice(i, 1); } mirSelf(now, dt); if (MIR.open && MIR.view) mirRise();
   // the simple way needs its picture of the room, and a new one when day turns to night
   if (!MIR.job && MIR.rect && mirSimple() && (MIR.books !== LD.books || Math.abs(LD.day - MIR.day) > (MIR.day < -1 ? 0 : LD.day === 0 || LD.day === 1 ? 0.001 : 0.12))) MIR.job = mirStill(); if (MIR.job && MIR.job.next().done) MIR.job = null;
   // Auto: too slow with the mirror in view, although the picture is already drawn with few points -> the simple way from now on
@@ -124,13 +124,15 @@ function mirFrame(now, dt) {
 const mirFree = () => { const r = $('mirSheet').getBoundingClientRect(), W = innerWidth, H = innerHeight, top = 58; return r.width < W * 0.72 ? { x: r.left / 2, y: (top + H) / 2, w: r.left, h: H - top } : { x: W / 2, y: (top + r.top) / 2, w: W, h: Math.max(80, r.top - top) }; };   // what the panel leaves of the picture
 function mirAim() { // where to stand and look so that the whole figure, or its head, fills what the panel leaves free
   const f = mirFree(), H = innerHeight, t = Math.tan(T.fov * Math.PI / 360), h = MIR.f ? MIR.f.p.h : 1.72, head = MIR.tab === 'hair' && !MIR.demo, span = head ? 0.60 : h + 0.27, wide = head ? 0.56 : 0.95, cy = head ? h * 0.925 : h * 0.5 + 0.05, far = Math.max(span * H / (2 * t * f.h), wide * H / (2 * t * f.w)), D = Math.max(head ? 0.42 : 1.15, Math.min(3.4, far / 2)), eye = head ? h * 0.935 : 1.30;
-  return { z: MIRROR.z - D, eye, top: f.y - (h + 0.06 - cy) * H / (4 * t * D), pitch: Math.atan2(cy - eye, 2 * D), ox: innerWidth / 2 - f.x, oy: H / 2 - f.y };
+  return { z: MIRROR.z - D, eye, pitch: Math.atan2(cy - eye, 2 * D), ox: innerWidth / 2 - f.x, oy: H / 2 - f.y };
 }
 function mirStand(dt) {
   const v = MIR.view, a = mirAim(), k = dt ? 1 - Math.exp(-dt * 5.5) : 0, m = LOB.me; for (const q of ['z', 'eye', 'pitch', 'ox', 'oy']) { v[q] += (a[q] - v[q]) * k; if (Math.abs(a[q] - v[q]) < 1e-4) v[q] = a[q]; } v.x += -v.x * k; if (Math.abs(v.x) < 1e-4) v.x = 0; let t = (Math.PI - v.yaw) % (2 * Math.PI); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; v.yaw += Math.abs(t) < 1e-4 ? t : t * k;
   m.x = v.x; m.z = v.z; m.yaw = v.yaw; m.pitch = v.pitch; m.y = 0; LOB.vy = 0; MIR.lift = v.eye - LOB.eye;
-  const up = MIR.f && MIR.f.y > 0 ? MIR.f.y * innerHeight / (4 * Math.tan(T.fov * Math.PI / 360) * (MIRROR.z - v.z)) : 0; mirShift(v.ox, v.oy - Math.max(0, up - Math.max(0, a.top - 72)));   // in a jump the view goes up with the head, before that would leave the picture
   if (MIR.spin) MIR.turn += MIR.spin * 2.4 * dt;
+}
+function mirRise() { // once the figure stands as it does in this picture: in a jump the view goes up with the head, before that would leave it
+  const v = MIR.view, f = MIR.f, c = LD.cam; let up = 0; if (f && f.y > 0) { const p = _mirV[0].set(f.x, f.y + f.p.h + 0.05, 2 * MIRROR.z - f.z).applyMatrix4(c.matrixWorldInverse); up = Math.max(0, 72 - (innerHeight / 2 * (1 - p.y / -p.z / Math.tan(T.fov * Math.PI / 360)) - v.oy)); } mirShift(v.ox, v.oy - up);
 }
 function mirShift(x, y) { const c = LD.cam, w = innerWidth, h = innerHeight, k = [w, h, Math.round(x * 2) / 2, Math.round(y * 2) / 2].join(); if (MIR.shift === k) return; MIR.shift = k; if (x || y) c.setViewOffset(w, h, Math.round(x * 2) / 2, Math.round(y * 2) / 2, w, h); else c.clearViewOffset(); LOB.bust++; }
 function mirAway(dt) { const v = MIR.view, k = 1 - Math.exp(-dt * 8); MIR.lift -= MIR.lift * k; v.ox -= v.ox * k; v.oy -= v.oy * k; if (Math.abs(MIR.lift) < 0.002 && Math.abs(v.ox) + Math.abs(v.oy) < 0.6) { MIR.lift = 0; MIR.view = null; mirShift(0, 0); return; } mirShift(v.ox, v.oy); }
