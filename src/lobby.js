@@ -10,8 +10,8 @@ const lobEl = (tag, id, html, cls) => { const e = document.createElement(tag); e
 
 // ---------- getting it ready. First what needs no graphics chip (this may run while the front page is up), then the rest ----------
 // (while one is in the lobby, the light of a changed room is made in the same way: lobby-edit.js)
-const lobBreath = async () => { if (LOB.on) await startPause(); else await breath('lobby'); return performance.now(); };
-async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } /*@dev*/ if (d > 15) AHEAD.slow.push([Math.round(a), Math.round(d), 'lobby ' + part, 0]); /*@/dev*/ if (veiled() && d > AHEAD.worst) { AHEAD.worst = Math.round(d); AHEAD.worstAt = 'lobby, ' + part; } if (performance.now() - t > (LOB.on ? 9 : pieceMs('lobby'))) t = await lobBreath(); } while (!r.done); return r.value; }
+const lobBreath = async () => { if (LOB.on) await framePause(); else await breath('lobby'); return performance.now(); };
+async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } /*@dev*/ if (d > 15) AHEAD.slow.push([Math.round(a), Math.round(d), 'lobby ' + part, 0]); /*@/dev*/ if (veiled() && d > AHEAD.worst) { AHEAD.worst = Math.round(d); AHEAD.worstAt = 'lobby, ' + part; } if (performance.now() - t > pieceMs('lobby')) t = await lobBreath(); } while (!r.done); return r.value; }
 function lobPrep() { // shapes, light, letters
   if (LOB.prep) return LOB.prep; const t0 = performance.now();
   return LOB.prep = (async () => {

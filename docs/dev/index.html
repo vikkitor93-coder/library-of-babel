@@ -8274,12 +8274,14 @@ function safeContext(cv) {
 //  4. When both are there, it is over: nothing is drawn or worked out behind the first screen from then on. The real far view, which can hang a device, is never tried there.
 //  5. What he waits for goes first and in long pieces; the other one stands still meanwhile (breath). Nothing that has been made is made twice.
 const AHEAD = { state: '', why: null, job: '', t: {}, t0: 0, marked: false, on: !/[?&]ahead=0/.test(location.search), worst: 0, slow: [], link: !!(window.BabelShare && BabelShare.pending || $('shNote')) };
-const PACE = { busy: -1e9, tap: -1e9, lost: 0, n: 0, held: 0 };      // busy: when something last moved under his hand, tap: when he last tapped or typed. lost: how often the chip has dropped the picture
+const PACE = { busy: -1e9, tap: -1e9, lost: 0, n: 0, held: 0, gap: 16, gaps: [16, 16, 16, 16] };      // busy: when something last moved under his hand, tap: when he last tapped or typed. lost: how often the chip has dropped the picture. gap: how long one picture takes at the moment, ms (the quickest of the last four: one that stood still does not count)
 for (const k of ['pointerdown', 'keydown', 'pointermove', 'touchmove', 'wheel', 'scroll']) window.addEventListener(k, () => { PACE.busy = performance.now(); if (/down/.test(k)) PACE.tap = PACE.busy; }, { capture: true, passive: true });
 const LOSTPIC = new Error('the picture was lost while it was being built'), nap = ms => new Promise(r => setTimeout(r, ms));
 const veiled = () => FP.on && !LOB.on && !LOB.opening;      // nothing of the 3D view can be seen
 const waited = () => LOB.opening ? 'lobby' : START.want && !START.done && !FP.on ? 'world' : '';      // what somebody is waiting for right now
-const pieceMs = job => waited() === job ? 40 : veiled() ? (performance.now() - PACE.busy < 700 ? 5 : 12) : LOB.leaving ? 24 : 10;      // so many ms of work before the next breath
+const pieceMs = job => waited() === job ? 40 : veiled() ? (performance.now() - PACE.busy < 700 ? 5 : 12) : LOB.leaving ? 24 : Math.max(10, Math.min(60, PACE.gap * 0.4));      // so many ms of work before the next breath. Inside: a part of what a picture takes, or where pictures take long the rest would never be done
+// after the next picture, and how long that took
+async function framePause() { const t = performance.now(); await startPause(); PACE.gaps.push(performance.now() - t); PACE.gaps.shift(); PACE.gap = Math.min(...PACE.gaps); }
 const nextTask = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 const whenIdle = () => new Promise(r => { if (window.requestIdleCallback) requestIdleCallback(r, { timeout: performance.now() - PACE.busy < 700 ? 40 : 150 }); else setTimeout(r, 16); });
 // the breath between two pieces of work on 'world' (the library) or 'lobby'. It ends when that work may go on
@@ -8289,7 +8291,7 @@ async function breath(job) {
     aheadMarks(); const w = waited(), b = veiled(); if (PACE.lost !== lost) throw LOSTPIC; /*@dev*/ if (window.__hold === job) { await nap(40); continue; } /*@/dev*/      // __hold: a test wants to see what it is like meanwhile
     if (w === job) { if (PACE.n % 3 && !document.hidden) await nextTask(); else await startPause(); break; }
     if (w || job === 'lobby' && !b || b && (document.hidden || performance.now() - PACE.tap < 120 && ++PACE.held < 12)) { await nap(w ? 60 : document.hidden || !b ? 400 : 40); continue; }
-    PACE.held = 0; if (b) await whenIdle(); else await startPause(); if (waited() && waited() !== job) continue; break;
+    PACE.held = 0; if (b) await whenIdle(); else await framePause(); if (waited() && waited() !== job) continue; break;
   }
   if (PACE.lost !== lost) throw LOSTPIC; return performance.now();
 }
@@ -19319,8 +19321,8 @@ const lobEl = (tag, id, html, cls) => { const e = document.createElement(tag); e
 
 // ---------- getting it ready. First what needs no graphics chip (this may run while the front page is up), then the rest ----------
 // (while one is in the lobby, the light of a changed room is made in the same way: lobby-edit.js)
-const lobBreath = async () => { if (LOB.on) await startPause(); else await breath('lobby'); return performance.now(); };
-async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } /*@dev*/ if (d > 15) AHEAD.slow.push([Math.round(a), Math.round(d), 'lobby ' + part, 0]); /*@/dev*/ if (veiled() && d > AHEAD.worst) { AHEAD.worst = Math.round(d); AHEAD.worstAt = 'lobby, ' + part; } if (performance.now() - t > (LOB.on ? 9 : pieceMs('lobby'))) t = await lobBreath(); } while (!r.done); return r.value; }
+const lobBreath = async () => { if (LOB.on) await framePause(); else await breath('lobby'); return performance.now(); };
+async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } /*@dev*/ if (d > 15) AHEAD.slow.push([Math.round(a), Math.round(d), 'lobby ' + part, 0]); /*@/dev*/ if (veiled() && d > AHEAD.worst) { AHEAD.worst = Math.round(d); AHEAD.worstAt = 'lobby, ' + part; } if (performance.now() - t > pieceMs('lobby')) t = await lobBreath(); } while (!r.done); return r.value; }
 function lobPrep() { // shapes, light, letters
   if (LOB.prep) return LOB.prep; const t0 = performance.now();
   return LOB.prep = (async () => {
