@@ -4723,11 +4723,11 @@ var LOBBY = (function () {
     const T = (things || THINGS).filter(t => !t.hide), parts = [], signs = [], solids = [], picks = [], lamps = [], slots = [], leaves = [], surfs = [], doors = [], shades = [], seats = [];
     const M4 = (x, y, z, r) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(r * PI / 180));
     const seedOf = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h % 997) / 997; };
-    let room = 'main', M = null, id = '';
+    let room = 'main', M = null, id = '', free = false;   // free: it stands free in the room (lobby-mirror.js draws that apart)
     const soup = g => { g = g.index ? g.toNonIndexed() : g; if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; };
     // one piece of one finish. o.keep: it has its own picture coordinates; o.slot, o.leaf: drawn apart (books, door leaves); o.cut: long faces are cut into pieces of so many metres, so that they can carry light
     function add(geo, fin, o) {
-      let g = soup(Array.isArray(geo) ? merge(geo) : geo); if (o && o.cut) g = BAKE.refine(g, o.cut); if (M) g.applyMatrix4(M); const p = Object.assign({ g, fin, room, id }, o); if (g.attributes.ao) g.deleteAttribute('ao'); parts.push(p);
+      let g = soup(Array.isArray(geo) ? merge(geo) : geo); if (o && o.cut) g = BAKE.refine(g, o.cut); if (M) g.applyMatrix4(M); const p = Object.assign({ g, fin, room, id, free }, o); if (g.attributes.ao) g.deleteAttribute('ao'); parts.push(p);
       const F = FIN[fin], P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv.array, n = P.length / 3;
       if (F.t === 'marble' || F.t === 'carpet') { // laid on in metres, on the side the face looks to; every thing is cut from another piece of the stone
         const k = 1 / (F.t === 'marble' ? MARBLE_M : CARPET_M), ox = o && o.lm ? 0 : seedOf(id + parts.length), oy = o && o.lm ? 0 : seedOf(parts.length + id);
@@ -4895,7 +4895,7 @@ var LOBBY = (function () {
       },
       bench() { add([cbox(1.9, 0.07, 0.46, 0.012, 0, 0.42, 0.29), cbox(1.78, 0.04, 0.4, 0.008, 0, 0.37, 0.28), cbox(0.22, 0.36, 0.36, 0.008, -0.66, 0.18, 0.27, 'b'), cbox(0.22, 0.36, 0.36, 0.008, 0.66, 0.18, 0.27, 'b')], 'marble', { cut: 0.4 }); solid(-0.95, 0, 0.95, 0.53, 0.455); for (let i = 0; i < 3; i++) seat((i - 1) * 0.6, 0.455, 0.27, i); pick('bench', -0.95, 0, 0.05, 0.95, 0.5, 0.53); }
     };
-    for (const t of T) { room = 'main'; id = t.id; M = M4(t.x, 0, t.z, t.r); (make[t.kind] || (() => { }))(t); yield; } M = null;
+    for (const t of T) { room = 'main'; id = t.id; free = /^(desk|table|easel)$/.test(t.kind); M = M4(t.x, 0, t.z, t.r); (make[t.kind] || (() => { }))(t); yield; } M = null; free = false;
 
     // walls you cannot walk through, with their openings (doors are closed off by the page until they are open)
     const S = (x0, z0, x1, z1, more) => solids.push(Object.assign({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, c: 1, s: 0, top: 9 }, more)), far = -9;
@@ -9733,8 +9733,9 @@ function rotOf(M, q) { _n[9].extractRotation(M); return q.setFromRotationMatrix(
 // thighs and its middle drops as a curtain to the seat, and the back lies flat on the seat: nothing goes below it.
 // At the railing (rail) the smock is pulled up: it ends just behind the balusters, which stand between the legs.
 // Bones that are not a joint are written straight into the skeleton: T is the trunk, R the pelvis at size 1.
-function skirtBones(set, out, side, T, H, K, h, C, w, rail) {
-  const t = T.elements, B = PN.B, dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14], up = smooth(Math.max(0, Math.min(1, (Math.atan2(-(dx * t[8] + dy * t[9] + dz * t[10]), -(dx * t[4] + dy * t[5] + dz * t[6])) - .55) / .65)));
+function thighUp(t, H, K) { const dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14]; return smooth(Math.max(0, Math.min(1, (Math.atan2(-(dx * t[8] + dy * t[9] + dz * t[10]), -(dx * t[4] + dy * t[5] + dz * t[6])) - .55) / .65))); }   // how far a thigh is raised, 0 hanging .. 1 as when sitting
+function skirtBones(set, out, side, T, H, K, h, C, w, rail, cap) { // cap: never more seated than that (in the lobby: one raised leg of somebody who runs is no seat)
+  const t = T.elements, B = PN.B, dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14], up = Math.min(cap == null ? 1 : cap, thighUp(t, H, K));
   const flat = Math.hypot(dx, dz) || 1, fx = dx / flat, fz = dz / flat, seat = H[13] - .095 * h - .045, short = Math.max(.008, .07 * w - .062), reach = rail ? short : .72 * flat / h, s = rail ? 1 + (short / .44 - 1) * up : 1;
   set(B.SFL + side, limbBone(_n[6], H[12], H[13], H[14], H[12] + dx * s, H[13] + dy * s, H[14] + dz * s, t[0], t[1], t[2], h, C.TH));
   const wide = (o, k) => { const ax = (side ? 1 : -1) * C.HX * (1 - k), az = 0; for (let r = 0; r < 3; r++) { const a = out[o + r], c = out[o + 8 + r]; out[o + 12 + r] += a * ax + c * az; out[o + r] = a * k; out[o + 8 + r] = c * k; } }, loose = 1 + .16 * up;   // around the leg's own axis
@@ -9789,12 +9790,12 @@ function nearPose(e, js, s) {   // e.chest, e.breath, e.hands: only in the lobby
     set(bb + 8, _n[4].multiplyMatrices(HM, _n[8].compose(_nv[0].set(sg * C.T1[0], C.T1[1], C.T1[2]), _nq[3].setFromAxisAngle(ZAX, -sg * hv[3]).multiply(_nq[7].setFromAxisAngle(YAX, sg * hv[2])), ONE)));
   }
   // legs
-  if (e.chest) rotOf(R, _nq[0]); let bare = 0;
+  if (e.chest) rotOf(R, _nq[0]); const cap = e.chest ? Math.min(thighUp(T.elements, TL.elements, KL.elements), thighUp(T.elements, TR.elements, KR.elements)) : null; let bare = 0;
   for (let side = 0; side < 2; side++) {
     const bb = side ? B.LR : B.LL, TM = side ? TR : TL, t = TM.elements, K = (side ? KR : KL).elements, A = side ? AR : AL, a = A.elements; hinge(t[12], t[13], t[14], K[12], K[13], K[14], a[12], a[13], a[14], TM, -1); const hx = _hg[0], hy = _hg[1], hz = _hg[2];
     const U = limbBone(_n[4], t[12], t[13], t[14], K[12], K[13], K[14], hx, hy, hz, h, C.TH), F = limbBone(_n[5], K[12], K[13], K[14], a[12], a[13], a[14], hx, hy, hz, h, C.SH); set(bb + 1, U); rotOf(U, _nq[1]); set(bb + 3, F); rotOf(F, _nq[4]); _nv[1].set(h, h, h);
     set(bb, _n[6].compose(_nv[2].set(t[12], t[13], t[14]), _nq[2].copy(_nq[0]).slerp(_nq[1], .5), _nv[1])); set(bb + 2, _n[6].compose(_nv[2].set(K[12], K[13], K[14]), _nq[2].copy(_nq[1]).slerp(_nq[4], .5), _nv[1]));
-    if (L.smock || L.skirt) bare = Math.max(bare, skirtBones(set, out, side, T, t, K, h, C, d.w, pose === 'dangle'));   // after the knee: the hem is made from it
+    if (L.smock || L.skirt) bare = Math.max(bare, skirtBones(set, out, side, T, t, K, h, C, d.w, pose === 'dangle', cap));   // after the knee: the hem is made from it
     _n[8].multiplyMatrices(A, FOOT_OUT[side]); rotOf(_n[8], _nq[5]); if (js.cover > .01) _nq[5].slerp(_nq[3].copy(_nq[4]).multiply(_nq[7].setFromEuler(_eu.set(-.35, 0, 0))).multiply(_nq[7].setFromAxisAngle(YAX, side ? -.45 : .45)), Math.min(1, js.cover * 1.5)); { const f = h * (1 - .45 * Math.min(1, js.cover * 1.5)); set(bb + 5, _n[6].compose(_nv[2].set(a[12], a[13], a[14]), _nq[5], _nv[3].set(f, f, f))); } set(bb + 4, _n[6].compose(_nv[2], _nq[2].copy(_nq[4]).slerp(_nq[5], .5), _nv[1]));
   }
   const mt = nearMats(asleep, bare > .5); if (q.m.material !== mt) q.m.material = mt;
@@ -16273,7 +16274,7 @@ void main() {
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
-uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4]; uniform float uMode;   // uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture, opacity
+uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4]; uniform float uMode;   // uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
@@ -16288,8 +16289,8 @@ void main() {
       float g = 1.0 - nv; F = vec3(0.10 + 0.62 * g * g * g); vec3 l = vec3(0.0); for (int i = 0; i < 4; i++) { if (uLm[i].w <= 0.0) break; vec3 h = uLm[i].xyz - vP; float a = 1.0 - dot(h / length(h), R); l += exp(-a / 0.0045) + 0.22 * exp(-a / 0.022); } m += l * uLamp * uGlow.y * 0.20; } float open = clamp(lum(E) / max(lum(uDay * 0.9 + uLamp * 0.35), 0.05), 0.0, 1.0);
     col = col * (1.0 - 0.75 * F * (1.0 - metal)) + m * F * vM.x * uX.y * (0.35 + 0.65 * open);
   }
-  if (vM.w > 0.1) col = vM.w > 0.75 ? uLamp * (uX.z > 0.5 ? 0.8 : uGlow.y * (0.62 + 0.38 * nv)) : vM.w > 0.4 ? vec3(uGlow.x) : uWay;
-  if (uX.z > 0.5) { gl_FragColor = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), 1.0); return; }
+  if (vM.w > 0.1) col = vM.w > 0.75 ? uLamp * (uX.z > 0.5 && uX.z < 1.5 ? 0.8 : uGlow.y * (0.62 + 0.38 * nv)) : vM.w > 0.4 ? vec3(uGlow.x) : uWay;
+  if (uX.z > 0.5) { gl_FragColor = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), uMode > 0.5 && uX.z > 1.5 ? t.a : 1.0); return; }
   #ifdef INSIDE
   if (!gl_FrontFacing) col *= 0.32;
   #endif
@@ -16363,13 +16364,13 @@ function* ldSteps(B, light) {
   B.lamps.filter(l => l.r > 0.15).slice(0, 4).forEach((l, i) => LD.env.main.uLm.value[i].set(l.x, l.y, l.z, 1));
   const LM = B.LM, L = light.L.slice(); for (let y = LM.H - 3; y < LM.H; y++) for (let x = LM.W - 3; x < LM.W; x++) { L[(y * LM.W + x) * 2] = L[(y * LM.W + x) * 2 + 1] = 255; } const white = [(LM.W - 1.5) / LM.W, (LM.H - 1.5) / LM.H];
   if (LD.tex.light) LD.tex.light.dispose(); LD.tex.light = new THREE.DataTexture(L, LM.W, LM.H, THREE.LuminanceAlphaFormat); Object.assign(LD.tex.light, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, unpackAlignment: 1 }); LD.tex.light.needsUpdate = true; yield;
-  const groups = new Map(), put = (k, p, info) => { let g = groups.get(k); if (!g) groups.set(k, g = Object.assign({ list: [] }, info)); g.list.push(ldPiece(p, light.V, white)); }; let i = 0; LD.slotParts = B.slots.map(() => []);
+  const groups = new Map(), put = (k, p, info) => { let g = groups.get(k); if (!g) groups.set(k, g = Object.assign({ list: [], late: [] }, info)); (p.free ? g.late : g.list).push(ldPiece(p, light.V, white)); }; let i = 0; LD.slotParts = B.slots.map(() => []);
   for (const p of B.parts) {
-    const t = LOBBY.FIN[p.fin].t; if (p.slot) LD.slotParts[p.slot.no].push(Object.assign(ldPiece(p, light.V, white), { tex: t })); else if (p.leaf) put('leaf|' + p.leaf.key + p.leaf.side, p, { tex: t, room: p.room, leaf: p.leaf }); else if (p.fan) put('fan|' + p.fan, p, { tex: t, room: p.room, fan: p.fan }); else put(p.room + '|' + t, p, { tex: t, room: p.room }); if (++i % 40 === 0) yield;
+    const t = LOBBY.FIN[p.fin].t; if (p.slot) LD.slotParts[p.slot.no].push(Object.assign(ldPiece(p, light.V, white), { tex: t, free: p.free })); else if (p.leaf) put('leaf|' + p.leaf.key + p.leaf.side, p, { tex: t, room: p.room, leaf: p.leaf }); else if (p.fan) put('fan|' + p.fan, p, { tex: t, room: p.room, fan: p.fan }); else put(p.room + '|' + t, p, { tex: t, room: p.room }); if (++i % 40 === 0) yield;
   }
   LD.mats = {}; const matOf = (t, room) => LD.mats[t + room] || (LD.mats[t + room] = ldMaterial(LD.tex[t], room, t === 'signs' ? { u: { uMode: { value: 1 } }, m: { transparent: true, depthWrite: false } } : null)); LD.matOf = matOf;
   for (const [k, g] of groups) {
-    const geo = ldGeometry(g.list), mt = g.fan ? ldMaterial(LD.tex.paper, g.room, { u: { uWay: { value: new THREE.Vector3(0.1, 0.1, 0.1) } } }) : matOf(g.tex, g.room), m = new THREE.Mesh(geo, mt); m.userData = { k, room: g.room }; m.renderOrder = g.tex === 'signs' ? 3 : g.tex === 'marble' ? 1 : 0;
+    const geo = ldGeometry(g.list.concat(g.late)), mt = g.fan ? ldMaterial(LD.tex.paper, g.room, { u: { uWay: { value: new THREE.Vector3(0.1, 0.1, 0.1) } } }) : matOf(g.tex, g.room), m = new THREE.Mesh(geo, mt); m.userData = { k, room: g.room }; ldFree(m, g.list, g.late); m.renderOrder = g.tex === 'signs' ? 3 : g.tex === 'marble' ? 1 : 0;
     if (g.leaf) { const l = g.leaf; geo.translate(-l.hinge.x, 0, -l.hinge.z); m.position.set(l.hinge.x, 0, l.hinge.z); LD.leaves.push({ key: l.key, side: l.side, m, a: 0 }); } if (g.fan) LD.fans[g.fan] = mt.uniforms.uWay.value;
     S.add(m); LD.batches.push(m); yield;
   }
@@ -16378,10 +16379,12 @@ function* ldSteps(B, light) {
     const m = LD.halo = new THREE.Mesh(g, ldMaterial(LD.tex.paper, 'main', { u: { uMode: { value: 2 } }, m: { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } })); m.frustumCulled = false; m.renderOrder = 5; S.add(m); }
   LD.books = []; yield;
 }
+// what stands free in the room comes last in its shape: from this point on (lobby-mirror.js)
+function ldFree(m, list, late) { if (late.length) m.userData.free = list.reduce((n, q) => n + q.n, 0); }
 // the books that stand and lie here: on: numbers of the places that are taken
 function ldBooks(on) {
   for (const m of LD.books) { LD.scene.remove(m); m.geometry.dispose(); } LD.books = [];
-  for (const t of ['paper', 'signs']) { const l = []; for (const i of on) l.push(...LD.slotParts[i].filter(q => q.tex === t)); if (!l.length) continue; const m = new THREE.Mesh(ldGeometry(l), LD.matOf(t, 'main')); m.renderOrder = t === 'signs' ? 2 : 0; LD.scene.add(m); LD.books.push(m); } LD.still = '';
+  for (const t of ['paper', 'signs']) { const l = [], late = []; for (const i of on) for (const q of LD.slotParts[i]) if (q.tex === t) (q.free ? late : l).push(q); if (!l.length && !late.length) continue; const m = new THREE.Mesh(ldGeometry(l.concat(late)), LD.matOf(t, 'main')); ldFree(m, l, late); m.renderOrder = t === 'signs' ? 2 : 0; LD.scene.add(m); LD.books.push(m); } LD.still = '';
 }
 // ---------- what the polished stone mirrors: six small pictures of each room, taken by the room's own shader ----------
 function* ldMirror() {
@@ -16790,7 +16793,11 @@ const LBODY = (function () {
 // =====================================================================
 const LOBPEOPLE = { list: [], n: 0, cams: [], ms: 0, cpu: false, drawn: 0 }, LOBSELF = 2;   // LOBSELF: the layer of one's own body: LD.cam does not look at it
 const _lj = { cover: 0, book: 0, item: 0 }, _ls = { pose: 'stand' }, _lb = [0, 0], _lsp = typeof THREE !== 'undefined' ? new THREE.Sphere() : null, _lpm = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
-function lobLight(x, z, o) { // the light on the floor at a place, between the four dots of its picture nearest to it (daylight, lamps: 0 .. 1)
+function lobLight(x, z, o) { // the light somebody stands in: that of the floor there. On a table or a bench the floor below lies in its shadow: then that of the open floor around it
+  const under = (x, z, all) => LOB.B.solids.some(b => { if (!all && !lobLow(b)) return false; const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.c - dz * b.s) < b.hx + 0.14 && Math.abs(dx * b.s + dz * b.c) < b.hz + 0.14; }); if (!under(x, z)) return lobFloorLight(x, z, o);
+  let n = 0, a = 0, b = 0; for (const r of [0.6, 0.95, 1.3, 1.7]) { for (let i = 0; i < 8; i++) { const X = x + Math.sin(i * Math.PI / 4) * r, Z = z + Math.cos(i * Math.PI / 4) * r; if (!lobInside(X, Z) || under(X, Z, true)) continue; lobFloorLight(X, Z, o); a += o[0]; b += o[1]; n++; } if (n > 2) break; } if (!n) return lobFloorLight(x, z, o); o[0] = a / n; o[1] = b / n; return o;
+}
+function lobFloorLight(x, z, o) { // between the four dots of the floor's light picture nearest to a place (daylight, lamps: 0 .. 1)
   const s = LOB.B.surfs.find(s => s.name === (x > 6.2 ? 'gfloor' : 'floor')), LM = LOB.B.LM, L = LOB.light.L, u = Math.max(0, Math.min(s.w - 1.001, 1 + (x - s.O[0]) / s.mw * (s.w - 3))), v = Math.max(0, Math.min(s.h - 1.001, 1 + (s.O[2] - z) / s.mh * (s.h - 3))), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
   for (let k = 0; k < 2; k++) { const at = (p, q) => L[((s.y + q) * LM.W + s.x + p) * 2 + k]; o[k] = ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b) / 255; } return o;
 }
@@ -16822,22 +16829,23 @@ function lobFigure(p) {
   const e = { p, near2: true, chest: new THREE.Matrix4(), breath: 2.2, hands: ['rest', 'rest'], dtp: 1, slot: { sk, body, hq: [new THREE.Quaternion(), new THREE.Quaternion()], hv: [[0, 0, 0, 0], [0, 0, 0, 0]], look: [0, 0], fresh: true, m: { material: null } } }; body.used = true;
   const b = LBODY.make(p.d, p.seed), C = LBODY.C; let since = 0, scene = LD.scene, stands = 0;
   const f = {
-    p, m, under, b, q: null, x: 0, y: 0, z: 0, idle: false,
+    p, m, under, b, light: null, q: null, x: 0, y: 0, z: 0, idle: false,
     // draw: false only works out how it goes on (it is not in the picture, or its turn comes later: f.draw()); the body is taken along
     pose(q, dt, draw) {
       const v = LBODY.pose(b, q, dt); f.q = b.q; /* (its own copy: whoever asks may use one record for all) */ since += dt || 1; if (draw !== false) return f.draw(); const dx = v[C.px] - f.x, dz = v[C.pz] - f.z; m.position.x += dx; m.position.z += dz; under.position.x += dx; under.position.z += dz; f.x += dx; f.z += dz; return f; },
     draw() {
       const v = b.p, q = f.q, dt = since; if (scene !== LD.scene) { scene = LD.scene; scene.add(m, under); m.material = own(); under.material = lobSpotMat(); }   // (dev: the room was built anew)
       const x = v[C.px], z = v[C.pz], gy = lobTop(x, z, q.y + 0.27), y = q.air ? gy : q.y; stands += (Math.min(1, Math.max(0, q.y - gy) / 1.2) - stands) * (1 - Math.exp(-dt / 0.05));
+      lobLight(x, z, _lb); if (!f.light) f.light = _lb.slice(); const w_ = 1 - Math.exp(-dt / 0.12); for (let k = 0; k < 2; k++) f.light[k] += (_lb[k] - f.light[k]) * w_;   // (it changes gently, also in a jump onto something)
       LBODY.fk(v, p.d, _M, e.chest, x, q.y, z); const ge = q.gesture && q.gesture.t < LBODY.GLEN[q.gesture.n] - 0.25 ? q.gesture.n : -1, sp = Math.hypot(b.vx, b.vz), way = q.sit ? 'lap' : b.run > 0.5 && !b.air ? 'run' : sp > 0.3 ? 'walk' : 'rest'; e.hands[0] = ge === LBODY.SHRUG ? 'open' : way; e.hands[1] = ge === LBODY.WAVE || ge === LBODY.HOLD ? 'wave' : ge === LBODY.POINT ? 'point' : ge === LBODY.SHRUG || ge === LBODY.BECKON ? 'open' : way;
       e.dtp = since; since = 0; nearPose(e, _lj, _ls); if (cpu) f.bend(P.array, N.array, li.array, x, q.y, z); else sk.boneTexture.needsUpdate = true; m.position.set(cpu ? 0 : x, cpu ? 0 : q.y, cpu ? 0 : z); if (cpu) g.boundingSphere.center.set(x, q.y + 0.85, z);
-      lobLight(x, z, _lb); if (!cpu) for (const k of m.material) k.uniforms.uLi.value.set(_lb[0], _lb[1]);
+      if (!cpu) for (const k of m.material) k.uniforms.uLi.value.set(f.light[0], f.light[1]);
       // the patch lies between the feet, on whatever they stand on, and never over its edge
       const fx = (v[C.x0] + v[C.x1]) / 2, fz = (v[C.z0] + v[C.z1]) / 2, k = Math.min(1 - 0.5 * stands, lobRim(fx, fz, y)); under.position.set(fx, y + (y > 0.02 ? 0.004 : 0.0135), fz); under.scale.set(k, 1, k); under.visible = k > 0.1; f.x = x; f.y = q.y; f.z = z; f.idle = !b.air && !q.sit && b.go === 0 && !q.gesture && !b.F[0].sw && !b.F[1].sw && b.ht > 1; if (cpu) { for (const w of [P, N, li]) w.needsUpdate = true; } LOB.bust++; return f; },
     set(x, z, yaw, phase, stride) { const o = stride && b.on ? f.q : null; return f.pose({ x, y: 0, z, yaw, vx: o ? (x - o.x) * 30 : 0, vz: o ? (z - o.z) * 30 : 0 }, o ? 1 / 30 : 0); },   // each call is a thirtieth of a second further
     // the bent body as numbers: for a chip that cannot do it itself, and for the tests
-    bend(pos, nor, li, X, Y, Z) { const B = sk.boneMatrices, P0 = a.position.array, N0 = a.normal.array, bi = a.skinIndex.array, bw = a.skinWeight.array; lobLight(X, Z, _lb); for (let i = 0; i < n; i++) { const x0 = P0[i * 3], y0 = P0[i * 3 + 1], z0 = P0[i * 3 + 2], u0 = N0[i * 3], u1 = N0[i * 3 + 1], u2 = N0[i * 3 + 2]; let x = 0, y = 0, z = 0, A = 0, C = 0, D = 0, w = 0; for (let k = 0; k < 4; k++) { const t = bw[i * 4 + k]; if (!t) continue; const b = bi[i * 4 + k] * 16; w += t; x += t * (B[b] * x0 + B[b + 4] * y0 + B[b + 8] * z0 + B[b + 12]); y += t * (B[b + 1] * x0 + B[b + 5] * y0 + B[b + 9] * z0 + B[b + 13]); z += t * (B[b + 2] * x0 + B[b + 6] * y0 + B[b + 10] * z0 + B[b + 14]); A += t * (B[b] * u0 + B[b + 4] * u1 + B[b + 8] * u2); C += t * (B[b + 1] * u0 + B[b + 5] * u1 + B[b + 9] * u2); D += t * (B[b + 2] * u0 + B[b + 6] * u1 + B[b + 10] * u2); }
-      if (!w) { pos[i * 3] = X; pos[i * 3 + 1] = Y + 1; pos[i * 3 + 2] = Z; continue; }   /* a corner under the clothes, never drawn */ w = 1 / w; pos[i * 3] = X + x * w; pos[i * 3 + 1] = Y + y * w; pos[i * 3 + 2] = Z + z * w; if (!nor) continue; const h = 1 / (Math.hypot(A, C, D) || 1); nor[i * 3] = A * h; nor[i * 3 + 1] = C * h; nor[i * 3 + 2] = D * h; const k = (0.80 + 0.20 * C * h) * (0.86 + 0.14 * Math.min(1, Math.max(0, y * w))) * 255; li[i * 4] = _lb[0] * k; li[i * 4 + 1] = _lb[1] * k; } },
+    bend(pos, nor, li, X, Y, Z) { const B = sk.boneMatrices, P0 = a.position.array, N0 = a.normal.array, bi = a.skinIndex.array, bw = a.skinWeight.array, lit = f.light; for (let i = 0; i < n; i++) { const x0 = P0[i * 3], y0 = P0[i * 3 + 1], z0 = P0[i * 3 + 2], u0 = N0[i * 3], u1 = N0[i * 3 + 1], u2 = N0[i * 3 + 2]; let x = 0, y = 0, z = 0, A = 0, C = 0, D = 0, w = 0; for (let k = 0; k < 4; k++) { const t = bw[i * 4 + k]; if (!t) continue; const b = bi[i * 4 + k] * 16; w += t; x += t * (B[b] * x0 + B[b + 4] * y0 + B[b + 8] * z0 + B[b + 12]); y += t * (B[b + 1] * x0 + B[b + 5] * y0 + B[b + 9] * z0 + B[b + 13]); z += t * (B[b + 2] * x0 + B[b + 6] * y0 + B[b + 10] * z0 + B[b + 14]); A += t * (B[b] * u0 + B[b + 4] * u1 + B[b + 8] * u2); C += t * (B[b + 1] * u0 + B[b + 5] * u1 + B[b + 9] * u2); D += t * (B[b + 2] * u0 + B[b + 6] * u1 + B[b + 10] * u2); }
+      if (!w) { pos[i * 3] = X; pos[i * 3 + 1] = Y + 1; pos[i * 3 + 2] = Z; continue; }   /* a corner under the clothes, never drawn */ w = 1 / w; pos[i * 3] = X + x * w; pos[i * 3 + 1] = Y + y * w; pos[i * 3 + 2] = Z + z * w; if (!nor) continue; const h = 1 / (Math.hypot(A, C, D) || 1); nor[i * 3] = A * h; nor[i * 3 + 1] = C * h; nor[i * 3 + 2] = D * h; const k = (0.80 + 0.20 * C * h) * (0.86 + 0.14 * Math.min(1, Math.max(0, y * w))) * 255; li[i * 4] = lit[0] * k; li[i * 4 + 1] = lit[1] * k; } },
     show(on) { if (m.visible !== on) { m.visible = on; under.visible = on; LOB.bust++; } return f; },
     layers(k) { m.layers.set(k); under.layers.set(k); return f; },
     remove() { if (m.parent) m.parent.remove(m, under); g.dispose(); under.geometry.dispose(); if (!cpu) { sk.boneTexture.dispose(); for (const k of m.material) k.dispose(); } body.used = false; const i = LOBPEOPLE.list.indexOf(f); if (i >= 0) LOBPEOPLE.list.splice(i, 1); LOB.bust++; }
@@ -17448,7 +17456,7 @@ function lobMe() { const m = LOB.me, q = LOB.q, g = LOB.ges, t = g ? (performanc
 // Its light comes from the baked light of the wall it hangs on. Nothing here is part of LOBBY.build: the baked light fits as before.
 // Camera layers: 0 the room, 2 one's own body (LOBSELF), 4 all figures (for the simple way), 5 the still picture, 6 what only one's own eyes see (the books in the hands).
 // =====================================================================
-const MIR = { ready: false, open: false, f: null, key: '', eye: null, lift: 0, turn: 0, spin: 0, demo: null, tab: 'figure', back: null, view: null, slow: false, bad: 0, n: 0, sum: 0, cam: null, glass: null, still: null, job: null, day: -9, rect: null, stats: { ms: 0, calls: 0, tris: 0, kind: '' }, sendT: 0 };
+const MIR = { ready: false, open: false, f: null, key: '', eye: null, lift: 0, turn: 0, spin: 0, demo: null, tab: 'figure', back: null, view: null, slow: false, bad: 0, n: 0, sum: 0, cam: null, glass: null, still: null, job: null, day: -9, books: null, tw: null, rect: null, stats: { ms: 0, calls: 0, tris: 0, kind: '' }, sendT: 0 };
 const MIRROR = { w: 1.62, y0: 0.27, spring: 1.72, z: 6.975, D: 0.115 };   // the glass: its width, lower edge, where the arch begins (it ends w / 2 higher), its plane in the room
 const mirTop = () => MIRROR.spring + MIRROR.w / 2;
 const mirArc = (w, y0, sp, n) => { const o = [[w / 2, y0]]; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; o.push([Math.cos(a) * w / 2, sp + Math.sin(a) * w / 2]); } o.push([-w / 2, y0]); return o; };
@@ -17496,10 +17504,16 @@ function* mirWarm() { // at the lobby's start, behind the loading screen: the sh
   mirEye(c); MIR.cam.layers.mask = 0; MIR.cam.layers.enable(5); renderer.setRenderTarget(rt); if (MIR.still.material.uniforms.tS.value) renderer.render(LD.scene, MIR.cam); yield; { const m = c.layers.mask; c.layers.set(6); renderer.render(LD.scene, c); c.layers.mask = m; } renderer.setRenderTarget(keep); rt.dispose(); c.position.copy(k[0]); c.rotation.copy(k[1]); LD.still = ''; yield;
 }
 const mirSimple = () => MIR.force != null ? MIR.force : LK.quality === 'Low' || LK.quality === 'Safe' || SAFE.on || LK.quality === 'Auto' && MIR.slow;
-function* mirStill() { // the room without its people, six pictures, one at a time
-  const U = LD.U.uX.value, size = 512, S = MIR.cube || (MIR.cube = {}); if (!S.rt) { S.rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat }); S.cam = new THREE.CubeCamera(0.05, 40, S.rt); S.cam.position.copy(LD.env.main.uBC.value); S.cam.updateMatrixWorld(true); }
-  for (let i = 0; i < 6; i++) { const keep = U.clone(), was = renderer.getRenderTarget(), hid = LOBPEOPLE.list.filter(f => f.m.visible); for (const f of hid) f.m.visible = f.under.visible = false; const h = LD.halo.visible; LD.halo.visible = false; U.z = 1; renderer.setRenderTarget(S.rt, i); renderer.autoClear = true; renderer.render(LD.scene, S.cam.children[i]); renderer.setRenderTarget(was); U.copy(keep); LD.halo.visible = h; for (const f of hid) f.m.visible = f.under.visible = true; yield; }
-  MIR.still.material.uniforms.tS.value = S.rt.texture; MIR.day = LD.day; LOB.bust++;
+function mirTwins() { // what stands free in the room (desks, table, easel, the books on the table) would lie flat on the floor of a still picture: the simple way draws it for itself, out of the room's own buffers, only that part of them
+  if (MIR.tw && MIR.tw.a === LD.batches && MIR.tw.b === LD.books) return; if (MIR.tw) for (const m of MIR.tw.l) { const g = m.geometry; m.parent.remove(m); for (const k of Object.keys(g.attributes)) g.deleteAttribute(k); g.dispose(); }   // (the buffers stay the room's)
+  const l = mirLoose().map(m => { const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(m.geometry.attributes)) g.setAttribute(k, a); g.boundingSphere = m.geometry.boundingSphere; g.setDrawRange(m.userData.free, Infinity); const q = new THREE.Mesh(g, m.material); q.renderOrder = m.renderOrder; q.layers.set(4); LD.scene.add(q); return q; }); MIR.tw = { a: LD.batches, b: LD.books, l };
+}
+const mirLoose = () => LD.batches.concat(LD.books).filter(m => m.userData.free != null);
+function* mirStill() { // the room without its people and without what stands free in it, six pictures, one at a time
+  mirTwins(); const books = LD.books;
+  const U = LD.U.uX.value, size = 512, S = MIR.cube || (MIR.cube = {}); if (!S.rt) { S.rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, stencilBuffer: true }); S.cam = new THREE.CubeCamera(0.2, 40, S.rt);   /* stencil: only with it the depth has 24 bits; with 16 the panel shows through the little doors that stand 7 mm before it */ S.cam.position.copy(LD.env.main.uBC.value); S.cam.updateMatrixWorld(true); }
+  for (let i = 0; i < 6; i++) { const keep = U.clone(), was = renderer.getRenderTarget(), hid = LOBPEOPLE.list.filter(f => f.m.visible); for (const f of hid) f.m.visible = f.under.visible = false; const h = LD.halo.visible; LD.halo.visible = false; const cut = mirLoose(); for (const m of cut) m.geometry.setDrawRange(0, m.userData.free); U.z = 2; renderer.setRenderTarget(S.rt, i); renderer.autoClear = true; renderer.render(LD.scene, S.cam.children[i]); renderer.setRenderTarget(was); U.copy(keep); for (const m of cut) m.geometry.setDrawRange(0, Infinity); LD.halo.visible = h; for (const f of hid) f.m.visible = f.under.visible = true; yield; }
+  MIR.still.material.uniforms.tS.value = S.rt.texture; MIR.day = LD.day; MIR.books = books; LOB.bust++;
 }
 
 // ---------- seeing it ----------
@@ -17517,7 +17531,7 @@ function mirEye(c) { // the eye behind the glass; what lies between it and the g
 }
 function mirDraw(c, rt) { // lobDraw, before the room: true if something was drawn (then the room must not clear the picture)
   c.updateMatrixWorld(); const r = MIR.rect = mirSeen(c), S = MIR.stats; if (!r) { S.kind = ''; return false; } const t0 = performance.now(), simple = mirSimple() && !!MIR.still.material.uniforms.tS.value, gl = renderer.getContext(), D = renderer.domElement, W = rt ? rt.width : D.width, H = rt ? rt.height : D.height;
-  const x = Math.max(0, Math.floor(r[0] * W) - 1), y = Math.max(0, Math.floor(r[1] * H) - 1), w = Math.min(W - x, Math.ceil((r[2] - r[0]) * W) + 2), h = Math.min(H - y, Math.ceil((r[3] - r[1]) * H) + 2); mirEye(c); MIR.cam.layers.mask = simple ? 1 << 2 | 1 << 4 | 1 << 5 : 1 << 0 | 1 << 2; for (const f of LOBPEOPLE.list) if (!f.mir4) { f.mir4 = true; if (f !== MIR.f) { f.m.layers.enable(4); f.under.layers.enable(4); } }
+  const x = Math.max(0, Math.floor(r[0] * W) - 1), y = Math.max(0, Math.floor(r[1] * H) - 1), w = Math.min(W - x, Math.ceil((r[2] - r[0]) * W) + 2), h = Math.min(H - y, Math.ceil((r[3] - r[1]) * H) + 2); mirEye(c); if (simple) mirTwins(); MIR.cam.layers.mask = simple ? 1 << 2 | 1 << 4 | 1 << 5 : 1 << 0 | 1 << 2; for (const f of LOBPEOPLE.list) if (!f.mir4) { f.mir4 = true; if (f !== MIR.f) { f.m.layers.enable(4); f.under.layers.enable(4); } }
   renderer.autoClear = false; renderer.setRenderTarget(rt || null); renderer.clear(); const pr = renderer.getPixelRatio(); if (rt) { rt.scissor.set(x, y, w, h); rt.scissorTest = true; renderer.setRenderTarget(rt); } else { renderer.setScissor(x / pr, y / pr, w / pr, h / pr); renderer.setScissorTest(true); }
   // everything is the other way round: so is the side of a face that counts as its front. (rt: several dots for each point; they are put together once, after the room is drawn, not here too)
   const ff = gl.frontFace; renderer.state.setFlipSided(false); ff.call(gl, gl.CW); gl.frontFace = m => ff.call(gl, m === gl.CW ? gl.CCW : gl.CW); const multi = rt && rt.isWebGLMultisampleRenderTarget;
@@ -17547,7 +17561,7 @@ function mirFrame(now, dt) {
   if (MIR.open) mirStand(dt); else if (MIR.view) mirAway(dt);
   const c = LD.cam, m = LOB.me; c.position.set(m.x, m.y + LOB.eye + MIR.lift, m.z); c.rotation.set(m.pitch, m.yaw, 0); c.updateMatrixWorld(); MIR.rect = mirSeen(c); { const L = LOBPEOPLE.cams, i = L.indexOf(MIR.cam); if (MIR.rect) { mirEye(c); if (i < 0) L.push(MIR.cam); } else if (i >= 0) L.splice(i, 1); } mirSelf(now, dt);
   // the simple way needs its picture of the room, and a new one when day turns to night
-  if (!MIR.job && MIR.rect && mirSimple() && Math.abs(LD.day - MIR.day) > (MIR.day < -1 ? 0 : LD.day === 0 || LD.day === 1 ? 0.001 : 0.12)) MIR.job = mirStill(); if (MIR.job && MIR.job.next().done) MIR.job = null;
+  if (!MIR.job && MIR.rect && mirSimple() && (MIR.books !== LD.books || Math.abs(LD.day - MIR.day) > (MIR.day < -1 ? 0 : LD.day === 0 || LD.day === 1 ? 0.001 : 0.12))) MIR.job = mirStill(); if (MIR.job && MIR.job.next().done) MIR.job = null;
   // Auto: too slow with the mirror in view, although the picture is already drawn with few points -> the simple way from now on
   if (LK.quality === 'Auto' && !MIR.slow && MIR.stats.kind === 'live' && LOB.kind === 'full' && dt > 0 && dt < 0.5 && !window.__forcePR) { MIR.n++; MIR.sum += dt; if (MIR.n >= 24) { const ms = MIR.sum / MIR.n * 1000; MIR.n = MIR.sum = 0; MIR.bad = ms > 36 && LOB.lv <= 1 ? MIR.bad + 1 : 0; if (MIR.bad >= 2) MIR.slow = true; } }
 }

@@ -66,11 +66,11 @@ var LOBBY = (function () {
     const T = (things || THINGS).filter(t => !t.hide), parts = [], signs = [], solids = [], picks = [], lamps = [], slots = [], leaves = [], surfs = [], doors = [], shades = [], seats = [];
     const M4 = (x, y, z, r) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(r * PI / 180));
     const seedOf = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h % 997) / 997; };
-    let room = 'main', M = null, id = '';
+    let room = 'main', M = null, id = '', free = false;   // free: it stands free in the room (lobby-mirror.js draws that apart)
     const soup = g => { g = g.index ? g.toNonIndexed() : g; if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; };
     // one piece of one finish. o.keep: it has its own picture coordinates; o.slot, o.leaf: drawn apart (books, door leaves); o.cut: long faces are cut into pieces of so many metres, so that they can carry light
     function add(geo, fin, o) {
-      let g = soup(Array.isArray(geo) ? merge(geo) : geo); if (o && o.cut) g = BAKE.refine(g, o.cut); if (M) g.applyMatrix4(M); const p = Object.assign({ g, fin, room, id }, o); if (g.attributes.ao) g.deleteAttribute('ao'); parts.push(p);
+      let g = soup(Array.isArray(geo) ? merge(geo) : geo); if (o && o.cut) g = BAKE.refine(g, o.cut); if (M) g.applyMatrix4(M); const p = Object.assign({ g, fin, room, id, free }, o); if (g.attributes.ao) g.deleteAttribute('ao'); parts.push(p);
       const F = FIN[fin], P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv.array, n = P.length / 3;
       if (F.t === 'marble' || F.t === 'carpet') { // laid on in metres, on the side the face looks to; every thing is cut from another piece of the stone
         const k = 1 / (F.t === 'marble' ? MARBLE_M : CARPET_M), ox = o && o.lm ? 0 : seedOf(id + parts.length), oy = o && o.lm ? 0 : seedOf(parts.length + id);
@@ -238,7 +238,7 @@ var LOBBY = (function () {
       },
       bench() { add([cbox(1.9, 0.07, 0.46, 0.012, 0, 0.42, 0.29), cbox(1.78, 0.04, 0.4, 0.008, 0, 0.37, 0.28), cbox(0.22, 0.36, 0.36, 0.008, -0.66, 0.18, 0.27, 'b'), cbox(0.22, 0.36, 0.36, 0.008, 0.66, 0.18, 0.27, 'b')], 'marble', { cut: 0.4 }); solid(-0.95, 0, 0.95, 0.53, 0.455); for (let i = 0; i < 3; i++) seat((i - 1) * 0.6, 0.455, 0.27, i); pick('bench', -0.95, 0, 0.05, 0.95, 0.5, 0.53); }
     };
-    for (const t of T) { room = 'main'; id = t.id; M = M4(t.x, 0, t.z, t.r); (make[t.kind] || (() => { }))(t); yield; } M = null;
+    for (const t of T) { room = 'main'; id = t.id; free = /^(desk|table|easel)$/.test(t.kind); M = M4(t.x, 0, t.z, t.r); (make[t.kind] || (() => { }))(t); yield; } M = null; free = false;
 
     // walls you cannot walk through, with their openings (doors are closed off by the page until they are open)
     const S = (x0, z0, x1, z1, more) => solids.push(Object.assign({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, c: 1, s: 0, top: 9 }, more)), far = -9;

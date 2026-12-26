@@ -463,8 +463,9 @@ function rotOf(M, q) { _n[9].extractRotation(M); return q.setFromRotationMatrix(
 // thighs and its middle drops as a curtain to the seat, and the back lies flat on the seat: nothing goes below it.
 // At the railing (rail) the smock is pulled up: it ends just behind the balusters, which stand between the legs.
 // Bones that are not a joint are written straight into the skeleton: T is the trunk, R the pelvis at size 1.
-function skirtBones(set, out, side, T, H, K, h, C, w, rail) {
-  const t = T.elements, B = PN.B, dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14], up = smooth(Math.max(0, Math.min(1, (Math.atan2(-(dx * t[8] + dy * t[9] + dz * t[10]), -(dx * t[4] + dy * t[5] + dz * t[6])) - .55) / .65)));
+function thighUp(t, H, K) { const dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14]; return smooth(Math.max(0, Math.min(1, (Math.atan2(-(dx * t[8] + dy * t[9] + dz * t[10]), -(dx * t[4] + dy * t[5] + dz * t[6])) - .55) / .65))); }   // how far a thigh is raised, 0 hanging .. 1 as when sitting
+function skirtBones(set, out, side, T, H, K, h, C, w, rail, cap) { // cap: never more seated than that (in the lobby: one raised leg of somebody who runs is no seat)
+  const t = T.elements, B = PN.B, dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14], up = Math.min(cap == null ? 1 : cap, thighUp(t, H, K));
   const flat = Math.hypot(dx, dz) || 1, fx = dx / flat, fz = dz / flat, seat = H[13] - .095 * h - .045, short = Math.max(.008, .07 * w - .062), reach = rail ? short : .72 * flat / h, s = rail ? 1 + (short / .44 - 1) * up : 1;
   set(B.SFL + side, limbBone(_n[6], H[12], H[13], H[14], H[12] + dx * s, H[13] + dy * s, H[14] + dz * s, t[0], t[1], t[2], h, C.TH));
   const wide = (o, k) => { const ax = (side ? 1 : -1) * C.HX * (1 - k), az = 0; for (let r = 0; r < 3; r++) { const a = out[o + r], c = out[o + 8 + r]; out[o + 12 + r] += a * ax + c * az; out[o + r] = a * k; out[o + 8 + r] = c * k; } }, loose = 1 + .16 * up;   // around the leg's own axis
@@ -519,12 +520,12 @@ function nearPose(e, js, s) {   // e.chest, e.breath, e.hands: only in the lobby
     set(bb + 8, _n[4].multiplyMatrices(HM, _n[8].compose(_nv[0].set(sg * C.T1[0], C.T1[1], C.T1[2]), _nq[3].setFromAxisAngle(ZAX, -sg * hv[3]).multiply(_nq[7].setFromAxisAngle(YAX, sg * hv[2])), ONE)));
   }
   // legs
-  if (e.chest) rotOf(R, _nq[0]); let bare = 0;
+  if (e.chest) rotOf(R, _nq[0]); const cap = e.chest ? Math.min(thighUp(T.elements, TL.elements, KL.elements), thighUp(T.elements, TR.elements, KR.elements)) : null; let bare = 0;
   for (let side = 0; side < 2; side++) {
     const bb = side ? B.LR : B.LL, TM = side ? TR : TL, t = TM.elements, K = (side ? KR : KL).elements, A = side ? AR : AL, a = A.elements; hinge(t[12], t[13], t[14], K[12], K[13], K[14], a[12], a[13], a[14], TM, -1); const hx = _hg[0], hy = _hg[1], hz = _hg[2];
     const U = limbBone(_n[4], t[12], t[13], t[14], K[12], K[13], K[14], hx, hy, hz, h, C.TH), F = limbBone(_n[5], K[12], K[13], K[14], a[12], a[13], a[14], hx, hy, hz, h, C.SH); set(bb + 1, U); rotOf(U, _nq[1]); set(bb + 3, F); rotOf(F, _nq[4]); _nv[1].set(h, h, h);
     set(bb, _n[6].compose(_nv[2].set(t[12], t[13], t[14]), _nq[2].copy(_nq[0]).slerp(_nq[1], .5), _nv[1])); set(bb + 2, _n[6].compose(_nv[2].set(K[12], K[13], K[14]), _nq[2].copy(_nq[1]).slerp(_nq[4], .5), _nv[1]));
-    if (L.smock || L.skirt) bare = Math.max(bare, skirtBones(set, out, side, T, t, K, h, C, d.w, pose === 'dangle'));   // after the knee: the hem is made from it
+    if (L.smock || L.skirt) bare = Math.max(bare, skirtBones(set, out, side, T, t, K, h, C, d.w, pose === 'dangle', cap));   // after the knee: the hem is made from it
     _n[8].multiplyMatrices(A, FOOT_OUT[side]); rotOf(_n[8], _nq[5]); if (js.cover > .01) _nq[5].slerp(_nq[3].copy(_nq[4]).multiply(_nq[7].setFromEuler(_eu.set(-.35, 0, 0))).multiply(_nq[7].setFromAxisAngle(YAX, side ? -.45 : .45)), Math.min(1, js.cover * 1.5)); { const f = h * (1 - .45 * Math.min(1, js.cover * 1.5)); set(bb + 5, _n[6].compose(_nv[2].set(a[12], a[13], a[14]), _nq[5], _nv[3].set(f, f, f))); } set(bb + 4, _n[6].compose(_nv[2], _nq[2].copy(_nq[4]).slerp(_nq[5], .5), _nv[1]));
   }
   const mt = nearMats(asleep, bare > .5); if (q.m.material !== mt) q.m.material = mt;

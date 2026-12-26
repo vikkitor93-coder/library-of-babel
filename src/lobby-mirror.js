@@ -8,7 +8,7 @@
 // Its light comes from the baked light of the wall it hangs on. Nothing here is part of LOBBY.build: the baked light fits as before.
 // Camera layers: 0 the room, 2 one's own body (LOBSELF), 4 all figures (for the simple way), 5 the still picture, 6 what only one's own eyes see (the books in the hands).
 // =====================================================================
-const MIR = { ready: false, open: false, f: null, key: '', eye: null, lift: 0, turn: 0, spin: 0, demo: null, tab: 'figure', back: null, view: null, slow: false, bad: 0, n: 0, sum: 0, cam: null, glass: null, still: null, job: null, day: -9, rect: null, stats: { ms: 0, calls: 0, tris: 0, kind: '' }, sendT: 0 };
+const MIR = { ready: false, open: false, f: null, key: '', eye: null, lift: 0, turn: 0, spin: 0, demo: null, tab: 'figure', back: null, view: null, slow: false, bad: 0, n: 0, sum: 0, cam: null, glass: null, still: null, job: null, day: -9, books: null, tw: null, rect: null, stats: { ms: 0, calls: 0, tris: 0, kind: '' }, sendT: 0 };
 const MIRROR = { w: 1.62, y0: 0.27, spring: 1.72, z: 6.975, D: 0.115 };   // the glass: its width, lower edge, where the arch begins (it ends w / 2 higher), its plane in the room
 const mirTop = () => MIRROR.spring + MIRROR.w / 2;
 const mirArc = (w, y0, sp, n) => { const o = [[w / 2, y0]]; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; o.push([Math.cos(a) * w / 2, sp + Math.sin(a) * w / 2]); } o.push([-w / 2, y0]); return o; };
@@ -56,10 +56,16 @@ function* mirWarm() { // at the lobby's start, behind the loading screen: the sh
   mirEye(c); MIR.cam.layers.mask = 0; MIR.cam.layers.enable(5); renderer.setRenderTarget(rt); if (MIR.still.material.uniforms.tS.value) renderer.render(LD.scene, MIR.cam); yield; { const m = c.layers.mask; c.layers.set(6); renderer.render(LD.scene, c); c.layers.mask = m; } renderer.setRenderTarget(keep); rt.dispose(); c.position.copy(k[0]); c.rotation.copy(k[1]); LD.still = ''; yield;
 }
 const mirSimple = () => MIR.force != null ? MIR.force : LK.quality === 'Low' || LK.quality === 'Safe' || SAFE.on || LK.quality === 'Auto' && MIR.slow;
-function* mirStill() { // the room without its people, six pictures, one at a time
-  const U = LD.U.uX.value, size = 512, S = MIR.cube || (MIR.cube = {}); if (!S.rt) { S.rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat }); S.cam = new THREE.CubeCamera(0.05, 40, S.rt); S.cam.position.copy(LD.env.main.uBC.value); S.cam.updateMatrixWorld(true); }
-  for (let i = 0; i < 6; i++) { const keep = U.clone(), was = renderer.getRenderTarget(), hid = LOBPEOPLE.list.filter(f => f.m.visible); for (const f of hid) f.m.visible = f.under.visible = false; const h = LD.halo.visible; LD.halo.visible = false; U.z = 1; renderer.setRenderTarget(S.rt, i); renderer.autoClear = true; renderer.render(LD.scene, S.cam.children[i]); renderer.setRenderTarget(was); U.copy(keep); LD.halo.visible = h; for (const f of hid) f.m.visible = f.under.visible = true; yield; }
-  MIR.still.material.uniforms.tS.value = S.rt.texture; MIR.day = LD.day; LOB.bust++;
+function mirTwins() { // what stands free in the room (desks, table, easel, the books on the table) would lie flat on the floor of a still picture: the simple way draws it for itself, out of the room's own buffers, only that part of them
+  if (MIR.tw && MIR.tw.a === LD.batches && MIR.tw.b === LD.books) return; if (MIR.tw) for (const m of MIR.tw.l) { const g = m.geometry; m.parent.remove(m); for (const k of Object.keys(g.attributes)) g.deleteAttribute(k); g.dispose(); }   // (the buffers stay the room's)
+  const l = mirLoose().map(m => { const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(m.geometry.attributes)) g.setAttribute(k, a); g.boundingSphere = m.geometry.boundingSphere; g.setDrawRange(m.userData.free, Infinity); const q = new THREE.Mesh(g, m.material); q.renderOrder = m.renderOrder; q.layers.set(4); LD.scene.add(q); return q; }); MIR.tw = { a: LD.batches, b: LD.books, l };
+}
+const mirLoose = () => LD.batches.concat(LD.books).filter(m => m.userData.free != null);
+function* mirStill() { // the room without its people and without what stands free in it, six pictures, one at a time
+  mirTwins(); const books = LD.books;
+  const U = LD.U.uX.value, size = 512, S = MIR.cube || (MIR.cube = {}); if (!S.rt) { S.rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, stencilBuffer: true }); S.cam = new THREE.CubeCamera(0.2, 40, S.rt);   /* stencil: only with it the depth has 24 bits; with 16 the panel shows through the little doors that stand 7 mm before it */ S.cam.position.copy(LD.env.main.uBC.value); S.cam.updateMatrixWorld(true); }
+  for (let i = 0; i < 6; i++) { const keep = U.clone(), was = renderer.getRenderTarget(), hid = LOBPEOPLE.list.filter(f => f.m.visible); for (const f of hid) f.m.visible = f.under.visible = false; const h = LD.halo.visible; LD.halo.visible = false; const cut = mirLoose(); for (const m of cut) m.geometry.setDrawRange(0, m.userData.free); U.z = 2; renderer.setRenderTarget(S.rt, i); renderer.autoClear = true; renderer.render(LD.scene, S.cam.children[i]); renderer.setRenderTarget(was); U.copy(keep); for (const m of cut) m.geometry.setDrawRange(0, Infinity); LD.halo.visible = h; for (const f of hid) f.m.visible = f.under.visible = true; yield; }
+  MIR.still.material.uniforms.tS.value = S.rt.texture; MIR.day = LD.day; MIR.books = books; LOB.bust++;
 }
 
 // ---------- seeing it ----------
@@ -77,7 +83,7 @@ function mirEye(c) { // the eye behind the glass; what lies between it and the g
 }
 function mirDraw(c, rt) { // lobDraw, before the room: true if something was drawn (then the room must not clear the picture)
   c.updateMatrixWorld(); const r = MIR.rect = mirSeen(c), S = MIR.stats; if (!r) { S.kind = ''; return false; } const t0 = performance.now(), simple = mirSimple() && !!MIR.still.material.uniforms.tS.value, gl = renderer.getContext(), D = renderer.domElement, W = rt ? rt.width : D.width, H = rt ? rt.height : D.height;
-  const x = Math.max(0, Math.floor(r[0] * W) - 1), y = Math.max(0, Math.floor(r[1] * H) - 1), w = Math.min(W - x, Math.ceil((r[2] - r[0]) * W) + 2), h = Math.min(H - y, Math.ceil((r[3] - r[1]) * H) + 2); mirEye(c); MIR.cam.layers.mask = simple ? 1 << 2 | 1 << 4 | 1 << 5 : 1 << 0 | 1 << 2; for (const f of LOBPEOPLE.list) if (!f.mir4) { f.mir4 = true; if (f !== MIR.f) { f.m.layers.enable(4); f.under.layers.enable(4); } }
+  const x = Math.max(0, Math.floor(r[0] * W) - 1), y = Math.max(0, Math.floor(r[1] * H) - 1), w = Math.min(W - x, Math.ceil((r[2] - r[0]) * W) + 2), h = Math.min(H - y, Math.ceil((r[3] - r[1]) * H) + 2); mirEye(c); if (simple) mirTwins(); MIR.cam.layers.mask = simple ? 1 << 2 | 1 << 4 | 1 << 5 : 1 << 0 | 1 << 2; for (const f of LOBPEOPLE.list) if (!f.mir4) { f.mir4 = true; if (f !== MIR.f) { f.m.layers.enable(4); f.under.layers.enable(4); } }
   renderer.autoClear = false; renderer.setRenderTarget(rt || null); renderer.clear(); const pr = renderer.getPixelRatio(); if (rt) { rt.scissor.set(x, y, w, h); rt.scissorTest = true; renderer.setRenderTarget(rt); } else { renderer.setScissor(x / pr, y / pr, w / pr, h / pr); renderer.setScissorTest(true); }
   // everything is the other way round: so is the side of a face that counts as its front. (rt: several dots for each point; they are put together once, after the room is drawn, not here too)
   const ff = gl.frontFace; renderer.state.setFlipSided(false); ff.call(gl, gl.CW); gl.frontFace = m => ff.call(gl, m === gl.CW ? gl.CCW : gl.CW); const multi = rt && rt.isWebGLMultisampleRenderTarget;
@@ -107,7 +113,7 @@ function mirFrame(now, dt) {
   if (MIR.open) mirStand(dt); else if (MIR.view) mirAway(dt);
   const c = LD.cam, m = LOB.me; c.position.set(m.x, m.y + LOB.eye + MIR.lift, m.z); c.rotation.set(m.pitch, m.yaw, 0); c.updateMatrixWorld(); MIR.rect = mirSeen(c); { const L = LOBPEOPLE.cams, i = L.indexOf(MIR.cam); if (MIR.rect) { mirEye(c); if (i < 0) L.push(MIR.cam); } else if (i >= 0) L.splice(i, 1); } mirSelf(now, dt);
   // the simple way needs its picture of the room, and a new one when day turns to night
-  if (!MIR.job && MIR.rect && mirSimple() && Math.abs(LD.day - MIR.day) > (MIR.day < -1 ? 0 : LD.day === 0 || LD.day === 1 ? 0.001 : 0.12)) MIR.job = mirStill(); if (MIR.job && MIR.job.next().done) MIR.job = null;
+  if (!MIR.job && MIR.rect && mirSimple() && (MIR.books !== LD.books || Math.abs(LD.day - MIR.day) > (MIR.day < -1 ? 0 : LD.day === 0 || LD.day === 1 ? 0.001 : 0.12))) MIR.job = mirStill(); if (MIR.job && MIR.job.next().done) MIR.job = null;
   // Auto: too slow with the mirror in view, although the picture is already drawn with few points -> the simple way from now on
   if (LK.quality === 'Auto' && !MIR.slow && MIR.stats.kind === 'live' && LOB.kind === 'full' && dt > 0 && dt < 0.5 && !window.__forcePR) { MIR.n++; MIR.sum += dt; if (MIR.n >= 24) { const ms = MIR.sum / MIR.n * 1000; MIR.n = MIR.sum = 0; MIR.bad = ms > 36 && LOB.lv <= 1 ? MIR.bad + 1 : 0; if (MIR.bad >= 2) MIR.slow = true; } }
 }

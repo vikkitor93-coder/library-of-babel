@@ -25,7 +25,7 @@ void main() {
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
-uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4]; uniform float uMode;   // uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture, opacity
+uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4]; uniform float uMode;   // uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
@@ -40,8 +40,8 @@ void main() {
       float g = 1.0 - nv; F = vec3(0.10 + 0.62 * g * g * g); vec3 l = vec3(0.0); for (int i = 0; i < 4; i++) { if (uLm[i].w <= 0.0) break; vec3 h = uLm[i].xyz - vP; float a = 1.0 - dot(h / length(h), R); l += exp(-a / 0.0045) + 0.22 * exp(-a / 0.022); } m += l * uLamp * uGlow.y * 0.20; } float open = clamp(lum(E) / max(lum(uDay * 0.9 + uLamp * 0.35), 0.05), 0.0, 1.0);
     col = col * (1.0 - 0.75 * F * (1.0 - metal)) + m * F * vM.x * uX.y * (0.35 + 0.65 * open);
   }
-  if (vM.w > 0.1) col = vM.w > 0.75 ? uLamp * (uX.z > 0.5 ? 0.8 : uGlow.y * (0.62 + 0.38 * nv)) : vM.w > 0.4 ? vec3(uGlow.x) : uWay;
-  if (uX.z > 0.5) { gl_FragColor = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), 1.0); return; }
+  if (vM.w > 0.1) col = vM.w > 0.75 ? uLamp * (uX.z > 0.5 && uX.z < 1.5 ? 0.8 : uGlow.y * (0.62 + 0.38 * nv)) : vM.w > 0.4 ? vec3(uGlow.x) : uWay;
+  if (uX.z > 0.5) { gl_FragColor = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), uMode > 0.5 && uX.z > 1.5 ? t.a : 1.0); return; }
   #ifdef INSIDE
   if (!gl_FrontFacing) col *= 0.32;
   #endif
@@ -115,13 +115,13 @@ function* ldSteps(B, light) {
   B.lamps.filter(l => l.r > 0.15).slice(0, 4).forEach((l, i) => LD.env.main.uLm.value[i].set(l.x, l.y, l.z, 1));
   const LM = B.LM, L = light.L.slice(); for (let y = LM.H - 3; y < LM.H; y++) for (let x = LM.W - 3; x < LM.W; x++) { L[(y * LM.W + x) * 2] = L[(y * LM.W + x) * 2 + 1] = 255; } const white = [(LM.W - 1.5) / LM.W, (LM.H - 1.5) / LM.H];
   if (LD.tex.light) LD.tex.light.dispose(); LD.tex.light = new THREE.DataTexture(L, LM.W, LM.H, THREE.LuminanceAlphaFormat); Object.assign(LD.tex.light, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, unpackAlignment: 1 }); LD.tex.light.needsUpdate = true; yield;
-  const groups = new Map(), put = (k, p, info) => { let g = groups.get(k); if (!g) groups.set(k, g = Object.assign({ list: [] }, info)); g.list.push(ldPiece(p, light.V, white)); }; let i = 0; LD.slotParts = B.slots.map(() => []);
+  const groups = new Map(), put = (k, p, info) => { let g = groups.get(k); if (!g) groups.set(k, g = Object.assign({ list: [], late: [] }, info)); (p.free ? g.late : g.list).push(ldPiece(p, light.V, white)); }; let i = 0; LD.slotParts = B.slots.map(() => []);
   for (const p of B.parts) {
-    const t = LOBBY.FIN[p.fin].t; if (p.slot) LD.slotParts[p.slot.no].push(Object.assign(ldPiece(p, light.V, white), { tex: t })); else if (p.leaf) put('leaf|' + p.leaf.key + p.leaf.side, p, { tex: t, room: p.room, leaf: p.leaf }); else if (p.fan) put('fan|' + p.fan, p, { tex: t, room: p.room, fan: p.fan }); else put(p.room + '|' + t, p, { tex: t, room: p.room }); if (++i % 40 === 0) yield;
+    const t = LOBBY.FIN[p.fin].t; if (p.slot) LD.slotParts[p.slot.no].push(Object.assign(ldPiece(p, light.V, white), { tex: t, free: p.free })); else if (p.leaf) put('leaf|' + p.leaf.key + p.leaf.side, p, { tex: t, room: p.room, leaf: p.leaf }); else if (p.fan) put('fan|' + p.fan, p, { tex: t, room: p.room, fan: p.fan }); else put(p.room + '|' + t, p, { tex: t, room: p.room }); if (++i % 40 === 0) yield;
   }
   LD.mats = {}; const matOf = (t, room) => LD.mats[t + room] || (LD.mats[t + room] = ldMaterial(LD.tex[t], room, t === 'signs' ? { u: { uMode: { value: 1 } }, m: { transparent: true, depthWrite: false } } : null)); LD.matOf = matOf;
   for (const [k, g] of groups) {
-    const geo = ldGeometry(g.list), mt = g.fan ? ldMaterial(LD.tex.paper, g.room, { u: { uWay: { value: new THREE.Vector3(0.1, 0.1, 0.1) } } }) : matOf(g.tex, g.room), m = new THREE.Mesh(geo, mt); m.userData = { k, room: g.room }; m.renderOrder = g.tex === 'signs' ? 3 : g.tex === 'marble' ? 1 : 0;
+    const geo = ldGeometry(g.list.concat(g.late)), mt = g.fan ? ldMaterial(LD.tex.paper, g.room, { u: { uWay: { value: new THREE.Vector3(0.1, 0.1, 0.1) } } }) : matOf(g.tex, g.room), m = new THREE.Mesh(geo, mt); m.userData = { k, room: g.room }; ldFree(m, g.list, g.late); m.renderOrder = g.tex === 'signs' ? 3 : g.tex === 'marble' ? 1 : 0;
     if (g.leaf) { const l = g.leaf; geo.translate(-l.hinge.x, 0, -l.hinge.z); m.position.set(l.hinge.x, 0, l.hinge.z); LD.leaves.push({ key: l.key, side: l.side, m, a: 0 }); } if (g.fan) LD.fans[g.fan] = mt.uniforms.uWay.value;
     S.add(m); LD.batches.push(m); yield;
   }
@@ -130,10 +130,12 @@ function* ldSteps(B, light) {
     const m = LD.halo = new THREE.Mesh(g, ldMaterial(LD.tex.paper, 'main', { u: { uMode: { value: 2 } }, m: { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } })); m.frustumCulled = false; m.renderOrder = 5; S.add(m); }
   LD.books = []; yield;
 }
+// what stands free in the room comes last in its shape: from this point on (lobby-mirror.js)
+function ldFree(m, list, late) { if (late.length) m.userData.free = list.reduce((n, q) => n + q.n, 0); }
 // the books that stand and lie here: on: numbers of the places that are taken
 function ldBooks(on) {
   for (const m of LD.books) { LD.scene.remove(m); m.geometry.dispose(); } LD.books = [];
-  for (const t of ['paper', 'signs']) { const l = []; for (const i of on) l.push(...LD.slotParts[i].filter(q => q.tex === t)); if (!l.length) continue; const m = new THREE.Mesh(ldGeometry(l), LD.matOf(t, 'main')); m.renderOrder = t === 'signs' ? 2 : 0; LD.scene.add(m); LD.books.push(m); } LD.still = '';
+  for (const t of ['paper', 'signs']) { const l = [], late = []; for (const i of on) for (const q of LD.slotParts[i]) if (q.tex === t) (q.free ? late : l).push(q); if (!l.length && !late.length) continue; const m = new THREE.Mesh(ldGeometry(l.concat(late)), LD.matOf(t, 'main')); ldFree(m, l, late); m.renderOrder = t === 'signs' ? 2 : 0; LD.scene.add(m); LD.books.push(m); } LD.still = '';
 }
 // ---------- what the polished stone mirrors: six small pictures of each room, taken by the room's own shader ----------
 function* ldMirror() {
