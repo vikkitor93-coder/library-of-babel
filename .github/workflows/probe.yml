@@ -1,0 +1,16 @@
+# Can the dictionaries be read by their names from the two places?
+name: probe
+on:
+  push:
+    branches: ['test-dict-probe']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          R=vikkitor93-coder/library-of-babel
+          for v in dictionaries/test-0 refs/dictionaries/test-0 dictionaries%2Ftest-0 refs%2Fdictionaries%2Ftest-0; do curl -s -o /tmp/x -w "%{http_code} %{size_download} jsdelivr $v\n" "https://cdn.jsdelivr.net/gh/$R@$v/README.md"; head -c 150 /tmp/x; echo; done
+          for i in $(seq 1 120); do curl -s -o /dev/null -w "%{http_code}\n" "https://raw.githubusercontent.com/$R/refs/dictionaries/test/langs.json?$i"; done | sort | uniq -c
