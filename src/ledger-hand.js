@@ -44,7 +44,7 @@ function bookFrom(b) { // where it stands, in the camera's frame (to fly from th
   return { p: p.multiplyScalar(LEDG.K), q };
 }
 function bookShow(b, from, fresh) {
-  if (LEDG.want) ledClose(true); bookBuild(); watchHide(); BK.c = b; BK.from = from; BK.fresh = fresh; BK.want = 1; BK.open = 0; BK.back = false; BK.head = null; BK.text = null; bookRedraw();
+  if (LEDG.want) ledClose(true); ledFar(); bookBuild(); watchHide(); BK.c = b; BK.from = from; BK.fresh = fresh; BK.want = 1; BK.open = 0; BK.back = false; BK.head = null; BK.text = null; bookRedraw();
   immInputOff(); lensTo(1, true); if (input.mouseLook) { if (document.pointerLockElement) IMM.unlock = true; stopMouseLook(); } $('ledTouch').classList.add('on'); immHintGone();
   const key = keyOf(b.floor, b.seg, b.side) + '|' + b.shelf + '|' + b.vol + '|' + layoutSig(); BK.key = key; BK.head = b.head != null ? b.head : null;
   if (!bookNumNow(b)) bookNum(b).then(() => bookRedraw()).catch(() => { });
@@ -71,7 +71,7 @@ function bookFrame(dt) {
   const seen = IMM.on && (BK.open > 0) && !sheetCovers() && !FP.on; r.root.visible = seen; if (!seen) { ledInkFrame(r, false); if (!BK.want && BK.open === 0) r.pool.forEach(ledFree); if (!BK.want && BK.open === 0) { BK.back = false; if (BK.putBack) { putBookBack(BK.putBack); BK.putBack = null; } } return; }
   ledLamp(r); const f = ledFit(), W = r.o.W, G = r.o.G, ox = LEDG.two ? 0 : (G + W) / 2, u = ledSmooth(BK.open), k = BK.open;
   if (BK.from && (BK.want || BK.back)) { // between the shelf and your hands
-    _lq.a.setFromEuler(_lq.e.set(-LEDG.TILT, 0, 0)); const pO = _lq.v.set(ox, f.y, -f.d).multiplyScalar(LEDG.K);
+    _lq.a.setFromEuler(_lq.e.set(-LEDG.TILT, 0, 0)); const pO = _lq.v.set(ox + LEDZ.x, f.y + LEDZ.y, -f.d / LEDZ.z).multiplyScalar(LEDG.K);
     r.root.position.copy(BK.from.p).lerp(pO, u); r.root.quaternion.copy(BK.from.q).slerp(_lq.a, u); r.root.scale.setScalar(LEDG.K); ledFold(r, 1 - ledSmooth(Math.max(0, Math.min(1, (k - 0.35) / 0.65)))); r.root.updateMatrix();
   } else ledPlace(r, k, ox, 1 - ledSmooth(Math.max(0, Math.min(1, (k - 0.3) / 0.7))));
   if (BK.head == null && BK.key) { const h = HEADS.get(BK.key); if (h != null) { BK.head = h; bookRedraw(); } }
