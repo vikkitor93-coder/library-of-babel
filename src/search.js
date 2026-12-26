@@ -112,11 +112,14 @@ const skVols = b => b.set && b.set.vols.length > 1 ? b.set.vols : null;
 function skOpen(text) {
   const b = st.book; if (!b || SK.moving) return; if (navStack[navStack.length - 1] !== 'reader') { if (!navStack.includes('reader')) return; while (navStack[navStack.length - 1] !== 'reader') goBack(); }
   wdShut(); typeBox(false); flipStop(); const fresh = !SK.on; SK.on = true; SK.k = b.set ? b.set.k : 0; if (fresh) { SK.cur = SK.here = -1; SK.from = null; SK.out = false; }
-  $('reader').classList.add('seek'); skEl.classList.remove('hidden'); $('skAll').classList.toggle('hidden', !skVols(b)); if (!skVols(b)) SK.all = false; if (text != null) $('skIn').value = text; else if (fresh && b.skQ) $('skIn').value = b.skQ;
+  $('reader').classList.add('seek'); skEl.classList.remove('hidden'); if (fresh) skHead(true); $('skAll').classList.toggle('hidden', !skVols(b)); if (!skVols(b)) SK.all = false; if (text != null) $('skIn').value = text; else if (fresh && b.skQ) $('skIn').value = b.skQ;
   skPaint(); skList(true); $('skIn').focus({ preventScroll: true }); $('skIn').select(); skReady(b).catch(() => { }); if ($('skIn').value.trim()) skRun(0); else skNone();
 }
+function skHead(on) { // the head under the line is made as high as the line, so that it covers nothing of the book
+  const h = $('reader').querySelector('.sh-head'), was = h.offsetHeight; h.style.minHeight = on ? $('skBar').offsetHeight - 3 + 'px' : ''; const d = h.offsetHeight - was; if (!d) return; if (RV.on) flowEl.scrollTop += d; else fitPage(); if (SP.on) spreadFit();
+}
 function skClose() { // the marks go; where he is now stays, with "Back to page ..." if he has moved
-  if (!SK.on) return; SK.on = false; SK.sig = ''; SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; SK.from = null; const b = st.book; if (b) { b.skQ = $('skIn').value; b.sk = null; } $('skIn').value = ''; if (!SK.moving) call('seekEnd', {}).catch(() => { }); if (st.book) trailShow();
+  if (!SK.on) return; SK.on = false; SK.sig = ''; SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; SK.from = null; const b = st.book; if (b) { b.skQ = $('skIn').value; b.sk = null; } $('skIn').value = ''; if (!SK.moving) call('seekEnd', {}).catch(() => { }); if (st.book) trailShow();
 }
 function skBackKey() { if (!SK.on) return false; if (SK.list && SK.cur >= 0) skList(false); else skClose(); return true; }   // Esc, and the phone's back button (play.js, goBack): first the list, then the search
 function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; skClean(); skPaint(); skRows(); }
@@ -130,7 +133,7 @@ function skFit() { // the list ends above the keyboard. Chrome leaves the page a
   if (!SK.on || !SK.list) return; const vv = window.visualViewport, foot = vv && vv.scale < 1.05 ? Math.min(innerHeight, vv.offsetTop + vv.height) : innerHeight, box = $('skBox'), r = $('reader').getBoundingClientRect(), room = Math.min(foot, r.bottom) - box.getBoundingClientRect().top;
   skEl.classList.toggle('low', room < 190); box.style.maxHeight = Math.max(60, Math.min(room, r.width > 700 && room > 420 ? Math.max(300, room * 0.62) : room)) + 'px'; box.style.height = box.style.maxHeight; skRows();
 }
-if (window.visualViewport) { visualViewport.addEventListener('resize', skFit); visualViewport.addEventListener('scroll', skFit); } addEventListener('resize', skFit);
+if (window.visualViewport) { visualViewport.addEventListener('resize', skFit); visualViewport.addEventListener('scroll', skFit); } addEventListener('resize', () => { if (SK.on) { $('reader').querySelector('.sh-head').style.minHeight = $('skBar').offsetHeight - 3 + 'px'; skFit(); } });
 const skAt = i => { for (const p of SK.parts) { const n = p.hits.length / 2; if (i < n) return { part: p, i, s: p.hits[2 * i], e: p.hits[2 * i + 1] }; i -= n; } return null; };
 // the words around a place: with the real letters where the text is known, else as they stand on the page
 function skSnip(h) {
@@ -202,7 +205,7 @@ function skSee() { const m = $('pageText').querySelector('mark.sk.on'), g = $('p
 async function skMove(h, i) { // a place in another volume: that volume opens, and the search goes with it
   const b = st.book, set = b.set, k = h.part.k, page = Math.floor(h.s / BM.PAGE), keep = { parts: SK.parts, n: SK.n, q: SK.q, all: SK.all, text: $('skIn').value }; SK.moving = true;
   try { if (set.ser) await frontRead(set.vols[k].id, 'en', { page }); else await openVolume(set, k, page); } finally { SK.moving = false; }
-  const now = st.book; if (!now || now === b) return; if (now.set) now.set.keys = set.keys; SK.on = true; SK.k = k; SK.from = null; SK.out = false; Object.assign(SK, { parts: keep.parts, n: keep.n, q: keep.q, all: keep.all, cur: i, here: h.i, busy: false }); $('skIn').value = keep.text; SK.sig = [keep.text, SK.exact, SK.words, SK.all, k].join('|'); $('reader').classList.add('seek'); skEl.classList.remove('hidden'); $('skAll').classList.remove('hidden');
+  const now = st.book; if (!now || now === b) return; if (now.set) now.set.keys = set.keys; SK.on = true; SK.k = k; SK.from = null; SK.out = false; Object.assign(SK, { parts: keep.parts, n: keep.n, q: keep.q, all: keep.all, cur: i, here: h.i, busy: false }); $('skIn').value = keep.text; SK.sig = [keep.text, SK.exact, SK.words, SK.all, k].join('|'); $('reader').classList.add('seek'); skEl.classList.remove('hidden'); skHead(true); $('skAll').classList.remove('hidden');
   for (const p of keep.parts) if (!p.snip) { const r = await skVolume(now, p.k, keep.text).catch(() => null); if (r) p.snip = r.snip; } if (st.book !== now) return; skList(false); skAgain(); skPaint(); skShow(h.s);
 }
 
