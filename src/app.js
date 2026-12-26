@@ -1,7 +1,7 @@
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.0.0', RELEASE = '34b';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,7 +23,7 @@ window.addEventListener('unhandledrejection', ev => logError('Promise: ' + (ev.r
 $('errClose').onclick = () => $('errbar').classList.add('hidden');
 
 let toastT = 0;
-function toast(msg, ms, hint) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; document.body.classList.add('said'); document.body.classList.toggle('hinting', !!hint); clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; document.body.classList.remove('said'); }, ms || 2200); }   // while falling a message takes the readout's line (class said); a hint (how to walk) is not shown over an open sheet
+function toast(msg, ms, hint) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; document.body.classList.add('said'); document.body.classList.toggle('hinting', !!hint); clearTimeout(toastT); if (window.notesLay) window.notesLay(); toastT = setTimeout(() => { t.style.opacity = 0; document.body.classList.remove('said'); }, ms || 2200); }   // while falling a message takes the readout's line (class said); a hint (how to walk) is not shown over an open sheet
 async function copyText(s, what, blocked) {
   let ok = false; try { await navigator.clipboard.writeText(s); ok = true; } catch (e) { ok = copyOld(s); }
   if (ok) { toast((what || 'Text') + ' copied'); return true; } if (blocked) blocked(); else showCopy(s); return false;
@@ -398,7 +398,7 @@ async function boot(hot) {
   if (FP.late) { clearTimeout(FP.late); FP.late = 0; if (!again) FP.show(); } else if (!again && !FP.on && hot && hot.recipe && START.tries) { FP.show(); document.body.classList.add('infront'); } if (again && FP.on) { FP.skip(); document.body.classList.remove('infront'); }
   if (FP.direct && (START.tries || again)) { FP.direct = null; $('plFirst').classList.add('hidden'); if (!again) { FP.show('home'); document.body.classList.add('infront'); } }   // the last start broke off: not straight into the next one
   if (BUILD.kind !== 'app') try { const t = BabelStore.layout.unpack(await BabelStore.get('layout')); if (t) { TPL = t; G = TPL.g; } } catch (e) { logError('The saved room layout could not be used: ' + e.message); }   // before anything is built from it
-  startWorker(); workerGo();
+  startWorker(); workerGo(); if (FP.wantIn || FP.direct || FP.on && !aheadNot()) LK.load();      // the pictures are unpacked beside the page's own thread while the rest of this goes on
   const tm = LK.times = {}; LS.set('autoLevel', 1);   // nothing of the 3D view is touched here: that begins when he goes in (worldGo, start.js)
   /*@dev*/ if (devOn) setDev(true); /*@/dev*/
   const saved = (hot && hot.recipe) ? hot : LS.get('state', null);

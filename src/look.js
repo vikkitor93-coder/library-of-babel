@@ -154,7 +154,7 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   uEmA: { value: new THREE.Vector4(0, 0, 1, 1) }, uEmD: { value: new THREE.Vector4() }, uLast: { value: new THREE.Vector4() },   // where the books end (edges.js, edgeUniforms)
   tLeather: { value: LKX.flat }, tGap: { value: LKX.black },          // leather grain; which places on the shelves near by are empty
   // people come and go softly (npc.js): where you stand (x, feet), [x: gone, 1 / fade length, y: gone, 1 / fade length], the clock for those who appear
-  uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 },
+  uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 }, uPAll: { value: 1 },
   uLowY: { value: -1e9 },   // the ground of the library, when it is near: nothing of the building goes below it (world.js, render)
   uRealK: { value: new THREE.Vector4(1, 0, 0, 0) }   // how much of the real gallery around you is drawn (world.js, render): x out over the chasm it gives way to the far view, as a fine dither; y your height in floors, z beside your own gallery the floors over and under you fade by their distance
 });
@@ -258,7 +258,7 @@ varying vec3 vRp, vRn;
 attribute vec4 gi; attribute float occ;
 uniform vec4 uG; uniform vec4 uFin2; uniform float uLowY;
 #ifdef FADES
-uniform vec2 uPRef; uniform vec4 uPFade; uniform float uPT; varying float vFade;
+uniform vec2 uPRef; uniform vec4 uPFade; uniform float uPT, uPAll; varying float vFade;
 #endif
 void main() {
   vec3 p = position, n = normal; vec3 mx = modelMatrix[3].xyz; float turned = modelMatrix[0][0];
@@ -287,7 +287,7 @@ void main() {
       born = instanceMatrix[0][3];   // npcFill: when this one appeared (0 = long ago); no other use is made of this place
     #endif
     vFade = clamp((uPFade.x - abs(mx.x - uPRef.x)) * uPFade.y, 0.0, 1.0) * clamp((uPFade.z - abs(floor((mx.y + 0.31) / uG.y) * uG.y - uPRef.y)) * uPFade.w, 0.0, 1.0);
-    if (born > 0.0) vFade *= clamp((uPT - born) * 2.0, 0.0, 1.0);
+    if (born > 0.0) vFade *= clamp((uPT - born) * 2.0, 0.0, 1.0); vFade *= uPAll;      // uPAll: when he did not wait for them, all of them come in together (npc.js, npcLater)
   #endif
   vec4 w = modelMatrix * vec4(p, 1.0);
   #if defined(USE_INSTANCING) && !defined(PEOPLE)
@@ -825,15 +825,24 @@ function lkBaked(o, src, parts) {
 }
 
 // ---------- finishing: bloom, vignette, fine dither ----------
-const POST = { mark: (8 / 255).toFixed(7), rt: null, b: [], t: null, w: 0, h: 0, ms: 0, scn: null, cam: null, quad: null };
+const POST = { mark: (8 / 255).toFixed(7), glow: (10 / 255).toFixed(7), rt: null, b: [], t: null, w: 0, h: 0, ms: 0, scn: null, cam: null, quad: null };
 const POST_VS = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const POST_RAY = 'uniform mat3 uARot; uniform vec2 uATan; varying vec2 vUv; varying vec3 vRay; void main() { vUv = position.xy * 0.5 + 0.5; vRay = uARot * vec3(position.xy * uATan, -1.0); gl_Position = vec4(position.xy, 0.0, 1.0); }';
 function postMat(fs, u, ext) { return new THREE.ShaderMaterial({ uniforms: u, vertexShader: ext ? POST_RAY : POST_VS, fragmentShader: 'varying vec2 vUv;\n' + (ext ? farSource(fs, {}) : fs), depthTest: false, depthWrite: false, extensions: ext || {} }); }
 function postInit() {
   POST.scn = new THREE.Scene(); POST.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   POST.quad = new THREE.Mesh(g, null); POST.quad.frustumCulled = false; POST.scn.add(POST.quad); const V2 = () => new THREE.Vector2(), V3 = () => new THREE.Vector3();
-  // first step down (4x): keep what the materials marked as light (alpha), plus a little of anything nearly white
-  POST.down0 = postMat('uniform sampler2D t; uniform vec2 px; vec3 f(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; float w = max(0.0, dot(l, vec3(0.3, 0.5, 0.2)) - 0.93); return l * max(0.0, 1.0 - c.a - ' + POST.mark + ') * 1.55 + l * w * 0.5; } void main() { gl_FragColor = vec4(sqrt(0.25 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0))) * 0.5), 1.0); }', { t: { value: null }, px: { value: V2() } });
+  // first step down (4x): keep what the materials marked as light (alpha), plus a little of anything nearly white. At night (dy below 1), when only lamps glow, every pixel is read by itself, one
+  // read for each, and gives as much light as is lamp in it. A far lamp is a dot of a few pixels: from colours and marks averaged beforehand, as by day (four reads for sixteen pixels), it got up
+  // to sixteen times the glow when it stood just between them as when it stood across them, and its halo blinked with every hair the view moved
+  POST.down0 = postMat(`uniform sampler2D t; uniform vec2 px; uniform float dy;
+    vec3 f(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; float w = max(0.0, dot(l, vec3(0.3, 0.5, 0.2)) - 0.93), a = 1.0 - c.a; if (dy < 0.999) a = max(0.0, a - ${POST.glow}) / (1.0 - ${POST.glow}); return l * max(0.0, a - ${POST.mark}) * 1.55 + l * w * 0.5; }
+    vec3 one(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; float g = max(0.0, 1.0 - c.a - ${POST.glow}) / (1.0 - ${POST.glow}); return l * (g * 1.26 / max(max(l.r, max(l.g, l.b)), max(g, 0.02)) + max(0.0, dot(l, vec3(0.3, 0.5, 0.2)) - 0.93) * 0.5); }
+    void main() {
+      vec3 s = vec3(0.0), n = s; if (dy > 0.0) s = 0.25 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0)));
+      if (dy < 0.999) { for (int i = 0; i < 16; i++) { float k = float(i), y = floor(k * 0.25); n += one(vec2(k - 4.0 * y, y) - 1.5); } s = mix(n * 0.0625, s, dy); }
+      gl_FragColor = vec4(sqrt(s * 0.5), 1.0);
+    }`, { t: { value: null }, px: { value: V2() }, dy: { value: 1 } });
   POST.down = postMat('uniform sampler2D t; uniform vec2 px; vec3 f(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; return c * c; } void main() { gl_FragColor = vec4(sqrt(0.5 * f(vec2(0.0)) + 0.125 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0)))), 1.0); }', { t: { value: null }, px: { value: V2() } });
   // step up: soften and add the wider glow
   POST.up = postMat('uniform sampler2D t, t2; uniform vec2 px; uniform float k; vec3 f(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; return c * c; } void main() { vec3 a = 0.25 * f(vec2(0.0)) + 0.125 * (f(vec2(1.0, 0.0)) + f(vec2(-1.0, 0.0)) + f(vec2(0.0, 1.0)) + f(vec2(0.0, -1.0))) + 0.0625 * (f(vec2(1.0, 1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, -1.0))); vec3 b = texture2D(t2, vUv).rgb; gl_FragColor = vec4(sqrt(mix(b * b, a, k)), 1.0); }', { t: { value: null }, t2: { value: null }, px: { value: V2() }, k: { value: 0.55 } });
@@ -844,7 +853,9 @@ function postInit() {
     float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec4 q0 = texture2D(t, vUv); ` + grow + `
-      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x; if (uLn > 0.5 && m > 0.06 && (abs(uAEye.z) < uG.z || sign(uAEye.z) * vRay.z < 1.5 * (abs(uLX.z) + abs(uLY.z)))) { // across the chasm, not into our own gallery, where a trace of glow could look like the mark
+      float x = (1.0 - q0.a) / ${POST.mark}, m = x > 1.0 ? max(0.0, 5.0 - 4.0 * x) : x;
+      if (uLn > 0.5 && m > 0.06 && uGS.w < 0.999) { float y = (1.0 - texture2D(t, (floor(vUv / px) + 0.5) * px).a) / ${POST.mark}; if (y < 0.05 || y > 1.2) m = 0.0; }      // at the rim of a lamp the glow falls to nothing within a pixel, and somewhere on the way it is as large as the mark: single grey dots stood there, now here, now there. So the pixel itself is asked
+      if (uLn > 0.5 && m > 0.06 && (abs(uAEye.z) < uG.z || sign(uAEye.z) * vRay.z < 1.5 * (abs(uLX.z) + abs(uLY.z)))) { // across the chasm, not into our own gallery, where a trace of glow could look like the mark
         vec3 hi = lkSrgb(farAgain(vRay, uAX, uAY)), e = abs(hi - c); if (m > 0.94 && max(e.r, max(e.g, e.b)) < 0.3) c = hi; else c += m * (hi - lkSrgb(farAgain(vRay, uLX, uLY))); }
       vec3 l = c * c, b = texture2D(tb, vUv).rgb; b = b * b * 2.0 * kb; l = 1.0 - (1.0 - l) * (1.0 - min(b, 0.98));
       vec2 q = (vUv - 0.5) * vec2(min(1.0, asp * 1.35), 1.0); float v = 1.0 - vg * smoothstep(0.12, 0.92, dot(q, q) * 2.6); c = sqrt(l * v);
@@ -879,7 +890,7 @@ function postSize(w, h, ms) {
 }
 function postPass(mat, src, dst, src2) { const u = mat.uniforms; u.t.value = src.texture; if (u.px) u.px.value.set(1 / src.width, 1 / src.height); if (src2) u.t2.value = src2.texture; POST.quad.material = mat; renderer.setRenderTarget(dst); renderer.render(POST.scn, POST.cam); }
 // where a finished picture goes: to the screen, or, while something else is on it (the lobby) and the library is made ready behind it, into a small picture nobody sees
-const lkOut = () => typeof LOB !== 'undefined' && (LOB.on || LOB.opening) ? LK.out0 || (LK.out0 = new THREE.WebGLRenderTarget(64, 64)) : null;
+const lkOut = () => typeof LOB !== 'undefined' && (LOB.on || LOB.opening || veiled() && !LK.toCanvas) ? LK.out0 || (LK.out0 = new THREE.WebGLRenderTarget(64, 64)) : null;
 const lkSizeV = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
 function lkRender(scn, cam) {
   const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(lkOut()); renderer.render(scn, cam); LK.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, kind: 'full' }; return; } LK.sizeOf(T.pr, lkSizeV); renderer.setClearColor(0x000000, 1); const grown = renderer.domElement.width > lkSizeV.x + 1, fine = grown && LK.big();      // enlarged with crisp edges on a large screen; for a phone nine reads for every pixel of the screen are too much
@@ -891,7 +902,7 @@ function lkRender(scn, cam) {
   for (const [x, y, w, h] of [[u.uAX, u.uAY, cv.width, cv.height], [u.uLX, u.uLY, lkSizeV.x, lkSizeV.y]]) { x.value.set(2 / (P[0] * w), 0, 0).applyMatrix3(m); y.value.set(0, 2 / (P[5] * h), 0).applyMatrix3(m); }      // how the ray changes from one pixel to the next, on the screen and in the picture
   if (!Q.post && !grown) { postPass(POST.copy, POST.rt, dst); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
   if (!Q.post) { u.tb.value = LKX.black; u.kb.value = 0; u.vg.value = 0; postPass(om, POST.rt, dst); renderer.autoClear = ac; LK.stats = { calls, tris, kind }; return; }
-  postPass(POST.down0, POST.rt, B[0]); postPass(POST.down, B[0], B[1]); postPass(POST.down, B[1], B[2]); postPass(POST.down, B[2], B[3]);
+  POST.down0.uniforms.dy.value = LK.U.uGS.value.w; postPass(POST.down0, POST.rt, B[0]); postPass(POST.down, B[0], B[1]); postPass(POST.down, B[1], B[2]); postPass(POST.down, B[2], B[3]);
   postPass(POST.up, B[3], S[2], B[2]); postPass(POST.up, S[2], S[1], B[1]); postPass(POST.up, S[1], S[0], B[0]);
   u.tb.value = S[0].texture; u.kb.value = LK.bloom; u.vg.value = LK.vig; postPass(om, POST.rt, dst);
   renderer.autoClear = ac; LK.stats = { calls, tris, kind };
@@ -901,7 +912,7 @@ function lkRender(scn, cam) {
 // once and kept with its depth. Every later picture is that one, plus what can move: people, railings in front of them, clocks, dust, things in the hand.
 // Nothing at all moving in sight: no drawing. The first picture after a stop is made exactly like one in motion, so stopping never shows.
 const STILL = LK.still = { on: true, key: new Float64Array(0), n: 0, kept: false, rt: null, calls: 0, tris: 0, dyn: '' };
-const stillOwn = new Set(['uPT', 'uPRef', 'uPFade', 'uTab', 'uRes', 'uRot', 'uTan', 'uOn']);   // these belong to the people, or follow from the camera
+const stillOwn = new Set(['uPT', 'uPAll', 'uPRef', 'uPFade', 'uTab', 'uRes', 'uRot', 'uTan', 'uOn']);   // these belong to the people, or follow from the camera
 function stillKey(scn, cam) { // true: all numbers behind the building's picture are those of the picture before
   let k = STILL.key, n = 0, same = true; const put = v => { if (n >= k.length) { const q = new Float64Array(n * 2 + 64); q.set(k); k = STILL.key = q; same = false; } if (k[n] !== v) { k[n] = v; same = false; } n++; };
   const val = v => { if (v == null) put(-1); else if (typeof v === 'number') put(v); else if (typeof v === 'boolean') put(v ? 1 : 0); else if (v.isTexture) { put(v.id); put(v.version); } else if (v.elements) v.elements.forEach(put); else if (Array.isArray(v)) v.forEach(val); else if (v.x != null) { put(v.x); put(v.y); if (v.z != null) put(v.z); if (v.w != null) put(v.w); } };
@@ -986,7 +997,7 @@ LK.setQuality = (name, quiet) => {
 // settles on is remembered for the next visit.
 function lkAutoTick() {
   const A = LK.auto, now = performance.now(), dt = (now - (A.last || now)) / 1000; A.last = now;
-  if (LK.quality !== 'Auto' || SAFE.on || document.hidden || dt > 1.2 || dt <= 0 || ed.on || sheetOpen()) { A.n = A.sum = 0; return; }   // with a panel open the view draws less often, so frame times say nothing about the phone
+  if (LK.quality !== 'Auto' || SAFE.on || document.hidden || dt > 1.2 || dt <= 0 || ed.on || sheetOpen() || START.hold3D || LATER.list.length) { A.n = A.sum = 0; return; }   // (hold3D: the last picture stands while shaders are made, nothing is drawn) with a panel open the view draws less often, so frame times say nothing about the phone
   if (LK.stats && LK.stats.kind && LK.stats.kind !== 'full') return;       // a kept picture costs next to nothing: only pictures in motion say how fast the phone is
   if (A.wait > 0) { A.wait -= dt; return; }                                // the first frames after a change do not count
   if (A.n === 0) A.m1 = A.m2 = 0; A.n++; A.sum += dt; A.capT -= dt; if (dt > A.m1) { A.m2 = A.m1; A.m1 = dt; } else if (dt > A.m2) A.m2 = dt;

@@ -26,17 +26,18 @@ function goodTrying(k, name, fps) { if (name === 'Auto' || name === 'Safe' || do
 function goodTried() { GOOD.mark = 0; if (LS.get('tryNow', null)) LS.set('tryNow', null); }
 window.addEventListener('pagehide', () => { if (GOOD.mark) goodTried(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && GOOD.mark) goodTried(); });
 // he has tapped a setting himself: a new choice, so advice may come again, and what stood against it is forgotten
-function goodTouched(what) { const k = goodKind(goodNow()); GOOD.told.clear(); if (GOOD.kept.length) { GOOD.kept = []; LS.set('kept', null); } goodTried(); SAFE.told = false; SAFE.hard = 0; START.farLosses = 0; if (START.ask && START.ask.k === what) START.ask = null; if (GOOD.box) goodBox(null); return k; }
+function goodTouched(what) { const k = goodKind(goodNow()); GOOD.told.clear(); if (GOOD.kept.length) { GOOD.kept = []; LS.set('kept', null); } goodTried(); SAFE.told = false; SAFE.hard = 0; SAFE.at = []; SAFE.fresh = 0; START.farLosses = 0; if (START.ask && START.ask.k === what) START.ask = null; if (GOOD.box) goodBox(null); return k; }
 function qualityPicked(k) { // from LK.setQuality, when it was he who chose
-  hold('qual', null); START.as = START.up = null; goodTouched('qual'); if (scene3 && START.done && !LOB.on) goodTrying('qual', k);
+  viewNote('tapped: quality ' + k); START.before = null;   hold('qual', null); START.as = START.up = null; goodTouched('qual'); if (scene3 && START.done && !LOB.on) goodTrying('qual', k);
 }
 function goodReset(now) { GOOD.from = now; GOOD.n = 0; GOOD.ring.length = 0; GOOD.sum = 0; GOOD.prev = false; GOOD.heavy = 0; }
 // after every picture of the game loop in the library
 function goodTick() {
   const G = GOOD, now = performance.now(), dt = now - G.t, S = LK.stats, over = sheetOpen(); G.t = now; if (G.mark && !over && !document.hidden && --G.mark === 0) goodTried(); if (START.ask && !G.box && START.done && START.left <= 0 && !over && !document.hidden) goodAsk();
-  if (G.slow || over || document.hidden || !START.done || START.left > 0 || START.up || START.prep || START.hold3D || ed.on || FF.on || FF.k > 0 || pl.dead || SPEED.run || SAFE.on || window.__noRender || window.__forcePR || window.__farMax) { goodReset(now); return; }
-  const key = [LK.quality, LK.auto.i, FAR.level, LK.full, POST.w, POST.h].join(); if (key !== G.key) { G.key = key; goodReset(now); return; }
-  if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++;      // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
+  if (G.slow || over || document.hidden || !START.done || LATER.list.length || START.left > 0 || START.up || START.prep || START.hold3D || ed.on || FF.on || FF.k > 0 || pl.dead || SPEED.run || SAFE.on || window.__noRender || window.__forcePR || window.__farMax) { goodReset(now); return; }
+  const key = [LK.quality, LK.auto.i, FAR.level, LK.full, POST.w, POST.h].join(); if (key !== G.key) { G.key = key; viewNote('Auto', true); goodReset(now); return; }
+  // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop
+  if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++; if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
   const run = G.prev ? 1 : 0; G.prev = true;      // the first after a rest may look quick, because the chip has it still before it: enough to see that something is slow, not that it is good
   if (dt > 8000) { goodReset(now); return; } if (now - G.from < G.SETTLE || ++G.n < 3) return;
   G.ring.push([dt, FAR.level && farAcross() ? 1 : 0, run]); G.sum += dt; while (G.ring.length > 2 && G.sum - G.ring[0][0] >= 2500) G.sum -= G.ring.shift()[0]; if (G.sum < 2000 || now - G.look < 250) return; G.look = now;
@@ -58,24 +59,24 @@ function goodSlow(s, fps, back, own) {
   if (fps < 3) { if (s.lv) goodTrying('far', 'Full', fps); else if (s.q !== 'Auto') goodTrying('qual', s.q, fps); }
   GOOD.told.add(k); GOOD.slow = true; GOOD.r.cost = 1000 / fps; GOOD.r.end = performance.now(); clearTimeout(GOOD.idle);
   GOOD.idle = setTimeout(() => { if (!GOOD.slow) return; goodBox(null); if (s.lv && s.far === 'auto' && farPick() === 'auto' && FAR.level) farBack(1000 / fps); }, own ? 20000 : 8000);      // no answer: what Auto chose, Auto takes back
-  goodBox('Slow: ' + goodSay(fps) + '.', [[back ? 'Change back' : 'Change to Auto', () => goodBack(back, s, fps), true], ['Keep', () => { GOOD.kept.push(k); LS.set('kept', GOOD.kept.slice(-12)); goodTried(); if (s.lv && farPick() === 'auto') LS.set('farPick', 'full'); goodBox('Kept: ' + goodName(s) + '.', null, 1800); }]]);
+  viewNote('slow: ' + goodSay(fps)); goodBox('Slow: ' + goodSay(fps) + '.', [[back ? 'Change back' : 'Change to Auto', () => goodBack(back, s, fps), true], ['Keep', () => { GOOD.kept.push(k); LS.set('kept', GOOD.kept.slice(-12)); goodTried(); if (s.lv && farPick() === 'auto') LS.set('farPick', 'full'); goodBox('Kept: ' + goodName(s) + '.', null, 1800); }]]);
 }
 // one tap: the whole good set at once. Without one: Auto, from its lightest step
 function goodBack(g, from, fps) {
-  goodTried(); const to = g || { q: 'Auto', i: 0, far: 'auto', lv: 0, full: from.full, fps: 0 }; if (LK.full !== to.full) LK.setFull(to.full);
+  viewNote('tapped: change back'); goodTried(); const to = g || { q: 'Auto', i: from.q === 'Auto' && START.before || 0, far: 'auto', lv: 0, full: from.full, fps: 0 }; if (LK.full !== to.full) LK.setFull(to.full);
   if (!to.lv) { const p = to.far === 'simple' ? 'simple' : 'auto'; if (FAR.level && p === 'auto') farNote(1, false, 1000 / fps); LS.set('farPick', p); hold('far', null); farSimple(); START.farWhy = p === 'auto' ? 'slow' : ''; if (p === 'auto') LS.set('farView', null); }
   else if (farPick() !== to.far) { LS.set('farPick', to.far); START.farTop = Math.max(FAR.level, to.far === 'full' ? 2 : to.lv); farFull(); }
-  if (to.q === 'Auto') Object.assign(LK.auto, { i: to.i, cap: to.i, capT: 120, fail: true }); if (to.q === 'Auto' || LK.quality !== to.q) LK.setQuality(to.q); goodTried();
+  if (to.q === 'Auto') Object.assign(LK.auto, g ? { i: to.i, cap: to.i, capT: 120, fail: true } : { i: to.i, cap: LKA.length - 1, capT: 0, fail: false }); if (to.q === 'Auto' || LK.quality !== to.q) LK.setQuality(to.q); goodTried();
   goodBox(g ? 'Back to ' + goodName(to) + ', ' + goodSay(g.fps) + '.' : 'Now on Auto, simple far view.', null, 4500);
 }
 // ---------- the box ----------
 // Plain HTML over the picture. It answers when the finger comes down, not when it is lifted: at one picture a second that is the difference. Afterwards it stays a moment with the result, so that the rest of the tap ends in it
 function goodBox(text, acts, ms) {
-  let b = $('slowBox'); clearTimeout(GOOD.box); clearInterval(GOOD.count); GOOD.box = 0; GOOD.slow = GOOD.slow && !!acts; if (GOOD.r.sync && !GOOD.slow) { try { renderer.getContext().deleteSync(GOOD.r.sync); } catch (e) { } GOOD.r.sync = null; } if (text == null) { if (b) b.remove(); return; }
+  let b = $('slowBox'); clearTimeout(GOOD.box); clearInterval(GOOD.count); GOOD.box = 0; GOOD.slow = GOOD.slow && !!acts; if (GOOD.r.sync && !GOOD.slow) { try { renderer.getContext().deleteSync(GOOD.r.sync); } catch (e) { } GOOD.r.sync = null; } if (text == null) { if (b) { b.remove(); if (window.notesLay) window.notesLay(); } return; }
   if (!b) { b = document.createElement('div'); b.id = 'slowBox'; b.className = 'enamel'; b.setAttribute('role', 'alert'); document.body.appendChild(b); }
   const key = input.mouseLook; b.innerHTML = '<p>' + esc(text) + '</p>' + (acts ? '<div>' + acts.map((a, i) => '<button type="button" data-i="' + i + '"' + (a[2] ? ' class="main"' : '') + '>' + esc(a[0]) + (key ? ' <kbd>' + (i ? 'Esc' : 'Enter') + '</kbd>' : '') + '</button>').join('') + '</div>' : ''); GOOD.box = 1;
   let done = false; const act = i => { if (done || !acts || !acts[i]) return; done = true; GOOD.keys = null; const at = GOOD.box; acts[i][1](); if (GOOD.box === at) goodBox(null); }, on = e => { const q = e.target.closest('button'); e.stopPropagation(); if (q && !(e.button > 0)) { e.preventDefault(); act(+q.dataset.i); } };
-  b.onpointerdown = on; b.onclick = on; GOOD.keys = acts && key ? act : null; if (ms) GOOD.box = setTimeout(() => goodBox(null), ms); return b;
+  b.onpointerdown = on; b.onclick = on; GOOD.keys = acts && key ? act : null; if (ms) GOOD.box = setTimeout(() => goodBox(null), ms); if (window.notesLay) window.notesLay(); return b;
 }
 window.addEventListener('keydown', e => { if (!GOOD.keys || sheetOpen() || e.repeat) return; if (e.key === 'Enter') { e.preventDefault(); GOOD.keys(0); } else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); GOOD.keys(1); } }, true);      // with the mouse caught by the view there is no pointer to press a button with
 // the last time it hung, or hardly moved: he decides. Without an answer the safe one is taken after ten seconds
@@ -92,6 +93,24 @@ function goodRests(now) { // true: no picture this time
   return now - R.end < Math.min(4000, R.cost);
 }
 function goodDrawn(now) { /*@dev*/ if (GOOD.fake && goodWeight(goodNow()) > GOOD.fake) { const t = performance.now(); while (performance.now() - t < 900); } /*@/dev*/ if (!GOOD.slow) return; const g = renderer && renderer.getContext(); GOOD.r.at = now; if (g && g.fenceSync && !g.isContextLost()) { GOOD.r.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush(); } else GOOD.r.end = now; }
+// ---------- back to the view of the first start ----------
+// One tap: Auto for everything, and what the device remembers against a setting is forgotten, but not that the full view hung or was dropped by the chip: that would only happen again (Full tries it at once)
+function lookFirst() {
+  const r = farNo(), bad = r && r.v === START.farVer && (r.why === 'lost' || r.n1 || r.n2); LS.set('quality', 'Auto'); LS.set('farPick', 'auto'); LS.set('fullSharp', false); LS.set('held', null); LS.set('kept', null); LS.set('goodSets', null); LS.set('autoLevel3', 0); if (!bad) LS.set('farNo', null);
+  delete HELD.far; delete HELD.qual; Object.assign(GOOD, { sets: [], best: 0, kept: [] }); Object.assign(START, { as: null, ask: null, up: null, before: null, farMs: 0, farSeen: 0, farQuick: window.__farMax || 700, farRetry: false }); goodTouched('far'); viewNote('tapped: first view');
+  LK.full = false; farSimple(); const safe = SAFE.on; LK.quality = 'Auto'; Object.assign(LK.auto, { i: safe ? 0 : LK.auto.i, cap: LKA.length - 1, capT: 0, fail: false, n: 0, sum: 0, good: 0, kept: 0, wait: 0.5 }); if (!scene3) return; if (safe) leaveSafe(); else lkApplyQ(LKA[LK.auto.i]);
+  START.farTop = farAllowed(); START.farOff = !START.farTop; START.farWhy = START.farTop < 2 ? farReason() : ''; farFull(); toast('As at the first start: Auto for everything. It gets finer by itself within some seconds.', 5000);
+}
+// ---------- the last changes of the view, with their reason ----------
+// Kept on the device, twenty of them; they leave it only in the text that he copies himself (speed test). Steps of Auto are drawn together in one line
+const VIEWS = (l => Array.isArray(l) ? l.slice(-20) : [])(LS.get('views', null));
+function viewNote(why, steps) {
+  try {
+    const u = typeof LK === 'object' && LK.quality, now = u && scene3 && renderer ? qualityNow().replace(' pixels', '').replace('far view: ', '').replace(/, far lines.*/, '') : '', t = new Date().toTimeString().slice(0, 8), l = VIEWS[VIEWS.length - 1];
+    if (steps && (!l || l[2] === now)) return; if (steps && l[1] === 'Auto') { l[0] = t; l[2] = now; } else VIEWS.push([t, String(why).slice(0, 140), now]); while (VIEWS.length > 20) VIEWS.shift(); LS.set('views', VIEWS);
+  } catch (e) { }
+}
+const viewText = () => 'Last changes of the view, newest first:\n' + VIEWS.slice().reverse().map(v => v[0] + '  ' + v[1] + (v[2] ? '  [' + v[2] + ']' : '')).join('\n');
 // ---------- what the menu says about the picture quality ----------
 function qualSays() {
   const c = qualChosen(), u = LK.quality, H = HELD.qual, now = LK.now().replace(/, far view: [a-z ]+/, ''), again = ' Tap ' + (c === 'Auto' ? 'a quality' : c) + (H ? ' to try it again.' : ' to use it now.'); if (!now) return START.as && c !== START.as ? 'Chosen: ' + c + '. ' + START.as + ' is used for now.' : '';

@@ -32,6 +32,9 @@
   };
   fp.goHome = () => { if (history.state && history.state.fp) history.back(); else fp.page('home', { focus: true }); };
   window.addEventListener('popstate', () => { if (fp.on && fp.view !== 'home' && !document.querySelector('.sheet:not(.hidden)')) fp.page('home', { still: true, focus: true }); }, true);
+  // the keyboard: it lies over the page, so the page is made as high as what is left above it (nothing has to be scrolled to the writing line)
+  const vv = window.visualViewport, keys = () => { const up = !!vv && document.activeElement === $('fhText') && window.innerHeight - vv.height > 90; root.style.top = up ? vv.offsetTop + 'px' : ''; root.style.bottom = up ? 'auto' : ''; root.style.height = up ? vv.height + 'px' : ''; };
+  if (vv) { vv.addEventListener('resize', keys); vv.addEventListener('scroll', keys); $('fhText').addEventListener('blur', keys); }
   // ---------- what the buttons do ----------
   const later = (id, what) => { $(id).addEventListener('click', () => { if (!fp.ready) { const s = $(id).querySelector('small'); if (s) s.textContent = 'One moment\u2026'; } fp.do(what); }); };
   later('fpLobby', 'lobby'); later('fhGal', 'gallery'); later('fhStart', 'first'); $('fpBooks').onclick = () => fp.page('books', { focus: true }); $('fpHome').onclick = () => fp.goHome();

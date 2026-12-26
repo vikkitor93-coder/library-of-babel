@@ -349,7 +349,7 @@ function bookOf(p, e, id, si, fi, side, out) {
   b = { shelf: b.shelf, vol: v }; NB.slots.set(id, b); return b;
 }
 function npcBooks(force) {
-  if (!NPC.parts) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = !!NPC.off || !!(NPC.demo && NPC.demo.only), sig = npcSig();
+  if (!NPC.parts && !NPC.hold) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = !!NPC.off || !!(NPC.demo && NPC.demo.only), sig = npcSig();
   if (!force && time >= NB.from && time < NB.next && K[0] === EDGE.ver && K[1] === sig && K[2] === all && K[3] === NPC.extra.size) return;
   NB.key = [EDGE.ver, sig, all, NPC.extra.size]; NB.from = time; NB.t = performance.now(); NB.late = false; const day = Math.floor((time - 360) / 1440), m = time - 360 - day * 1440, out = []; let next = 1440;
   if (!all) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) { if (edgeStatA(fi, si) !== 1) continue; for (let side = 0; side < 2; side++) for (const p of peopleAt(fi, si, side)) {
@@ -667,7 +667,7 @@ function pushFor(e, s, R) {
 }
 function poseEntry(e, time, detail) {
   const s = poseAt(e.p, time, _js, detail); e.state = s;
-  drawPerson(e, _js, s); e.t = time; e.posed = true; e.fresh = true;
+  drawPerson(e, _js, s); e.t = time; e.posed = true; e.fresh = true; e.stale = false;
   const p = e.p; p.doing = DOING[s.pose === 'walk' && s.act !== 'stand' ? 'walk' : s.pose] || s.act; p.goal = s.act; NPC.posed++;
 }
 // rough place of a person without posing them (for the in-view test of people not drawn yet)
@@ -718,17 +718,35 @@ function npcSync(time) { // which rest areas are drawn, after a step or a change
 }
 // Everything about the people near you that takes long the first time, in steps: their shapes, who lives in the rest areas around, what they do today, how they look, and one by one the detailed bodies
 // of those who are close. npcRender finds it all made
+function* npcPlans(near) { // near: only what one needs to know about the books they have taken out
+  if (NPC.off || NPC.demo) return; const time = npcTime(), { SR, FR } = radii(), m = (time - 360) % 1440;
+  for (const [si, fi] of roomOrder(SR, FR)) for (let side = 0; side < 2; side++) {
+    if (edgeStatA(fi, si) !== 1 || near && (Math.abs(si) > 1 || Math.abs(fi) > 1)) continue; for (const p of peopleAt(fi, si, side)) { const { d } = npcFind(p, time); npcLook(p); if (Math.abs(si) <= 1 && Math.abs(fi) <= 1) for (const q of dayPlan(p, d)) if (ACTS[q.act].toss != null && q.tA <= m) { bookTimes(p, q); if (!q.bk) q.bk = handSlot(p, q); } if (!near && Math.abs(si) + Math.abs(fi) < 2) poseAt(p, time, _js, true); yield; }
+  }
+}
 function* npcSteps() {
-  if (!NPC.parts || !lib || NPC.off || NPC.demo) return; const time = npcTime(), { SR, FR } = radii(); camera.position.set(st.x, st.y + pl.eye, st.z); camera.rotation.set(st.pitch, st.yaw, 0);
-  for (const [si, fi] of roomOrder(SR, FR)) for (let side = 0; side < 2; side++) { if (edgeStatA(fi, si) !== 1) continue; const l = peopleAt(fi, si, side); for (const p of l) { npcFind(p, time); npcLook(p); } yield; }
-  const was = NEAR.first; for (let i = 0; i < 40; i++) { NEAR.one = true; try { npcRender(); } finally { NEAR.one = false; } yield; if (!NEAR.more) break; } NEAR.first = was;
+  if (!NPC.parts || !lib || NPC.off || NPC.demo) return; yield* npcPlans(); camera.position.set(st.x, st.y + pl.eye, st.z); camera.rotation.set(st.pitch, st.yaw, 0);
+  const time = npcTime(); npcReset(false); NPC.blank = true; NPC.dirty = false; NPC.lastSync = performance.now(); yield; npcSync(time); yield;      // as npcRender does it after a jump, but one person at a time
+  yield* npcPoses(time);
+  const was = NEAR.first; for (let i = 0; i < 40; i++) { NEAR.one = true; try { npcRender(); } finally { NEAR.one = false; } if (NPC.hold) NPC.group.visible = false; yield; if (!NEAR.more) break; } NEAR.first = was;
+}
+// Somebody waited for the library, so it was shown without its people: they are made now, and when everything of theirs is there they come in together, softly
+async function npcLater() {
+  NPC.hold = true; LK.U.uPAll.value = 0; await inPieces(npcShapes(), 'world', null, 'npcShapes'); npcRebuild(); NPC.group.visible = false; const l = []; { const q = PN.ready && nearSlot(); if (q && !q.e) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } }
+  NPC.group.traverse(m => { if (m.material) l.push(m); }); l.push(FARP.mesh); await shaderAsk(l); await breath('world'); await inPieces(npcSteps(), 'world', null, 'npcSteps'); await inPieces(useSteps(NPC.group), 'world', null, 'useSteps'); NPC.hold = false; NPC.fadeT = performance.now();
+}
+function* npcPoses(time) { for (const e of NPC.list) e.stale = true; NPC.lastTime = time; for (const e of NPC.list) { const dx = e.wx - st.x, dy = e.wy - st.y, dz = e.wz - st.z; if (!e.stale || npcFloorGone(e, st.y)) continue; poseEntry(e, time, dx * dx + 4 * dy * dy + dz * dz < 900); yield; } }
+// He comes back into the library after a while elsewhere (through the lobby's door): everybody has gone on meanwhile. Worked out while the picture goes dark; what is left then comes in the first pictures
+function* npcAgain() {
+  if (!NPC.parts || !lib || NPC.off || NPC.demo || NPC.hold) return; if (!NPC.cur || NPC.cur.segRef !== st.seg || NPC.cur.floorRef !== st.floor || !NPC.built || NPC.dirty || NPC.full) { yield* npcSteps(); return; }
+  const time = npcTime(); for (const e of NPC.list) { npcFind(e.p, time); approxPos(e, time); } yield; yield* npcPoses(time); for (let i = 0; i < 14; i++) { NEAR.one = true; NEAR.first = false; try { npcRender(); } finally { NEAR.one = false; } yield; if (!NEAR.more) break; }
 }
 function* npcShapes() { // the pieces everybody is made of (npcGeo): kept once they are made
   if (_npcG) return; PN.pieces(); yield; const S = ['torsoM', 'torsoF', 'robeM', 'robeF', 'headM', 'headF', 'beard'].concat(HAIRS.map(k => 'hair' + k)); for (const k of S) { PN.light(k); yield; }
   for (const k of ['uarmM', 'uarmF', 'uarmS', 'fslvM', 'fslvF', 'fslvS', 'farm', 'hand', 'thigh', 'shinB', 'foot']) { PN.light(k); PN.light(k, true); yield; } npcGeo.L = PG.light(); yield; npcGeo();
 }
 function npcRender() {
-  if (!NPC.parts || !lib) return; NPC.frame++;
+  if (!NPC.parts || !lib || NPC.hold && !NEAR.one) return; NPC.frame++; if (NPC.fadeT) { const u = Math.min(1, (performance.now() - NPC.fadeT) / 600); LK.U.uPAll.value = u; if (u === 1) NPC.fadeT = 0; }
   if (NPC.off) { NPC.parts.forEach(m => m.count = 0); NPC.group.visible = false; NPC.list = []; NPC.count = 0; NPC.cur = null; farpTick(0); return; }
   const t0 = performance.now(), time = npcTime(); NPC.posed = 0; NPC.group.visible = true;
   const { SR, FR } = radii(), B = NPC.built, step = cellStep();
@@ -744,6 +762,7 @@ function npcRender() {
   LK.U.uPRef.value.set(st.x, st.y); LK.U.uPFade.value.set(x1, 1 / (x1 - x0), (FR + 1) * H - 0.1, 1 / (H - 0.2)); LK.U.uPT.value = npcClock();
   const px = st.x - ox, py = st.y - oy, pz = st.z, side = sideOf(st.z), jump = NPC.lastTime == null || Math.abs(time - NPC.lastTime) > 0.5; let bath = false; NPC.lastTime = time;
   for (const e of NPC.list) {
+    if (jump) { e.stale = true; approxPos(e, time); }      // another hour (sleep, a long look elsewhere): where everyone is now. Whoever can be seen or is close is worked out in this picture, the others in the next few, or when they come into view
     const dx = e.wx - px, dy = e.wy - py, dz = e.wz - pz, d2 = dx * dx + dy * dy * 4 + dz * dz;
     _sph.center.set(e.wx + ox, e.wy + oy, e.wz); _sph.radius = 1.6; const vis = !camera || _frus.intersectsSphere(_sph);
     const close = d2 < 30 * 30 || (vis && e.near2); e.near = close; e.vis = vis; e.d2 = d2; e.d3 = dx * dx + dy * dy + dz * dz;
@@ -751,7 +770,7 @@ function npcRender() {
     // close: every frame; in view: every 3rd; out of view: every 8th (so nobody is far from where they should be when they come into view).
     // someone who keeps their place (reading, sitting, asleep) and is 10 m away or out of view: a third of that, until the moment they get up
     const q = e.state && e.state.until > e.state.m + time - e.t && (e.d3 > 100 * LENS.k * LENS.k || !vis) ? 3 : 1, turn = NPC.frame + e.idx;
-    if (jump || (close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) poseEntry(e, time, close); // after a time jump (sleep, skip) everyone at once
+    if (e.stale && (vis || close || turn % 6 === 0) || (close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) poseEntry(e, time, close);
     if (e.state && e.state.pose === 'toilet' && e.si === 0 && e.fi === 0 && e.side === side) bath = true;
   }
   npcNear(time); npcFill(); farpTick(time);

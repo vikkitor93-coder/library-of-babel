@@ -24,8 +24,8 @@ const startMark = step => { if (step !== START.step) START.marks.push([step, Mat
 async function bootWorld() {
   startMark('building');
   await inPieces(libSteps(function* () { yield 'shaders'; }), 'world', async ask => {
-    if (ask === 'shaders') { startMark('shaders'); await shaderAsk(matList()); await breath('world'); startMark('pictures'); }
-    if (ask === 'draw') { startMark('first use'); await shaderAsk(await inPieces(warmSteps(), 'world')); await drawEach(); await breath('world'); }
+    if (ask === 'shaders') { startMark('shaders'); await shaderAsk(matList(), true); await breath('world'); startMark('pictures'); }
+    if (ask === 'draw') { startMark('first use'); const rest = !later('things', async () => { await shaderAsk(await inPieces(warmSteps(false, true), 'world', null, 'warmSteps')); await drawEach(); }), there = shaderAsk(await inPieces(warmSteps(true, rest), 'world', null, 'warmSteps')); there.catch(() => { }); await inPieces(npcPlans(!!NPC.hold), 'world', null, 'npcPlans'); await there; await drawEach(); await breath('world'); }      // while the driver works: what the people do today
   });
   scene3 = true; if (!START.sized) { START.sized = true; window.addEventListener('resize', resize); } resize();
 }
@@ -37,17 +37,18 @@ function worldGo(quiet) {
   if (!quiet) { START.want = START.went = true; document.body.classList.remove('infront'); if (START.done) return worldShow(); startWay(); } if (worldP) return worldP; START.busy = true; START.failed = false;
   return worldP = (async () => {
     for (let go = 0; ; go++) { // from the start again if the chip has dropped the picture meanwhile: what lay on it is gone
-      const lost = PACE.lost; try { await worldMake(); break; } catch (e) { if (PACE.lost === lost || go > 1) throw e; await picBack(); if (!START.want && !LOB.on) { worldP = null; START.busy = false; aheadMarks(); return; } }
+      const lost = PACE.lost; try { await worldMake(); if (PACE.lost === lost) break; throw LOSTPIC; } catch (e) { scene3 = null; LATER.list = []; LATER.names = []; if (PACE.lost === lost || go > 1) throw e; await picBack(); if (!START.want && !LOB.on) { worldNone(); return; } }
     }
-    START.done = true; START.busy = false; if (START.want) worldShow();
-  })().catch(e => { logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
+    START.done = true; START.busy = false; if (START.want) worldShow(); laterRun();
+  })().catch(e => { if (veiled() && !START.want) { safeLog('the library could not be made ready ahead: ' + e.message); LS.set('aheadNo', { why: 'failed', at: Date.now(), step: START.step }); worldNone(); return; } logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
 }
+const worldNone = () => { worldP = null; START.busy = false; LS.set('starting', null); aheadMarks(); };      // as if nothing had been begun: his tap builds it, as it always did
 async function worldMake() {
   const tm = LK.times; startSay('Building the galleries…'); await breath('world'); LK.load();
   startMark('starting 3D'); if (!await init3DSoon('world')) { LS.set('starting', null); return; } await Promise.race([LK.ready, nap(6000)]); tm.images = Math.round(performance.now());
   for (const k in LK.TEX) { const x = LK.TEX[k]; if (x.image && x.image.width) { renderer.initTexture(x); await breath('world'); } }      // the pictures go to the chip one at a time
   if (LK.quality === 'Safe' || /[?&]safe=1/.test(location.search)) goSafe('asked for', true); await bootWorld(); tm.world = Math.round(performance.now());
-  setPlace(st.floor, st.seg, st.recipe); ensureSafe(); syncHeld(); booksChanged(); await breath('world'); await LK.warm(startSay); await bootDone(); tm.in = Math.round(performance.now()); redrawAllTex();
+  setPlace(st.floor, st.seg, st.recipe); await breath('world'); ensureSafe(); syncHeld(); booksChanged(); await breath('world'); await LK.warm(startSay); await bootDone(); tm.in = Math.round(performance.now()); redrawAllTex();
 }
 // the graphics chip gets its page of the canvas and the engine is started: two pieces, once, whoever needs it first
 let glP = null;
@@ -81,12 +82,12 @@ START.farQuick = window.__farMax || 700;   // the slowest of the ordinary shader
 START.farVer = (window.BABEL_BUILD && window.BABEL_BUILD.farVer) || '';
 const farPick = () => { const p = LS.get('farPick', 'auto'); return p === 'full' || p === 'simple' ? p : 'auto'; };
 const farNo = () => { const r = LS.get('farNo', null); return r && typeof r === 'object' ? r : null; };
-function farNote(to, hung, ms, v, part) {      // part: ms is what the far view alone takes (farCost), not a whole picture
+function farNote(to, hung, ms, v, part) {      // hung: true, or 'lost' (the chip dropped the picture). part: ms is what the far view alone takes (farCost), not a whole picture
   v = v === undefined ? START.farVer : v; const r = farNo(), same = r && r.v === v, n = { v, at: Date.now(), top: to - 1, n1: same && r.n1 || 0, n2: same && r.n2 || 0 };
-  if (hung) n['n' + to]++; else { n.slow = (same && r.slow || 0) + 1; n.ms = Math.round(ms || 0); if (part) n.part = 1; } LS.set('farNo', n);
+  if (hung === 'lost') { n.slow = (same && r.slow || 0) + 1; n.why = 'lost'; n.top = 0; } else if (hung) n['n' + to]++; else { n.slow = (same && r.slow || 0) + 1; n.ms = Math.round(ms || 0); if (part) n.part = 1; } LS.set('farNo', n);
 }
 const FARWAIT = [15 * 6e4, 864e5, 3 * 864e5, 7 * 864e5];      // after the first, second, third time it was too slow, and after every later one
-const farWait = r => r['n' + (r.top + 1)] > 0 ? 30 * 864e5 : FARWAIT[Math.min(r.slow || 1, 4) - 1];
+const farWait = r => r.why === 'lost' ? FARWAIT[Math.min(r.slow + 1, 4) - 1] : r['n' + (r.top + 1)] > 0 ? 30 * 864e5 : FARWAIT[Math.min(r.slow || 1, 4) - 1];      // a lost picture: a day at least
 function farAllowed() {      // the highest step Auto takes
   const r = farNo(); if (!r) return 2; const same = r.v === START.farVer; if (same && r.n1 >= 2) return 0;
   if (same && Date.now() - r.at < farWait(r)) return r.top; return same && r.n2 >= 2 ? 1 : 2;
@@ -100,7 +101,7 @@ const farRetrying = top => { const r = farNo(); return farPick() === 'auto' && !
 }
 if (HELD.far && farPick() !== 'full') { if (HELD.far.why === 'slow') farNote(1, false, 1000 / Math.max(0.2, HELD.far.fps || 1)); hold('far', null); }      // Auto has rules of its own
 if (HELD.far && HELD.far.v !== START.farVer) hold('far', null);      // other shaders: his choice is tried again
-const farReason = () => { const r = farNo(); return r && r['n' + (r.top + 1)] > 0 ? 'hung' : 'slow'; };
+const farReason = () => { const r = farNo(); return r && r.why === 'lost' ? 'lost' : r && r['n' + (r.top + 1)] > 0 ? 'hung' : 'slow'; };
 const farLimit = window.__farView ? 2 : farPick() === 'simple' ? 0 : HELD.far ? 0 : farPick() === 'full' ? (START.tries > 1 ? 0 : 2) : START.tries > 0 ? 0 : farAllowed();
 START.farTop = farLimit; START.farOff = farLimit === 0; START.farRetry = farRetrying(farLimit); if (farPick() === 'full') START.farQuick = 1e9;
 START.farWhy = HELD.far ? HELD.far.why : farLimit < 2 && farPick() === 'auto' ? (START.tries > 0 ? 'start' : farReason()) : '';      // why less is drawn than chosen (farSays)
@@ -113,21 +114,24 @@ const farAway = () => FAR.level > 1 || FARTRY.was === 'ok 1' ? 'ok 1' : null;   
 function farHidden() { if (!FARTRY.to) return; if (FARTRY.iv) farBeat(); clearInterval(FARTRY.iv); FARTRY.iv = 0; if (!FARTRY.stall) LS.set('farView', farAway()); }
 window.addEventListener('pagehide', farHidden);
 document.addEventListener('visibilitychange', () => { if (document.hidden) farHidden(); else if (FARTRY.to) { const s = FARTRY.stall; farMark(FARTRY.to); FARTRY.stall = s; } });
-// The picture was lost (safe.js). While a step was tried that counts like a hang; the second time in front of him with the real view up, too: it is left out from then on, and he is told
+// The picture was lost (safe.js). While a step was tried, or within a minute of the real view being put in place, that view is to blame (later: only the second time): it is left out from then on, he gets
+// exactly what he had before it (farBefore), and he is told
 function farLost(seen) {
-  const to = FARTRY.to || (seen && FAR.level && ++START.farLosses > 1 ? FAR.level : 0); FARTRY.gen++; FAR.made = {}; START.prep = null; if (!to || document.hidden) return; farNote(to, true); if (FARTRY.to) farUnmark(to > 1 ? 'ok 1' : null); START.farTop = farPick() === 'full' ? 0 : to - 1; START.farOff = true; START.farWhy = 'lost';
-  if (farPick() === 'full') hold('far', { why: 'lost', v: START.farVer }); setTimeout(() => toast('The graphics chip dropped the picture with the full far view, so the simple one is drawn. Menu, Picture quality, Full tries it again.', 8000), 1500);
+  const to = FARTRY.to || (seen && FAR.level && (performance.now() - START.putAt < 60000 || ++START.farLosses > 1) ? FAR.level : 0); FARTRY.gen++; FAR.made = {}; START.prep = null; if (!to || document.hidden) return; farNote(to, 'lost'); if (FARTRY.to) farUnmark(to > 1 ? 'ok 1' : null); START.farTop = 0; START.farOff = true; START.farWhy = 'lost';
+  if (farPick() === 'full') hold('far', { why: 'lost', v: START.farVer }); START.lostSay = 'The graphics chip dropped the picture with the full view, so you have the view from before it again.';
 }
 START.farLosses = 0; FAR.made = {};      // made: what each step that is ready costs, in ms for a million rays. One that is ready is put in place at once
-function farPut(to) { FAR.level = to; FAR.full = to > 1; LK.fit = true; FAR.mesh.material = to > 1 ? FAR.mat : to ? FAR.lite : FAR.easy; START.farN = 0; }
+function farPut(to) { if (to !== FAR.level) { START.putAt = performance.now(); viewNote('far view: ' + ['simple', 'full without fine detail', 'full'][to]); } FAR.level = to; FAR.full = to > 1; LK.fit = true; FAR.mesh.material = to > 1 ? FAR.mat : to ? FAR.lite : FAR.easy; START.farN = 0; }
 function farDrop() { FARTRY.gen++; START.prep = null; if (FARTRY.to) farUnmark(FARTRY.was); }      // whatever is being prepared or tried lets go at its next breath
 const farBusy = () => !SAFE.on && (FAR.level || 0) < START.farTop && (!!START.prep || FAR.asked && farPick() === 'full');
 function farSimple() {
-  START.farTop = 0; START.farOff = true; farDrop(); if (!FAR.mesh || !FAR.level) return; farPut(0); LK.farCap = START.easyCap;
+  START.farTop = 0; START.farOff = true; farDrop(); if (!FAR.mesh || !FAR.level) return; farPut(0); LK.farCap = START.easyCap; farBefore();
 }
+// Auto had to draw coarser for the real far view: without it, at once as fine as before
+function farBefore() { const b = START.before, A = LK.auto; START.before = null; if (b == null || LK.quality !== 'Auto') return false; Object.assign(A, { i: Math.max(A.i, b), cap: LKA.length - 1, capT: 0, fail: false, n: 0, sum: 0, good: 0, wait: 1.5 }); lkApplyQ(LKA[A.i]); return true; }
 // Far view under Picture quality. What is tapped last counts: anything else that is under way ends by itself
 function farChoose(p) {
-  LS.set('farPick', p); hold('far', null); START.farWhy = ''; goodTouched('far'); if (p === 'simple') { farSimple(); return; }
+  viewNote('tapped: far view ' + p); LS.set('farPick', p); hold('far', null); START.farWhy = ''; goodTouched('far'); if (p === 'simple') { farSimple(); return; }
   if (SAFE.on && LK.quality !== 'Safe') leaveSafe();      // Safe because of a fault: he wants to try again
   if (p === 'auto') { const seen = START.farSeen > 33 ? START.farSeen : 0, ms = seen || (START.farMs > START.farMax ? START.farMs : 0); if (FAR.level && ms) { farBack(ms, true, !seen); return; } }
   const top = p === 'full' ? 2 : Math.max(FAR.level || 0, farAllowed()); START.farTop = top; START.farOff = top === 0; START.farQuick = p === 'full' ? 1e9 : window.__farMax || 700; START.farRetry = farRetrying(top); START.farN = 0; if (p === 'auto' && top < 2) START.farWhy = farReason();
@@ -136,7 +140,7 @@ function farChoose(p) {
 }
 // Auto goes back to the simple view, and remembers for how long (farNo). It is tried again by itself: while he plays (farAgain), or at a later start
 function farBack(ms, quiet, part) { farNote(1, false, ms, undefined, part); farSimple(); START.farWhy = 'slow'; LS.set('farView', null); safeLog('the real far view was too slow here (' + Math.round(ms) + ' ms a picture): the simple one again'); if (!quiet) toast('Auto went back to the simple far view: the full one was too slow here.', 5000); }
-function farAgain() { if (!START.done || FP.on || FAR.asked || SAFE.on || SPEED.run || LOB.on || farPick() !== 'auto' || START.farWhy !== 'slow' || farAllowed() <= Math.max(FAR.level, START.farTop)) return; START.farTop = farAllowed(); START.farRetry = true; START.farWhy = ''; farFull(); }
+function farAgain() { if (!START.done || FAR.asked || SAFE.on || SPEED.run || LOB.on || farPick() !== 'auto' || START.farWhy !== 'slow' || farAllowed() <= Math.max(FAR.level, START.farTop)) return; START.farTop = farAllowed(); START.farRetry = true; START.farWhy = ''; farFull(); }
 setInterval(farAgain, 30000);
 // what the menu says under the buttons: what is chosen, what is drawn now, and why
 function farSays() {
@@ -166,7 +170,7 @@ async function farQuiet(off) {
   }
 }
 async function farFull() {
-  if (FAR.asked || !FAR.mesh || SPEED.run) return; FAR.asked = true;
+  if (FAR.asked || !FAR.mesh || SPEED.run || FP.on) return; FAR.asked = true;      // never behind the first screen: it can hang a device (farSoon: when he is inside)
   try { while (!SAFE.on && !SPEED.run && FAR.level < START.farTop) { const gen = FARTRY.gen; if (!await farStep(START.farTop > 1 && FAR.made[2] != null ? 2 : FAR.level + 1) && gen === FARTRY.gen) break; } } catch (e) { safeLog('the far view: ' + e.message); START.farTop = FAR.level; }
   FAR.asked = false; START.prep = null; if (START.farTold && FAR.level > 1) { START.farTold = false; if (!FP.on) toast('The full view is on.', 3000); }
 }
@@ -176,8 +180,8 @@ async function farCost(M) {
   const w = Math.max(64, Math.round(LK.vw() * LK.prFor(LKA[0].pr))), h = Math.max(64, Math.round(LK.vh() * LK.prFor(LKA[0].pr))), rt = renderer.capabilities.isWebGL2 ? new THREE.WebGLMultisampleRenderTarget(w, h, { stencilBuffer: true }) : new THREE.WebGLRenderTarget(w, h); if (rt.samples) rt.samples = 4;
   const cam = new THREE.PerspectiveCamera(T.fov, w / h, 0.05, 900); cam.rotation.order = 'YXZ'; const s = st.z > 0 ? 1 : -1; cam.position.set(12, 1.62, s * (railZ() + 0.4)); cam.rotation.set(0.1, s > 0 ? 0.35 : Math.PI + 0.35, 0);
   START.testing = true; await useOnce(M, rt, cam); let best = 1e9, n = 4; const run = async () => { const t = performance.now(); for (let k = 0; k < n; k++) drawOnce(M, rt, cam); await chipDone(60000); return (performance.now() - t) / n; };
-  if (LOB.on) { n = 1; const one = await run(); if (one < 25) n = 4; else best = one; }      // he walks about in the lobby meanwhile: four at once only where that is quick
-  for (let i = n > 1 ? 0 : 1; i < 3; i++) { best = Math.min(best, await run()); if (best > 400) break; if (LOB.on) await new Promise(r => setTimeout(r, 60)); } rt.dispose(); START.testing = false; return best / (w * h / 1e6);
+  n = 1; const one = await run(); if (one < 25) n = 4; else best = one;      // four at once only where one is quick: a chip has a time limit for one job, and drops the picture when it is over
+  for (let i = n > 1 ? 0 : 1; i < 3; i++) { best = Math.min(best, await run()); if (best > 400) break; if (LOB.on || FP.on || START.done) await new Promise(r => setTimeout(r, 60)); } rt.dispose(); START.testing = false; return best / (w * h / 1e6);
 }
 const farRays = i => { const q = i < 0 ? LK.q : LKA[i], p = LK.prFor(q.pr); return LK.vw() * LK.vh() * p * p / 1e6 * (q.ns || 1); };      // rays of a full picture at a step of Auto, in millions
 const farCapOf = c => { let i = 0; while (i + 1 < LKA.length && c * farRays(i + 1) < 14) i++; return window.__farMax ? LKA.length - 1 : i; };      // the finest step at which looking across stays quick: Auto may not climb above it while he looks at the wall beside him
@@ -206,7 +210,7 @@ async function farStep(to) {
   if (r.why) { if (mine) { hold('far', { why: r.why, v: START.farVer }); toast(r.why === 'broken' ? 'The graphics driver of this device could not build the full view. The simple one stays.' : 'The full view was not ready after five minutes. The simple one stays.', 7000); } return no(r.why, r.why); }
   const need = START.farMs = Math.round(r.cost * farRays(LK.quality === 'Auto' ? 0 : -1) * 10) / 10;
   if (!mine && need > START.farMax) { farNote(to, false, need, undefined, true); farUnmark(FAR.level ? 'ok 1' : null); return no('looking across it would cost ' + Math.round(need) + ' ms a picture', 'slow'); }      // his own choice is never refused for being slow
-  LK.farCap = farCapOf(r.cost); if (LK.quality === 'Auto') { LK.auto.i = Math.min(LK.auto.i, LK.farCap); Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 1.5 }); lkApplyQ(LKA[LK.auto.i]); }      // the size of the picture first, then the new view
+  if (!FAR.level && LK.quality === 'Auto') START.before = LK.auto.i; LK.farCap = farCapOf(r.cost); if (LK.quality === 'Auto') { LK.auto.i = Math.min(LK.auto.i, LK.farCap); Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 1.5 }); lkApplyQ(LKA[LK.auto.i]); }      // the size of the picture first, then the new view
   if (was !== 'ok 2' && !FARTRY.to) farMark(to); farPut(to); START.farOff = to < 2; START.farSeen = 0; START.prep = null; const t = performance.now(), n0 = GOOD.drawn;
   while (START.farN <= (window.__farMax ? -1 : 30) && FAR.level === to && !SAFE.on && !gone() && was !== 'ok 2') {      // thirty pictures with it before the next step. His own choice waits for a few only
     const s = performance.now() - t; if (mine && to === 1 && (s > 3000 || GOOD.drawn - n0 > 6) || START.farN > 8 && s > 10000) break; await new Promise(q => setTimeout(q, 200)); }
@@ -215,16 +219,39 @@ async function farStep(to) {
   return true;
 }
 // all shaders have to be made again while he plays (the graphics memory was lost, or he leaves Safe): the last picture stands until they are ready, the page goes on
-async function shadersAgain(then) { const k = START.holdN = (START.holdN || 0) + 1; START.hold3D = true; try { await shadersFirst(warmList(), null, 60000); if (then && k === START.holdN) then(); } catch (e) { safeLog('shaders again: ' + e.message); } if (k !== START.holdN) return; START.hold3D = false; if (STILL) STILL.kept = false; }      // another change meanwhile: the last one lets go
+async function shadersAgain(then) { const k = START.holdN = (START.holdN || 0) + 1; START.hold3D = true; try { await shadersFirst(warmList(), null, 60000); if (then && k === START.holdN) then(); } catch (e) { safeLog('shaders again: ' + e.message); } if (k !== START.holdN) return; START.hold3D = false; LK.auto.wait = Math.max(LK.auto.wait, 1.5);      // as after the start: the first pictures with new shaders say nothing about the device
+  if (STILL) STILL.kept = false; }      // another change meanwhile: the last one lets go
 // ---------- shaders without waiting ----------
-// Shaders are asked for while the shapes are still being made, in the order in which they come up: the driver works on them beside us. The promise ends when all that was asked for is there
-const ASK = { q: [], p: null, had: new WeakSet() };
-function shaderAsk(list) { ASK.q.push(...list); return ASK.p || (ASK.p = (async () => { try { while (ASK.q.length) await shadersFirst(ASK.q.splice(0), startSay); } finally { ASK.p = null; } })()); }
-function matAsk(ps) { const l = []; for (const p of ps) { if (p.books || ASK.had.has(p.mat)) continue; ASK.had.add(p.mat); const g = matAsk.g || (matAsk.g = new THREE.PlaneGeometry(1, 1)); l.push(new THREE.Mesh(g, p.mat), new THREE.InstancedMesh(g, p.mat, 1)); } if (l.length) shaderAsk(l).catch(() => { }); }
+// Shaders are asked for while the shapes are still being made, in the order in which they come up: the driver works on them beside us. One queue for all of it: so many are with the driver at once
+// (two of them; eight when somebody is waiting), the next one is asked for as soon as there is room. The promise of a list ends when all of that list is there (or after a minute and a half)
+const ASK = { q: [], on: false, out: new Set(), had: new WeakMap(), seen: new WeakSet(), last: 0 };      // had: what has been asked for already: a material (as it was then) for these kinds of objects
+const askKind = o => (o.isInstancedMesh ? 1 : 0) + (o.instanceColor ? 2 : 0) + (o.isSkinnedMesh ? 4 : 0) + (o.isPoints ? 8 : 0), askedFor = mat => { const l = renderer.properties.get(mat).programs; return l ? [...l.values()] : []; };
+function shaderAsk(list, soon) { return new Promise((res, rej) => { const l = []; for (const o of list) for (const mat of Array.isArray(o.material) ? o.material : [o.material]) l.push([o, mat]); ASK.q[soon ? 'unshift' : 'push']({ l, n: l.length, mine: new Set(), res, rej, at: performance.now() }); if (!ASK.on) askPump().catch(e => { ASK.on = false; for (const b of ASK.q.splice(0)) b.rej(e); }); }); }
+// one material for one kind of object: its shader is handed to the driver, and nobody waits for it. three.js asks for the uniforms right after linking, and that would wait: we stop it there; it asks again at the first use
+function shaderStart(o, mat) {
+  const gl = renderer.getContext(), real = gl.getProgramParameter, stop = {}, scn = shaderStart.scn || (shaderStart.scn = new THREE.Scene()), m = Object.create(o), n0 = renderer.info.programs.length;
+  Object.defineProperties(m, { material: { value: mat }, children: { value: [] }, traverse: { value(f) { f(m); } }, traverseVisible: { value() { } } }); scn.traverse = f => f(m); scn.traverseVisible = () => { };
+  gl.getProgramParameter = function (p, k) { if (k === gl.ACTIVE_UNIFORMS) throw stop; return real.call(gl, p, k); }; try { renderer.compile(scn, camera); } catch (e) { if (e !== stop) throw e; } finally { delete gl.getProgramParameter; }
+  const fresh = renderer.info.programs.slice(n0); for (const p of fresh) { p.asked = performance.now(); p.trial = false; ASK.out.add(p); }
+}
+async function askPump() {
+  ASK.on = true; const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), t0 = performance.now(); let n = 0, k = 0, t = t0;
+  const seen = p => { const now = performance.now(); if (!LK.warmed) START.link = Math.max(START.link || 0, now - Math.max(p.asked, ASK.last)); ASK.last = now; ASK.out.delete(p); k++; };      // how long the slowest one takes the driver (farQuick): counted from when the one before it was done, for they may stand in line there
+  while (ASK.q.length) {
+    for (const p of [...ASK.out]) if (gl.isContextLost() || ext && gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) seen(p); else if (!ext) { await startPause(); p.asked = performance.now(); gl.getProgramParameter(p.program, gl.LINK_STATUS); seen(p); }      // no way to look without waiting: then one at a time, with a breath in between
+    for (const b of ASK.q.slice()) { for (const p of b.mine) if (!ASK.out.has(p)) b.mine.delete(p); if (!b.l.length && !b.mine.size || performance.now() - b.at > 90000) { ASK.q.splice(ASK.q.indexOf(b), 1); START.log.push([b.n, Math.round(performance.now() - b.at), !!ext]); b.res(); } }
+    const b = ASK.q.find(x => x.l.length); if (b && ASK.out.size < (waited() === 'world' ? 8 : waited() ? 0 : 2)) { const [o, mat] = b.l.shift(), was = ASK.out.size, kind = askKind(o); let h = ASK.had.get(mat); if (!h || h.v !== mat.version) ASK.had.set(mat, h = { v: mat.version, k: new Set() }); if (!h.k.has(kind)) { shaderStart(o, mat); h.k.add(kind); } for (const p of askedFor(mat)) if (ASK.out.has(p)) b.mine.add(p); n += ASK.out.size - was; if (performance.now() - t > 8) { await (waited() ? nextTask() : nap(1)); t = performance.now(); } continue; }
+    if (!ASK.q.length) break; if (n > k && waited() === 'world' && performance.now() - t0 > 4000) startSay('Preparing the light, ' + k + ' of ' + n + '\u2026'); await nap(8); t = performance.now();
+  }
+  ASK.on = false;
+}
+function matAsk(ps) { const l = []; for (const p of ps) { if (p.books || ASK.seen.has(p.mat)) continue; ASK.seen.add(p.mat); const g = matAsk.g || (matAsk.g = new THREE.PlaneGeometry(1, 1)); l.push(new THREE.Mesh(g, p.mat), new THREE.InstancedMesh(g, p.mat, 1)); } if (l.length) shaderAsk(l).catch(() => { }); }
 const matList = () => { const g = new THREE.PlaneGeometry(1, 1), l = []; MATC.forEach(m => l.push(new THREE.Mesh(g, m))); return l.concat(lib.children); };      // the pictures of the far view draw single pieces, the library many at once: two programs each
+const postList = () => { if (!POST.scn) postInit(); return ['down0', 'down', 'up', 'out', 'copy', 'put', LK.big() ? 'fine' : 'out'].map(k => new THREE.Mesh(POST.quad.geometry, POST[k])); };      // the finishing of the picture
 // the edge shader ('unseen') is in it too: first needed at the edge of the library, where a jump must not wait for it
-function warmList() { return runAll(warmSteps()); }
-function* warmSteps() { const l = []; if (PN.ready) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { yield; heldPlace(); if (typeof ledWarm === 'function') yield* ledWarm(); streaks(0, 0); yield; ffInit(); yield; const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } yield; if (!POST.scn) postInit(); for (const k of ['down0', 'down', 'up', 'out', 'copy', 'put', LK.big() ? 'fine' : 'out']) l.push(new THREE.Mesh(POST.quad.geometry, POST[k])); l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); if (FAR.U && !SAFE.on) l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('end'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
+// soon: what the first picture needs. rest: what is only seen when he does something
+function warmList() { return runAll(warmSteps(true, true)); }
+function* warmSteps(soon, rest) { const l = []; if (PN.ready && NPC.group) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { yield; heldPlace(); if (rest) { if (typeof ledWarm === 'function') yield* ledWarm(); streaks(0, 0); yield; ffInit(); yield; const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; } lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } yield; l.push(...postList()); if (rest) l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); if (rest && FAR.U && !SAFE.on) l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('end'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
 async function shadersFirst(list, say, limit, side) { // true: every one is ready. side: how many may be asked for at once (two of the big ones, eight when somebody is waiting; the lobby's few small ones all together)
   limit = limit || 90000;
   const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), real = gl.getProgramParameter, stop = {}, scn = new THREE.Scene(), t0 = performance.now(), seen = new Set(); let waiting = [], n = 0;
@@ -251,31 +278,42 @@ async function chipDone(max) {
 // the first use of a shader makes many drivers finish it: so every one is used once by itself, on a tiny picture, with a pause after it
 function drawOnce(m, rt, cam) {
   const was = renderer.getRenderTarget(), one = new THREE.Scene(), o = Object.create(m); if (!cam) { cam = drawOnce.cam || (drawOnce.cam = new THREE.PerspectiveCamera(70, 1, 0.05, 900)); cam.position.set(9, 1.6, -16.9); cam.rotation.set(0, -Math.PI / 2, 0); } cam.updateMatrixWorld();
-  Object.defineProperties(o, { parent: { value: null, writable: true }, visible: { value: true }, frustumCulled: { value: false }, children: { value: [] }, count: { value: 1, writable: true } }); if (m.geometry === FAR.mesh.geometry) o.onBeforeRender = FAR.mesh.onBeforeRender; one.children.push(o); one.autoUpdate = false; renderer.setRenderTarget(rt); try { renderer.render(one, cam); } catch (e) { safeLog('first use: ' + e.message); } renderer.setRenderTarget(was);
+  Object.defineProperties(o, { parent: { value: null, writable: true }, visible: { value: true }, frustumCulled: { value: false }, children: { value: [] }, count: { value: 1, writable: true } }); if (FAR.mesh && m.geometry === FAR.mesh.geometry) o.onBeforeRender = FAR.mesh.onBeforeRender; one.children.push(o); one.autoUpdate = false; renderer.setRenderTarget(rt); try { renderer.render(one, cam); } catch (e) { safeLog('first use: ' + e.message); } renderer.setRenderTarget(was);
 }
 async function useOnce(m, rt, cam) { const own = !rt; if (own) rt = new THREE.WebGLRenderTarget(16, 16); drawOnce(m, rt, cam); await chipDone(60000); if (own) rt.dispose(); }
-function* useSteps() { // every shape is drawn once by itself into a tiny picture: that hands it to the chip
-  const rt = new THREE.WebGLRenderTarget(16, 16), all = []; scene.traverse(m => { if ((m.isMesh || m.isPoints) && m.geometry && m.material && !Array.isArray(m.material) && !(m.isInstancedMesh && !m.count) && m.material !== FAR.mat && m.material !== FAR.lite && m.visible) all.push(m); });
+function* useSteps(of) { // every shape is drawn once by itself into a tiny picture: that hands it to the chip
+  const rt = new THREE.WebGLRenderTarget(16, 16), all = []; (of || scene).traverse(m => { if ((m.isMesh || m.isPoints) && m.geometry && m.material && !Array.isArray(m.material) && !(m.isInstancedMesh && !m.count) && m.material !== FAR.mat && m.material !== FAR.lite && m.visible) all.push(m); });
   try { for (const m of all) { if (useSteps.had.has(m.geometry)) continue; useSteps.had.add(m.geometry); drawOnce(m, rt); yield; } } finally { rt.dispose(); }
 }
 useSteps.had = new WeakSet();
+// ---------- what comes after the first picture ----------
+// Somebody stands waiting for the library: what is not in the first picture, or comes in softly, is made after it, in small steps between the pictures: the people, the snapshot in the bathroom mirror,
+// the shaders of things that are only seen when he does something, and how much the simple far view costs. When nobody waits (behind the first screen) all of it is made before the library counts as ready
+const LATER = { list: [], p: null, names: [] };
+function later(name, f) { if (waited() !== 'world' || SAFE.on) return false; LATER.list.push(f); LATER.names.push(name); return true; }
+function laterRun() {
+  return LATER.p || (LATER.p = (async () => { await nap(60); for (let bad = 0; LATER.list.length;) { const lost = PACE.lost; try { await LATER.list[0](); } catch (e) { if (PACE.lost !== lost && bad++ < 3) { await picBack(); continue; } safeLog('after the first picture: ' + e.message); } LATER.list.shift(); START.marks.push([LATER.names.shift() + ' made', Math.round(performance.now())]); } })().finally(() => { LATER.p = null; NPC.hold = false; if (!NPC.fadeT) LK.U.uPAll.value = 1; }));
+}
 async function drawEach() {
-  const rt = new THREE.WebGLRenderTarget(16, 16), all = [], used = new Set(); scene.traverse(m => { if ((m.isMesh || m.isPoints) && m.material && !Array.isArray(m.material)) all.push(m); });
+  const rt = new THREE.WebGLRenderTarget(16, 16), all = [], used = new Set(); let t = performance.now(); scene.traverse(m => { if ((m.isMesh || m.isPoints) && m.material && !Array.isArray(m.material)) all.push(m); });
   for (const m of all) { // same shader, same kind of object: once is enough
-    const p = renderer.properties.get(m.material).programs, k = p ? [...p.values()].map(q => q.id).join() + (m.isInstancedMesh ? 'i' : '') : m.material.uuid; if (used.has(k) || (m.isInstancedMesh && !m.count)) continue; used.add(k); await useOnce(m, rt);
+    const p = renderer.properties.get(m.material).programs, k = p ? [...p.values()].map(q => q.id).join() + (m.isInstancedMesh ? 'i' : '') : m.material.uuid; if (used.has(k) || (m.isInstancedMesh && !m.count)) continue; used.add(k); if (waited() === 'world') { drawOnce(m, rt); if (performance.now() - t > 40) t = await breath('world'); } else { await breath('world'); await useOnce(m, rt); }
   }
-  rt.dispose(); START.log.push(['first use', used.size]);
+  await chipDone(60000); rt.dispose(); START.log.push(['first use', used.size]);
 }
 // ---------- when the library is ready, and when he goes in ----------
 async function bootDone() {
-  lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
+  viewNote('start, version ' + RELEASE + (START.tries ? ', the last start did not finish' : ''));   lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
   // how long does one small picture take here?
-  let ms = 0; if (!SAFE.on) { const pr = T.pr; T.pr = Math.min(pr, 0.5); LK.outPlain = true; resize(); try { const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; } finally { T.pr = pr; LK.outPlain = false; resize(); } }
-  if (!SAFE.on) { START.easyCost = await farCost(new THREE.Mesh(FAR.mesh.geometry, FAR.easy)); LK.farCap = START.easyCap = farCapOf(START.easyCost); farSoon(); }
+  let ms = 0; const cost = async () => { if (SAFE.on) return; START.easyCost = await farCost(new THREE.Mesh(FAR.mesh.geometry, FAR.easy)); START.easyCap = farCapOf(START.easyCost); if (!FAR.level) LK.farCap = START.easyCap; farSoon(); };
+  if (later('cost', cost)) { LK.farCap = 0; LS.set('starting', null); START.tries = 0; return; }
+  if (!SAFE.on) { const pr = T.pr; T.pr = Math.min(pr, 0.5); LK.outPlain = true; resize(); try { const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; } finally { T.pr = pr; LK.outPlain = false; resize(); } }
+  await cost();
+  if (veiled()) { LK.toCanvas = true; try { STILL.dyn = ''; render(); await chipDone(); } finally { LK.toCanvas = false; } }      // the picture he will see first, once in its real size: everything it needs is on the chip then
   LS.set('starting', null); START.tries = 0; START.ms = Math.round(ms); START.quick = !SAFE.on && ms < 60;
 }
 // the real far view is prepared once he is inside, never behind the first screen
-function farSoon() { clearTimeout(START.farT); START.farT = setTimeout(() => { if (!FP.on && START.done) farFull(); }, 1500); }
+function farSoon() { clearTimeout(START.farT); START.farT = setTimeout(() => { if (LATER.list.length) farSoon(); else if (!FP.on && START.done) farFull(); }, 1500); }
 function startGoing() { farSoon(); startMark('first pictures'); START.left = 6; START.slow = 0; START.t = 0; }      // from the front page into the library
 // Every start begins with the lightest step. A quality he has chosen himself comes on once pictures in motion have been quick enough for it
 LK.stillLight = () => LK.q === LKA[0]; const lightFirst = () => { START.up = LK.quality === 'Auto' || LK.quality === 'Safe' || SAFE.on ? null : { n: 0, t: 0 }; if (LK.quality === 'Auto') LK.auto.i = 0; if (LK.quality !== 'Safe' && !SAFE.on) lkApplyQ(LKA[0]); };
@@ -283,7 +321,7 @@ const farAcross = () => { const z = camera.position.z; return Math.abs(z) < rail
 // after every picture of the game loop (play.js). How fast it goes, and what follows from that: good.js
 function startWatch() {
   if (START.left > 0 && --START.left === 0) { LS.set('starting', null); START.tries = 0; if (START.note) { toast(START.note, 7000); START.note = ''; } }
-  if (START.up && LK.quality !== 'Auto') { const u = START.up, now = performance.now(); if (!u.t) u.t = now; if (LK.stats && LK.stats.kind === 'full') u.n++; if (!sheetOpen() && START.left <= 0 && (u.n >= 30 || now - u.t > 3000)) { START.up = null; goodTrying('qual', LK.quality); lkApplyQ(LKQ[LK.quality] || LK.q); } } else START.up = null;
+  if (START.up && LK.quality !== 'Auto') { if (START.left > 0) return; const u = START.up, now = performance.now(); if (!u.t) u.t = now; if (LK.stats && LK.stats.kind === 'full') u.n++; if (!sheetOpen() && (u.n >= 30 || now - u.t > 3000)) { START.up = null; goodTrying('qual', LK.quality); lkApplyQ(LKQ[LK.quality] || LK.q); } } else START.up = null;
   goodTick();
 }
 window.BabelStart = START;

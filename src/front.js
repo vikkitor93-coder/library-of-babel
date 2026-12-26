@@ -287,7 +287,7 @@ function frontGoal(lobby) { if (window.__noLobby || LOB.failed) lobby = false; F
 function frontIn() { if (FP.goal === 'lobby') { lobGo(); return; } closeAll(); frontGone(); const p = FP.pend; FP.pend = null; if (p) bookBack(p); }   // back to where he was; the book he had open there opens again
 function frontGone() {
   if (!FP.on || !FP.ready) return; FP.used = true; if (!START.done) { FP.skip(); $('loading').classList.remove('gone', 'hidden', 'still'); updateHud(true); worldGo(); return; }     // the first time: the library is built now, behind the drawing of the galleries
-  FP.on = false; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop();
+  FP.on = false; NEAR.first = false; START.been = START.want = START.went = true; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop();
 }
 function frontShow(view) { // from the menu, or on coming back. view: 'books' for that page
   const was = !!(LOB.on || LOB.opening || !START.been && LOB.seen); placeShot(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); if (LOB.on) { LOB.kept = true; lobClose(); START.want = false; } document.body.classList.add('infront'); FP.show(view || 'home'); $('loading').classList.add('still'); frontGoal(was); saveSoon(); aheadGo();

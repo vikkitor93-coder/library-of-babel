@@ -198,6 +198,7 @@ function* libSteps(first) {
   const inner = innerCells(), real = []; for (let side = 0; side < 2; side++) for (let si = -REAL.SR; si <= REAL.SR; si++) for (let fi = -REAL.FR; fi <= REAL.FR; fi++) real.push({ si, fi, side, M: cellMatrix(si, fi, side) });
   lib.userData.cells = cells; lib.userData.inner = inner; lib.userData.real = real; roomSort(); let tris = 0, calls = 0;
   const batches = new Map(), singles = []; REP.list = []; REP.key = '';
+  if (first) for (const n of ['rules', 'kiosk', 'clock', 'daysign']) { yield; baseTex(n); }      // the printed faces are drawn one by one before the things that carry them
   for (const o of TPL.objects) {
     yield; const om = objMatrix(o, TPL), ps = partsFor(o, TPL, true); PART.box.set(o, partBoxes(ps, true)); const inside = isInterior(o, TPL), stairs = o.tag === 'stairs', mine = []; kept.set(o, mine); if (first) matAsk(ps);
     lkBaked(o, SEGT.matSrc(o, TPL), ps).forEach(p => {
@@ -221,15 +222,15 @@ function* libSteps(first) {
   REP.list.forEach(q => { q.cap = Math.min(4000, q.repeat.n * 9); q.mesh = new THREE.InstancedMesh(q.geo, q.mat, q.cap); q.mesh.count = 0; q.mesh.frustumCulled = false; q.mesh.userData = { rep: true, obj: q.o, cells: [] }; q.mesh.raycast = () => { }; lib.add(q.mesh); calls++; tris += triCount(q.geo) * Math.min(q.cap, 60); });
   lib.matrixAutoUpdate = false; lib.children.forEach(m => { m.matrixAutoUpdate = false; });   // nothing in it ever moves as a whole
   scene.add(lib); lib.userData.tris = tris; lib.userData.calls = calls; applySky(TPL, scene);
-  lkUniforms(TPL); if (first) yield* first(); yield* farSteps(); PART.geo = null; yield;
+  lkUniforms(TPL); yield* farSteps(first); PART.geo = null; yield;
   COL.boxes = solidBoxes(TPL); COL.doors = doorBoxes(TPL); COL.key = '';
   EDGE.key = '';
-  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); yield; if (typeof npcRebuild === 'function') { yield* npcShapes(); npcRebuild(); } yield 'draw';
-  yield* mirrorSteps();
+  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); yield; if (first && later('people', npcLater)) NPC.hold = true; else if (typeof npcRebuild === 'function') { NPC.hold = false; yield* npcShapes(); npcRebuild(); } yield 'draw';
+  if (!first || Math.abs(st.z) > wallZ() - 2 || !later('mirror', () => inPieces(mirrorSteps(true), 'world', null, 'mirror'))) yield* mirrorSteps();
 }
 // the mirror reflects a snapshot of the bathroom (one small cube render per rebuild) until you are in the room (then it is live)
 function bakeMirror() { runAll(mirrorSteps()); }
-function* mirrorSteps() {
+function* mirrorSteps(soft) { // soft: he is in the library already: the shaders with a mirrored picture are asked for before they are needed
   const mo = TPL.objects.find(o => o.params.mirror); if (!mo || !renderer) return;
   try {
     const rt = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -239,6 +240,7 @@ function* mirrorSteps() {
       const z = st.z, away = sideOf(z) !== 0, was = renderer.getRenderTarget(); if (away) { st.z = -1; roomTick(); } if (i === 5) rt.texture.generateMipmaps = true;
       renderer.setRenderTarget(rt, i); renderer.render(scene, cc.children[i]); renderer.setRenderTarget(was); if (away) { st.z = z; roomTick(); } yield;
     }
+    if (soft) { const l = []; for (const m of lib.children) if (m.material.userData && m.material.userData.mirror) { const q = Object.create(m); Object.defineProperty(q, 'material', { value: Object.create(m.material, { envMap: { value: rt.texture } }) }); l.push(q); } let on = true; shaderAsk(l).then(() => { on = false; }, () => { on = false; }); while (on) yield 'wait'; }
     if (mirrorEnv && mirrorEnv !== rt.texture) mirrorEnv.dispose();
     mirrorEnv = rt.texture; MATC.forEach(m => { if (m.userData.mirror) { m.envMap = mirrorEnv; m.needsUpdate = true; } });
   } catch (e) { logError('Mirror: ' + e.message); }
@@ -277,10 +279,12 @@ function cullOut() { const l = CULL.list; for (let i = 0; i < l.length; i += 4) 
 // three.js r128 describes the vertex data of every instanced mesh anew in each picture, because the list of places could be another one: about 15 calls to the
 // driver per mesh, the largest single part of our own work. We know which list was used last (it is noted when the mesh has really been drawn). If it is the
 // same, the mesh says 'yes' in a way three.js reads as instanced but not as changed: 1 instead of true.
-function leanNote(r, sc, cam, geo, mat) { geo.userData.last = { m: this.instanceMatrix, c: this.instanceColor, mat, v: mat.version }; }
+// The note holds only for the memory it was made in: after a lost picture three.js starts with new books (renderer.properties), and what is still to be built must be asked for as 'true',
+// or its shader is built for a single thing, not for many
+function leanNote(r, sc, cam, geo, mat) { geo.userData.last = { m: this.instanceMatrix, c: this.instanceColor, mat, v: mat.version, p: r.properties }; }
 function leanIn(m) {
   if (!Object.prototype.hasOwnProperty.call(m, 'onAfterRender')) { m.onAfterRender = leanNote; return; } const k = m.geometry.userData.last, t = m.material;
-  if (!k || CULL.plain || Array.isArray(t) || t.transparent || k.m !== m.instanceMatrix || k.c !== m.instanceColor || k.mat !== t || k.v !== t.version || CULL.twice.has(m.geometry) || renderer.properties.get(t).instancing !== true) return; m.isInstancedMesh = 1; CULL.lean.push(m);
+  if (!k || k.p !== renderer.properties || CULL.plain || Array.isArray(t) || t.transparent || k.m !== m.instanceMatrix || k.c !== m.instanceColor || k.mat !== t || k.v !== t.version || CULL.twice.has(m.geometry) || renderer.properties.get(t).instancing !== true) return; m.isInstancedMesh = 1; CULL.lean.push(m);
 }
 function leanShared() { const seen = new Set(); CULL.twice = new Set(); scene.traverse(m => { if (!m.isInstancedMesh || NPC.parts && NPC.parts.includes(m)) return; if (seen.has(m.geometry)) CULL.twice.add(m.geometry); seen.add(m.geometry); }); }   // one shape in two meshes: always described anew
 const GLWANTS = { alpha: false, depth: true, stencil: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false };      // as three.js asks for it
