@@ -251,7 +251,7 @@ async function drawEach() {
 }
 // ---------- when the library is ready, and when he goes in ----------
 async function bootDone() {
-  lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
+  viewNote('start, version ' + RELEASE + (START.tries ? ', the last start did not finish' : ''));   lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
   // how long does one small picture take here?
   let ms = 0; if (!SAFE.on) { const pr = T.pr, q = LK.q; T.pr = Math.min(pr, 0.5); LK.outPlain = true; resize(); const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; T.pr = pr; LK.outPlain = false; resize(); }
   if (!SAFE.on) { START.easyCost = await farCost(new THREE.Mesh(FAR.mesh.geometry, FAR.easy)); LK.farCap = START.easyCap = farCapOf(START.easyCost); setTimeout(farFull, 1500); }

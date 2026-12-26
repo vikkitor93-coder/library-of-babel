@@ -96,7 +96,7 @@ function goodDrawn(now) { /*@dev*/ if (GOOD.fake && goodWeight(goodNow()) > GOOD
 // ---------- back to the view of the first start ----------
 // One tap: Auto for everything, and what the device remembers against a setting is forgotten, but not that the full view hung or was dropped by the chip: that would only happen again (Full tries it at once)
 function lookFirst() {
-  const r = farNo(), bad = r && r.v === START.farVer && (r.why === 'lost' || r.n1 || r.n2); for (const k of ['quality', 'farPick', 'fullSharp', 'held', 'kept', 'goodSets', 'autoLevel3'].concat(bad ? [] : 'farNo')) LS.set(k, null);
+  const r = farNo(), bad = r && r.v === START.farVer && (r.why === 'lost' || r.n1 || r.n2); LS.set('quality', 'Auto'); LS.set('farPick', 'auto'); LS.set('fullSharp', false); LS.set('held', null); LS.set('kept', null); LS.set('goodSets', null); LS.set('autoLevel3', 0); if (!bad) LS.set('farNo', null);
   delete HELD.far; delete HELD.qual; Object.assign(GOOD, { sets: [], best: 0, kept: [] }); Object.assign(START, { as: null, ask: null, up: null, before: null, farMs: 0, farSeen: 0, farQuick: window.__farMax || 700, farRetry: false }); goodTouched('far'); viewNote('tapped: first view');
   LK.full = false; farSimple(); const safe = SAFE.on; LK.quality = 'Auto'; Object.assign(LK.auto, { i: safe ? 0 : LK.auto.i, cap: LKA.length - 1, capT: 0, fail: false, n: 0, sum: 0, good: 0, kept: 0, wait: 0.5 }); if (!scene3) return; if (safe) leaveSafe(); else lkApplyQ(LKA[LK.auto.i]);
   START.farTop = farAllowed(); START.farOff = !START.farTop; START.farWhy = START.farTop < 2 ? farReason() : ''; farFull(); toast('As at the first start: Auto for everything. It gets finer by itself within some seconds.', 5000);

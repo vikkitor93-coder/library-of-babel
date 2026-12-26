@@ -33,7 +33,7 @@ const speedNot = () => !START.done || !scene3 || !FAR.mesh ? 'The library is not
 function speedBack() {
   const k = SPEED.keep; if (!k) return; SPEED.keep = null; SPEED.run = false; farDrop(); START.testing = false; Object.assign(st, k.st); LK.view = k.view; LOD.fadeMs = k.fade; START.up = k.up; const lost = SAFE.lost !== k.lost;
   if (FAR.mesh && !lost) farPut(k.lv); LK.farCap = k.cap; Object.assign(LK.auto, { i: k.i, n: 0, sum: 0, good: 0, wait: 1.5, last: 0 }); LK.quality = k.q; if (!SAFE.on) lkApplyQ(k.lk); lensTo(k.lens, true); LK.snapTime(); NPC.dirty = true; FAR.restT = 0; STILL.kept = false; STILL.dyn = '';
-  input.keys.clear(); input.mx = input.my = 0; lastT = performance.now(); acc = 0; goodReset(lastT); updateHud(true); setTimeout(farFull, 300);
+  input.keys.clear(); input.mx = input.my = 0; lastT = performance.now(); acc = 0; goodReset(lastT); updateHud(true); viewNote('speed test over' + (SPEED.why ? ': ' + SPEED.why : '')); setTimeout(farFull, 300);
 }
 function speedStop(why) { if (!SPEED.run) return; SPEED.why = why || 'stopped'; SPEED.job++; speedBack(); }
 window.addEventListener('pagehide', () => speedStop('away'), true); window.addEventListener('visibilitychange', () => { if (document.hidden) speedStop('away'); }, true);      // before the place is saved (app.js)
@@ -43,7 +43,7 @@ async function speedTest(o) {
   o = Object.assign({ all: false, say: () => { } }, o); const not = SPEED.run ? 'It is running already.' : speedNot(); if (not) return { rows: [], why: not };
   const gl = renderer.getContext(), px = new Uint8Array(4), next = () => new Promise(r => requestAnimationFrame(r)), rows = [], job = ++SPEED.job, gone = () => job !== SPEED.job, end = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
   SPEED.why = ''; SPEED.keep = { st: { x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch, paused: st.paused, time: st.time }, view: LK.view, q: LK.quality, lk: START.up && LKQ[LK.quality] ? LKQ[LK.quality] : LK.q, i: LK.auto.i, cap: LK.farCap, up: null, lv: FAR.level || 0, fade: LOD.fadeMs, lens: LENS.z, lost: SAFE.lost };
-  const K = SPEED.keep, was = LK.quality === 'Auto' ? { q: 'Auto', set: K.lk, step: K.i + 1 } : { q: LK.quality, set: K.lk }; SPEED.run = true; farDrop(); goodBox(null); lensTo(1, true); LK.view = null; LOD.fadeMs = 0;
+  const K = SPEED.keep, was = LK.quality === 'Auto' ? { q: 'Auto', set: K.lk, step: K.i + 1 } : { q: LK.quality, set: K.lk }; SPEED.run = true; viewNote('speed test'); farDrop(); goodBox(null); lensTo(1, true); LK.view = null; LOD.fadeMs = 0;
   const side = sideOf(st.z), sg = side ? 1 : -1, along = sg * Math.PI / 2, over = side ? 0 : Math.PI, base = { y: 0.03, z: sg * (railZ() + 1.35), pitch: 0.05 }, day = Math.floor(st.time / 1440) * 1440, L = G.segLen, list = [];
   for (const q of o.all ? ['Low', 'Medium', 'High', 'Ultra'].map(n => ({ q: n, set: LKQ[n] })) : [was]) for (const view of ['simple', 'full']) for (const light of ['day', 'night']) list.push(Object.assign({ view, light }, q));
   // moves for ms, drawing as the game does: pictures a second and the longest stop

@@ -8221,7 +8221,7 @@ async function drawEach() {
 }
 // ---------- when the library is ready, and when he goes in ----------
 async function bootDone() {
-  lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
+  viewNote('start, version ' + RELEASE + (START.tries ? ', the last start did not finish' : ''));   lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
   // how long does one small picture take here?
   let ms = 0; if (!SAFE.on) { const pr = T.pr, q = LK.q; T.pr = Math.min(pr, 0.5); LK.outPlain = true; resize(); const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; T.pr = pr; LK.outPlain = false; resize(); }
   if (!SAFE.on) { START.easyCost = await farCost(new THREE.Mesh(FAR.mesh.geometry, FAR.easy)); LK.farCap = START.easyCap = farCapOf(START.easyCost); setTimeout(farFull, 1500); }
@@ -8337,7 +8337,7 @@ function goodDrawn(now) {  if (!GOOD.slow) return; const g = renderer && rendere
 // ---------- back to the view of the first start ----------
 // One tap: Auto for everything, and what the device remembers against a setting is forgotten, but not that the full view hung or was dropped by the chip: that would only happen again (Full tries it at once)
 function lookFirst() {
-  const r = farNo(), bad = r && r.v === START.farVer && (r.why === 'lost' || r.n1 || r.n2); for (const k of ['quality', 'farPick', 'fullSharp', 'held', 'kept', 'goodSets', 'autoLevel3'].concat(bad ? [] : 'farNo')) LS.set(k, null);
+  const r = farNo(), bad = r && r.v === START.farVer && (r.why === 'lost' || r.n1 || r.n2); LS.set('quality', 'Auto'); LS.set('farPick', 'auto'); LS.set('fullSharp', false); LS.set('held', null); LS.set('kept', null); LS.set('goodSets', null); LS.set('autoLevel3', 0); if (!bad) LS.set('farNo', null);
   delete HELD.far; delete HELD.qual; Object.assign(GOOD, { sets: [], best: 0, kept: [] }); Object.assign(START, { as: null, ask: null, up: null, before: null, farMs: 0, farSeen: 0, farQuick: window.__farMax || 700, farRetry: false }); goodTouched('far'); viewNote('tapped: first view');
   LK.full = false; farSimple(); const safe = SAFE.on; LK.quality = 'Auto'; Object.assign(LK.auto, { i: safe ? 0 : LK.auto.i, cap: LKA.length - 1, capT: 0, fail: false, n: 0, sum: 0, good: 0, kept: 0, wait: 0.5 }); if (!scene3) return; if (safe) leaveSafe(); else lkApplyQ(LKA[LK.auto.i]);
   START.farTop = farAllowed(); START.farOff = !START.farTop; START.farWhy = START.farTop < 2 ? farReason() : ''; farFull(); toast('As at the first start: Auto for everything. It gets finer by itself within some seconds.', 5000);
@@ -8398,7 +8398,7 @@ const speedNot = () => !START.done || !scene3 || !FAR.mesh ? 'The library is not
 function speedBack() {
   const k = SPEED.keep; if (!k) return; SPEED.keep = null; SPEED.run = false; farDrop(); START.testing = false; Object.assign(st, k.st); LK.view = k.view; LOD.fadeMs = k.fade; START.up = k.up; const lost = SAFE.lost !== k.lost;
   if (FAR.mesh && !lost) farPut(k.lv); LK.farCap = k.cap; Object.assign(LK.auto, { i: k.i, n: 0, sum: 0, good: 0, wait: 1.5, last: 0 }); LK.quality = k.q; if (!SAFE.on) lkApplyQ(k.lk); lensTo(k.lens, true); LK.snapTime(); NPC.dirty = true; FAR.restT = 0; STILL.kept = false; STILL.dyn = '';
-  input.keys.clear(); input.mx = input.my = 0; lastT = performance.now(); acc = 0; goodReset(lastT); updateHud(true); setTimeout(farFull, 300);
+  input.keys.clear(); input.mx = input.my = 0; lastT = performance.now(); acc = 0; goodReset(lastT); updateHud(true); viewNote('speed test over' + (SPEED.why ? ': ' + SPEED.why : '')); setTimeout(farFull, 300);
 }
 function speedStop(why) { if (!SPEED.run) return; SPEED.why = why || 'stopped'; SPEED.job++; speedBack(); }
 window.addEventListener('pagehide', () => speedStop('away'), true); window.addEventListener('visibilitychange', () => { if (document.hidden) speedStop('away'); }, true);      // before the place is saved (app.js)
@@ -8408,7 +8408,7 @@ async function speedTest(o) {
   o = Object.assign({ all: false, say: () => { } }, o); const not = SPEED.run ? 'It is running already.' : speedNot(); if (not) return { rows: [], why: not };
   const gl = renderer.getContext(), px = new Uint8Array(4), next = () => new Promise(r => requestAnimationFrame(r)), rows = [], job = ++SPEED.job, gone = () => job !== SPEED.job, end = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
   SPEED.why = ''; SPEED.keep = { st: { x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch, paused: st.paused, time: st.time }, view: LK.view, q: LK.quality, lk: START.up && LKQ[LK.quality] ? LKQ[LK.quality] : LK.q, i: LK.auto.i, cap: LK.farCap, up: null, lv: FAR.level || 0, fade: LOD.fadeMs, lens: LENS.z, lost: SAFE.lost };
-  const K = SPEED.keep, was = LK.quality === 'Auto' ? { q: 'Auto', set: K.lk, step: K.i + 1 } : { q: LK.quality, set: K.lk }; SPEED.run = true; farDrop(); goodBox(null); lensTo(1, true); LK.view = null; LOD.fadeMs = 0;
+  const K = SPEED.keep, was = LK.quality === 'Auto' ? { q: 'Auto', set: K.lk, step: K.i + 1 } : { q: LK.quality, set: K.lk }; SPEED.run = true; viewNote('speed test'); farDrop(); goodBox(null); lensTo(1, true); LK.view = null; LOD.fadeMs = 0;
   const side = sideOf(st.z), sg = side ? 1 : -1, along = sg * Math.PI / 2, over = side ? 0 : Math.PI, base = { y: 0.03, z: sg * (railZ() + 1.35), pitch: 0.05 }, day = Math.floor(st.time / 1440) * 1440, L = G.segLen, list = [];
   for (const q of o.all ? ['Low', 'Medium', 'High', 'Ultra'].map(n => ({ q: n, set: LKQ[n] })) : [was]) for (const view of ['simple', 'full']) for (const light of ['day', 'night']) list.push(Object.assign({ view, light }, q));
   // moves for ms, drawing as the game does: pictures a second and the longest stop
