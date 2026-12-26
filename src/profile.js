@@ -2,136 +2,21 @@
 // Your profile: the name, what is kept here, one file with all of it (save, restore), several players on one device, start afresh.
 // Which keys are the player's: keys.js. Nothing here sends anything anywhere.
 //
-// The file (.babel):  "BABELPF\n", u32 length, header JSON {v, zip, lock: null | {rounds, salt}}
-//   then one record a part: u32 length, SHA-256 of the payload, payload;   then u32 0xffffffff, u32 number of parts, SHA-256 of header and all those.
-//   A part is  u32 length, JSON {t, k, v}, bytes  -  packed with gzip where the browser can, then (with a password) 12 bytes of nonce and AES-GCM,
-//   bound to the header and to its number. Part 0 says what the file holds. Parts are made and read one at a time: a big profile never sits in memory whole.
+// The file (.babel) and how it is written and checked: babelfile.js. A profile is version 1 of it.
 // Restoring writes into a new, empty place on the device and only then moves the player there: a broken file or a full device changes nothing.
 // =====================================================================
 const BabelProfile = (function () {
   'use strict';
-  const K = window.BabelKeys, FORMAT = 1, MAGIC = 'BABELPF\n', ROUNDS = 600000, PART_MAX = 96 * 1048576, KINDS = ['app', 'site', 'dev'];
-  const enc = new TextEncoder(), dec = new TextDecoder('utf-8', { fatal: true });
-  const BAD = k => k === '__proto__' || k === 'constructor' || k === 'prototype';
-  const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
-  const fail = why => Object.assign(new Error(why), { why });
-  const BROKEN = 'This file is damaged or cut off. Nothing was changed.';
-  const rest = () => new Promise(r => setTimeout(r, 0));
+  const K = window.BabelKeys, F = window.BabelFile, FORMAT = 1, KINDS = ['app', 'site', 'dev'];
+  const { BAD, isObj, fail, BROKEN, rest, parse, job, going, write } = F;
   let testFull = false;   // dev: the next restore meets a full device
-
-  // ---------- values with bytes in them <-> JSON and one run of bytes ----------
-  const VIEWS = { Uint8Array, Uint8ClampedArray, Int8Array, Uint16Array, Int16Array, Uint32Array, Int32Array, Float32Array, Float64Array };
-  async function pack(v, bins, at) {
-    if (v === null || typeof v !== 'object') return v;
-    let type = null, bytes = null, mime;
-    if (ArrayBuffer.isView(v)) { type = Object.keys(VIEWS).find(n => v instanceof VIEWS[n]) || 'Uint8Array'; bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); }
-    else if (v instanceof ArrayBuffer) { type = 'ArrayBuffer'; bytes = new Uint8Array(v); }
-    else if (typeof Blob !== 'undefined' && v instanceof Blob) { type = 'Blob'; mime = v.type; bytes = new Uint8Array(await v.arrayBuffer()); }
-    if (type) { const o = { $bin: [type, at.n, bytes.length].concat(mime != null ? [mime] : []) }; bins.push(bytes); at.n += bytes.length; return o; }
-    if (Array.isArray(v)) { const out = []; for (const x of v) out.push(await pack(x, bins, at)); return out; }
-    const out = {}; for (const k of Object.keys(v)) if (k !== '$bin' && !BAD(k)) out[k] = await pack(v[k], bins, at); return out;
-  }
-  function unpack(v, bin) {
-    if (v === null || typeof v !== 'object') return v;
-    if (Array.isArray(v)) return v.map(x => unpack(x, bin));
-    if (v.$bin) {
-      const [type, off, len, mime] = v.$bin; if (!(Number.isInteger(off) && Number.isInteger(len) && off >= 0 && len >= 0 && off + len <= bin.length)) throw fail(BROKEN);
-      const b = bin.slice(off, off + len);
-      if (type === 'ArrayBuffer') return b.buffer; if (type === 'Blob') return new Blob([b], { type: /^[\w.+-]+\/[\w.+-]+$/.test(mime) && !/html|svg|xml|script/i.test(mime) ? mime : '' });
-      if (!Object.prototype.hasOwnProperty.call(VIEWS, type) || len % VIEWS[type].BYTES_PER_ELEMENT) throw fail(BROKEN);
-      return new VIEWS[type](b.buffer);
-    }
-    const out = {}; for (const k of Object.keys(v)) out[k] = unpack(v[k], bin); return out;
-  }
-  const parse = s => JSON.parse(s, (k, v) => { if (BAD(k)) throw fail('This file has names in it that are not allowed. Nothing was changed.'); return v; });
-  const join = L => { const u = new Uint8Array(L.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of L) { u.set(x, at); at += x.length; } return u; };
-  const u32 = n => { const u = new Uint8Array(4); new DataView(u.buffer).setUint32(0, n >>> 0); return u; };
-  const sha = async u => new Uint8Array(await crypto.subtle.digest('SHA-256', u));
-  async function through(u, stream) { // bytes through gzip and back, never more than PART_MAX out
-    const r = new Blob([u]).stream().pipeThrough(stream).getReader(), out = []; let n = 0;
-    for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > PART_MAX) throw fail(BROKEN); out.push(value); }
-    return join(out);
-  }
-  async function keyFrom(password, salt, rounds) {
-    const base = await crypto.subtle.importKey('raw', enc.encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  }
-  const b64 = u => btoa(String.fromCharCode(...u)), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  const job = () => ({ stop: false, say() { } });
-  const going = async (J, part) => { await rest(); if (J.stop) throw Object.assign(fail('Cancelled. Nothing was changed.'), { cancelled: true }); J.say(part); };
-
-  // ---------- writing a file. parts: [{ t, k, load() }] ----------
-  async function write(parts, about, password, J) {
-    J = J || job();
-    const zip = typeof CompressionStream === 'function' ? 'gzip' : '', head = { v: FORMAT, zip, lock: null }; let key = null;
-    if (password) { const salt = crypto.getRandomValues(new Uint8Array(16)); head.lock = { rounds: ROUNDS, salt: b64(salt) }; J.say(0); key = await keyFrom(password, salt, ROUNDS); }
-    const h = enc.encode(JSON.stringify(head)), start = join([enc.encode(MAGIC), u32(h.length), h]), out = [start], shas = [start];
-    const all = [{ t: 'about', k: '', load: () => Object.assign({ parts: parts.length }, about) }].concat(parts);
-    for (let i = 0; i < all.length; i++) {
-      await going(J, i / all.length);
-      const p = all[i], bins = [], v = await pack(await p.load(), bins, { n: 0 }), j = enc.encode(JSON.stringify({ t: p.t, k: p.k, v }));
-      let body = join([u32(j.length), j].concat(bins));
-      if (zip) body = await through(body, new CompressionStream(zip));
-      if (key) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: join([start, u32(i)]) }, key, body)); body = join([iv, c]); }
-      const d = await sha(body); shas.push(d); out.push(new Blob([u32(body.length), d, body]));
-    }
-    out.push(new Blob([u32(0xffffffff), u32(all.length), await sha(join(shas))])); J.say(1);
-    return new Blob(out, { type: 'application/octet-stream' });
-  }
-
-  // ---------- reading one: every byte is checked; each part is handed to take({ t, k, v }) ----------
-  const read32 = async (f, at) => new DataView(await f.slice(at, at + 4).arrayBuffer()).getUint32(0);
-  const bytes = async (f, at, n) => { if (at + n > f.size) throw fail(BROKEN); return new Uint8Array(await f.slice(at, at + n).arrayBuffer()); };
-  async function header(f) {
-    const m = new Uint8Array(await f.slice(0, 8).arrayBuffer());
-    if (f.size < 12 || String.fromCharCode(...m) !== MAGIC) throw fail('This is not a profile file of the Library of Babel. Nothing was changed.');
-    const n = await read32(f, 8); if (n > 4096) throw fail(BROKEN);
-    const h = await bytes(f, 12, n); let head; try { head = parse(dec.decode(h)); } catch (e) { throw fail(BROKEN); }
-    if (!head || !Number.isInteger(head.v)) throw fail(BROKEN);
-    if (head.v > FORMAT) throw fail('This file was made by a newer version of the library. Load this page again to get the newest one, then restore it. Nothing was changed.');
-    if (head.zip !== '' && head.zip !== 'gzip') throw fail(BROKEN);
-    if (head.zip && typeof DecompressionStream !== 'function') throw fail('This browser cannot unpack the file. Try a newer Chrome. Nothing was changed.');
-    if (head.lock && !(Number.isInteger(head.lock.rounds) && head.lock.rounds >= ROUNDS && head.lock.rounds <= 5000000 && typeof head.lock.salt === 'string' && /^[A-Za-z0-9+/=]{8,64}$/.test(head.lock.salt))) throw fail(BROKEN);
-    return { head, at: 12 + n, start: join([m, u32(n), h]) };
-  }
-  async function read(f, password, J, take, onlyAbout) {
-    J = J || job();
-    const H = await header(f), shas = [H.start]; let at = H.at, i = 0, about = null, key = null;
-    if (H.head.lock) { if (!password) throw Object.assign(fail('This file is locked. Type its password.'), { locked: true }); key = await keyFrom(password, unb64(H.head.lock.salt), H.head.lock.rounds); }
-    for (;;) {
-      await going(J, at / f.size);
-      if (at + 4 > f.size) throw fail(BROKEN);
-      const n = await read32(f, at); at += 4;
-      if (n === 0xffffffff) {
-        const count = await read32(f, at).catch(() => -1), d = await bytes(f, at + 4, 32), want = await sha(join(shas));
-        if (count !== i || at + 36 !== f.size || !about || i !== about.parts + 1 || d.some((x, k) => x !== want[k])) throw fail(BROKEN);
-        return about;
-      }
-      if (n > PART_MAX) throw fail(BROKEN);
-      const d = await bytes(f, at, 32); let body = await bytes(f, at + 32, n); at += 32 + n;
-      if ((await sha(body)).some((x, k) => x !== d[k])) throw fail(BROKEN);
-      shas.push(d);
-      if (key) {
-        try { body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: body.subarray(0, 12), additionalData: join([H.start, u32(i)]) }, key, body.subarray(12))); }
-        catch (e) { throw i ? fail(BROKEN) : Object.assign(fail('That password does not open this file. Nothing was changed.'), { password: true }); }
-      }
-      let part;
-      try {
-        if (H.head.zip) body = await through(body, new DecompressionStream(H.head.zip));
-        const jn = new DataView(body.buffer, body.byteOffset).getUint32(0); if (4 + jn > body.length) throw fail(BROKEN);
-        const o = parse(dec.decode(body.subarray(4, 4 + jn))); part = { t: o.t, k: o.k, v: unpack(o.v, body.subarray(4 + jn)) };
-      } catch (e) { throw e.why ? e : fail(BROKEN); }
-      if (i === 0) { if (part.t !== 'about' || !isObj(part.v) || !Number.isInteger(part.v.parts)) throw fail(BROKEN); about = part.v; about.locked = !!H.head.lock; if (onlyAbout) return about; }
-      else { try { check(part); } catch (e) { e.part = part.t + ' ' + part.k; throw e; } if (take) await take(part); }
-      i++;
-    }
-  }
+  const read = (f, password, J, take, onlyAbout) => F.read(f, password, J, take, onlyAbout, { v: FORMAT, check });
 
   // ---------- is a part what it says it is? Never trusted: it came in a file ----------
   const ID = /^[A-Za-z0-9_:.,|~-]{1,90}$/, id = x => typeof x === 'string' && ID.test(x) && !BAD(x);
   const NUM = ['side', 'shelf', 'vol', 'page', 'words', 'df', 'ds', 'across', 'down', 'frames', 'shots', 'fw', 'fh', 'width', 'height', 'x', 'y', 'z', 'yaw', 'pitch'];
   const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'shared', 'freported', 'reported'];
-  const MAPS = ['lay', 'life', 'read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks', 'state', 'before-square', 'mpMe'];
+  const MAPS = ['lay', 'life', 'read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks', 'state', 'before-square', 'mpMe', 'collas'];
   function walk(v, depth, draft) {
     if (depth > 40) throw fail(BROKEN); if (!v || typeof v !== 'object' || ArrayBuffer.isView(v)) return;
     for (const k of Object.keys(v)) {
@@ -156,7 +41,7 @@ const BabelProfile = (function () {
     if (p.t === 'store') { if (!isObj(v)) no(); walk(v, 0, true); return; }
     if (v === null) return;
     if (LISTS.includes(p.k) && !Array.isArray(v) || MAPS.includes(p.k) && !isObj(v)) no();
-    if (['who', 'fname', 'painter', 'paper', 'ink'].includes(p.k) && !(typeof v === 'string' && v.length <= 200)) no();
+    if (['who', 'fname', 'painter', 'paper', 'ink', 'giver'].includes(p.k) && !(typeof v === 'string' && v.length <= 200)) no();
     if ((p.k === 'rsize' || p.k === 'seed' || p.k === 'timeRate') && typeof v !== 'number') no();
     if (p.k === 'open' && !(typeof v === 'string' && v.length <= 20)) no();
     if (['own', 'rbtemp', 'finds', 'hung'].includes(p.k) && !v.every(x => isObj(x) && id(x.id))) no();
@@ -247,7 +132,7 @@ const BabelProfile = (function () {
   // two sets of the small things into one: what is here wins, what is only in the file is added
   function merge(mine, theirs, map) { // map: ids of the file's books that are kept under another name here
     const out = Object.assign({}, theirs, mine), both = k => mine[k] != null && theirs[k] != null, to = x => map.get(x) || x;
-    const books = (k) => { const L = (mine[k] || []).slice(), have = new Set(L.map(x => x.id)); for (const b of theirs[k] || []) { const x = Object.assign({}, b, { id: to(b.id) }); if (!have.has(x.id)) { have.add(x.id); L.push(x); } } return L; };
+    const books = (k) => { const L = (mine[k] || []).slice(), have = new Set(L.map(x => x.id)), given = new Set(L.filter(x => x.from).map(x => x.from + ' ' + x.sid)); for (const b of theirs[k] || []) { if (b.from && given.has(b.from + ' ' + b.sid)) continue; const x = Object.assign({}, b, { id: to(b.id) }); if (!have.has(x.id)) { have.add(x.id); L.push(x); } } return L; };
     for (const k of ['own', 'rbtemp']) if (both(k)) out[k] = books(k); else if (theirs[k]) out[k] = theirs[k].map(b => Object.assign({}, b, { id: to(b.id) }));
     if (theirs.finds) {
       const L = (mine.finds || []).slice();
@@ -357,6 +242,7 @@ const BabelProfile = (function () {
   }
   function mark(b) {
     if (!b || b.kind !== 'own' && b.kind !== 'find') return '';
+    if (FP.given(b.id)) return '<p class="meta pf-mark" data-s="private">Received. Only on this device</p>';
     const w = b.find && b.find.ref && b.find.ref.w, s = stateOf(w && /^own/.test(w[0]) ? w[0] : b.id);
     return '<p class="meta pf-mark" data-s="' + s + '">' + STATE[s] + '</p>';
   }
@@ -370,7 +256,7 @@ const BabelProfile = (function () {
   // ---------- the menu's page ----------
   const esc_ = esc;
   $('finder').insertAdjacentHTML('beforebegin', '<section id="profileSheet" class="sheet hidden" aria-label="Your profile"><div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2>Your profile</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body">'
-    + '<div class="card"><label class="f">Your name<input id="pfName" maxlength="40" autocomplete="off"></label><p class="small">Used in the lobby and when you send something in.</p></div>'
+    + '<div class="card"><label class="f">Your name<input id="pfName" maxlength="40" autocomplete="off"></label><p class="small">Used in the lobby and when you send something in.</p><button type="button" class="wide" id="pfLook">How you look: to the mirror in the lobby</button></div>'
     + '<div class="card"><div class="big">What is in it</div><div id="pfHas"></div></div>'
     + '<div class="card"><div class="big">Save to a file</div><p class="small" style="margin-top:0">One file with all of it. Keep it somewhere safe.</p><label class="chk"><input type="checkbox" id="pfLock"> Lock it with a password</label>'
     + '<div id="pfPwBox" class="hidden"><label class="f">Password<input type="password" id="pfPw" autocomplete="new-password"></label><label class="f">The same again<input type="password" id="pfPw2" autocomplete="new-password"></label><p class="small"><b>A forgotten password cannot be recovered.</b> Without it the file cannot be opened.</p></div>'
@@ -415,6 +301,7 @@ const BabelProfile = (function () {
     $('pfName').value = myName(); $('pfNudge').checked = !LS.get('nonudge', false); drawPlayers(); drawHas().catch(e => { $('pfHas').textContent = 'It could not be read: ' + e.message; });
   }
   $('bProfile').onclick = show;
+  $('pfLook').onclick = async () => { closeAll(); if (typeof LOB === 'undefined') return; if (!LOB.on) { if (FP.on) FP.goal = 'lobby'; await lobGo(); } if (LOB.on) { lobSpawn([0, 4.6, Math.PI]); mirOpen(); } };
   $('pfName').onchange = () => { rename($('pfName').value); $('pfName').value = myName(); drawPlayers(); };
   $('pfNudge').onchange = () => { LS.set('nonudge', !$('pfNudge').checked); if (!$('pfNudge').checked && $('fpNudge')) $('fpNudge').remove(); };
   $('pfLock').onchange = () => $('pfPwBox').classList.toggle('hidden', !$('pfLock').checked);
@@ -441,10 +328,14 @@ const BabelProfile = (function () {
     if (lock && pw !== $('pfPw2').value) { say('The two passwords are not the same.'); $('pfPw2').focus(); return; }
     clearOut(); long('Making the file\u2026', async J => {
       const blob = await makeFile(pw, J), name = fileName(myName()); $('pfPw').value = $('pfPw2').value = '';
-      offer(blob, name, await (dl ? Promise.race([dl, new Promise(r => setTimeout(r, 2000, null))]) : null)); say('The file is ready. Tap to keep it.');
+      await offerIn($('pfOut'), blob, name, say, filed); say('The file is ready. Tap to keep it.');
     });
   };
-  function offer(blob, name, cap) {
+  // the way out for a file that was made, into box: saved (inside the Claude app, its own way), or straight into the phone's share sheet. done(): it went
+  async function offerIn(box, blob, name, say, done) {
+    offer(box, blob, name, await (dl ? Promise.race([dl, new Promise(r => setTimeout(r, 2000, null))]) : null), say, done || (() => { }));
+  }
+  function offer(box, blob, name, cap, say, filed) {
     const a = document.createElement('a'); a.className = 'save'; a.textContent = 'Save ' + name + ' (' + size(blob.size) + ')';
     if (cap) {
       a.href = '#'; a.setAttribute('role', 'button');
@@ -454,9 +345,9 @@ const BabelProfile = (function () {
         catch (e) { try { await cap.save({ filename: name + '.txt', data: blob }); filed(); say('Saved, with .txt at the end of its name. It restores the same.'); } catch (x) { say('This app could not save it. Open the page in Chrome.'); } }
       };
     } else { a.href = URL.createObjectURL(blob); a.download = name; a.addEventListener('click', () => { filed(); say('Look in your downloads.'); }); }
-    $('pfOut').appendChild(a);
+    box.appendChild(a);
     let file = null; try { file = new File([blob], name, { type: 'application/octet-stream' }); if (!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }))) file = null; } catch (e) { file = null; }
-    if (file) { const s = document.createElement('button'); s.type = 'button'; s.className = 'wide'; s.textContent = 'Send it to another app'; s.onclick = async () => { try { await navigator.share({ files: [file] }); filed(); } catch (e) { if (e.name !== 'AbortError') say('It could not be shared. Use Save above.'); } }; $('pfOut').appendChild(s); }
+    if (file) { const s = document.createElement('button'); s.type = 'button'; s.className = 'wide'; s.textContent = 'Send it to another app'; s.onclick = async () => { try { await navigator.share({ files: [file] }); filed(); } catch (e) { if (e.name !== 'AbortError') say('It could not be shared. Use Save above.'); } }; box.appendChild(s); }
     a.scrollIntoView({ block: 'nearest' });
   }
 
@@ -465,6 +356,7 @@ const BabelProfile = (function () {
   $('pfFile').onchange = () => { const f = $('pfFile').files[0]; if (f) look(f); };
   async function look(file, password) {
     const box = $('pfIn'); box.innerHTML = '';
+    const h = await F.header(file).catch(() => null); if (h && h.head.v === 2) { BabelColl.showBlob(file); return; }   // a collection of books: its own screen (coll.js)
     const got = await long('Looking into the file\u2026', async J => {
       try { return { about: await read(file, password, J, null, true) }; }
       catch (e) { if (e.locked || e.password) return { locked: e }; throw e; }
@@ -518,7 +410,7 @@ const BabelProfile = (function () {
     MyB.loaded.then(() => { if (FP.own.length) keepSafe(); if (FP.on) FP.draw(); nudge(); });
   })();
 
-  const api = { makeFile, write, read, restore, check, present, show, look, mark, stateOf, sent, keepSafe, rename, addPlayer, toPlayer, afresh, players: () => K.players(), fileName, stay: false, job,
+  const api = { offer: offerIn, makeFile, write, read, restore, check, present, show, look, mark, stateOf, sent, keepSafe, rename, addPlayer, toPlayer, afresh, players: () => K.players(), fileName, stay: false, job,
     /*@dev*/ set testFull(v) { testFull = !!v; }, /*@/dev*/ FORMAT };
 
   /*@dev*/
