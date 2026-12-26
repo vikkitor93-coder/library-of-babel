@@ -593,7 +593,6 @@ const END_FS = `varying vec3 vWp, vN; uniform vec4 uEdge, uBnd;
 ${LK.GLSL}${FAR_LIB}${FAR_END}vec3 endCeil(vec3 p) {
   float R = uG.z, tn = p.z > 0.0 ? -1.0 : 1.0, yc = uBnd.w - 0.06; vec3 o = cameraPosition, d = p - o, q = o.y < yc ? o + d * ((yc - o.y) / d.y) : p, gx = dFdx(q), gy = dFdy(q), P = vec3(mod(q.x, uG.x), uG.y - 0.36, q.z * tn), two = vec3(0.0, 1.0, 1.0); if (tn < 0.0) P.x = uG.x - P.x;
   vec2 s = vec2(uPCeil.y, uPCeil.w); vec3 c = ceilPic(vec2((P.x - uPCeil.x) * s.x, clamp(-P.z - R, 0.02, uShelf.x - R - 0.3) * s.y), vec2(tn * gx.x, -tn * gx.z) * s, vec2(tn * gy.x, -tn * gy.z) * s) * lkDim(length(q - o));
-  if (-P.z > uShelf.x) return lkTone(0.7 * lkDim(length(q - o)) * giGallery(vec3(0.0, -1.0, 0.0), vec3(P.x, P.y, -uG.w + 0.1)));      // between the front of the shelves and the wall of the rest area the picture has nothing
   float f = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4, z = -P.z, k = clamp((min(z + f, uStrip.x + uStrip.z) - max(z - f, uStrip.x - uStrip.z)) / (2.0 * f), 0.0, 1.0); lpH = 0.5 * length(vec2(gx.x, gy.x)); shx = slt = 0.0;
   if (abs(o.z) > R && o.z * p.z > 0.0) { c *= OWNCEIL; two = ownBeams(P.x, 2.0 * lpH); } else slant(vec3(tn * d.x, d.yz));      // as in the far view: our own ceiling, or one seen from over the chasm
   return tone2(c * relight(vec3(1.0), P, vec3(0.0, -1.0, 0.0)), uDay * 0.7 * k / (1.02 - k), two);
