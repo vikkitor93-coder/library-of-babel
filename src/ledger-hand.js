@@ -81,12 +81,12 @@ function bookFrame(dt) {
 function bookPaint(g, P) {
   const b = BK.c; if (!b) return; ledPaper(g, Object.assign({}, P, { plain: true }));
   if (P.page === 1) { // page 1, in the library's own small print
-    if (!BK.text) return; g.font = '400 5.85px ' + LDF.print; g.fillStyle = '#26201a'; g.textAlign = 'left'; { const cw = g.measureText('0').width; for (let i = 0; i < 40; i++) OWN.canvas(g, BK.text.slice(i * 80, i * 80 + 80), 12, 22 + i * 10.2, cw); }
+    if (!BK.text) return; g.font = '400 5.85px ' + LDF.print; g.fillStyle = '#26201a'; g.textAlign = 'left'; { const cw = g.measureText('0').width; for (let i = 0; i < 40; i++) SCRIPTS.canvas(g, BK.text.slice(i * 80, i * 80 + 80), 12, 22 + i * 10.2, cw); }
     pgT(g, P, '1', 150, P.h - 12, 12, { f: 'print', a: 'center', c: LDI.soft }); return;
   }
   const w = 214, h = 262, x = (300 - w) / 2, y = (P.h - h) / 2 - 8; g.strokeStyle = '#2b2522'; g.lineWidth = 2.2; g.strokeRect(x + 7, y + 7, w - 14, h - 14); g.lineWidth = 0.8; g.strokeRect(x + 12, y + 12, w - 24, h - 24);
   pgT(g, P, 'THIS BOOK BEGINS', 150, y + 40, 13.5, { f: 'cap', w: 600, a: 'center', c: '#2b2522' });
-  const head = BK.head == null ? '\u2026' : (OWN.show() ? OWN.text(BK.head) : BK.head) || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
+  const head = BK.head == null ? '\u2026' : (SCRIPTS.show() ? SCRIPTS.text(BK.head) : BK.head) || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
   lines.slice(0, 4).forEach((l, i) => pgT(g, P, l, x + 26, y + 74 + i * 25, 17, { f: 'print', c: '#2b2522' }));
   g.fillStyle = '#2b2522'; g.fillRect(x + 24, y + 182, w - 48, 0.9);
   pgT(g, P, 'SHELF ' + (b.shelf + 1) + ' \u00b7 BOOK ' + BM.fmtInt(b.vol + 1), 150, y + 212, 17, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });

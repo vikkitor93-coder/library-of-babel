@@ -14,17 +14,17 @@ const SK = { on: false, list: false, q: '', n: 0, parts: [], cur: -1, from: null
 const skEl = $('rSeek'), skCount = n => BM.fmtInt(n) + (n === 1 ? ' place' : ' places');
 
 // ---------- words in their own letters (ownletters.js): {c~kniga} on the page is drawn as the word itself. Without that module every page is what it is ----------
-const skMarks = l => typeof OWN !== 'undefined' && l.includes('~') ? OWN.line(l) : [], skDrawn = l => typeof OWN !== 'undefined' && OWN.show() ? skMarks(l).filter(p => OWN.can(p.s, p.t)) : [];   // [{ a, b, t }]: letters a to b stand for t
+const skMarks = l => typeof SCRIPTS !== 'undefined' && l.includes('~') ? SCRIPTS.line(l) : [], skDrawn = l => typeof SCRIPTS !== 'undefined' && SCRIPTS.show() ? skMarks(l).filter(p => SCRIPTS.can(p.s, p.t)) : [];   // [{ a, b, t }]: letters a to b stand for t
 const skLine = (C, row) => { const a = row * BM.COLS, e = a + BM.COLS; for (let i = a; i < e; i++) if (C[i] === 91) return BM.textOf(C, a, e); return ''; };   // a line of the book, if it has a brace in it
 function skMarkAt(C, s) { const row = Math.floor(s / BM.COLS), a = row * BM.COLS, m = skMarks(skLine(C, row)).find(p => s >= a + p.a && s < a + p.b); return m ? { t: m.t, s: a + m.a, e: a + m.b } : null; }
 const skSpell = t => { const f = frontFold(t); return frontCant(t).length ? f.replace(/[?*]/g, '\x01') : f; };   // \x01: a letter that no spelling gives back; nothing typed can meet it
 async function skOwn(b) { // every such word of the book: its place, the word, its spelling and the one with bare letters. In short pieces of time
-  if (typeof OWN === 'undefined') return null; const C = b.content, A = [], B = [], T = [], W = [], V = []; let t0 = performance.now();
+  if (typeof SCRIPTS === 'undefined') return null; const C = b.content, A = [], B = [], T = [], W = [], V = []; let t0 = performance.now();
   for (let i = 0; i < BM.N - 4; i++) { if (C[i] !== 91 || C[i + 2] !== 94) continue; const row = Math.floor(i / BM.COLS), a = row * BM.COLS; for (const p of skMarks(BM.textOf(C, a, a + BM.COLS))) { A.push(a + p.a); B.push(a + p.b); T.push(p.t); W.push(skSpell(p.t)); V.push(skSpell(skBare(p.t))); } i = a + BM.COLS - 1; if (performance.now() - t0 > 7) { await new Promise(r => setTimeout(r, 0)); if (st.book !== b) return null; t0 = performance.now(); } }
   return A.length ? { A, B, T, W, V } : null;
 }
 // a cut-out of the book as text: the marks turned back, and nothing left of one that was cut through
-const skNice = s => { s = s.replace(/^[^{}\s]*\}/, '').replace(/\{[a-zA-Z]~[^}\s]*$/, ''); return typeof OWN !== 'undefined' && OWN.show() ? OWN.text(s) : s; };
+const skNice = s => { s = s.replace(/^[^{}\s]*\}/, '').replace(/\{[a-zA-Z]~[^}\s]*$/, ''); return typeof SCRIPTS !== 'undefined' && SCRIPTS.show() ? SCRIPTS.text(s) : s; };
 
 // ---------- what is looked for ----------
 // the same text in the ways a page may spell it: spelled out as the books here do it (K\u00f6ln = Koeln), and with the bare letters (Koln)
