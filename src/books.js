@@ -80,18 +80,23 @@ function allOccurrences(content, p, runs) {
   const out = []; let i = s.indexOf(p); while (i >= 0 && out.length < 200) { out.push([i, i + p.length]); i = s.indexOf(p, i + 1); }
   return out.length ? out : runs;
 }
+const lineOwn = (C, a) => { if (!OWN.show()) return []; let n = a, e = a + BM.COLS; while (n < e && C[n] !== 91) n++; return n < e ? OWN.groups(BM.textOf(C, a, e)) : []; };   // 91: the brace a mark begins with
 function pageHTML(b, p) {
   const s0 = p * BM.PAGE, out = [], C = b.content, marks = b.runs.filter(r => r[1] > s0 && r[0] < s0 + BM.PAGE), refs = b.fb ? pageRefs(BM.textOf(C, s0, s0 + BM.PAGE), b.fb, true) : [];
   const isMarked = i => { for (const r of marks) if (i >= r[0] && i < r[1]) return true; return false; }, refAt = i => { for (const r of refs) if (i - s0 >= r.s && i - s0 < r.e) return r; return null; };
   for (let l = 0; l < BM.LINES; l++) {
     const a = s0 + l * BM.COLS; let line = '', inM = false, inR = null, end = a + BM.COLS; if (refs.length) while (end > a && !C[end - 1]) end--;
+    // words in their own letters (ownletters.js): each stands where its mark stands, what follows moves up to it, and the next column begins where it always did
+    const G = lineOwn(C, a), shut = () => { if (inM) line += '</mark>'; if (inR) line += '</a>'; inM = false; inR = null; }; let g = null, k = 0;
     for (let i = a; i < a + BM.COLS; i++) {
-      const m = marks.length ? isMarked(i) : false, q = refs.length && i < end ? refAt(i) : null;
+      if (g && i === a + g.b) { shut(); line += '</span>'; g = null; k++; } if (!g && G[k] && i === a + G[k].a) { g = G[k]; shut(); line += `<span class="og" style="width:${((g.b - g.a) * (faceW || 0.6)).toFixed(3)}em">`; }
+      const p = g && g.L.find(x => x.own && a + x.a === i), m = marks.length ? isMarked(i) : false, q = refs.length && i < end ? refAt(i) : null;
       if (q !== inR) { if (inR) line += '</a>'; if (q) line += `<a data-p="${q.p}" role="link">`; inR = q; }
       if (m !== inM) { line += m ? '<mark>' : '</mark>'; inM = m; }
+      if (p) { line += OWN.word(p, faceW || 0.6); i = a + p.b - 1; if (p.b === g.b && i + 1 === a + BM.COLS) break; continue; }
       const ch = String.fromCharCode(C[i] + 32); line += ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '&' ? '&amp;' : ch;
     }
-    if (inM) line += '</mark>'; if (inR) line += '</a>'; out.push(line);
+    shut(); if (g) line += '</span>'; out.push(line);
   }
   return out.join('\n');
 }
@@ -137,7 +142,7 @@ function bookMarked(b) { return !!b.marked || !!b.c && glow.list.some(m => m.vol
 function showPage(p, turn) {
   const b = st.book; if (!b) return; p = Math.max(0, Math.min(BM.PAGES - 1, p | 0));
   const go = turn && p !== b.page ? turnLeaf(b.page, p) : null; b.page = p;
-  $('pageText').innerHTML = pageHTML(b, b.page); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
+  if (!faceW) faceW = faceWidth(); $('pageText').innerHTML = pageHTML(b, b.page); ownSwitch(); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
   $('book').classList.toggle('marked', bookMarked(b)); $('rBook').classList.toggle('on', bookMarked(b));
   const left = b.page / (BM.PAGES - 1); $('book').style.setProperty('--lpx', (1.5 + left * 6.5).toFixed(1) + 'px'); $('book').style.setProperty('--rpx', (8 - left * 6.5).toFixed(1) + 'px');
   $('rPrev').disabled = b.page === 0; $('rNext').disabled = b.page === BM.PAGES - 1;
@@ -147,6 +152,12 @@ function showPage(p, turn) {
 $('rPrev').onclick = () => SP.on ? spreadGo(spLeft(SP.p) - 1) : showPage(st.book.page - 1, true); $('rNext').onclick = () => SP.on ? spreadGo(spLeft(SP.p) + 2) : showPage(st.book.page + 1, true);
 $('rPage').onchange = () => { const p = Math.max(0, Math.min(BM.PAGES - 1, (+$('rPage').value || 1) - 1)); $('rPage').blur(); if (SP.on) spreadGo(p); else if (RV.on) followRef(p); else showPage(p, true); };
 $('rZoom').onclick = () => zoomAtPoint(!zoomed);
+// the switch under the page: own letters, or the page as it stands in the library. It is there when the page has such words
+OWN.show(LS.get('ownLetters', true) !== false);
+function ownHas(b, p) { const C = b.content, e = (p + 1) * BM.PAGE; for (let i = p * BM.PAGE; i < e; i++) if (C[i] === 91 && C[i + 2] === 94 && OWN.line(BM.textOf(C, i, Math.min(e, i + 80))).length) return true; return false; }
+function ownSwitch() { const b = st.book, has = !!b && ownHas(b, b.page), t = $('rOwn'); t.classList.toggle('hidden', !has); t.textContent = OWN.show() ? 'As in the library' : 'Own letters'; t.setAttribute('aria-label', OWN.show() ? 'Show this page as it stands in the library' : 'Show the words in their own letters'); }
+function ownSet(on) { OWN.show(on); LS.set('ownLetters', on); const b = st.book; if (!b) return; if (SP.on) spreadDraw(); else if (RV.on) { const p = RV.p; flowDraw(RV.sec); easyAt(p); } else showPage(b.page); if (WB.on) wholeSoon(); }
+$('rOwn').onclick = () => ownSet(!OWN.show());
 $('rBook').onclick = async () => { const b = st.book; if (!b) return; if (!b.c) { try { await b.where; } catch (e) { } if (!b.c) { toast('Its place is not known, so it cannot be bookmarked.'); return; } }
   const p = readerPage(b); addBookmark((b.fb || b.name ? (b.name || b.fb.title) + ', p. ' : 'Book ' + (b.c.vol + 1) + ', p. ') + (p + 1), Object.assign(bookRef(b.c), { page: p }), b.c, b.recipe); b.marked = true; $('book').classList.add('marked'); $('rBook').classList.add('on'); };
 BabelVoice.control = BabelVoice.attach($('rBar'), BabelVoice.bookText, BabelVoice.bookOpts);   // Listen (voice.js)

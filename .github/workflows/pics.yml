@@ -23,6 +23,7 @@ jobs:
           node-version: 22
       - run: cd test && npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.66.1 three@0.128.0
       - run: "[ ${{ matrix.which }} = a ] || cp tools/idea2/*.js src/"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core fonts-noto-cjk fonts-noto-ui-core >/dev/null
       - name: light, page
         run: |
           mkdir -p /tmp/out; RAYS=$(grep '^${{ matrix.which }} rays' tools/pics.txt | cut -d' ' -f3)
@@ -30,7 +31,8 @@ jobs:
           python3 build.py /tmp/page.html
       - name: pictures
         run: |
-          grep '^${{ matrix.which }} pic' tools/pics.txt | while read w p views size dpr name; do node tools/lobbyshoot.js /tmp/page.html /tmp/out/$name $views $size $dpr || echo "::error::$name"; done; ls -la /tmp/out
+          grep '^${{ matrix.which }} pic' tools/pics.txt | while read w p views size dpr name; do node tools/lobbyshoot.js /tmp/page.html /tmp/out/$name $views $size $dpr || echo "::error::$name"; done
+          grep '^${{ matrix.which }} let' tools/pics.txt | while read w p views size dpr name; do node tools/lettershoot.js /tmp/page.html /tmp/out/$name $views $size $dpr || echo "::error::$name"; done; ls -la /tmp/out
       - name: send them back
         run: |
           git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com

@@ -136,8 +136,8 @@ const DICT = (function () {
   }
   // where a word stands: { id, page, run: [from, to] }, or null. In the common words first
   async function where(code, word) {
-    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const h = [a.word, dbKey(dbHead(a.word, a.latin))];
-    const I = await index(code); for (const ed of ['c', 'v']) { const V = I.books[ed]; if (!V) continue; const k = Math.max(0, under(V.map(v => v[0]), h[1])) + 1; for (const j of [k, k - 1]) { if (j < 1) continue; const id = bookId(code, ed, j), B = await FP.book(id, 'en'), i = B.arts.findIndex(a => a.word === h[0]); if (i >= 0) { const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].head.length)] }; } } }
+    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const hd = dbHead(a.word, a.latin), h = [a.word, hd ? dbKey(hd) : a.word];
+    const I = await index(code); for (const ed of ['c', 'v']) { const V = I.books[ed]; if (!V) continue; const k = Math.max(0, under(V.map(v => v[0]), h[1])) + 1; for (const j of [k, k - 1]) { if (j < 1) continue; const id = bookId(code, ed, j), B = await FP.book(id, 'en'), i = B.arts.findIndex(a => a.word === h[0]); if (i >= 0) { const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] }; } } }
     return null;
   }
   // a volume that was taken from its shelf in the library: known by its title page

@@ -1,4 +1,2 @@
-a rays 256
-b rays 0
-a pic dictsroom,dicts,dictsnear,arrive,n-dictsroom 1280x800 1 pc
-a pic dicts,dictsnear,n-dicts 360x640 2 phone
+a rays 0
+a let ru:книга,hi:नमस्ते,zh:中国,ja:食べる,ar:كتاب,is:þú,th:ไทย,am:ሰላም,bo:བོད,chr:ᏣᎳᎩ,my:မြန်မာ,km:ខ្មែរ 360x640 3 let-
