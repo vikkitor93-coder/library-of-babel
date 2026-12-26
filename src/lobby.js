@@ -245,7 +245,7 @@ function lobLabel(r, free) { // HTML
 }
 function lobAim() {
   const el = $('aim'), hov = HOVER.on && !input.mouseLook ? lobHit(HOVER.x / innerWidth * 2 - 1, 1 - HOVER.y / innerHeight * 2) : null, h = hov ? lobLabel(hov, true).replace(/\n$/, '') : ''; const r = h ? null : lobHit(), html = h || (HOVER.on && !input.mouseLook ? '' : lobLabel(r)); LOB.aim = r;
-  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && r.p.what === 'picture'); $('cross').classList.toggle('hot', !h && !!html); $('gl').style.cursor = '';
+  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && /^(picture|person)$/.test(r.p.what)); $('cross').classList.toggle('hot', !h && !!html); $('gl').style.cursor = '';
   if (h) { const w = el.offsetWidth, g = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + g > innerHeight - 4 ? HOVER.y - g - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; } else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';
 }
 { // a short tap is aimed where the finger is. With the mouse, as in the library: a click begins looking about (play.js); while looking, a click uses what is under the dot, if it is close. It never moves one

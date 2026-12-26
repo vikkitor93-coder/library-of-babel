@@ -183,7 +183,7 @@ function mpShow() {
   addEventListener('pageshow', e => { if (e.persisted && MP.want) mpConnect(); });
   mpShow();
 }
-window.BabelMP = { MP, join: mpJoin, alone: mpAlone, sayGo: (k, n) => sayGo(k, n), /*@dev*/ mpNew, /*@/dev*/ };
+window.BabelMP = { MP, join: mpJoin, alone: mpAlone, sayGo: (k, n) => sayGo(k, n), /*@dev*/ mpNew, mpFrame, /*@/dev*/ };
 /*@dev*/
 // dev: five who are not there, walking about; and what the line is doing
 {
