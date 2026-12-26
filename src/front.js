@@ -69,7 +69,7 @@ function plainFlow(B) {
 }
 function plainHTML(b, m, runs) { // the letters exactly as they are, with the page mark and the marked passage
   let o = m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join(''), from = 0, was = false;
-  const put = to => { const s = esc(b.t.slice(from, to)); o += was ? '<mark>' + s + '</mark>' : s; from = to; };
+  const put = to => { const s = OWN.html(b.t.slice(from, to), esc); o += was ? '<mark>' + s + '</mark>' : s; from = to; };
   if (runs.length) for (let i = 0; i < b.at.length; i++) { const on = runs.some(r => b.at[i] >= r[0] && b.at[i] < r[1]); if (on !== was) { put(i); was = on; } }
   put(b.t.length); return o;
 }
@@ -81,7 +81,7 @@ function flowMake(B) { // blocks, the pages that begin in each, running lengths;
 const secOf = (F, b) => Math.max(0, F.sec.findIndex(s => b >= s.b0 && b < s.b1));
 function rich(t, marks, B) { // letters -> html, with page marks and tappable page numbers
   const refs = pageRefs(t, B), cuts = [0, t.length]; marks.forEach(q => cuts.push(q.c)); refs.forEach(r => cuts.push(r.s, r.e)); const C = [...new Set(cuts)].filter(c => c >= 0 && c <= t.length).sort((a, b) => a - b); let o = '', open = false;
-  C.forEach((c, i) => { if (open && refs.some(r => r.e === c)) { o += '</a>'; open = false; } for (const q of marks) if (q.c === c) o += `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`; const r = refs.find(x => x.s === c); if (r) { o += `<a data-p="${r.p}" role="link" tabindex="0">`; open = true; } if (i + 1 < C.length) o += esc(typo(t.slice(c, C[i + 1]), t[c - 1], B.lang)); });
+  C.forEach((c, i) => { if (open && refs.some(r => r.e === c)) { o += '</a>'; open = false; } for (const q of marks) if (q.c === c) o += `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`; const r = refs.find(x => x.s === c); if (r) { o += `<a data-p="${r.p}" role="link" tabindex="0">`; open = true; } if (i + 1 < C.length) o += OWN.html(t.slice(c, C[i + 1]), s => esc(typo(s, t[c - 1], B.lang))); });
   return o + (open ? '</a>' : '');
 }
 function blockHTML(F, i, B) {
@@ -244,7 +244,7 @@ $('mCopy').onclick = async () => { const b = st.book; try { if (!b.c && !b.fb) a
 $('mPut').onclick = async () => { const b = st.book; let ref; try { if (!b.c) await b.where; ref = refOf(b); } catch (e) { } if (!ref) { toast('Its place is not known yet.'); return; } const first = b.name || b.fb && b.fb.title || (b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40)).replace(/\s+/g, ' ').trim() : '') || 'Book ' + BM.fmtInt(b.c.vol + 1);
   goBack(); const name = await ask({ head: 'Put with the books worth reading', text: 'It gets a slip among the curiosities, on this device. What should the slip say?', value: first.slice(0, 40), yes: 'Put it there' }); if (!name) return; const f = { id: 'find' + Date.now().toString(36), name, ref, note: (b.runs.length || b.fb || b.name ? '' : 'You put it here. ') + 'It opens at page ' + (ref.page + 1) + '.', at: Date.now() }; MyB.addFind(f); };
 $('mWalk').onclick = () => { const b = st.book; if (!b) return; const n = b.name || (b.fb ? b.fb.title : ''); Promise.all([b.c ? b.c : withWork('Finding its place\u2026', () => b.where, 20000), b.fb ? otherVolumes(b.fb.id) : b.set ? b.set.vols.filter((_, i) => i !== b.set.k).map(v => v.coords) : []]).then(([c, more]) => standBefore(Object.assign({}, c, { r: b.recipe || c.r }), n, more)).catch(e => { if (!e.cancelled) toast('Its place could not be found.'); }); };
-$('mText').onclick = () => { const b = st.book, p = readerPage(b); goBack(); copyText(BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE).match(/.{80}/g).join('\n'), 'Page ' + (p + 1)); };
+$('mText').onclick = () => { const b = st.book, p = readerPage(b); goBack(); copyText(BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE).match(/.{80}/g).map(l => OWN.show() ? OWN.text(l) : l).join('\n'), 'Page ' + (p + 1)); };
 $('mToc').onclick = () => { const b = st.book; $('tocList').innerHTML = b.fb.toc.map(e => `<button type="button" data-p="${e.p}"><span>${esc(typo(e.t, '', b.fb.lang))}</span><b>${e.p + 1}</b></button>`).join(''); goBack(); openSheet('rToc'); };
 $('tocList').onclick = e => { const t = e.target.closest('[data-p]'); if (!t) return; goBack(); followRef(+t.dataset.p); };
 

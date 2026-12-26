@@ -222,7 +222,7 @@ var LOBBY = (function () {
         const { W, D, ROWS, PER, Y0, STEP, TOP, H: HH } = DICTS, sd = 0.11, iw = W - 2 * sd, zb = 0.03, G = [], y = i => Y0 + (ROWS - 1 - i) * STEP;
         for (const k of [-1, 1]) G.push(cbox(sd, TOP - 0.02, D, 0.005, k * (W / 2 - sd / 2), TOP / 2, D / 2, 'bk')); G.push(cbox(W + 0.06, 0.13, D + 0.03, 0.006, 0, 0.065, D / 2 + 0.015, 'bk'));
         for (let i = 0; i < ROWS; i++) G.push(cbox(iw, 0.045, D - 0.025, 0.004, 0, y(i) - 0.0225, D / 2 - 0.008, 'klr')); G.push(cbox(W, 0.29, D, 0.005, 0, TOP + 0.145, D / 2, 'k'), cbox(W + 0.05, 0.03, D + 0.025, 0.008, 0, TOP + 0.013, D / 2 + 0.012, 'k'), cbox(W + 0.06, 0.03, D + 0.03, 0.008, 0, TOP + 0.3, D / 2 + 0.015, 'k'), cbox(W + 0.13, 0.04, D + 0.065, 0.012, 0, TOP + 0.332, D / 2 + 0.032, 'k'), cbox(W + 0.18, 0.03, D + 0.09, 0.006, 0, HH - 0.015, D / 2 + 0.045, 'k')); add(G, 'marble', { cut: 0.55 });
-        add(flat([-iw / 2, 0.13, zb], [iw, 0, 0], [0, TOP - 0.13, 0], 8, 10), 'marble'); sign(t.id, 'stone', 2.5, 0.2, 0, TOP + 0.158, D + 0.002, 190);
+        add(flat([-iw / 2, 0.13, zb], [iw, 0, 0], [0, TOP - 0.13, 0], 8, 10), 'marble'); add(flat([-W / 2 + 0.01, TOP + 0.03, D + 0.0012], [W - 0.02, 0, 0], [0, 0.255, 0], 20, 2), 'marble'); sign(t.id, 'stone', 2.5, 0.2, 0, TOP + 0.158, D + 0.003, 190);
         const q = iw / PER, hw = 0.052, h = BK.H, zf = D - 0.055, arc = [[-hw, -0.02], [-hw * 0.72, -0.0065], [0, 0], [hw * 0.72, -0.0065], [hw, -0.02]], nn = [[-0.9, 0.43], [-0.36, 0.93], [0, 1], [0.36, 0.93], [0.9, 0.43]], [rx, ry, rw, rh] = PAPER.spine, S = PAPER.S;
         for (let i = 0; i < ROWS; i++) {
           for (const k of [-1, 1]) sign('de' + i + (k < 0 ? 'a' : 'b'), 'edge', iw / 2, 0.036, k * iw / 4, y(i) - 0.0225, D - 0.0195, 490);

@@ -43,6 +43,8 @@ async function stone(b) {
   await p.goto('http://app.test/'); await p.waitForFunction(() => window.FP && FP.ready, null, { timeout: 120000 }); await p.evaluate(() => document.getElementById('fpLobby').click()); await p.waitForFunction(() => BabelLobby.on, null, { timeout: 120000 }); await p.waitForTimeout(500);
   // one run is begun by the day turning to night, held after its first step, another runs through, then the first goes on
   const r = await p.evaluate(() => { const L = BabelLobby.LOB, g = BabelLobby.mirror(); g.next(); for (const s of BabelLobby.mirror()) void s; let n = 0; while (!g.next().done) n++; return { steps: n, loops: window.__loops.slice(0, 1) }; });
+  // while the light changes the stone shows its old picture until the new one is whole: metal and marble never turn black in between
+  const seen = await p.evaluate(() => { const E = BabelLobby.LD.env, now = () => [E.main.tE.value, E.gal.tE.value], was = now(), all = []; for (const s of BabelLobby.mirror()) { void s; all.push(now()); } const end = now(); return { steps: all.length, black: all.filter(x => !x[0] || !x[1]).length, anew: end[0] !== was[0] && end[1] !== was[1], late: all[0][0] === was[0] && all[0][1] === was[1] }; }); ok('while it is taken anew the old picture stays, then the new one comes', seen.steps >= 4 && !seen.black && seen.anew && seen.late, seen);
   await p.waitForTimeout(300); const loops = await p.evaluate(() => window.__loops.length); ok('two runs of the mirror one inside the other: no picture drawn while it is read', !loops && !errs.length, [r.loops, errs.slice(0, 2)]); await p.context().close();
 }
 

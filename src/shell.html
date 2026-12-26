@@ -331,7 +331,8 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 .leaf .rh,.leaf .ft{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:12px/1 var(--mono);color:#454547;white-space:nowrap}
 .leaf .rh{padding:11px 0 6px;margin-bottom:9px;border-bottom:1px solid rgba(60,60,62,.38)}.leaf .rh span{overflow:hidden;text-overflow:ellipsis}.leaf .rh span:first-child{font-style:italic}
 .leaf .ft{justify-content:center;padding:9px 0 12px;font-size:14px}
-.leaf .pb{position:relative}
+.leaf .pb{position:relative}.og{display:inline-block;white-space:pre}.ow{line-height:0;font-family:var(--mono),system-ui,"Noto Sans","Noto Serif",sans-serif;font-style:normal}.ow:not(.ol){font-family:system-ui,"Noto Sans","Noto Serif",sans-serif}#flowText .ow{font-family:inherit;line-height:inherit}
+.leaf .ft{position:relative}#rOwn{position:absolute;right:-8px;top:-6px;min-height:40px;padding:0 8px;border:0;background:none;box-shadow:none;color:#7a2d25;font:500 13px/1 var(--cond);text-decoration:underline;text-underline-offset:3px}
 .leaf pre{position:absolute;left:0;top:0;transform-origin:0 0;-webkit-text-size-adjust:none;text-size-adjust:none;font-family:var(--mono);white-space:pre;margin:0;line-height:1.32;color:#121213;-webkit-text-stroke:.012em rgba(18,18,19,.75);letter-spacing:0}
 .leaf mark{color:#141005;padding:.16em 0;border-radius:.7em .3em .6em .25em;background:linear-gradient(94deg,rgba(247,200,30,.35),rgba(250,211,58,.96) 2%,rgba(250,214,70,.82) 50%,rgba(249,206,44,.95) 98%,rgba(247,200,30,.4));-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #ribbon{position:absolute;top:-8px;right:30px;width:14px;height:86px;z-index:3;background:linear-gradient(90deg,#6b3930,#a5665a 42%,#8f5145 70%,#6b3930);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 8px),0 100%);transform-origin:50% 0;animation:ribbon .32s cubic-bezier(.2,.8,.3,1.15);pointer-events:none}#book.verso #ribbon{right:auto;left:30px}#book:not(.marked) #ribbon{display:none}@keyframes ribbon{from{transform:scaleY(.1)}to{transform:none}}
@@ -357,7 +358,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 <section id="reader" class="sheet hidden" aria-label="Book">
   <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2 id="rTitle">Book</h2><button type="button" id="rEasy" aria-pressed="false">Easy read</button><button type="button" id="rSpread" aria-pressed="false">Both pages</button><button type="button" id="rBook" aria-label="Bookmark this book"><svg class="i"><use href="#i-mark"/></svg><span>Bookmark</span></button><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
   <div id="rWhere"></div>
-  <div id="page"><div id="book"><i id="cover"></i><article id="leaf" class="leaf"><div class="rh"><span id="rHeadL"></span><span id="rHeadR"></span></div><div class="pb" id="pageBox"><pre id="pageText"></pre></div><div class="ft"><span id="rFoot"></span></div></article><i id="ribbon"></i></div></div>
+  <div id="page"><div id="book"><i id="cover"></i><article id="leaf" class="leaf"><div class="rh"><span id="rHeadL"></span><span id="rHeadR"></span></div><div class="pb" id="pageBox"><pre id="pageText"></pre></div><div class="ft"><span id="rFoot"></span><button type="button" id="rOwn" class="hidden"></button></div></article><i id="ribbon"></i></div></div>
   <div id="flow" class="hidden" tabindex="-1"><div id="fHead"></div><article id="flowText"></article></div>
   <div id="spread"><div id="spBook"></div></div>
   <div id="whole"><canvas id="wbCanvas" aria-label="Every page of the book at once"></canvas></div>
@@ -387,6 +388,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
   <button type="button" id="mWalk"><b>Walk to it</b><span>Stand in front of its shelf. The book glows.</span></button>
   <button type="button" id="mPut"><b>Put with the books worth reading</b><span>With a slip and a name, on this device.</span></button>
   <button type="button" id="mCopy"><b>Copy place</b><span>A short code for this book and page, to send to somebody.</span></button>
+  <button type="button" id="mName"><b>Give it a name</b><span>Friends type the name and get this book.</span></button>
   <button type="button" id="mText"><b id="mTextT">Copy this page</b><span>Its 40 lines, as they stand on the page.</span></button>
 <!--@dev-->
   <button type="button" id="rWhy" class="devonly hidden"><b>Why is it here?</b><span>Dev tools: how the place comes out of the text.</span></button><!--@/dev--></div></section>
@@ -482,7 +484,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">Open a book there</div><p class="small">Leave empty to just stand there.</p>
     <div class="row"><label>Shelf, 1 to 8 <input id="gShelf" type="number" inputmode="numeric" min="1"></label><label>Book, 1 to 1,600 <input id="gVol" type="number" inputmode="numeric" min="1"></label><label>Page <input id="gPage" type="number" inputmode="numeric" min="1" max="410"></label></div></div>
     <div class="card"><div class="big">Or go by book number</div><p class="small">Every book has a number, from 1 up. Type it, paste it, or open a saved one.</p><label class="f">Book number <input id="gNum" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="1 to 2.6 million digits"></label><label class="f">From a file <input type="file" id="gNumFile" accept=".txt,text/plain"></label></div>
-    <div class="card"><label class="f">Or paste a shared link or code <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
+    <div class="card"><label class="f">A shared link, a code, or a book's name <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
     <div class="row" id="gFoot" style="position:sticky;bottom:-12px;margin:0 -12px;padding:9px 12px 12px;background:#efe6d3;box-shadow:0 -1px 0 var(--line);z-index:1"><button type="button" class="pri" id="gGo" style="flex:1 1 100%;min-height:50px;font-size:18px">Teleport</button><span id="gMsg" class="small"></span></div>
   </div>
 </section>
@@ -510,6 +512,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">Settings</div>
       <div class="row"><label style="flex:2 1 200px">Open with <select id="sOpen"></select></label></div>
       <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label></div>
+      <div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="small hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p>
       <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
     <details class="card"><summary>The rules<svg class="i"><use href="#i-down"/></svg></summary><div class="in"><ol class="small"><li>No talking</li><li>No running</li><li>No books removed from shelves</li><li>No writing</li><li>No leaving your assigned area</li></ol></div></details>
     <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
