@@ -5971,12 +5971,12 @@ function lkLampSlots(t) { // the four standard lamps are in the baked light; any
 }
 // by day neutral white with only a breath of warmth (marble and white books must read as white); at night warm lamps: hall, stairs, bedroom, bathroom
 LK.DAY = { strip: '#FFFDFA', stripK: 1.0, lamp: '#FFFCF7', hall: '#FFFBF4', hallD: 0.42, roomK: { 1: 0.72, 2: 0.9, 3: 0.66 }, lampN: ['#FFDCA9', '#FFDCAA', '#FFE7C7', '#FFE7C7'], nightA: '#7C93C8', nightK: 0.13, expDay: 1.0, expNight: 1.55, hallN: 1.9 };
-let lkSnap = true, lkLastT = null;
+let lkSnap = true, lkLastT = null, lkEasedAt = null;   // the light is eased one step a frame, however often a frame is drawn (measuring, the picture of a place)
 LK.snapTime = () => { lkSnap = true; };
 function lkDayLevel(min) { const m = ((min % 1440) + 1440) % 1440, up = (m - 350) / 20, dn = (1330 - m) / 20; return Math.max(0, Math.min(1, Math.min(up, dn))); }   // 05:50-06:10 on, 21:50-22:10 off
 function lkUniforms(t, editor) {
   const U = LK.U, g = t.g, D = LK.DAY; lkLight(g); if (LK.lampTpl !== t) { LK.lampTpl = t; lkLampSlots(t); }
-  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false; lkLastT = st.time;
+  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else if (lkEasedAt == null || document.timeline.currentTime !== lkEasedAt) { LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkEasedAt = document.timeline.currentTime; } lkSnap = false; lkLastT = st.time;
   const day = LK.day * LK.day * (3 - 2 * LK.day);
   U.uG.value.set(g.segLen, g.floorH, g.chasm / 2, g.chasm / 2 + g.walkway);
   const strip = t.objects.find(o => o.id === 'strip'), sd = SEGT.DEFAULT.objects.find(o => o.id === 'strip'), sc = strip ? strip.mat.emissive : '#000000', se = strip ? Math.min(3, strip.mat.emi) : 0;
@@ -7812,11 +7812,12 @@ const farCapOf = c => { let i = 0; while (i + 1 < LKA.length && c * farRays(i + 
 async function farStep(to) {
   const no = why => { safeLog('far view, step ' + to + ': ' + why + '. It stays at step ' + FAR.level); START.farTop = FAR.level; START.farOff = FAR.level < 2; return false; }, slow = Math.round(START.link || 0);
   if (to === 1 && slow > START.farQuick) return no('an ordinary shader took ' + slow + ' ms here'); if (to === 2 && START.lite > 3 * START.farQuick) return no('step 1 took ' + START.lite + ' ms');
-  const t0 = performance.now(), big = to > 1, mat = big ? FAR.mat : FAR.lite, M = new THREE.Mesh(FAR.mesh.geometry, mat), [q, blur] = farTabInit(), Q = new THREE.Mesh(FAR.mesh.geometry, big ? FAR.tabMat : FAR.tabLite), was = LS.get('farView', null), gen = FARTRY.gen;
+  let t0 = 0; const big = to > 1, mat = big ? FAR.mat : FAR.lite, M = new THREE.Mesh(FAR.mesh.geometry, mat), [q, blur] = farTabInit(), Q = new THREE.Mesh(FAR.mesh.geometry, big ? FAR.tabMat : FAR.tabLite), was = LS.get('farView', null), gen = FARTRY.gen;
   const gone = () => gen !== FARTRY.gen, stop = () => { if (!gone() && FARTRY.to) farUnmark(was); return false; }, off = () => gone() || SAFE.on || !FAR.mesh || START.farTop < to;
   FARTRY.was = was; farMark(to); await farSettle(); if (off()) return stop();
+  t0 = performance.now();      // what the step itself takes: the waits are not the driver's
   const ready = await shadersFirst([M, Q, blur], null, 3e5); if (off()) return stop(); if (!ready) { farNote(to, true); stop(); return no('not ready after 5 minutes'); }
-  if (START.farRetry) { farUnmark(was); if (!await farQuiet(to) || off()) return false; farMark(to); await farSettle(); if (off()) return stop(); }      // warmed without a stop; measured and put in place only when he has time
+  if (START.farRetry) { farUnmark(was); const w0 = performance.now(); if (!await farQuiet(to) || off()) return false; farMark(to); await farSettle(); if (off()) return stop(); t0 += performance.now() - w0; }      // warmed without a stop; measured and put in place only when he has time
   FAR.tkey = ''; lkUniforms(TPL); farTable(to); await chipDone(60000); const cost = await farCost(M); if (off()) return stop(); START.farMs = Math.round(cost * farRays(0) * 10) / 10; const need = LK.quality === 'Auto' ? cost * farRays(0) : cost * farRays(-1);
   if (need > START.farMax) { farNote(to, false); farUnmark(FAR.level ? 'ok 1' : null); farTooSlow(); return no('looking across it would cost ' + Math.round(need) + ' ms a picture'); }
   LK.farCap = farCapOf(cost); if (LK.quality === 'Auto') { LK.auto.i = Math.min(LK.auto.i, LK.farCap); Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); }      // the size of the picture first, then the new view
@@ -10007,7 +10008,7 @@ function npcNear(time) { // who gets a detailed body this frame
 }
 // what the hands do, by activity: [roll (palm turned down is plus), wrist bend back, finger curl, finger end curl, thumb across, thumb lifted off the palm]
 const HANDS = { rest: [.12, .05, .16, .22, .15], walk: [.10, .02, .22, .30, .20], carry: [0, 0, -.12, .10, .75], read: [0, 0, -.16, -.26, .95, .42], reach: [.1, .15, .05, .35, .5], lean: [.95, .10, .30, .45, .30], dangle: [.15, -.10, .75, 1.05, .8], sleep: [1.0, .05, .05, .10, .10], toilet: [1.25, .35, .10, .15, .10], sink: [.2, .1, .15, .20, .1], drink: [.8, .3, .25, .35, .3], bowl: [-1.25, .45, .10, .25, .2], spoon: [.7, .2, .75, .9, .9], stairs: [1.2, .4, .15, .2, .1], floor: [1.35, 1.0, .02, .05, .05],
-  wave: [.10, -.05, -.06, -.04, .20], point: [1.10, .02, .02, .05, .25], run: [.10, .05, .80, .95, .70], lap: [1.25, .30, .14, .20, .12], open: [-1.0, .30, .10, .15, .10] };   // the last line: in the lobby (lobby-people.js)
+  wave: [.10, -.05, -.06, -.04, .20], point: [1.10, .02, .02, .05, .25], run: [.10, .05, .80, .95, .70], lap: [1.25, .30, .14, .20, .12], open: [-1.0, .30, .10, .15, .10], stop: [1.35, .30, -.06, -.04, .20] };   // the last line: in the lobby (lobby-people.js)
 const _nqh = new THREE.Quaternion(), _hold = { f: [0, 0, 0], n: [0, 0, 0], z: [0, 0, 0], p: [0, 0, 0] };
 const _n = Array.from({ length: 10 }, () => new THREE.Matrix4()), _nq = Array.from({ length: 8 }, Q4), _nv = [V3(), V3(), V3(), V3()], ZAX = new THREE.Vector3(0, 0, 1), YAX = new THREE.Vector3(0, 1, 0);
 function rotOf(M, q) { _n[9].extractRotation(M); return q.setFromRotationMatrix(_n[9]); }
@@ -17353,8 +17354,8 @@ const LBODY = (function () {
       sw -= 0.75 * b.ga; el += 0.35 * b.ga; ab += 0.10 * b.ga;
       if (b.air) { const tau = b.at, re = b.re, up_ = b.jump ? smo((tau - 0.04) / 0.18) : smo(tau / 0.3), R = b.run0, opp = (i === b.lead ? -1 : 1); sw = mix(mix(sw, b.jump ? 0.95 : 0.35, up_), 0.42, re); sw = mix(sw, mix(0.75 * opp + 0.15, 0.3, re), R * up_); ab = mix(ab, mix(b.jump ? 0.34 : 0.52, 0.34, re), up_); el = mix(el, mix(b.jump ? 0.75 : 0.65, 0.55, re), up_); }
       if (lnd && !b.air) { const e = min(1, b.hit / 0.2) * (b.ht < 0.1 ? 1 : 1 - smo((b.ht - 0.1) / 0.45)); sw = mix(sw, 0.42 - 0.75 * lnd * 0.5, e * (1 - 0.6 * g)); ab = mix(ab, 0.34, e * (1 - 0.5 * g)); el = mix(el, 0.60, e * (1 - 0.6 * g)); }
-      if (arms != null) { const e = smo((arms - 0.42) / 0.5), m = sin(Math.PI * lim(arms, 0, 1)); sw = mix(sw + 0.45 * m, 0.13, e); el = mix(el + 0.25 * m, 0.88, e); ab = mix(ab, 0.10, e); }
-      if (ge && (i || gn === SHRUG)) { let T = null; if (gn === WAVE) T = [0.18, 1.22, 1.45, 1.72 + 0.36 * sin(TAU * gt / 0.56)]; else if (gn === POINT) T = [1.52 + lim(q.pitch, -0.9, 0.7) - (tilt + chest), -0.02, 0, 0.06]; else if (gn === BECKON) T = [0.95, 0.16, 0.1, 1.30 + 0.50 * sin(TAU * gt / 0.62)]; else if (gn === HOLD) T = [1.05, 0.12, 0.15, 1.05]; else if (gn === SHRUG) T = [0.22, 0.34, 0.42, 1.45]; if (T) { sw = mix(sw, T[0], ge); ab = mix(ab, T[1], ge); tw = mix(tw, T[2], ge); el = mix(el, T[3], ge); } }
+      if (arms != null) { const e = smo((arms - 0.42) / 0.5), m = sin(Math.PI * lim(arms, 0, 1)); sw = mix(sw + 0.45 * m, 0.13, e); el = mix(el + 0.25 * m, 0.88, e); ab = mix(ab, 0.05, e); tw = -0.30 * e; }
+      if (ge && (i || gn === SHRUG)) { let T = null; if (gn === WAVE) T = [0.18, 1.22, 1.45, 1.72 + 0.36 * sin(TAU * gt / 0.56)]; else if (gn === POINT) T = [1.52 + lim(q.pitch, -0.9, 0.7) - (tilt + chest), -0.02, 0, 0.06]; else if (gn === BECKON) T = [0.95, 0.16, 0.1, 1.30 + 0.50 * sin(TAU * gt / 0.62)]; else if (gn === HOLD) T = [0.80, 0.20, 0.08, 1.80]; else if (gn === SHRUG) T = [0.22, 0.34, 0.42, 1.45]; if (T) { sw = mix(sw, T[0], ge); ab = mix(ab, T[1], ge); tw = mix(tw, T[2], ge); el = mix(el, T[3], ge); } }
       P[at] = ease(b, at, sw); P[at + 1] = ease(b, at + 1, ab); P[at + 2] = tw; P[at + 3] = ease(b, at + 3, max(0.03, el)); }
 
     P[C.px] = hx; P[C.py] = py; P[C.pz] = hz; P[C.pw] = b.pw + 0.085 * beat * g * (1 - 0.3 * r) * (b.back ? -1 : 1); P[C.pp] = ease(b, C.pp, tilt); P[C.pr] = ease(b, C.pr, roll); P[C.cp] = ease(b, C.cp, chest); P[C.cw] = b.cw; P[C.cr] = ease(b, C.cr, croll); P[C.hp] = ease(b, C.hp, hp); P[C.hw] = hw; P[C.hr] = hr; P[C.out] = kn;
@@ -17458,7 +17459,7 @@ function lobFigure(p) {
       const v = b.p, q = f.q, dt = since; if (scene !== LD.scene) { scene = LD.scene; scene.add(m, under); m.material = own(); under.material = lobSpotMat(); }   // (dev: the room was built anew)
       const x = v[C.px], z = v[C.pz], gy = lobTop(x, z, q.y + 0.27), y = q.air ? gy : q.y; stands += (Math.min(1, Math.max(0, q.y - gy) / 1.2) - stands) * (1 - Math.exp(-dt / 0.05));
       lobLight(x, z, _lb); if (!f.light) f.light = _lb.slice(); const w_ = 1 - Math.exp(-dt / 0.12); for (let k = 0; k < 2; k++) f.light[k] += (_lb[k] - f.light[k]) * w_;   // (it changes gently, also in a jump onto something)
-      LBODY.fk(v, p.d, _M, e.chest, x, q.y, z); const ge = q.gesture && q.gesture.t < LBODY.GLEN[q.gesture.n] - 0.25 ? q.gesture.n : -1, sp = Math.hypot(b.vx, b.vz), way = q.sit ? 'lap' : b.run > 0.5 && !b.air ? 'run' : sp > 0.3 ? 'walk' : 'rest'; e.hands[0] = ge === LBODY.SHRUG ? 'open' : way; e.hands[1] = ge === LBODY.WAVE || ge === LBODY.HOLD ? 'wave' : ge === LBODY.POINT ? 'point' : ge === LBODY.SHRUG || ge === LBODY.BECKON ? 'open' : way;
+      LBODY.fk(v, p.d, _M, e.chest, x, q.y, z); const ge = q.gesture && q.gesture.t < LBODY.GLEN[q.gesture.n] - 0.25 ? q.gesture.n : -1, sp = Math.hypot(b.vx, b.vz), way = q.sit ? 'lap' : b.run > 0.5 && !b.air ? 'run' : sp > 0.3 ? 'walk' : 'rest'; e.hands[0] = ge === LBODY.SHRUG ? 'open' : way; e.hands[1] = ge === LBODY.WAVE ? 'wave' : ge === LBODY.HOLD ? 'stop' : ge === LBODY.POINT ? 'point' : ge === LBODY.SHRUG || ge === LBODY.BECKON ? 'open' : way;
       e.dtp = since; since = 0; nearPose(e, _lj, _ls); if (cpu) f.bend(P.array, N.array, li.array, x, q.y, z); else sk.boneTexture.needsUpdate = true; m.position.set(cpu ? 0 : x, cpu ? 0 : q.y, cpu ? 0 : z); if (cpu) g.boundingSphere.center.set(x, q.y + 0.85, z);
       if (!cpu) for (const k of m.material) k.uniforms.uLi.value.set(f.light[0], f.light[1]);
       // the patch lies between the feet, on whatever they stand on, and never over its edge
@@ -17944,7 +17945,7 @@ function lobLabel(r, free) { // HTML
 }
 function lobAim() {
   const el = $('aim'), hov = HOVER.on && !input.mouseLook ? lobHit(HOVER.x / innerWidth * 2 - 1, 1 - HOVER.y / innerHeight * 2) : null, h = hov ? lobLabel(hov, true).replace(/\n$/, '') : ''; const r = h ? null : lobHit(), html = h || (HOVER.on && !input.mouseLook ? '' : lobLabel(r)); LOB.aim = r;
-  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && /^(picture|mirror)$/.test(r.p.what)); $('cross').classList.toggle('hot', !h && !!html); $('cross').classList.toggle('glass', !h && !!r && r.p.what === 'mirror' && !!html); $('gl').style.cursor = '';
+  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && /^(picture|mirror|person)$/.test(r.p.what)); $('cross').classList.toggle('hot', !h && !!html); $('cross').classList.toggle('glass', !h && !!r && r.p.what === 'mirror' && !!html); $('gl').style.cursor = '';
   if (h) { const w = el.offsetWidth, g = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + g > innerHeight - 4 ? HOVER.y - g - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; } else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';
 }
 { // a short tap is aimed where the finger is. With the mouse, as in the library: a click begins looking about (play.js); while looking, a click uses what is under the dot, if it is close. It never moves one
@@ -18453,7 +18454,7 @@ function mpShow() {
   addEventListener('pageshow', e => { if (e.persisted && MP.want) mpConnect(); });
   mpShow();
 }
-window.BabelMP = { MP, join: mpJoin, alone: mpAlone, sayGo: (k, n) => sayGo(k, n), /*@dev*/ mpNew, /*@/dev*/ };
+window.BabelMP = { MP, join: mpJoin, alone: mpAlone, sayGo: (k, n) => sayGo(k, n), /*@dev*/ mpNew, mpFrame, /*@/dev*/ };
 /*@dev*/
 // dev: five who are not there, walking about; and what the line is doing
 {

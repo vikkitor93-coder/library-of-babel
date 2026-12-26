@@ -179,7 +179,7 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
     if (phone) await longer();
     await hold(); await enter(KEY); await p.waitForFunction(() => window.__roots.some(r => r.host.isConnected)); ok(T + 'it can be opened again', (await desks()) === 1);
     await hold(); await enter(KEY); await W(1500); ok(T + 'a second time it replaces the first', (await desks()) === 1);
-    await p.reload(); await p.waitForFunction(() => window.FP && FP.ready); if (await E(() => FP.on)) await E(() => document.getElementById('fpIn').click()); await p.waitForFunction(() => !FP.on); await W(1500); await menu(); ok(T + 'after a reload it is locked', (await desks()) === 0 && await E(() => window.__roots.length === 0));
+    await p.reload(); await p.waitForFunction(() => window.FP && FP.ready); if (await E(() => FP.on)) await E(() => document.getElementById('fpIn').click()); await p.waitForFunction(() => !FP.on && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 180000 }); await W(1500); await menu(); ok(T + 'after a reload it is locked', (await desks()) === 0 && await E(() => window.__roots.length === 0));
     // immersive mode: the same menu
     await E(() => { document.getElementById('sImm').click(); }); ok(T + 'immersive mode is on', await E(() => document.body.classList.contains('imm'))); await E(() => document.querySelector('#menu [data-close]').click()); await W(500);
     if (phone) await E(() => history.back()); else await p.keyboard.press('Escape'); await W(600); await E(() => document.getElementById('seedLine').scrollIntoView({ block: 'center' })); await W(300);
