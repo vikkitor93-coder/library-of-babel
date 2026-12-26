@@ -1,4 +1,4 @@
-# The languages of the dictionaries. code of Wiktionary, continent, English name, own name, where
+# The languages of the dictionaries. code of Wiktionary, continent, English name, own name, where; list = a word list: fewer than 2,000 words, but one of the main languages of a continent that has few
 en	Europe	English	English	Britain, Ireland, North America, Australia
 de	Europe	German	Deutsch	Germany, Austria, Switzerland
 fr	Europe	French	français	France, Belgium, Switzerland, Canada, West Africa
@@ -31,9 +31,11 @@ et	Europe	Estonian	eesti	Estonia
 lv	Europe	Latvian	latviešu	Latvia
 lt	Europe	Lithuanian	lietuvių	Lithuania
 ga	Europe	Irish	Gaeilge	Ireland
+gd	Europe	Scottish Gaelic	Gàidhlig	Scotland
 cy	Europe	Welsh	Cymraeg	Wales
 eu	Europe	Basque	euskara	Basque Country
 ca	Europe	Catalan	català	Catalonia, Andorra
+gl	Europe	Galician	galego	Galicia
 mt	Europe	Maltese	Malti	Malta
 zh	Asia	Chinese	中文	China, Taiwan, Singapore
 ja	Asia	Japanese	日本語	Japan
@@ -78,21 +80,21 @@ ha	Africa	Hausa	Hausa	Nigeria, Niger
 yo	Africa	Yoruba	Yorùbá	Nigeria, Benin
 ig	Africa	Igbo	Igbo	Nigeria
 am	Africa	Amharic	አማርኛ	Ethiopia
-om	Africa	Oromo	Afaan Oromoo	Ethiopia, Kenya
-so	Africa	Somali	Soomaali	Somalia, Djibouti
-ti	Africa	Tigrinya	ትግርኛ	Eritrea, Ethiopia
+om	Africa	Oromo	Afaan Oromoo	Ethiopia, Kenya	list
+so	Africa	Somali	Soomaali	Somalia, Djibouti	list
+ti	Africa	Tigrinya	ትግርኛ	Eritrea, Ethiopia	list
 zu	Africa	Zulu	isiZulu	South Africa
 xh	Africa	Xhosa	isiXhosa	South Africa
 af	Africa	Afrikaans	Afrikaans	South Africa, Namibia
-st	Africa	Sotho	Sesotho	Lesotho, South Africa
+st	Africa	Sotho	Sesotho	Lesotho, South Africa	list
 tn	Africa	Tswana	Setswana	Botswana, South Africa
 sn	Africa	Shona	chiShona	Zimbabwe
-ny	Africa	Chichewa	Chichewa	Malawi, Zambia
+ny	Africa	Chichewa	Chichewa	Malawi, Zambia	list
 mg	Africa	Malagasy	Malagasy	Madagascar
 rw	Africa	Kinyarwanda	Ikinyarwanda	Rwanda
 lg	Africa	Luganda	Luganda	Uganda
-ln	Africa	Lingala	lingála	Congo
-wo	Africa	Wolof	Wolof	Senegal, Gambia
+ln	Africa	Lingala	lingála	Congo	list
+wo	Africa	Wolof	Wolof	Senegal, Gambia	list
 ee	Africa	Ewe	Eʋegbe	Ghana, Togo
 bm	Africa	Bambara	bamanankan	Mali
 kab	Africa	Kabyle	Taqbaylit	Algeria
@@ -109,14 +111,14 @@ kl	North America	Greenlandic	kalaallisut	Greenland
 lkt	North America	Lakota	Lakȟótiyapi	United States
 qu	South America	Quechua	Runasimi	Peru, Bolivia, Ecuador
 gug	South America	Guarani	avañeʼẽ	Paraguay, Bolivia
-ay	South America	Aymara	aymar aru	Bolivia, Peru
+ay	South America	Aymara	aymar aru	Bolivia, Peru	list
 arn	South America	Mapudungun	Mapudungun	Chile, Argentina
 srn	South America	Sranan Tongo	Sranantongo	Suriname
 pap	South America	Papiamentu	Papiamentu	Aruba, Curaçao
 tpw	South America	Old Tupi	abáñe'enga	Brazil
 mi	Oceania	Māori	te reo Māori	New Zealand
 haw	Oceania	Hawaiian	ʻōlelo Hawaiʻi	Hawaii
-sm	Oceania	Samoan	gagana Sāmoa	Samoa
+sm	Oceania	Samoan	gagana Sāmoa	Samoa	list
 to	Oceania	Tongan	lea fakatonga	Tonga
 fj	Oceania	Fijian	vosa Vakaviti	Fiji
 ty	Oceania	Tahitian	reo Tahiti	French Polynesia
@@ -130,8 +132,6 @@ pjt	Oceania	Pitjantjatjara	Pitjantjatjara	Australia
 la	Old languages	Latin	lingua Latina	Rome
 grc	Old languages	Ancient Greek	Ἑλληνική	Greece
 # These have enough data as well (2,000 words or more). To add one: take the mark away and build again
-#+ gd	Europe	Scottish Gaelic	Gàidhlig	Scotland
-#+ gl	Europe	Galician	galego	Galicia
 #+ lb	Europe	Luxembourgish	Lëtzebuergesch	Luxembourg
 #+ ceb	Asia	Cebuano	Sinugboanon	Philippines
 #+ ckb	Asia	Kurdish (Central)	سۆرانی	Iraq, Iran

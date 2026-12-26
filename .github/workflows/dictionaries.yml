@@ -20,7 +20,7 @@ jobs:
           node-version: 22
       - run: pip install -q orjson==3.10.18 "wordfreq[cjk]==3.1.1" && df -h . && nproc && free -g
       - id: kept
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: |
             out
@@ -34,13 +34,27 @@ jobs:
           curl -sSf --retry 3 https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz | gzip -dc | python3 tools/dict/wikt.py out
           curl -sSf --retry 3 https://kaikki.org/dictionary/downloads/simple/simple-extract.jsonl.gz | gzip -dc | python3 tools/dict/wikt.py simple --simple
           python3 tools/dict/lists.py out
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            out
+            simple
+          key: ${{ steps.kept.outputs.cache-primary-key }}
       - name: pack
         run: node --max-old-space-size=14000 tools/dict/pack.js out simple packed
-      - name: put it on its branch
+      - name: put it into commits of its own
         shell: bash
         run: |
-          B=$(cat tools/dict/branch.txt); cp tools/dict/README-data.md packed/README.md; du -sh packed; find packed -type f | wc -l
+          # refs/dictionaries/<name>-<part>: no branch and no tag, so nobody who copies the repository gets them along, and the test machines do not either. One commit each, without a history
+          V=$(cat tools/dict/version.txt); du -sh packed; find packed -type f | wc -l
           git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          rm -rf /tmp/w; git worktree add -q --detach /tmp/w; cd /tmp/w
-          if [ "$B" = dictionaries ] && git fetch -q --depth 1 origin dictionaries; then git checkout -q -B new FETCH_HEAD; else git checkout -q --orphan new; fi
-          git rm -rfq . || true; cp -r "$GITHUB_WORKSPACE"/packed/. .; git add -A; git commit -qm "Dictionaries, made by tools/dict"; if [ "$B" = dictionaries ]; then git push -q origin HEAD:refs/heads/dictionaries; else git push -qf origin "HEAD:refs/heads/$B"; fi; git rev-parse HEAD
+          if git ls-remote origin "refs/dictionaries/$V" | grep -q .; then case "$V" in test*) ;; *) echo "::error::version $V is out already: give the new one a new name"; exit 1;; esac; fi
+          put() { git add -A -f; git commit -qm "$1"; git push -qf origin "HEAD:refs/dictionaries/$2"; git rev-parse HEAD; }
+          one() { rm -rf /tmp/w; git -C "$GITHUB_WORKSPACE" worktree prune; git -C "$GITHUB_WORKSPACE" worktree add -q --detach /tmp/w; cd /tmp/w; git checkout -q --orphan "p$1"; git rm -rfq . ; cp "$GITHUB_WORKSPACE/tools/dict/README-data.md" README.md; }
+          AT=; n=$(python3 -c "import json; print(len(json.load(open('packed/parts.json'))))")
+          for i in $(seq 0 $((n - 1))); do
+            one $i; for d in $(python3 -c "import json; print(' '.join(json.load(open('$GITHUB_WORKSPACE/packed/parts.json'))[$i]))"); do mkdir -p $(dirname $d); cp -r "$GITHUB_WORKSPACE/packed/$d" $d; done; h=$(put "Dictionaries $V, part $i" "$V-$i"); echo "part $i $h"; AT="$AT $h"
+          done
+          one main; python3 -c "import json,sys; d=json.load(open('$GITHUB_WORKSPACE/packed/langs.json')); d={'name': '$V', 'at': sys.argv[1].split(), **d}; json.dump(d, open('langs.json','w'), ensure_ascii=False, indent=1)" "$AT"; put "Dictionaries $V, what there is" "$V"
+          f=is/i.z; for h in $AT; do for u in https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$h/README.md https://cdn.jsdelivr.net/gh/$GITHUB_REPOSITORY@$h/README.md; do curl -s -o /tmp/x -D /tmp/h -H 'Origin: https://example.org' -w "%{http_code} %{size_download} %{time_total}s $u" "$u"; grep -i '^access-control-allow-origin' /tmp/h || echo; done; done

@@ -9,10 +9,10 @@
 // =====================================================================
 const DICT = (function () {
   'use strict';
-  const D = typeof DICT_DATA !== 'undefined' ? DICT_DATA : { at: '', langs: [] }, FTY = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? require('./front-type.js') : { frontFold, frontCant, ftInflate };
+  const D = typeof DICT_DATA !== 'undefined' ? DICT_DATA : { at: [], langs: [] }, FTY = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? require('./front-type.js') : { frontFold, frontCant, frontUnzip, ftInflate };
   const KIND = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb', pn: 'pronoun', pp: 'preposition', po: 'postposition', c: 'conjunction', i: 'interjection', nu: 'number', N: 'name', ph: 'phrase', pr: 'proverb', 'x-': 'prefix', '-x': 'suffix', '-x-': 'part of a word', 'x-x': 'part of a word',
     d: 'determiner', ar: 'article', pt: 'particle', ct: 'contraction', ab: 'abbreviation', ch: 'character', sy: 'sign', l: 'letter', rt: 'root', cl: 'counting word', ro: 'in Latin letters' };
-  const PARTS = ['Europe', 'Asia', 'Africa', 'North America', 'South America', 'Oceania', 'Old languages'], CREDIT = 'Wiktionary, CC BY-SA 4.0';
+  const PARTS = ['Europe', 'Asia', 'Africa', 'North America', 'South America', 'Oceania', 'Old languages'], CREDIT = 'Wiktionary, CC BY-SA 4.0', full = () => D.at.length > 0 || !!W.DICT_BASE, W = typeof window !== 'undefined' ? window : {};
   const byCode = new Map(D.langs.map(l => [l.code, l]));
 
   // ---------- the order of the words ----------
@@ -28,22 +28,28 @@ const DICT = (function () {
   const under = (L, k) => { let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; if (L[m] <= k) a = m + 1; else b = m; } return a - 1; };
 
   // ---------- the files: from the device, else from the net ----------
-  const CACHE = 'babel-dict', REPO = 'https://raw.githubusercontent.com/vikkitor93-coder/library-of-babel/', W = typeof window !== 'undefined' ? window : {}, base = () => W.DICT_BASE || REPO + D.at + '/';
+  const CACHE = 'babel-dict', REPO = 'vikkitor93-coder/library-of-babel';
+  // the data lies in a few commits (none over 50 MB, or the second place would not take it), so what is read never changes. Read from GitHub; when GitHub does not give it, from jsDelivr, which reads GitHub
+  const PLACES = [(at, p) => 'https://raw.githubusercontent.com/' + REPO + '/' + at + '/' + p, (at, p) => 'https://cdn.jsdelivr.net/gh/' + REPO + '@' + at + '/' + p];
+  function commit(path) { const f = path.split('/'); if (f[0] === 'a') return D.at[D.also]; const l = byCode.get(f[0] === 'b' ? f[1] : f[0]); return D.at[f[0] === 'b' ? l.bat : l.at]; }
   const mem = new Map(), KEEP = 24;   // the last pieces read, unpacked
   const off = () => !!(W.claude && typeof W.claude.use === 'function');   // inside the Claude app the page may not reach other sites
-  const away = () => Object.assign(new Error('away'), { code: 'away' });
+  const away = code => Object.assign(new Error(code), { code });
   async function bytes(path) {
-    const url = base() + path; let c = null; try { c = await caches.open(CACHE); const r = await c.match(url); if (r) return new Uint8Array(await r.arrayBuffer()); } catch (e) { }
-    let r; const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
-    try { r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop.signal }); if (!r.ok) throw away(); if (c) { const copy = r.clone(); c.put(url, copy).catch(() => { }); } return new Uint8Array(await r.arrayBuffer()); }
-    catch (e) { throw away(); } finally { clearTimeout(t); }
+    const from = W.DICT_BASE ? [W.DICT_BASE + path] : PLACES.map(f => f(commit(path), path)), name = from[0]; let c = null; try { c = await caches.open(CACHE); const r = await c.match(name); if (r) return new Uint8Array(await r.arrayBuffer()); } catch (e) { }
+    let why = 'away';
+    for (const url of from) {
+      const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
+      try { const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop.signal }); if (!r.ok) { if (r.status === 429) why = 'often'; continue; } const b = new Uint8Array(await r.arrayBuffer()); if (c) c.put(name, new Response(b)).catch(() => { }); return b; } catch (e) { } finally { clearTimeout(t); }
+    }
+    throw away(why);
   }
   const unzip = b => typeof frontUnzip !== 'undefined' ? frontUnzip(b) : FTY.frontUnzip(b);
   function file(path) { // the text of one file
     let p = mem.get(path); if (p) { mem.delete(path); mem.set(path, p); return p; }
-    p = D.at || W.DICT_BASE ? bytes(path).then(unzip) : Promise.resolve(DICT_SAMPLE[path] || ''); mem.set(path, p); p.catch(() => mem.delete(path)); if (mem.size > KEEP) mem.delete(mem.keys().next().value); return p;
+    p = full() ? bytes(path).then(unzip) : Promise.resolve(DICT_SAMPLE[path] || ''); mem.set(path, p); p.catch(() => mem.delete(path)); if (mem.size > KEEP) mem.delete(mem.keys().next().value); return p;
   }
-  const inflate = async b => { try { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } catch (e) { return FTY.ftInflate(b); } }, kindOf = () => D.at || W.DICT_BASE ? 'full' : 'sample';
+  const inflate = async b => { try { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } catch (e) { return FTY.ftInflate(b); } }, kindOf = () => full() ? 'full' : 'sample';
   const index = async lang => { const t = await file(lang + '/i.z'); return t.keys || JSON.parse(t); };
   const lines = new Map();   // the lines of a piece, with their keys worked out as they are needed
   async function piece(lang, n) { const p = lang + '/' + n + '.z', t = await file(p); let x = lines.get(p); if (!x) { x = { l: t.split('\n').filter(Boolean), k: [] }; lines.set(p, x); if (lines.size > KEEP) lines.delete(lines.keys().next().value); } return x; }
@@ -62,7 +68,7 @@ const DICT = (function () {
   const bare = w => String(w == null ? '' : w).normalize('NFC').replace(/[\u00ad\u200b-\u200f]/g, '').replace(/[\u2018\u2019\u02bc]/g, '\'').replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
   async function get(w, lang) { // the entries of a word, best first
     const L = (await find(lang, key(w))).map(l => entry(l, lang)), low = w.toLowerCase(), first = w[0] !== low[0] && w.slice(1) === low.slice(1);   // "The" at the beginning of a sentence is also "the"
-    const rank = e => e.word === w || first && e.word === low ? 0 : e.word.toLowerCase() === low ? 1 : 2; return L.map((e, i) => [rank(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+    const rank = e => e.word === w || first && e.word === low ? 0 : e.word.toLowerCase() === low ? 1 : 2; const S = L.map((e, i) => [rank(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), n = S.filter(x => !x[0]).length; return (n ? S.slice(0, n + 4) : S).map(x => x[2]);   // the word itself, and a few written almost like it
   }
   async function follow(L, lang, depth) { // what a form points to stands right behind it
     const out = [], seen = new Set();
@@ -84,7 +90,7 @@ const DICT = (function () {
       let L = await get(w, lang); const s = /^(.{2,})'s?$/i.exec(w); if (!L.length && s) L = await get(s[1], lang);   // the cat's
       a.entries = (await follow(L.slice(0, 14), lang, 0)).slice(0, 24); if (a.entries.length) { a.state = 'ok'; a.link = link(a.entries[0].word); return a; }
       a.near = await near(w, lang); a.say = 'Not in the ' + l.name + ' dictionary.'; return a;
-    } catch (e) { return Object.assign(a, { state: 'away', say: 'This part of the dictionary is not on this device yet, and the net cannot be reached.' }); }
+    } catch (e) { return Object.assign(a, { state: 'away', say: e.code === 'often' ? 'Too many requests from here just now. Try again in a few minutes.' : 'This part of the dictionary is not on this device yet, and the net cannot be reached.' }); }
   }
   // how many letters have to be changed, put in, left out or swapped; more than most: most + 1
   function apart(a, b, most) {
