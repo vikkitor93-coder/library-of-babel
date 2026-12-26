@@ -33,7 +33,7 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 #fhShot img,.fpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#fhShot img:not([src]),.fpic img:not([src]){visibility:hidden}
 /* the cards: a picture in a brass frame and one of the lobby's signs under it */
 #loading .fcard{display:flex;flex-direction:column;min-width:0;min-height:var(--tap);padding:0;overflow:hidden;border:1.5px solid transparent;border-radius:4px;background:linear-gradient(var(--night),var(--night)) padding-box,var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:left}
-.fpic{position:relative;display:block;flex:1 1 0;min-height:0;overflow:hidden;container-type:size}@container (max-height:34px){.fmini{display:none}}
+.fpic{position:relative;display:block;flex:1 1 0;min-height:0;overflow:hidden;container-type:size}@container (max-height:72px){.fmini{display:none}}
 .fsign{flex:1 0 auto;max-height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:clamp(58px,9.4vh,86px);padding:7px 13px 9px;background:var(--sign);color:var(--ivory)}.fsign b{font:500 clamp(18px,4.85vw,24px)/1.18 var(--cond);overflow-wrap:anywhere;letter-spacing:.015em;text-wrap:balance}.fsign small{font:400 clamp(14px,3.65vw,17px)/1.28 var(--cond);letter-spacing:.02em;color:var(--brass2);text-wrap:balance}
 .read .fsign{background:linear-gradient(180deg,#fdf8ec,#efe6d1);color:#1d1a16}.read .fsign small{color:#5b4c38}
 #fpLobby img{object-position:40% 50%}
@@ -89,7 +89,7 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 @container first (max-height:32.5em) and (min-aspect-ratio:5/4){
 #fh,#loading.back #fh{--s:max(10px,calc(50% - 480px));grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr);grid-template-rows:min-content minmax(0,1fr) min-content;gap:var(--g);padding-top:calc(var(--st) + 8px);background:linear-gradient(90deg,rgba(12,14,21,.62),rgba(12,14,21,.2) 34%,rgba(12,14,21,.86) 48%,rgba(12,14,21,.93))}
 #fhTop,#loading.back #fhTop{grid-column:1;grid-row:1;padding:0;text-align:left}#fhTop h1{font-size:clamp(17px,min(3.5vw,8vh),34px)!important}#fhTop p{font-size:14px}
-#loading #fpIn{grid-column:1;grid-row:3;align-self:end;border-radius:36px}#loading.back #fpIn{grid-row:2/4;align-self:stretch;border-radius:4px;max-height:320px}#fpLobby,#fpBooks{grid-row:1/3}#loading .fcard{max-height:260px;align-self:end}#fhSide{grid-column:2/-1;grid-row:3;align-self:end}.fsign small{display:none}.fsign{min-height:44px}.fsign b,#loading.back .fsign b{font-size:clamp(14px,4.6vh,18px)}}
+#loading #fpIn{grid-column:1;grid-row:3;align-self:end;border-radius:36px}#loading.back #fpIn{grid-row:2/4;align-self:stretch;border-radius:4px;max-height:320px}#fpLobby,#fpBooks{grid-row:1/3}#loading .fcard{height:min(100%,260px);align-self:end}#fhSide{grid-column:2/-1;grid-row:3;align-self:end}.fsign small{display:none}.fsign{min-height:44px}.fsign b,#loading.back .fsign b{font-size:clamp(14px,4.6vh,18px)}}
 @container first (max-height:27em) and (min-aspect-ratio:5/4){.fsign{padding-top:1px;padding-bottom:2px}.fsign b,#loading.back .fsign b{line-height:1.12}}
 @container first (max-height:23em) and (min-aspect-ratio:5/4){.fsign b,#loading.back .fsign b{font-size:14px}}
 /* a PC, or a tablet lying down: the view fills the window, the title and the cards stand at its foot */
@@ -102,7 +102,14 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 /* a low window of that kind */
 @container first (min-width:56.25em) and (min-height:32.5625em) and (max-height:42em){#fh,#loading.back #fh{--ch:clamp(150px,29vh,220px);--tap:44px;padding-bottom:calc(var(--sb) + 12px)}.fsign{min-height:60px}.fsign small,#loading.back .fsign small{display:none}#fhWrite label{margin-bottom:3px}#loading #fhNav button{min-height:48px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:24px}}
 @container first (min-width:56.25em) and (min-height:32.5625em) and (max-width:68.7em){#loading.back .fsign b,.fsign b{font-size:18px}.fsign small{font-size:14px}#loading #fhNav button{font-size:14px}}
+/* a name is never cut: the way back takes two lines where it is narrow */
+@container first (max-width:21em){#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:16px;white-space:normal;line-height:1.15}#loading.back #fhSign{padding-left:8px;padding-right:8px}#loading.back #fhSign .i{display:none}}
+@container first (max-height:32.5em) and (max-width:37.5em) and (min-aspect-ratio:5/4){#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:16px;white-space:normal;line-height:1.15}#loading.back #fhSign{padding-right:12px}#loading.back #fhSign .i{display:none}}
+#fhFoundT{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@container first (min-width:56.25em) and (min-height:32.5625em){.ftxt b,.ftxt small{white-space:normal}}
+@container first (min-width:56.25em) and (min-height:32.5625em) and (max-width:80em){#loading #fhFound{gap:8px;padding:4px 8px 4px 10px}#fhFound .fpic{display:none}}
 /* large screens: all of it grows together */
+@container first (min-width:2400px) and (min-height:1000px){#fh{zoom:1.25}}
 @container first (min-width:2200px) and (min-height:1200px){#fh{zoom:1.35}}
 @container first (min-width:2900px) and (min-height:1600px){#fh{zoom:1.75}}
 @container first (min-width:3500px) and (min-height:1950px){#fh{zoom:2.2}}
