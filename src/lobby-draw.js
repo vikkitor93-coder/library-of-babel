@@ -25,7 +25,7 @@ void main() {
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
-uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4]; uniform float uMode;   // uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
+uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4]; uniform float uMode, uThinOn;   // uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
@@ -40,6 +40,10 @@ void main() {
       float g = 1.0 - nv; F = vec3(0.10 + 0.62 * g * g * g); vec3 l = vec3(0.0); for (int i = 0; i < 4; i++) { if (uLm[i].w <= 0.0) break; vec3 h = uLm[i].xyz - vP; float a = 1.0 - dot(h / length(h), R); l += exp(-a / 0.0045) + 0.22 * exp(-a / 0.022); } m += l * uLamp * uGlow.y * 0.20; } float open = clamp(lum(E) / max(lum(uDay * 0.9 + uLamp * 0.35), 0.05), 0.0, 1.0);
     col = col * (1.0 - 0.75 * F * (1.0 - metal)) + m * F * vM.x * uX.y * (0.35 + 0.65 * open);
   }
+  #ifdef INSIDE   /* people: a lamp behind them shows at the edges of their clothes, and red in the skin (look.js, LK.THIN) */
+  if (uThinOn > 0.5) for (int i = 0; i < 4; i++) { if (uLm[i].w <= 0.0) break; vec3 h = uLm[i].xyz - vP; float r2 = dot(h, h) + 0.05; h /= sqrt(r2); float nl = dot(N, h), to = max(-dot(V, h), 0.0), g = 1.0 - nv; vec3 k = alb * uLamp * (2.47 / r2);
+    if (rough > 0.75) col += k * (0.015 + 0.55 * g * g * g) * (0.35 + 0.65 * to * to) * smoothstep(-0.25, 0.75, 0.35 * g - nl) * vec3(1.0, 0.86, 0.70); else { float w = max(0.0, (nl + 0.42) / 1.42); col += k * max(w * w - max(nl, 0.0) * 0.70, 0.0) * vec3(0.55, 0.16, 0.08); } }
+  #endif
   if (vM.w > 0.1) col = vM.w > 0.75 ? uLamp * (uX.z > 0.5 && uX.z < 1.5 ? 0.8 : uGlow.y * (0.62 + 0.38 * nv)) : vM.w > 0.4 ? vec3(uGlow.x) : uWay;
   if (uX.z > 0.5) { gl_FragColor = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), uMode > 0.5 && uX.z > 1.5 ? t.a : 1.0); return; }
   #ifdef INSIDE
@@ -104,7 +108,7 @@ function ldGeometry(list) { // pieces -> one shape
   g.computeBoundingBox(); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
 }
 function ldMaterial(tex, room, o) {
-  const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uOff: { value: new THREE.Vector2() }, uWay: U.uWay }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
+  const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uOff: { value: new THREE.Vector2() }, uWay: U.uWay }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX, uThinOn: LK.U.uThinOn }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
   const m = new THREE.ShaderMaterial(Object.assign({ uniforms: u, vertexShader: LD_VS, fragmentShader: low ? LD_FS.replace('textureCubeLodEXT(tE, vP + R * d - uBC, rough < 0.12 ? 2.3 : rough * 7.0)', 'textureCube(tE, vP + R * d - uBC)') : LD_FS, extensions: { shaderTextureLOD: true } }, o && o.m)); return m;
 }
 // ---------- building, in steps ----------

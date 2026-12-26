@@ -17,6 +17,7 @@
 ^src/lobby\.css$                       : lobby-phone lobbyclick
 ^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire endwall endcap
 ^src/look\.js$                         : world speed turn lod start moire
+^src/(shade|look|npc|lobby-people|lobby-draw|lobby-body)\.js$ : shade
 ^src/far-check\.js$|^test/moirekit\.js$ : moire
 ^src/(faces|foot)\.js$                 : world ends
 ^src/foot\.js$                          : door

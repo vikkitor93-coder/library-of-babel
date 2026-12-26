@@ -94,7 +94,7 @@ void main() {
 function safeApply() {
   LK.matVer++; if (lkShelfMat) { lkShelfMat.fragmentShader = SAFE.on ? SAFE_SHELF_FS : LK_SHELF_FS + safeBreak(); lkShelfMat.needsUpdate = true; }
   if (FAR.mesh) { if (FAR.easy) { FAR.easy.fragmentShader = SAFE.on ? SAFE_FAR_FS : farSource(FAR_EASY_FS, {}); FAR.easy.needsUpdate = true; } FAR.mesh.material = SAFE.on || !FAR.level ? FAR.easy : FAR.level > 1 ? FAR.mat : FAR.lite; if (!SAFE.on) farFull(); }
-  if (FAR.rails) FAR.rails.visible = !SAFE.on; if (typeof EDGE !== 'undefined') EDGE.key = ''; if (typeof REP !== 'undefined') REP.key = '';
+  shadeApply(); if (FAR.rails) FAR.rails.visible = !SAFE.on; if (typeof EDGE !== 'undefined') EDGE.key = ''; if (typeof REP !== 'undefined') REP.key = '';
 }
 const safeBreak = () => SAFE.brk && !SAFE.on ? '\n this line is broken on purpose (?break=1);' : '';
 // into the error log (Dev tools), without the red bar

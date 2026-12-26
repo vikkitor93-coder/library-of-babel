@@ -388,7 +388,7 @@ const HANDB = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THR
 let _npcG = null;
 function npcGeo() { // shapes and materials, made once
   if (_npcG) return _npcG; const L = PG.light(), M = (rough, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: 0xffffff, roughness: rough, metalness: 0, vertexColors: true }, o || {})); m.defines = Object.assign({}, m.defines, { PEOPLE: '', FADES: '' }); return m; };
-  const two_ = { side: THREE.DoubleSide }, skin = M(.55, two_), cloth = M(.95, two_), hair = M(.6, two_), paper = M(.85, { map: PG.printTex() }), page = M(.85, { side: THREE.DoubleSide, map: PG.printTex() }), ware = M(.35), hide = lkFinish(M(.42), 'leather'), gilt = lkFinish(M(.34, { metalness: 1 }), 'gilt'), g = {}; hide.color.set(LK.FINISH.leather.base); gilt.color.set(LK.FINISH.gilt.base);
+  const two_ = { side: THREE.DoubleSide }, skin = M(.55, two_), cloth = M(.95, two_), hair = M(.6, two_), paper = M(.85, { map: PG.printTex() }), page = M(.85, { side: THREE.DoubleSide, map: PG.printTex() }), ware = M(.35), hide = lkFinish(M(.42), 'leather'), gilt = lkFinish(M(.34, { metalness: 1 }), 'gilt'), g = {}; { const T = (m, k, s) => m.lk.uThin.value.set(k, s); T(skin, 2, 1); T(cloth, 1, 1); T(paper, 3, 0.07); T(page, 3, 0.20); } hide.color.set(LK.FINISH.leather.base); gilt.color.set(LK.FINISH.gilt.base);
   for (const k of ['torsoM', 'torsoF', 'robeM', 'robeF', 'headM', 'headF']) if (PN.light(k)) L[k] = PN.light(k);
   const cb = PG.closedBook().applyMatrix4(HANDB), D = (name, part, geo, mat, per) => { g[name] = { name, part: [].concat(part).map(k => PI_[k]), geo, mat, per: per || 1 }; };
   ['torsoM', 'torsoF', 'robeM', 'robeF'].forEach(k => D(k, 'torso', L[k], cloth)); D('headM', 'head', L.headM, skin); D('headF', 'head', L.headF, skin);
@@ -434,7 +434,7 @@ function npcBody(p) { // the finished body of a person (kept for a while after t
     face: { jaw: .07 * sr, cheek: .04 * (r(5) - .4), nose: (r(6) - .45) * 1.1, nosew: .22 * (r(7) - .45), chin: r(8) * 2 - 1 } };
   if (p.wear && typeof LOOKWEAR !== 'undefined') LOOKWEAR.wear(k, p.wear, c, r); b = PN.build(k); NEAR.cache.set(p, b); if (NEAR.cache.size > 22) { const o = NEAR.cache.keys().next().value, q = NEAR.cache.get(o); NEAR.cache.delete(o); if (!q.used) q.geo.dispose(); } return b;
 }
-function nearMats(asleep, rail) { if (!NEAR.mats) { const M = npcGeo().M, cl = lkFinish(M(.95, { skinning: true, side: THREE.DoubleSide }), 'linen'), hr = M(.6, { skinning: true }); cl.defines.DARKIN = ''; NEAR.mats = [0, 1].map(i => [M(.58, { skinning: true, map: PN.faceTex(i) }), cl, hr]); NEAR.mats.forEach(a => { const off = a[0].clone(); off.visible = false; a.push(off); }); NEAR.mats.push(...NEAR.mats.map(a => [a[0], a[1], a[2], a[0]])); }   /* the fourth: the thighs, drawn only when they are bare */ return NEAR.mats[(asleep ? 1 : 0) + (rail ? 2 : 0)]; }
+function nearMats(asleep, rail) { if (!NEAR.mats) { const M = npcGeo().M, cl = lkFinish(M(.95, { skinning: true, side: THREE.DoubleSide }), 'linen'), hr = M(.6, { skinning: true }); cl.defines.DARKIN = ''; cl.lk.uThin.value.set(1, 1); NEAR.mats = [0, 1].map(i => [M(.58, { skinning: true, map: PN.faceTex(i) }), cl, hr]); NEAR.mats.forEach(a => a[0].lk.uThin.value.set(2, 1)); NEAR.mats.forEach(a => { const off = a[0].clone(); off.visible = false; a.push(off); }); NEAR.mats.push(...NEAR.mats.map(a => [a[0], a[1], a[2], a[0]])); }   /* the fourth: the thighs, drawn only when they are bare */ return NEAR.mats[(asleep ? 1 : 0) + (rail ? 2 : 0)]; }
 function nearSlot() { // a free body in the scene
   for (const q of NEAR.slots) if (!q.e) return q; if (NEAR.slots.length >= NEAR.max) return null;
   const bones = Array.from({ length: PN.B.N }, () => new THREE.Bone()), sk = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())); sk.update = function () { if (this.boneTexture) this.boneTexture.needsUpdate = true; };   // the matrices are written directly
@@ -648,7 +648,7 @@ function drawPerson(e, js, s) {
       const floorY = re[13] - js.y + (s && s.s ? s.s.A.y || 0 : 0); if (ps === 'dangle' || ps === 'sitStair') { const q = ps === 'dangle' ? .05 : .13; x = re[12] - fx * q; z = re[14] - fz * q; w = .66; l = ps === 'dangle' ? .60 : .46; y = floorY; }   /* not beyond the edge: it would darken the legs in front of it */
       else if (sitting) { const k = .5; x = re[12] * (1 - k) + (a[0] + b[0]) * .5 * k; z = re[14] * (1 - k) + (a[2] + b[2]) * .5 * k; l = Math.hypot((a[0] + b[0]) * .5 - re[12], (a[2] + b[2]) * .5 - re[14]) + .62; w = .74; y = floorY; }
       else { x = (a[0] + b[0]) * .5 + fx * .05; z = (a[2] + b[2]) * .5 + fz * .05; const dx = a[0] - b[0], dz = a[2] - b[2]; w = .50 + Math.abs(dx * cx - dz * sx); l = .58 + Math.abs(dx * fx + dz * fz) * .9; y = Math.min(a[1], b[1]) - d.ankle; }
-      const m = _M[12].elements; m[0] = cx * w; m[1] = 0; m[2] = -sx * w; m[3] = 0; m[4] = 0; m[5] = 1; m[6] = 0; m[7] = 0; m[8] = sx * l; m[9] = 0; m[10] = cx * l; m[11] = 0; m[12] = x; m[13] = y + .008; m[14] = z; m[15] = 1; setPart('shadow', i, _M[12]);
+      if (e.shk) { w *= e.shk; l *= e.shk; }   /* (it gives way to the soft shadow, shade.js) */ const m = _M[12].elements; m[0] = cx * w; m[1] = 0; m[2] = -sx * w; m[3] = 0; m[4] = 0; m[5] = 1; m[6] = 0; m[7] = 0; m[8] = sx * l; m[9] = 0; m[10] = cx * l; m[11] = 0; m[12] = x; m[13] = y + .008; m[14] = z; m[15] = 1; setPart('shadow', i, _M[12]);
     } }
   if (js.item) { const c = hp(HL, _v[0]); c.y += 0.02; _qq[0].setFromAxisAngle(_v[1].set(0, 1, 0), js.yaw); _M[12].compose(c, _qq[0], ONE); setPart('item', i, _M[12]); } else setPart('item', i, _Z);
   e.covered = js.cover > .9;
@@ -701,7 +701,7 @@ function npcReset(keep) {   // keep: the same place, filled afresh: those who we
 function npcSync(time) { // which rest areas are drawn, after a step or a change. Nobody lives where the books have run out, and nobody next to the very last one
   const { SR, FR } = radii(), want = new Map(); let cnt = 0;
   const addRoom = (si, fi, side, ppl, key) => { if (cnt + ppl.length > NK.CAP) return; cnt += ppl.length; want.set(key, { si, fi, side, ppl }); };
-  if (NPC.demo) { const f0 = NPC.demo.floor, df = f0 && BM.isSmall(f0) && BM.isSmall(st.floor) ? BM.sNum(f0) - BM.sNum(st.floor) : 0; addRoom(0, NPC.demo.fi + df, 0, [NPC.demo.p], 'demo'); }
+  if (NPC.demo) { const f0 = NPC.demo.floor, df = f0 && BM.isSmall(f0) && BM.isSmall(st.floor) ? BM.sNum(f0) - BM.sNum(st.floor) : 0; addRoom(0, NPC.demo.fi + df, 0, NPC.demo.ps || [NPC.demo.p], 'demo'); }
   if (!NPC.demo || !NPC.demo.only) for (const [si, fi] of roomOrder(SR, FR)) for (let side = 0; side < 2; side++) { if (edgeStatA(fi, si) !== 1) continue; const ppl = peopleAt(fi, si, side); if (ppl.length) addRoom(si, fi, side, ppl, ppl[0].room.key); }
   let changedSlots = false;
   for (const [key, R] of NPC.rooms) { const w = want.get(key); if (w && w.ppl === R.ppl) { R.si = w.si; R.fi = w.fi; continue; }
@@ -755,7 +755,7 @@ const NPCDev = {
   show(act, phase, u, opt) {
     opt = opt || {}; const S = spots(), p0 = { i: 0, key: 'demo', name: 'Demo', h: opt.h || 1.75, w: opt.w || 1, skin: '#e8bf9f', hair: '#3b2a1e', cloth: opt.cloth || '#6f7c86', bed: opt.bed || 2, seed: opt.pseed || 1, side: 0, look: opt.look };
     ['skin', 'hair', 'w', 'h'].forEach(k => { if (opt[k]) p0[k] = opt[k]; });
-    const room = { key: 'demo', people: [p0], days: new Map() }; Object.defineProperty(p0, 'room', { value: room }); Object.defineProperty(p0, 'd', { value: npcDims(p0) });
+    const room = { key: 'demo', people: [p0], days: new Map() }; Object.defineProperty(p0, 'room', { value: room, configurable: true }); Object.defineProperty(p0, 'd', { value: npcDims(p0) });
     const r = BM.mulberry(opt.seed || 5), A = approach(act, S, r, p0); if (opt.x != null) A.x = act === 'dangle' ? 0.125 + 0.25 * Math.round((opt.x - 0.125) / 0.25) : opt.x;
     const from = opt.from || (act === 'sleep' || act === 'sink' || act === 'bath' ? [S.aisleX, S.W - 1.2, 0] : [A.x - 3, S.laneA, 0]);
     const e = mkEntry(p0, act, from, A, 0, 30, () => (opt.toss ? 0 : 0.99));
@@ -771,7 +771,10 @@ const NPCDev = {
     for (let b = B.SFL; b < B.N; b++) for (const x of [-.17, .17]) for (const z of [-.13, .13]) { const p = at(b, x, -.45, z), l = Math.hypot(p[0] - hip[0], p[1] - hip[1], p[2] - hip[2]) / q.e.p.d.h; if (!(l <= d)) d = l; } r.push({ d: +d.toFixed(3), name: q.e.p.name }); } return r.sort((a, b) => b.d - a.d); },
   // the detailed body of the demo person, once they are near enough to have one (for the skin test)
   body() { const q = NEAR.slots.find(q => q.e && NPC.demo && q.e.p === NPC.demo.p); return q ? { mesh: q.m, bones: q.sk.boneMatrices, B: PN.B } : null; },
-  clear() { NPC.demo = null; NPC._demoPlan = null; NPC.frozen = false; NPC.full = true; },
+  // several at once: list of [act, phase, u, opt]; all of them at the moment asked for. step(m) lets them go on by so many minutes
+  crowd(list) { const all = list.map(q => { this.show(...q); const d = NPC.demo, k = 60 - d.m; for (const n of ['t0', 'tA', 't1']) d.e[n] += k; return d; }), room = all[0].p.room; all.forEach((d, i) => { d.p.i = i; Object.defineProperty(d.p, 'room', { value: room, configurable: true }); }); room.people = all.map(d => d.p); NPC._demoPlans = all.map(d => [d.e]); Object.assign(NPC.demo, { ps: room.people, m: 60 }); NPC.frozenAt = 420; NPC.full = true; return all.map(d => { d.p._k = 0; const s = npcState(d.p, 420); return [s.x, s.y, s.z, s.yaw]; }); },
+  step(m) { NPC.frozenAt = 420 + m; },
+  clear() { NPC.demo = null; NPC._demoPlans = null; NPC._demoPlan = null; NPC.frozen = false; NPC.full = true; },
   bodyBoxes() { // world-space corners of every drawn body part of the demo person (for clipping checks)
     const out = []; const de = NPC.list.find(e => NPC.demo && e.p === NPC.demo.p); if (!de) return out; const i = de.idx, m = new THREE.Matrix4(), v = new THREE.Vector3();
     NPC.parts.forEach((mesh, k) => { if (PARTS[k] === 'shadow' || PARTS[k] === 'spoon') return; mesh.getMatrixAt(i, m); if (Math.abs(m.determinant()) < 1e-9) return; const it = de.kit.find(q => q.k === k), g = (it ? it.q.geo : mesh.geometry).attributes.position, pts = []; if (!it) return; // the drawn shape's own surface points
@@ -784,7 +787,7 @@ const NPCDev = {
 };
 // the demo person's plan is the one entry made in show()
 const _roomDayReal = roomDay;
-roomDay = function (room, day) { if (room.key === 'demo' && NPC._demoPlan) return [NPC._demoPlan]; return _roomDayReal(room, day); };
+roomDay = function (room, day) { if (room.key === 'demo' && NPC._demoPlan) return NPC._demoPlans || [NPC._demoPlan]; return _roomDayReal(room, day); };
 window.NPCDev = NPCDev;
 // a small dev panel row: pose viewer
 (function () {

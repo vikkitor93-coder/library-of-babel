@@ -212,7 +212,7 @@ function* libSteps(first) {
   lkUniforms(TPL); if (first) yield* first(); yield* farSteps(); yield;
   COL.boxes = solidBoxes(TPL); COL.doors = doorBoxes(TPL); COL.key = '';
   EDGE.key = '';
-  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); if (typeof npcRebuild === 'function') npcRebuild(); yield 'draw';
+  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); if (typeof npcRebuild === 'function') npcRebuild(); shadeWarm(); yield 'draw';
   yield* mirrorSteps();
 }
 // the mirror reflects a snapshot of the bathroom (one small cube render per rebuild) until you are in the room (then it is live)
@@ -302,7 +302,7 @@ function render() {
   LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, LOD.pops ? 1 : 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
   LK.U.uLowY.value = EDGE.any && EDGE.plain && isFinite(EDGE.far.fLo) ? EDGE.far.fLo * G.floorH : -1e9;
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
-  preRender(); updateWaterFx(); npcRender(); lkDust(performance.now());
+  preRender(); updateWaterFx(); npcRender(); shadeTick(); lkDust(performance.now());
   lkRender(scene, camera);
   if (FF.k > 0) ffDraw();
 }
