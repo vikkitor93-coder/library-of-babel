@@ -86,7 +86,7 @@ function bookPaint(g, P) {
   }
   const w = 214, h = 262, x = (300 - w) / 2, y = (P.h - h) / 2 - 8; g.strokeStyle = '#2b2522'; g.lineWidth = 2.2; g.strokeRect(x + 7, y + 7, w - 14, h - 14); g.lineWidth = 0.8; g.strokeRect(x + 12, y + 12, w - 24, h - 24);
   pgT(g, P, 'THIS BOOK BEGINS', 150, y + 40, 13.5, { f: 'cap', w: 600, a: 'center', c: '#2b2522' });
-  const head = BK.head == null ? '\u2026' : (SCRIPTS.show() ? SCRIPTS.text(BK.head) : BK.head) || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
+  const head = BK.head == null ? '\u2026' : SCRIPTS.head(BK.head) || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
   lines.slice(0, 4).forEach((l, i) => pgT(g, P, l, x + 26, y + 74 + i * 25, 17, { f: 'print', c: '#2b2522' }));
   g.fillStyle = '#2b2522'; g.fillRect(x + 24, y + 182, w - 48, 0.9);
   pgT(g, P, 'SHELF ' + (b.shelf + 1) + ' \u00b7 BOOK ' + BM.fmtInt(b.vol + 1), 150, y + 212, 17, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });

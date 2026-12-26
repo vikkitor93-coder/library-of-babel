@@ -1707,7 +1707,7 @@ if (typeof module !== 'undefined') module.exports = { LIFE, FRONT_CURIOS };
 //   SCRIPTS.read(mark)       '{c~kniga}' -> { t: 'книга', s: 'c' }, or null: then it is no mark                               SCRIPTS.text(text)  a text with its marks turned back
 //   SCRIPTS.line(line)       the marks in one line of a page: [{ a, b, t, rtl, s }], letters a to b of it. Neighbours that belong together are one
 //   SCRIPTS.groups(line)     for drawing: what follows a word moves up to it, as far as the next gap of two blanks, so that columns stay where they are
-//   SCRIPTS.html(text)       for the reading view       SCRIPTS.canvas(g, line, x, y, cw)   one line on a canvas       SCRIPTS.show(true | false)   own letters, or the page as it is in the library
+//   SCRIPTS.html(text)       for the reading view       SCRIPTS.canvas(g, line, x, y, cw)   one line on a canvas       SCRIPTS.head(text)  a beginning cut short       SCRIPTS.show(true | false)   own letters, or the page as it is in the library
 //   SCRIPTS.can(s, t)        has this device letters for that script? If not, the page's own spelling is shown, never empty boxes
 // The letter before the ~ :
 //   c Cyrillic (after GOST 7.79 B)   g Greek (Beta Code)   l Latin with accents   h Hebrew (Michigan-Claremont)   a Arabic (Buckwalter)   G Georgian   A Armenian   E Ethiopic (SERA)   C Cherokee
@@ -1817,6 +1817,7 @@ const SCRIPTS = (function () {
 
   // ---------- writing ----------
   const MOST = 34;   // a mark is never longer than this: a long word becomes two or three side by side
+  const NOBEGIN = /[\u3001\u3002\u3005\u3009\u300b\u300d\u300f\u3011\u3015\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7\u30ee\u30fb\u30fc\uff01\uff09\uff0c\uff0e\uff0f\uff1a\uff1b\uff1f\u2019\u201d\u2026]/;
   function one(w, s) { // one word of one script -> its mark
     const t = S[s].write(w); return t && !/[{} ]/.test(t) ? '{' + s + '~' + t + '}' : one(w, 'u');
   }
@@ -1824,7 +1825,10 @@ const SCRIPTS = (function () {
     w = String(w).normalize('NFC'); if (/^[ -~]*$/.test(w)) return w; if (/\s/.test(w)) return w.split(/(\s+)/).map(x => /^\s*$/.test(x) ? x && ' ' : write(x)).join('');
     const E = /^([!-\/:-@[-`{-~]*)([^]*?)([!-\/:-@[-`{-~]*)$/.exec(w); if (E[1] || E[3]) return E[1] + write(E[2]) + E[3];      // signs around it stay outside
     const s = scriptOf(w) || 'u'; let m = one(w, s); if (s === 'J') { const u = one(w, 'u'); if (u && u.length < m.length) m = u; } if (m.length <= MOST) return m;
-    const C = [...w], VIR = /[\u094d\u09cd\u0a4d\u0acd\u0bcd\u0c4d\u0ccd\u0d4d\u0dca\u17d2\u1039]/, tied = k => /[\p{M}\u200c\u200d\u0e33\u0eb3\u3083\u3085\u3087]/u.test(C[k]) || VIR.test(C[k - 1] || '') || /[\u200c\u200d]/.test(C[k - 1] || ''); let k = C.length >> 1; while (k < C.length && tied(k)) k++; if (k >= C.length) { k = C.length >> 1; while (k > 0 && tied(k)) k--; } return k > 0 && k < C.length ? write(C.slice(0, k).join('')) + write(C.slice(k).join('')) : m;
+    // in the middle, but after a slash if there is one; never inside a syllable, and as print does it: no piece begins with a comma or a closing sign, none ends with an opening one
+    const C = [...w], VIR = /[\u094d\u09cd\u0a4d\u0acd\u0bcd\u0c4d\u0ccd\u0d4d\u0dca\u17d2\u1039]/, tied = k => /[\p{M}\u200c\u200d\u0e33\u0eb3]/u.test(C[k]) || NOBEGIN.test(C[k]) || VIR.test(C[k - 1] || '') || /[\u200c\u200d\uff08\u3008\u300a\u300c\u300e\u3010\u3014\u2018\u201c]/.test(C[k - 1] || '');
+    const mid = C.length >> 1; let k = mid, far = 1e9; C.forEach((c, i) => { if (c === '\uff0f' && i + 1 < C.length && i && Math.abs(i + 1 - mid) < far) { far = Math.abs(i + 1 - mid); k = i + 1; } });
+    while (k < C.length && tied(k)) k++; if (k >= C.length) { k = mid; while (k > 0 && tied(k)) k--; } return k > 0 && k < C.length ? write(C.slice(0, k).join('')) + write(C.slice(k).join('')) : m;
   }
   // every word of a text that has letters the library lacks; what stands around it stays
   const pack = t => String(t).normalize('NFC').replace(/[^\s!-\/:-@[-`{-~]*[^\s -~\u2000-\u206f][^\s!-\/:-@[-`{-~]*/g, write);
@@ -1858,13 +1862,16 @@ const SCRIPTS = (function () {
   const word = (p, w) => { const z = w ? size(p, w) : 1; return `<span class="ow${/[cgl]/.test(p.s) ? ' ol' : ''}"${p.rtl ? ' dir="rtl"' : ''}${z !== 1 ? ` style="font-size:${z.toFixed(2)}em"` : ''}>${esc(p.t)}</span>`; };
   // a text for the reading view: letters -> HTML, marks turned back. put: what is done to the rest
   function html(t, put) { const f = put || esc; if (!on || !t.includes('~')) return f(t); let o = '', at = 0; for (const p of line(t)) { if (!can(p.s, p.t)) continue; if (p.a > at) o += f(t.slice(at, p.a)); o += word(p); at = p.b; } return o + (at < t.length || !at ? f(t.slice(at)) : ''); }
-  // one line of a page on a canvas, y = its foot line, cw = how wide a letter is; the font of the page is set already
-  function canvas(g, l, x, y, cw, back) {
-    const G = on ? groups(l) : []; if (!G.length) { if (!back) g.fillText(l, x, y); return false; } const f = g.font, m = /(\d+(?:\.\d+)?)px/.exec(f), px = m ? +m[1] : 10; let at = 0;
-    for (const q of G) { if (!back && q.a > at) g.fillText(l.slice(at, q.a), x + at * cw, y); if (back) back(q); let u = x + q.a * cw; for (const p of q.L) { if (p.own) { g.font = f.replace(/\d+(?:\.\d+)?px.*$/, (px * size(p, cw / px)).toFixed(2) + 'px ' + (/[cgl]/.test(p.s) ? f.slice(f.indexOf('px') + 2) + ',' : '') + FACE); const d = g.direction; g.direction = p.rtl ? 'rtl' : 'ltr'; const al = g.textAlign; g.textAlign = 'left'; g.fillText(p.t, u, y); u += g.measureText(p.t).width; g.direction = d; g.textAlign = al; g.font = f; } else { g.fillText(p.t, u, y); u += p.t.length * cw; } } at = q.b; }
-    if (!back && at < l.length) g.fillText(l.slice(at), x + at * cw, y); return true;
+  // one line of a page on a canvas, y = its foot line, cw = how wide a letter is; the font of the page is set already. back: only the words in other letters and what moves with them (the rest is there already);
+  // it is told of each place first. thick: how much wider a stroke is printed, in em
+  function canvas(g, l, x, y, cw, back, thick) {
+    const G = on ? groups(l) : [], f = g.font, m = /(\d+(?:\.\d+)?)px/.exec(f), px = m ? +m[1] : 10, put = (t, u) => { g.fillText(t, u, y); if (thick) { g.lineWidth = thick * px; g.lineJoin = 'round'; g.strokeStyle = g.fillStyle; g.strokeText(t, u, y); } }; if (!G.length) { if (!back) put(l, x); return false; } let at = 0;
+    for (const q of G) { if (!back && q.a > at) put(l.slice(at, q.a), x + at * cw); if (back) back(q); let u = x + q.a * cw; for (const p of q.L) { if (p.own) { g.font = f.replace(/\d+(?:\.\d+)?px.*$/, (px * size(p, cw / px)).toFixed(2) + 'px ' + (/[cgl]/.test(p.s) ? f.slice(f.indexOf('px') + 2) + ',' : '') + FACE); const d = g.direction; g.direction = p.rtl ? 'rtl' : 'ltr'; const al = g.textAlign; g.textAlign = 'left'; put(p.t, u); u += g.measureText(p.t).width; g.direction = d; g.textAlign = al; g.font = f; } else { put(p.t, u); u += p.t.length * cw; } } at = q.b; }
+    if (!back && at < l.length) put(l.slice(at), x + at * cw); return true;
   }
-  return { write, pack, read, line, text, has, groups, word, html, canvas, show, can, scriptOf, S, FIND, FACE };
+  // how a book begins, cut after so many letters: without half a mark at its end
+  const head = t => on ? text(String(t).replace(/\{[a-zA-Z]?(~[!-z|~]*)?$/, '')) : t;
+  return { write, pack, read, line, text, has, groups, word, html, canvas, head, show, can, scriptOf, S, FIND, FACE };
 })();
 if (typeof module !== 'undefined') module.exports = SCRIPTS; else window.SCRIPTS = SCRIPTS;
 
@@ -1983,7 +1990,7 @@ grc|Ancient Greek|Ἑλληνική|6|Greece|24374|3|1|1|||4|6`.split('\n').map(
 // Dictionaries as books: the words of one volume -> its 410 pages. No DOM; also loaded by Node (tools/dict/pack.js, which cuts a dictionary into volumes with the same code).
 // A volume's text decides where it stands in the library, so what is made here may never change for a version of the data that is out: change nothing below without a new
 // version of the data (DICT_DATA). test/dict.js holds the sums of some volumes.
-//   dictArts(text)         the lines of a volume's file (word, Latin letters, kind, meaning ... between tabs) -> the articles, in their order
+//   dictArts(text, code)   the lines of a volume's file (word, Latin letters, kind, meaning ... between tabs) -> the articles, in their order
 //   dictSet(arts, meta)    -> { str, first, last, words, toc, flow, spots }: as frontSet gives them. flow: the reading view, with the real letters. spots: where each article begins
 //   dictFit(arts, from)    how many articles from this one on fill a volume
 // The page: the first and the last word of the page and its number at the top, a rule, two columns of 38 letters; what goes on after the first line of an article stands two letters in.
@@ -1995,20 +2002,37 @@ const DBT = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? 
 // letters of the languages of the world that the library's spelling (front-type.js) does not know, and what comes nearest
 const DB_ROUGH = (() => { const m = {}; '\u0253b \u0257d \u0199k \u01b4y \u0294\' \u02c0\' \u0241\' \u0242\' \u0268i \u026ai \u0269i \u0289u \u028au \u028bv \u0272ny \u0273n \u0263gh \u0283sh \u0292zh \u028ely \u027er \u027br \u027dr \u0279r \u0280r \u0282sh \u0290zh \u0288t \u0256d \u0250a \u0251a \u0252o \u0264o \u026fu \u0265w \u026d1l \u026bl \u026clh \u026eldh \u0278f \u03b2b \u03c7kh \u028cu \u0275o \u0261g \u0260g \u029bg \u0262g \u0127h \u0295\' \u01c0| \u01c1|| \u01c2| \u01c3! \u02d0 \u02b0h \u02b7w \u02b2y \u207fn \u02e0 \u02c8 \u02cc \u0237j \u025ce \u025ae \u029dy \u0255sh \u0291zh \u00f8o \u0111d \ua78c\' \u02bb\' \u1d7bi \u0180b \u019ap \u01a5p \u01adt \u0276oe \u0258e \u0271m \u0274n'.split(' ').forEach(x => { const c = [...x][0], t = x.slice(c.length).replace('1l', 'l'); m[c] = t; const C = c.toUpperCase(); if (C !== c && C.length === 1) m[C] = t.charAt(0).toUpperCase() + t.slice(1); }); return m; })();
 const dbRough = s => /[\u0180-\u02e0\u03b2\u03c7\u1d7b\u207f\ua78b\ua78c]/.test(s) ? [...s].map(c => c in DB_ROUGH && DBT.frontCant(c).length ? DB_ROUGH[c] : c).join('') : s;
+// How a word is read, in plain letters: the scholars' signs of the source become what a reader of English would write (sams with a hook -> shams, sakti -> shakti).
+// One table for all, and what differs by language before it: "sign spelling", c also where the sign is a plain letter
+const DB_READ = (() => {
+  const T = s => { const m = new Map(); for (const x of s.normalize('NFC').split(' ')) { const [a, b] = x.split('='); m.set(a, b || ''); } return m; }, IND = 'ṣ=sh ŕ=ri r̥=ri r̥̄=ri l̥=li l̥̄=li x=kh';
+  const o = { '': T('š=sh ş=sh ś=sh x̌=sh ž=zh ź=zh č=ch ç=ch ḵ=kh ḫ=kh ẖ=kh ḡ=gh ġ=gh ğ=gh ɣ=gh γ=gh ṯ=th ḏ=dh ǰ=j ǧ=j ǯ=j ŋ=ng ı=i ä=a å=a ö=o ü=u ʹ= ʺ= ⁿ=n ᵐ=m ʷ=w ʸ=y'),
+    he: T('ṯ=t ḏ=d ḡ=g ḇ=v p̄=f ṣ=ts ś=s'), ps: T('x=kh c=ts ś=ts ź=dz ǧ=gh ǵ=zh'), fa: T('x=kh'), ka: T('c̣=ts c=ts č̣=ch ʒ=dz x=kh'), hy: T('c=ts j=dz x=kh w=v ʻ='), am: T('ä=e ə=i ǝ=i ñ=ny ś=s ṣ=ts ṣ́=ts ḫ=h x̣=kh č̣=ch'), mn: T('c=ts j=y x=kh q=kh'), kk: T('c=ts x=kh'), ky: T('c=ch'), zh: new Map(), ind: T(IND), ta: T(IND + ' ḻ=zh') };
+  o.ti = o.am; o.ml = o.ta; for (const c of 'hi mr ne sa gu pa bn as or si te kn ur'.split(' ')) o[c] = o.ind; o.mr = new Map([...o.ind, ...T('ċ=ts j̈=z')]); return o;
+})();
+const DB_INDIC = /^(hi|mr|ne|sa|gu|pa|bn|as|or|si|ta|te|kn|ml|ur)$/;
+function dbRead(latin, code) {
+  let s = String(latin).normalize('NFC'); if (/^[ -~]*$/.test(s) && !/[cjwxq]/i.test(s)) return s;
+  if (DB_INDIC.test(code)) s = s.replace(/cch?|ch?/gi, x => { const y = { cch: 'cch', cc: 'cch', ch: 'chh', c: 'ch' }[x.toLowerCase()]; return x[0] === 'C' ? 'C' + y.slice(1) : y; }).replace(/(^|[\s-]|(?![aeiouāīūēōæ])\p{L})ṛ(?=(?![aeiouāīūēōæh])\p{L})/giu, '$1ri').replace(/ṅ(?![gkGK])/g, 'ng');
+  if (code === 'zh') s = s.replace(/([ln])[üǖǘǚǜ]/gi, '$1yu').replace(/[\u2070-\u209c\u00b9\u00b2\u00b3]+/g, x => x.includes('\u207f') ? 'n' : '');   // the figures of the tones go, as the accents do
+  const A = DB_READ[''], B = DB_READ[code] || A;
+  return s.replace(/\p{L}\p{M}*|[ʹʺⁿᵐʷʸʻ]/gu, x => { const l = x.toLowerCase(), y = B.has(l) ? B.get(l) : A.has(l) ? A.get(l) : null; return y == null ? x : x === l || !y ? y : y[0].toUpperCase() + y.slice(1); });
+}
 // a text on the page: words of other alphabets as marks (ownletters.js), Latin letters as the library spells them
 const DB_OTHER = /[^\s!-~]*[^\s!-~\u0080-\u024f\u1e00-\u1eff\u02b0-\u02ff\u0300-\u036f\u2000-\u206f]+[^\s!-~]*/g;
-function dbFold(s) { const f = DBT.frontFold; if (/^[ -~]*$/.test(s)) return s; s = dbRough(s.normalize('NFC')).replace(DB_OTHER, w => { const c = DBO.scriptOf(w); return c && c !== 'l' ? DBO.write(w) : w; }); if (DBT.frontCant(s).length) { const b = new Set(DBT.frontCant(s)); s = [...s].filter(c => !b.has(c)).join('').replace(/\(\s*[,;]?\s*\)|\[\s*\]|"\s*"/g, ''); } return f(s).replace(/\s+/g, ' ').trim(); }
-const dbHead = (word, latin) => (word = dbRough(word), DBT.frontCant(word).length ? latin ? dbFold(latin) : '' : DBT.frontFold(word).replace(/\s+/g, ' ').trim());   // how the word stands on the page; '' = it cannot
+function dbFold(s) { const f = DBT.frontFold; if (/^[ -~]*$/.test(s)) return s; s = dbRough(s.normalize('NFC')).replace(/([\u2e80-\u9fff\ud800-\udfff]) (?=[\/\uff0f][\u2e80-\u9fff\ud800-\udfff])/g, '$1').replace(DB_OTHER, w => { const c = DBO.scriptOf(w); return c && c !== 'l' ? DBO.write(w) : w; }); if (DBT.frontCant(s).length) { const b = new Set(DBT.frontCant(s)); s = [...s].filter(c => !b.has(c)).join('').replace(/\(\s*[,;]?\s*\)|\[\s*\]|"\s*"/g, ''); } return f(s).replace(/\s+/g, ' ').trim(); }
+const dbHead = (word, latin, code) => (word = dbRough(word), DBT.frontCant(word).length ? latin ? dbFold(dbRead(latin, code)) : '' : DBT.frontFold(word).replace(/\s+/g, ' ').trim());   // how the word stands on the page; '' = it cannot
 // what stands for a word on the page: its own letters, and after a word of another alphabet how it is read
 const dbWord = (word, head) => { if (/^[ -~]*$/.test(word)) return word.replace(/\s+/g, ' ').trim(); const m = DBO.write(word), c = [...word].map(x => DBO.scriptOf(x)).find(Boolean) || 'u'; return c === 'l' || !head ? m : m + ' ' + head; };
 const dbKey = head => head.toLowerCase().replace(/[^a-z0-9]+/g, '') || head;
-function dictArts(text) {
-  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1]); out.push(a = { word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
+function dictArts(text, code) {
+  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1], code); out.push(a = { word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
 }
 const dbKinds = (a, fold) => a.kinds.map(([k, m]) => { const n = m.map(fold).filter(Boolean), q = DB_KIND[k]; return (q ? q + ' ' : '') + (n.length > 1 ? n.map((x, i) => (i + 1) + '. ' + x.replace(/[.;]$/, '')).join('; ') : (n[0] || '').replace(/[.;]$/, '')); }).join('. -- ') + '.';
 const dbLetter = k => /^[a-z]/.test(k) ? k[0].toUpperCase() : '0-9';
-function dbCut(t, w) { // where a word that is too long for a line may be cut: never inside a mark
-  if (!t.includes('~')) return w; let k = 0, at = 0, m; const re = /\{[a-zA-Z]~[!-z|~]+?\}/g; while ((m = re.exec(t)) && m.index <= w) { if (m.index > at) k = m.index; at = m.index + m[0].length; if (at > w) return k || w; k = at; } return w;
+function dbCut(t, w) { // where a word that is too long for a line may be cut: never inside a mark, and a comma or a slash after a mark stays with it
+  if (!t.includes('~')) return w; let k = 0, at = 0, m; const re = /\{[a-zA-Z]~[!-z|~]+?\}/g;
+  while ((m = re.exec(t)) && m.index <= w) { if (m.index > at && !/^["'(\[]+$/.test(t.slice(at, m.index))) k = m.index; at = m.index + m[0].length; while (at < t.length && at <= w && /[!"'),.\/:;?\]]/.test(t[at])) at++; if (at > w) return k || w; k = at; } return w;
 }
 function dbLines(a) { // an article in lines of one column
   const out = []; let cur = '', w = DB.W; const cut = () => { out.push(out.length ? '  ' + cur : cur); cur = ''; w = DB.W - 2; };
@@ -2058,7 +2082,7 @@ function dictMeta(l, ed, k, n, words) {
       .concat((l.src || []).includes(1) ? ['Also: The Intercontinental Dictionary Series, edited by Mary Ritchie Key and Bernard Comrie, 2023 (ids.clld.org), CC BY 4.0.'] : [], (l.src || []).includes(2) ? ['Also: World Loanword Database, edited by Martin Haspelmath and Uri Tadmor, 2009 (wold.clld.org), CC BY 4.0.'] : []) };
 }
 const dictSum = str => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
-if (typeof module !== 'undefined') module.exports = { dbRough, dbWord, dictMeta, dictSum, dictArts, dictSet, dictFit, dbHead, dbKey, dbFold, DB_KIND };
+if (typeof module !== 'undefined') module.exports = { dbLines, dbRough, dbRead, dbWord, dictMeta, dictSum, dictArts, dictSet, dictFit, dbHead, dbKey, dbFold, DB_KIND };
 
 // =====================================================================
 // Dictionaries: looking a word up. No DOM here. The data lies in small files in the game's own repository (refs/dictionaries/..., made by tools/dict),
@@ -2193,12 +2217,12 @@ const DICT = (function () {
   async function volume(id) { // the book, as FP.book gives it
     const it = item(id); if (!it) throw new Error('This page does not have this dictionary.'); if (off()) throw new Error('The dictionaries are on the public page. This app cannot reach them.');
     const { code, ed, k, n } = it.dict, l = byCode.get(code), e = it.ed[0]; let t; try { t = await file('b/' + code + '/' + ed + k + '.z'); } catch (x) { throw new Error(x.code === 'often' ? 'too many requests from here just now. Try again in a few minutes.' : 'this volume is not on this device yet, and the net cannot be reached.'); }
-    const arts = dictArts(t), s = dictSet(arts, dictMeta(l, ed, k, n, arts.length)), flow = s.flow; delete s.flow;
+    const arts = dictArts(t, code), s = dictSet(arts, dictMeta(l, ed, k, n, arts.length)), flow = s.flow; delete s.flow;
     return Object.assign({ key: id + '|en', id, lang: 'en', kind: 'dict', fill: 'blank', ed: e, title: e.title, by: '', src: null, arts, mkFlow: () => flow, code }, s);
   }
   // where a word stands: { id, page, run: [from, to] }, or null. In the common words first
   async function where(code, word) {
-    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const hd = dbHead(a.word, a.latin), h = [a.word, hd ? dbKey(hd) : a.word];
+    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const hd = dbHead(a.word, a.latin, code), h = [a.word, hd ? dbKey(hd) : a.word];
     const I = await index(code); for (const ed of ['c', 'v']) { const V = I.books[ed]; if (!V) continue; const k = Math.max(0, under(V.map(v => v[0]), h[1])) + 1; for (const j of [k, k - 1]) { if (j < 1) continue; const id = bookId(code, ed, j), B = await FP.book(id, 'en'), i = B.arts.findIndex(a => a.word === h[0]); if (i >= 0) { const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] }; } } }
     return null;
   }
@@ -13357,7 +13381,7 @@ void main(){
   // a drawing kept page by page (paint.js), as one stretch of letters
   function flat(s) { const data = new Uint8Array(s.nx * s.ny * PAGE).fill(32); for (const [k, t] of s.tiles) { const x = k & 511, y = k >> 9; if (x < s.nx && y < s.ny) data.set(t.chars, (y * s.nx + x) * PAGE); } return { nx: s.nx, ny: s.ny, data, base: 32, ver: 0 }; }
   document.head.insertAdjacentHTML('beforeend', '<style>.lpv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.lpo{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:1}</style>');
-  const api = { INKS: NAMES, STD, print, view, layer, copy, make, warm, kitOf, forget, light, lay, levels, latest, flat, stats, core, watchers, setInk,  get ink() { return ink; }, get inkVer() { return inkVer; }, get GL() { return GL; }, get alone() { return alone; }, set alone(v) { alone = v; dropHands(); }, set patience(v) { patience = v; },
+  const api = { INKS: NAMES, STD, thick: () => INKS[ink], print, view, layer, copy, make, warm, kitOf, forget, light, lay, levels, latest, flat, stats, core, watchers, setInk,  get ink() { return ink; }, get inkVer() { return inkVer; }, get GL() { return GL; }, get alone() { return alone; }, set alone(v) { alone = v; dropHands(); }, set patience(v) { patience = v; },
     get mode() { return mode; }, set mode(v) { mode = v; if (GL.state === 'off') GL.state = 'none'; for (const f of watchers) f(); } };
   window.BabelLetters = api; return api;
 })();
@@ -13379,10 +13403,11 @@ const BabelWhole = (() => {
     let { x, y, k } = view || {}; if (!(k > 0)) { k = Math.min((W - 8) / S.w, (H - 8) / S.h); x = (W - S.w * k) / 2; y = (H - S.h * k) / 2; }
     const V = { x, y, k, lead }, cw = k * dpr, ox = x * dpr, oy = y * dpr, what = { data, base: 0, first: 0, count: PAGES, nx: across, ny: S.rows, lead, cw, ox, oy, ver: 0 }, g = canvas.getContext('2d');
     layer.draw(what, canvas.width, canvas.height); g.clearRect(0, 0, canvas.width, canvas.height);
-    if (SCRIPTS.show() && k >= 2.4) { // words in their own letters, over the page's: where letters are large enough to be read
-      g.textBaseline = 'alphabetic'; const f = Math.round(k * 1.66 * dpr * 100) / 100, c0 = Math.max(0, Math.floor(-ox / (COLS * cw))), c1 = Math.min(across - 1, Math.floor((canvas.width - ox) / (COLS * cw))), l0 = Math.max(0, Math.floor(-oy / (2 * cw))), l1 = Math.min(S.rows * LINES - 1, Math.floor((canvas.height - oy) / (2 * cw)));
-      for (let r = l0; r <= l1; r++) for (let c = c0; c <= c1; c++) { const p = (r / LINES | 0) * across + c - lead; if (p < 0 || p >= PAGES) continue; const a = p * PAGE + (r % LINES) * COLS; let n = a; while (n < a + COLS && data[n] !== 91) n++; if (n === a + COLS) continue; let l = ''; for (let i = a; i < a + COLS; i++) l += String.fromCharCode(data[i] + 32);
-        const x = ox + c * COLS * cw, y = oy + r * 2 * cw; g.font = f + 'px ' + getComputedStyle(document.getElementById('pageText')).fontFamily; g.fillStyle = '#231b13'; SCRIPTS.canvas(g, l, x, y + cw * 1.5, cw, q => { g.fillStyle = 'rgb(255,252,244)'; g.fillRect(x + q.a * cw, y, (q.b - q.a) * cw, 2 * cw); g.fillStyle = '#231b13'; }); }
+    if (SCRIPTS.show() && k >= 2.4) { // words in their own letters, over the page's: where letters are large enough to be read. First the paper of all lines, then their letters, as thick as the ink is set
+      const face = getComputedStyle(document.getElementById('pageText')).fontFamily; g.font = '100px ' + face; const f = Math.round(cw * Math.min(2, 100 / (g.measureText('n').width || 60)) * 100) / 100, c0 = Math.max(0, Math.floor(-ox / (COLS * cw))), c1 = Math.min(across - 1, Math.floor((canvas.width - ox) / (COLS * cw))), l0 = Math.max(0, Math.floor(-oy / (2 * cw))), l1 = Math.min(S.rows * LINES - 1, Math.floor((canvas.height - oy) / (2 * cw))), L = [];
+      for (let r = l0; r <= l1; r++) for (let c = c0; c <= c1; c++) { const p = (r / LINES | 0) * across + c - lead; if (p < 0 || p >= PAGES) continue; const a = p * PAGE + (r % LINES) * COLS; let n = a; while (n < a + COLS && data[n] !== 91) n++; if (n === a + COLS) continue; let l = ''; for (let i = a; i < a + COLS; i++) l += String.fromCharCode(data[i] + 32); L.push([l, ox + c * COLS * cw, oy + r * 2 * cw]); }
+      g.textBaseline = 'alphabetic'; g.font = f + 'px ' + face; g.fillStyle = 'rgb(255,252,244)'; for (const [l, x, y] of L) for (const q of SCRIPTS.groups(l)) { const u = Math.floor(x + q.a * cw), v = Math.floor(y); g.fillRect(u, v, Math.ceil(x + q.b * cw) - u, Math.ceil(y + 2 * cw) - v); }
+      g.fillStyle = '#231b13'; for (const [l, x, y] of L) SCRIPTS.canvas(g, l, x, y + cw * 1.5, cw, () => { }, BabelLetters.thick());
     }
     if (COLS * cw > 24) { g.fillStyle = 'rgba(143,81,69,.45)'; for (let c = 0; c <= across; c++) g.fillRect(Math.round(ox + c * COLS * cw), oy, 1, S.h * cw); for (let r = 0; r <= S.rows; r++) g.fillRect(ox, Math.round(oy + r * LINES * 2 * cw), S.w * cw, 1); }
     
@@ -14619,7 +14644,7 @@ const MyB = (function () {
   async function fromBook(b) { // the book that is open in the reader
     let c = b.c; if (!c && b.where) c = await b.where.catch(() => null);
     if (b.fb) return { id: b.fb.id, title: b.fb.title, by: b.fb.by, lang: b.fb.lang, B: b.fb, str: b.fb.str, c };
-    const words = b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40)).replace(/\s+/g, ' ').trim() : '';
+    const words = b.runs.length ? SCRIPTS.head(BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40))).replace(/\s+/g, ' ').trim() : '';
     return { id: 'book' + (c ? '-s' + (c.shelf + 1) + '-b' + (c.vol + 1) : ''), title: b.name || words || (c ? 'Shelf ' + (c.shelf + 1) + ', book ' + (c.vol + 1) : 'A book of the library'), content: b.content, c };
   }
   async function docFor(s, what) {
@@ -17144,7 +17169,7 @@ const BabelFound = (function () {
   // ---------- "Show it to everyone" ----------
   sheet('fnSend', 'Show it to everyone', '<div id="fnForm"><p id="fnWhat"></p><label class="f" id="fnUrlL">Web address<input id="fnUrl" type="url" maxlength="300" autocomplete="off" placeholder="https://"></label><label class="f">Title<input id="fnTitle" maxlength="80" autocomplete="off"></label><label class="f">One line on why it is worth a look<textarea id="fnLine" rows="3" maxlength="200"></textarea></label><label class="f">Your name (may be left empty)<input id="fnName" maxlength="24" autocomplete="off"></label><label class="f" id="fnPageL">It opens at page<input id="fnPage" type="number" inputmode="numeric" min="1" max="410"></label><p id="fnAll"><b>Everyone will see it.</b> <span></span></p><button type="button" class="pri wide" id="fnGo">Show it to everyone</button></div><p id="fnMsg" role="status"></p><button type="button" class="pri wide hidden" id="fnSee">See it there</button>', true);
   let draft = null, busy = false;
-  const titleOf = b => b.name || b.fb && b.fb.title || (b.runs && b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 60)).replace(/\s+/g, ' ').trim() : '') || (b.c ? 'Book ' + BM.fmtInt(b.c.vol + 1) : 'A book');
+  const titleOf = b => b.name || b.fb && b.fb.title || (b.runs && b.runs.length ? SCRIPTS.head(BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 60))).replace(/\s+/g, ' ').trim() : '') || (b.c ? 'Book ' + BM.fmtInt(b.c.vol + 1) : 'A book');
   async function send(x) {
     if (!can()) { toast(inClaude() ? 'Books can be sent in from the public page only.' : 'The collection cannot be reached now.', 4000); return; }
     const kind = x.kind === 'link' || x.kind === 'source' ? x.kind : 'book';
@@ -20604,7 +20629,7 @@ const LDP = {
     if (L.some(b => b.head == null)) heads().then(() => ledRefresh(P.page)).catch(() => { });
     L.slice(0, 5).forEach((b, i) => { const y = 66 + i * 64, hand = held && held.book === b;
       pgT(g, P, cap1(bookNo(b)) + ', shelf ' + (b.shelf + 1), 26, y + 22, 21, { max: hand ? 180 : 250 }); if (hand) pgT(g, P, 'in my hand', 280, y + 20, 14, { a: 'right', c: LDI.red });
-      pgT(g, P, b.head == null ? '\u2026' : (b.head || ' ').slice(0, 34), 26, y + 39, 12.5, { f: 'print', c: LDI.soft, max: 250 });
+      pgT(g, P, b.head == null ? '\u2026' : (SCRIPTS.head(b.head) || ' ').slice(0, 34), 26, y + 39, 12.5, { f: 'print', c: LDI.soft, max: 250 });
       pgHot(P, 20, y + 2, 262, 40, () => bookFromCarry(b));
       [['hold', () => { handThing = null; CARRY.cur = CARRY.list.indexOf(b); syncHeld(); saveBooksSoon(); ledRefresh(P.page); }], ['read', () => openBookAt(b, { page: 0 })], ['put down', () => { ledClose(true); putAtFeet(b); toast(cap1(bookNo(b)) + ' lies in front of you.'); }], ['its place', () => ledJump(() => goToPlace(b))]]
         .forEach(([w, fn], k) => pgBox(g, P, 26 + k * 64, y + 44, 58, 19, w, fn, 0, 12.5)); });
@@ -20807,7 +20832,7 @@ function bookPaint(g, P) {
   }
   const w = 214, h = 262, x = (300 - w) / 2, y = (P.h - h) / 2 - 8; g.strokeStyle = '#2b2522'; g.lineWidth = 2.2; g.strokeRect(x + 7, y + 7, w - 14, h - 14); g.lineWidth = 0.8; g.strokeRect(x + 12, y + 12, w - 24, h - 24);
   pgT(g, P, 'THIS BOOK BEGINS', 150, y + 40, 13.5, { f: 'cap', w: 600, a: 'center', c: '#2b2522' });
-  const head = BK.head == null ? '\u2026' : (SCRIPTS.show() ? SCRIPTS.text(BK.head) : BK.head) || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
+  const head = BK.head == null ? '\u2026' : SCRIPTS.head(BK.head) || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
   lines.slice(0, 4).forEach((l, i) => pgT(g, P, l, x + 26, y + 74 + i * 25, 17, { f: 'print', c: '#2b2522' }));
   g.fillStyle = '#2b2522'; g.fillRect(x + 24, y + 182, w - 48, 0.9);
   pgT(g, P, 'SHELF ' + (b.shelf + 1) + ' \u00b7 BOOK ' + BM.fmtInt(b.vol + 1), 150, y + 212, 17, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });

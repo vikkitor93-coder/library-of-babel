@@ -181,7 +181,7 @@ const LDP = {
     if (L.some(b => b.head == null)) heads().then(() => ledRefresh(P.page)).catch(() => { });
     L.slice(0, 5).forEach((b, i) => { const y = 66 + i * 64, hand = held && held.book === b;
       pgT(g, P, cap1(bookNo(b)) + ', shelf ' + (b.shelf + 1), 26, y + 22, 21, { max: hand ? 180 : 250 }); if (hand) pgT(g, P, 'in my hand', 280, y + 20, 14, { a: 'right', c: LDI.red });
-      pgT(g, P, b.head == null ? '\u2026' : (b.head || ' ').slice(0, 34), 26, y + 39, 12.5, { f: 'print', c: LDI.soft, max: 250 });
+      pgT(g, P, b.head == null ? '\u2026' : (SCRIPTS.head(b.head) || ' ').slice(0, 34), 26, y + 39, 12.5, { f: 'print', c: LDI.soft, max: 250 });
       pgHot(P, 20, y + 2, 262, 40, () => bookFromCarry(b));
       [['hold', () => { handThing = null; CARRY.cur = CARRY.list.indexOf(b); syncHeld(); saveBooksSoon(); ledRefresh(P.page); }], ['read', () => openBookAt(b, { page: 0 })], ['put down', () => { ledClose(true); putAtFeet(b); toast(cap1(bookNo(b)) + ' lies in front of you.'); }], ['its place', () => ledJump(() => goToPlace(b))]]
         .forEach(([w, fn], k) => pgBox(g, P, 26 + k * 64, y + 44, 58, 19, w, fn, 0, 12.5)); });

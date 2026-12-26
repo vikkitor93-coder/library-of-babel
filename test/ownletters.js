@@ -13,4 +13,7 @@ for (const t of ['{c~}', '{c~kni ga}', '{?~abc}', '{c~kniga', '{u~732}', '{u~732
 { const G = SCRIPTS.groups('{a~kitAb} {a~kbyr}, n. a large book'.padEnd(80)); ok('two Arabic words are one run, read from the right', G[0].L[0].rtl && G[0].L[0].t.split(' ').length === 2, G[0]); }
 { let n = 0, x = 99; const t = Array.from({ length: 1312000 }, () => { x = Math.imul(x, 1103515245) + 12345 | 0; return String.fromCharCode(32 + ((x >>> 16) & 0x7fff) % 95); }).join(''); for (let i = 0; i < t.length; i += 80) n += SCRIPTS.line(t.slice(i, i + 80)).length; ok('a book of random letters has next to none (' + n + ')', n < 9); }
 SCRIPTS.show(false); ok('switched off, the reading view shows what is there', SCRIPTS.html('{c~kot}') === '{c~kot}'); SCRIPTS.show(true); ok('and on again', /кот/.test(SCRIPTS.html('{c~kot}')));
+ok('a beginning cut short has no half mark at its end', SCRIPTS.head('{c~kot} and {c~kni') === 'кот and ' && SCRIPTS.head('{c~kot} {') === 'кот ' && SCRIPTS.head('a set {1, 2') === 'a set {1, 2', [SCRIPTS.head('{c~kot} and {c~kni'), SCRIPTS.head('{c~kot} {')]);
+{ const L = SCRIPTS.write('中國共產黨中央委員會／中国共产党中央委员会').match(SCRIPTS.FIND).map(SCRIPTS.read).map(x => x.t); ok('a slash ends a piece, no piece begins with a sign', L.some(x => x.endsWith('／')) && L.length === 4, L); }
+{ const L = SCRIPTS.write('種瓜得瓜，種豆得豆').match(SCRIPTS.FIND).map(SCRIPTS.read).map(x => x.t); ok('nor with a comma', L.join('|') === '種瓜得瓜，|種豆得豆', L); }
 console.log(fails ? fails + ' FAILED' : 'all good'); process.exit(fails ? 1 : 0);
