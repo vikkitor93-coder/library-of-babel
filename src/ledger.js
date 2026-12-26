@@ -79,7 +79,7 @@ function ledRig(o) {
   }
   // a leaf being turned: two single-sided sheets back to back (no two-sided shader), turning about the top of the pages at the spine
   const leaf = new THREE.Group(), lf = new THREE.PlaneGeometry(W - G, H); lf.translate((W + G) / 2, 0, 0.0009); const lb = lf.clone(); lb.rotateY(Math.PI); lb.translate(W + G, 0, 0.0018);
-  ledMesh(lf, M.leaf, leaf); ledMesh(lb, M.leaf, leaf); M.paper.lk.uThin.value.set(3, 0.25); M.leaf.lk.uThin.value.set(3, 0.50); leaf.position.z = T + 0.0011; leaf.visible = false; root.add(leaf);
+  ledMesh(lf, M.leaf, leaf); ledMesh(lb, M.leaf, leaf); M.paper.lk.uThin.value.set(3, 0.7); M.leaf.lk.uThin.value.set(3, 0.9); leaf.position.z = T + 0.0011; leaf.visible = false; root.add(leaf);
   const hands = [ledHand(M, 1), ledHand(M, -1)]; root.add(hands[0], hands[1]);
   root.scale.setScalar(LEDG.K); root.visible = false; root.matrixAutoUpdate = true;
   const rig = { o, root, right, left, leftIn, spG, tabs, leaf, hands, M, fold: -1, ink: {}, pool: [] };
@@ -194,13 +194,13 @@ function ledInkFrame(rig, show, pages, t, paint) {
     const c = up ? rig.ink.R : rig.ink.L, e = up ? (qF && [qF[1], qF[2]]) : (qB && [qB[0], qB[3]]);   // the page under the leaf shows only beyond the leaf's edge
     if (c && c.Hi && e) { const p = e.map(x => ledApplyH(c.Hi, x[0], x[1])), at = v => p[0][0] + (p[1][0] - p[0][0]) * (v - p[0][1]) / ((p[1][1] - p[0][1]) || 1e-6), u0 = at(0), u1 = at(c.h); ledClip(c, up ? [[u0, 0], [c.w, 0], [c.w, c.h], [u1, c.h]] : [[0, 0], [u0, 0], [u1, c.h], [0, c.h]]); }
   } else { ledSetQuad(rig.ink.F, null); ledSetQuad(rig.ink.B, null); }
-  ledGhost(rig, t || rig.root.visible === false ? null : pages[1], M, paint);
+  const see = !t && rig.root.visible && SHADE.thin ? shadeThrough(rig.root) : 0, one = LEDG.two || rig !== LEDG.rig ? -1 : LEDG.page % 2; ledGhost(rig, 'X', see && one !== 0 ? pages[1] : null, 1, see, M, paint); ledGhost(rig, 'Y', see && one !== 1 && rig === LEDG.rig ? pages[0] : null, -1, see, M, paint);
 }
-// With a lamp behind it the right page lets a little of the print on its other side through, the wrong way round (the switch "Light through paper and cloth", shade.js). That side is
+// With a lamp behind it a page lets a little of the print on its other side through, the wrong way round (the switch "Light through paper and cloth", shade.js). s: 1 the right page, -1 the left. That side is
 // written once, on a canvas of its own, when it is first seen; how strongly it shows follows the light
-function ledGhost(rig, page, M, paint) {
-  const k = page == null || !SHADE.thin ? 0 : shadeThrough(rig.root); let c = rig.ink.X; if (k < 0.012) { if (c && c.on) ledSetQuad(c, null); return; } const { W, H, G, T } = rig.o, z = T + 0.0002, q = ledProject(M, [[W, H / 2, z], [G, H / 2, z], [G, -H / 2, z], [W, -H / 2, z]]);
-  c = ledInk(rig, 'X'); if (c.page !== page + 1 || c.ver < (rig.stale || 0) || ledResized(c, q)) ledDrawInto(c, page + 1, q, rig, 'B', paint); ledSetQuad(c, q); ledClip(c, null); const o = k.toFixed(2); if (c.see !== o) c.el.style.opacity = c.see = o;
+function ledGhost(rig, role, page, s, k, M, paint) {
+  let c = rig.ink[role]; if (page == null || k < 0.012 || page + s < 0) { if (c && c.on) ledSetQuad(c, null); return; } const { W, H, G, T } = rig.o, z = T + 0.0002, a = s > 0 ? W : -G, b = s > 0 ? G : -W, q = ledProject(M, [[a, H / 2, z], [b, H / 2, z], [b, -H / 2, z], [a, -H / 2, z]]);
+  c = ledInk(rig, role); if (c.page !== page + s || c.ver < (rig.stale || 0) || ledResized(c, q)) ledDrawInto(c, page + s, q, rig, 'B', paint); ledSetQuad(c, q); ledClip(c, null); const o = k.toFixed(2); if (c.see !== o) c.el.style.opacity = c.see = o;
 }
 function ledPaint(g, P) { ledPaper(g, P); const f = LDP[LD_PAGES[P.page]]; if (f) f(g, P); if (P.side === 1 && P.rig.o.tab) ledTabs(g, P); }
 
