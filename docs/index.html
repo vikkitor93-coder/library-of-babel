@@ -10436,7 +10436,7 @@ let _npcG = null;
 const thinOf = (m, kind, k) => { if (m.lk) m.lk.uThin.value.set(kind, k); };   // light through it (look.js, LK.THIN): 1 cloth, 2 skin, 3 paper
 function npcGeo() { // shapes and materials, made once
   if (_npcG) return _npcG; const L = PG.light(), M = (rough, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: 0xffffff, roughness: rough, metalness: 0, vertexColors: true }, o || {})); m.defines = Object.assign({}, m.defines, { PEOPLE: '', FADES: '' }); return m; };
-  const two_ = { side: THREE.DoubleSide }, skin = M(.55, two_), cloth = M(.95, two_), hair = M(.6, two_), paper = M(.85, { map: PG.printTex() }), page = M(.85, { side: THREE.DoubleSide, map: PG.printTex() }), ware = M(.35), hide = lkFinish(M(.42), 'leather'), gilt = lkFinish(M(.34, { metalness: 1 }), 'gilt'), g = {}; thinOf(skin, 2, 1); thinOf(cloth, 1, 1); thinOf(paper, 3, 0.07); thinOf(page, 3, 0.20); hide.color.set(LK.FINISH.leather.base); gilt.color.set(LK.FINISH.gilt.base);
+  const two_ = { side: THREE.DoubleSide }, skin = M(.55, two_), cloth = M(.95, two_), hair = M(.6, two_), paper = M(.85, { map: PG.printTex() }), page = M(.85, { side: THREE.DoubleSide, map: PG.printTex() }), ware = M(.35), hide = lkFinish(M(.42), 'leather'), gilt = lkFinish(M(.34, { metalness: 1 }), 'gilt'), g = {}; thinOf(skin, 2, 1); thinOf(cloth, 1, 1); thinOf(paper, 3, 0.30); thinOf(page, 3, 0.60); hide.color.set(LK.FINISH.leather.base); gilt.color.set(LK.FINISH.gilt.base);
   for (const k of ['torsoM', 'torsoF', 'robeM', 'robeF', 'headM', 'headF']) if (PN.light(k)) L[k] = PN.light(k);
   const cb = PG.closedBook().applyMatrix4(HANDB), D = (name, part, geo, mat, per) => { g[name] = { name, part: [].concat(part).map(k => PI_[k]), geo, mat, per: per || 1 }; };
   ['torsoM', 'torsoF', 'robeM', 'robeF'].forEach(k => D(k, 'torso', L[k], cloth)); D('headM', 'head', L.headM, skin); D('headF', 'head', L.headF, skin);
@@ -19404,7 +19404,7 @@ function ledRig(o) {
   }
   // a leaf being turned: two single-sided sheets back to back (no two-sided shader), turning about the top of the pages at the spine
   const leaf = new THREE.Group(), lf = new THREE.PlaneGeometry(W - G, H); lf.translate((W + G) / 2, 0, 0.0009); const lb = lf.clone(); lb.rotateY(Math.PI); lb.translate(W + G, 0, 0.0018);
-  ledMesh(lf, M.leaf, leaf); ledMesh(lb, M.leaf, leaf); M.paper.lk.uThin.value.set(3, 0.07); M.leaf.lk.uThin.value.set(3, 0.20); leaf.position.z = T + 0.0011; leaf.visible = false; root.add(leaf);
+  ledMesh(lf, M.leaf, leaf); ledMesh(lb, M.leaf, leaf); M.paper.lk.uThin.value.set(3, 0.25); M.leaf.lk.uThin.value.set(3, 0.50); leaf.position.z = T + 0.0011; leaf.visible = false; root.add(leaf);
   const hands = [ledHand(M, 1), ledHand(M, -1)]; root.add(hands[0], hands[1]);
   root.scale.setScalar(LEDG.K); root.visible = false; root.matrixAutoUpdate = true;
   const rig = { o, root, right, left, leftIn, spG, tabs, leaf, hands, M, fold: -1, ink: {}, pool: [] };

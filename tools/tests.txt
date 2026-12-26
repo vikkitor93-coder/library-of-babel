@@ -96,6 +96,7 @@ shade-way         shared   60  node test/shade.js $HTML way,off,menu
 shade-walk        shared   90  node test/shade.js $HTML walk,thin,lobby
 fallfast-ways     shared  150  node test/fallfast.js stop,near,pc
 
+shade-cost        solo     90  node test/shade-cost.js $HTML
 fallfast-timed    solo    200  node test/fallfast.js phone,top,chip
 freeze            solo    200  node test/freeze.js $HTML
 turn              solo    150  node test/turn.js $HTML

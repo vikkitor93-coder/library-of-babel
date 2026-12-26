@@ -79,7 +79,7 @@ function ledRig(o) {
   }
   // a leaf being turned: two single-sided sheets back to back (no two-sided shader), turning about the top of the pages at the spine
   const leaf = new THREE.Group(), lf = new THREE.PlaneGeometry(W - G, H); lf.translate((W + G) / 2, 0, 0.0009); const lb = lf.clone(); lb.rotateY(Math.PI); lb.translate(W + G, 0, 0.0018);
-  ledMesh(lf, M.leaf, leaf); ledMesh(lb, M.leaf, leaf); M.paper.lk.uThin.value.set(3, 0.07); M.leaf.lk.uThin.value.set(3, 0.20); leaf.position.z = T + 0.0011; leaf.visible = false; root.add(leaf);
+  ledMesh(lf, M.leaf, leaf); ledMesh(lb, M.leaf, leaf); M.paper.lk.uThin.value.set(3, 0.25); M.leaf.lk.uThin.value.set(3, 0.50); leaf.position.z = T + 0.0011; leaf.visible = false; root.add(leaf);
   const hands = [ledHand(M, 1), ledHand(M, -1)]; root.add(hands[0], hands[1]);
   root.scale.setScalar(LEDG.K); root.visible = false; root.matrixAutoUpdate = true;
   const rig = { o, root, right, left, leftIn, spG, tabs, leaf, hands, M, fold: -1, ink: {}, pool: [] };
