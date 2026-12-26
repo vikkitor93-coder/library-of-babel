@@ -21,7 +21,8 @@ const look = ([min, tap]) => {
   for (const e of [document.documentElement, document.body, document.getElementById('loading'), fh, ...fh.querySelectorAll('*')]) {   // nothing to scroll
     if (e.matches('.fpic,#fhShot,img,svg,svg *,option,select,input,.sr,#fpFill,#fpInT,#fpInS,.ftxt b,.ftxt small') || pic(e) || e.id === 'loading' || e.getBoundingClientRect().width < 3) continue;   // the view lies in #loading, larger than it; a label that is only read out is one pixel
     if (e !== document.documentElement && getComputedStyle(e).overflow === 'visible') continue;   // a box that lets things stick out cannot scroll: what sticks out is looked for below
-    if (e.scrollHeight > e.clientHeight + 1 && e.clientHeight) bad.push(tag(e) + ' holds ' + (e.scrollHeight - e.clientHeight) + ' px too much in height' + ' [' + e.clientHeight + ': ' + [e, ...e.querySelectorAll('*')].map(c => c.tagName + ' ' + px(c.getBoundingClientRect().top - e.getBoundingClientRect().top) + '+' + px(c.getBoundingClientRect().height) + '/' + c.scrollHeight + ' f' + px(parseFloat(getComputedStyle(c).fontSize))).join(', ') + ']');
+    const over = e.scrollHeight - e.clientHeight, room = Math.max(1, 0.15 * Math.max(...[e, ...e.querySelectorAll('b,button,input,#fpInT')].map(c => parseFloat(getComputedStyle(c).fontSize))));   // a line box of large letters reaches a little past its box, with nothing of the letters in it
+    if (over > room && e.clientHeight) bad.push(tag(e) + ' holds ' + over + ' px too much in height');
     if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth) bad.push(tag(e) + ' holds ' + (e.scrollWidth - e.clientWidth) + ' px too much in width');
   }
   // the title, each card, button and line of text: wholly inside the screen and inside its own button, apart from each other, big enough
