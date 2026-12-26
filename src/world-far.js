@@ -95,7 +95,7 @@ const FAR_LOW = `float lowest(float x) { return uBnd.z + ((x - uEdge.z) * uEdge.
 // as wide as a pixel; then half as wide as one of them, which leaves the lines themselves and nothing finer (that would come out as a pattern of its own: the pixels are too coarse for it);
 // and from two pixels on there is nothing left but the mean, for finer lines cannot be shown at all
 const LINES = `
-uniform float uSee;      // at night through the glass (from 1.3x on: 1): the lamps' light where it truly falls. Without a glass it is gathered into even columns (see shx below)
+uniform float uSee;      // from dusk to dawn through the glass (from 1.3x on: 1): the lamps' light where it truly falls. Without a glass it is gathered into even columns (see shx below)
 // How far behind the railing lies what a ray of slope m shows that comes in at height yy over the floor: ceiling, wall or floor. fy: floors to a pixel, for small ones the mean. The front of the floor edge: 0
 float seenAt(float yy, float m, float fy) { float D = uG.w - uG.z, t = uG.y - 0.36, M = max(abs(m), 1e-3), w = max(0.0, t - M * D) / t; return mix(clamp((m > 0.0 ? t - yy : yy) / M, 0.0, D) * clamp(yy / max(fy * uG.y, 1e-3) + 0.5, 0.0, 1.0), w * D + (1.0 - w) * 0.5 * min(D, t / M), smoothstep(0.15, 0.4, fy)); }
 float lines(float n) { return 1.0 - smoothstep(0.42, 0.52, n); }                                      // how much of the lines is left
@@ -204,8 +204,8 @@ vec4 railPic(float xl, float y, vec2 gx, vec2 gy, float back) {
 // The railing across the chasm. Its picture is flat, and at a slant the balusters in it are thin lines with holes between them; the real ones are round, and stand one behind the other as a closed row (railOwn).
 // Through the glass at night one sees it: by the light of a lamp the lines stood there like hairs. So every baluster, and every ball on a post, is looked up as wide as it is from every side,
 // and where there are many to a pixel their mean covers as much more
-// The picture of the ceiling was taken by day: at night the strip of light in it is a dark groove (z: from the middle of the chasm, f: half a pixel). Without a glass it stays a fine pale line, as one knows it
-vec3 stripOff(vec3 c, float z, float f) { return max(c - uSee * 1.15 * clamp((min(z + f, uStrip.x + 0.085) - max(z - f, uStrip.x - 0.085)) / (2.0 * f), 0.0, 1.0), min(c, vec3(0.08))); }
+// The picture of the ceiling was taken by day: at night the strip of light in it is no lighter than the stone beside it (z: from the middle of the chasm, f: half a pixel). Without a glass it stays a fine pale line, as one knows it
+vec3 stripOff(vec3 c, float z, float f) { return max(c - uSee * 0.85 * clamp((min(z + f, uStrip.x + 0.085) - max(z - f, uStrip.x - 0.085)) / (2.0 * f), 0.0, 1.0), min(c, vec3(0.35))); }
 vec3 railN() { return mix(vec3(0.0, 0.0, 1.0), normalize(vec3(-shg, 0.0, 1.0)), uSee); }      // which way it faces: round, so towards the eye
 vec4 railFar(float xl, float y, vec2 gx, vec2 gy) {
   float a = 1.0; if (uSee > 0.0 && uPost.y > 0.0 && y > 0.04 && (y < 1.0 || y > 1.135)) { bool low = y < 1.0;
@@ -725,7 +725,8 @@ function* farSteps() {
     FAR.mesh = new THREE.Mesh(geo, FAR.easy); FAR.mesh.frustumCulled = false; FAR.mesh.renderOrder = -10; FAR.mesh.raycast = () => { }; FAR.mesh.userData.far = true;
     const v = new THREE.Vector2(), U = FAR.U;
     FAR.mesh.onBeforeRender = (r, sc, cam) => {
-      U.uTab.value.y = LK.q.ns || 1; U.uTab.value.z = (z => z * z * (3 - 2 * z))(Math.max(0, Math.min(1, ((cam.zoom || 1) - 1) / 0.3))); LK.U.uSee.value = U.uTab.value.z * (1 - Math.max(0, Math.min(1, U.uGS.value.w))); U.uTab.value.w = Math.max(1, T.pr); cam.updateMatrixWorld(); U.uRot.value.setFromMatrix4(cam.matrixWorld); U.uOn.value = cam.isPerspectiveCamera ? 1 : 0; const P = cam.projectionMatrix.elements; U.uTan.value.set(1 / P[0], 1 / P[5]);
+      U.uTab.value.y = LK.q.ns || 1; U.uTab.value.z = (z => z * z * (3 - 2 * z))(Math.max(0, Math.min(1, ((cam.zoom || 1) - 1) / 0.3))); LK.U.uSee.value = U.uTab.value.z * Math.max(0, Math.min(1, (1 - U.uGS.value.w) / 0.12));      // all of it as soon as the day light goes: a part of it is light at a wrong place
+      U.uTab.value.w = Math.max(1, T.pr); cam.updateMatrixWorld(); U.uRot.value.setFromMatrix4(cam.matrixWorld); U.uOn.value = cam.isPerspectiveCamera ? 1 : 0; const P = cam.projectionMatrix.elements; U.uTan.value.set(1 / P[0], 1 / P[5]);
       if (P[8] || P[9]) { const m = U.uRot.value.elements, a = P[8] / P[0], b = P[9] / P[5]; for (let i = 0; i < 3; i++) m[6 + i] -= a * m[i] + b * m[3 + i]; }      // a camera that looks past its middle (a piece of a picture, or one moved by a part of a pixel)
       const E = EDGE.far, LL = G.segLen, HH = G.floorH, ok = n => isFinite(n) && Math.abs(n) < 1e5;
       U.uBnd.value.set(E && ok(E.sLo) ? E.sLo * LL : -1e30, E && ok(E.sHi) ? (E.sHi + 1) * LL : 1e30, E && ok(E.fLo) ? E.fLo * HH : -1e30, E && ok(E.fHi) ? (E.fHi + 1) * HH - 0.3 : 1e30);
