@@ -254,7 +254,7 @@ function lobAim() {
 }
 function lobRect(p) { // where a thing of the room lies on the screen (notes.js). A person: with his name and what he says over it
   const hy = p.hy || 0.95, y = p.hy ? p.y : (p.who.y || 0) + 0.93, c = p.what === 'picture' ? wallBox(p) : [0, y, p.hx, hy, p.hz], R = noteRect(LD.cam, Array.from({ length: 8 }, (_, i) => { const a = c[0] + (i & 1 ? c[2] : -c[2]), b = i & 4 ? c[4] : -c[4]; return [p.x + a * p.c + b * p.s, c[1] + (i & 2 ? c[3] : -c[3]), p.z - a * p.s + b * p.c]; }));
-  if (R && p.who) for (const e of [p.who.tag, p.who.bub]) if (e && e.offsetWidth) { const q = e.getBoundingClientRect(); R[0] = Math.min(R[0], q.left); R[1] = Math.min(R[1], q.top); R[2] = Math.max(R[2], q.right); } return R;
+  if (R && p.who) for (const e of [p.who.tag, p.who.bub]) if (e && e.offsetWidth) { const q = e.getBoundingClientRect(); R[0] = Math.min(R[0], q.left); R[1] = Math.min(R[1], q.top); R[2] = Math.max(R[2], q.right); } if (R && p.who && !(p.who.bub && p.who.bub.offsetWidth)) R[1] -= 38;   /* room for what he may say */ return R;
 }
 { // a short tap is aimed where the finger is. With the mouse, as in the library: a click begins looking about (play.js); while looking, a click uses what is under the dot, if it is close. It never moves one
   const gl = $('gl'); let d = null; const at = e => lobHit(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);

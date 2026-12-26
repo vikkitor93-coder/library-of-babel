@@ -12,8 +12,8 @@ const BabelGal = (function () {
 
   // ---------- the small moving picture: width, height, how many, a time each, then 4 bits a dot (each small frame from a whole byte on) ----------
   function filmPlan(meta) {
-    const m = Math.max(meta.w, meta.h), fw = Math.max(8, Math.round(SIDE * meta.w / m)), fh = Math.max(8, Math.round(SIDE * meta.h / m)), bytes = Math.ceil(fw * fh / 2);
-    return { fw, fh, bytes, shots: Math.min(SHOTS, meta.n, Math.floor(FILM_MAX / bytes)) };
+    const m = Math.max(meta.w, meta.h), n = Math.min(SHOTS, meta.n), of = side => { const fw = Math.max(8, Math.round(side * meta.w / m)), fh = Math.max(8, Math.round(side * meta.h / m)); return { fw, fh, bytes: Math.ceil(fw * fh / 2) }; }, f = [128, 120, 112, 104].map(of).find(q => q.bytes * n <= FILM_MAX) || of(SIDE);   // a short GIF gets finer small frames
+    return Object.assign(f, { shots: Math.min(n, Math.floor(FILM_MAX / f.bytes)) });
   }
   async function film(text, meta) {
     const { fw, fh, bytes, shots } = filmPlan(meta), dots = new Uint8Array(shots * bytes), times = []; let t = performance.now();
@@ -61,29 +61,32 @@ const BabelGal = (function () {
     for (let k = 0; k < meta.n; k++) { const at = lettersAt(text, meta.w, meta.h, k), chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = at(x, y) + 32; const r = P.shrink({ w: cols, h: lines, chars, changed: 0 }); parts.push(String.fromCharCode.apply(null, r.chars)); await rest(); }
     return { text: parts.join(''), meta: { w: 1, h: 1, n: meta.n, d: meta.d } };
   }
-  // the letters and their frame size and timing -> the sheet. o.shrink: how to make the frames smaller where the GIF itself is at hand (gif-import.js)
-  async function send(text, meta, name, o) {
-    o = o || {}; const up = P.galUp() && !o.here, f = await film(text, meta), packed = await BabelShare.packEntry(BabelShare.FOUND, headOf(meta), text), per = meta.w * meta.h;
-    const q = wallPreview(lettersAt(text, meta.w, meta.h, 0), meta.w, meta.h), mb = v => (v / 1e6).toFixed(1) + ' MB';
+  const GIFSAYS = (up, n) => up ? 'What gets sent: the letters of the ' + n + ' frames, their timing and a small moving picture. The GIF itself stays on your device. It hangs in the lobby where everyone can see it.' : P.galUp() ? 'It hangs in your own lobby, on this device, where only you see it.' : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.';
+  const textOf = async frames => { const parts = []; for (let k = 0; k < frames.length; k++) { const c = frames[k]; for (let i = 0; i < c.length; i += 3200) parts.push(String.fromCharCode.apply(null, c.subarray(i, i + 3200))); if (k % 40 === 39) await rest(); } return parts.join(''); };
+  // the frames of a GIF that are not letters yet: they become letters with the final cut (hang.js). pic: gif-import.js
+  function source(pic, name, o) { o = o || {}; const up = P.galUp() && !o.here; return { title: name, here: o.here, pic, max: FRAME_PAGES, what: GIFSAYS(up, pic.n), limit: null, build: async c => make(await textOf(c.frames), { w: c.gx, h: c.gy, n: pic.n, d: BabelFlip.pack(pic.times) }, name, o) }; }
+  async function make(text, meta, name, o) { // o.id: it takes the place of this one
+    o = o || {}; const up = P.galUp() && !o.here, f = await film(text, meta), packed = await BabelShare.packEntry(BabelShare.FOUND, headOf(meta), text), per = meta.w * meta.h, mb = v => (v / 1e6).toFixed(1) + ' MB', next = async (t, m) => P.galShow(await make(t, m, name, o));
     let limit = null;
-    if (per > FRAME_PAGES) limit = { msg: 'A frame is ' + meta.w + ' x ' + meta.h + ' = ' + per + ' pages. The gallery takes at most ' + FRAME_PAGES + ' pages a frame.', label: 'Make the frames smaller', fix: o.shrink || (async () => { const s = await smaller(text, meta); await send(s.text, s.meta, name, o); }) };
-    else if (up && packed.length > ENTRY_MAX) { const n = Math.max(2, Math.min(meta.n - 1, Math.floor(meta.n * ENTRY_MAX * 0.95 / packed.length))); limit = { msg: 'Its books are ' + mb(packed.length) + ' even packed. The gallery takes at most ' + mb(ENTRY_MAX) + '.', label: meta.n > 2 ? 'Send ' + n + ' of its ' + meta.n + ' frames' : 'Make the frames smaller', fix: async () => { const s = meta.n > 2 ? fewer(text, meta, n) : await smaller(text, meta); await send(s.text, s.meta, name, o); } }; }
-    P.galShow({
-      title: name, here: o.here, limit, el: moving(f), across: meta.w, down: meta.h,
-      what: up ? 'What gets sent: the letters of the ' + meta.n + ' frames, their timing and a small moving picture. The GIF itself stays on your device. It hangs in the lobby where everyone can see it.' : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.',
-      hang: () => ({ across: meta.w, down: meta.h, width: q.width, height: q.height, preview: q.preview }),
+    if (per > FRAME_PAGES) limit = { msg: 'A frame is ' + meta.w + ' x ' + meta.h + ' = ' + per + ' pages. The gallery takes at most ' + FRAME_PAGES + ' pages a frame.', label: 'Make the frames smaller', fix: o.shrink || (async () => { const s = await smaller(text, meta); await next(s.text, s.meta); }) };
+    else if (up && packed.length > ENTRY_MAX) { const n = Math.max(2, Math.min(meta.n - 1, Math.floor(meta.n * ENTRY_MAX * 0.95 / packed.length))); limit = { msg: 'Its books are ' + mb(packed.length) + ' even packed. The gallery takes at most ' + mb(ENTRY_MAX) + '.', label: meta.n > 2 ? 'Send ' + n + ' of its ' + meta.n + ' frames' : 'Make the frames smaller', fix: async () => { const s = meta.n > 2 ? fewer(text, meta, n) : await smaller(text, meta); await next(s.text, s.meta); } }; }
+    return {
+      title: name, here: o.here, limit, el: () => moving(f), across: meta.w, down: meta.h, max: FRAME_PAGES, what: GIFSAYS(up, meta.n),
+      pic: limit ? null : { kind: 'letters', n: meta.n, nx: meta.w, ny: meta.h, at: (k, x, y) => lettersAt(text, meta.w, meta.h, k)(x, y), times: meta.d, found: true }, build: async c => make(await textOf(c.frames), { w: c.gx, h: c.gy, n: meta.n, d: meta.d }, name, o),
+      hang() { const q = wallPreview(lettersAt(text, meta.w, meta.h, 0), meta.w, meta.h, this.style); return { across: meta.w, down: meta.h, width: q.width, height: q.height, preview: q.preview }; },
       local: async hang => {
-        const id = 'me' + Date.now().toString(36), extra = meta.n > 1 ? { frames: meta.n, shots: f.shots, fw: f.fw, fh: f.fh } : {};
+        const id = o.id || 'me' + Date.now().toString(36), extra = meta.n > 1 ? { frames: meta.n, shots: f.shots, fw: f.fw, fh: f.fh } : {};
         if (!await IDB.put('gal-' + id, { film: filmPack(f), text: packed })) wallMemory.set(id, { film: filmPack(f), text: packed });
-        return wallHang(Object.assign({ id, local: true }, extra, hang));
+        return wallHang(Object.assign({ id, local: true }, extra, hang)) && id;
       },
       code: async () => {
         const extra = { at: true, page: 0, df: 0, ds: 0, v: 0, own: true };
         return shareStore({ found: Object.assign(headOf(meta), { t: text }), extra });
       },
       extra: () => meta.n > 1 ? { frames: meta.n, fw: f.fw, fh: f.fh, times: f.times, film: b64(f.dots) } : {}
-    });
+    };
   }
+  const send = async (text, meta, name, o) => P.galShow(await make(text, meta, name, o));
   async function flip(vols, meta, name, o) { // the books of a GIF, or of any flipbook
     meta = BabelFlip.clean(meta); if (!meta) return;
     try { await withWork('Getting it ready\u2026', async () => { await P.ready(); await send(await lettersOf(vols, meta), meta, name || 'Flipbook', o); }, 120000); }
@@ -112,12 +115,12 @@ const BabelGal = (function () {
   { const b = document.createElement('button'); b.type = 'button'; b.id = 'bHang'; b.className = 'enamel'; b.innerHTML = '<svg class="i"><use href="#i-frame"/></svg><span>Hang<br>your own</span>'; b.setAttribute('aria-label', 'Hang your own'); b.onclick = choose; document.body.appendChild(b); }
   /*@dev*/
   async function testHang() { // a GIF made here, hung in your own lobby
-    closeAll(); await P.open(); await BabelPaint.gif.load(BabelPaint.gif.testGif(16).buffer, 'turning-head.gif'); await BabelPaint.gif.go(true, { here: true }); $('pgTitle').value = 'Test GIF'; $('pgSend').click();
+    closeAll(); await P.open(); await BabelPaint.gif.load(BabelPaint.gif.testGif(16).buffer, 'turning-head.gif'); await BabelPaint.gif.hang({ here: true }); $('pgTitle').value = 'Test GIF'; $('pgSend').click();
     for (let i = 0; i < 200 && !/hangs|Not sent/.test($('pgMsg').textContent); i++) await new Promise(r => setTimeout(r, 50));
     closeAll(); toast('A test GIF hangs in your lobby\u2019s gallery.', 3000);
   }
   { const b = document.createElement('button'); b.type = 'button'; b.id = 'dHang'; b.className = 'wide'; b.textContent = 'Hang a test GIF in my lobby'; b.onclick = testHang; $('dev').querySelector('.sh-body').prepend(b); }
   /*@/dev*/
-  return { send, flip, kept, choose, film, filmPack, filmRead, shotAt, filmPlan, fewer };
+  return { send, make, source, lettersOf, flip, kept, choose, film, filmPack, filmRead, shotAt, filmPlan, fewer };
 })();
 window.BabelGal = BabelGal;

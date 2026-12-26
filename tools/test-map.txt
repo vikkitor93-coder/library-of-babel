@@ -7,7 +7,8 @@
 ^src/lobby\.js$                        : lobby lobbyclick notes
 ^src/lobby-(geo|gi|draw)\.js$          : lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
 ^src/lobby-(bake|edit)\.js$            : lobby-phone-gep lobby-pc-gep lobby-mirror
-^src/lobby-wall\.js$                   : lobby-phone-gep lobby-pc-gep gif-gallery paint-share
+^src/hang\.js$                          : hang gif-gallery paint-share paint-import
+^src/lobby-wall\.js$                   : lobby-phone-gep lobby-pc-gep gif-gallery paint-share hang
 ^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp body-cost body-proto lobby-mirror
 ^src/lobby-mp\.js$                     : mp body-proto body-say notes
 ^src/lobby-body\.js$                   : body lobby-mirror-pack mp-first lobby-phone-gep
@@ -44,11 +45,11 @@
 ^src/numbers\.js$                      : numbers titles
 ^src/share(-app|-model)?\.js$          : share paint-share found
 ^src/store\.js$                        : site paint-share gif-gallery
-^src/paint\.(js|css)$                  : paint paint-share paint-import
-^src/paint-import\.js$                 : paint-import
+^src/paint\.(js|css)$                  : paint paint-share paint-import hang-photo hang-gif
+^src/paint-import\.js$                 : paint-import hang-photo
 ^src/letterpic(-ui)?\.(js|css)$        : letterpic gif paint-import
-^src/(flipbook|gif-import)\.js$        : gif gif-gallery
-^src/gal\.js$                          : lobby-phone-gep gif-gallery
+^src/(flipbook|gif-import)\.js$        : gif gif-gallery hang-gif
+^src/gal\.js$                          : lobby-phone-gep gif-gallery hang
 ^src/wholebook\.js$                    : wholebook
 ^src/map\.js$                          : mapfix edges-map
 ^src/(math|worker|rows-math)\.js$      : address numbers rows share

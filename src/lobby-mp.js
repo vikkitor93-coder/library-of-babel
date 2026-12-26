@@ -160,7 +160,7 @@ function mpTags(now) { // names over the heads; what somebody says over his name
   for (const q of L) {
     const p = q.p; if (!p.tag) { p.tag = document.createElement('div'); p.tag.className = 'mpTag'; p.tag.append(document.createElement('i'), document.createElement('span')); p.tag.firstChild.style.background = mpColour(p.slot); p.tag.lastChild.textContent = p.name; MP.tags.appendChild(p.tag); }
     if (p.tagOf !== p.name) { p.tagOf = p.name; p.tag.style.display = ''; p.tagW = p.tag.offsetWidth; p.tagH = p.tag.offsetHeight; if (!p.tagW) p.tagOf = null; } const w = (p.tagW || 90) / 2, h = p.tagH || 22;
-    if (q.show) { q.Y = Math.max(q.Y, top + h); for (let n = 0; n < 6; n++) { const o = taken.find(o => noteHit([q.X - w, q.Y - h, q.X + w, q.Y], o, 1)); if (!o) break; q.Y = o[1] - 2; } }
+    if (q.show) { q.X = Math.max(w + 4, Math.min(innerWidth - w - 4, q.X)); q.Y = Math.max(q.Y, top + h); for (let n = 0; n < 6; n++) { const o = taken.find(o => noteHit([q.X - w, q.Y - h, q.X + w, q.Y], o, 1)); if (!o) break; q.Y = o[1] - 2; } }
     q.rect = [q.X - w, q.Y - h, q.X + w, q.Y]; const show = q.show && q.Y >= top + h - 0.5 && noteFree(q.rect), d = show ? '' : 'none'; if (p.tag.style.display !== d) p.tag.style.display = d; if (show) { p.tag.style.transform = 'translate(' + q.X.toFixed(1) + 'px,' + q.Y.toFixed(1) + 'px) translate(-50%,-100%)'; taken.push(q.rect); } q.on = show;
   }
   for (const q of L) sayBubble(q.p, q.show, q.X, q.on ? q.Y - (q.p.tagH || 22) - 4 : q.Y, now, top, taken);

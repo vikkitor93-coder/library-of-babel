@@ -42,28 +42,32 @@ function noteSpot(w, h, o) {
     if (!o.fresh && ways[W0.k]) { if (W0.k === 'over' && T && T[1] - W0.y - h >= 4 && T[1] - W0.y - h < 64) { const p = row(W0.y, free); if (p) return { k: 'over', x: p[0], y: p[1] }; } const p = ways[W0.k](); if (p) return { k: W0.k, x: p[0], y: p[1] }; }
   }
   for (const k of o.touch ? ['under', 'corner', 'right', 'left', 'over'] : ['under', 'right', 'left', 'over', 'corner']) { const p = ways[k](); if (p) return { k, x: p[0], y: p[1] }; }
-  // it fills the picture: then the corner that hides least of it
-  const L = [lift(o.left, clear), row(o.bottom - h, clear), row(o.top, clear)].filter(Boolean); if (!L.length) return { k: 'tight', x: o.left, y: Math.max(o.top, o.bottom - h) }; if (!T) return { k: 'tight', x: L[0][0], y: L[0][1] };
+  // it fills the picture: then the corner beside the round buttons; without them, the place that hides least of it
+  const L = [lift(o.left, clear), row(o.bottom - h, clear), row(o.top, clear)].filter(Boolean); if (!L.length) return { k: 'tight', x: o.left, y: Math.max(o.top, o.bottom - h) }; if (!T || o.touch) return { k: 'tight', x: L[0][0], y: L[0][1] };
   const cost = p => noteOver(at(p[0], p[1]), T); L.sort((a, b) => cost(a) - cost(b)); return { k: 'tight', x: L[0][0], y: L[0][1] };
 }
 // The column of notices: under the sign at the top; if the thing one looks at is there, under or beside it
 function noteColumn(w, h, o) {
   const T = o.thing, A = o.avoid, at = (x, y) => [x, y, x + w, y + h], hit = (x, y) => A.find(r => noteHit(at(x, y), r, NOTEGAP)), free = (x, y) => x >= o.left - 0.5 && x + w <= o.right + 0.5 && y >= o.top - 0.5 && y + h <= o.bottom + 0.5 && !hit(x, y) && !(T && noteHit(at(x, y), T, 3));
   if (o.was && free(o.was[0] - w / 2, o.was[1])) return [o.was[0] - w / 2, o.was[1]];
-  const drop = x => { let y = o.top; for (let n = 0; n < 12; n++) { const r = hit(x, y); if (!r) return [x, y]; y = r[3] + NOTEGAP + 1; } return null; }, X = Math.max(o.left, Math.min(o.right - w, o.W / 2 - w / 2)), a = drop(X); if (a && free(...a)) return a;
+  const drop = x => { let y = o.top; for (let n = 0; n < 12; n++) { const r = hit(x, y); if (!r) return [x, y]; y = r[3] + NOTEGAP + 1; } return null; }, X = Math.max(o.left, Math.min(o.right - w, o.W / 2 - w / 2)), a = drop(X), near = A.filter(r => noteHit(at(X, o.top), r, NOTEGAP)).map(r => drop(Math.min(X, r[0] - NOTEGAP - 1 - w))).filter(p => p && p[0] >= o.left - 0.5 && free(...p)).sort((p, q) => p[1] - q[1])[0]; if (near && (!a || !free(...a) || near[1] < a[1] - 20)) return near;   // a little to the left of what stands in the way, rather than under it
+  if (a && free(...a)) return a;
   for (const x of T ? [T[0] - 12 - w, T[2] + 12, o.left, o.right - w] : [o.left, o.right - w]) { const p = drop(x); if (p && p[1] < o.H * 0.6 && free(...p)) return p; }
   for (const x of [X, o.left]) { let y = o.bottom - h; for (let n = 0; n < 12; n++) { const r = hit(x, y); if (!r) break; y = r[1] - NOTEGAP - 1 - h; } if (free(x, y)) return [x, y]; }
   return a && a[1] + h <= o.bottom ? a : [X, o.top];
 }
 
 // ---------- the page ----------
-const NOTEFIXED = '#where,#hudbtns,#ctrl button,#sayB,#bHang,.bar:not(.hidden),#stairs,#backBox button,#fallBox button,#speedBox,#hint,#lobEd,#hangBar' + /*@dev*/ ',#devbtn,#devhud' + /*@/dev*/ '';
+const NOTEFIXED = '#where,#hudbtns,#ctrl button,#sayB,#bHang,.bar:not(.hidden),#stairs,#backBox button,#fallBox button,#speedBox,#hint,#lobEd' + /*@dev*/ ',#devbtn,#devhud' + /*@/dev*/ '';
 function noteFixed() { // the buttons and signs that stand where they stand
-  const now = performance.now(); if (now - NOTES.fixedT < 240) return NOTES.fixed; NOTES.fixedT = now; const L = []; let top = 0;
-  for (const e of document.querySelectorAll(NOTEFIXED)) { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < 0.05 && e.id !== 'bHang') continue; L.push([r.left, r.top, r.right, r.bottom]); if (e.id === 'where' || e.id === 'hudbtns') top = Math.max(top, r.bottom); }
+  const now = performance.now(); if (now - NOTES.fixedT < 240) return NOTES.fixed; NOTES.fixedT = now; const L = []; let top = 0, box = null;
+  for (const e of document.querySelectorAll(NOTEFIXED)) { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < 0.05 && e.id !== 'bHang') continue; if (e.id === 'speedBox') { box = e; continue; } L.push([r.left, r.top, r.right, r.bottom]); if (e.id === 'where' || e.id === 'hudbtns') top = Math.max(top, r.bottom); }
+  if (box) { // the readout at the lower left: narrower, in more lines, where the round buttons come close
+    const s = box.style, w = innerWidth; s.maxWidth = ''; s.whiteSpace = 'pre'; let r = box.getBoundingClientRect(), q = [r.left, r.top, r.right, r.bottom]; if (L.some(b => noteHit(q, b, 1))) { const x = Math.min(...L.filter(b => b[3] > innerHeight - 90 && b[0] > 60).map(b => b[0])); if (x < w) { s.maxWidth = x - 34 + 'px'; s.whiteSpace = 'pre-wrap'; r = box.getBoundingClientRect(); q = [r.left, r.top, r.right, r.bottom]; } } L.push(q);
+  }
   const v = getComputedStyle($('hud')), px = k => parseFloat(v[k]) || 0; NOTES.edge = { left: px('paddingLeft'), right: innerWidth - px('paddingRight'), bottom: innerHeight - 8 - Math.max(0, (parseFloat(getComputedStyle($('ctrl')).bottom) || 18) - 18) }; NOTES.top = top || px('paddingTop'); return NOTES.fixed = L;
 }
-const notePut = (e, x, y) => { const s = e.style, l = Math.round(x) + 'px', t = Math.round(y) + 'px'; if (s.left !== l) s.left = l; if (s.top !== t) s.top = t; if (s.bottom !== 'auto') { s.bottom = 'auto'; s.transform = 'none'; } }, noteLet = e => { if (e.style.left) e.style.left = e.style.top = e.style.bottom = e.style.transform = ''; };
+const notePut = (e, x, y) => { const s = e.style, l = Math.round(x) + 'px', t = Math.round(y) + 'px'; if (s.left !== l) s.left = l; if (s.top !== t) s.top = t; if (s.bottom !== 'auto') { s.bottom = 'auto'; s.transform = 'none'; } }, noteLet = e => { if (e.style.left) e.style.left = e.style.top = e.style.bottom = e.style.transform = e.style.maxWidth = ''; };
 const noteOpen = e => e && e.childElementCount > 0 && e.getBoundingClientRect().height > 0;
 function notesLay() { // a few times a second (aimShow, lobAim), and when something is said
   const el = $('aim'), t = $('toast'), S = $('sayLines'), O = $('sayOwn'), B = document.body.classList, loose = B.contains('falling') || B.contains('editing') || FP.on || sheetOpen();
@@ -76,9 +80,12 @@ function notesLay() { // a few times a second (aimShow, lobAim), and when someth
     notePut(el, p.x, p.y); NOTES.was = p; put([p.x, p.y, p.x + w, p.y + h]);
   } else NOTES.was = null; el.classList.toggle('tight', aimOn && NOTES.was.k === 'tight' && NOTES.picture === true);
   if (noteOpen(O)) { const r = O.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height), p = noteSpot(w, h, Object.assign({}, base, { avoid: A, thing: T, x: E.left + w / 2, touch: true, was: { k: 'corner' } })); notePut(O, p.x, p.y); put([p.x, p.y, p.x + w, p.y + h]); }
-  const list = [said && t, noteOpen(S) && S].filter(Boolean); if (!list.length) { NOTES.col = null; return; }
-  const size = list.map(e => { const r = e.getBoundingClientRect(); return [Math.ceil(r.width), Math.ceil(r.height)]; }), w = Math.max(...size.map(s => s[0])), h = size.reduce((s, q) => s + q[1] + 6, -6), p = noteColumn(w, h, Object.assign({}, base, { avoid: A, was: NOTES.col })); NOTES.col = [p[0] + w / 2, p[1]];
-  let y = p[1]; list.forEach((e, i) => { const x = p[0] + (w - size[i][0]) / 2; notePut(e, x, y); put([x, y, x + size[i][0], y + size[i][1]]); y += size[i][1] + 6; });
+  let list, size, w, h, p; const wide = v => { for (const e of [t, S]) if (e) e.style.maxWidth = v; }; wide(''); for (let narrow = false; ;) { // where there is little room: narrower, beside the thing; then the oldest lines go first
+    list = [said && t, noteOpen(S) && S].filter(Boolean); if (!list.length) { NOTES.col = null; return; } size = list.map(e => { const r = e.getBoundingClientRect(); return [Math.ceil(r.width), Math.ceil(r.height)]; }); w = Math.max(...size.map(s => s[0])); h = size.reduce((s, q) => s + q[1] + 6, -6); p = noteColumn(w, h, Object.assign({}, base, { avoid: A, was: NOTES.col }));
+    const r = [p[0], p[1], p[0] + w, p[1] + h]; if (r[3] <= E.bottom + 1 && !(T && noteHit(r, T, 1)) && !A.some(b => noteHit(r, b, 1))) break;
+    const room = T ? Math.max(T[0] - 12 - E.left, E.right - T[2] - 12) : 0; if (!narrow && room >= 130 && room < w) { narrow = true; wide(Math.floor(room) + 'px'); NOTES.col = null; continue; } if (!S || S.childElementCount < 2) break; S.firstChild.remove();
+  }
+  NOTES.col = [p[0] + w / 2, p[1]]; let y = p[1]; list.forEach((e, i) => { const x = p[0] + (w - size[i][0]) / 2; notePut(e, x, y); put([x, y, x + size[i][0], y + size[i][1]]); y += size[i][1] + 6; });
 }
 const noteFree = r => !NOTES.boxes.some(b => noteHit(r, b, 1));   // for the names over the figures: they give way to every box
 // one stands still before a picture: what is not needed for looking steps back (body.looking, lobby.css)
