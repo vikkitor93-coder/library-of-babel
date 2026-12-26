@@ -4,14 +4,15 @@
 // or the visit, nothing kept on the device (but his own switch, and the owner's "do not count this device").
 // "Played" = the page is seen and something was done in the last 2 minutes. One message at the start, one after the first minute and
 // every 5 minutes of play, one when the page is put away. A stretch is taken out of the sums as it is sent: never twice.
-// Only the public page counts, and with the real store only at its real address (so that no test or copy adds to the numbers).
+// Browsers driven by a program are not counted. Only the public page counts, and with the real store only at its real address (so that no test or copy adds to the numbers).
 // =====================================================================
 (function () {
   const to = BUILD.kind === 'site' && BUILD.store ? BUILD.store.replace(/\/+$/, '') : '';
   const WEB = 'https://vikkitor93-coder.github.io', IDLE = 120000, USES = { book: 0, search: 1, shown: 2, hung: 3, coll: 4 };
   const asked = !!(navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1');   // Do Not Track, Global Privacy Control
   const own = () => LS.get('noCount', false) === true;
-  const on = () => !!to && !asked && LS.get('count', true) !== false && !own() && (!/\.workers\.dev$/.test(new URL(to).hostname) || location.origin === WEB);
+  const robot = !!navigator.webdriver;   // a browser that a program drives is nobody's visit
+  const on = () => !!to && !robot && !asked && LS.get('count', true) !== false && !own() && (!/\.workers\.dev$/.test(new URL(to).hostname) || location.origin === WEB);
   const born = Date.now();
   let played = 0, sentLen = 0, mark = 60, last = -1e9, tick = Date.now(), pinged = 0, started = false, lost = 0, frames = 0, fpsAll = 0;
   const places = [0, 0, 0, 0], uses = [0, 0, 0, 0, 0];

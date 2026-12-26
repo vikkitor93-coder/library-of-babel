@@ -47,6 +47,7 @@ function fill(db, many) {
       if (u.startsWith('blob:') || u.startsWith('data:')) return r.continue(); return r.abort(); });
     ctx.on('request', q => { if (q.url() === STORE + '/v') counted.push(q.postData()); });
     const p = await ctx.newPage(); p.setDefaultTimeout(200000); p.on('pageerror', e => errors.push(e.message));
+    await p.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false }));
     await p.addInitScript(() => { window.__forcePR = 0.5; window.__noRender = true; window.__roots = []; const a = Element.prototype.attachShadow; Element.prototype.attachShadow = function (o) { const r = a.call(this, o); window.__roots.push({ root: r, host: this }); return r; }; });
     fill(db, false);
     await p.goto(HOME); await p.waitForFunction(() => window.FP && FP.ready, null, { timeout: 200000 });
@@ -62,7 +63,7 @@ function fill(db, many) {
     const wait = async (fn, arg) => { for (let i = 0; i < 100; i++) { if (await E(fn, arg)) return true; await W(100); } return false; };
     const state = () => E(root => { const v = root.getElementById ? root.getElementById('vis') : root.querySelector('#vis'); const q = s => Array.from(v.querySelectorAll(s));
       return { tiles: q('.tiles .card').map(c => c.textContent), rows: q('tr[data-c]').map(r => r.dataset.c), text: v.textContent, filled: q('.map path, .map circle').filter(x => x.style.display !== 'none' && x.getAttribute('fill') !== '#d9d4c8').map(x => x.dataset.c).sort(),
-        pick: v.querySelector('.pick').textContent, legend: q('.legend span').map(x => x.textContent), box: v.querySelector('.map').getAttribute('viewBox'), wide: Math.max(v.scrollWidth - v.clientWidth, ...q('.sec, .tiles').map(x => x.scrollWidth - x.clientWidth)), empty: !q('.sec')[0].hidden }; });
+        pick: (v.querySelector('.pick') || {}).textContent, size: q('.map path').filter(x => ['US', 'DE', 'IS'].includes(x.dataset.c)).map(x => { const b = x.getBBox(); return b.width * b.height; }), legend: q('.legend span').map(x => x.textContent), box: (v.querySelector('.map') || { getAttribute() { } }).getAttribute('viewBox'), wide: Math.max(v.scrollWidth - v.clientWidth, ...q('.sec, .tiles').map(x => x.scrollWidth - x.clientWidth)), empty: !q('.sec')[0].hidden }; });
     const shot = async (name, at) => { if (!SHOTS) return; if (at !== undefined) await E((root, at) => { const v = root.querySelector('#vis'); if (at === 0) v.scrollTop = 0; else Array.from(v.querySelectorAll('.sec h3')).find(h => h.textContent.startsWith(at)).scrollIntoView({ block: 'start' }); }, at); await W(300); fs.mkdirSync(PICS, { recursive: true }); await p.screenshot({ path: PICS + 'stats-' + size + '-' + name + '.png' }); };
 
     await openDesk();
@@ -71,6 +72,7 @@ function fill(db, many) {
     ok(T + 'the tiles: visits, hours, usual length, active now', s.tiles.length === 4 && /^Visits\d/.test(s.tiles[0]) && /^Hours played[\d.]+$/.test(s.tiles[1]) && /min/.test(s.tiles[2]) && s.tiles[3] === 'Active now (6 min)2', s.tiles);
     ok(T + 'countries sorted by visits, the one with a single visit a day named over 7 days', s.rows.join() === 'IS,US,DE,MT,LI', s.rows);
     ok(T + 'the map colours those, with dots for the small ones', s.filled.join() === 'DE,IS,LI,MT,US', s.filled);
+    ok(T + 'and the countries have their shapes', s.size.length === 3 && s.size.every(a => a > 20), s.size);
     ok(T + 'a legend with numbers, five steps and none', s.legend.length === 6 && s.legend[0] === 'none' && /^3 to \d+$/.test(s.legend[1]), s.legend);
     ok(T + 'nothing is wider than the page', s.wide <= 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), s.wide);
     await shot('few-top', 0); await shot('few-map', 'Map');

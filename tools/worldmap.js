@@ -19,32 +19,51 @@ const HEIGHT = Math.ceil(at(0, SOUTH)[1]);
 
 const { scale, translate } = topo.transform;
 function far(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
+// arcs stay in degrees; how far a point may be left out is judged on the map
 function simple(pts) {
   if (pts.length < 3) return pts;
-  let worst = 0, i = 0; const a = pts[0], b = pts[pts.length - 1];
-  for (let k = 1; k < pts.length - 1; k++) { const d = far(pts[k], a, b); if (d > worst) { worst = d; i = k; } }
-  if (worst <= TOL) return [a, b];
+  let worst = 0, i = 0; const a = at(...pts[0]), b = at(...pts[pts.length - 1]);
+  for (let k = 1; k < pts.length - 1; k++) { const d = far(at(...pts[k]), a, b); if (d > worst) { worst = d; i = k; } }
+  if (worst <= TOL && Math.abs(pts[0][0] - pts[pts.length - 1][0]) < 180) return [pts[0], pts[pts.length - 1]];
+  if (!i) i = pts.length >> 1;
   return simple(pts.slice(0, i + 1)).concat(simple(pts.slice(i)).slice(1));
 }
 const arcs = topo.arcs.map(arc => {
-  let x = 0, y = 0; const pts = arc.map(([dx, dy]) => { x += dx; y += dy; return at(x * scale[0] + translate[0], y * scale[1] + translate[1]); });
-  const a = pts[0], b = pts[pts.length - 1];
-  if (pts.length > 3 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6) {   // an island in one arc: cut where it is farthest from its start
-    let m = 1; for (let k = 2; k < pts.length - 1; k++) if (Math.hypot(pts[k][0] - a[0], pts[k][1] - a[1]) > Math.hypot(pts[m][0] - a[0], pts[m][1] - a[1])) m = k;
+  let x = 0, y = 0; const pts = arc.map(([dx, dy]) => { x += dx; y += dy; return [x * scale[0] + translate[0], y * scale[1] + translate[1]]; });
+  const a = at(...pts[0]), from = p => Math.hypot(at(...p)[0] - a[0], at(...p)[1] - a[1]);
+  if (pts.length > 3 && from(pts[pts.length - 1]) < 1e-6) {   // an island in one arc: cut where it is farthest from its start
+    let m = 1; for (let k = 2; k < pts.length - 1; k++) if (from(pts[k]) > from(pts[m])) m = k;
     return simple(pts.slice(0, m + 1)).concat(simple(pts.slice(m)).slice(1));
   }
   return simple(pts);
 });
-const ring = list => list.reduce((out, i) => { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; return out.concat(out.length ? a.slice(1) : a); }, []);
+// the part of a ring on one side of a meridian; the cut follows the meridian, which is a curve on the map
+function half(r, edge, keep) {
+  const out = [];
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length], ina = keep(a[0]), inb = keep(b[0]);
+    if (ina) out.push(a);
+    if (ina !== inb) out.push([edge, a[1] + (b[1] - a[1]) * (edge - a[0]) / (b[0] - a[0]), 1]);
+  }
+  return out.flatMap((a, i) => { const b = out[(i + 1) % out.length]; if (!a[2] || !b[2]) return [a]; const n = Math.ceil(Math.abs(b[1] - a[1]) / 5) || 1; return Array.from({ length: n }, (_, k) => [a[0], a[1] + (b[1] - a[1]) * k / n]); });
+}
+// a ring in degrees, on the map: one that goes over the date line becomes two
+function rings(list) {
+  let r = list.reduce((out, i) => { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; return out.concat(out.length ? a.slice(1) : a); }, []);
+  let turn = 0; r = r.map(([x, y], i) => { if (i) { const d = x + turn - prev; if (d > 180) turn -= 360; else if (d < -180) turn += 360; } prev = x + turn; return [x + turn, y]; });
+  const lo = Math.min(...r.map(p => p[0])), hi = Math.max(...r.map(p => p[0]));
+  const parts = lo >= -180.01 && hi <= 180.01 ? [r] : [0, -360, 360].map(shift => r.map(([x, y]) => [x + shift, y])).map(q => half(half(q, -180, x => x >= -180), 180, x => x <= 180));
+  return parts.filter(q => q.length > 2).map(q => q.map(p => at(p[0], p[1])));
+}
+let prev = 0;
 const area = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s / 2); };
 function path(r) {
   const p = r.map(([x, y]) => [Math.round(x), Math.round(y)]).filter((q, i, a) => !i || q[0] !== a[i - 1][0] || q[1] !== a[i - 1][1]);
   if (p.length > 1 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p.pop();
   if (p.length < 3) return '';
-  const n = (v, i) => (v < 0 || !i ? '' : ' ') + v;
+  const n = v => (v < 0 ? '' : ' ') + v;
   let s = 'M' + p[0][0] + n(p[0][1]) + 'l';
-  let first = true;
-  for (let i = 1; i < p.length; i++) { const dx = p[i][0] - p[i - 1][0], dy = p[i][1] - p[i - 1][1]; s += (first ? String(dx) : n(dx)) + n(dy); first = false; }
+  for (let i = 1; i < p.length; i++) { const dx = p[i][0] - p[i - 1][0], dy = p[i][1] - p[i - 1][1]; s += (i > 1 ? n(dx) : String(dx)) + n(dy); }
   return s + 'z';
 }
 
@@ -54,10 +73,10 @@ for (const g of topo.objects.countries.geometries) {
   if (!code) { console.log('no code, left out:', g.properties.name); continue; }
   if (code === 'AQ') continue;
   const polys = g.type === 'Polygon' ? [g.arcs] : g.arcs;
-  const rings = polys.flatMap(p => p.map(ring)).map(r => ({ r, a: area(r) })).sort((a, b) => b.a - a.a);
-  const kept = rings.filter((q, i) => !i || q.a >= 2.5).map(q => path(q.r)).join('');
+  const all = polys.flatMap(p => p.flatMap(rings)).map(r => ({ r, a: area(r) })).sort((a, b) => b.a - a.a);
+  const kept = all.filter((q, i) => !i || q.a >= 2.5).map(q => path(q.r)).join('');
   shapes.set(code, (shapes.get(code) || '') + kept);
-  if (rings[0].a < SMALL || !kept) { const r = rings[0].r; dots[code] = [Math.round(r.reduce((s, p) => s + p[0], 0) / r.length), Math.round(r.reduce((s, p) => s + p[1], 0) / r.length)]; }
+  if (all[0].a < SMALL || !kept) { const r = all[0].r; dots[code] = [Math.round(r.reduce((s, p) => s + p[0], 0) / r.length), Math.round(r.reduce((s, p) => s + p[1], 0) / r.length)]; }
 }
 // places the 1:110m shapes do not have, or have only as part of another country: [latitude, longitude]
 const SMALL_PLACES = { AD: [42.5, 1.6], AG: [17.1, -61.8], AI: [18.2, -63.1], AS: [-14.3, -170.7], AW: [12.5, -70], AX: [60.2, 20], BB: [13.2, -59.5], BH: [26, 50.5], BL: [17.9, -62.8], BM: [32.3, -64.8],

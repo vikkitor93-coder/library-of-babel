@@ -24,6 +24,7 @@ const WANT = (process.argv[2] || 'phone,pc').split(',');
       ctx.on('request', q => { if (q.url() === STORE + '/v') sent.push({ m: JSON.parse(q.postData()), headers: q.headers(), method: q.method() }); });
       const p = await ctx.newPage(); p.setDefaultTimeout(200000); p.on('pageerror', e => errors.push(e.message));
       await p.clock.install({ time: Date.UTC(2026, 2, 10, 14, 0) });
+      if (!opt.robot) await p.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false }));
       await p.addInitScript(() => { window.__forcePR = 0.5; window.__noRender = true; let vis = 'visible'; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => vis }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => vis !== 'visible' });
         window.__vis = v => { vis = v; document.dispatchEvent(new Event('visibilitychange')); }; });
       if (opt.before) await p.addInitScript(opt.before);
@@ -82,6 +83,7 @@ const WANT = (process.argv[2] || 'phone,pc').split(',');
       if (name[0] === 'D' || name[0] === 'G') ok(T + name + ': the switch is off and says why', await v.p.evaluate(() => { document.getElementById('bMenu').click(); const b = document.getElementById('sCount'); return !b.checked && b.disabled && !document.getElementById('countNote').classList.contains('hidden'); }));
       await v.ctx.close();
     }
+    v = await open({ robot: true }); await v.play(90); await v.vis('hidden'); ok(T + 'a browser driven by a program is not counted', v.sent.length === 0, v.sent.map(x => x.m)); await v.ctx.close();
     v = await open({ away: true }); await v.play(90); ok(T + 'a server that is away is no error of the page', v.sent.length >= 2 && !errors.length, errors); await v.ctx.close();
     ok(T + 'no errors in the page', !errors.length, errors);
   }
