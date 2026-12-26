@@ -71,12 +71,12 @@ const DICT = (function () {
     const L = (await find(lang, key(w))).map(l => entry(l, lang)), low = w.toLowerCase(), first = w[0] !== low[0] && w.slice(1) === low.slice(1);   // "The" at the beginning of a sentence is also "the"
     const rank = e => e.word === w || first && e.word === low ? 0 : e.word.toLowerCase() === low ? 1 : 2; const S = L.map((e, i) => [rank(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), n = S.filter(x => !x[0]).length; return (n ? S.slice(0, n + 4) : S).map(x => x[2]);   // the word itself, and a few written almost like it
   }
-  async function follow(L, lang, depth) { // what a form points to stands right behind it
-    const out = [], seen = new Set();
+  async function follow(L, lang) { // what a form points to stands right behind it; a form of a form goes one step on
+    const out = [], seen = new Set(), had = new Set(), put = e => { const k = [e.word, e.kind, e.mean[0] || '', e.base ? e.base.word : ''].join('\t'); if (had.has(k)) return; had.add(k); out.push(e); }, self = new Set(L.map(e => e.word));
     for (const e of L) {
-      out.push(e); if (!e.base || seen.has(e.base.word) || seen.size > 3) continue; seen.add(e.base.word);
-      let B = []; try { B = (await get(e.base.word, lang)).filter(x => x.word === e.base.word); } catch (x) { if (!out.some(q => q.mean.length)) throw x; }
-      const own = B.filter(x => x.mean.length); if (own.length) own.slice(0, 5).forEach(x => out.push(Object.assign(x, { via: { word: e.word, how: e.base.how } }))); else if (depth < 2) out.push(...(await follow(B.slice(0, 2), lang, depth + 1)));
+      put(e); if (!e.base || seen.has(e.base.word) || seen.size > 3) continue; seen.add(e.base.word); const via = { word: e.word, how: e.base.how };
+      let B = []; try { B = (await get(e.base.word, lang)).filter(x => x.word === e.base.word); const own = B.filter(x => x.mean.length), on = !own.length && B.find(x => x.base && !self.has(x.base.word)); if (on) B = (await get(on.base.word, lang)).filter(x => x.word === on.base.word && x.mean.length); else B = own; } catch (x) { if (!out.some(q => q.mean.length)) throw x; B = []; }
+      B.slice(0, 5).forEach(x => put(Object.assign(x, { via })));
     }
     return out;
   }
@@ -89,7 +89,7 @@ const DICT = (function () {
     if (!l) return Object.assign(a, { state: 'off', say: 'There is no dictionary for this language.' }); if (!w) return Object.assign(a, { say: 'There is no word here.' });
     try {
       let L = await get(w, lang); const s = /^(.{2,})'s?$/i.exec(w); if (!L.length && s) L = await get(s[1], lang);   // the cat's
-      a.entries = (await follow(L.slice(0, 14), lang, 0)).slice(0, 24); if (a.entries.length) { a.state = 'ok'; const o = [...new Set(a.entries.map(e => e.source))].filter(x => x !== 'Wiktionary'); if (o.length) a.credit = (a.entries.some(e => e.source === 'Wiktionary') ? CREDIT + '; ' : '') + o.join(' and ') + ', CC BY 4.0'; a.link = link(a.entries[0].word); return a; }
+      a.entries = (await follow(L.slice(0, 14), lang)).slice(0, 24); if (a.entries.length) { a.state = 'ok'; const o = [...new Set(a.entries.map(e => e.source))].filter(x => x !== 'Wiktionary'); if (o.length) a.credit = (a.entries.some(e => e.source === 'Wiktionary') ? CREDIT + '; ' : '') + o.join(' and ') + ', CC BY 4.0'; a.link = link(a.entries[0].word); return a; }
       a.near = await near(w, lang); a.say = 'Not in the ' + l.name + ' dictionary.'; return a;
     } catch (e) { return Object.assign(a, { state: 'away', say: e.code === 'often' ? 'Too many requests from here just now. Try again in a few minutes.' : 'This part of the dictionary is not on this device yet, and the net cannot be reached.' }); }
   }
