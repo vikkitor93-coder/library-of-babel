@@ -51,8 +51,10 @@ r3                shared   34  node test/r3.js
 carry             shared   72  node test/carry.js
 fall              shared   43  node test/fall.js
 ends              shared   52  node test/ends.js $HTML
-endwall-phone     shared   90  node test/endwall.js $HTML phone closed,alike,roof
-endwall-pc        shared   90  node test/endwall.js $HTML pc closed,alike,roof
+endwall-phone     shared  120  node test/endwall.js $HTML phone closed,alike,roof
+endcap-phone      shared   60  node test/endwall.js $HTML phone cap
+endwall-pc        shared  120  node test/endwall.js $HTML pc closed,alike,roof
+endcap-pc         shared   60  node test/endwall.js $HTML pc cap
 endwall-walk      shared   60  node test/endwall.js $HTML phone walk,dev
 bottom-near       shared   60  node test/bottom.js $HTML fall,eta,walk,people,rail,dev
 bottom-far        shared   90  node test/bottom.js $HTML far

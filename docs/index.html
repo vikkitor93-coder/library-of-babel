@@ -683,7 +683,7 @@ body.inlobby #hint{display:none}body.said #mpB{visibility:hidden}
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "7a0f1b5569"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "5242ce51dd"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -5725,12 +5725,12 @@ function lkLampSlots(t) { // the four standard lamps are in the baked light; any
 }
 // by day neutral white with only a breath of warmth (marble and white books must read as white); at night warm lamps: hall, stairs, bedroom, bathroom
 LK.DAY = { strip: '#FFFDFA', stripK: 1.0, lamp: '#FFFCF7', hall: '#FFFBF4', hallD: 0.42, roomK: { 1: 0.72, 2: 0.9, 3: 0.66 }, lampN: ['#FFDCA9', '#FFDCAA', '#FFE7C7', '#FFE7C7'], nightA: '#7C93C8', nightK: 0.13, expDay: 1.0, expNight: 1.55, hallN: 1.9 };
-let lkSnap = true, lkLastT = null;
+let lkSnap = true, lkLastT = null, lkEasedAt = null;   // the light is eased one step a frame, however often a frame is drawn (measuring, the picture of a place)
 LK.snapTime = () => { lkSnap = true; };
 function lkDayLevel(min) { const m = ((min % 1440) + 1440) % 1440, up = (m - 350) / 20, dn = (1330 - m) / 20; return Math.max(0, Math.min(1, Math.min(up, dn))); }   // 05:50-06:10 on, 21:50-22:10 off
 function lkUniforms(t, editor) {
   const U = LK.U, g = t.g, D = LK.DAY; lkLight(g); if (LK.lampTpl !== t) { LK.lampTpl = t; lkLampSlots(t); }
-  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false; lkLastT = st.time;
+  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else if (lkEasedAt == null || document.timeline.currentTime !== lkEasedAt) { LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkEasedAt = document.timeline.currentTime; } lkSnap = false; lkLastT = st.time;
   const day = LK.day * LK.day * (3 - 2 * LK.day);
   U.uG.value.set(g.segLen, g.floorH, g.chasm / 2, g.chasm / 2 + g.walkway);
   const strip = t.objects.find(o => o.id === 'strip'), sd = SEGT.DEFAULT.objects.find(o => o.id === 'strip'), sc = strip ? strip.mat.emissive : '#000000', se = strip ? Math.min(3, strip.mat.emi) : 0;
@@ -6772,6 +6772,7 @@ vec3 giFar(vec3 n, vec3 P) {
 // of the pixel the dark lines take, and how bright it is between them and in them: mixed after the tone curve, as the eye does it (tone2), or they would get paler and paler with distance
 vec3 ownLines(float u, float p, float w, float k) { return vec3(band(u, p, 0.5 - w, 0.5 + w), 1.0 + 2.0 * w * k, 1.0 + 2.0 * w * k - k); }
 vec3 tone2(vec3 c, vec3 add, vec3 l) { return l.x > 0.0 ? mix(lkTone(c * l.y + add), lkTone(c * l.z + add), l.x) : lkTone(c * l.y + add); }
+#define OWNCEIL ((uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4))
 vec3 ownBeams(float x, float fx) { return ownLines((x - 0.12) / 3.2 + 0.5, fx / 3.2, 0.16, 0.75); }
 // Our own ceiling at a very low slant: a pixel is many times longer than wide there, and a texture is never read more than eight times finer one way than the other, so everything across the
 // gallery was blurred too. Four reads, one for each quarter of the piece that repeats
@@ -6877,7 +6878,6 @@ ${LK.GLSL}${LK.ENV}${FAR_LIB}${LK.SHELF}
 ${FAR_LOW}#define NOSE 0.235
 #define LIP 0.10
 #define UPFAR mix(0.70, 0.56, clamp(uGS.w, 0.0, 1.0))
-#define OWNCEIL ((uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4))
 #define FRZ 0.07
 vec3 o, acc, dimK, two; float T, gL, glow, tab, part, tB, bk, mir; float soft; bool over;   // two: dark lines in the layer (ownLines); tab: how much of it came out of the table; over: this ray has crossed the chasm; soft: how much wider than a pixel the picture is blurred (the reflection in the ground)
 void put(vec3 c, vec3 add, float a) { acc += T * a * tone2(c, add, two); T *= 1.0 - a; }
@@ -7174,9 +7174,21 @@ const FTAB_FS = `uniform sampler2D t; void main() {
   s /= max(w, 1e-4); gl_FragColor = vec4(sqrt(max(s.rgb, 0.0)), s.a); }`;
 // draw the table again when the light or the segment has changed
 // the wall as a real one, near you. Behind it lies what of the last stairwell reaches past the end of the library
-const END_FS = `varying vec3 vWp; uniform vec4 uEdge, uBnd;
-${LK.GLSL}${FAR_LIB}${FAR_END}void main() { gl_FragColor = lkOut(endWall(vWp, dFdx(vWp), dFdy(vWp), normalize(cross(dFdx(vWp), dFdy(vWp))).x > 0.0 ? 1.0 : -1.0) * lkDim(length(cameraPosition - vWp)), 0.0); }`;
-function farEndMat() { return new THREE.ShaderMaterial({ uniforms: Object.assign({}, LK.U, { uEdge: FAR.U.uEdge, uBnd: FAR.U.uBnd }), vertexShader: 'varying vec3 vWp; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: farSource(END_FS, {}), extensions: { derivatives: true, shaderTextureLOD: true } }); }
+// Over the galleries of the topmost floor the same mesh is their ceiling: elsewhere that is the underside of the floor above, and there is none. It shows what the far view paints there, the picture of the
+// ceiling at its true height (a hand's breadth lower), but as a real thing, so the stairs and walls behind the gallery, which reach a little higher, are not seen over its edge
+const END_FS = `varying vec3 vWp, vN; uniform vec4 uEdge, uBnd;
+${LK.GLSL}${FAR_LIB}${FAR_END}vec3 endCeil(vec3 p) {
+  float R = uG.z, tn = p.z > 0.0 ? -1.0 : 1.0, yc = uBnd.w - 0.06; vec3 o = cameraPosition, d = p - o, q = o.y < yc ? o + d * ((yc - o.y) / d.y) : p, gx = dFdx(q), gy = dFdy(q), P = vec3(mod(q.x, uG.x), uG.y - 0.36, q.z * tn), two = vec3(0.0, 1.0, 1.0); if (tn < 0.0) P.x = uG.x - P.x;
+  vec2 s = vec2(uPCeil.y, uPCeil.w); vec3 c = ceilPic(vec2((P.x - uPCeil.x) * s.x, clamp(-P.z - R, 0.02, uShelf.x - R - 0.3) * s.y), vec2(tn * gx.x, -tn * gx.z) * s, vec2(tn * gy.x, -tn * gy.z) * s) * lkDim(length(q - o));
+  float f = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4, z = -P.z, k = clamp((min(z + f, uStrip.x + uStrip.z) - max(z - f, uStrip.x - uStrip.z)) / (2.0 * f), 0.0, 1.0); lpH = 0.5 * length(vec2(gx.x, gy.x)); shx = slt = 0.0;
+  if (abs(o.z) > R && o.z * p.z > 0.0) { c *= OWNCEIL; two = ownBeams(P.x, 2.0 * lpH); } else slant(vec3(tn * d.x, d.yz));      // as in the far view: our own ceiling, or one seen from over the chasm
+  return tone2(c * relight(vec3(1.0), P, vec3(0.0, -1.0, 0.0)), uDay * 0.7 * k / (1.02 - k), two);
+}
+void main() {
+  if (vN.y < -0.5) gl_FragColor = vec4(lkSrgb(endCeil(vWp)), 1.0);
+  else gl_FragColor = lkOut(endWall(vWp, dFdx(vWp), dFdy(vWp), vN.x > 0.0 ? 1.0 : -1.0) * lkDim(length(cameraPosition - vWp)), 0.0);
+}`;
+function farEndMat() { return new THREE.ShaderMaterial({ uniforms: Object.assign({}, LK.U, { uEdge: FAR.U.uEdge, uBnd: FAR.U.uBnd }), vertexShader: 'varying vec3 vWp, vN; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: farSource(END_FS, {}), extensions: { derivatives: true, shaderTextureLOD: true } }); }
 // one of the far shaders. What a version leaves out and all remarks are taken out here, so the driver gets only what it needs
 function farSource(src, defs) {
   const known = new Set(Object.keys(defs)), on = [true], out = [];
@@ -7582,11 +7594,12 @@ const farCapOf = c => { let i = 0; while (i + 1 < LKA.length && c * farRays(i + 
 async function farStep(to) {
   const no = why => { safeLog('far view, step ' + to + ': ' + why + '. It stays at step ' + FAR.level); START.farTop = FAR.level; START.farOff = FAR.level < 2; return false; }, slow = Math.round(START.link || 0);
   if (to === 1 && slow > START.farQuick) return no('an ordinary shader took ' + slow + ' ms here'); if (to === 2 && START.lite > 3 * START.farQuick) return no('step 1 took ' + START.lite + ' ms');
-  const t0 = performance.now(), big = to > 1, mat = big ? FAR.mat : FAR.lite, M = new THREE.Mesh(FAR.mesh.geometry, mat), [q, blur] = farTabInit(), Q = new THREE.Mesh(FAR.mesh.geometry, big ? FAR.tabMat : FAR.tabLite), was = LS.get('farView', null), gen = FARTRY.gen;
+  let t0 = 0; const big = to > 1, mat = big ? FAR.mat : FAR.lite, M = new THREE.Mesh(FAR.mesh.geometry, mat), [q, blur] = farTabInit(), Q = new THREE.Mesh(FAR.mesh.geometry, big ? FAR.tabMat : FAR.tabLite), was = LS.get('farView', null), gen = FARTRY.gen;
   const gone = () => gen !== FARTRY.gen, stop = () => { if (!gone() && FARTRY.to) farUnmark(was); return false; }, off = () => gone() || SAFE.on || !FAR.mesh || START.farTop < to;
   FARTRY.was = was; farMark(to); await farSettle(); if (off()) return stop();
+  t0 = performance.now();      // what the step itself takes: the waits are not the driver's
   const ready = await shadersFirst([M, Q, blur], null, 3e5); if (off()) return stop(); if (!ready) { farNote(to, true); stop(); return no('not ready after 5 minutes'); }
-  if (START.farRetry) { farUnmark(was); if (!await farQuiet(to) || off()) return false; farMark(to); await farSettle(); if (off()) return stop(); }      // warmed without a stop; measured and put in place only when he has time
+  if (START.farRetry) { farUnmark(was); const w0 = performance.now(); if (!await farQuiet(to) || off()) return false; farMark(to); await farSettle(); if (off()) return stop(); t0 += performance.now() - w0; }      // warmed without a stop; measured and put in place only when he has time
   FAR.tkey = ''; lkUniforms(TPL); farTable(to); await chipDone(60000); const cost = await farCost(M); if (off()) return stop(); START.farMs = Math.round(cost * farRays(0) * 10) / 10; const need = LK.quality === 'Auto' ? cost * farRays(0) : cost * farRays(-1);
   if (need > START.farMax) { farNote(to, false); farUnmark(FAR.level ? 'ok 1' : null); farTooSlow(); return no('looking across it would cost ' + Math.round(need) + ' ms a picture'); }
   LK.farCap = farCapOf(cost); if (LK.quality === 'Auto') { LK.auto.i = Math.min(LK.auto.i, LK.farCap); Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); }      // the size of the picture first, then the new view
@@ -7985,8 +7998,8 @@ function edgeBlocks(R, top, cells) { // the stone of every missing cell that tou
 }
 // The far pass draws the ground, the top and the end walls (world-far.js). These solids only write depth, so that nothing beyond them shows through; should an
 // edge near you ever not be one straight line, they show, and look the same: white marble underfoot, elsewhere pale stone without joints, softly and evenly lit. Behind the gallery walls the far pass draws nothing, so there their floors and ceilings always show (the bottom and the top of the stairwells), in the light of the room.
-// The ends of the galleries are real walls near you, wherever a cell stands beside one that does not exist: 'end' (world-far.js, FAR_END). They are drawn before the building, so what reaches past the end of the
-// library behind them (the last stairwell, by 1.1 m) is never seen from the walkway or the chasm.
+// The ends of the galleries are real walls near you, wherever a cell stands beside one that does not exist: 'end' (world-far.js, FAR_END), and so are the ceilings of the galleries on the topmost floor. What reaches past
+// the end of the library behind them (the last stairwell, by 1.1 m to the side and up to 0.3 m over the ceiling) is never seen from the walkway or the chasm. The solids that only write depth come too late for that: the building is drawn before them.
 const EMAT = {}, EGI = { ground: 125, wall: 95, ceil: 89 };   // that light, stored like the baked one: 255 * sqrt(light / 6)
 function edgeMat(kind) {
   if (EMAT[kind]) return EMAT[kind];
@@ -8007,7 +8020,8 @@ function edgeMeshes() {
     room = z0 > 0 || z1 < 0; side = z0 > 0 ? 1 : 0; if (room && !SAFE.on && (y1 < -(REAL.FR + 0.5) * G.floorH || y0 > (REAL.FR + 1.5) * G.floorH)) continue;   // over and under rooms that are not built
                                                                    // a part behind one of the gallery walls
     quad('ground', [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]);
-    quad('ceil', [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
+    const ceil = (kind, a, b) => quad(kind, [x0, y0, a], [x1, y0, a], [x1, y0, b], [x0, y0, b], [0, -1, 0]), RZ = railZ();
+    if (room || edgeAt(fi - 1, si) === 0) ceil('ceil', z0, z1); else { ceil('ceil', -RZ, RZ); ceil('end', z0, -RZ); ceil('end', RZ, z1); }      // over the topmost floor: the top of the chasm, and the ceilings of both galleries
     const g0 = Math.max(y0, edgeAt(fi - 1, si + 1) === 0 ? fi * G.floorH : y0), g1 = Math.max(y0, edgeAt(fi - 1, si - 1) === 0 ? fi * G.floorH : y0);      // beside the lowest floor it stands on the ground, not in it
     quad(!room && edgeAt(fi, si + 1) !== 0 ? 'end' : 'wall', [x1, g0, z1], [x1, g0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]);
     quad(!room && edgeAt(fi, si - 1) !== 0 ? 'end' : 'wall', [x0, g1, z0], [x0, g1, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
