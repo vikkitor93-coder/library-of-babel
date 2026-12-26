@@ -150,25 +150,32 @@ function mpFrame(now, dt) { // lobby.js, every picture
   due.sort((a, b) => (b.late || 0) - (a.late || 0) || a.d2 - b.d2); const t0 = performance.now(); let n = 0; for (const p of due) { if (n && performance.now() - t0 > 4) { p.late = (p.late || 0) + 1; continue; } p.fig.draw(); p.skinT = now; p.late = 0; n++; } LOBPEOPLE.drawn = n;
   mpTags(now); MP.worst = Math.max(MP.worst, performance.now() - start); LOBPEOPLE.ms += (performance.now() - start - LOBPEOPLE.ms) * 0.05;
 }
-function mpTags(now) {
-  const c = LD.cam; c.updateMatrixWorld();
+function mpTags(now) { // names over the heads; what somebody says over his name. They give way to every box and button (notes.js), and to each other: the nearer one stays
+  const c = LD.cam, L = MP.tagged || (MP.tagged = []); L.length = 0; c.updateMatrixWorld();
   for (const p of MP.players.values()) {
-    if (p.away || p.hidden) continue;
-    if (!p.tag) { p.tag = document.createElement('div'); p.tag.className = 'mpTag'; p.tag.append(document.createElement('i'), document.createElement('span')); p.tag.firstChild.style.background = mpColour(p.slot); p.tag.lastChild.textContent = p.name; MP.tags.appendChild(p.tag); }
-    const v = _mpV.set(p.fig ? p.fig.x : p.x, p.fig ? p.fig.b.p[LBODY.C.py] + 0.90 * p.fig.p.d.h : p.y + 1.8, p.fig ? p.fig.z : p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
-    const show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 14 && mpSees(p.x, p.z); p.tag.style.display = show ? '' : 'none'; const X = (v.x + 1) / 2 * innerWidth, Y = (1 - v.y) / 2 * innerHeight; if (show) p.tag.style.transform = 'translate(' + X.toFixed(1) + 'px,' + Y.toFixed(1) + 'px) translate(-50%,-100%)'; sayBubble(p, show, X, Y, now);
+    if (p.away || p.hidden) continue; const v = _mpV.set(p.fig ? p.fig.x : p.x, p.fig ? p.fig.b.p[LBODY.C.py] + 0.90 * p.fig.p.d.h : p.y + 1.8, p.fig ? p.fig.z : p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
+    L.push({ p, far, X: (v.x + 1) / 2 * innerWidth, Y: (1 - v.y) / 2 * innerHeight, show: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 14 && mpSees(p.x, p.z) });
   }
+  L.sort((a, b) => a.far - b.far); const top = (NOTES.top || 64) + 6, taken = [];
+  for (const q of L) {
+    const p = q.p; if (!p.tag) { p.tag = document.createElement('div'); p.tag.className = 'mpTag'; p.tag.append(document.createElement('i'), document.createElement('span')); p.tag.firstChild.style.background = mpColour(p.slot); p.tag.lastChild.textContent = p.name; MP.tags.appendChild(p.tag); }
+    if (p.tagOf !== p.name) { p.tagOf = p.name; p.tag.style.display = ''; p.tagW = p.tag.offsetWidth; p.tagH = p.tag.offsetHeight; if (!p.tagW) p.tagOf = null; } const w = (p.tagW || 90) / 2, h = p.tagH || 22;
+    if (q.show) { q.Y = Math.max(q.Y, top + h); for (let n = 0; n < 6; n++) { const o = taken.find(o => noteHit([q.X - w, q.Y - h, q.X + w, q.Y], o, 1)); if (!o) break; q.Y = o[1] - 2; } }
+    q.rect = [q.X - w, q.Y - h, q.X + w, q.Y]; const show = q.show && q.Y >= top + h - 0.5 && noteFree(q.rect), d = show ? '' : 'none'; if (p.tag.style.display !== d) p.tag.style.display = d; if (show) { p.tag.style.transform = 'translate(' + q.X.toFixed(1) + 'px,' + q.Y.toFixed(1) + 'px) translate(-50%,-100%)'; taken.push(q.rect); } q.on = show;
+  }
+  for (const q of L) sayBubble(q.p, q.show, q.X, q.on ? q.Y - (q.p.tagH || 22) - 4 : q.Y, now, top, taken);
 }
 
 // ---------- the button in the lobby and its panel ----------
 function mpShow() {
   const n = [...MP.players.values()].filter(p => !p.fake).length + 1, s = MP.state;
-  $('mpB').textContent = s === 'on' ? n + (n === 1 ? ' here: only you' : ' here') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'Reconnecting\u2026' : 'Join others';
+  $('mpB').lastChild.textContent = s === 'on' ? n + ' here' : s === 'connecting' || s === 'retry' ? 'Joining' : 'Alone'; const w = s === 'on' ? n + (n === 1 ? ' here: only you' : ' here') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'Reconnecting\u2026' : 'You are alone. Join others'; $('mpB').title = w; $('mpB').setAttribute('aria-label', w);
   $('mpState').textContent = !mpUrl() ? 'Multiplayer works on the public page:' : s === 'on' ? (n === 1 ? 'You are joined. Nobody else is here just now.' : n + ' here, you among them.') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'The connection broke. Trying again\u2026' : MP.note || 'You are on your own.';
   $('mpJoin').classList.toggle('hidden', !mpUrl()); $('mpJoin').classList.toggle('pri', !mpSolo()); $('mpAlone').classList.toggle('pri', mpSolo()); $('mpAlone').classList.toggle('hidden', !mpUrl()); $('mpNameRow').classList.toggle('hidden', !mpUrl()); $('mpLink').classList.toggle('hidden', !!mpUrl()); if (!$('mpSheet').classList.contains('hidden')) sayList();
 }
 {
-  const b = lobEl('button', 'mpB', 'Join others', 'enamel'); document.body.appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
+  // the count stands in the sign at the top left, like the buttons beside it
+  const b = lobEl('button', 'mpB', '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M3 19.500c0-4 2.500-6.500 6-6.500s6 2.500 6 6.500M15.500 5.200a3.100 3.100 0 0 1 0 5.700M17.500 13.600c2.200.8 3.500 3 3.500 5.900"/></svg><span></span>'); $('where').appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
   const s = document.createElement('section'); s.id = 'mpSheet'; s.className = 'sheet half hidden'; s.setAttribute('aria-label', 'Others in the lobby');
   s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><div id="mpList"></div><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><div class="row"><button type="button" id="mpLook">Change how you look</button></div><p class="small">Joined, others see your figure, its name, where it is and what it does, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent. Somebody you hide is hidden from you only.</p></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();

@@ -16,6 +16,9 @@ profile-pc        shared   80  SIZE=pc node test/profile.js
 found-phone       shared  170  SIZE=phone node test/found.js
 found-pc          shared  170  SIZE=pc node test/found.js
 smoke             shared   60  node test/smoke.js
+notes-sum         node      3  ONLY=sum node test/notes.js
+notes-touch       shared  200  ONLY=gallery,all,room,library SIZES=360x740t,360x644t,740x360t,820x1180t,1180x820t node test/notes.js
+notes-pc          shared  120  ONLY=gallery,all,room,library SIZES=1366x768,1920x1080 node test/notes.js
 
 lobby-phone-a     shared   90  SIZE=phone ONLY=a node test/lobby.js
 lobby-phone-bt    shared   90  SIZE=phone ONLY=b,t node test/lobby.js

@@ -67,7 +67,7 @@ async function lobOut() { // called when the library is ready, too (worldShow, s
   $('loading').classList.add('gone', 'hidden'); LK.snapTime(); updateHud(true); startGoing(); if (typeof NEAR !== 'undefined') NEAR.first = false; lastT = performance.now(); acc = 0; startLoop(); render(); saveSoon(); requestAnimationFrame(() => requestAnimationFrame(() => lobFade(0))); recEvent('lobby', 'out');   // the people near the door get their detailed bodies one a frame, not all in the first picture
 }
 function lobClose() { // the room is put away (its shapes and pictures stay in memory; the large picture it is drawn into does not)
-  lobStill(); LOB.on = false; BabelTime.here(false); LOB.going = null; LOB.glide = null; mirReset(); document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot', 'glass'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
+  lobStill(); LOB.on = false; BabelTime.here(false); LOB.going = null; LOB.glide = null; mirReset(); document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('tight'); NOTES.was = NOTES.col = null; notesLook(''); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot', 'glass'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
 }
 
 // ---------- the picture ----------
@@ -241,14 +241,20 @@ function lobUse(r, tapped) { // Use, E, or a tap
 function lobQuick(i) { if (LOB.sit) { if (!i) lobStand(); return; } const r = lobHit(), w = lobWhat(r); if (!w || !w.acts[i]) return; if (LOBFINE() && lobFar(w, r)) { toast('Walk up to it first.', 2000); return; } w.acts[i][1](); }
 function lobLabel(r, free) { // HTML
   if (LOB.sit) return !free && LOB.sit.phase === 'on' && performance.now() - LOB.sit.at < 9000 ? 'Bench\n' + actsHTML([['Stand up', lobStand]], true).replace(/\n$/, '') : '';   // (whatever one looks at from there: Use gets one up)
-  const w = lobWhat(r); if (!w || r.d > (w.x ? 4.2 : w.door ? 9 : 6.5) || w.walk) return ''; const far = !free && LOBFINE() && lobFar(w, r), A = free || far ? [] : w.acts.slice(0, 3), hint = far && w.acts.length ? '\nWalk up to use' : '';
+  const w = lobWhat(r); if (!w || r.d > (w.x ? 4.2 : w.door ? 9 : 6.5) || w.walk || w.plate && !w.acts.length) return ''; const far = !free && LOBFINE() && lobFar(w, r), A = free || far ? [] : w.acts.slice(0, 3), hint = far && w.acts.length ? '\nWalk up to use' : '';
   if (w.x && (w.x.item && w.x.item.kind !== 'new' && !(w.x.item.kind === 'life' && !FP.life) || w.x.shared && !w.x.shared.fresh)) { const q = lobFind(w.x); return (q.item ? bookLabel({ item: q.item }, A) : esc(w.title) + '\n\u2026\n' + actsHTML(A, true)).replace(/\n$/, '') + hint; }      // a book: the same label as everywhere (interact.js), once its place is known
+  if (w.plate && !free) return A.length ? actsHTML(A, true).replace(/data-full="/, '$&' + esc(w.title + (w.sub ? ', ' + w.sub : '')) + ': ') : 'Walk up to it';   // title and name stand on the plate under the frame: only what can be done
   return (esc(w.title) + '\n' + (w.sub ? esc(w.sub) + '\n' : '') + actsHTML(A, true)).replace(/\n$/, '') + hint;
 }
 function lobAim() {
   const el = $('aim'), hov = HOVER.on && !input.mouseLook ? lobHit(HOVER.x / innerWidth * 2 - 1, 1 - HOVER.y / innerHeight * 2) : null, h = hov ? lobLabel(hov, true).replace(/\n$/, '') : ''; const r = h ? null : lobHit(), html = h || (HOVER.on && !input.mouseLook ? '' : lobLabel(r)); LOB.aim = r;
-  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && /^(picture|mirror|person)$/.test(r.p.what)); $('cross').classList.toggle('hot', !h && !!html); $('cross').classList.toggle('glass', !h && !!r && r.p.what === 'mirror' && !!html); $('gl').style.cursor = '';
-  if (h) { const w = el.offsetWidth, g = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + g > innerHeight - 4 ? HOVER.y - g - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; } else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';
+  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); $('cross').classList.toggle('hot', !h && !!html); $('cross').classList.toggle('glass', !h && !!r && r.p.what === 'mirror' && !!html); $('gl').style.cursor = '';
+  const q = h ? hov : r, p = q && q.p, pic = p && p.what === 'picture' && !h; NOTES.thing = html && p && !LOB.sit ? lobRect(p) : null; NOTES.x = h ? HOVER.x : null; NOTES.y = HOVER.y; NOTES.picture = !!pic; NOTES.of = p ? p.what + (p.id || '') + (p.n == null ? '' : p.n) + (p.slot ? p.slot.no : '') : '';
+  const m = LOB.me; notesLook(pic && !!WALL.list[p.n] ? [p.n, m.x, m.z, m.yaw, m.pitch].map(v => Math.round(v * 200)).join() : ''); notesLay(); const b = $('bHang'); if (b.offsetWidth) { const R = b.getBoundingClientRect(), t = p && p.what === 'picture' && NOTES.thing; b.classList.toggle('away', !!t && noteHit([R.left, R.top, R.right, R.bottom], t, 2)); }
+}
+function lobRect(p) { // where a thing of the room lies on the screen (notes.js). A person: with his name and what he says over it
+  const hy = p.hy || 0.95, y = p.hy ? p.y : (p.who.y || 0) + 0.93, c = p.what === 'picture' ? wallBox(p) : [0, y, p.hx, hy, p.hz], R = noteRect(LD.cam, Array.from({ length: 8 }, (_, i) => { const a = c[0] + (i & 1 ? c[2] : -c[2]), b = i & 4 ? c[4] : -c[4]; return [p.x + a * p.c + b * p.s, c[1] + (i & 2 ? c[3] : -c[3]), p.z - a * p.s + b * p.c]; }));
+  if (R && p.who) for (const e of [p.who.tag, p.who.bub]) if (e && e.offsetWidth) { const q = e.getBoundingClientRect(); R[0] = Math.min(R[0], q.left); R[1] = Math.min(R[1], q.top); R[2] = Math.max(R[2], q.right); } return R;
 }
 { // a short tap is aimed where the finger is. With the mouse, as in the library: a click begins looking about (play.js); while looking, a click uses what is under the dot, if it is close. It never moves one
   const gl = $('gl'); let d = null; const at = e => lobHit(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
