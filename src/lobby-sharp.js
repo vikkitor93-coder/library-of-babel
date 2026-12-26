@@ -9,7 +9,7 @@
 //            all smaller sizes of it; the room then lights it like any other. A GIF of 17 frames and one of 1,700 take the same graphics memory.
 //   Given back: when he walks on. If the chip drops the picture, or the shader cannot be had, the small one is seen; the page's look never changes because of this.
 // =====================================================================
-const SHARP = { list: new Map(), chip: 'none', lost: 0, busy: false, hand: null, asked: new Map(), n: 0, t: 0, cap: 2048, over: 0, text: null, prints: null, mat: null, scn: null, cam: null, free: false /* tests: always, and as large as asked for */, stats: { drawn: 0, worst: 0, tick: 0, made: 0, bytes: 0, ms: 0 } };
+const SHARP = { list: new Map(), none: false, chip: 'none', lost: 0, busy: false, hand: null, asked: new Map(), n: 0, t: 0, cap: 2048, over: 0, text: null, prints: null, mat: null, scn: null, cam: null, free: false /* tests: always, and as large as asked for */, stats: { drawn: 0, worst: 0, tick: 0, made: 0, bytes: 0, ms: 0 } };
 const SHARPMAX = { mem: 32e6, letters: matchMedia('(pointer:coarse)').matches ? 16e6 : 32e6 };   // graphics memory for all of it; letters kept of one picture (a GIF with more of them shows fewer frames, as long as the ones it leaves out lasted)
 const SHARPLOG = m => { try { safeLog('sharp pictures: ' + m); } catch (e) { } };
 
@@ -108,7 +108,7 @@ async function sharpByHand(s) { // no shader: a drawing is drawn letter by lette
 
 // ---------- who ----------
 function sharpWish() { // the pictures that fill enough of the screen, the largest first: [{ i, w, px (the long side in dots of the screen) }]
-  const m = LOB.me, W = renderer.domElement.width, H = renderer.domElement.height, f = H / 2 / Math.tan(T.fov * Math.PI / 360) * LENS.k, fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw), L = []; if (lobRoom(m) !== 'gal' && LENS.k < 1.5) return L;
+  const m = LOB.me, W = renderer.domElement.width, H = renderer.domElement.height, f = H / 2 / Math.tan(T.fov * Math.PI / 360) * LENS.k, fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw), L = []; if (SHARP.none || lobRoom(m) !== 'gal' && LENS.k < 1.5) return L;
   for (const p of LOB.B.picks) {
     if (p.what !== 'picture') continue; const w = WALL.list[p.n]; if (!w || !w.p || w.bad || HV.wall && p.n === HV.i) continue; const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz), slant = -(dx * p.s + dz * p.c) / Math.max(0.01, d), ahead = dx * fx + dz * fz; if (slant < 0.15 || ahead < 0.3) continue;
     const F = wallFit(w.across, w.down, wallStyle(w)), pw = F.fw * (F.box[2] - F.box[0]) * f / ahead, ph = F.fh * (F.box[3] - F.box[1]) * f / ahead, x = (dx * -fz + dz * fx) * f / ahead, y = (LOBBY.PICY - LOB.eye - m.y) * f / ahead - Math.tan(m.pitch) * f; const vx = Math.max(0, Math.min(W / 2, x + pw * slant / 2) - Math.max(-W / 2, x - pw * slant / 2)), vy = Math.max(0, Math.min(H / 2, y + ph / 2) - Math.max(-H / 2, y - ph / 2)), seen = vx * vy / (pw * slant * ph); if (seen < 0.12) continue;
@@ -132,8 +132,14 @@ function sharpLook(now) {
     if (s.state === 'seen') { if (now - s.t > 450 && !SHARP.busy && (s.w.local || s.w.rows || s.w.tapped || wallKept.has(s.w) || !sharpThrift())) sharpRead(s); continue; }
     if (s.state === 'read') { if (s.away || !s.fine) continue; if (SHARP.chip === 'none' && !SAFE.on) sharpChip(); if (SHARP.chip === 'off' || SAFE.on) { s.state = 'ok'; if (s.n > 1) s.data = null; else sharpByHand(s); } else if (SHARP.chip === 'ready') s.state = 'ok'; continue; }
     if (s.state !== 'ok') continue;
-    if (SHARP.chip === 'ready' && !s.leave && !s.away) try { sharpFit(s, now); if (s.n > 1) { const k = sharpFrame(s, now); if (k !== s.k) sharpDraw(s, k); } } catch (e) { SHARPLOG(e.message); SHARP.chip = 'off'; for (const q of SHARP.list.values()) sharpFree(q); sharpBare(); return; }
+    if (SHARP.chip === 'ready') try { if (!s.leave && !s.away) sharpFit(s, now); if (s.rt && s.n > 1) { const k = sharpFrame(s, now); if (k !== s.k) sharpDraw(s, k); } } catch (e) { SHARPLOG(e.message); SHARP.chip = 'off'; for (const q of SHARP.list.values()) sharpFree(q); sharpBare(); return; }
     if (s.mesh) { const to = s.leave ? 0 : 1, dt = Math.min(0.1, (now - (s.fadeT || now)) / 1000); s.fadeT = now; if (s.alpha !== to) { s.alpha = to ? Math.min(1, s.alpha + dt * 3.6) : Math.max(0, s.alpha - dt * 3.6); s.mesh.material.uniforms.uArt.value.y = s.alpha * s.alpha * (3 - 2 * s.alpha); s.mesh.material.transparent = s.alpha < 1; LOB.bust++; } else if (s.leave) { sharpFree(s); s.state = 'read'; s.leave = false; } }
   }
 }
-/*@dev*/ window.BabelSharp = { SHARP, max: SHARPMAX, of: w => SHARP.list.get(w), wish: sharpWish, size: sharpSize, tick: sharpTick, put: sharpPut, RT: sharpRT, info: () => ({ chip: SHARP.chip, cap: SHARP.cap, used: Math.round(sharpUsed() / 1e5) / 10, stats: SHARP.stats, list: [...SHARP.list.values()].map(s => ({ i: s.i, state: s.state, px: Math.round(s.px), size: s.rt && [s.rt.width, s.rt.height], n: s.n, k: s.k, seen: s.seen, took: Math.round(s.took), alpha: s.alpha })) }) }; /*@/dev*/
+/*@dev*/
+window.BabelSharp = { SHARP, max: SHARPMAX, of: w => SHARP.list.get(w), wish: sharpWish, size: sharpSize, tick: sharpTick, put: sharpPut, RT: sharpRT, info: () => ({ chip: SHARP.chip, cap: SHARP.cap, used: Math.round(sharpUsed() / 1e5) / 10, stats: SHARP.stats, list: [...SHARP.list.values()].map(s => ({ i: s.i, state: s.state, px: Math.round(s.px), size: s.rt && [s.rt.width, s.rt.height], n: s.n, k: s.k, seen: s.seen, took: Math.round(s.took), alpha: s.alpha })) }) };
+{ // a button: the pictures before one as they were without this, and back; and what it takes just now
+  const b = document.createElement('button'), say = () => { const L = [...SHARP.list.values()].filter(q => q.rt); b.textContent = 'Near pictures sharp: ' + (SHARP.none ? 'off' : 'on') + (L.length ? ' (' + L.map(q => q.rt.width + ' x ' + q.rt.height).join(', ') + ' dots, ' + Math.round(sharpUsed() / 1e5) / 10 + ' MB)' : ''); };
+  b.type = 'button'; b.id = 'dSharp'; b.className = 'wide'; b.onclick = () => { SHARP.none = !SHARP.none; say(); }; say(); $('dev').querySelector('.sh-body').prepend(b); new MutationObserver(say).observe($('dev'), { attributes: true, attributeFilter: ['class'] });
+}
+/*@/dev*/
