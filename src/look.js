@@ -495,12 +495,12 @@ function lkLampSlots(t) { // the four standard lamps are in the baked light; any
 }
 // by day neutral white with only a breath of warmth (marble and white books must read as white); at night warm lamps: hall, stairs, bedroom, bathroom
 LK.DAY = { strip: '#FFFDFA', stripK: 1.0, lamp: '#FFFCF7', hall: '#FFFBF4', hallD: 0.42, roomK: { 1: 0.72, 2: 0.9, 3: 0.66 }, lampN: ['#FFDCA9', '#FFDCAA', '#FFE7C7', '#FFE7C7'], nightA: '#7C93C8', nightK: 0.13, expDay: 1.0, expNight: 1.55, hallN: 1.9 };
-let lkSnap = true, lkLastT = null, lkEasedAt = null;   // the light is eased one step a frame, however often a frame is drawn (measuring, the picture of a place)
+let lkSnap = true, lkLastT = null;
 LK.snapTime = () => { lkSnap = true; };
 function lkDayLevel(min) { const m = ((min % 1440) + 1440) % 1440, up = (m - 350) / 20, dn = (1330 - m) / 20; return Math.max(0, Math.min(1, Math.min(up, dn))); }   // 05:50-06:10 on, 21:50-22:10 off
 function lkUniforms(t, editor) {
   const U = LK.U, g = t.g, D = LK.DAY; lkLight(g); if (LK.lampTpl !== t) { LK.lampTpl = t; lkLampSlots(t); }
-  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else if (lkEasedAt == null || document.timeline.currentTime !== lkEasedAt) { LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkEasedAt = document.timeline.currentTime; } lkSnap = false; lkLastT = st.time;
+  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else if (!LK.holdLight) LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false;   // held: a frame drawn once more for the picture of a place is no step of the light lkLastT = st.time;
   const day = LK.day * LK.day * (3 - 2 * LK.day);
   U.uG.value.set(g.segLen, g.floorH, g.chasm / 2, g.chasm / 2 + g.walkway);
   const strip = t.objects.find(o => o.id === 'strip'), sd = SEGT.DEFAULT.objects.find(o => o.id === 'strip'), sc = strip ? strip.mat.emissive : '#000000', se = strip ? Math.min(3, strip.mat.emi) : 0;

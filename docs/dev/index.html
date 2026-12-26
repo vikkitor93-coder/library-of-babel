@@ -5938,12 +5938,12 @@ function lkLampSlots(t) { // the four standard lamps are in the baked light; any
 }
 // by day neutral white with only a breath of warmth (marble and white books must read as white); at night warm lamps: hall, stairs, bedroom, bathroom
 LK.DAY = { strip: '#FFFDFA', stripK: 1.0, lamp: '#FFFCF7', hall: '#FFFBF4', hallD: 0.42, roomK: { 1: 0.72, 2: 0.9, 3: 0.66 }, lampN: ['#FFDCA9', '#FFDCAA', '#FFE7C7', '#FFE7C7'], nightA: '#7C93C8', nightK: 0.13, expDay: 1.0, expNight: 1.55, hallN: 1.9 };
-let lkSnap = true, lkLastT = null, lkEasedAt = null;   // the light is eased one step a frame, however often a frame is drawn (measuring, the picture of a place)
+let lkSnap = true, lkLastT = null;
 LK.snapTime = () => { lkSnap = true; };
 function lkDayLevel(min) { const m = ((min % 1440) + 1440) % 1440, up = (m - 350) / 20, dn = (1330 - m) / 20; return Math.max(0, Math.min(1, Math.min(up, dn))); }   // 05:50-06:10 on, 21:50-22:10 off
 function lkUniforms(t, editor) {
   const U = LK.U, g = t.g, D = LK.DAY; lkLight(g); if (LK.lampTpl !== t) { LK.lampTpl = t; lkLampSlots(t); }
-  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else if (lkEasedAt == null || document.timeline.currentTime !== lkEasedAt) { LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkEasedAt = document.timeline.currentTime; } lkSnap = false; lkLastT = st.time;
+  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else if (!LK.holdLight) LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false;   // held: a frame drawn once more for the picture of a place is no step of the light lkLastT = st.time;
   const day = LK.day * LK.day * (3 - 2 * LK.day);
   U.uG.value.set(g.segLen, g.floorH, g.chasm / 2, g.chasm / 2 + g.walkway);
   const strip = t.objects.find(o => o.id === 'strip'), sd = SEGT.DEFAULT.objects.find(o => o.id === 'strip'), sc = strip ? strip.mat.emissive : '#000000', se = strip ? Math.min(3, strip.mat.emi) : 0;
@@ -16773,10 +16773,11 @@ const BabelProfile = (function () {
   }
 
   // at the start: what was said before the page was loaded anew, and a half restore that was broken off
+  // what was noted before the page was loaded anew: read now, not when the page is ready, or a restore begun meanwhile would be taken for a broken one and thrown away
+  const told = lsJSON('babel.told'); try { localStorage.removeItem('babel.told'); } catch (e) { }
   (function ready() {
     if (!FP.ready) { setTimeout(ready, 250); return; }
     $('bFront').after($('bProfile'));   // right under the front page, above what the map adds there
-    const told = lsJSON('babel.told'); try { localStorage.removeItem('babel.told'); } catch (e) { }
     if (told && told.say) toast(String(told.say), 4000);
     if (told && /^s[a-z0-9]+$/.test(told.slot) && !K.players().list.some(x => x.slot === told.slot)) wipe(told.slot);
     // the reminder waits for the page of books: the first screen stays as it is
@@ -17708,7 +17709,7 @@ const SHOT = { next: 0, key: '', busy: false, ms: 0, n: 0, every: 120000, ft: 0,
 function shotSharpen(k) {
   const lob = LOB.on, cur = lob ? LOB.pr : T.pr, pr = Math.min(cur * k * 1.01, Math.max(cur, Math.min(window.devicePixelRatio || 1, 2))), more = (pr / cur) ** 2;
   if (SHOT.small || SAFE.on || !cur || pr < cur * 1.05 || !window.__shotSharp && !(SHOT.ft && SHOT.ft < 25 && SHOT.ft * more < 80)) return null;
-  const set = lob ? v => { LOB.sharp = v === cur ? 0 : v; lobSize(); lobDraw(performance.now()); } : v => { T.pr = v; resize(); STILL.dyn = ''; render(); };
+  const set = lob ? v => { LOB.sharp = v === cur ? 0 : v; lobSize(); lobDraw(performance.now()); } : v => { LK.holdLight = true; try { T.pr = v; resize(); STILL.dyn = ''; render(); } finally { LK.holdLight = false; } };
   set(pr); SHOT.sharp = pr; return () => set(cur);
 }
 const shotPlace = () => LOB.on ? 'lobby ' + Math.round(LOB.me.x) + ' ' + Math.round(LOB.me.z) + ' ' + Math.round(LOB.me.yaw * 2) : [st.recipe && JSON.stringify(st.recipe).length < 400 ? JSON.stringify(st.recipe) : '', Math.round(st.x), Math.round(st.z), Math.round(st.yaw * 2)].join(' ');
@@ -17733,7 +17734,7 @@ function shotTick(now) { // after every picture of the game loop (play.js)
 }
 function placeShot() { // he leaves for the first screen: the view as it is now
   if (FP.on || document.hidden || window.__noRender || SAFE.on && !scene3 || pl.falling && !LOB.on) return;
-  try { if (LOB.on) { LOB.bust++; lobDraw(performance.now()); } else { if (!scene3 || !START.been || START.hold3D) return; STILL.dyn = ''; render(); } shotGrab(); } catch (e) { safeLog('the picture of the last place: ' + e.message); }
+  try { if (LOB.on) { LOB.bust++; lobDraw(performance.now()); } else { if (!scene3 || !START.been || START.hold3D) return; STILL.dyn = ''; LK.holdLight = true; try { render(); } finally { LK.holdLight = false; } } shotGrab(); } catch (e) { safeLog('the picture of the last place: ' + e.message); }
 }
 // ---------- going in somewhere else than where he was ----------
 function libraryStart() { // the first book of floor 0; where he was stays one tap away
