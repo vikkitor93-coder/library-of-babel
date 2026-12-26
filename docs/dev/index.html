@@ -688,7 +688,7 @@ body.inlobby #hint{display:none}body.said #mpB{visibility:hidden}
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "7f26558027"};
+window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "c74f49a4c1"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -7032,7 +7032,7 @@ const FAR_END = `
 vec3 endLight(float y, float w, float z, float b) {
   float H = uG.y, R = uG.z, yb = y > H - 0.3 ? y - H : y; vec3 n = vec3(1.0, 0.0, 0.0), e = giRaw(n, w, yb, 0.0), E, q = vec3(0.0); if (b < 0.1 && abs(w - R) < 0.5) e = mix(e, mix(giRaw(n, R - 0.5, yb, 0.0), giRaw(n, R + 0.5, yb, 0.0), w - R + 0.5), smoothstep(1.8, 1.3, y));
   E = (lkFill(e) * uDay + uNight * (0.45 + 0.55 * min(1.5, lum(e)))) * (0.98 + 0.12 * exp(min(0.0, w - R) / 4.0));
-  if (z >= 0.0 || uLampP[0].w <= 0.0) return E;
+  if (z >= 0.0 || uLampP[0].w <= 0.0 || lum(uLampC[0]) < 1e-3 || -uLampP[0].z - w > uLampP[0].w) return E;      // by day, and out of reach of the lamps
   float lz = -uLampP[0].z, ly = uLampP[0].y, D = max(lz - w, 0.0), up = (H - 0.36 - ly) / max(lz - R, 0.1) * D, dn = ly / max(lz - R, 0.1) * D, soft = 0.15 + 0.12 * D, open = smoothstep(R + 0.1, R - 0.1, w);
   for (int i = -1; i < 4; i++) { float k = float(i), d = ly + k * H - y, rail = b + k * H < 0.1 ? 2.0 : ly - d * (lz - R) / max(D, 0.01), v = smoothstep(-up - soft, -up + soft, d) * (1.0 - smoothstep(dn - soft, dn + soft, d)) * mix(0.55, 1.0, smoothstep(0.95, 1.2, rail)); v = mix(i == 0 ? 1.0 : 0.0, v, open);
     if (v > 0.002) q += v * lampAt(vec3(0.0, y, -w), n, vec4(uLampP[0].x, ly + k * H, uLampP[0].zw), uLampC[0], 0.25) * 1.6; }
@@ -7042,9 +7042,9 @@ vec3 endLight(float y, float w, float z, float b) {
 float slot(float d, float f) { return clamp((SLOT - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * SLOT / f); }      // a single joint, true to its width however far off
 vec3 endStone(vec2 q, vec2 a, vec2 b, vec2 B, float edge) {
   vec2 f = vec2(length(vec2(a.x, b.x)), length(vec2(a.y, b.y))) + 1e-5, n = f / B, u = q / B; float c = floor(u.y), o = 0.5 * mod(c, 2.0), h = SLOT / B.x, fade = smoothstep(0.15, 0.45, max(n.x, n.y));
-  float jx = mix(band(u.x + o, n.x, -h, h), 0.5 * (band(u.x, n.x, -h, h) + band(u.x + 0.5, n.x, -h, h)), smoothstep(0.2, 0.45, n.y)), jy = band(u.y, n.y, -SLOT / B.y, SLOT / B.y);
-  vec2 id = mod(vec2(floor(u.x + o), c), vec2(20.0, 128.0)); a /= MARB; b /= MARB; lim(a, b); vec3 mean = toLin(texture2DLodEXT(tMarble, vec2(0.5), 12.0).rgb), m = mean;      // every block is cut from another place; far off only its mean tone is left
-  if (fade < 0.999) m = mix(mix(toLin(texture2DGradEXT(tMarble, q / MARB + fract(vec2(dot(id, vec2(0.37, 0.73)), dot(id, vec2(0.59, 0.21)))), a, b).rgb), mean, 0.8 * smoothstep(0.008, 0.05, 0.7 * length(f))) * (1.0 + 0.10 * (fract(dot(id, vec2(0.754, 0.569))) - 0.5)), mean, fade);      // the veins go first, as in the ground: from across the chasm they would look like rough plaster
+  float jx = band(u.x + o, n.x, -h, h), far = smoothstep(0.2, 0.45, n.y), vein = 0.8 * smoothstep(0.008, 0.05, 0.7 * length(f)); if (far > 0.0) jx = mix(jx, 0.5 * (band(u.x, n.x, -h, h) + band(u.x + 0.5, n.x, -h, h)), far); float jy = band(u.y, n.y, -SLOT / B.y, SLOT / B.y);
+  vec2 id = mod(vec2(floor(u.x + o), c), vec2(20.0, 128.0)); a /= MARB; b /= MARB; lim(a, b); vec3 mean = vec3(0.0), m; if (fade > 0.0 || vein > 0.0) mean = toLin(texture2DLodEXT(tMarble, vec2(0.5), 12.0).rgb); m = mean;      // every block is cut from another place; far off only its mean tone is left
+  if (fade < 0.999) m = mix(mix(toLin(texture2DGradEXT(tMarble, q / MARB + fract(vec2(dot(id, vec2(0.37, 0.73)), dot(id, vec2(0.59, 0.21)))), a, b).rgb), mean, vein) * (1.0 + 0.10 * (fract(dot(id, vec2(0.754, 0.569))) - 0.5)), mean, fade);      // the veins go first, as in the ground: from across the chasm they would look like rough plaster
   return m * MARBN * (1.0 - 0.45 * (1.0 - (1.0 - jx) * (1.0 - jy) * (1.0 - edge)));
 }
 vec3 endWall(vec3 p, vec3 gx, vec3 gy, float s) {
