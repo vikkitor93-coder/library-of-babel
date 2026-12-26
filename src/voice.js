@@ -446,7 +446,7 @@ function bookText(n) {
   const B = b.fb; if (p === 0 && B.first > 0) return B.title + '.\n\n' + (B.by ? 'By ' + B.by + '.' : '');
   const F = flowMake(B), i = F.pages.findIndex(x => x.p === p); if (i < 0) return '';
   const a = F.pages[i], z = F.pages[i + 1], out = [];
-  for (let k = a.b; k <= (z ? z.b : F.blocks.length - 1); k++) { const x = F.blocks[k]; if (x.toc || x.k === 'b') continue; const t = x.t.slice(k === a.b ? a.c : 0, z && k === z.b ? z.c : x.t.length); if (t.trim()) out.push(OWN.text(t)); }
+  for (let k = a.b; k <= (z ? z.b : F.blocks.length - 1); k++) { const x = F.blocks[k]; if (x.toc || x.k === 'b') continue; const t = x.t.slice(k === a.b ? a.c : 0, z && k === z.b ? z.c : x.t.length); if (t.trim()) out.push(SCRIPTS.text(t)); }
   return out.join('\n\n');
 }
 const bookOpts = {
