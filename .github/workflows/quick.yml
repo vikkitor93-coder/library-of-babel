@@ -1,0 +1,16 @@
+# Looks at the two servers from outside: reads only, a handful of calls, nothing is sent in. Prints numbers and check sums, no texts.
+name: look
+on:
+  push:
+    branches: ['test-quick-live-look']
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: node .github/look.mjs
