@@ -64,11 +64,11 @@ function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to t
   const w = box[1] - box[0], h = box[3] - box[2], cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.001, Math.abs(zf - zn));
   if (dir === 'up') { cam.position.set(cx, zn, cy); cam.up.set(0, 0, -1); cam.lookAt(cx, zn + 1, cy); }   // image top = towards the wall
   else { cam.position.set(cx, cy, zn); cam.lookAt(cx, cy, zn + (dir === 'back' ? 1 : -1)); }
-  cam.updateMatrixWorld(); const shoot = () => { made.forEach(m => scn.add(m)); const U = LK.U, was = { d: U.uDay.value.clone(), n: U.uNight.value.clone(), l: U.uLampC.value.map(v => v.clone()), z: U.uGS.value.z, nd: U.uNDyn.value, w: U.uGS.value.w, y: U.uLowY.value };
-  U.uDay.value.set(1, 1, 1); U.uNight.value.set(0, 0, 0); U.uLampC.value.forEach(v => v.set(0, 0, 0)); U.uGS.value.z = 1; U.uGS.value.w = 1; U.uNDyn.value = 0; U.uLowY.value = -1e9;
+  cam.updateMatrixWorld(); const shoot = () => { made.forEach(m => scn.add(m)); const U = LK.U, was = { d: U.uDay.value.clone(), n: U.uNight.value.clone(), l: U.uLampC.value.map(v => v.clone()), z: U.uGS.value.z, nd: U.uNDyn.value, w: U.uGS.value.w, y: U.uLowY.value, q: U.uQ.value };
+  U.uDay.value.set(1, 1, 1); U.uNight.value.set(0, 0, 0); U.uLampC.value.forEach(v => v.set(0, 0, 0)); U.uGS.value.z = 1; U.uGS.value.w = 1; U.uNDyn.value = 0; U.uLowY.value = -1e9; U.uQ.value = 2;      // always in full detail, as at the start: taken again at a coarser step of Auto (after a lost picture, or Safe) the red of the handrails across the chasm was gone
   const cc = renderer.getClearColor(new THREE.Color()).clone(), ca = renderer.getClearAlpha(), prt = renderer.getRenderTarget();
   renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scn, cam); renderer.setRenderTarget(prt); renderer.setClearColor(cc, ca);
-  U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd; U.uLowY.value = was.y;
+  U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd; U.uLowY.value = was.y; U.uQ.value = was.q;
   made.forEach(m => scn.remove(m)); };
   FAR.shots = (FAR.shots || 0) + 1; shoot(); if (keep) { if (keep.old) keep.old.forEach(m => m.geometry.dispose()); keep.old = made; return shoot; } made.forEach(m => m.geometry.dispose()); return null;
 }

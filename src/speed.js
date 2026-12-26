@@ -11,6 +11,7 @@ function pickShow() {
   put($('farNow'), farSays()); put($('qualNow'), qualSays());
 }
 setInterval(() => { if (!$('menu').classList.contains('hidden')) pickShow(); }, 400);
+$('bFirstView').onclick = () => { lookFirst(); renderLook(); speedMenu(); }; $('verNow').textContent = 'Version ' + RELEASE;
 $('sFull').onchange = () => { LK.setFull($('sFull').checked); goodTouched('qual'); };
 $('sSpeed').onchange = () => { SPEED.on = $('sSpeed').checked; LS.set('speedOn', SPEED.on); speedShow(); };
 const speedSize = () => { const e = renderer.domElement, p = !LOB.on && POST.w, w = p || e.width, h = p ? POST.h : e.height; return w + ' x ' + h + (e.width > w + 1 ? ', shown at ' + e.width + ' x ' + e.height : ''); };
@@ -71,16 +72,16 @@ function speedAdvice(rows) {
   return Object.assign({ text: good ? 'Best for this device: ' + name + '.' : 'Nothing runs smoothly here. The quickest is ' + name + ' (' + goodSay(s.fps) + ').' }, s);
 }
 function speedText(r) { // the result as plain text
-  const f = (v, n) => String(v).padStart(n), l = ['Speed test, Library of Babel ' + r.version, r.chip, r.screen, '', 'pictures a second'.padEnd(22) + ' still across turn walk | ms a picture, worst stop']; let q = '';
+  const f = (v, n) => String(v).padStart(n), l = ['Speed test, Library of Babel, version ' + r.version, r.chip, r.screen, '', 'pictures a second'.padEnd(22) + ' still across turn walk | ms a picture, worst stop']; let q = '';
   for (const x of r.rows) { if (x.q !== q) { q = x.q; l.push(speedName(x) + (x.size ? ', ' + x.size : '')); } l.push('  ' + (x.light + ', ' + x.view).padEnd(20) + (x.why ? ' ' + x.why : f(Math.round(x.still), 6) + f(Math.round(x.across), 7) + f(Math.round(x.turn), 5) + f(Math.round(x.walk), 5) + ' | ' + x.ms.toFixed(1) + ' ms, ' + Math.round(x.worst) + ' ms')); }
-  if (r.advice) l.push('', r.advice.text); return l.join('\n');
+  if (r.advice) l.push('', r.advice.text); l.push('', viewText()); return l.join('\n');
 }
 const speedName = x => x.q + (x.step ? ' (step ' + x.step + ' of ' + LKA.length + ')' : '');
 // ---------- the card: choose, run, result ----------
 function speedCard(html) { let b = $('speedOut'); if (html == null) { if (b) b.parentNode.remove(); return null; } if (!b) { const s = document.createElement('div'); s.id = 'speedShade'; s.innerHTML = '<div id="speedOut" role="dialog" aria-label="Speed test"></div>'; document.body.appendChild(s); b = $('speedOut'); } b.innerHTML = html; return b; }
 $('bSpeed').onclick = () => {
   closeAll(); if (input.mouseLook) stopMouseLook(); const not = speedNot(), bt = (id, t, c) => `<button type="button" id="${id}"${c ? ' class="' + c + '"' : ''}>${t}</button>`;
-  const b = speedCard('<h3>Speed test</h3><p>' + (not ? esc(not) : 'How fast is this device by day and by night, with the simple and with the full far view?') + '</p><div class="acts">' + (not ? '' : bt('speedQuick', 'Quick<small>this quality, 25 seconds</small>', 'pri') + bt('speedAll', 'Complete<small>every quality, 2 minutes</small>', 'pri')) + bt('speedX', 'Close') + '</div>'); b.className = '';
+  const b = speedCard('<h3>Speed test</h3><p>' + (not ? esc(not) : 'How fast is this device by day and by night, with the simple and with the full far view?') + '</p><div class="acts">' + (not ? '' : bt('speedQuick', 'Quick<small>this quality, 25 seconds</small>', 'pri') + bt('speedAll', 'Complete<small>every quality, 2 minutes</small>', 'pri')) + bt('speedLog', 'Copy the last changes') + bt('speedX', 'Close') + '</div><p class="low" style="margin:9px 0 0">Version ' + RELEASE + '. The last changes of the view can help to find a fault; they stay on this device unless you copy them.</p>'); b.className = ''; $('speedLog').onclick = () => copyText('Library of Babel, version ' + RELEASE + (START.farVer ? ' (' + START.farVer.slice(0, 6) + ')' : '') + ', screen ' + innerWidth + ' x ' + innerHeight + ' at ' + (+devicePixelRatio.toFixed(2)) + '\n' + viewText(), 'The text');
   $('speedX').onclick = () => speedCard(null); if (!not) { $('speedQuick').onclick = () => speedGo(false); $('speedAll').onclick = () => speedGo(true); }
 };
 async function speedGo(all) {
@@ -90,7 +91,7 @@ async function speedGo(all) {
 }
 function speedResult(r) {
   const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), f = v => Math.round(v), v = k => `<td${k < 25 ? ' class="bad"' : ''}>${f(k)}`, end = { stopped: 'Stopped.', away: 'Stopped, because the page was put away.', lost: 'Stopped: the graphics chip dropped the picture.' }[r.why] || (r.why ? 'Stopped. ' + r.why : ''); SPEED.last = r;
-  r.chip = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).replace(/ANGLE \(|\)$/g, '').slice(0, 90); r.screen = 'Screen ' + innerWidth + ' x ' + innerHeight + ' at ' + (+devicePixelRatio.toFixed(2)) + (LK.full ? ', full sharpness' : ''); r.version = VERSION + (START.farVer ? ' (' + START.farVer.slice(0, 6) + ')' : ''); r.advice = speedAdvice(r.rows); const a = r.advice, have = a && a.q === qualChosen() && a.view === (farPick() === 'auto' ? '' : farPick()); let q = '', h = '';
+  r.chip = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).replace(/ANGLE \(|\)$/g, '').slice(0, 90); r.screen = 'Screen ' + innerWidth + ' x ' + innerHeight + ' at ' + (+devicePixelRatio.toFixed(2)) + (LK.full ? ', full sharpness' : ''); r.version = RELEASE + (START.farVer ? ' (' + START.farVer.slice(0, 6) + ')' : ''); r.advice = speedAdvice(r.rows); const a = r.advice, have = a && a.q === qualChosen() && a.view === (farPick() === 'auto' ? '' : farPick()); let q = '', h = '';
   for (const o of r.rows) { if (o.q !== q) { q = o.q; h += `<tr class="q"><th colspan="7">${esc(speedName(o))} <small>${o.size || ''}</small></tr>`; } h += `<tr><td>${o.light === 'day' ? 'Day' : 'Night'}, ${o.view}` + (o.why ? `<td colspan="6" class="why">${esc(o.why)}` : v(o.still) + v(o.across) + v(o.turn) + v(o.walk) + `<td>${o.ms < 9.95 ? o.ms.toFixed(1) : f(o.ms)}<td${o.worst > 150 ? ' class="bad"' : ''}>${f(o.worst)}`) + '</tr>'; }
   const b = speedCard('<h3>Speed test</h3><p class="low">' + esc(r.chip) + '<br>' + esc(r.screen) + '. Version ' + esc(r.version) + '</p>' + (end ? '<p>' + esc(end) + '</p>' : '') + (h ? '<table><thead><tr><th><th>Still<th>Across<th>Turn<th>Walk<th>ms<th>Worst</tr></thead><tbody>' + h + '</tbody></table><p class="low">Pictures a second, up to the 60 or 120 of the screen. ms: one picture looking across. Worst: the longest stop, in ms.</p>' : '')
     + (a ? '<p id="speedBest">' + esc(a.text) + (have ? ' You have it now.' : '') + '</p>' : '') + '<div class="acts">' + (a && !have ? '<button type="button" id="speedUse" class="pri">Use this</button>' : '') + (h ? '<button type="button" id="speedCopy">Copy as text</button>' : '') + '<button type="button" id="speedX">Close</button></div>'); b.className = 'res';
