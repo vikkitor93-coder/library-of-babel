@@ -1857,7 +1857,8 @@ const SCRIPTS = (function () {
   // common block, and Latin, Greek and Cyrillic are everywhere
   const known = new Map(), BLOCK = [[/[\u3041-\u30ff]/, '\u304b'], [/[\u4e00-\u9fff]/, '\u4e2d'], [/[\uac00-\ud7a3]/, '\ud55c'], [/[\0-\u052f\u1e00-\u206f\u3000-\u3040\uff01-\uff5e]/, '']]; let pen = null, none = null;
   const look = c => { pen.clearRect(0, 0, 40, 40); pen.fillText(c, 4, 30); const d = pen.getImageData(0, 0, 40, 40).data; let h = 7, n = 0; for (let i = 3; i < d.length; i += 4) { h = Math.imul(h ^ d[i], 16777619); if (d[i]) n++; } return n ? h : 0; };
-  function letter(c) { const b = BLOCK.find(x => x[0].test(c)); if (b) { c = b[1]; if (!c) return true; } let v = known.get(c); if (v === undefined) { const a = look(c); if (!none) none = [look('\u0378'), look('\u{2ffff}')]; known.set(c, v = a ? !none.includes(a) : /[\p{M}\p{Cf}]/u.test(c)); } return v; }
+  const wide = t => pen.measureText(t).width;
+  function letter(c) { const b = BLOCK.find(x => x[0].test(c)); if (b) { c = b[1]; if (!c) return true; } let v = known.get(c); if (v === undefined) { const a = look(c); if (!none) none = [look('\u0378'), look('\u{2ffff}')]; known.set(c, v = (a ? !none.includes(a) : /[\p{M}\p{Cf}]/u.test(c)) && !(/[\u0591-\u08ff]/.test(c) && /\p{Mn}/u.test(c) && wide('\u0646' + c) > wide('\u0646') + 4)); } return v; }   // a point over a letter takes no room: if it does, it is an empty box
   function can(s, t) {
     if (typeof document === 'undefined') return true;
     try { if (!pen) { const c = document.createElement('canvas'); c.width = c.height = 40; pen = c.getContext('2d', { willReadFrequently: true }); pen.font = '26px ' + FACE; } if (/^[cgl]+$/.test(s)) return true; for (const c of t) if (!letter(c)) return false; } catch (e) { } return true;
