@@ -11051,7 +11051,7 @@ gl.addEventListener('pointerdown', e => {
   gl.setPointerCapture && gl.setPointerCapture(e.pointerId);
   const now = performance.now(), f = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: now, left: e.clientX < window.innerWidth * 0.45 }, has = [...FINGERS.values()].filter(o => o.id === input.joyId || o.id === input.lookId || o.id === input.restId); FINGERS.set(f.id, f);
   if (PAIR && PAIR.pinch) return;                       // a third finger while two hold the zoom
-  const o = has.length === 1 ? has[0] : has.length === 2 && !f.left ? FINGERS.get(input.lookId) : null, still = o && Math.hypot(o.x - o.x0, o.y - o.y0) < 8;      // o: the finger that could belong to this one
+  const o = has.length === 1 ? has[0] : has.length === 2 && !f.left ? FINGERS.get(input.lookId) : null, still = o && Math.hypot(o.x - o.x0, o.y - o.y0) < (now - o.t < 200 ? 8 : 3);      // o: the finger that could belong to this one, if it does not walk or look yet (3 px of the stick is no step)
   if (o && (!f.left && !o.left || still && (now - o.t < 200 || o.id === input.joyId || o.id === input.restId))) { for (const q of [o, f]) { q.x0 = q.x; q.y0 = q.y; } PAIR = { a: o, b: f, t: now, d: Math.hypot(f.x - o.x, f.y - o.y), one: !f.left && !o.left, rest: o.id === input.restId, late: 0 }; if (o.id === input.joyId) input.mx = input.my = 0; return; }
   fingerRole(f);
 });
@@ -11099,7 +11099,7 @@ gl.addEventListener('pointermove', e => {
 function look(dx, dy) { const s = lobEyes(); s.yaw -= dx * lookK(); s.pitch = Math.max(-1.5, Math.min(1.5, s.pitch - dy * lookK())); }
 function endPointer(e) {
   if (ed.on) return;
-  const f = FINGERS.get(e.pointerId); FINGERS.delete(e.pointerId); const P = PAIR;
+  if (PAIR && !PAIR.pinch) pairTick(); const f = FINGERS.get(e.pointerId); FINGERS.delete(e.pointerId); const P = PAIR;
   if (P && f && (f === P.a || f === P.b)) { const o = f === P.a ? P.b : P.a; PAIR = null;
     if (P.pinch) { o.x0 = o.x; o.y0 = o.y; input.restId = o.id; if (LENS.z < 1.2) lensTo(1); return; }      // the finger that stays goes on looking once it moves again
     if (!P.late && o.id !== input.joyId && o.id !== input.lookId) { if (f.id === input.joyId) joyOff(); if (f.id === input.lookId) input.lookId = null; fingerRole(o); if (o.id === input.joyId) joyMove(o); return; }

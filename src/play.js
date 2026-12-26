@@ -24,7 +24,7 @@ gl.addEventListener('pointerdown', e => {
   gl.setPointerCapture && gl.setPointerCapture(e.pointerId);
   const now = performance.now(), f = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: now, left: e.clientX < window.innerWidth * 0.45 }, has = [...FINGERS.values()].filter(o => o.id === input.joyId || o.id === input.lookId || o.id === input.restId); FINGERS.set(f.id, f);
   if (PAIR && PAIR.pinch) return;                       // a third finger while two hold the zoom
-  const o = has.length === 1 ? has[0] : has.length === 2 && !f.left ? FINGERS.get(input.lookId) : null, still = o && Math.hypot(o.x - o.x0, o.y - o.y0) < 8;      // o: the finger that could belong to this one
+  const o = has.length === 1 ? has[0] : has.length === 2 && !f.left ? FINGERS.get(input.lookId) : null, still = o && Math.hypot(o.x - o.x0, o.y - o.y0) < (now - o.t < 200 ? 8 : 3);      // o: the finger that could belong to this one, if it does not walk or look yet (3 px of the stick is no step)
   if (o && (!f.left && !o.left || still && (now - o.t < 200 || o.id === input.joyId || o.id === input.restId))) { for (const q of [o, f]) { q.x0 = q.x; q.y0 = q.y; } PAIR = { a: o, b: f, t: now, d: Math.hypot(f.x - o.x, f.y - o.y), one: !f.left && !o.left, rest: o.id === input.restId, late: 0 }; if (o.id === input.joyId) input.mx = input.my = 0; return; }
   fingerRole(f);
 });
@@ -72,7 +72,7 @@ gl.addEventListener('pointermove', e => {
 function look(dx, dy) { const s = lobEyes(); s.yaw -= dx * lookK(); s.pitch = Math.max(-1.5, Math.min(1.5, s.pitch - dy * lookK())); }
 function endPointer(e) {
   if (ed.on) return;
-  const f = FINGERS.get(e.pointerId); FINGERS.delete(e.pointerId); const P = PAIR;
+  if (PAIR && !PAIR.pinch) pairTick(); const f = FINGERS.get(e.pointerId); FINGERS.delete(e.pointerId); const P = PAIR;
   if (P && f && (f === P.a || f === P.b)) { const o = f === P.a ? P.b : P.a; PAIR = null;
     if (P.pinch) { o.x0 = o.x; o.y0 = o.y; input.restId = o.id; if (LENS.z < 1.2) lensTo(1); return; }      // the finger that stays goes on looking once it moves again
     if (!P.late && o.id !== input.joyId && o.id !== input.lookId) { if (f.id === input.joyId) joyOff(); if (f.id === input.lookId) input.lookId = null; fingerRole(o); if (o.id === input.joyId) joyMove(o); return; }
@@ -400,11 +400,11 @@ function railNote() {
   const r = railHere(); if (!r) return ''; const d = (Math.abs(st.z) - Math.abs(r[2])) * 100, w = RAIL.HALF * 100;
   return `edges ${-w}..+${w} cm (+ walkway side)\nyou ${d >= 0 ? '+' : ''}${d.toFixed(1)}  ${Math.abs(d) <= w ? (w - Math.abs(d)).toFixed(1) + ' cm to the nearer edge' : 'off it'}\n`;
 }
-// ... and the last three seconds as curves: the height of the feet (brass, with the rail's top) and the place across the rail (white, the grey band is where it holds you), one dot a step.
+// ... and the last three seconds as curves (they stop while you stand still): the height of the feet (brass, with the rail's top) and the place across the rail (white, the grey band is where it holds you), one dot a step.
 // Under them the last flight: how high, how long, and the largest change from one step to the next, of the height and of the place
-const JT = { h: new Float32Array(180), d: new Float32Array(180), n: 0, air: null, last: null, c: null };
+const JT = { h: new Float32Array(180), d: new Float32Array(180), n: 0, rest: 0, air: null, last: null, c: null };
 function jumpNote() {
-  const r = railHere() || RL[0]; if (!r) return; const y = st.y, d = Math.abs(st.z) - Math.abs(r[2]), i = JT.n++ % 180, j = (i + 179) % 180, dy = JT.n > 1 ? Math.abs(y - JT.h[j]) : 0, dd = JT.n > 1 ? Math.abs(d - JT.d[j]) : 0; JT.h[i] = y; JT.d[i] = d;
+  const r = railHere() || RL[0]; if (!r) return; const y = st.y, d = Math.abs(st.z) - Math.abs(r[2]), was = (JT.n + 179) % 180; JT.rest = pl.ground && JT.n && Math.abs(y - JT.h[was]) + Math.abs(d - JT.d[was]) < 1e-3 ? JT.rest + 1 : 0; if (JT.rest > 30) return; const i = JT.n++ % 180, j = (i + 179) % 180, dy = JT.n > 1 ? Math.abs(y - JT.h[j]) : 0, dd = JT.n > 1 ? Math.abs(d - JT.d[j]) : 0; JT.h[i] = y; JT.d[i] = d;
   if (!pl.ground && !JT.air && pl.vy > 1) JT.air = { from: JT.h[j], top: y, n: 0, dy: 0, dd: 0 }; const A = JT.air; if (!A) return;
   A.n++; A.top = Math.max(A.top, y); if (dy < 1) A.dy = Math.max(A.dy, dy); if (dd < 1) A.dd = Math.max(A.dd, dd); if (pl.ground || A.n > 240) { JT.last = Object.assign(A, { on: pl.rail ? 'on the rail' : 'beside it', at: d }); JT.air = null; }
 }
