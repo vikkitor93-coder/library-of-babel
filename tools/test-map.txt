@@ -16,8 +16,8 @@
 ^src/lobby-show\.js$                   : body-stand body-cost
 ^src/lobby-(mirror|look)\.js$          : lobby-mirror mp lobby lobbyclick lobby-freeze
 ^src/lobby\.css$                       : lobby-phone lobbyclick notes
-^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire endwall endcap lamps
-^src/look\.js$                         : world speed turn lod start moire lamps
+^src/(world|world-far)\.js$            : lost safe-look world ends bottom lod turn speed pop moire endwall endcap lamps
+^src/look\.js$                         : lost safe-look world speed turn lod start moire lamps
 ^src/far-check\.js$|^test/moirekit\.js$ : moire lamps
 ^src/(shade|look|npc|lobby-people|lobby-draw|lobby-body)\.js$ : shade
 ^src/(faces|foot)\.js$                 : world ends
@@ -56,8 +56,8 @@
 ^src/(coll|coll-app|babelfile)\.js$           : coll profile share
 ^src/(profile|keys|front-page|mybooks|share|share-app|publish)\.js$ : coll
 ^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
-^src/(start|safe)\.js$                 : start freeze first far-marks choice speedtest-stop
-^src/good\.js$                         : choice far-marks speedtest-quick speedtest-stop turn first notes
+^src/(start|safe)\.js$                 : start freeze first far-marks choice speedtest-stop lost safe-look
+^src/good\.js$                         : lost choice far-marks speedtest-quick speedtest-stop turn first notes
 ^src/speed\.js$                        : speed speedtest choice-taps start freeze notes
 ^src/time\.js$                           : time mp-first npc lobby-phone-a
 ^src/(app\.js|shell\.html)$            : ui run front-read first site lens

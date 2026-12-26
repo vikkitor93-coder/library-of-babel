@@ -4,7 +4,7 @@
 // error, everything switches to a second, very simple set of shaders: no loops, no screen derivatives, one image per surface, no finishing
 // pass. By hand: Picture quality "Safe", or ?safe=1. ?break=1 breaks the full shaders on purpose, to test exactly this.
 // =====================================================================
-const SAFE = { on: false, why: '', seen: 0, t: 0, n: 0, told: false, hard: 0, seenAt: 0, brk: /[?&]break=1/.test(location.search), lost: 0 };
+const SAFE = { on: false, why: '', seen: 0, t: 0, n: 0, told: false, hard: 0, at: [], fresh: 0, seenAt: 0, brk: /[?&]break=1/.test(location.search), lost: 0 };
 LK.safe = SAFE;
 const SAFE_HEAD = LK.EMPT + `
 uniform vec4 uG, uShelf, uGS; uniform vec3 uDay, uNight; uniform vec3 uLampC[4];
@@ -48,7 +48,7 @@ void main() {
   vec3 em = emissive * min(1.0, uFin2.z * 0.4) * (uFin2.y > 0.5 ? clamp(uGS.w, 0.0, 1.0) : 1.0);
   gl_FragColor = vec4(clamp(c.rgb * safeLight(n, P) * (1.0 - 0.5 * clamp(vOcc, 0.0, 1.0)) + em, 0.0, 1.0), c.a);
 }`;
-const SAFE_SHELF_FS = `
+const SAFE_SHELF_FS = LK_CENT + `
 varying vec3 vWp, vWn; varying vec2 vTuv, vCell; CENT varying vec4 vGi; CENT varying float vOcc;
 uniform vec4 uShelf2;
 ${SAFE_HEAD}
@@ -98,17 +98,32 @@ function safeApply() {
 }
 const safeBreak = () => SAFE.brk && !SAFE.on ? '\n this line is broken on purpose (?break=1);' : '';
 // into the error log (Dev tools), without the red bar
-function safeLog(m) { try { errLog.push({ t: new Date().toISOString(), msg: 'Picture: ' + String(m).slice(0, 1500) }); while (errLog.length > 50) errLog.shift(); LS.set('err', errLog); } catch (e) { } }
+function safeLog(m) { viewNote(m); try { errLog.push({ t: new Date().toISOString(), msg: 'Picture: ' + String(m).slice(0, 1500) }); while (errLog.length > 50) errLog.shift(); LS.set('err', errLog); } catch (e) { } }
 function goSafe(why, quiet) {
   if (SAFE.on) return; (renderer && renderer.info.programs || []).forEach(p => { p.safeOld = true; }); SAFE.on = true; SAFE.why = why; farDrop(); if (START.hold3D) { START.holdN++; START.hold3D = false; } LK.q = Object.assign({}, LK.q, { post: false, uq: 0, ns: 1 }); safeApply();
   if (!quiet) { safeLog(why); if (!SAFE.told) { SAFE.told = true; setTimeout(() => toast('This device could not run the full look, using the simple one', 6000), 400); } }
 }
-function leaveSafe() { if (!SAFE.on) return; SAFE.on = false; SAFE.seen = 0; SAFE.n = 0; safeApply(); if (FAR.mesh) { FAR.key = ''; if (LK.warmed) shadersAgain(farRefresh); else farRefresh(); } }
+function leaveSafe() {
+  if (!SAFE.on) return; const fault = SAFE.why !== 'asked for'; SAFE.on = false; SAFE.seen = 0; SAFE.n = fault ? 99 : 0; SAFE.why = ''; safeApply(); viewNote('out of Safe'); lkApplyQ(LK.quality === 'Auto' ? LKA[LK.auto.i] : LKQ[LK.quality] || LKQ.Medium);      // Safe had taken details away from the quality in use
+  if (FAR.mesh) { FAR.key = ''; if (!LK.warmed) farRefresh(); else if (fault) lookFresh(); else shadersAgain(farRefresh); }
+}
+// Everything that the chip holds is built anew: after a lost picture, when a shader turns out to be faulty (once; only if it is faulty again, Safe), and on the way out of a Safe that came from a fault.
+// Without that a shader once built wrong stays, and every way out of Safe leads back into it. The far view begins with the simple one and is made ready again (farFull). lost: the pictures taken at the start are gone, too
+function lookFresh(lost, say) {
+  farDrop(); shadeFresh(); FAR.made = {}; if (FAR.mesh) { farPut(0); if (FAR.old) FAR.old.visible = false; FAR.shown = FAR.easy; } LK.farCap = START.easyCap;
+  const S = new Set(), add = m => { if (Array.isArray(m)) m.forEach(add); else if (m && m.isMaterial) S.add(m); }; scene.traverse(o => { add(o.material); if (o.geometry) delete o.geometry.userData.last; }); MATC.forEach(add); add(lkShelfMat); for (const o of [FAR, POST]) for (const k in o) add(o[k]); if (FAR.U) for (const k of ['unseen', 'end']) add(edgeMat(k)); S.forEach(m => m.dispose());
+  if (lost) { POST.w = 0; POST.okPx = 0; POST.other = null; STILL.whole = false; if (LKGAP.t) LKGAP.t.needsUpdate = true; behind.sync = null; GOOD.r.sync = null; } STILL.kept = false; STILL.dyn = ''; SAFE.seen = 0; FAR.key = FAR.tkey = '';
+  shadersAgain(() => { farRefresh(); if (lost) picturesAgain(); if (say) toast(say, 8000); farFull(); });
+}
+// the pictures that are taken once and kept: what the mirror of the bathroom shows from afar, and what the lobby's stone and its mirror show
+async function picturesAgain() {
+  if (LOB.built) { LOB.env = LD.day; LOB.envT = ldMirror(); MIR.day = -9; LOB.bust++; } const k = START.holdN; for (const s of mirrorSteps()) { await startPause(); if (k !== START.holdN || s) return; }
+}
 // looks at every shader that has been built since the last look, and asks the driver for errors. Returns the first problem or ''
 const shaderDone = p => { const gl = renderer.getContext(), x = gl.getExtension('KHR_parallel_shader_compile'); return !x || gl.getProgramParameter(p.program, x.COMPLETION_STATUS_KHR); };   // asking whether it works would wait for the driver: only once it has finished
 function safeLook(all) {
   if (!renderer) return ''; const gl = renderer.getContext(), ps = renderer.info.programs || []; if (gl.isContextLost && gl.isContextLost()) return ''; let bad = '';
-  if (all || ps.length !== SAFE.seen) { SAFE.seen = ps.length; for (const p of ps) { if (p.safeOk || (SAFE.on && p.safeOld)) continue; if (p.trial && START.prep) { SAFE.seen = -1; continue; } if (!shaderDone(p)) { SAFE.seen = -1; continue; } const d = p.diagnostics, fail = (d && d.runnable === false) || gl.getProgramParameter(p.program, gl.LINK_STATUS) === false; if (fail) { const l = d ? [d.programLog, d.fragmentShader && d.fragmentShader.log, d.vertexShader && d.vertexShader.log].filter(Boolean).join(' | ') : gl.getProgramInfoLog(p.program); if (!bad) bad = 'shader ' + p.name + ': ' + (l || 'no message from the driver'); } else p.safeOk = true; } }
+  if (all || ps.length !== SAFE.seen) { SAFE.seen = ps.length; for (const p of ps) { if (p.safeOk || (SAFE.on && p.safeOld)) continue; if (p.trial && START.prep) { SAFE.seen = -1; continue; } if (!shaderDone(p)) { SAFE.seen = -1; continue; } const d = p.diagnostics, fail = (d && d.runnable === false) || gl.getProgramParameter(p.program, gl.LINK_STATUS) === false; if (fail) { const l = d ? [d.programLog, d.fragmentShader && d.fragmentShader.log, d.vertexShader && d.vertexShader.log].filter(Boolean).join(' | ') : gl.getProgramInfoLog(p.program); if (shadeFault(p, l)) { p.safeOk = true; continue; } if (!bad) bad = 'shader ' + p.name + ': ' + (l || 'no message from the driver'); } else p.safeOk = true; } }
   if (all) { let e, n = 0; while ((e = gl.getError()) && n++ < 6) if (!bad && e !== gl.CONTEXT_LOST_WEBGL) bad = 'driver error 0x' + e.toString(16); }
   return bad;
 }
@@ -128,14 +143,15 @@ LK.warm = async say => {
   T.pr = pr; LK.warmed = true; resize(); LK.warmMs = Math.round(performance.now() - t0); LK.auto.last = 0;
 };
 // while playing: a new shader (a person, the editor, a book in hand) is checked when it turns up
-function safeTick(dt) { if (!scene3 || (SAFE.t += dt) < 1) return; SAFE.t = 0; SAFE.n++; const bad = safeLook(SAFE.n < 4); if (bad && !SAFE.on) goSafe(bad); }
+function safeTick(dt) { if (!scene3 || (SAFE.t += dt) < 1) return; SAFE.t = 0; SAFE.n++; const bad = safeLook(SAFE.n < 4); if (!bad || SAFE.on) return; if (SAFE.fresh || START.hold3D) { if (!START.hold3D) goSafe(bad); return; } SAFE.fresh = 1; safeLog('built afresh: ' + bad); lookFresh(); }
 // the phone took the picture away (memory, other apps): three.js builds everything again, we refill the pictures taken at start-up
 // Only losses in front of him count against a setting: a phone also takes the memory of a page that lies behind another one
 function safeContext(cv) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) SAFE.seenAt = performance.now(); });
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); const seen = !document.hidden && performance.now() - SAFE.seenAt > 3000; SAFE.lost++; if (seen) SAFE.hard++; SAFE.n = 99; farLost(seen);      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); const seen = !document.hidden && performance.now() - SAFE.seenAt > 3000; SAFE.lost++; if (seen) { SAFE.hard++; SAFE.at = SAFE.at.filter(t => performance.now() - t < 180000).concat(performance.now()); } SAFE.n = 99; SAFE.fresh = 0; START.holdN = (START.holdN || 0) + 1; START.hold3D = true; farLost(seen);      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
     safeLog('the phone took the graphics memory away (' + SAFE.lost + ')'); clearTimeout(SAFE.lt); SAFE.lt = setTimeout(() => toast('The picture is gone for the moment. If it does not come back, open the page again.', 6000), 5000); }, false);
   cv.addEventListener('webglcontextrestored', () => { clearTimeout(SAFE.lt); setTimeout(() => { try {
-    POST.w = 0; POST.okPx = 0; STILL.whole = false; POST.other = null; STILL.kept = false; SAFE.seen = 0; renderer.info.programs.forEach(p => { p.safeOk = false; }); if (FAR.t0) { FAR.tkey = ''; } if (LK.quality === 'Auto') { LK.auto.i = Math.max(0, LK.auto.i - 2); lkApplyQ(LKA[LK.auto.i]); }
-    if (LKGAP.t) LKGAP.t.needsUpdate = true; FAR.full = false; FAR.level = 0; FAR.tkey = ''; if (FAR.mesh) FAR.mesh.material = FAR.easy; shadersAgain(() => { farRefresh(); farFull(); }); if (SAFE.hard > 2) goSafe('graphics memory lost ' + SAFE.hard + ' times'); else if (SAFE.hard > 1 && !SAFE.on && LK.quality !== 'Auto' && LK.quality !== 'Safe' && !HELD.far) { const q = LK.quality; hold('qual', { why: 'lost', as: 'Auto', name: q }); START.as = 'Auto'; LK.setQuality('Auto', true); toast('The graphics chip dropped the picture twice with ' + q + ', so Auto is used. Menu, Picture quality, ' + q + ' tries it again.', 8000); } const gl = renderer.getContext(); let n = 0; while (gl.getError() && n++ < 20); } catch (err) { goSafe('after the picture was lost: ' + err.message); } }, 60); }, false);
+    const often = SAFE.at.length, q = LK.quality; if (!SAFE.on && !farBefore() && q === 'Auto' && often > 3) { LK.auto.i = 0; lkApplyQ(LKA[0]); }      // up to three times: everything as it was. A fourth time within three minutes, with nothing else to blame: the lightest picture, and then Safe
+    if (often > 4) goSafe('graphics memory lost ' + often + ' times'); else if (often > 3 && !SAFE.on && q !== 'Auto' && q !== 'Safe' && !HELD.far) { hold('qual', { why: 'lost', as: 'Auto', name: q }); START.as = 'Auto'; LK.setQuality('Auto', true); START.lostSay = 'The graphics chip dropped the picture again and again with ' + q + ', so Auto is used. Menu, Picture quality, ' + q + ' tries it again.'; }
+    lookFresh(true, START.lostSay); START.lostSay = ''; safeLog('the picture is back'); const gl = renderer.getContext(); let n = 0; while (gl.getError() && n++ < 20); } catch (err) { goSafe('after the picture was lost: ' + err.message); } }, 60); }, false);
 }

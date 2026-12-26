@@ -17,7 +17,7 @@ const SHADE = LK.shade = { soft: false, thin: false, pick: { soft: LS.get('softS
 // null: not chosen by him: on, but not at Low quality and not in Safe. held: Auto has taken them away for a while because the pictures came too slowly (1: the shadows, 2: both)
 const shadeWant = k => { const p = SHADE.pick[k]; return p != null ? !!p : !(SAFE.on || LK.quality === 'Low' || LK.quality === 'Safe'); };
 SHADE.want = shadeWant;
-const shadeCan = () => typeof renderer === 'undefined' || !renderer || renderer.capabilities.isWebGL2;     // (an old driver without WebGL 2 does not take its shaders)
+const shadeCan = () => !SHADE.cannot && (typeof renderer === 'undefined' || !renderer || renderer.capabilities.isWebGL2);     // (an old driver without WebGL 2 does not take its shaders)
 function shadeApply() {
   const auto = LK.quality === 'Auto' || LK.quality === 'held', s = shadeWant('soft') && !(auto && SHADE.held >= 1) && shadeCan(), t = shadeWant('thin') && !(auto && SHADE.held >= 2) && !SAFE.on;
   SHADE.soft = s; SHADE.thin = t; if (s && LK.warmed) shadeReady(); if (typeof LOB !== 'undefined') LOB.bust++; if (LK.still) LK.still.dyn = '';
@@ -27,6 +27,10 @@ async function shadeReady() {
   const go = async (k, l) => { if (!l || SHADE.made[k]) return; SHADE.made[k] = 1; try { await shadersFirst(l, null, 60000); } catch (e) { safeLog('soft shadows: ' + e.message); } SHADE.made[k] = 2; }; if (scene && lib && !SHADE.stand) shadeWarm(); await go(0, SHADE.stand && [SHADE.stand, SHADE.stand2, SHADE.stand3]); if (LOB.built) await go(1, shadeLobWarm());
 }
 // light through things comes and goes over a third of a second
+// the chip dropped the picture, or everything is built anew (safe.js, lookFresh): the library's are in the scene and made with the others; the lobby's wait until somebody is there
+const shadeFresh = () => { SHADE.made[1] = 0; SHADE.lstand = null; };
+// one of these shaders does not work on this device: only the shadows stay away, the rest of the picture does not have to go to Safe for it
+function shadeFault(p, why) { const g = renderer.getContext(), l = g.getAttachedShaders(p.program) || []; if (!l.some(q => /uniform vec4 uCap\[/.test(g.getShaderSource(q) || ''))) return false; if (!SHADE.cannot) { SHADE.cannot = true; safeLog('no soft shadows on this device: ' + why); shadeApply(); } return true; }
 function shadeThinTick(dt) { const u = LK.U.uThinOn, w = SHADE.thin ? 1 : 0; if (u.value !== w) { u.value = SHADE.jump ? w : u.value + Math.max(-dt / 0.35, Math.min(dt / 0.35, w - u.value)); if (LOB.on) LOB.bust++; } }
 function shadeMenu() { // the two check boxes under Picture quality: what he wants, not what Auto leaves of it just now
   const a = $('sSoft'), b = $('sThin'); if (!a || !b) return; a.checked = shadeWant('soft'); b.checked = shadeWant('thin');
@@ -59,7 +63,9 @@ float hidden(vec3 o, vec3 l, float L, float R, float e, int from) {
 // what lies close to the body is shaded from all sides: broad and soft around the feet, on the shelf somebody stands at, under somebody who sits; and the narrow dark line where the feet touch
 float apart(vec3 o, int i) { vec4 a = uCap[2 * i], b = uCap[2 * i + 1]; vec3 u = b.xyz - a.xyz, r = o - a.xyz; float s = clamp(dot(r, u) / (dot(u, u) + 1e-6), 0.0, 1.0); return max(length(r - u * s) - mix(a.w, b.w, s), 0.0); }
 float touching(vec3 o) {
-  if (uNC == 0) return 0.0; vec3 u = uBt.xyz - uBo.xyz, r = o - uBo.xyz; float v = 1.0, d = length(r - u * clamp(dot(r, u) / (dot(u, u) + 1e-6), 0.0, 1.0)); if (d > uBo.w + 0.45) return 0.0;
+  float v = 1.0; if (uNC == 0) { for (int i = 0; i < ${SHADE.NP}; i++) { if (i >= uNP) break;     // a book that lies there: too thin for a shadow of its own, but a hand's breadth around it is a little darker
+    vec4 a = uPl[3 * i + 1], b = uPl[3 * i + 2]; vec3 q = o - uPl[3 * i].xyz; float x = max(abs(dot(q, a.xyz)) - a.w, 0.0), y = max(abs(dot(q, b.xyz)) - b.w, 0.0), z = dot(q, cross(a.xyz, b.xyz)); v *= 1.0 - 0.50 * exp(-(x * x + y * y + 0.4 * z * z) / 0.0036) * step(1e-3, a.w); } return 1.0 - v; }
+  vec3 u = uBt.xyz - uBo.xyz, r = o - uBo.xyz; float d = length(r - u * clamp(dot(r, u) / (dot(u, u) + 1e-6), 0.0, 1.0)); if (d > uBo.w + 0.45) return 0.0;
   for (int i = ${SHADE.NC}; i < ${SHADE.NC + SHADE.NS}; i++) { d = apart(o, i) / 0.24; v *= 1.0 - 0.42 * exp(-d * d); }
   for (int i = 0; i < 2; i++) v *= 1.0 - 0.60 * exp(-22.0 * apart(o, i)); return 1.0 - v;
 }
@@ -106,9 +112,9 @@ void main() {
   float e = 0.35 * length(fwidth(vW)) + 0.0015; if (uX.z > 0.5) { gl_FragColor = vec4(1.0); return; }
   vec3 N = normalize(vN), o = vW + N * 0.002; float dl = 0.0, day = 0.0;
   for (int i = 0; i < 8; i++) { if (i >= uNL) break; vec3 l = uLs[i].xyz - vW; float r2 = dot(l, l), r = sqrt(r2), c = dot(N, l) / r; if (c <= 0.0) continue; l /= r; c = uLk[i].x * c / (r2 + 0.03) * (1.0 - smoothstep(uLk[i].y * 0.7, uLk[i].y, r)) - 0.01; if (c <= 0.0) continue; dl += c * (uK.w > 0.5 ? hidden(o, l, r, uLs[i].w, e, ${SHADE.NC}) : hidden(o, l, r, uLs[i].w, e, 0)); }
-  if (uDay.x > 0.01) { float x = vW.x > 6.2 ? 9.1 : 3.2 * clamp(vW.x * 0.5, -1.0, 1.0); vec3 l = vec3(x, 4.0, vW.z) - vW; float r = length(l), c = dot(N, l) / r; if (c > 0.0) day = hidden(o, l / r, r, 1.7, e, ${SHADE.NC}) * (0.50 + 0.40 * c); }
+  if (uDay.x > 0.01) { float x = vW.x > 6.2 ? 9.1 : 3.2 * clamp(vW.x * 0.5, -1.0, 1.0); vec3 l = vec3(x, 4.0, vW.z) - vW; float r = length(l), c = dot(N, l) / r; if (c > 0.0) day = hidden(o, l / r, r, 1.2, e, ${SHADE.NC}) * (0.55 + 0.45 * c); }
   float t = touching(o); if (dl + day + t < 0.004) { gl_FragColor = vec4(1.0); return; }
-  vec2 g = texture2D(tL, vG.xy).ra * vG.zw; g *= g * 4.0; vec2 h = vec2(g.x * (1.0 - day * uK.y), g.y - min(dl, g.y * 0.72) * uK.x), p = curve(g), q = curve(h);
+  vec2 g = texture2D(tL, vG.xy).ra * vG.zw; g *= g * 4.0; vec2 h = vec2(g.x * (1.0 - day * uK.y), g.y - min(dl, g.y * 0.80) * uK.x), p = curve(g), q = curve(h);
   vec3 a = p.x * uDay + p.y * uLamp + uNight * (0.30 + 0.70 * min(1.3, p.x)), b = (q.x * uDay + q.y * uLamp + uNight * (0.30 + 0.70 * min(1.3, p.x))) * (1.0 - t * uK.z);
   a = tone(a * 0.62); b = tone(b * 0.62); gl_FragColor = vec4(clamp((b + grain(gl_FragCoord.xy) / 255.0) / max(a, vec3(0.02)), 0.0, 1.0), 1.0);
 }`;
@@ -308,15 +314,15 @@ function shadeBooks() {
 }
 // the lobby, before it is drawn (lobby.js, lobDraw)
 function shadeLob() {
-  const now = performance.now(), dt = Math.min(0.2, (now - (SHADE.lt || now)) / 1000); SHADE.lt = now; shadeThinTick(dt); if (!LD.scene || !LD.tex.light) return; const on = SHADE.soft && SHADE.made[1] === 2; if (!on && !SHADE.casters.some(c => c.lobby && c.id != null)) { SHADE.jump = false; if (SHADE.lg) SHADE.lg.visible = false; return; }
+  const now = performance.now(), dt = Math.min(0.2, (now - (SHADE.lt || now)) / 1000); SHADE.lt = now; shadeThinTick(dt); if (!LD.scene || !LD.tex.light) return; if (SHADE.soft && !SHADE.made[1] && LK.warmed && !START.hold3D) shadeReady(); const on = SHADE.soft && SHADE.made[1] === 2; if (!on && !SHADE.casters.some(c => c.lobby && c.id != null)) { SHADE.jump = false; if (SHADE.lg) SHADE.lg.visible = false; return; }
   if (!SHADE.lg) { SHADE.lg = new THREE.Group(); SHADE.lg.matrixAutoUpdate = false; } if (SHADE.lg.parent !== LD.scene) LD.scene.add(SHADE.lg); SHADE.lg.visible = true; const key = LD.batches.concat(LD.books).map(m => m.id).join(); if (key !== SHADE.lk) { SHADE.lk = key; for (const c of SHADE.casters) if (c.lobby) for (const q of c.parts) { q.g.dispose(); q.soup = null; } SHADE.lrc = shadeLobby(); }
   const cam = LD.cam, want = on ? [['lob me', 1, c => shadeMe(c, true)]] : [], L = !on ? [] : LOBPEOPLE.list.filter(f => f.m.visible && f !== MIR.f && f.x != null).map(f => [Math.hypot(f.x - cam.position.x, f.z - cam.position.z), f]).sort((a, b) => a[0] - b[0]), last = L.length > SHADE.LMAX ? L[SHADE.LMAX][0] : 1e9;     // (the nearest four, and as the plainer body without arms: its many lamps blur the shadows anyway, and with all pieces six people cost a quarter of the picture)
   for (const [d, f] of L.slice(0, SHADE.LMAX)) { const w = Math.min(1, Math.max(0, (last - d) / 0.8)); if (w > 0) want.push([f, w, c => { if (!SHME.fm) { SHME.fm = Array.from({ length: 14 }, () => new THREE.Matrix4()); SHME.fc = new THREE.Matrix4(); } LBODY.fk(f.b.p, f.p.d, SHME.fm, SHME.fc, 0, 0, 0); shadeJoints(c, SHME.fm, f.p.d.h, true, 0, 0, 0, f.p.d.shX * 0.17); c.np = 0; return true; }]); }
   shadeSlots(want, true, dt); SHADE.jump = false; for (const c of SHADE.casters) if (c.lobby) { c.me = c.id === 'lob me'; } for (const f of LOBPEOPLE.list) if (f.shw) f.shs = 0; let n = 0, live = false; shadeLook(cam); const lamps = LD.B.lamps.filter(l => !l.strip && !l.spot), day = LD.U.uDay.value.x > 0.01, soup = SHADE.lrc;
   for (const c of SHADE.casters) { if (!c.lobby || c.id == null) { if (c.lobby) shadeHide(c); continue; } if (c.w !== c.want) live = true; c.get(c); if (typeof c.id === 'object') { const f = c.id; f.shs = 1; if (f.shw !== c.w) { f.shw = c.w; shadeSpot(f); } else shadeSpot(f); }
     // the two lamps that give this one the most light; the third has none left, so none of them comes or goes at once. Each counts for more than its share: among twelve lamps a true shadow could hardly be seen. far: beyond that its light is lost among the others'
-    const [x, , z] = c.ball, W = lamps.map(l => [l.power / ((l.x - x) ** 2 + (l.y - 1) ** 2 + (l.z - z) ** 2), l]).sort((a, b) => b[0] - a[0]), rest = W.length > 2 ? W[2][0] : 0, U = c.U, R = []; let k = 0; for (const [e, l] of W.slice(0, 2)) { const far = 3.6 * Math.sqrt(l.power); if ((l.x > 6.2) !== (x > 6.2) || Math.hypot(l.x - x, l.z - z) > far) continue; const r = Math.max(l.r, 0.13); U.uLs.value[k].set(l.x, l.y, l.z, r); U.uLk.value[k].set(0.95 * 2.4 * l.power * Math.min(1, (e - rest) / (0.3 * e)), far, 0, 0); k++; R.push([l.x, l.y, l.z, r, far]); } U.uNL.value = k;
-    shadeReach(c, R, Math.min(0, c.box[1]), day ? [[x > 6.2 ? 9.1 : 3.2 * Math.max(-1, Math.min(1, x * 0.5)), 4, z, 1.7]] : null); shadeUniforms(c); U.uK.value.w = c.me ? 0 : 1; if (!shadeSee(c) && !MIR.rect) { shadeHide(c); continue; } const q = shadePart(c, 0, soup); if (!q.m.parent) SHADE.lg.add(q.m); if (shadeFill(q, soup, c.reach)) n++; }
+    const [x, , z] = c.ball, W = lamps.map(l => [l.power / ((l.x - x) ** 2 + (l.y - 1) ** 2 + (l.z - z) ** 2), l]).sort((a, b) => b[0] - a[0]), rest = W.length > 2 ? W[2][0] : 0, U = c.U, R = []; let k = 0; for (const [e, l] of W.slice(0, 2)) { const far = 3.6 * Math.sqrt(l.power); if ((l.x > 6.2) !== (x > 6.2) || Math.hypot(l.x - x, l.z - z) > far) continue; const r = Math.max(l.r, 0.13); U.uLs.value[k].set(l.x, l.y, l.z, r); U.uLk.value[k].set(0.95 * 3.6 * l.power * Math.min(1, (e - rest) / (0.22 * e)), far, 0, 0); k++; R.push([l.x, l.y, l.z, r, far]); } U.uNL.value = k;
+    shadeReach(c, R, Math.min(0, c.box[1]), day ? [[x > 6.2 ? 9.1 : 3.2 * Math.max(-1, Math.min(1, x * 0.5)), 4, z, 1.2]] : null); shadeUniforms(c); U.uK.value.w = c.me ? 0 : 1; if (!shadeSee(c) && !MIR.rect) { shadeHide(c); continue; } const q = shadePart(c, 0, soup); if (!q.m.parent) SHADE.lg.add(q.m); if (shadeFill(q, soup, c.reach)) n++; }
   for (const f of LOBPEOPLE.list) if (f.shw && !f.shs) { f.shw = 0; shadeSpot(f); } if (live) LOB.bust++; SHADE.drawn = n; SHADE.ms = performance.now() - now;
 }
 // how much of a lamp behind an open book in one's own hands comes through its page (0 .. 0.24), for the print of the other side (ledger.js, ledGhost)
