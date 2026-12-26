@@ -10,10 +10,10 @@ const FAR = { crop: true, level: 0, mesh: null, mat: null, on: true, pics: null,
 const REAL = { SR: 1, FR: 1 };                     // real cells: own side, this many segments and floors each way
 function aabbLocal(o, t) { // object AABB in segment-local frame (side 0)
   const M = objMatrix(o, t), b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], v = new THREE.Vector3();
-  partsFor(o, t, true).forEach(p => {
-    p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; if (p.repeat) { const r = p.repeat, e = r.x0 + (r.n - 1) * r.dx; bb.max.x += Math.max(r.x0, e); bb.min.x += Math.min(r.x0, e); }
-    for (let i = 0; i < 8; i++) { v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(M); b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.min(b[2], v.z); b[3] = Math.max(b[3], v.x); b[4] = Math.max(b[4], v.y); b[5] = Math.max(b[5], v.z); } p.geo.dispose();
-  });
+  for (const p of partSizes(o, t)) {
+    let x0 = p.lo[0], x1 = p.hi[0]; if (p.repeat) { const r = p.repeat, e = r.x0 + (r.n - 1) * r.dx; x1 += Math.max(r.x0, e); x0 += Math.min(r.x0, e); }
+    for (let i = 0; i < 8; i++) { v.set(i & 1 ? x1 : x0, i & 2 ? p.hi[1] : p.lo[1], i & 4 ? p.hi[2] : p.lo[2]).applyMatrix4(M); b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.min(b[2], v.z); b[3] = Math.max(b[3], v.x); b[4] = Math.max(b[4], v.y); b[5] = Math.max(b[5], v.z); }
+  }
   return b;
 }
 // behind the gallery wall (rooms, stairwell): real only near the player
@@ -55,10 +55,11 @@ function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to t
   const scn = farPicture.scn || (farPicture.scn = new THREE.Scene()), made = [];
   for (const o of objs) {
     const om = objMatrix(o, t), px = om.elements[12];
-    lkBaked(o, SEGT.matSrc(o, t), partsFor(o, t, true)).forEach(p => {
-      let geo = p.geo; if (p.books || p.mat.opacity < 0.5) { geo.dispose(); return; }   // clear glass would be written into the picture as solid: it hid the face of the clock
-      if (p.repeat) { const r = p.repeat, i0 = Math.max(0, Math.ceil((box[0] - 0.6 - px - r.x0) / r.dx)), i1 = Math.min(r.n - 1, Math.floor((box[1] + 0.6 - px - r.x0) / r.dx)); if (i1 < i0) { geo.dispose(); return; } geo = spread(geo, { x0: r.x0 + i0 * r.dx, dx: r.dx, n: i1 - i0 + 1, skip: r.skip && r.skip.map(i => i - i0) }); }
-      geo.applyMatrix4(om); const m = new THREE.Mesh(geo, p.mat); m.frustumCulled = false; made.push(m);
+    const have = PART.t === t && PART.geo && PART.geo.get(o);      // while the library is being built its shapes are there already (libSteps), else they are made for this
+    (have || lkBaked(o, SEGT.matSrc(o, t), partsFor(o, t, true))).forEach(p => {
+      let geo = p.geo; if (p.books || p.mat.opacity < 0.5) return;   // clear glass would be written into the picture as solid: it hid the face of the clock
+      if (p.repeat) { const r = p.repeat, i0 = Math.max(0, Math.ceil((box[0] - 0.6 - px - r.x0) / r.dx)), i1 = Math.min(r.n - 1, Math.floor((box[1] + 0.6 - px - r.x0) / r.dx)); if (i1 < i0) return; geo = spread(geo, { x0: r.x0 + i0 * r.dx, dx: r.dx, n: i1 - i0 + 1, skip: r.skip && r.skip.map(i => i - i0) }); }
+      if (!p.done) geo.applyMatrix4(om); else if (p.live && keep) geo = geo.clone(); const m = new THREE.Mesh(geo, p.mat); m.frustumCulled = false; if (p.live && !keep) m.userData.live = true; made.push(m);
     });
   }
   const w = box[1] - box[0], h = box[3] - box[2], cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.001, Math.abs(zf - zn));
@@ -70,7 +71,7 @@ function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to t
   renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scn, cam); renderer.setRenderTarget(prt); renderer.setClearColor(cc, ca);
   U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd; U.uLowY.value = was.y;
   made.forEach(m => scn.remove(m)); };
-  FAR.shots = (FAR.shots || 0) + 1; shoot(); if (keep) { if (keep.old) keep.old.forEach(m => m.geometry.dispose()); keep.old = made; return shoot; } made.forEach(m => m.geometry.dispose()); return null;
+  FAR.shots = (FAR.shots || 0) + 1; shoot(); const away = l => l.forEach(m => { if (!m.userData.live) m.geometry.dispose(); }); if (keep) { if (keep.old) away(keep.old); keep.old = made; return shoot; } away(made); return null;
 }
 const farRT = (w, h) => new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: 8, stencilBuffer: false });
 const PIC = { rail: [4.92, 16, -0.47, 1.93], rest: [-0.2, 3.45, 0, 4.0], bay: [0, 3.048, 0, 4.0], ceil: [4.92, 3.2, 0, 0] };   // x from, width, y from, height

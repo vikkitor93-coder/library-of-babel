@@ -98,7 +98,29 @@ fallfast-timed    solo    200  node test/fallfast.js phone,top,chip
 freeze            solo    200  node test/freeze.js $HTML
 turn              solo    150  node test/turn.js $HTML
 lobby-freeze      solo    145  node test/lobby-freeze.js $HTML
+choice-slow       shared  110  ONLY=slow node test/choice.js $HTML
+choice-back       shared  150  ONLY=back node test/choice.js $HTML
+choice-qual       shared  100  ONLY=qual node test/choice.js $HTML
+choice-hang       shared  120  ONLY=hang node test/choice.js $HTML
+choice-lost       shared   90  ONLY=lost node test/choice.js $HTML
+choice-taps       shared   90  ONLY=taps node test/choice.js $HTML
+choice-auto       shared   70  ONLY=auto node test/choice.js $HTML
+speedtest-quick   shared   60  ONLY=quick,fail node test/speedtest.js $HTML
+speedtest-stop    shared   70  ONLY=stop node test/speedtest.js $HTML
+speedtest-phone   shared  130  ONLY=all SIZE=phone node test/speedtest.js $HTML
+speedtest-pc      shared  130  ONLY=all SIZE=pc node test/speedtest.js $HTML
+
 start             solo    240  node test/start.js $HTML
+ahead-rule        shared  100  ONLY=rule,back node test/ahead.js $HTML
+ahead-not         shared  110  ONLY=not node test/ahead.js $HTML
+ahead-lib-a       shared  110  ONLY=lib PART=1/2 node test/ahead.js $HTML
+ahead-lib-b       shared  110  ONLY=lib PART=2/2 node test/ahead.js $HTML
+ahead-lob-a       shared  130  ONLY=lob PART=1/2 node test/ahead.js $HTML
+ahead-lob-b       shared  130  ONLY=lob PART=2/2 node test/ahead.js $HTML
+ahead-both        shared  120  ONLY=both,turn node test/ahead.js $HTML
+ahead-lost        shared  120  ONLY=hide,lost node test/ahead.js $HTML
+ahead-pc          shared  100  SIZE=pc ONLY=rule,turn node test/ahead.js $HTML
+ahead-time        solo    240  LOOKONLY=1 ONLY=time node test/ahead.js $HTML
 speed             solo    105  node test/speed.js $HTML
 lod               solo     55  node test/lod.js $HTML
 gif               solo    150  node test/gif.js

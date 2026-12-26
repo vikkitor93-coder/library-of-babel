@@ -4,7 +4,7 @@
 // error, everything switches to a second, very simple set of shaders: no loops, no screen derivatives, one image per surface, no finishing
 // pass. By hand: Picture quality "Safe", or ?safe=1. ?break=1 breaks the full shaders on purpose, to test exactly this.
 // =====================================================================
-const SAFE = { on: false, why: '', seen: 0, t: 0, n: 0, told: false, brk: /[?&]break=1/.test(location.search), lost: 0 };
+const SAFE = { on: false, why: '', seen: 0, t: 0, n: 0, told: false, hard: 0, seenAt: 0, brk: /[?&]break=1/.test(location.search), lost: 0 };
 LK.safe = SAFE;
 const SAFE_HEAD = LK.EMPT + `
 uniform vec4 uG, uShelf, uGS; uniform vec3 uDay, uNight; uniform vec3 uLampC[4];
@@ -100,7 +100,7 @@ const safeBreak = () => SAFE.brk && !SAFE.on ? '\n this line is broken on purpos
 // into the error log (Dev tools), without the red bar
 function safeLog(m) { try { errLog.push({ t: new Date().toISOString(), msg: 'Picture: ' + String(m).slice(0, 1500) }); while (errLog.length > 50) errLog.shift(); LS.set('err', errLog); } catch (e) { } }
 function goSafe(why, quiet) {
-  if (SAFE.on) return; (renderer && renderer.info.programs || []).forEach(p => { p.safeOld = true; }); SAFE.on = true; SAFE.why = why; LK.q = Object.assign({}, LK.q, { post: false, uq: 0, ns: 1 }); safeApply();
+  if (SAFE.on) return; (renderer && renderer.info.programs || []).forEach(p => { p.safeOld = true; }); SAFE.on = true; SAFE.why = why; farDrop(); if (START.hold3D) { START.holdN++; START.hold3D = false; } LK.q = Object.assign({}, LK.q, { post: false, uq: 0, ns: 1 }); safeApply();
   if (!quiet) { safeLog(why); if (!SAFE.told) { SAFE.told = true; setTimeout(() => toast('This device could not run the full look, using the simple one', 6000), 400); } }
 }
 function leaveSafe() { if (!SAFE.on) return; SAFE.on = false; SAFE.seen = 0; SAFE.n = 0; safeApply(); if (FAR.mesh) { FAR.key = ''; if (LK.warmed) shadersAgain(farRefresh); else farRefresh(); } }
@@ -108,32 +108,35 @@ function leaveSafe() { if (!SAFE.on) return; SAFE.on = false; SAFE.seen = 0; SAF
 const shaderDone = p => { const gl = renderer.getContext(), x = gl.getExtension('KHR_parallel_shader_compile'); return !x || gl.getProgramParameter(p.program, x.COMPLETION_STATUS_KHR); };   // asking whether it works would wait for the driver: only once it has finished
 function safeLook(all) {
   if (!renderer) return ''; const gl = renderer.getContext(), ps = renderer.info.programs || []; if (gl.isContextLost && gl.isContextLost()) return ''; let bad = '';
-  if (all || ps.length !== SAFE.seen) { SAFE.seen = ps.length; for (const p of ps) { if (p.safeOk || (SAFE.on && p.safeOld)) continue; if (!shaderDone(p)) { SAFE.seen = -1; continue; } const d = p.diagnostics, fail = (d && d.runnable === false) || gl.getProgramParameter(p.program, gl.LINK_STATUS) === false; if (fail) { const l = d ? [d.programLog, d.fragmentShader && d.fragmentShader.log, d.vertexShader && d.vertexShader.log].filter(Boolean).join(' | ') : gl.getProgramInfoLog(p.program); if (!bad) bad = 'shader ' + p.name + ': ' + (l || 'no message from the driver'); } else p.safeOk = true; } }
+  if (all || ps.length !== SAFE.seen) { SAFE.seen = ps.length; for (const p of ps) { if (p.safeOk || (SAFE.on && p.safeOld)) continue; if (p.trial && START.prep) { SAFE.seen = -1; continue; } if (!shaderDone(p)) { SAFE.seen = -1; continue; } const d = p.diagnostics, fail = (d && d.runnable === false) || gl.getProgramParameter(p.program, gl.LINK_STATUS) === false; if (fail) { const l = d ? [d.programLog, d.fragmentShader && d.fragmentShader.log, d.vertexShader && d.vertexShader.log].filter(Boolean).join(' | ') : gl.getProgramInfoLog(p.program); if (!bad) bad = 'shader ' + p.name + ': ' + (l || 'no message from the driver'); } else p.safeOk = true; } }
   if (all) { let e, n = 0; while ((e = gl.getError()) && n++ < 6) if (!bad && e !== gl.CONTEXT_LOST_WEBGL) bad = 'driver error 0x' + e.toString(16); }
   return bad;
 }
 // before the first step: build all shaders behind the loading picture, draw once, check, and fall back if need be
 LK.warm = async say => {
-  if (!scene3) return; const gl = renderer.getContext(), wait = () => new Promise(r => setTimeout(r, 30)), t0 = performance.now();
+  if (!scene3) return; const gl = renderer.getContext(), wait = () => breath('world'), t0 = performance.now();
   SAFE.lim = { tex: gl.getParameter(gl.MAX_TEXTURE_SIZE), units: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), vary: gl.getParameter(gl.MAX_VARYING_VECTORS), samples: renderer.capabilities.isWebGL2 ? gl.getParameter(gl.MAX_SAMPLES) : 0 };
   if (/[?&]safe=1/.test(location.search) || LK.quality === 'Safe') goSafe('asked for', true); else if (!renderer.capabilities.isWebGL2) goSafe('no WebGL 2'); else if (SAFE.lim.units < 16 || SAFE.lim.tex < 4096) goSafe('small limits: ' + JSON.stringify(SAFE.lim));
-  const pr = T.pr; T.pr = 0.3; resize();                                   // small pictures: this is about the shaders, not the pixels
+  const pr = T.pr; T.pr = 0.3; resize(); try {                                   // small pictures: this is about the shaders, not the pixels
   // no call that waits for the driver may follow a heavy picture, or the page stands still until that is done: so first all shaders, then the table of the far view alone
-  if (!SAFE.on) { await shadersFirst(warmList(), say); START.log.push(['programs', renderer.info.programs.length]); }
+  if (!SAFE.on) { await shaderAsk(await inPieces(warmSteps(), 'world')); START.log.push(['programs', renderer.info.programs.length]); }
+  await inPieces(npcSteps(), 'world'); await inPieces(useSteps(), 'world');      // who is near, and every shape to the chip: a few at a time, so that the first picture finds all of it there
   for (let go = 0; go < 2; go++) {
     if (say) say('Lighting the lamps…'); await wait(); while (gl.getError()) if (gl.isContextLost()) break;
     try { render(); if (say) say('Filling the shelves…'); await wait(); START.log.push(['programs', renderer.info.programs.length]); await chipDone(60000); render(); await chipDone(60000); if (!SAFE.on && POST.rt && !STILL.whole && !stillStore()) STILL.on = false; renderer.setRenderTarget(null); } catch (e) { goSafe('drawing failed: ' + e.message); continue; }
     const bad = safeLook(true); if (!bad) break; if (SAFE.on) { safeLog('the simple look has a problem too: ' + bad); break; } goSafe(bad);
   }
-  T.pr = pr; LK.warmed = true; resize(); LK.warmMs = Math.round(performance.now() - t0); LK.auto.last = 0;
+  LK.warmed = true; } finally { T.pr = pr; } resize(); LK.warmMs = Math.round(performance.now() - t0); LK.auto.last = 0;
 };
 // while playing: a new shader (a person, the editor, a book in hand) is checked when it turns up
 function safeTick(dt) { if (!scene3 || (SAFE.t += dt) < 1) return; SAFE.t = 0; SAFE.n++; const bad = safeLook(SAFE.n < 4); if (bad && !SAFE.on) goSafe(bad); }
 // the phone took the picture away (memory, other apps): three.js builds everything again, we refill the pictures taken at start-up
+// Only losses in front of him count against a setting: a phone also takes the memory of a page that lies behind another one
 function safeContext(cv) {
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); SAFE.lost++; SAFE.n = 99; farLost();      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
-    safeLog('the phone took the graphics memory away (' + SAFE.lost + ')'); clearTimeout(SAFE.lt); SAFE.lt = setTimeout(() => toast('The picture is gone for the moment. If it does not come back, open the page again.', 6000), 5000); }, false);
-  cv.addEventListener('webglcontextrestored', () => { clearTimeout(SAFE.lt); setTimeout(() => { try {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) SAFE.seenAt = performance.now(); });
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); const seen = !document.hidden && performance.now() - SAFE.seenAt > 3000; SAFE.lost++; aheadLost(seen); if (seen && !veiled()) SAFE.hard++; SAFE.n = 99; farLost(seen && !veiled());      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
+    safeLog('the phone took the graphics memory away (' + SAFE.lost + ')'); clearTimeout(SAFE.lt); SAFE.lt = setTimeout(() => { if (!FP.on) toast('The picture is gone for the moment. If it does not come back, open the page again.', 6000); }, 5000); }, false);
+  cv.addEventListener('webglcontextrestored', () => { clearTimeout(SAFE.lt); setTimeout(() => { try { if (!START.done) return;      // whoever was building begins again (worldGo, lobReady)
     POST.w = 0; POST.okPx = 0; STILL.whole = false; POST.other = null; STILL.kept = false; SAFE.seen = 0; renderer.info.programs.forEach(p => { p.safeOk = false; }); if (FAR.t0) { FAR.tkey = ''; } if (LK.quality === 'Auto') { LK.auto.i = Math.max(0, LK.auto.i - 2); lkApplyQ(LKA[LK.auto.i]); }
-    if (LKGAP.t) LKGAP.t.needsUpdate = true; FAR.full = FAR.asked = false; FAR.level = 0; FAR.tkey = ''; if (FAR.mesh) FAR.mesh.material = FAR.easy; shadersAgain(() => { farRefresh(); farFull(); }); if (SAFE.lost > 2) goSafe('graphics memory lost ' + SAFE.lost + ' times'); const gl = renderer.getContext(); let n = 0; while (gl.getError() && n++ < 20); } catch (err) { goSafe('after the picture was lost: ' + err.message); } }, 60); }, false);
+    if (LKGAP.t) LKGAP.t.needsUpdate = true; FAR.full = false; FAR.level = 0; FAR.tkey = ''; if (FAR.mesh) FAR.mesh.material = FAR.easy; shadersAgain(() => { farRefresh(); farFull(); }); if (SAFE.hard > 2) goSafe('graphics memory lost ' + SAFE.hard + ' times'); else if (SAFE.hard > 1 && !SAFE.on && LK.quality !== 'Auto' && LK.quality !== 'Safe' && !HELD.far) { const q = LK.quality; hold('qual', { why: 'lost', as: 'Auto', name: q }); START.as = 'Auto'; LK.setQuality('Auto', true); toast('The graphics chip dropped the picture twice with ' + q + ', so Auto is used. Menu, Picture quality, ' + q + ' tries it again.', 8000); } const gl = renderer.getContext(); let n = 0; while (gl.getError() && n++ < 20); } catch (err) { goSafe('after the picture was lost: ' + err.message); } }, 60); }, false);
 }

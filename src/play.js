@@ -237,9 +237,9 @@ function frame(now) {
   if (replay) replayStep(now);
   /*@/dev*/
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
-  fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(dt); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
+  fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
   if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
-  if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else { render(); shotTick(now); } }
+  if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else if (!goodRests(now)) { render(); goodDrawn(now); shotTick(now); } }
   SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;
 }
 // Behind a half-open panel (shelf, note, kiosk) the view may use about a fifth of the graphics chip's time. At full rate a

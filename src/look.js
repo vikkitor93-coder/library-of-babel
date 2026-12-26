@@ -45,19 +45,23 @@ function lkTexture(name) {
   const t = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.name = name; t.anisotropy = 8;
   LK.TEX[name] = t; return t;
 }
+const picBlob = async url => { const m = /^data:([^;,]*);base64,/.exec(url); return m ? new Blob([b64u8(url.slice(m[0].length))], { type: m[1] }) : (await fetch(url)).blob(); };
 function lkLoadImages() {
   const has = typeof ART_IMG !== 'undefined' ? ART_IMG : {};
   return Promise.all(Object.keys(LKIMG).map(n => new Promise(res => {
-    const t = lkTexture(n), done = im => { t.image = n === 'leather' ? lkSlopes(im) : im; t.needsUpdate = true; res(); };
+    const t = lkTexture(n), done = im => { t.image = im; t.needsUpdate = true; res(); };
     if (!has[n]) { done(lkStandIn(n)); return; }
-    const im = new Image(); im.onload = () => { (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => done(im)); }; im.onerror = () => done(lkStandIn(n)); im.src = has[n];
+    const plain = () => { const im = new Image(); im.onload = () => { (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => n === 'leather' ? lkSlopes(im) : im).then(done); }; im.onerror = () => done(lkStandIn(n)); im.src = has[n]; };
+    if (n === 'leather' || typeof createImageBitmap === 'undefined' || window.__plainPics) { plain(); return; }
+    // unpacked away from the page's own thread, and upside down already, as the chip wants it: handing it over is then a mere copy (an <img> is unpacked once more while it is handed over)
+    picBlob(has[n]).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' })).then(im => { if (!im.width) throw 0; t.flipY = false; done(im); }).catch(plain);
   })));
 }
-// the leather comes as a height picture (grey, small). Worked out once here: R, G = how the surface tilts across and up, B = how high it lies
-function lkSlopes(im) {
+// the leather comes as a height picture (grey, small). Worked out once here, some rows at a time: R, G = how the surface tilts across and up, B = how high it lies
+async function lkSlopes(im) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const id = g.getImageData(0, 0, w, h), d = id.data, z = new Uint8Array(w * h);
   for (let i = 0; i < z.length; i++) z[i] = d[i * 4]; const cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
-  for (let y = 0; y < h; y++) { const u = (y ? y - 1 : h - 1) * w, l = (y < h - 1 ? y + 1 : 0) * w, r = y * w; for (let x = 0; x < w; x++) { const i = (r + x) * 4; d[i] = cl(128 - (z[r + (x < w - 1 ? x + 1 : 0)] - z[r + (x ? x - 1 : w - 1)]) * 0.55); d[i + 1] = cl(128 - (z[u + x] - z[l + x]) * 0.55); d[i + 2] = z[r + x]; } }
+  for (let y = 0; y < h; y++) { if (y % 48 === 47) await startPause(); const u = (y ? y - 1 : h - 1) * w, l = (y < h - 1 ? y + 1 : 0) * w, r = y * w; for (let x = 0; x < w; x++) { const i = (r + x) * 4; d[i] = cl(128 - (z[r + (x < w - 1 ? x + 1 : 0)] - z[r + (x ? x - 1 : w - 1)]) * 0.55); d[i + 1] = cl(128 - (z[u + x] - z[l + x]) * 0.55); d[i + 2] = z[r + x]; } }
   g.putImageData(id, 0, 0); return c;
 }
 
@@ -974,7 +978,7 @@ LK.outFor = pr => SAFE.on || !LK.warmed || LK.outPlain ? pr : LK.big() ? LK.capp
 LK.setFull = on => { LK.full = !!on; LS.set('fullSharp', LK.full); lkApplyQ(LK.q); };
 function lkApplyQ(q) { LK.q = q; if (LK.still) LK.still.hi = false; LK.repR = q.rep; T.pr = window.__forcePR || LK.prFor(q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
 LK.setQuality = (name, quiet) => {
-  const k = LK.qualityNames.find(n => n.toLowerCase() === String(name).toLowerCase()) || 'Auto'; LK.quality = k; if (!quiet) LS.set('quality', k); if (k === 'Safe') { lkApplyQ(LKQ.Medium); goSafe('asked for', true); return; } if (!quiet) leaveSafe();
+  const k = LK.qualityNames.find(n => n.toLowerCase() === String(name).toLowerCase()) || 'Auto'; LK.quality = k; if (!quiet) { LS.set('quality', k); qualityPicked(k); } if (k === 'Safe') { lkApplyQ(LKQ.Medium); goSafe('asked for', true); return; } if (!quiet) leaveSafe();
   if (k === 'Auto') { Object.assign(LK.auto, { n: 0, sum: 0, good: 0, kept: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); } else lkApplyQ(LKQ[k]);
 };
 // Auto: watches how long frames really take. Too slow: down at once (first the resolution, on the lowest steps also features), far too slow:

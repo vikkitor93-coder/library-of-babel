@@ -238,7 +238,7 @@ function ledClose(now) {
 function ledToggle() { if (LEDG.want) { ledClose(); immLookAgain(); } else ledOpen(); }
 function ledRefresh(page) { if (!LEDG.rig) return; if (page == null) { LEDG.stamp++; LEDG.rig.stale = LEDG.stamp; } else LEDG.dirty.add(page); }
 function ledBuild() { if (LEDG.rig || !scene3) return; LEDG.rig = ledRig({ W: LEDG.W, H: LEDG.H, T: LEDG.T, B: LEDG.B, G: LEDG.G, tab: LEDG.TAB, tabs: LD_TABS.length, ribbon: true, mark: true }); camera.add(LEDG.rig.root); }
-function ledWarm() { try { ledBuild(); bookBuild(); watchBuild(); } catch (e) { logError('Ledger: ' + e.message); } }   // start.js: made before the shaders are prepared (its materials are the carried books' own)
+function* ledWarm() { try { ledBuild(); yield; bookBuild(); yield; watchBuild(); yield; } catch (e) { logError('Ledger: ' + e.message); } }   // start.js: made before the shaders are prepared (its materials are the carried books' own)
 function ledFrame(dt) {
   if (!LEDG.rig) { if (IMM.on && scene3 && !FP.on) ledBuild(); if (!LEDG.rig) return; }
   const r = LEDG.rig, sp = ledCalm() ? 1 : dt / 0.38; LEDG.open += Math.max(-sp, Math.min(sp, LEDG.want - LEDG.open)); if (LEDG.open < 0.001) LEDG.open = 0;

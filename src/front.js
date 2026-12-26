@@ -280,17 +280,17 @@ function frontAct(what, id) {
   else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else if (what === 'show') BabelFound.front(id); else MyB.act(what, id);
 }
 function frontDone(saved) { // the library is ready: the way in answers
-  FP.ready = true; FP.work = frontSpot; FP.spots(); START.been = !!saved && saved.been !== false; FP.used = START.been; $('loading').classList.add('still'); frontGoal(!!(saved && saved.lob)); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else if (w) frontAct(w[0], w[1]);
+  FP.ready = true; FP.work = frontSpot; FP.spots(); START.been = !!saved && saved.been !== false; FP.used = START.been; $('loading').classList.add('still'); frontGoal(!!(saved && saved.lob)); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else if (w) frontAct(w[0], w[1]); aheadGo();
 }
 // where the way in leads: back to where he was, in the library or in the lobby; the first time to the start of the library
-function frontGoal(lobby) { if (window.__noLobby || LOB.failed) lobby = false; FP.goal = lobby ? 'lobby' : 'library'; FP.isBack = START.been || LOB.built || !!lobby; FP.setIn(FP.isBack ? 'Go on where you were' : 'Walk in', FP.isBack ? lastLine() : ''); FP.home(); if (FP.after) FP.after(); }
+function frontGoal(lobby) { if (window.__noLobby || LOB.failed) lobby = false; FP.goal = lobby ? 'lobby' : 'library'; FP.isBack = START.been || !!LOB.seen || !!lobby; FP.setIn(FP.isBack ? 'Go on where you were' : 'Walk in', FP.isBack ? lastLine() : ''); FP.home(); if (FP.after) FP.after(); }
 function frontIn() { if (FP.goal === 'lobby') { lobGo(); return; } closeAll(); frontGone(); const p = FP.pend; FP.pend = null; if (p) bookBack(p); }   // back to where he was; the book he had open there opens again
 function frontGone() {
   if (!FP.on || !FP.ready) return; FP.used = true; if (!START.done) { FP.skip(); $('loading').classList.remove('gone', 'hidden', 'still'); updateHud(true); worldGo(); return; }     // the first time: the library is built now, behind the drawing of the galleries
   FP.on = false; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop();
 }
 function frontShow(view) { // from the menu, or on coming back. view: 'books' for that page
-  const was = !!(LOB.on || LOB.opening || !START.been && LOB.built); placeShot(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); if (LOB.on) { LOB.kept = true; lobClose(); START.want = false; } document.body.classList.add('infront'); FP.show(view || 'home'); $('loading').classList.add('still'); frontGoal(was); saveSoon();
+  const was = !!(LOB.on || LOB.opening || !START.been && LOB.seen); placeShot(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); if (LOB.on) { LOB.kept = true; lobClose(); START.want = false; } document.body.classList.add('infront'); FP.show(view || 'home'); $('loading').classList.add('still'); frontGoal(was); saveSoon(); aheadGo();
 }
 $('bFront').onclick = () => frontShow();
 FP.act = frontAct; if (FP.on) document.body.classList.add('infront');
