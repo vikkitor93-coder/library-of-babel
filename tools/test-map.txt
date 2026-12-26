@@ -34,7 +34,7 @@
 ^src/sound\.js$                        : sound
 ^src/(books|voice)\.js$                : ui easyread titles
 ^src/(front|front-page|front-life)\.js$|^src/front\.css$ : front-read front-codes hover first
-^src/first(-app)?\.(js|css)$|^src/first/ : first front-read hover start freeze found
+^src/first(-app)?\.(js|css)$|^src/first/ : first first-fit front-read hover start freeze found
 ^src/front-(type|books)\.js$|^books/   : front-type front-tales front-read
 ^src/(front-font|fonts)\.css$          : ui front-read
 ^src/series                            : rows front-read

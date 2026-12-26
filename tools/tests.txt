@@ -53,6 +53,7 @@ front-codes       shared   80  ONLY=life,codes,hot,small,sizes node test/front.j
 first-look        shared   90  ONLY=a,s,d node test/first.js $HTML
 first-back        shared   90  ONLY=b node test/first.js $HTML
 first-open        shared  110  ONLY=o,w node test/first.js $HTML
+first-fit         shared   60  node test/first-fit.js $HTML
 easyread          shared  150  node test/easyread.js
 easyread-pairs    shared  150  node test/easyread-pairs.js
 ui                shared   35  node test/ui.js
