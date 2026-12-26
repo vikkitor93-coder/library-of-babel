@@ -275,7 +275,7 @@ function init3D() {
   if (typeof THREE === 'undefined') { toast('3D could not load. Map, finder and books still work.', 5000); return false; }
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
   renderer.setPixelRatio(T.pr); safeContext($('gl'));
-  lkInit(renderer); LK.setQuality(LS.get('quality', 'Auto'), true); scene = new THREE.Scene();
+  lkInit(renderer); LK.setQuality(START.as || LS.get('quality', 'Auto'), true); scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 900); camera.rotation.order = 'YXZ';
   raycaster = new THREE.Raycaster();
   renderer.debug.checkShaderErrors = false;   // asking would make the page wait for the driver; safeLook (safe.js) asks when the shaders are done

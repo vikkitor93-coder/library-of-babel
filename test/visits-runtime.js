@@ -13,7 +13,7 @@ let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS
   for (let i = 0; i < 3; i++) await post('/v', { k: 1, n: 1, a: 0, dev: 0 });
   await post('/v', { k: 1, a: 60, s: 60, p: [60, 0, 0, 0], len: [0, 1], on: 1 });
   const q = JSON.parse((await post('/q', { w: KEY })).t), ask = async b => { const x = await post('/q', { t: q.t, p: 'visits', b }); return { status: x.status, d: JSON.parse(x.t) }; };
-  r = await ask({ span: '7' }); ok('the sums are read through the desk', r.status === 200 && r.d.total.v === 4 && r.d.total.s === 60 && r.d.total.len.join() === '3,1,0,0,0' && r.d.live >= 1, r.d);
+  r = await ask({ span: 'week' }); ok('the sums are read through the desk', r.status === 200 && r.d.total.v === 4 && r.d.total.s === 60 && r.d.total.len.join() === '3,1,0,0,0' && r.d.live >= 1, r.d);
   r = await ask({ wipe: true }); const after = await ask({ span: 'all' }); ok('and deleted', r.status === 200 && after.d.total.v === 0 && !after.d.days.length, after.d);
   await mf.dispose(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })();

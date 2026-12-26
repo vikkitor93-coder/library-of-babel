@@ -87,7 +87,10 @@ const SMALL_PLACES = { AD: [42.5, 1.6], AG: [17.1, -61.8], AI: [18.2, -63.1], AS
   TK: [-9.2, -171.8], TO: [-21.2, -175.2], TV: [-8.5, 179.2], VA: [41.9, 12.45], VC: [13.2, -61.2], VG: [18.4, -64.6], VI: [18.3, -64.9], WF: [-13.3, -176.2], WS: [-13.8, -172], YT: [-12.8, 45.2] };
 for (const [code, [lat, lon]] of Object.entries(SMALL_PLACES)) if (!shapes.has(code)) dots[code] = at(lon, lat).map(Math.round);
 
-const world = JSON.stringify({ w: WIDTH, h: HEIGHT, c: Object.fromEntries([...shapes].sort().filter(([, d]) => d)), dot: Object.fromEntries(Object.entries(dots).sort()) });
+// the edge of the world as this projection draws it, between the same latitudes: the ground the map stands on
+const side = lon => Array.from({ length: 37 }, (_, i) => at(lon, NORTH - (NORTH - SOUTH) * i / 36).map(Math.round));
+const edge = 'M' + side(180).concat(side(-180).reverse()).map(p => p.join(' ')).join('L') + 'z';
+const world = JSON.stringify({ w: WIDTH, h: HEIGHT, edge, c: Object.fromEntries([...shapes].sort().filter(([, d]) => d)), dot: Object.fromEntries(Object.entries(dots).sort()) });
 fs.writeFileSync(OUT, '// Made by tools/worldmap.js of the game; do not edit by hand. The flat map of the desk\'s "Visitors" page.\n'
   + '// Country shapes: Natural Earth 1:110m (public domain, naturalearthdata.com), by way of the npm package world-atlas 2.0.2\n'
   + '// (ISC licence, Copyright 2013-2019 Michael Bostock), projected (Equal Earth), simplified and rounded here.\n'
