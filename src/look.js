@@ -828,16 +828,16 @@ function postMat(fs, u, ext) { return new THREE.ShaderMaterial({ uniforms: u, ve
 function postInit() {
   POST.scn = new THREE.Scene(); POST.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   POST.quad = new THREE.Mesh(g, null); POST.quad.frustumCulled = false; POST.scn.add(POST.quad); const V2 = () => new THREE.Vector2(), V3 = () => new THREE.Vector3();
-  // first step down (4x): keep what the materials marked as light (alpha), plus a little of anything nearly white: four reads, each the mean of four pixels. At night (dy below 1) only lamps glow, and
-  // where there is one (a read with more than the table's mark) all sixteen pixels are read by themselves, and each gives as much light as is lamp in it. A far lamp is a dot of a few pixels: from
-  // means of colours and marks it got up to sixteen times the glow when it stood just between them as when it stood across them, and its halo blinked with every hair the view moved
-  POST.down0 = postMat(`uniform sampler2D t; uniform vec2 px; uniform float dy; float seen = 0.0;
-    vec3 f(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; float w = max(0.0, dot(l, vec3(0.3, 0.5, 0.2)) - 0.93), a = max(0.0, 1.0 - c.a - ${POST.mark}); seen = max(seen, a); if (dy < 0.999) a *= dy; return l * a * 1.55 + l * w * 0.5; }
-    vec3 one(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; float g = max(0.0, 1.0 - c.a - ${POST.glow}) / (1.0 - ${POST.glow}); return l * g / max(max(l.r, max(l.g, l.b)), max(g, 0.02)); }
+  // first step down (4x): keep what the materials marked as light (alpha), plus a little of anything nearly white. At night (dy below 1), when only lamps glow, every pixel is read by itself, one
+  // read for each, and gives as much light as is lamp in it. A far lamp is a dot of a few pixels: from colours and marks averaged beforehand, as by day (four reads for sixteen pixels), it got up
+  // to sixteen times the glow when it stood just between them as when it stood across them, and its halo blinked with every hair the view moved
+  POST.down0 = postMat(`uniform sampler2D t; uniform vec2 px; uniform float dy;
+    vec3 f(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; float w = max(0.0, dot(l, vec3(0.3, 0.5, 0.2)) - 0.93), a = 1.0 - c.a; if (dy < 0.999) a = max(0.0, a - ${POST.glow}) / (1.0 - ${POST.glow}); return l * max(0.0, a - ${POST.mark}) * 1.55 + l * w * 0.5; }
+    vec3 one(vec2 o) { vec4 c = texture2D(t, vUv + o * px); vec3 l = c.rgb * c.rgb; float g = max(0.0, 1.0 - c.a - ${POST.glow}) / (1.0 - ${POST.glow}); return l * (g * 1.26 / max(max(l.r, max(l.g, l.b)), max(g, 0.02)) + max(0.0, dot(l, vec3(0.3, 0.5, 0.2)) - 0.93) * 0.5); }
     void main() {
-      vec3 s = 0.25 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0))), n = vec3(0.0); float m = dy < 0.999 && seen > 0.002 ? 16.0 : 0.0;
-      for (int i = 0; i < 16; i++) { float k = float(i), y = floor(k * 0.25); if (k >= m) break; n += one(vec2(k - 4.0 * y, y) - 1.5); }
-      gl_FragColor = vec4(sqrt((s + n * (1.26 / 16.0) * (1.0 - dy)) * 0.5), 1.0);
+      vec3 s = vec3(0.0), n = s; if (dy > 0.0) s = 0.25 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0)));
+      if (dy < 0.999) { for (int i = 0; i < 16; i++) { float k = float(i), y = floor(k * 0.25); n += one(vec2(k - 4.0 * y, y) - 1.5); } s = mix(n * 0.0625, s, dy); }
+      gl_FragColor = vec4(sqrt(s * 0.5), 1.0);
     }`, { t: { value: null }, px: { value: V2() }, dy: { value: 1 } });
   POST.down = postMat('uniform sampler2D t; uniform vec2 px; vec3 f(vec2 o) { vec3 c = texture2D(t, vUv + o * px).rgb; return c * c; } void main() { gl_FragColor = vec4(sqrt(0.5 * f(vec2(0.0)) + 0.125 * (f(vec2(-1.0, -1.0)) + f(vec2(1.0, -1.0)) + f(vec2(-1.0, 1.0)) + f(vec2(1.0, 1.0)))), 1.0); }', { t: { value: null }, px: { value: V2() } });
   // step up: soften and add the wider glow
