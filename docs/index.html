@@ -13674,7 +13674,11 @@ function skColumn(C, p, off, n) { // the places of the next n letters down the c
 }
 function skArticle(b, x) { // the letters of an article: what the page has no letter for is left out there, so the two are laid side by side and joined again after a gap
   if (x.a == null) return null; const at = [], f = frontFold(x.t, at), F = []; for (let j = 0; j < f.length; j++) if (f[j] !== ' ') F.push(j); const C = b.content, L = skColumn(C, b.fb.spots[x.a][0], b.fb.spots[x.a][1], F.length + 40), P = [], T = [], same = (i, j) => i < L.length && j < F.length && C[L[i]] + 32 === f.charCodeAt(F[j]);
-  for (let i = 0, j = 0; i < L.length && j < F.length;) { if (same(i, j)) { P.push(L[i++]); T.push(at[F[j++]]); continue; } let d = 1; for (; d < 60; d++) { let q = 0; while (q < 4 && same(i, j + d + q)) q++; if (q === 4) { j += d; break; } q = 0; while (q < 4 && same(i + d + q, j)) q++; if (q === 4) { i += d; break; } } if (d === 60) break; }
+  const A = b.fb.arts[x.a]; let i = 0, j = 0;
+  if (A.latin && A.latin !== A.word && frontCant(A.word).length) { // the head stands on the page in Latin letters only: they are dealt out over the word as it is really written, and the bracket after it is passed over
+    const W = [], n = A.head.replace(/ /g, '').length; for (let q = 0; q < x.h; q++) if (x.t[q] !== ' ') W.push(q); for (; i < n && i < L.length; i++) { P.push(L[i]); T.push(W[i === n - 1 ? W.length - 1 : Math.floor(i * W.length / n)]); } const from = x.h + A.latin.length + 3; while (j < F.length && at[F[j]] < from) j++;
+  }
+  while (i < L.length && j < F.length) { if (same(i, j)) { P.push(L[i++]); T.push(at[F[j++]]); continue; } let d = 1; for (; d < 60; d++) { let q = 0; while (q < 4 && same(i, j + d + q)) q++; if (q === 4) { j += d; break; } q = 0; while (q < 4 && same(i + d + q, j)) q++; if (q === 4) { i += d; break; } } if (d === 60) break; }
   return P.length ? { P, T } : null;
 }
 // every letter of a block that is not a blank: P = its place in the book, T = its place in the block's text. null: the block cannot be matched (the contents)
