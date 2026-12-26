@@ -7,7 +7,8 @@
 ^src/lobby\.js$                        : lobby lobbyclick notes
 ^src/lobby-(geo|gi|draw)\.js$          : lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
 ^src/lobby-(bake|edit)\.js$            : lobby-phone-gep lobby-pc-gep lobby-mirror
-^src/lobby-wall\.js$                   : lobby-phone-gep lobby-pc-gep gif-gallery paint-share
+^src/hang\.js$                          : hang gif-gallery paint-share paint-import
+^src/lobby-wall\.js$                   : lobby-phone-gep lobby-pc-gep gif-gallery paint-share hang
 ^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp body-cost body-proto lobby-mirror
 ^src/lobby-mp\.js$                     : mp body-proto body-say notes
 ^src/lobby-body\.js$                   : body lobby-mirror-pack mp-first lobby-phone-gep
@@ -45,13 +46,15 @@
 ^src/numbers\.js$                      : numbers titles
 ^src/share(-app|-model)?\.js$          : share paint-share found
 ^src/store\.js$                        : site paint-share gif-gallery
-^src/paint\.(js|css)$                  : paint paint-share paint-import
-^src/paint-import\.js$                 : paint-import
+^src/paint\.(js|css)$                  : paint paint-share paint-import hang-photo hang-gif hang-own
+^src/paint-import\.js$                 : paint-import hang-photo
 ^src/letterpic(-ui)?\.(js|css)$        : letterpic gif paint-import
-^src/(flipbook|gif-import)\.js$        : gif gif-gallery
-^src/gal\.js$                          : lobby-phone-gep gif-gallery
+^src/(flipbook|gif-import)\.js$        : gif gif-gallery hang-gif
+^src/gal\.js$                          : lobby-phone-gep gif-gallery hang
 ^src/wholebook\.js$                    : wholebook
 ^src/map\.js$                          : mapfix edges-map
+^src/(share|share-app|names-app)\.js$ : names
+^src/names-app\.js$                     : share profile coll
 ^src/(math|worker|rows-math)\.js$      : address numbers rows share
 ^src/(coll|coll-app|babelfile)\.js$           : coll profile share
 ^src/(profile|keys|front-page|mybooks|share|share-app|publish)\.js$ : coll
@@ -64,13 +67,15 @@
 ^src/(editor|publish)\.js$             : site door
 ^src/art-(gi|img)\.js$                 : world lod lobby-phone-a
 ^build\.py$                            : site door start
-^servers/                              : door-worker books-worker found-worker store-runtime door found
+^servers/                              : door-worker books-worker found-worker names-worker pictures-worker line-runtime store-runtime door found names visits-worker visits-runtime visits-desk
+^src/visits\.js$                        : visits-page
+^test/(worker-src|wrangler-config)\.js$ : door-worker books-worker found-worker names-worker pictures-worker line-runtime store-runtime door found visits-worker visits-runtime gif-gallery paint-share
 ^vendor/                               : full
 ^test/slow\.js$                        : freeze turn lobby-freeze choice speedtest
 ^test/fbloop\.js$                      : lobby-phone-a mp-first
-^test/door-kv\.js$                     : door-worker books-worker found-worker door
+^test/door-kv\.js$                     : door-worker books-worker found-worker names-worker door names
 ^test/front-care\.js$                  : front-tales
 ^test/places\.js$                       : door gif-gallery paint-share mp
 ^test/.*\.(txt|json)$|^test/node_modules$ : -
 ^(tools|bake|docs|ci|\.github)/|\.md$|^\.gitignore$ : -
-^src/found\.js$                        : found front-read ui first
+^src/found\.js$                        : found front-read ui first hang-own
