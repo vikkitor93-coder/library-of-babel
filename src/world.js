@@ -225,9 +225,11 @@ function* libSteps(first) {
   lkUniforms(TPL); yield* farSteps(first); PART.geo = null; yield;
   COL.boxes = solidBoxes(TPL); COL.doors = doorBoxes(TPL); COL.key = '';
   EDGE.key = '';
-  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); yield; if (first && later('people', npcLater)) NPC.hold = true; else if (typeof npcRebuild === 'function') { NPC.hold = false; yield* npcShapes(); npcRebuild(); } yield 'draw';
-  if (!first || Math.abs(st.z) > wallZ() - 2 || !later('mirror', () => inPieces(mirrorSteps(true), 'world', null, 'mirror'))) yield* mirrorSteps();
+  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); yield; if (!first || !later('aim', () => inPieces(sphereSteps(), 'world', null, 'aim'))) yield* sphereSteps(); if (first && later('people', npcLater)) NPC.hold = true; else if (typeof npcRebuild === 'function') { NPC.hold = false; yield* npcShapes(); npcRebuild(); } yield 'draw';
+  if (!first || Math.abs(st.z) > wallZ() || !later('mirror', () => inPieces(mirrorSteps(true), 'world', null, 'mirror'))) yield* mirrorSteps();
 }
+// how far each shape reaches, before the first look at what he aims at asks for all of them at once
+function* sphereSteps() { for (const m of lib.children) if (m.geometry && !m.geometry.boundingSphere) { m.geometry.computeBoundingSphere(); yield; } }
 // the mirror reflects a snapshot of the bathroom (one small cube render per rebuild) until you are in the room (then it is live)
 function bakeMirror() { runAll(mirrorSteps()); }
 function* mirrorSteps(soft) { // soft: he is in the library already: the shaders with a mirrored picture are asked for before they are needed
@@ -300,8 +302,8 @@ function init3D() {
 }
 // the editor's own scene: same materials, its draft's sizes and lamps (three.js lights are not used any more)
 function makeLights(t) { LK.lampTpl = null; return []; }
-function resize() {
-  LK.sized(); if (!renderer) return; const w = LK.vw(), h = LK.vh(); if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
+function resize(e) {
+  if (e || !LK.area0) LK.sized(); if (!renderer) return; const w = LK.vw(), h = LK.vh(); if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
   if (!LOB.on) { const c = LK.sizeOf(LK.outFor(T.pr), new THREE.Vector2()), k = (c.x + 0.02) / w; renderer.setDrawingBufferSize(w, (c.y + 0.02) / k, k); STILL.kept = false; STILL.dyn = ''; /* exactly c.x x c.y pixels */ } camera.aspect = w / h; camera.updateProjectionMatrix();
   if (typeof ed !== 'undefined' && ed.cam) { ed.cam.aspect = w / h; ed.cam.updateProjectionMatrix(); }
 }

@@ -78,7 +78,7 @@ window.BabelAhead = AHEAD;
 /*@dev*/
 (function () { // dev: what was made ready behind the first screen, when, and which steps took long; and to let the device try again after a hang or a lost picture
   const ref = typeof document !== 'undefined' && document.getElementById('dNpcFreeze'); if (!ref) return; const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<button type="button" id="dAhead">Ready ahead: what happened</button><button type="button" id="dAheadNew">Forget why it was left out</button><button type="button" id="dAheadOff">Leave it out now (reloads)</button>'; ref.parentNode.parentNode.appendChild(row);
-  const $$ = id => document.getElementById(id), sec = v => (v / 1000).toFixed(1) + ' s';
+  const $$ = id => document.getElementById(id), sec = v => (v / 1000).toFixed(v < 995 ? 2 : 1) + ' s';
   $$('dAhead').onclick = () => showOut(JSON.stringify({ state: AHEAD.state, 'left out because': AHEAD.why || undefined, kept: LS.get('aheadNo', null) || undefined, 'library ready from, to': AHEAD.t.world && AHEAD.t.world.map(sec), 'lobby ready from, to': AHEAD.t.lobby && AHEAD.t.lobby.map(sec), 'longest step behind the first screen, ms': [AHEAD.worst, AHEAD.worstAt], 'steps over 15 ms (when, how long, what, which)': AHEAD.slow, marks: START.marks, shaders: START.log, times: LK.times }, null, 1), 'What was made ready, and when');
   $$('dAheadNew').onclick = () => { LS.set('aheadNo', null); toast('The next time the page is opened, the library is made ready ahead again.', 3500); };
   $$('dAheadOff').onclick = () => { const u = new URL(location.href); if (AHEAD.on) u.searchParams.set('ahead', '0'); else u.searchParams.delete('ahead'); location.href = u.href; };

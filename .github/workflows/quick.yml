@@ -15,11 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          fetch-depth: 0
+          fetch-depth: 1              # only the commit that is tested: a job must not copy every branch of the repository
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -31,14 +31,16 @@ jobs:
       - name: the real servers cannot be reached
         run: echo "0.0.0.0 babel-live.vikkitor93.workers.dev babel-share.vikkitor93.workers.dev" | sudo tee -a /etc/hosts >/dev/null
       - name: the released page, to compare the timing tests with
-        run: mkdir /tmp/released && git archive origin/main build.py src books vendor | tar -x -C /tmp/released && python3 /tmp/released/build.py /tmp/released/index.html
+        run: git fetch -q --no-tags --depth 1 origin main && mkdir /tmp/released && git archive FETCH_HEAD build.py src books vendor | tar -x -C /tmp/released && python3 /tmp/released/build.py /tmp/released/index.html
+      - name: the one old commit that a test reads (the lobby server as it first was, test/places.js)
+        run: git fetch -q --no-tags --depth 1 origin fc68392918004925f32cb822ea87f075512c0f56
       - name: tests
         shell: bash
         env:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only npc,ahead-rule,ahead-lost,ahead-lib-a,ahead-lob-a,ahead-both,ahead-time,first-fit,notes-touch,lost-full,moire,lamps-phone,lens,choice-back,speedtest-quick,speedtest-phone,time,hover,railjump,books-clear --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only comments,smoke,ahead-rule,ahead-not,ahead-lib-a,ahead-lib-b,ahead-lob-a,ahead-lob-b,ahead-both,ahead-lost,ahead-pc,ahead-time,first-look,first-open,lost-simple,lost-ready,safe-look,npc,lobby-pc-a,lobby-pc-bt,choice-hang,choice-taps,immersive-fall,mapfix-right,profile-phone,profile-keys --shard ${{ matrix.part }}/2 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
