@@ -10,7 +10,7 @@ const S = require(path.join(__dirname, '..', 'src', 'share.js'));
 globalThis.SHARE_MODEL = eval(fs.readFileSync(path.join(__dirname, '..', 'src', 'share-model.js'), 'utf8') + ';SHARE_MODEL');
 const place = (vol, page = 0, k = 'r') => S.encode({ r: { b: k === 'f' ? { k, t: 'made up words ' + vol, st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 } : { k, sd: 7 }, df: 0, ds: 0 }, side: 0, shelf: 1, vol, page }, '8x1600');
 (async () => {
-  const load = async () => (await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(WORKER, 'utf8') + '\n// ' + Math.random()).toString('base64'))).default;
+  const load = async () => (await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(WORKER) + '\n// ' + Math.random()).toString('base64'))).default;
   let worker = await load(); const kv = memory(), env = { OWNER_KEY: KEY, SHARES: kv };
   let n = 0; const ip = () => '10.1.' + (n >> 8) + '.' + (n++ & 255);
   const send = async (p, body, o = {}) => { const h = { 'CF-Connecting-IP': o.ip || ip() }; if (o.origin !== null) h.Origin = o.origin || WEB; const method = o.method || 'POST';
@@ -207,7 +207,7 @@ const place = (vol, page = 0, k = 'r') => S.encode({ r: { b: k === 'f' ? { k, t:
   ok('the others are marked for the owner only', dk.shown.filter((x) => x.over).length === rest.length - dk.shown.filter((x) => x.kept).length && !(await send('/f', null, { method: 'GET' })).text.includes('over'), dk.shown.filter((x) => x.over).length);
   const over = dk.shown.find((x) => x.over).id; await act('yes', over); ok('Keep ends that', !(await owner('flist')).j.shown.find((x) => x.id === over).over);
   const w0 = kv2.writes; for (let i = 0; i < 30; i++) await report(rest[1], '10.7.' + i + '.1'); ok('more reports of the same one cost no more writes', kv2.writes === w0, kv2.writes - w0);
-  ok('who reported is kept as a keyed hash only', (await kv2.list({ prefix: 'fr:' })).keys.length > 0 && (await kv2.get('fr:' + rest[1], { type: 'json' })).every((h) => /^[0-9a-f]{16}$/.test(h)));
+  ok('of who reported two characters are kept, too few to say who', (await kv2.list({ prefix: 'fr:' })).keys.length > 0 && (await kv2.get('fr:' + rest[1], { type: 'json' })).every((h) => /^[0-9a-f]{2}$/.test(h)));
 
   // one connection has very many IPv6 addresses
   worker = await load(); const v6 = []; for (let i = 0; i < 7; i++) v6.push((await send('/f', P(80 + i), { ip: '2001:db8:1:2:' + (i + 1).toString(16) + '::' + (i + 9) })).status);
