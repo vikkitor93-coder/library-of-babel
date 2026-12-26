@@ -47,7 +47,7 @@ const route = r => { const u = r.request().url();
   // crouch fits; you cannot stand up under the stairs' second flight
   r = await E(() => { const B = BabelTests; B.setCrouch(true); B.sim(5, 0, 0); const c = B.pl.crouch; B.setCrouch(false); return c && !B.pl.crouch; }); ok('crouch and stand up', r);
   // railing: climb over, fall, grab; fall again, wake in a bed at dawn
-  r = await E(() => { const B = BabelTests, s = B.st; B.teleport(B.BM.S(0), B.BM.S(0), 0, null, 300); s.z = -(B.railZ() + 0.45); s.yaw = Math.PI; B.sim(5, 0, 0); B.jump(); B.sim(25, 0, 0); const up = s.y; B.sim(120, 0, -1); B.sim(90, 0, 0);
+  r = await E(() => { const B = BabelTests, s = B.st; B.teleport(B.BM.S(0), B.BM.S(0), 0, null, 300); s.z = -(B.railZ() + 0.45); s.yaw = Math.PI; B.sim(5, 0, 0); B.jump(); B.sim(32, 0, -1); const up = s.y; B.sim(120, 0, -1); B.sim(90, 0, 0);
     return { up, falling: B.pl.falling, floor: B.BM.sNum(s.floor), z: s.z, grab: B.canGrab() }; });
   ok('climb onto the railing and fall into the chasm', r.up > 1.0 && r.falling && r.floor < 0, JSON.stringify(r));
   await page.waitForTimeout(200); await E(() => { const s = BabelTests.st; s.pitch = -0.9; }); await page.waitForTimeout(250); await shot('05-falling');

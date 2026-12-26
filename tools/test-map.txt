@@ -33,7 +33,7 @@
 ^src/carry\.js$                        : carry
 ^src/play\.js$                         : ui run lens pinch jumpcurve
 ^src/sound\.js$                        : sound
-^src/(books|voice)\.js$                : ui easyread titles
+^src/(books|voice)\.js$                : ui easyread titles pinch
 ^src/(front|front-page|front-life)\.js$|^src/front\.css$ : front-read front-codes hover first
 ^src/first(-app)?\.(js|css)$|^src/first/ : first first-fit front-read hover start freeze found
 ^src/front-(type|books)\.js$|^books/   : front-type front-tales front-read
@@ -41,6 +41,7 @@
 ^src/series                            : rows front-read
 ^src/(mybooks|export)\.js$             : mybooks titles
 ^src/realbooks\.js$                      : realbooks-phone realbooks-pc
+^src/pinch\.js$                        : pinch
 ^src/numbers\.js$                      : numbers titles
 ^src/share(-app|-model)?\.js$          : share paint-share found
 ^src/store\.js$                        : site paint-share gif-gallery
@@ -54,7 +55,7 @@
 ^src/(math|worker|rows-math)\.js$      : address numbers rows share
 ^src/(coll|coll-app|babelfile)\.js$           : coll profile share
 ^src/(profile|keys|front-page|mybooks|share|share-app|publish)\.js$ : coll
-^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
+^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall pinch-phone
 ^src/(start|safe)\.js$                 : start freeze first far-marks choice speedtest-stop lost safe-look
 ^src/good\.js$                         : lost choice far-marks speedtest-quick speedtest-stop turn first notes
 ^src/speed\.js$                        : speed speedtest choice-taps start freeze notes

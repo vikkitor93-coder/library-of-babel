@@ -160,7 +160,7 @@ The Listen button. It reads with the phone's own voice. None of what follows is 
 --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .75' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .14 0 0 0 .42 -.14'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--enamel);color:var(--ink);font:15px/1.5 var(--mono);overscroll-behavior:none}
+html{touch-action:pan-x pan-y}html,body{margin:0;height:100%;overflow:hidden;background:var(--enamel);color:var(--ink);font:15px/1.5 var(--mono);overscroll-behavior:none}
 button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
 b{font-weight:400;font-family:var(--cond);letter-spacing:.01em}
 p{margin:8px 0}
@@ -337,7 +337,7 @@ body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.
 <div id="sleeves" class="hidden"><i></i><i></i></div>
 <div id="backBox"><button id="bReturn" type="button" class="enamel hidden"><svg class="i"><use href="#i-back"/></svg>Back to where I was</button><button id="bResults" type="button" class="enamel hidden"><svg class="i"><use href="#i-find"/></svg>Results</button></div>
 <div id="joy" class="hidden"><div id="knob"></div></div>
-<div id="hint" class="enamel"><span class="touch">Left thumb walks, right thumb looks. Aim the dot at something and press Use. The binoculars zoom in.</span><span class="keys">Click to look around. WASD walks, Shift runs, Space jumps, C crouches, E uses what you aim at, Z or the wheel zooms in.</span></div>
+<div id="hint" class="enamel"><span class="touch">Left thumb walks, right thumb looks. Aim the dot at something and press Use. Two fingers or the binoculars zoom in.</span><span class="keys">Click to look around. WASD walks, Shift runs, Space jumps, C crouches, E uses what you aim at, Z or the wheel zooms in.</span></div>
 
 <!-- loading: the galleries at night, drawn as lines; the lights come on when the library is ready. With the front page (class "front", front-page.js) the picture glides up and becomes its upper part -->
 <style>
@@ -5544,7 +5544,7 @@ const LOBBY_GI = { sig: "xwxg2p", nv: 160629, V: "7LzXkxtJnuf5cw8NFQgEIgJAZiK11g
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0', RELEASE = '34b';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
+const VERSION = '1.0.0', RELEASE = '34c';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11411,14 +11411,14 @@ window.BabelFarPeople = FARP;
 // =====================================================================
 // input: phone joystick + swipe look + buttons; desktop pointer-lock mouse look + keys. Interact with the centre crosshair.
 // =====================================================================
-const input = { mx: 0, my: 0, joyId: null, joyX: 0, joyY: 0, lookId: null, lx: 0, ly: 0, keys: new Set(), runT: 0, mouseLook: false, gyro: false };
+const input = { mx: 0, my: 0, joyId: null, joyX: 0, joyY: 0, lookId: null, lx: 0, ly: 0, restId: null, keys: new Set(), runT: 0, mouseLook: false, gyro: false };
 const gl = $('gl');
 const lookK = () => 0.0038 * (T.sens || 1) / LENS.k;   // zoomed in, the same swipe moves the picture by the same number of pixels
-// ---------- zoom: looking through a glass (the button, Z, the mouse wheel, two fingers on the right half of the view) ----------
+// ---------- zoom: looking through a glass (the button, Z, the mouse wheel, two fingers) ----------
 // It is camera.zoom, so camera.fov stays the field of view of the settings. z: where it goes, k: where it is now (what you hold sinks out of the picture: heldPlace, carry.js)
 const LENS = { z: 1, k: 1, from: 1, t: 1, max: 8, held: 0, timer: 0 };
-function lensTo(z, now) { // now: at once, without gliding
-  z = Math.max(1, Math.min(LENS.max, z)); if (z < 1.08) z = 1; if (z === LENS.z && (!now || LENS.k === z)) return; LENS.z = z; LENS.from = LENS.k; LENS.t = now ? 1 : 0; if (now) lensSet(z);
+function lensTo(z, now, raw) { // now: at once, without gliding; raw: two fingers hold it, every value counts
+  z = Math.max(1, Math.min(LENS.max, z)); if (z < 1.08 && !raw) z = 1; if (z === LENS.z && (!now || LENS.k === z)) return; LENS.z = z; LENS.from = LENS.k; LENS.t = now ? 1 : 0; if (now) lensSet(z);
   $('zStep').textContent = z > 1 ? +z.toFixed(1) + 'x' : ''; $('bZoom').classList.toggle('on', z > 1); $('bZoom').setAttribute('aria-label', z > 1 ? 'Zoom in, now ' + $('zStep').textContent : 'Zoom in');
 }
 function lensSet(k) { LENS.k = k; if (camera && camera.zoom !== k) { camera.zoom = k; camera.updateProjectionMatrix(); } }
@@ -11432,30 +11432,62 @@ gl.addEventListener('pointerdown', e => {
     return;
   }
   gl.setPointerCapture && gl.setPointerCapture(e.pointerId);
-  const left = e.clientX < window.innerWidth * 0.45;
-  if (left && input.joyId == null) { input.joyId = e.pointerId; input.joyX = e.clientX; input.joyY = e.clientY; input.mx = input.my = 0; const j = $('joy'); j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; j.classList.remove('hidden'); $('knob').style.transform = ''; }
-  else if (input.lookId == null) { input.lookId = e.pointerId; input.lx = e.clientX; input.ly = e.clientY; }
-  else if (!left && input.pinchId == null) { input.pinchId = e.pointerId; input.px = e.clientX; input.py = e.clientY; input.pd = pinchD(); input.pz = 0; }   // a second finger on the looking side: pinch (one finger on each side is walking and looking)
+  const now = performance.now(), f = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: now, left: e.clientX < window.innerWidth * 0.45 }, has = [...FINGERS.values()].filter(o => o.id === input.joyId || o.id === input.lookId || o.id === input.restId); FINGERS.set(f.id, f);
+  if (PAIR && PAIR.pinch) return;                       // a third finger while two hold the zoom
+  const o = has.length === 1 ? has[0] : has.length === 2 && !f.left ? FINGERS.get(input.lookId) : null, still = o && Math.hypot(o.x - o.x0, o.y - o.y0) < 8;      // o: the finger that could belong to this one
+  if (o && (!f.left && !o.left || still && (now - o.t < 200 || o.id === input.joyId || o.id === input.restId))) { for (const q of [o, f]) { q.x0 = q.x; q.y0 = q.y; } PAIR = { a: o, b: f, t: now, d: Math.hypot(f.x - o.x, f.y - o.y), one: !f.left && !o.left, rest: o.id === input.restId, late: 0 }; if (o.id === input.joyId) input.mx = input.my = 0; return; }
+  fingerRole(f);
 });
-const pinchD = () => Math.max(50, Math.hypot(input.px - input.lx, input.py - input.ly));
+// ---------- fingers on the view ----------
+// The left thumb walks, the right one looks. Two fingers that come down together (or beside a left thumb that only rests) can be that, or a pinch: what they do in their first
+// millimetres decides, once a picture, when both have been heard (pairTick): apart from each other or towards each other in one line is a pinch, anything else walks and looks. A left thumb that
+// walks already is never half of a pinch, so walking and looking stay as they are. Both on the right half are a pinch at any time: nothing else is done with two there
+const FINGERS = new Map(); let PAIR = null;
+function fingerRole(f) { // from here on this finger walks or looks
+  if (f.left && input.joyId == null) { input.joyId = f.id; input.joyX = f.x0; input.joyY = f.y0; input.mx = input.my = 0; const j = $('joy'); j.style.left = f.x0 + 'px'; j.style.top = f.y0 + 'px'; j.classList.remove('hidden'); $('knob').style.transform = ''; }
+  else if (input.lookId == null) { input.lookId = f.id; input.lx = f.x; input.ly = f.y; }
+}
+function joyMove(f) { let dx = f.x - input.joyX, dy = f.y - input.joyY; const L = Math.hypot(dx, dy), R = 50; if (L > R) { dx *= R / L; dy *= R / L; } input.mx = dx / R; input.my = dy / R; $('knob').style.transform = `translate(${dx}px,${dy}px)`; }
+function joyOff() { input.joyId = null; input.mx = input.my = 0; $('joy').classList.add('hidden'); }
+function fingersOff() { FINGERS.clear(); PAIR = null; input.lookId = input.restId = null; joyOff(); }
+function pairTick() { // before every picture
+  const P = PAIR; if (!P) return; if (sheetOpen() || ed.on) { PAIR = null; return; } const { a, b } = P;
+  if (!P.pinch) {
+    const ux = (b.x0 - a.x0) / (P.d || 1), uy = (b.y0 - a.y0) / (P.d || 1), ax = a.x - a.x0, ay = a.y - a.y0, bx = b.x - b.x0, by = b.y - b.y0, pa = -(ax * ux + ay * uy), pb = bx * ux + by * uy, la = Math.hypot(ax, ay), lb = Math.hypot(bx, by), most = Math.max(la, lb), d = Math.hypot(b.x - a.x, b.y - a.y) - P.d;      // pa, pb: how far each has gone away from the other
+    const line = (la < 3 || Math.abs(pa) > 0.7 * la) && (lb < 3 || Math.abs(pb) > 0.7 * lb), both = pa * pb > 0 && Math.min(la, lb) > 0.2 * most, wide = P.d > 220 && d > 0;      // line: each goes along the line between them; wide: two thumbs that far apart that go on apart are not a pinch
+    const near = P.d < 150 && ax * bx + ay * by <= 0 && (most < 30 || Math.abs(d) >= 10);     // a hand's fingers, near each other and not going the same way: a pinch may also turn
+    if (Math.abs(d) >= 10 && (P.one || near && !P.late || line && P.rest && !P.late || line && !wide && both && (!P.late || Math.min(la, lb) >= 8))) { pinchOn(P); return; }
+    if (P.late) { if (performance.now() - P.late > 300) PAIR = null; return; }                 // already walking and looking, but only just: it can still turn out to be a pinch
+    if (P.one || near && most >= 3 && Math.min(la, lb) >= 2 || most < (line && !wide ? performance.now() - P.t < 250 ? 14 : 8 : 6)) return;
+    for (const f of [a, b]) if (f.id !== input.joyId && f.id !== input.lookId) fingerRole(f); for (const f of [a, b]) if (f.id === input.joyId) joyMove(f); else if (f.id === input.lookId) { look((f.x - f.x0) * 1.15, (f.y - f.y0) * 1.15); input.lx = f.x; input.ly = f.y; } P.late = performance.now(); return;
+  }
+  // the zoom follows the fingers, and what was between them stays between them
+  const d = Math.max(40, Math.hypot(b.x - a.x, b.y - a.y)); lensTo(LENS.k * d / P.d, true, true); P.d = d; pinchAim(lobEyes(), P.dir, (a.x + b.x) / 2, (a.y + b.y) / 2);
+}
+function pinchOn(P) { const { a, b } = P; P.pinch = true; P.d = Math.max(40, Math.hypot(b.x - a.x, b.y - a.y)); for (const f of [a, b]) { if (f.id === input.joyId) joyOff(); if (f.id === input.lookId) input.lookId = null; if (f.id === input.restId) input.restId = null; } P.dir = pinchDir(lobEyes(), (a.x + b.x) / 2, (a.y + b.y) / 2); lensTo(LENS.k, true, true); recEvent('pinch'); }
+function pinchRay(x, y) { const F = gl.clientHeight / 2 / Math.tan((LOB.on ? T.fov : camera ? camera.fov : T.fov) * Math.PI / 360) * LENS.k, u = (x - gl.clientWidth / 2) / F, v = -(y - gl.clientHeight / 2) / F, l = Math.hypot(u, v, 1); return [u / l, v / l, -1 / l]; }      // a place of the screen as a direction from the eye
+function pinchDir(s, x, y) { const [u, v, w] = pinchRay(x, y), c = Math.cos(s.pitch), n = Math.sin(s.pitch), Y = v * c - w * n, Z = v * n + w * c, cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); return [u * cy + Z * sy, Y, -u * sy + Z * cy]; }
+function pinchAim(s, D, x, y) { // turn the eyes so that the direction D of the world is at (x, y)
+  const [u, v, w] = pinchRay(x, y), r = Math.hypot(v, w), q = D[1] / r; if (Math.abs(q) < 1) s.pitch = Math.max(-1.5, Math.min(1.5, Math.atan2(-w, v) - Math.acos(q)));
+  const Z = v * Math.sin(s.pitch) + w * Math.cos(s.pitch), t = Math.atan2(D[0], D[2]) - Math.atan2(u, Z); s.yaw += Math.atan2(Math.sin(t - s.yaw), Math.cos(t - s.yaw));
+}
 gl.addEventListener('pointermove', e => {
   if (ed.on) return;
   if (e.pointerType === 'mouse') { if (input.mouseLook) look(e.movementX || 0, e.movementY || 0); return; }
-  if (e.pointerId === input.joyId) {
-    let dx = e.clientX - input.joyX, dy = e.clientY - input.joyY; const L = Math.hypot(dx, dy), R = 50; if (L > R) { dx *= R / L; dy *= R / L; }
-    input.mx = dx / R; input.my = dy / R; $('knob').style.transform = `translate(${dx}px,${dy}px)`;
-  } else if (input.pinchId != null && (e.pointerId === input.lookId || e.pointerId === input.pinchId)) {
-    if (e.pointerId === input.lookId) { input.lx = e.clientX; input.ly = e.clientY; } else { input.px = e.clientX; input.py = e.clientY; }
-    const d = pinchD(); if (!input.pz) { if (Math.abs(Math.log(d / input.pd)) < 0.12) return; input.pz = LENS.k; input.pd = d; } lensTo(input.pz * d / input.pd, true);   // two fingers that only rest there do nothing
-  } else if (e.pointerId === input.lookId) { look((e.clientX - input.lx) * 1.15, (e.clientY - input.ly) * 1.15); input.lx = e.clientX; input.ly = e.clientY; }
+  const f = FINGERS.get(e.pointerId); if (!f) return; f.x = e.clientX; f.y = e.clientY; if (PAIR && !PAIR.late && (f === PAIR.a || f === PAIR.b)) return;      // pairTick
+  if (f.id === input.joyId) joyMove(f);
+  else if (f.id === input.lookId) { look((f.x - input.lx) * 1.15, (f.y - input.ly) * 1.15); input.lx = f.x; input.ly = f.y; }
+  else if (f.id === input.restId && Math.hypot(f.x - f.x0, f.y - f.y0) > 12) { input.restId = null; if (input.lookId == null) { input.lookId = f.id; input.lx = f.x; input.ly = f.y; } }
 });
 function look(dx, dy) { const s = lobEyes(); s.yaw -= dx * lookK(); s.pitch = Math.max(-1.5, Math.min(1.5, s.pitch - dy * lookK())); }
 function endPointer(e) {
   if (ed.on) return;
-  if (e.pointerId === input.joyId) { input.joyId = null; input.mx = input.my = 0; $('joy').classList.add('hidden'); }
-  if (input.pinchId != null && (e.pointerId === input.lookId || e.pointerId === input.pinchId)) { // the finger that stays goes on looking
-    if (e.pointerId === input.lookId) { input.lookId = input.pinchId; input.lx = input.px; input.ly = input.py; } input.pinchId = null; if (LENS.z < 1.2) lensTo(1); return; }
-  if (e.pointerId === input.lookId) input.lookId = null;
+  const f = FINGERS.get(e.pointerId); FINGERS.delete(e.pointerId); const P = PAIR;
+  if (P && f && (f === P.a || f === P.b)) { const o = f === P.a ? P.b : P.a; PAIR = null;
+    if (P.pinch) { o.x0 = o.x; o.y0 = o.y; input.restId = o.id; if (LENS.z < 1.2) lensTo(1); return; }      // the finger that stays goes on looking once it moves again
+    if (!P.late && o.id !== input.joyId && o.id !== input.lookId) { if (f.id === input.joyId) joyOff(); if (f.id === input.lookId) input.lookId = null; fingerRole(o); if (o.id === input.joyId) joyMove(o); return; }
+    if (!P.late && o.id === input.lookId) { input.lx = o.x; input.ly = o.y; } }
+  if (e.pointerId === input.joyId) joyOff(); if (e.pointerId === input.lookId) input.lookId = null; if (e.pointerId === input.restId) input.restId = null;
 }
 gl.addEventListener('pointerup', endPointer); gl.addEventListener('pointercancel', endPointer);
 gl.addEventListener('wheel', e => { if (ed.on || sheetOpen()) return; e.preventDefault(); lensTo(LENS.z * (e.deltaY < 0 ? 1.25 : 0.8)); }, { passive: false });
@@ -11645,7 +11677,7 @@ let looping = false;
 function startLoop() { if (looping) return; looping = true; lastT = performance.now(); acc = 0; requestAnimationFrame(frame); }
 function frame(now) {
   if (FP.on) { looping = false; return; }
-  requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now();
+  requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now(); if (PAIR) pairTick();
   let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25; if (LOB.on) { lobFrame(now, dt); shotTick(now); SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1; return; }
   acc += dt; while (acc >= STEP) { gameStep(STEP); acc -= STEP; }
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
@@ -11756,7 +11788,7 @@ function updateHud(force) {
   if (devOn && devHud) {
     const info = renderer ? renderer.info.render : { calls: 0, triangles: 0 };
     const w = st.lastWhy;
-    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nfeet ${Math.round(st.y * 100)} cm  rail top ${Math.round(((RL.find(r => r[3] > 0 && r[3] < G.floorH) || [])[3] || 0) * 100)} cm${pl.rail ? '  ON RAIL' : ''}\n${pl.railShow ? railNote() : ''}layout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
+    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nfeet ${Math.round(st.y * 100)} cm  rail top ${Math.round(((RL.find(r => r[3] > 0 && r[3] < G.floorH) || [])[3] || 0) * 100)} cm${pl.rail ? '  ON RAIL' : ''}\n${pl.railShow ? railNote() : ''}${FINGERS.size ? 'fingers ' + FINGERS.size + (input.joyId != null ? ' walk' : '') + (input.lookId != null ? ' look' : '') + (PAIR ? PAIR.pinch ? ' pinch ' + LENS.k.toFixed(2) + 'x' : PAIR.late ? '' : ' not yet clear' : '') + '\n' : ''}layout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
       (w ? `book A: ${w.alen} digits, top [${w.ahi.join(',')}] low [${w.alo.join(',')}]\nr=${w.r} Q ${w.qlen}d floor code ${w.flen}d seg code ${w.slen}d` : 'book A: none open');
   }
   /*@/dev*/
@@ -13326,7 +13358,7 @@ $('shDown').onclick = () => shelfAt && openShelf(Object.assign({}, shelfAt, { sh
 // =====================================================================
 // reader
 // =====================================================================
-let zoomed = false, faceW = 0;
+let zoomed = false, pageNear = null, faceW = 0;   // pageNear: how near two fingers have brought the page { fs, lh } (pinch.js)
 const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
 async function openBookAt(c, opt) {
   opt = opt || {};
@@ -13388,7 +13420,8 @@ function fitPage() {
   if (!faceW) faceW = faceWidth();
   const MX = 28, MY = 76, W = pg.clientWidth - 26, H = pg.clientHeight - 24; let fs, lh;   // margins of the leaf, running head and foot
   pg.classList.toggle('zoom', zoomed);
-  if (zoomed) { fs = Math.max(15, Math.min(19, (W - MX) / (BM.COLS * faceW) * 1.5)); lh = 1.42; }
+  if (zoomed && pageNear) { fs = pageNear.fs; lh = pageNear.lh; }
+  else if (zoomed) { fs = Math.max(15, Math.min(19, (W - MX) / (BM.COLS * faceW) * 1.5)); lh = 1.42; }
   else {
     const byW = Math.min(19, (W - MX) / (BM.COLS * faceW)), byH = (H - MY) / (BM.LINES * 1.24);
     if (byH >= Math.min(byW * 0.7, 9.6)) { fs = Math.min(byW, byH); lh = Math.max(1.24, Math.min(1.62, (H - MY) / (BM.LINES * fs))); } else { fs = Math.min(byW, 15); lh = 1.42; }
@@ -13399,7 +13432,7 @@ function fitPage() {
 function zoomAtPoint(on, x, y) { // zoom in or out, keeping the tapped place (or the marked passage, or the middle) in view
   const pg = $('page'), pre = $('pageText'), r = pre.getBoundingClientRect(), v = pg.getBoundingClientRect(), m = x == null && on ? pre.querySelector('mark') : null, q = m && m.getBoundingClientRect();
   const px = q ? q.left + Math.min(q.width, 60) / 2 : x == null ? v.left + v.width / 2 : x, py = q ? q.top + q.height / 2 : y == null ? v.top + v.height / 2 : y, u = (px - r.left) / r.width, w = (py - r.top) / r.height;
-  zoomed = on; $('rZoom').classList.toggle('on', on); fitPage(); if (!on) { pg.scrollTo(0, 0); return; }
+  zoomed = on; pageNear = null; $('rZoom').classList.toggle('on', on); fitPage(); if (!on) { pg.scrollTo(0, 0); return; }
   const n = pre.getBoundingClientRect(); pg.scrollTo(pg.scrollLeft + n.left + u * n.width - (v.left + v.width / 2), pg.scrollTop + n.top + w * n.height - (v.top + v.height / 2));
 }
 // turning: from a right-hand page to the next the leaf goes over; to the facing page the book slides across
@@ -13437,7 +13470,7 @@ if (window.FONTS_READY) FONTS_READY.then(() => { faceW = 0; if (st.book) fitPage
 (function swipe() {
   let sx = 0, sy = 0, on = false, tapT = 0, tapX = 0, tapY = 0; const pg = $('page');
   pg.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; on = true; });
-  pg.addEventListener('pointerup', e => { if (!on || !st.book) return; on = false; const dx = e.clientX - sx, dy = e.clientY - sy, t = e.timeStamp;
+  pg.addEventListener('pointerup', e => { if (!on || !st.book) return; on = false; if (PINCH.busy) return; const dx = e.clientX - sx, dy = e.clientY - sy, t = e.timeStamp;
     if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
     if (!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) showPage(st.book.page + (dx < 0 ? 1 : -1), true); });
 })();
@@ -13461,7 +13494,7 @@ function spreadSet(on) { // off again: the view that lay under it, untouched; af
 function spreadInto(p, u, v) {
   spreadShow(false);
   if (RV.on) { RV.stay = null; easyAt(p); requestAnimationFrame(() => requestAnimationFrame(() => { const m = $('pm' + p), n = [...flowEl.querySelectorAll('.pm')].find(x => +x.id.slice(2) > p); if (!m || !RV.on) return; const h = n ? n.getBoundingClientRect().top - m.getBoundingClientRect().top : flowEl.clientHeight; flowEl.scrollTop += Math.max(0, v * h - flowEl.clientHeight / 2); })); return; }
-  showPage(p); zoomed = true; $('rZoom').classList.add('on'); fitPage(); const pg = $('page'), n = $('pageText').getBoundingClientRect(), w = pg.getBoundingClientRect(); pg.scrollTo(pg.scrollLeft + n.left + u * n.width - (w.left + w.width / 2), pg.scrollTop + n.top + v * n.height - (w.top + w.height / 2));
+  showPage(p); zoomed = true; pageNear = null; $('rZoom').classList.add('on'); fitPage(); const pg = $('page'), n = $('pageText').getBoundingClientRect(), w = pg.getBoundingClientRect(); pg.scrollTo(pg.scrollLeft + n.left + u * n.width - (w.left + w.width / 2), pg.scrollTop + n.top + v * n.height - (w.top + w.height / 2));
 }
 // ---------- the zoom levels: Normal, Both pages, Whole book (wholebook.js: every page in a grid, so that a drawing over many pages shows whole) ----------
 const WB = { on: false, across: 20, cover: null, view: null, r: null, raf: 0, ptr: new Map(), moved: false, pinch: 0 }, wbCv = $('wbCanvas');
@@ -13509,7 +13542,7 @@ window.addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'o' || e.r
 {
   let sx = 0, sy = 0;
   spEl.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; SP.swiped = false; });
-  spEl.addEventListener('pointerup', e => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { SP.swiped = true; spreadGo(spLeft(SP.p) + (dx < 0 ? 2 : -1)); } });
+  spEl.addEventListener('pointerup', e => { if (PINCH.busy) { SP.swiped = true; return; } const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { SP.swiped = true; spreadGo(spLeft(SP.p) + (dx < 0 ? 2 : -1)); } });
   spEl.addEventListener('click', e => { if (SP.swiped) return; const lf = e.target.closest('.leaf'); if (!lf || lf.style.visibility === 'hidden') return; const r = lf.querySelector('pre').getBoundingClientRect(), f = x => Math.max(0, Math.min(1, x)); spreadInto(+lf.dataset.p, f((e.clientX - r.left) / r.width), f((e.clientY - r.top) / r.height)); });
 }
 
@@ -18269,7 +18302,7 @@ async function wallBook(fn) { const w = WALL.open; if (!w) return; try { const [
   const s = document.createElement('section'); s.id = 'lobPic'; s.className = 'sheet hidden'; s.setAttribute('aria-label', 'A picture of the gallery');
   s.innerHTML = '<div class="sh-head"><h2></h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="lpSub"></p><div id="lpBox"></div><p class="small" id="lpMsg" role="status"></p><button type="button" class="pri wide hidden" id="lpPlay">Play</button><div class="row two"><button type="button" class="pri" id="lpRead">Read</button><button type="button" id="lpWalk">Walk to the real book</button></div><div class="row"><button type="button" id="lpHang">Hang your own</button><button type="button" id="lpReport">Report this picture</button><button type="button" id="lpDown">Take it down</button></div></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => goBack();
-  $('lpBox').onclick = e => { const b = $('lpBox'), c = b.querySelector('canvas'); if (!c) return; const r = c.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height; b.classList.toggle('big'); const q = c.getBoundingClientRect(), a = b.getBoundingClientRect(); b.scrollLeft = u * q.width - a.width / 2; b.scrollTop = v * q.height - a.height / 2; };
+  $('lpBox').onclick = e => { const b = $('lpBox'), c = b.querySelector('canvas'); if (!c || PINCH.busy) return; c.style.width = ''; const r = c.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height; b.classList.toggle('big'); const q = c.getBoundingClientRect(), a = b.getBoundingClientRect(); b.scrollLeft = u * q.width - a.width / 2; b.scrollTop = v * q.height - a.height / 2; };
   $('lpRead').onclick = () => wallBook(async (P, c, w) => { await openBookAt(c, { page: P.page, recipe: P.ref && P.ref.w ? null : c.r, runs: P.runs, start: true }); if (st.book && w.title) { st.book.name = w.title; readerHead(); } });
   $('lpWalk').onclick = () => wallBook(async (P, c, w) => { lobKeep(); standBefore(c, w.title); });
   $('lpPlay').onclick = () => WALL.open && wallPlay(WALL.open);
@@ -19030,7 +19063,7 @@ function lobRect(p) { // where a thing of the room lies on the screen (notes.js)
 { // a short tap is aimed where the finger is. With the mouse, as in the library: a click begins looking about (play.js); while looking, a click uses what is under the dot, if it is close. It never moves one
   const gl = $('gl'); let d = null; const at = e => lobHit(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   gl.addEventListener('pointerdown', e => { if (!LOB.on || LOB.leaving) return; LOB.glide = null; if (e.pointerType === 'mouse') { /*@dev*/ if (LOB.edit) { e.stopImmediatePropagation(); e.preventDefault(); lobEdTap(input.mouseLook ? lobHit() : at(e)); return; } /*@/dev*/ if (!input.mouseLook || e.button) return; const r = lobHit(), w = lobWhat(r); if (w && !w.walk && !lobFar(w, r)) { e.stopImmediatePropagation(); e.preventDefault(); lobUse(r, true); } return; } d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
-  gl.addEventListener('pointerup', e => { if (!LOB.on || !d || e.pointerId !== d.id) return; const k = d; d = null; if (performance.now() - k.t < 350 && Math.hypot(e.clientX - k.x, e.clientY - k.y) < 11) { const r = at(e); if (r && lobWhat(r)) lobUse(r, true); } }, true);
+  gl.addEventListener('pointerup', e => { if (!LOB.on || !d || e.pointerId !== d.id) return; const k = d; d = null; if (PAIR && PAIR.pinch || input.restId === e.pointerId) return; if (performance.now() - k.t < 350 && Math.hypot(e.clientX - k.x, e.clientY - k.y) < 11) { const r = at(e); if (r && lobWhat(r)) lobUse(r, true); } }, true);
 }
 
 // ---------- every picture (play.js calls this instead of its own work) ----------
@@ -19615,6 +19648,43 @@ function sayList() { // who is here, in the panel of lobby-mp.js
   s.querySelector('[data-close]').onclick = () => closeAll(); s.querySelectorAll('[data-say]').forEach(b => b.onclick = () => sayPick(b.dataset.say[0], +b.dataset.say.slice(1)));
   window.addEventListener('keydown', e => { if (navStack[navStack.length - 1] !== 'saySheet' || e.repeat || !/^[1-9]$/.test(e.key)) return; const b = s.querySelectorAll('[data-say]')[+e.key - 1]; if (b) b.click(); });
 }
+
+// =====================================================================
+// Two fingers on the panels: letters larger or smaller, the page nearer, both pages, the whole book, a picture from the gallery nearer. (On the view itself: play.js, pairTick; the map, the
+// drawings and the paint page have their own; the ledger and the book in your hands: ledger.js, ledNear.) The browser's own zoom of the page stays off (touch-action of html, shell.html).
+// =====================================================================
+const PINCH = { busy: false };      // while two fingers are at work, and until the last one is up: no page is turned and nothing is tapped
+function pinchPanel(el, o) { // o: start(x, y), move(f, x, y): f times as far apart as at the start, end(f)
+  let g = null; const two = e => { const t = [...e.touches].filter(t => el.contains(t.target)); if (t.length < 2) return null; const [a, b] = t; return { d: Math.max(20, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+  el.addEventListener('touchstart', e => { const q = two(e); if (!q || g) return; if (e.cancelable) e.preventDefault(); g = { d: q.d, f: 1, on: false }; }, { passive: false });
+  el.addEventListener('touchmove', e => { const q = g && two(e); if (!q) return; if (e.cancelable) e.preventDefault(); if (!g.on) { if (Math.abs(q.d - g.d) < 10) return; g.on = PINCH.busy = true; g.d = q.d; o.start(q.x, q.y); return; } g.f = q.d / g.d; o.move(g.f, q.x, q.y); }, { passive: false });
+  const up = e => { if (g && !two(e)) { const k = g; g = null; if (k.on) o.end(k.f); } if (!e.touches.length && PINCH.busy) setTimeout(() => { PINCH.busy = false; }, 60); }; el.addEventListener('touchend', up); el.addEventListener('touchcancel', up);
+}
+{ // ---------- the reader ----------
+  const pg = $('page'), sb = $('spBook'); let P = null;
+  pinchPanel(pg, { // a printed page: nearer, as far as the fingers go; closer together than the whole page: both pages
+    start(x, y) { const pre = $('pageText'), was = +pre.dataset.px, z = zoomed, k = pageNear; zoomed = false; pageNear = null; fitPage(); const fit = +pre.dataset.px, lh = parseFloat(pre.style.lineHeight) / SET; zoomed = z; pageNear = k; fitPage(); const r = pre.getBoundingClientRect(); P = { was, fit, lh, whole: !z, u: (x - r.left) / r.width, v: (y - r.top) / r.height }; },
+    move(f, x, y) { const fs = Math.max(P.fit, Math.min(Math.max(34, P.fit * 2.5), P.was * f)); zoomed = fs > P.fit * 1.02; pageNear = zoomed ? { fs, lh: P.lh } : null; $('rZoom').classList.toggle('on', zoomed); fitPage(); const r = $('pageText').getBoundingClientRect(); pg.scrollLeft += r.left + P.u * r.width - x; pg.scrollTop += r.top + P.v * r.height - y; },
+    end(f) { if (P.whole && f < 0.75) levelSet(1); }
+  });
+  pinchPanel($('spread'), { // both pages: apart goes in at that place, together shows the whole book
+    start(x, y) { P = { x, y, t: sb.style.transform }; }, move(f) { sb.style.transform = P.t + ' scale(' + Math.max(0.7, Math.min(3, f)).toFixed(4) + ')'; },
+    end(f) { sb.style.transform = P.t; if (f < 0.8) { levelSet(2); return; } if (f < 1.15) return; const at = [...sb.querySelectorAll('.leaf')].filter(l => l.style.visibility !== 'hidden').map(l => ({ l, r: l.querySelector('pre').getBoundingClientRect() })).sort((a, b) => Math.abs(a.r.left + a.r.width / 2 - P.x) - Math.abs(b.r.left + b.r.width / 2 - P.x))[0], in01 = v => Math.max(0, Math.min(1, v)); if (at) spreadInto(+at.l.dataset.p, in01((P.x - at.r.left) / at.r.width), in01((P.y - at.r.top) / at.r.height)); }
+  });
+  pinchPanel(flowEl, { // easy reading: larger and smaller letters, the line between the fingers stays there
+    start() { P = { was: RV.size }; }, move(f, x, y) { const S = RV.sizes, want = P.was * f, n = S.reduce((a, s) => Math.abs(Math.log(s / want)) < Math.abs(Math.log(a / want)) ? s : a, S[0]); if (n === RV.size) return; const at = flowAt(y); RV.size = n; LS.set('rsize', n); flowLook(); if (at) flowPut(flowBlock(at.b), at.f, y - paperTop()); },
+    end(f) { if (P.was === RV.sizes[0] && f < 0.75) levelSet(1); }
+  });
+}
+{ // ---------- a picture of the gallery, in its panel ----------
+  const b = $('lpBox'); let P = null;
+  if (b) pinchPanel(b, {
+    start(x, y) { const c = b.querySelector('canvas'); if (!c) { P = null; return; } const big = b.classList.contains('big'), r = c.getBoundingClientRect(), w = c.style.width; b.classList.remove('big'); c.style.width = ''; const fit = c.getBoundingClientRect().width; b.classList.toggle('big', big); c.style.width = w; P = { c, fit, was: r.width, u: (x - r.left) / r.width, v: (y - r.top) / r.height }; },
+    move(f, x, y) { if (!P || !P.c.isConnected) return; const w = Math.max(P.fit, Math.min(P.fit * 8, P.was * f)), big = w > P.fit * 1.02; b.classList.toggle('big', big); P.c.style.width = big ? w.toFixed(1) + 'px' : ''; const r = P.c.getBoundingClientRect(); b.scrollLeft += r.left + P.u * r.width - x; b.scrollTop += r.top + P.v * r.height - y; }, end() { }
+  });
+}
+document.addEventListener('gesturestart', e => e.preventDefault());      // Safari zooms the page although it is told not to
+/*@dev*/ Object.assign(window.BabelLobby, { WALL, wallOpen }); /*@/dev*/
 
 // =====================================================================
 // The first screen, the part that needs the game (its page: first.js, its look: first.css). Here: the picture of the place where he was, going straight somewhere ("Open with"),
@@ -20289,9 +20359,15 @@ function ledFit() { // the open pose for this screen: one page at a time on a ph
 function ledFocusX(page) { // sideways: on a phone the page he reads is in the middle (the right one with its tabs)
   if (LEDG.two) return 0; return (page == null ? LEDG.page : page) % 2 ? -(LEDG.G + LEDG.W + LEDG.TAB) / 2 : (LEDG.G + LEDG.W) / 2;
 }
+// two fingers bring the open pages nearer (z times), so that what was between them stays there (x0, y0: where that was before, x, y: where it is now); one finger then moves them
+const LEDZ = { z: 1, x: 0, y: 0 }; function ledFar() { LEDZ.z = 1; LEDZ.x = LEDZ.y = 0; }
+function ledNear(f, x0, y0, x, y) {
+  const F = ledFit(), t = Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1), at = (X, Y) => { const D = F.d / LEDZ.z * t; return [(X / LK.vw() * 2 - 1) * camera.aspect * D, (1 - Y / LK.vh() * 2) * D]; }, a = at(x0, y0); LEDZ.z = Math.max(1, Math.min(2.6, LEDZ.z * f)); const b = at(x, y), m = 1 - 1 / LEDZ.z, lim = (v, l) => Math.max(-l, Math.min(l, v));
+  LEDZ.x = lim(LEDZ.x + b[0] - a[0], LEDG.W * m); LEDZ.y = lim(LEDZ.y + b[1] - a[1], LEDG.H * m);
+}
 function ledPlace(rig, k, ox, fold) { // k: 0 in the left hand at the waist .. 1 open in front of the eyes; ox: sideways (the page in the middle)
   const f = ledFit(), r = rig.root, { W, T } = rig.o, u = ledSmooth(k);
-  _lq.a.setFromEuler(_lq.e.set(-LEDG.TILT, 0, 0)); const pO = _lq.v.set(ox, f.y, -f.d);
+  _lq.a.setFromEuler(_lq.e.set(-LEDG.TILT, 0, 0)); const pO = _lq.v.set(ox + LEDZ.x, f.y + LEDZ.y, -f.d / LEDZ.z);
   // shut: lying in the left hand below the eyes, its head away from you. That place moves with the body, not with the eyes
   _lq.c.setFromAxisAngle(_lq.x, -st.pitch); _lq.b.setFromEuler(_lq.e.set(-1.1, 0.1, 0.38)).premultiply(_lq.c);
   const body = _lq.w.set(-0.05, -0.46, -0.3).applyQuaternion(_lq.c).sub(new THREE.Vector3(W / 2, 0, T).applyQuaternion(_lq.b));
@@ -20367,7 +20443,7 @@ function ledPaint(g, P) { ledPaper(g, P); const f = LDP[LD_PAGES[P.page]]; if (f
 function ledGo(i) {
   i = Math.max(0, Math.min(LD_PAGES.length - 1, i)); if (i === LEDG.page && !LEDG.turn) return; const s = Math.floor(i / 2);
   if (LEDG.write) ledWriteEnd(); if (LEDG.turn) ledTurnEnd();
-  const from = LEDG.spread, was = LEDG.page; LEDG.page = i; recEvent('ledger', LD_PAGES[i]);
+  ledFar(); const from = LEDG.spread, was = LEDG.page; LEDG.page = i; recEvent('ledger', LD_PAGES[i]);
   if (!LEDG.two) ledSlideTo(was);
   if (s === from) return;
   if (ledCalm()) { LEDG.spread = s; return; }
@@ -20392,7 +20468,7 @@ function ledTurnTick(dt) {
 function ledOpen(page) {
   if (!scene3 || ed.on || FP.on || sheetOpen()) return false; ledBuild(); if (!LEDG.rig) return false; if (BK.want) bookDown(true); watchHide();
   if (page != null) { LEDG.page = page; LEDG.spread = Math.floor(page / 2); }
-  LEDG.want = 1; LEDG.stamp++; LEDG.rig.stale = LEDG.stamp; immInputOff(); lensTo(1, true);
+  LEDG.want = 1; ledFar(); LEDG.stamp++; LEDG.rig.stale = LEDG.stamp; immInputOff(); lensTo(1, true);
   if (input.mouseLook) { if (document.pointerLockElement) IMM.unlock = true; stopMouseLook(); }
   $('ledTouch').classList.add('on'); if (document.fonts && document.fonts.load) document.fonts.load('600 20px Slip').then(() => { if (LEDG.want) { LEDG.stamp++; LEDG.rig.stale = LEDG.stamp; } }).catch(() => { });
   immHintGone(); recEvent('ledger', 'open'); return true;
@@ -20431,22 +20507,23 @@ function ledAt(x, y) { // which canvas and where on it (page units), the one on 
 const ledHotAt = (h, u, v) => (h.c.hot || []).slice().reverse().find(q => u >= q.x - 4 && u <= q.x + q.w + 4 && v >= q.y - 4 && v <= q.y + q.h + 4);
 (function ledInput() {
   const el = document.createElement('div'); el.id = 'ledTouch'; document.body.appendChild(el);
-  const P = LEDG.ptr; let pinch = 0;
+  const P = LEDG.ptr, onMap = () => !BK.want && (LEDG.page === 2 || LEDG.two && LEDG.spread === 1); let pinch = 0, mid = null;
   el.addEventListener('pointerdown', e => {
     if (e.button > 0) return; if (e.isPrimary) P.clear(); try { el.setPointerCapture(e.pointerId); } catch (x) { } P.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() });
-    if (P.size === 2) { const [a, b] = [...P.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); LEDG.drag = null; return; }
+    if (P.size === 2) { const [a, b] = [...P.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); mid = [(a.x + b.x) / 2, (a.y + b.y) / 2]; LEDG.drag = null; return; }
     const h = ledAt(e.clientX, e.clientY), q = h && ledHotAt(h, h.u, h.v); LEDG.drag = q && q.drag ? { h, d: q.drag(h.u, h.v) } : null;
   });
   el.addEventListener('pointermove', e => {
-    const p = P.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const h = ledAt(e.clientX, e.clientY), q = h && ledHotAt(h, h.u, h.v); el.style.cursor = q && (q.fn || q.drag) ? 'pointer' : 'default'; } return; } p.x = e.clientX; p.y = e.clientY;
-    if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch && Math.abs(Math.log(d / pinch)) > 0.3) { ledPinch(d < pinch ? -1 : 1); pinch = d; } return; }
-    if (LEDG.drag && LEDG.drag.d && LEDG.drag.h.c.Hi) { const c = LEDG.drag.h.c, [u, v] = ledApplyH(c.Hi, e.clientX, e.clientY); LEDG.drag.d.move(u / c.k, v / c.k); }
+    const p = P.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const h = ledAt(e.clientX, e.clientY), q = h && ledHotAt(h, h.u, h.v); el.style.cursor = q && (q.fn || q.drag) ? 'pointer' : 'default'; } return; } const lx = p.x, ly = p.y; p.x = e.clientX; p.y = e.clientY;
+    if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (!onMap()) { const m = [(a.x + b.x) / 2, (a.y + b.y) / 2]; ledNear(d / (pinch || d), mid[0], mid[1], m[0], m[1]); pinch = d; mid = m; return; } if (pinch && Math.abs(Math.log(d / pinch)) > 0.3) { ledPinch(d < pinch ? -1 : 1); pinch = d; } return; }
+    if (LEDG.drag && LEDG.drag.d && LEDG.drag.h.c.Hi) { const c = LEDG.drag.h.c, [u, v] = ledApplyH(c.Hi, e.clientX, e.clientY); LEDG.drag.d.move(u / c.k, v / c.k); } else if (LEDZ.z > 1.02 && Math.hypot(p.x - p.x0, p.y - p.y0) > 10) ledNear(1, lx, ly, p.x, p.y);
   });
   const up = e => {
     const p = P.get(e.pointerId); if (!p) return; P.delete(e.pointerId); if (P.size) return; const was2 = pinch > 0; pinch = 0; if (was2) return;
     const dx = p.x - p.x0, dy = p.y - p.y0, dt = performance.now() - p.t0, d = Math.hypot(dx, dy), drag = LEDG.drag; LEDG.drag = null;
     if (drag && drag.d && drag.h.c.Hi) { const c = drag.h.c, [u, v] = ledApplyH(c.Hi, p.x, p.y); if (drag.d.up(u / c.k, v / c.k, d)) return; }
     if (d < 12) { ledTap(p.x, p.y); return; }   // a finger that stays put is a tap, however long it rests (pages have no long press)
+    if (LEDZ.z > 1.02) return;      // nearer: the finger has moved the page
     if (BK.want) { bookSwipe(dx, dy); return; }
     if (dy > 60 && dy > Math.abs(dx) * 1.3) { ledClose(); immLookAgain(); return; }    // swipe down: put it away
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) ledStep(dx < 0 ? 1 : -1);
@@ -20829,7 +20906,7 @@ function bookFrom(b) { // where it stands, in the camera's frame (to fly from th
   return { p: p.multiplyScalar(LEDG.K), q };
 }
 function bookShow(b, from, fresh) {
-  if (LEDG.want) ledClose(true); bookBuild(); watchHide(); BK.c = b; BK.from = from; BK.fresh = fresh; BK.want = 1; BK.open = 0; BK.back = false; BK.head = null; BK.text = null; bookRedraw();
+  if (LEDG.want) ledClose(true); ledFar(); bookBuild(); watchHide(); BK.c = b; BK.from = from; BK.fresh = fresh; BK.want = 1; BK.open = 0; BK.back = false; BK.head = null; BK.text = null; bookRedraw();
   immInputOff(); lensTo(1, true); if (input.mouseLook) { if (document.pointerLockElement) IMM.unlock = true; stopMouseLook(); } $('ledTouch').classList.add('on'); immHintGone();
   const key = keyOf(b.floor, b.seg, b.side) + '|' + b.shelf + '|' + b.vol + '|' + layoutSig(); BK.key = key; BK.head = b.head != null ? b.head : null;
   if (!bookNumNow(b)) bookNum(b).then(() => bookRedraw()).catch(() => { });
@@ -20856,7 +20933,7 @@ function bookFrame(dt) {
   const seen = IMM.on && (BK.open > 0) && !sheetCovers() && !FP.on; r.root.visible = seen; if (!seen) { ledInkFrame(r, false); if (!BK.want && BK.open === 0) r.pool.forEach(ledFree); if (!BK.want && BK.open === 0) { BK.back = false; if (BK.putBack) { putBookBack(BK.putBack); BK.putBack = null; } } return; }
   ledLamp(r); const f = ledFit(), W = r.o.W, G = r.o.G, ox = LEDG.two ? 0 : (G + W) / 2, u = ledSmooth(BK.open), k = BK.open;
   if (BK.from && (BK.want || BK.back)) { // between the shelf and your hands
-    _lq.a.setFromEuler(_lq.e.set(-LEDG.TILT, 0, 0)); const pO = _lq.v.set(ox, f.y, -f.d).multiplyScalar(LEDG.K);
+    _lq.a.setFromEuler(_lq.e.set(-LEDG.TILT, 0, 0)); const pO = _lq.v.set(ox + LEDZ.x, f.y + LEDZ.y, -f.d / LEDZ.z).multiplyScalar(LEDG.K);
     r.root.position.copy(BK.from.p).lerp(pO, u); r.root.quaternion.copy(BK.from.q).slerp(_lq.a, u); r.root.scale.setScalar(LEDG.K); ledFold(r, 1 - ledSmooth(Math.max(0, Math.min(1, (k - 0.35) / 0.65)))); r.root.updateMatrix();
   } else ledPlace(r, k, ox, 1 - ledSmooth(Math.max(0, Math.min(1, (k - 0.3) / 0.7))));
   if (BK.head == null && BK.key) { const h = HEADS.get(BK.key); if (h != null) { BK.head = h; bookRedraw(); } }
@@ -21004,12 +21081,12 @@ function immSet(on) { LS.set('imm', !!on); immApply(); if (on) toast(IMM.touchDe
 })();
 function immHint() { // the first few times: a faint line about the gestures
   const h = $('immHint'); if (IMM.hintAt || FP.on || !scene3) return; IMM.hintAt = performance.now(); const n = LS.get('immHint', 0); if (n >= 3) return; LS.set('immHint', n + 1);
-  h.textContent = IMM.touchDev ? 'Left thumb walks, right thumb looks, a tap uses. Swipe up from the bottom for your ledger.' : 'Click to look. WASD walks, E uses. Tab opens your ledger, Esc the menu.';
+  h.textContent = IMM.touchDev ? 'Left thumb walks, right thumb looks, a tap uses, two fingers zoom. Swipe up from the bottom for your ledger.' : 'Click to look. WASD walks, E uses. Tab opens your ledger, Esc the menu.';
   h.classList.add('on'); setTimeout(immHintGone, 9000);
 }
 function immHintGone() { const h = $('immHint'); if (h) h.classList.remove('on'); }
 // no walking and no looking while the ledger is open (and the joystick lets go)
-function immInputOff() { input.joyId = null; input.lookId = null; input.pinchId = null; input.mx = input.my = 0; input.keys.clear(); pl.sprint = false; const j = $('joy'); if (j) j.classList.add('hidden'); }
+function immInputOff() { fingersOff(); input.keys.clear(); pl.sprint = false; }
 function immLookAgain() { // PC: back to looking with the mouse after the ledger, without a word
   if (IMM.touchDev || input.mouseLook || sheetOpen()) return; input.mouseLook = true; try { const p = gl.requestPointerLock && gl.requestPointerLock(); if (p && p.catch) p.catch(() => { input.mouseLook = false; }); } catch (e) { input.mouseLook = false; }
 }
@@ -21289,7 +21366,7 @@ async function selfTests(quick) {
   return rep;
 }
 $('dTest').onclick = async () => { $('testOut').textContent = 'Running…'; const rep = await selfTests(false); $('testOut').innerHTML = `<b>${rep.passed}/${rep.total} passed</b> in ${rep.ms} ms<br>` + rep.tests.map(t => (t.pass ? 'PASS ' : 'FAIL ') + esc(t.name) + (t.info ? ' (' + esc(t.info) + ')' : '')).join('<br>'); };
-window.BabelTests = { get RL() { return RL; }, eyeAt, hitAt, cellBoxes, get CB() { return CB; }, get THIN() { return THIN; }, lensTo, lensStep, LENS, zoomScene, get EDGE() { return EDGE; }, edgeAt, edgeStat, edgeBookExists, edgeShelfCount, edgeTick, edgeFacts, edgeDims, setPlace, slotXof: slotX, render, quickGo, quickBook, faceEdge, teleAt, get fallQ() { return fallQ; }, get lightDay() { return LK.day; }, npcRender, get held() { return held; }, get pose() { return pose; }, actionsFor, CELLS, NPC, npcState, peopleAt, spots, route, serveFood, openKiosk, takeBook, checkDawn, refreshOverlays, doorOpenAt, cellIndex, inRoomOf, get mirrorR() { return mirrorR; }, setSpeed: v => { T.speed = v; }, COL, withWork, restartWorker, pickAtAsync: async (x, y, s) => { await powReady(mp.z); return pickAt(x, y, s); }, get pl() { return pl; }, sim: (n, mx, my, yaw) => { if (yaw != null) st.yaw = yaw; input.mx = mx || 0; input.my = my || 0; for (let i = 0; i < n; i++) update(1 / 60); input.mx = input.my = 0; }, jump: () => { pl.jumpQ = true; }, interact, centerHit, grabRail, wakeInBed, inStairwell, canGrab, numText, openFullNumber, goBack, get navStack() { return navStack; }, mp, pickAt, teleBig, toBigs, zoomAt, get glow() { return glow; }, get bookmarks() { return bookmarks; }, addBookmark, saveBookmarks, loadGlowList, bookPoint, setCrouch, wallZ, railZ, get G() { return G; }, eff, bmSlotsOn, run: selfTests, get ed() { return ed; }, enterEditor, exitEditor, edSelect, edApply, get TPL() { return TPL; }, SEGT, call, st, BM, teleport, openBookAt, runFind, goFound, scene: scene_, openMap, openShelf };
+window.BabelTests = { touches: () => ({ pair: PAIR && { pinch: !!PAIR.pinch, late: PAIR.late }, n: FINGERS.size, joy: input.joyId, look: input.lookId, rest: input.restId, mx: input.mx, my: input.my }), ledNear: () => LEDZ, get RL() { return RL; }, eyeAt, hitAt, cellBoxes, get CB() { return CB; }, get THIN() { return THIN; }, lensTo, lensStep, LENS, zoomScene, get EDGE() { return EDGE; }, edgeAt, edgeStat, edgeBookExists, edgeShelfCount, edgeTick, edgeFacts, edgeDims, setPlace, slotXof: slotX, render, quickGo, quickBook, faceEdge, teleAt, get fallQ() { return fallQ; }, get lightDay() { return LK.day; }, npcRender, get held() { return held; }, get pose() { return pose; }, actionsFor, CELLS, NPC, npcState, peopleAt, spots, route, serveFood, openKiosk, takeBook, checkDawn, refreshOverlays, doorOpenAt, cellIndex, inRoomOf, get mirrorR() { return mirrorR; }, setSpeed: v => { T.speed = v; }, COL, withWork, restartWorker, pickAtAsync: async (x, y, s) => { await powReady(mp.z); return pickAt(x, y, s); }, get pl() { return pl; }, sim: (n, mx, my, yaw) => { if (yaw != null) st.yaw = yaw; input.mx = mx || 0; input.my = my || 0; for (let i = 0; i < n; i++) update(1 / 60); input.mx = input.my = 0; }, jump: () => { pl.jumpQ = true; }, interact, centerHit, grabRail, wakeInBed, inStairwell, canGrab, numText, openFullNumber, goBack, get navStack() { return navStack; }, mp, pickAt, teleBig, toBigs, zoomAt, get glow() { return glow; }, get bookmarks() { return bookmarks; }, addBookmark, saveBookmarks, loadGlowList, bookPoint, setCrouch, wallZ, railZ, get G() { return G; }, eff, bmSlotsOn, run: selfTests, get ed() { return ed; }, enterEditor, exitEditor, edSelect, edApply, get TPL() { return TPL; }, SEGT, call, st, BM, teleport, openBookAt, runFind, goFound, scene: scene_, openMap, openShelf };
 /*@/dev*/
 
 // =====================================================================
