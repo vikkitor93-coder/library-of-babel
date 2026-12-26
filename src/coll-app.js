@@ -243,7 +243,7 @@
   const pick = h('input', { type: 'file', id: 'clFile', class: 'hidden' }); document.body.append(pick); pick.onchange = () => { const f = pick.files[0]; if (f) C.showBlob(f); };
   $('ownReal').insertAdjacentHTML('afterend', '<button type="button" class="wide" id="ownColl">Open a collection somebody sent</button>');
   $('ownColl').onclick = () => { pick.value = ''; pick.click(); };
-  (function first() { if (!FP.ready) { setTimeout(first, 250); return; } MyB.loaded.then(() => { if (FP.on) FP.draw(); }); })();
+  (function first() { if (!FP.ready) { setTimeout(first, 250); return; } for (const k of Object.keys(FP.at)) if (k.startsWith('look|') && !(C.state && C.state.books)) delete FP.at[k]; MyB.loaded.then(() => { if (FP.on) FP.draw(); }); })();
 
   /*@dev*/
   window.BabelCollApp = { pack, put, makeLink, share, remove: removeShelf, set testFull(v) { testFull = !!v; }, set store(v) { fakeStore = v; }, get store() { return fakeStore; } };
