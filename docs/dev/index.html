@@ -598,10 +598,12 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 @container first (min-width:56.25em) and (min-height:32.5625em){.ftxt b,.ftxt small{white-space:normal}}
 @container first (min-width:56.25em) and (min-height:32.5625em) and (max-width:80em){#loading #fhFound{gap:8px;padding:4px 8px 4px 10px}#fhFound .fpic{display:none}}
 /* large screens: all of it grows together */
-@container first (min-width:2400px) and (min-height:1000px){#fh{zoom:1.25}}
-@container first (min-width:2200px) and (min-height:1200px){#fh{zoom:1.35}}
-@container first (min-width:2900px) and (min-height:1600px){#fh{zoom:1.75}}
-@container first (min-width:3500px) and (min-height:1950px){#fh{zoom:2.2}}
+@container first (min-width:1800px) and (min-height:1000px){#fh{zoom:1.35;--s:max(40px,calc(50% - 625px))}}
+@container first (min-width:2400px) and (min-height:1300px){#fh{zoom:1.75;--ch:230px}#loading.back #fh{--ch:276px}}
+@container first (min-width:3000px) and (min-height:1650px){#fh{zoom:2.2}}
+@container first (min-width:3600px) and (min-height:2000px){#fh{zoom:2.75}}
+/* a tall screen standing up: the row under the writing line and "Always open with" grow with it */
+@container first (min-height:52em) and (max-aspect-ratio:1/1){#loading #fhNav button{min-height:clamp(68px,8vh,100px);font-size:clamp(17px,1.95vh,23px);gap:7px}#fhNav .i{width:clamp(28px,3.4vh,38px);height:clamp(28px,3.4vh,38px)}#fhOpen{min-height:clamp(56px,6.6vh,76px);margin-top:0;font-size:clamp(17px,1.95vh,22px)}#fhWith{min-height:clamp(52px,6vh,64px)}}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .fleaf p span{display:block}
 #loading #fw .ln{display:block;margin:6px auto 0}

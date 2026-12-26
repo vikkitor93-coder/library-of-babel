@@ -36,6 +36,8 @@ const look = ([min, tap]) => {
   for (const [i, a] of things.entries()) for (const b of things.slice(i + 1)) { if (a.contains(b) || b.contains(a)) continue; const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 1 && y > 1) bad.push(tag(a) + ' lies on ' + tag(b) + ' (' + px(x) + 'x' + px(y) + ')'); }
   for (const id of ['fpIn', 'fpLobby', 'fpBooks', 'fhText', 'fhGo', 'fpMap', 'fhGal', 'fhAdd', 'fhWith']) if (!seen(document.getElementById(id))) bad.push(id + ' is gone');
   for (const s of ['#fpInT', '#fpLobby b', '#fpBooks b', '#fhTop h1']) { const e = fh.querySelector(s); if (!seen(e)) bad.push(s + ' is gone'); }
+  // a large screen: the group grows with it, it does not stand small in the middle
+  if (W >= 1800 && H >= 1000) { const a = document.getElementById('fpLobby').getBoundingClientRect(), z = document.getElementById('fhWrite').getBoundingClientRect(), share = (z.right - a.left) / W; if (share < 0.62) bad.push('the group is only ' + px(share * 100) + ' % of the width'); }
   return bad;
 };
 (async () => {
@@ -54,7 +56,7 @@ const look = ([min, tap]) => {
         await p.setViewportSize({ width: w, height: h }); await p.evaluate(([st, sr, sb, sl]) => { const r = document.documentElement.style; [['--st', st], ['--sr', sr], ['--sb', sb], ['--sl', sl]].forEach(([k, v]) => v ? r.setProperty(k, v + 'px') : r.removeProperty(k)); }, o.safe || [0, 0, 0, 0]);
         if (o.text) await p.evaluate(bigger, o.text); await p.waitForTimeout(60);
         // a very small screen (or very large letters on a small one): the smaller limits
-        const k = o.text || 1, tiny = w <= 300 || h <= 420 || h / k < 420, bad = await p.evaluate(look, [tiny ? 12 : 13, tiny ? 36 : 44]), far = await p.evaluate(() => { const e = document.getElementById('fh'); return [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]; }); if (far[0] > 1 || far[1] > 1) scrolled.push(n + ' (' + Math.max(...far) + ')');
+        const k = o.text || 1, tiny = w <= 300 || h <= 420 || h / k < 420, bad = await p.evaluate(look, [tiny ? 12 : h >= 1000 && w >= 1600 ? 16 : 13, tiny ? 36 : 44]), far = await p.evaluate(() => { const e = document.getElementById('fh'); return [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]; }); if (far[0] > 1 || far[1] > 1) scrolled.push(n + ' (' + Math.max(...far) + ')');
         ok(n, !bad.length, bad.slice(0, +process.env.N || 6).join('; ') + (bad.length > (+process.env.N || 6) ? ' +' + (bad.length - (+process.env.N || 6)) : '')); if (bad.length) scrolls.push(n);
         if (SHOTS && PICS.includes(name(s))) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, (back ? 'back ' : 'first ') + name(s) + '.png'), scale: 'css' }); }
       }
