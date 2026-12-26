@@ -17,7 +17,6 @@ async function sharePlan(b) {
   if (b.sent) return { code: '~' + b.sent + '~' + S.encode({ at: true, own: true, page: page() }, ls) };   // a text that came from the store: the same entry again
   if (!b.c && !b.fb && b.where) await b.where;
   const ref = refOf(b); if (!ref) throw shareNo('Its place is not known.');
-  if (b.given || ref.w && FP.given(ref.w[0])) throw shareNo(GIVEN);
   if (ref.w) {
     const id = ref.w[0];
     if (/^own/.test(id) && up && FP.item(id)) return { own: id, lang: ref.w[1], extra: { at: true, own: true, page: page() } };
@@ -55,13 +54,11 @@ async function shareStore(p) { // -> '~id~extra'
   }
   const x = p.found; return line(await S.store.put(await S.packEntry(S.FOUND, { st: x.st, md: x.md, fl: x.fl, sd: x.sd, flip: x.flip }, x.t)), p.extra);   // flip: a flipbook's frame size and timing (flipbook.js)
 }
-const GIVEN = 'This book was given to you. It stays on this device.';
 async function shareBook(b) {
-  let p, code; const w = b.recipe && b.recipe.b, own = b.fb && b.fb.id || w && w.k === 'w' && w.id;
-  if (b.given || own && FP.given(own)) { toast(GIVEN, 4000); return; }
+  let p, code;
   try {
     p = await withWork('Making the line\u2026', () => sharePlan(b), 60000);
-    if (p.own && !await ask({ head: 'Put this text online?', text: 'This text is only on this device. To share it, all of it is put online, where anyone with the link can read it. For several books that only friends can read, use Share a collection.', yes: 'Put it online', no: 'Keep it here' })) return;
+    if (p.own && !await ask({ head: 'Put this text online?', text: 'This text is only on this device. To share it, all of it is put online, where anyone with the link can read it.', yes: 'Put it online', no: 'Keep it here' })) return;
     if (p.code) code = p.code;
     else try { code = await withWork('Putting it in the online store\u2026', () => shareStore(p), 90000); } catch (e) { if (e.cancelled || !p.spare) throw e; code = p.spare; }
   } catch (e) {
@@ -136,7 +133,6 @@ async function shareOwn(ref) {   // set as a book exactly as on the sender's dev
 }
 async function shareTyped() {   // Map, Type numbers: a shared link or code in the box for codes. false: it is something else
   const v = $('gCode').value.trim(); if (!v || /babel:/.test(v)) return false;
-  const coll = BabelColl.findLink(v); if (coll) { $('gCode').value = ''; BabelColl.showLink(coll); return true; }
   let ref; try { const got = BabelShare.find(v); if (!got) throw 0; ref = await shareRead(got); }
   catch (e) { if (e && e.store) throw new Error(e.message + ' (place code)'); throw new Error(e && e.message === 'unknown book' ? 'The book of this place code is not here.' : 'That is not a share code or a place code. It has to be copied whole.'); }
   await shareGo(ref); $('gCode').value = ''; return true;

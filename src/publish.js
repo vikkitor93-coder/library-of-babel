@@ -7,13 +7,6 @@ const PUB = { busy: false, TOKEN: 'babel.dev.token', REPO: 'babel.dev.repo', WHA
 function pubToken() { try { return sessionStorage.getItem(PUB.TOKEN) || localStorage.getItem(PUB.TOKEN) || ''; } catch (e) { return ''; } }
 function pubKeepToken(t, onPhone) { try { sessionStorage.removeItem(PUB.TOKEN); localStorage.removeItem(PUB.TOKEN); if (t) (onPhone ? localStorage : sessionStorage).setItem(PUB.TOKEN, t); } catch (e) { } }
 
-// books somebody gave (coll-app.js) are private: they, their finds and their shelves never go to the site
-function pubNotGiven(v) {
-  const ids = new Set((v.own || []).concat(v.finds || []).filter(x => x.from).map(x => x.id)), order = {}; for (const r in v.order || {}) order[r] = v.order[r].filter(id => !ids.has(id));
-  const gone = new Set((v.shelves || []).filter(s => s.given).map(s => s.id)); for (const r of gone) delete order[r];
-  return Object.assign({}, v, { own: (v.own || []).filter(x => !x.from), finds: (v.finds || []).filter(x => !x.from), shelves: (v.shelves || []).filter(s => !s.given), order });
-}
-
 // say(text, part of 1). Returns { saved: [names] }. Throws an Error with words for the reader.
 async function publishSite(token, repo, say) {
   const D = BabelStore.draft, names = BabelStore.NAMES, base = 'https://api.github.com/repos/' + repo;
@@ -48,7 +41,7 @@ async function publishSite(token, repo, say) {
     for (const n of names) {
       cur[n] = head ? await orNone(gh('GET', '/contents/' + n + '.json?ref=' + head, null, true)) : null;
       used[n] = await D.read(n); if (!used[n]) continue;
-      let m = BabelStore.merge(used[n].base, used[n].v, cur[n]); if (n === 'books' && m) m = pubNotGiven(m); if (m !== undefined && m !== null && !D.eq(m, cur[n])) next[n] = m;
+      const m = BabelStore.merge(used[n].base, used[n].v, cur[n]); if (m !== undefined && m !== null && !D.eq(m, cur[n])) next[n] = m;
     }
     const saved = Object.keys(next);
     if (saved.length) {
@@ -70,7 +63,7 @@ async function publishSite(token, repo, say) {
     // done: remember what is on the site now; drafts that are on it are finished with, later changes stay drafts
     for (const n of names) {
       const on = n in next ? next[n] : cur[n]; await D.saved(n, on);
-      const now = await D.read(n); if (now) await D.write(n, used[n] && (!D.eq(now.v, used[n].v) || n === 'books' && !D.eq(pubNotGiven(now.v), now.v)) ? { v: now.v, base: n === 'books' ? pubNotGiven(used[n].v) : used[n].v, t: now.t } : null);
+      const now = await D.read(n); if (now) await D.write(n, used[n] && !D.eq(now.v, used[n].v) ? { v: now.v, base: used[n].v, t: now.t } : null);
       D.emit(n);
     }
     say('Done.', 1); return { saved, hidden };

@@ -260,7 +260,7 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
   };
   function arrive(url) {
     const at = String(url).indexOf('#'), h = at < 0 ? '' : String(url).slice(at + 1); if (!h) return false;
-    if (!/^[\w~%:.\-]+$/.test(h) || /^coll~/.test(h)) return false;   // coll~: a collection (coll.js)
+    if (!/^[\w~%:.\-]+$/.test(h)) return false;
     const got = S.find('#' + h);
     if (!got || got.code && !S.valid(got.code) || got.extra && !S.valid(got.extra)) S.note.fail(); else if (got.id != null && !S.store) S.note.fail(S.WHY.none); else { S.pending = got; offer(); load(got); }
     return true;
