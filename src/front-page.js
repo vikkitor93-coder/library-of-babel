@@ -44,7 +44,7 @@ const FP = (function () {
   // the books that come with the page, as they were written
   const given = () => FRONT_BOOKS.map(b => Object.assign({ kind: 'book', home: 'A' }, b)).concat(FRONT_BOOKS.some(b => b.id === 'life') ? [] : [Object.assign({ home: 'A' }, LIFEBOOK)], FRONT_CURIOS.map(c => ({ id: c.id, slip: c.slip, kind: 'curio', home: 'B', make: c.make, code: c.code, ed: [{ lang: 'en', title: c.title, note: c.note }] })), FRONT_SERIES.map(s => ({ id: 'ser-' + s.id, slip: s.slip, kind: 'series', home: 'B', ser: s, ed: [{ lang: 'en', title: s.title, by: s.by, year: s.year, note: s.note }] })));
   fp.original = id => given().find(b => b.id === id) || null;
-  const ownItem = o => ({ id: o.id, slip: o.title, kind: 'own', home: 'A', fill: 'blank', seed: 1, at: o.at, place: o.place || null, where: o.where || '', ed: [{ lang: '', title: o.title, by: o.by || '', year: '', note: o.note || (fp.pub.has(o.id) ? '' : 'Your own text.'), words: o.words }] });
+  const ownItem = o => ({ id: o.id, slip: o.title, kind: 'own', home: 'A', fill: 'blank', seed: 1, at: o.at, place: o.place || null, where: o.where || '', ed: [{ lang: '', title: o.title, by: o.by || '', year: '', note: o.note || (fp.pub.has(o.id) || o.from ? '' : 'Your own text.'), words: o.words }] });
   // every book there is, whatever shelf it is on; home: the shelf it stands on until somebody moves it
   fp.all = () => { const g = given().map(changed); return g.filter(b => b.home === 'A').concat(
     fp.own.map(ownItem),

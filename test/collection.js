@@ -35,6 +35,9 @@ const GIVER = {
   lay: { shelves: [{ id: 'ssec', name: 'SECRETSHELF' }], order: { ssec: ['ownsecret'] }, gone: [], edits: {} }, who: 'Anna', life: { name: 'PRIVATELIFE' }, notes: [{ t: '2001-01-01T00:00:00Z', text: 'PRIVATENOTE', where: 'Floor 1' }], tweaks: { glowColor: '#6fd3ff' }, mpMe: { name: 'PRIVATEPLAYER', look: [0, 0, 0, 0] },
   hung: [{ id: 'me1', title: 'A picture', painter: '', across: 1, down: 1, width: 2, height: 2, preview: 'EjQ=', local: true }]
 };
+// pictures are for people to look at: everyday names there (the runs that search for the secret ones take no pictures)
+const OUTSIDE = PICS ? 'Diary drafts' : 'SECRETTITLE';
+if (PICS) { GIVER.own[1].title = 'Recipes from home'; GIVER.own[2].title = OUTSIDE; GIVER.finds[1].name = 'A page I liked'; GIVER.bm[1].name = 'Where I stopped'; GIVER.lay.shelves[0].name = 'Drafts'; }
 const TEXTS = { own1aaa: 'Dear you,\n\nthis is the letter.', own3ccc: 'A second text.\n\n<b>not marks</b>', ownsecret: 'SECRETTEXT that nobody gets.' };
 const seed = async ([old, texts]) => {
   if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', 1);
@@ -66,6 +69,7 @@ function opened(u) {
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); }); p.on('pageerror', e => { errors.push('pageerror ' + e.message); console.log('pageerror ' + e.message.slice(0, 150)); for (const l of String(e.stack || '').split('\n').slice(1, 4)) console.log('  ' + l.trim().slice(-120)); }); await p.route('**/*', route);
     await p.addInitScript(() => { window.__forcePR = 0.5; window.__noRender = true; window.__noLobby = true; window.__clip = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: s => { window.__clip = s; return Promise.resolve(); } }, configurable: true }); });
     if (old) await p.addInitScript(seed, [old, TEXTS]);
+    if (PICS) await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '#pubBar,#devbtn,#devhud{display:none!important}'; document.head.append(s); }));   // the author's own buttons stay out of the pictures
     await p.goto(url); await ready(p); if (old) { await p.evaluate(() => window.__seeded); await p.reload(); await ready(p); } return p;
   };
   const E = (p, f, a) => p.evaluate(f, a), wait = (p, s) => p.waitForSelector(s, { state: 'visible' });
@@ -90,13 +94,13 @@ function opened(u) {
     await E(A, () => document.getElementById('fpBooks').click()); await wait(A, '#fpColl button').catch(async e => {
       const q = await E(A, () => ({ on: FP.on, view: FP.view, rows: FP.rowList().map(r => r + ':' + FP.items(r).map(x => x.id).join('+')), own: FP.own.map(o => o.id + (o.from ? '<' : '')), pub: [...FP.pub].filter(i => /own/.test(i)), el: (document.getElementById('fpColl') || {}).outerHTML || null, app: !!window.BabelCollApp, after: String(FP.after).slice(0, 60) }));
       const t = JSON.stringify(q); for (let i = 0; i < t.length; i += 160) console.log('FAIL state ' + t.slice(i, i + 160)); console.log('FAIL errors ' + errors.slice(0, 3).join(' | ').slice(0, 300)); throw e;
-    }); await A.locator('#fpColl').scrollIntoViewIfNeeded(); await shot(A, 'way-in', size);
+    }); await A.locator('#fpColl').scrollIntoViewIfNeeded(); if (PICS) await A.waitForTimeout(4000); await shot(A, 'way-in', size);
     await A.locator('#fpColl button').click(); await wait(A, '#collShare #csName');
     await A.waitForFunction(() => /In it: 3 books/.test(document.getElementById('csSum').textContent));
     const def = await E(A, () => ({ name: csName.value, from: csFrom.value, marks: csMarks.checked, pics: csPics.checked, mt: csMarksT.textContent, pt: csPicsT.textContent }));
     ok(n + 'the sheet starts with all books, the name, and nothing extra', def.from === 'Anna' && !def.marks && !def.pics && /\(1\)/.test(def.pt), def);
     await A.click('#csSome');
-    await A.click('#csTick'); await A.locator('#csList label.one', { hasText: 'SECRETTITLE' }).locator('input').uncheck();
+    await A.click('#csTick'); await A.locator('#csList label.one', { hasText: OUTSIDE }).locator('input').uncheck();
     await A.waitForFunction(() => /In it: 2 books/.test(document.getElementById('csSum').textContent));
     await A.locator('#csSome').scrollIntoViewIfNeeded(); await E(A, () => document.getElementById('csSome').closest('.card').scrollIntoView()); await shot(A, 'choose', size);
     ok(n + 'the title of a book is shown as text, never as markup', await E(A, () => !window.hit && !document.querySelector('#csList img')));
@@ -128,14 +132,14 @@ function opened(u) {
       await C.addInitScript(() => { window.__forcePR = 0.5; window.__noRender = true; window.__noLobby = true; }); await C.goto(link); await wait(C, '#collIn #clName');
       const first = await E(C, () => ({ t: document.getElementById('collIn').textContent, rows: document.querySelectorAll('#clList li').length }));
       ok(n + 'somebody new sees name, from, the line and the titles with their sizes', /Family books/.test(first.t) && /From Anna/.test(first.t) && /For the winter\./.test(first.t) && /A letter home.*\d+ (B|KB)/.test(first.t) && first.rows === 2, first);
-      await fits(C, n + 'the receiving screen', '#collIn'); await shot(C, 'receive', size);
+      await fits(C, n + 'the receiving screen', '#collIn'); ok(n + 'a received book is not called one\'s own', !/Your own text/.test(await screen(C))); await shot(C, 'receive', size);
       await ready(C); await C.click('#clKeep'); await C.waitForFunction(() => FP.own.length === 2); await C.waitForFunction(() => document.getElementById('collIn').classList.contains('hidden'));
       let h = await has(C);
       ok(n + '"Put on my shelves": a shelf "From Anna" with the books, finds, bookmarks and the picture', h.shelves.length === 1 && h.shelves[0][0] === 'From Anna' && h.shelves[0][1] && h.shelves[0][2] === 3 && h.own.map(o => o.text).join('|') === [TEXTS.own1aaa, TEXTS.own3ccc].join('|') && h.finds.join() === 'A slip of mine' && h.bm.join() === 'The first' && h.hung.join() === 'Anna', h);
       ok(n + 'the key has left the address', await E(C, () => !location.hash));
       await wait(C, '.clGone button'); await E(C, () => { const s = document.querySelector('.clGone').closest('.fs'); s.scrollIntoView(); }); await C.waitForTimeout(700); await shot(C, 'shelf', size);
       const card = await E(C, () => { const s = document.querySelector('.clGone').closest('.fs'); return { t: s.textContent, does: [...s.querySelectorAll('.fc [data-do]')].map(b => b.dataset.do) }; });
-      ok(n + 'it is marked as received; readable, to walk to, not to edit or show', /Received\. Only on this device/.test(card.t) && card.does.includes('read') && card.does.includes('walk') && !card.does.some(d => /edit|move|remove|show|place/.test(d)), card);
+      ok(n + 'it is marked as received; readable, to walk to, not to edit or show', /Received\. Only on this device/.test(card.t) && !/Your own text/.test(card.t) && card.does.includes('read') && card.does.includes('walk') && !card.does.some(d => /edit|move|remove|show|place/.test(d)), card);
       ok(n + 'and its markup title is only letters there', await E(C, () => !window.hit && !document.querySelector('#fpRows img')));
       await E(C, () => document.querySelector('.clGone').closest('.fs').querySelector('[data-do=read]').click()); await C.waitForFunction(() => !document.getElementById('reader').classList.contains('hidden') && !/Looking up/.test(document.getElementById('rWhere').textContent));
       await C.click('#rShare'); await C.waitForTimeout(500); ok(n + 'a received book is not sent on', /given to you/.test(await C.textContent('#toast')) && await E(C, () => !window.__clip && document.getElementById('askSheet').classList.contains('hidden')));
