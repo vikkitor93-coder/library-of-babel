@@ -31,13 +31,14 @@ const look = ([min, tap]) => {
     const r = e.getBoundingClientRect(); if (r.left < -0.6 || r.right > W + 0.6 || r.top < -0.6 || r.bottom > H + 0.6) bad.push(tag(e) + ' is cut: ' + [r.left, r.top, r.right, r.bottom].map(px));
     const host = e.parentElement.closest('button,#fhOpen'); if (host) { const q = host.getBoundingClientRect(); if (r.left < q.left - 0.6 || r.right > q.right + 0.6 || r.top < q.top - 0.6 || r.bottom > q.bottom + 0.6) bad.push(tag(e) + ' sticks out of ' + tag(host)); }
     if (e.matches('button,#fhText,#fhWith,#fhOpen')) { if (r.height < tap - 0.6 || r.width < tap - 0.6) bad.push(tag(e) + ' is small to tap: ' + px(r.width) + 'x' + px(r.height)); }
-    if (e.matches('h1,p,label,b,small,#fpInT,#fhOpen,#fhNav button,#fhGo,#fhText,#fhWith')) { const f = parseFloat(getComputedStyle(e).fontSize); if (f < min - 0.05) bad.push(tag(e) + ' letters of ' + f.toFixed(1) + ' px'); }
+    if (e.matches('h1,p,label,b,small,#fpInT,#fhOpen,#fhNav button,#fhGo,#fhText,#fhWith')) { const f = parseFloat(getComputedStyle(e).fontSize) * (e.currentCSSZoom || 1);   /* as seen: a large screen is zoomed */ if (f < min - 0.05) bad.push(tag(e) + ' letters of ' + f.toFixed(1) + ' px'); }
   }
   for (const [i, a] of things.entries()) for (const b of things.slice(i + 1)) { if (a.contains(b) || b.contains(a)) continue; const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 1 && y > 1) bad.push(tag(a) + ' lies on ' + tag(b) + ' (' + px(x) + 'x' + px(y) + ')'); }
   for (const id of ['fpIn', 'fpLobby', 'fpBooks', 'fhText', 'fhGo', 'fpMap', 'fhGal', 'fhAdd', 'fhWith']) if (!seen(document.getElementById(id))) bad.push(id + ' is gone');
   for (const s of ['#fpInT', '#fpLobby b', '#fpBooks b', '#fhTop h1']) { const e = fh.querySelector(s); if (!seen(e)) bad.push(s + ' is gone'); }
   // a large screen: the group grows with it, it does not stand small in the middle
-  if (W >= 1800 && H >= 1000) { const a = document.getElementById('fpLobby').getBoundingClientRect(), z = document.getElementById('fhWrite').getBoundingClientRect(), share = (z.right - a.left) / W; if (share < 0.62) bad.push('the group is only ' + px(share * 100) + ' % of the width'); }
+  if (W >= 1800 && H >= 1000) { const a = { left: Math.min(...(document.getElementById('loading').classList.contains('back') ? ['fpLobby', 'fpIn'] : ['fpLobby']).map(i => document.getElementById(i)).filter(e => e.offsetWidth).map(e => e.getBoundingClientRect().left)) },   // coming back the picture of the last place stands first
+      z = document.getElementById('fhWrite').getBoundingClientRect(), share = (z.right - a.left) / W; if (share < 0.62) bad.push('the group is only ' + px(share * 100) + ' % of the width'); }
   return bad;
 };
 (async () => {

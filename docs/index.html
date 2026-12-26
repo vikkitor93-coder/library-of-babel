@@ -298,7 +298,7 @@ body:has(#slowBox) #toast{top:calc(var(--st) + 236px)}
 body:has(#speedShade) :is(#toast,#aim,#sayLines,#sayOwn,#slowBox){visibility:hidden}
 #speedShade{position:fixed;inset:0;z-index:61;display:flex;align-items:center;justify-content:center;padding:calc(var(--st) + 6px) 6px calc(var(--sb) + 6px);touch-action:none}
 #speedOut{box-sizing:border-box;width:100%;max-width:540px;max-height:100%;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;background:#15120e;color:#f4eedf;border:1px solid var(--brass);border-radius:8px;padding:12px 12px 13px;font:15px/1.4 var(--cond);box-shadow:0 8px 34px rgba(10,7,3,.5)}#speedOut.run{align-self:flex-start;margin-top:4px;max-width:430px}
-#speedOut h3{margin:0 0 4px;font:500 18px/1.3 var(--cond);letter-spacing:.02em}#speedOut p{margin:0 0 8px}#speedOut .low{font-size:12.5px;line-height:1.35;color:#c9bfa9;overflow-wrap:anywhere}#speedOut progress{margin:2px 0 8px;background:#3a332b}
+#speedOut h3{margin:0 0 4px;font:500 18px/1.3 var(--cond);letter-spacing:.02em}#speedOut p{margin:0 0 8px}#speedOut .low{text-wrap:pretty;font-size:12.5px;line-height:1.35;color:#c9bfa9;overflow-wrap:anywhere}#speedOut progress{margin:2px 0 8px;background:#3a332b}
 #speedOut .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#speedOut .acts button{flex:1 1 90px;color:#f4eedf;background:#2b2620;border-color:rgba(201,160,99,.6)}#speedOut .acts button.pri{flex-basis:130px;background:var(--ox);min-height:52px}#speedOut .acts small{display:block;font-size:12.5px;font-weight:400;opacity:.85;margin-top:2px}#speedOut textarea{color:#1c1712;font-size:11px;min-height:120px}
 #speedOut table{width:100%;border-collapse:collapse;text-align:right;font-size:13.5px;line-height:1.2;font-variant-numeric:tabular-nums;margin-bottom:5px}#speedOut th,#speedOut td{padding:1px 0 1px 4px;font-weight:400}#speedOut td:first-child,#speedOut tr.q th{text-align:left;padding-left:0;white-space:nowrap}#speedOut thead th{color:#c9bfa9;font-size:12px}#speedOut tr.q th{padding-top:3px;color:var(--brass2);font-weight:500;border-top:1px solid rgba(201,160,99,.35)}#speedOut tr:has(+tr.q) td{padding-bottom:4px}#speedOut tr.q small{color:#c9bfa9;font-weight:400;margin-left:4px}#speedOut td.bad{color:#ffb08f;font-weight:500}#speedOut td.why{text-align:left;color:#ffb08f;font-size:12.5px;line-height:1.2}#speedBest{font-size:16px;font-weight:500}
 body.hinting:has(.sheet:not(.hidden)) #toast{visibility:hidden}
@@ -722,7 +722,7 @@ body.inlobby:not(.photo):not(.lobediting):not(.imm) #sayB:not(.hidden){display:g
 @media (hover:hover) and (pointer:fine){#saySheet kbd{display:block;position:absolute;right:7px;top:5px;color:#6d5227;border:0;background:none;font-size:12px}}
 .saybub{position:absolute;left:0;top:0;max-width:min(240px,70vw);padding:6px 11px 7px;border-radius:11px;background:#fbf6ea;color:#231b13;font:500 16px/1.2 var(--cond);white-space:nowrap;box-shadow:0 1px 6px rgba(12,9,5,.35)}.saybub::after{content:"";position:absolute;left:calc(50% + var(--tip,0px) - 6px);bottom:-6px;border:6px solid transparent;border-top-color:#fbf6ea;border-bottom:0}
 #sayLines,#sayOwn{position:fixed;z-index:6;width:max-content;display:none;pointer-events:none}body.ingal #toast{max-width:min(calc(100vw - 92px),440px)}#sayLines{left:50%;transform:translateX(-50%);top:calc(var(--st) + 86px);max-width:min(86vw,440px);text-align:center}#sayOwn{left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 10px);max-width:min(300px,calc(100vw - 222px))}/* where they stand: notes.js */
-body.inlobby:not(.photo):not(.imm) :is(#sayLines,#sayOwn){display:block}#sayLines div,#sayOwn div{width:max-content;max-width:100%;padding:3px 11px;border-radius:9px;background:rgba(16,15,14,.78);color:#f4ecd8;font:400 15px/1.3 var(--cond);transition:opacity .4s}#sayLines div{margin:0 auto}#sayOwn div{font-size:13px;padding:2px 9px}:is(#sayLines,#sayOwn) div+div{margin-top:4px}:is(#sayLines,#sayOwn) .out{opacity:0}
+body.inlobby:not(.photo):not(.imm) :is(#sayLines,#sayOwn){display:block}#sayLines div,#sayOwn div{width:max-content;max-width:100%;padding:3px 11px;border-radius:9px;background:rgba(16,15,14,.78);color:#f4ecd8;font:400 15px/1.3 var(--cond);transition:opacity .4s}#sayLines div{margin:0 auto}body.atpic #sayLines{max-width:min(300px,calc(100vw - 222px));text-align:left}body.atpic #sayLines div{margin-left:0;margin-right:0}#sayOwn div,body.atpic #sayLines div{font-size:13px;padding:2px 9px}body.atpic #toast{font-size:13px;line-height:1.3;padding:5px 12px 6px}:is(#sayLines,#sayOwn) div+div{margin-top:4px}:is(#sayLines,#sayOwn) .out{opacity:0}
 #mpList{max-height:210px;overflow:auto}.mpRow{display:flex;align-items:center;gap:9px;min-height:48px;border-top:1px solid var(--line)}.mpRow i{width:12px;height:12px;border-radius:50%;flex:none}.mpRow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font:500 17px/1.2 var(--cond)}#mpSheet .mpRow button{flex:none;min-height:44px;padding:0 12px;font-size:15px}
 /* the mirror's panel (lobby-mirror.js): under the picture on a phone, beside it on a wide screen; the picture stays bright and free */
 #mirSheet{max-height:54%;padding-bottom:calc(var(--sb) + 4px);z-index:21}#mirSheet>.sh-head{min-height:46px;padding:3px calc(var(--sr) + 4px) 3px calc(var(--sl) + 8px);gap:6px}#mirSheet .sh-head h2{display:none}
@@ -760,7 +760,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "f971da425f"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "4aec6572fa"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -7308,15 +7308,16 @@ vec3 endRoof(vec3 p, vec3 gx, vec3 gy) {
 // never narrower than .85 pixels from the middle, so what all pixels together get stays the same wherever between them the lamp stands, or far lamps blink when the view moves by a hair.
 // What the floors cut off is worked out from the eye: over the edge of its own floor (seen from below) and under the edge of the floor above. A lamp large in the picture is cut there pixel by pixel; of
 // one smaller than a pixel just as much is left as shows, or it would come and go with the pixels.
-// o: the eye, side, y0: which gallery, ta: from where on the ray is in it, te: where the library ends, chasm: it came in over the chasm, hp: half a pixel up and down where it came in.
+// o: the eye, side, y0: which gallery, ta: from where on the ray is in it, te: where the library ends, chasm: it came in over the chasm, real: on a floor of our own side where the real lamps hang near by, hp: half a pixel up and down where it came in.
 // Gives how much of the pixel is globe, how much rod and rose, how far from the middle (0 .. 1), and the size of a pixel there in metres
 const FAR_LAMP = `
 vec2 place;      // at a slant a lamp stands in the middle of its column of light (farLamp): how far it is moved there, by the ray's slant (shx) and by slt. Nothing of it where the light is seen as it is (seeTrue)
 float unhid(float ray, float mid, float r, float h) { return clamp(0.5 + 0.5 * mix(mid, ray, smoothstep(0.5, 2.5, r / h)) / min(r, h), 0.0, 1.0); }      // ray, mid: how far the ray and the middle of the lamp pass clear of an edge, r: the lamp's radius, h: half a pixel, all at that edge
-vec4 farGlobe(vec3 o, float side, float y0, float ta, float te, bool chasm, float hp) {
+vec4 farGlobe(vec3 o, float side, float y0, float ta, float te, bool chasm, bool real, float hp) {
   vec2 u = vec2(y0 + uLampP[0].y - o.y, -side * uLampP[0].z - o.z), v = gD.yz; float v2 = dot(v, v), g2 = v2 + gD.x * gD.x, t = dot(u, v) / v2, px = max(t * length(gDX), 1e-4); if (t < ta || t > te || uLampP[0].w <= 0.0) return vec4(0.0);
-  vec3 q = o + gD * t; float x = mod(q.x, uG.x), r = max(1.13 * clamp(0.05 + 2.0 * px, 0.092, 0.15), 0.85 * px), tn = side > 0.0 ? -1.0 : 1.0; if (side > 0.0) x = uG.x - x;
-  x += place.x * (uG.w - abs(q.z)) + place.y * (uLampP[0].x - 0.5 * uShelf.z) - uLampP[0].x; x -= uG.x * floor(x / uG.x + 0.5); x *= sqrt(v2 / g2);
+  vec3 q = o + gD * t; if (real && abs(floor(q.x / uG.x)) <= uReal.x) return vec4(0.0);
+  float x = mod(q.x, uG.x), r = max(1.13 * clamp(0.05 + 2.0 * px, 0.092, 0.15), 0.85 * px), tn = side > 0.0 ? -1.0 : 1.0; if (side > 0.0) x = uG.x - x;
+  x += place.x * (uG.w + uLampP[0].z) + place.y * (uLampP[0].x - 0.5 * uShelf.z) - uLampP[0].x; x -= uG.x * floor(x / uG.x + 0.5); x *= sqrt(v2 / g2);
   float y = (u.y * v.x - u.x * v.y) / sqrt(v2) * sign(v.y), d = length(vec2(x, y)), R = r + 0.85 * px; if (d > max(R, 0.3)) return vec4(0.0);      // nearly every pixel ends here
   float c = smoothstep(R, r - 0.85 * px, d) * (1.0 - 0.115 * px * px / (r * r)) / sqrt(1.0 + px * px * px * px * 82.0), rod = 0.0;
   if (px < 0.03 && d < 0.3) { // its collar, the rod and the rose at the ceiling, seen from any side
@@ -7512,7 +7513,7 @@ void trace(float t0) {
       dimK = inTab ? vec3(1.0) : lkDim(min(ty, tz) * gL); go = 11;
     } else if (go == 11) { // the lamp of the rest area (farGlobe). free: what the floor edges in front have left of this pixel, and they are counted in it already
       go = min(ty, tz) > tB * 1.0001 ? 15 : 12;      // a hair of room: the lowest floor lies in the very plane of the ground, and rounding showed now one, now the other while falling
-      if (!inTab) { vec4 g = farGlobe(o, side, y0, t, tB, over, f); float a = g.x + g.y, k = min(1.0, a / max(free, 0.01)); if (a > 0.0) { layer(0, mix(GLOBEROD, globeCol(g), g.x / a), vec3(0.0), vec3(0.0), k); glow += globeFeed(T * k * g.x / a, g.w); } }
+      if (!inTab) { vec4 g = farGlobe(o, side, y0, t, tB, over, t0 <= 0.0 && side == own && abs(k) <= uReal.y, f); float a = g.x + g.y, k = min(1.0, a / max(free, 0.01)); if (a > 0.0) { layer(0, mix(GLOBEROD, globeCol(g), g.x / a), vec3(0.0), vec3(0.0), k); glow += globeFeed(T * k * g.x / a, g.w); } }
     } else if (go == 12) { go = 13; if (uKio.z > 0.0 && kiosk(t, min(ty, tz), D, side, y0, away)) last = true; }
     else if (go == 14) {
       last = true; if (op < 0) { // the books behind the wooden frames
@@ -7634,7 +7635,7 @@ ${FAR_LAMP}void main() {
     if (stop) { float u = v / pit + 0.63; two = ownLines(u, (abs(a.y) + abs(b.y)) / pit, 0.11, 0.80); }
     if (stop) c *= 1.0 - 0.32 * min((0.026 + 0.08 * S) / (uShelf2.z * uShelf2.w), 1.0);      // along our own gallery one sees the sides of the uprights between the books, as the full view draws them one by one
   }
-  place = vec2(0.0); float see = uTab.z > 0.0 && !stop ? seeTrue(fn * H) : 0.0, sx = shx; shx *= 1.0 - see; slt *= 1.0 - see; vec4 g = uTab.z > 0.0 ? farGlobe(o, side, y0, t, tB, !stop, 0.5 * fn * H + 1e-4) : vec4(0.0);      // through the glass: at night the light where it truly falls (as in the full view), and the lamps themselves
+  place = vec2(0.0); float see = uTab.z > 0.0 && !stop ? seeTrue(fn * H) : 0.0, sx = shx; shx *= 1.0 - see; slt *= 1.0 - see; vec4 g = uTab.z > 0.0 ? farGlobe(o, side, y0, t, tB, !stop, side == (uReal.z > 0.5 ? 1.0 : -1.0) && abs(k) <= uReal.y, 0.5 * fn * H + 1e-4) : vec4(0.0);      // through the glass: at night the light where it truly falls (as in the full view), and the lamps themselves
   vec3 E;
   if (endFirst || tB * 1.0001 < te) { // past this point there is no library: its plain bottom, top or end wall, lit as the full view lights them (the baked light at the edge of the gallery, without the lamps)
     vec3 pB = o + gD * tB, ge = tB * (gDX - gD * ((bk > 2.5 ? gDX.x : gDX.y) / (bk > 2.5 ? gD.x : gD.y))), he = tB * (gDY - gD * ((bk > 2.5 ? gDY.x : gDY.y) / (bk > 2.5 ? gD.x : gD.y))); float w = min(abs(pB.z), W - 0.1);
@@ -8255,7 +8256,8 @@ function goodTick() {
   const G = GOOD, now = performance.now(), dt = now - G.t, S = LK.stats, over = sheetOpen(); G.t = now; if (G.mark && !over && !document.hidden && --G.mark === 0) goodTried(); if (START.ask && !G.box && START.done && START.left <= 0 && !over && !document.hidden) goodAsk();
   if (G.slow || over || document.hidden || !START.done || START.left > 0 || START.up || START.prep || START.hold3D || ed.on || FF.on || FF.k > 0 || pl.dead || SPEED.run || SAFE.on || window.__noRender || window.__forcePR || window.__farMax) { goodReset(now); return; }
   const key = [LK.quality, LK.auto.i, FAR.level, LK.full, POST.w, POST.h].join(); if (key !== G.key) { G.key = key; goodReset(now); return; }
-  if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++;      // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
+  // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop
+  if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++; if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
   const run = G.prev ? 1 : 0; G.prev = true;      // the first after a rest may look quick, because the chip has it still before it: enough to see that something is slow, not that it is good
   if (dt > 8000) { goodReset(now); return; } if (now - G.from < G.SETTLE || ++G.n < 3) return;
   G.ring.push([dt, FAR.level && farAcross() ? 1 : 0, run]); G.sum += dt; while (G.ring.length > 2 && G.sum - G.ring[0][0] >= 2500) G.sum -= G.ring.shift()[0]; if (G.sum < 2000 || now - G.look < 250) return; G.look = now;
@@ -11485,10 +11487,11 @@ function noteFixed() { // the buttons and signs that stand where they stand
 const notePut = (e, x, y) => { const s = e.style, l = Math.round(x) + 'px', t = Math.round(y) + 'px'; if (s.left !== l) s.left = l; if (s.top !== t) s.top = t; if (s.bottom !== 'auto') { s.bottom = 'auto'; s.transform = 'none'; } }, noteLet = e => { if (e.style.left) e.style.left = e.style.top = e.style.bottom = e.style.transform = e.style.maxWidth = ''; };
 const noteOpen = e => e && e.childElementCount > 0 && e.getBoundingClientRect().height > 0;
 function notesLay() { // a few times a second (aimShow, lobAim), and when something is said
-  const el = $('aim'), t = $('toast'), S = $('sayLines'), O = $('sayOwn'), Q = $('slowBox'), B = document.body.classList, loose = B.contains('falling') || B.contains('editing') || FP.on || sheetOpen();
+  const el = $('aim'), t = $('toast'), S = $('sayLines'), O = $('sayOwn'), Q = $('slowBox'), B = document.body.classList, before = NOTES.picture === true && !!NOTES.thing, loose = B.contains('falling') || B.contains('editing') || FP.on || sheetOpen();
+  B.toggle('atpic', before && !loose);   // before a picture the notice is small, and what others say goes to the lower left with one's own words
   if (loose) { NOTES.boxes = []; NOTES.was = NOTES.col = null; NOTES.key = ''; noteLet(el); noteLet(t); if (Q) noteLet(Q); return; }
   const A = noteFixed().slice(), T = NOTES.thing, E = NOTES.edge, W = innerWidth, H = innerHeight, touch = !hasKeys(), base = { W, H, left: E.left, right: E.right, top: NOTES.top + 8, bottom: E.bottom, touch, thing: T };
-  const aimOn = !el.classList.contains('hidden') && !!el._html, said = B.contains('said'), key = [W, H, NOTES.x, aimOn && el._html, said && t.textContent, S && S.textContent, S && S.childElementCount, O && O.childElementCount, Q && Q.textContent + Q.offsetHeight, T && T.map(v => Math.round(v / 2)), A.map(r => r.map(Math.round))].join('|'); if (key === NOTES.key) return; NOTES.key = key;
+  const aimOn = !el.classList.contains('hidden') && !!el._html, said = B.contains('said'), key = [W, H, NOTES.x, before, aimOn && el._html, said && t.textContent, S && S.textContent, S && S.childElementCount, O && O.childElementCount, Q && Q.textContent + Q.offsetHeight, T && T.map(v => Math.round(v / 2)), A.map(r => r.map(Math.round))].join('|'); if (key === NOTES.key) return; NOTES.key = key;
   NOTES.boxes = A.slice(); const put = r => { A.push(r); NOTES.boxes.push(r); };
   if (Q) { // the question whether to change back (good.js): under the signs, below every button that stands there, and it stays put while one turns. All else gives way to it
     const r = Q.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height), drop = x => { let y = NOTES.top + 8; for (let n = 0; n < 12; n++) { const q = A.find(a => noteHit([x, y, x + w, y + h], a, NOTEGAP)); if (!q) break; y = q[3] + NOTEGAP + 1; } return [x, y]; };
@@ -11498,9 +11501,13 @@ function notesLay() { // a few times a second (aimShow, lobAim), and when someth
     const w = Math.ceil(el.getBoundingClientRect().width), h = Math.ceil(el.getBoundingClientRect().height), more = NOTES.x == null ? [] : [[NOTES.x - 2, NOTES.y - 2, NOTES.x + 13, NOTES.y + 20]], p = noteSpot(w, h, Object.assign({}, base, { avoid: A.concat(more), x: NOTES.x, was: NOTES.was, fresh: NOTES.of !== NOTES.last })); NOTES.last = NOTES.of;
     notePut(el, p.x, p.y); NOTES.was = p; put([p.x, p.y, p.x + w, p.y + h]);
   } else NOTES.was = null; el.classList.toggle('tight', aimOn && NOTES.was.k === 'tight' && NOTES.picture === true);
-  if (noteOpen(O)) { const r = O.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height), p = noteSpot(w, h, Object.assign({}, base, { avoid: A, thing: T, x: E.left + w / 2, touch: true, was: { k: 'corner' } })); notePut(O, p.x, p.y); put([p.x, p.y, p.x + w, p.y + h]); }
-  let list, size, w, h, p; const wide = v => { for (const e of [t, S]) if (e) e.style.maxWidth = v; }; wide(''); for (let narrow = false; ;) { // where there is little room: narrower, beside the thing; then the oldest lines go first
-    list = [said && t, noteOpen(S) && S].filter(Boolean); if (!list.length) { NOTES.col = null; return; } size = list.map(e => { const r = e.getBoundingClientRect(); return [Math.ceil(r.width), Math.ceil(r.height)]; }); w = Math.max(...size.map(s => s[0])); h = size.reduce((s, q) => s + q[1] + 6, -6); p = noteColumn(w, h, Object.assign({}, base, { avoid: A, was: NOTES.col }));
+  const low = e => { while (noteOpen(e)) { // low at the left. Where there is little room the oldest of one's own lines goes, and what others say finds another free place
+    e.style.maxWidth = ''; const r = e.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height), p = noteSpot(w, h, Object.assign({}, base, { avoid: A, thing: T, x: E.left + w / 2, touch: true, was: { k: 'corner' } })); if (before && e.childElementCount > 1 && (p.k === 'tight' || e === O && p.k !== 'corner')) { e.firstChild.remove(); continue; } notePut(e, p.x, p.y); put([p.x, p.y, p.x + w, p.y + h]); break; } };
+  low(O); noteStack([said && t, !before && S], T, A, E, base, put, !before && S); if (before) low(S);   // (before a picture the notice comes first, over the lamp)
+}
+function noteStack(all, T, A, E, base, put, S) { // the column of notices: what of it is to be seen, one under the other. S: the lines of which the oldest may go
+  let list, size, w, h, p; const wide = v => { for (const e of all) if (e) e.style.maxWidth = v; }; wide(''); for (let narrow = false; ;) { // where there is little room: narrower, beside the thing; then the oldest lines go first
+    list = all.filter(e => e && (e.id === 'toast' || noteOpen(e))); if (!list.length) { NOTES.col = null; return; } size = list.map(e => { const r = e.getBoundingClientRect(); return [Math.ceil(r.width), Math.ceil(r.height)]; }); w = Math.max(...size.map(s => s[0])); h = size.reduce((s, q) => s + q[1] + 6, -6); p = noteColumn(w, h, Object.assign({}, base, { avoid: A, was: NOTES.col }));
     const r = [p[0], p[1], p[0] + w, p[1] + h]; if (r[3] <= E.bottom + 1 && !(T && noteHit(r, T, 1)) && !A.some(b => noteHit(r, b, 1))) break;
     const room = T ? Math.max(T[0] - 12 - E.left, E.right - T[2] - 12) : 0; if (!narrow && room >= 130 && room < w) { narrow = true; wide(Math.floor(room) + 'px'); NOTES.col = null; continue; } if (!S || S.childElementCount < 2) break; S.firstChild.remove();
   }
