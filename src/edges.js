@@ -169,8 +169,8 @@ function edgeBlocks(R, top, cells) { // the stone of every missing cell that tou
 }
 // The far pass draws the ground, the top and the end walls (world-far.js). These solids only write depth, so that nothing beyond them shows through; should an
 // edge near you ever not be one straight line, they show, and look the same: white marble underfoot, elsewhere pale stone without joints, softly and evenly lit. Behind the gallery walls the far pass draws nothing, so there their floors and ceilings always show (the bottom and the top of the stairwells), in the light of the room.
-// The ends of the galleries are real walls near you, wherever a cell stands beside one that does not exist: 'end' (world-far.js, FAR_END). They are drawn before the building, so what reaches past the end of the
-// library behind them (the last stairwell, by 1.1 m) is never seen from the walkway or the chasm.
+// The ends of the galleries are real walls near you, wherever a cell stands beside one that does not exist: 'end' (world-far.js, FAR_END), and so are the ceilings of the galleries on the topmost floor. What reaches past
+// the end of the library behind them (the last stairwell, by 1.1 m to the side and up to 0.3 m over the ceiling) is never seen from the walkway or the chasm. The solids that only write depth come too late for that: the building is drawn before them.
 const EMAT = {}, EGI = { ground: 125, wall: 95, ceil: 89 };   // that light, stored like the baked one: 255 * sqrt(light / 6)
 function edgeMat(kind) {
   if (EMAT[kind]) return EMAT[kind];
@@ -191,7 +191,8 @@ function edgeMeshes() {
     room = z0 > 0 || z1 < 0; side = z0 > 0 ? 1 : 0; if (room && !SAFE.on && (y1 < -(REAL.FR + 0.5) * G.floorH || y0 > (REAL.FR + 1.5) * G.floorH)) continue;   // over and under rooms that are not built
                                                                    // a part behind one of the gallery walls
     quad('ground', [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]);
-    quad('ceil', [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
+    const ceil = (kind, a, b) => quad(kind, [x0, y0, a], [x1, y0, a], [x1, y0, b], [x0, y0, b], [0, -1, 0]), RZ = railZ();
+    if (room || edgeAt(fi - 1, si) === 0) ceil('ceil', z0, z1); else { ceil('ceil', -RZ, RZ); ceil('end', z0, -RZ); ceil('end', RZ, z1); }      // over the topmost floor: the top of the chasm, and the ceilings of both galleries
     const g0 = Math.max(y0, edgeAt(fi - 1, si + 1) === 0 ? fi * G.floorH : y0), g1 = Math.max(y0, edgeAt(fi - 1, si - 1) === 0 ? fi * G.floorH : y0);      // beside the lowest floor it stands on the ground, not in it
     quad(!room && edgeAt(fi, si + 1) !== 0 ? 'end' : 'wall', [x1, g0, z1], [x1, g0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]);
     quad(!room && edgeAt(fi, si - 1) !== 0 ? 'end' : 'wall', [x0, g1, z0], [x0, g1, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);

@@ -185,6 +185,7 @@ vec3 giFar(vec3 n, vec3 P) {
 // of the pixel the dark lines take, and how bright it is between them and in them: mixed after the tone curve, as the eye does it (tone2), or they would get paler and paler with distance
 vec3 ownLines(float u, float p, float w, float k) { return vec3(band(u, p, 0.5 - w, 0.5 + w), 1.0 + 2.0 * w * k, 1.0 + 2.0 * w * k - k); }
 vec3 tone2(vec3 c, vec3 add, vec3 l) { return l.x > 0.0 ? mix(lkTone(c * l.y + add), lkTone(c * l.z + add), l.x) : lkTone(c * l.y + add); }
+#define OWNCEIL ((uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4))
 vec3 ownBeams(float x, float fx) { return ownLines((x - 0.12) / 3.2 + 0.5, fx / 3.2, 0.16, 0.75); }
 // Our own ceiling at a very low slant: a pixel is many times longer than wide there, and a texture is never read more than eight times finer one way than the other, so everything across the
 // gallery was blurred too. Four reads, one for each quarter of the piece that repeats
@@ -290,7 +291,6 @@ ${LK.GLSL}${LK.ENV}${FAR_LIB}${LK.SHELF}
 ${FAR_LOW}#define NOSE 0.235
 #define LIP 0.10
 #define UPFAR mix(0.70, 0.56, clamp(uGS.w, 0.0, 1.0))
-#define OWNCEIL ((uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4))
 #define FRZ 0.07
 vec3 o, acc, dimK, two; float T, gL, glow, tab, part, tB, bk, mir; float soft; bool over;   // two: dark lines in the layer (ownLines); tab: how much of it came out of the table; over: this ray has crossed the chasm; soft: how much wider than a pixel the picture is blurred (the reflection in the ground)
 void put(vec3 c, vec3 add, float a) { acc += T * a * tone2(c, add, two); T *= 1.0 - a; }
@@ -587,9 +587,22 @@ const FTAB_FS = `uniform sampler2D t; void main() {
   s /= max(w, 1e-4); gl_FragColor = vec4(sqrt(max(s.rgb, 0.0)), s.a); }`;
 // draw the table again when the light or the segment has changed
 // the wall as a real one, near you. Behind it lies what of the last stairwell reaches past the end of the library
-const END_FS = `varying vec3 vWp; uniform vec4 uEdge, uBnd;
-${LK.GLSL}${FAR_LIB}${FAR_END}void main() { gl_FragColor = lkOut(endWall(vWp, dFdx(vWp), dFdy(vWp), normalize(cross(dFdx(vWp), dFdy(vWp))).x > 0.0 ? 1.0 : -1.0) * lkDim(length(cameraPosition - vWp)), 0.0); }`;
-function farEndMat() { return new THREE.ShaderMaterial({ uniforms: Object.assign({}, LK.U, { uEdge: FAR.U.uEdge, uBnd: FAR.U.uBnd }), vertexShader: 'varying vec3 vWp; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: farSource(END_FS, {}), extensions: { derivatives: true, shaderTextureLOD: true } }); }
+// Over the galleries of the topmost floor the same mesh is their ceiling: elsewhere that is the underside of the floor above, and there is none. It shows what the far view paints there, the picture of the
+// ceiling at its true height (a hand's breadth lower), but as a real thing, so the stairs and walls behind the gallery, which reach a little higher, are not seen over its edge
+const END_FS = `varying vec3 vWp, vN; uniform vec4 uEdge, uBnd;
+float glowC;      // how much the strip of light on it feeds the bloom
+${LK.GLSL}${FAR_LIB}${FAR_END}vec3 endCeil(vec3 p) {
+  float R = uG.z, tn = p.z > 0.0 ? -1.0 : 1.0, yc = uBnd.w - 0.06; vec3 o = cameraPosition, d = p - o, q = o.y < yc ? o + d * ((yc - o.y) / d.y) : p, gx = dFdx(q), gy = dFdy(q), P = vec3(mod(q.x, uG.x), uG.y - 0.36, q.z * tn), two = vec3(0.0, 1.0, 1.0); if (tn < 0.0) P.x = uG.x - P.x;
+  vec2 s = vec2(uPCeil.y, uPCeil.w); vec3 c = ceilPic(vec2((P.x - uPCeil.x) * s.x, clamp(-P.z - R, 0.02, uShelf.x - R - 0.3) * s.y), vec2(tn * gx.x, -tn * gx.z) * s, vec2(tn * gy.x, -tn * gy.z) * s) * lkDim(length(q - o));
+  float f = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4, z = -P.z, k = clamp((min(z + f, uStrip.x + uStrip.z) - max(z - f, uStrip.x - uStrip.z)) / (2.0 * f), 0.0, 1.0); lpH = 0.5 * length(vec2(gx.x, gy.x)); shx = slt = 0.0; glowC = k * uGS.w;
+  if (abs(o.z) > R && o.z * p.z > 0.0) { c *= OWNCEIL; two = ownBeams(P.x, 2.0 * lpH); } else slant(vec3(tn * d.x, d.yz));      // as in the far view: our own ceiling, or one seen from over the chasm
+  return tone2(c * relight(vec3(1.0), P, vec3(0.0, -1.0, 0.0)), uDay * 0.7 * k / (1.02 - k), two);
+}
+void main() {
+  if (vN.y < -0.5) { vec3 c = endCeil(vWp); gl_FragColor = vec4(lkSrgb(c), 1.0 - glowC * step(0.07, glowC)); }
+  else gl_FragColor = lkOut(endWall(vWp, dFdx(vWp), dFdy(vWp), vN.x > 0.0 ? 1.0 : -1.0) * lkDim(length(cameraPosition - vWp)), 0.0);
+}`;
+function farEndMat() { return new THREE.ShaderMaterial({ uniforms: Object.assign({}, LK.U, { uEdge: FAR.U.uEdge, uBnd: FAR.U.uBnd }), vertexShader: 'varying vec3 vWp, vN; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: farSource(END_FS, {}), extensions: { derivatives: true, shaderTextureLOD: true } }); }
 // one of the far shaders. What a version leaves out and all remarks are taken out here, so the driver gets only what it needs
 function farSource(src, defs) {
   const known = new Set(Object.keys(defs)), on = [true], out = [];
