@@ -172,7 +172,7 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
     if (SHOTS) { await D(root => { const l = root.querySelectorAll('.sec'); l[l.length - 1].scrollIntoView(); }); await W(400); await p.screenshot({ path: PICS + 'desk-' + s + '-limits.png' }); }
     await tapIn('#tabs button'); ok(T + 'the other tab is the menu as it was', await E(() => getComputedStyle(document.querySelector('#menu .sh-body')).display !== 'none' && document.getElementById('bReset').offsetParent !== null));
     if (SHOTS) await p.screenshot({ path: PICS + 'desk-' + s + '-menu-tab.png' });
-    await tapIn('#tabs button:last-child'); await E(() => document.querySelector('#menu [data-close]').click()); await W(300); await E(() => document.getElementById('bMenu').click()); await W(300); ok(T + 'closing and opening the menu keeps it open until locked', (await desks()) === 1);
+    await tapIn('#tabs button:nth-child(2)'); await E(() => document.querySelector('#menu [data-close]').click()); await W(300); await E(() => document.getElementById('bMenu').click()); await W(300); ok(T + 'closing and opening the menu keeps it open until locked', (await desks()) === 1);
     ok(T + 'nothing is kept in the browser or the address', await E(k => { const all = JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + location.href + document.cookie; return !all.includes(k) && !/\d{13}\.[0-9a-f]{64}/.test(all); }, KEY));
     await tapIn('#desk .top button:last-child'); await W(400);
     ok(T + 'Lock takes it all away', (await desks()) === 0 && await E(() => !window.__roots.some(r => r.host.isConnected) && getComputedStyle(document.querySelector('#menu .sh-body')).display !== 'none'));

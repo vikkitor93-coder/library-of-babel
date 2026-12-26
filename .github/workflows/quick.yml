@@ -39,7 +39,7 @@ jobs:
           WORKER: ${{ github.workspace }}/test/next-share/worker.js
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only visits-desk,door,found-phone,paint-share,gif-gallery,share-store --shard ${{ matrix.part }}/2 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only door,visits-desk,names-phone,names-pc --shard ${{ matrix.part }}/2 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash

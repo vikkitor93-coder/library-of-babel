@@ -39,9 +39,12 @@ import { WORLD } from "./worldmap.js";
 
 export const VISIT_PATH = "/v";
 export const VISITOR_HOUR = 120;
+// false: the messages are answered and forgotten, everything else goes on. This is the way to switch the counter off:
+// once it has been deployed, its class and its lines in wrangler.jsonc have to stay.
+const COUNTING = true;
 const MESSAGE_MAX = 700; // bytes
 const DAY_MESSAGES = 20000; // the free plan has 100,000 calls and rows a day for everything together
-const PAUSE_MS = 600000; // after a counter that failed
+const PAUSE_MS = 60000; // after a counter that failed
 const DAY = 86400000;
 const KEEP_DAYS = 400;
 const FEW = 3;
@@ -123,7 +126,11 @@ export async function visit(request, env, origin, allowed, may) {
       m = clean(JSON.parse(text));
     } catch (e) {}
     if (!m) return answer(400);
-    if (env.VISITS && Date.now() >= restUntil) await count(env, m, String((request.cf && request.cf.country) || ""));
+    if (COUNTING && env.VISITS && Date.now() >= restUntil) {
+      const run = count(env, m, String((request.cf && request.cf.country) || ""));
+      if (env.finish) env.finish(run); // the last message of a visit comes from a page that is closing
+      await run;
+    }
   } catch (e) {}
   return answer(204);
 }

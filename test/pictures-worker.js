@@ -172,7 +172,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await one.kv.put('g:' + old.id, JSON.stringify(old), { metadata: old }); await one.kv.put('gw', JSON.stringify({ v: now - DAY, list: [old], s: 1 })); await one.kv.put('gs', JSON.stringify({ auto: true, seen: 0, u: 5 }));
   ok('what an older version wrote is read', (await wall())[0].title === 'Of long ago' && (await hang(1, 1)).j.status === 'shown' && (await wall()).length === 2 && (await owner('list')).j.shown.length === 2);
   if (process.env.OLD_WORKER) {
-    const o = { worker: (await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(process.env.OLD_WORKER, 'utf8')).toString('base64'))).default, kv: net.place() }; o.env = { OWNER_KEY: KEY, SHARES: o.kv };
+    const o = { worker: (await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(process.env.OLD_WORKER)).toString('base64'))).default, kv: net.place() }; o.env = { OWNER_KEY: KEY, SHARES: o.kv };
     await hang(2, 2, { hang: 2 }); later(); const seen = await wall({ at: o }); ok('the version before reads what this one wrote', seen.length === 3 && same(Object.keys(seen[0]), ['id', 'code', 'title', 'painter', 'across', 'down', 'pinned', 'preview']), seen);
     await act('remove', seen[0].id, { at: o }); await hang(3, undefined, {}, { at: o }); later(); ok('and what it changes this one understands', (await wall()).length === 3 && !(await wall()).some(p => p.id === seen[0].id));
   }

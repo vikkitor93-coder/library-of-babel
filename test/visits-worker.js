@@ -125,7 +125,7 @@ function objects(Class) {
   const broke = { VISITS: { idFromName: n => n, get: () => ({ fetch: () => Promise.reject(new Error('Exceeded allowed rows written')) }) }, OWNER_KEY: KEY, SHARES: env.SHARES };
   const said = []; for (const k of ['log', 'error', 'warn', 'info', 'debug']) { const was = console[k]; console[k] = (...a) => { if (/^(PASS|FAIL)/.test(a[0])) was(...a); else said.push(a); }; } ok('a counter that fails is not the visitor\'s business', (await start('IS', {}, { env: broke })).status === 204); ok('nothing is written to a log', !said.length, said);
   ok('the desk says it could not be read, and why', (await desk({ span: 'today' }, { env: broke })).d.error === 'full');
-  { const n = o.asked; await start('IS'); ok('after a failure the counter is left alone for 10 minutes', o.asked === n); now += 600001; await start('IS'); ok('then asked again', o.asked === n + 1); }
+  { const n = o.asked; await start('IS'); ok('after a failure the counter is left alone for a minute', o.asked === n); now += 60001; await start('IS'); ok('then asked again', o.asked === n + 1); }
   ok('without a counter (not set up) the page is answered all the same', (await start('IS', {}, { env: { SHARES: env.SHARES } })).status === 204);
 
   // ---------- only the owner reads or deletes ----------
