@@ -155,7 +155,7 @@ async function shadersAgain(then) { START.hold3D = true; try { await shadersFirs
 const matList = () => { const g = new THREE.PlaneGeometry(1, 1), l = []; MATC.forEach(m => l.push(new THREE.Mesh(g, m))); return l.concat(lib.children); };      // the pictures of the far view draw single pieces, the library many at once: two programs each
 // the edge shader ('unseen') is in it too: first needed at the edge of the library, where a jump must not wait for it
 function warmList() { const l = []; if (PN.ready) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { heldPlace(); if (typeof ledWarm === 'function') ledWarm(); streaks(0, 0); ffInit(); const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } if (!POST.scn) postInit(); for (const k of ['down0', 'down', 'up', 'out', 'copy', 'put', LK.big() ? 'fine' : 'out']) l.push(new THREE.Mesh(POST.quad.geometry, POST[k])); l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
-async function shadersFirst(list, say, limit) { // true: every one is ready
+async function shadersFirst(list, say, limit, side) { // true: every one is ready. side: how many may be asked for at once (two of the big ones; the lobby's few small ones all together)
   limit = limit || 90000;
   const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), real = gl.getProgramParameter, stop = {}, scn = new THREE.Scene(), t0 = performance.now(), seen = new Set(); let waiting = [], n = 0;
   const old = renderer.info.programs.slice(); old.forEach(p => seen.add(p));
@@ -168,7 +168,7 @@ async function shadersFirst(list, say, limit) { // true: every one is ready
     try { renderer.compile(scn, camera); } catch (e) { if (e !== stop) { delete gl.getProgramParameter; throw e; } } finally { delete gl.getProgramParameter; }
     for (const p of renderer.info.programs) if (!seen.has(p)) { seen.add(p); waiting.push(p); p.asked = performance.now(); n++; }
     if (!ext && waiting.length) { for (const p of waiting) { await startPause(); const a = performance.now(); real.call(gl, p.program, gl.LINK_STATUS); if (!LK.warmed) START.link = Math.max(START.link || 0, performance.now() - a); } waiting = []; continue; }   // no way to look without waiting: then at least one at a time, with a breath in between
-    while (waiting.length >= 2) { await new Promise(r => setTimeout(r, 8)); waiting = waiting.filter(p => !done(p)); if (performance.now() - t0 > limit) return false; }
+    while (waiting.length >= (side || 2)) { await new Promise(r => setTimeout(r, 8)); waiting = waiting.filter(p => !done(p)); if (performance.now() - t0 > limit) return false; }
   }
   while (waiting.length && performance.now() - t0 < limit) { await new Promise(r => setTimeout(r, 15)); waiting = waiting.filter(p => !done(p)); if (say && performance.now() - t0 > 4000) say('Preparing the light, ' + (n - waiting.length) + ' of ' + n + '…'); }
   START.log.push([n, Math.round(performance.now() - t0), !!ext]); return !waiting.length;

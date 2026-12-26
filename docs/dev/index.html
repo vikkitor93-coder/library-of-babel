@@ -4969,10 +4969,10 @@ var LOBBY = (function () {
       const oF = open('far'), oN = open('near');
       wall(surf('far', [MAIN.x0, 0, MAIN.z0], [1, 0, 0], [0, 1, 0], W0, H), W0, oF); wall(surf('near', [MAIN.x1, 0, MAIN.z1], [-1, 0, 0], [0, 1, 0], W0, H), W0, oN);
       wall(surf('left', [MAIN.x0, 0, MAIN.z1], [0, 0, -1], [0, 1, 0], D0, H), D0, []); wall(surf('right', [MAIN.x1, 0, MAIN.z0], [0, 0, 1], [0, 1, 0], D0, H), D0, aR);
-      yield; M = M4(0, 0, MAIN.z0, 0); dress(W0, oF); for (const x of [-2.15, 2.15]) pilaster(x, 0.5, true); for (const x of [-5.72, 5.72]) pilaster(x, 0.5);
-      yield; M = M4(0, 0, MAIN.z1, 180); dress(W0, oN); for (const x of [-1.6, 1.6]) pilaster(x, 0.5, true); for (const x of [-5.72, 5.72]) pilaster(x, 0.5);
-      yield; M = M4(MAIN.x0, 0, 0, 90); dress(D0, []); for (const x of [-2.0, 2.0]) pilaster(x, 0.5, true); for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
-      yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); for (const x of [-2.0, 2.0]) pilaster(x, 0.5, true); for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
+      yield; M = M4(0, 0, MAIN.z0, 0); dress(W0, oF); yield; for (const x of [-2.15, 2.15]) { pilaster(x, 0.5, true); yield; } for (const x of [-5.72, 5.72]) pilaster(x, 0.5);
+      yield; M = M4(0, 0, MAIN.z1, 180); dress(W0, oN); yield; for (const x of [-1.6, 1.6]) { pilaster(x, 0.5, true); yield; } for (const x of [-5.72, 5.72]) pilaster(x, 0.5);
+      yield; M = M4(MAIN.x0, 0, 0, 90); dress(D0, []); yield; for (const x of [-2.0, 2.0]) { pilaster(x, 0.5, true); yield; } for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
+      yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); yield; for (const x of [-2.0, 2.0]) { pilaster(x, 0.5, true); yield; } for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
       yield; M = null; for (const z of [-3.5, 0, 3.5]) beamX(z, MAIN.x0, MAIN.x1); yield; for (const x of [-2, 2]) beamZ(x, MAIN.z0, MAIN.z1); yield; for (const x of [-4, 4]) strip(x, -6.5, 6.5); for (const z of [-5.25, -1.75, 1.75, 5.25]) pendant(0, 3.8, z);
       yield;   // the clock and the day over the bench
       M = M4(MAIN.x0, 0, 0, 90); id = 'clock'; { const q = GEO.types.clock({ params: {} }, [0.72, 0.72, 0.05]); for (const p of q) { p.geo.translate(0, 2.62, 0.055); if (p.finish === 'clock') { const g = soup(p.geo), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] = 0.25 + U[i + 1] * 0.75; add(g, 'clock', { keep: true }); } else if (p.finish === 'steel') add(p.geo, 'steel'); } }
@@ -7833,7 +7833,7 @@ async function shadersAgain(then) { START.hold3D = true; try { await shadersFirs
 const matList = () => { const g = new THREE.PlaneGeometry(1, 1), l = []; MATC.forEach(m => l.push(new THREE.Mesh(g, m))); return l.concat(lib.children); };      // the pictures of the far view draw single pieces, the library many at once: two programs each
 // the edge shader ('unseen') is in it too: first needed at the edge of the library, where a jump must not wait for it
 function warmList() { const l = []; if (PN.ready) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { heldPlace(); if (typeof ledWarm === 'function') ledWarm(); streaks(0, 0); ffInit(); const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } if (!POST.scn) postInit(); for (const k of ['down0', 'down', 'up', 'out', 'copy', 'put', LK.big() ? 'fine' : 'out']) l.push(new THREE.Mesh(POST.quad.geometry, POST[k])); l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
-async function shadersFirst(list, say, limit) { // true: every one is ready
+async function shadersFirst(list, say, limit, side) { // true: every one is ready. side: how many may be asked for at once (two of the big ones; the lobby's few small ones all together)
   limit = limit || 90000;
   const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), real = gl.getProgramParameter, stop = {}, scn = new THREE.Scene(), t0 = performance.now(), seen = new Set(); let waiting = [], n = 0;
   const old = renderer.info.programs.slice(); old.forEach(p => seen.add(p));
@@ -7846,7 +7846,7 @@ async function shadersFirst(list, say, limit) { // true: every one is ready
     try { renderer.compile(scn, camera); } catch (e) { if (e !== stop) { delete gl.getProgramParameter; throw e; } } finally { delete gl.getProgramParameter; }
     for (const p of renderer.info.programs) if (!seen.has(p)) { seen.add(p); waiting.push(p); p.asked = performance.now(); n++; }
     if (!ext && waiting.length) { for (const p of waiting) { await startPause(); const a = performance.now(); real.call(gl, p.program, gl.LINK_STATUS); if (!LK.warmed) START.link = Math.max(START.link || 0, performance.now() - a); } waiting = []; continue; }   // no way to look without waiting: then at least one at a time, with a breath in between
-    while (waiting.length >= 2) { await new Promise(r => setTimeout(r, 8)); waiting = waiting.filter(p => !done(p)); if (performance.now() - t0 > limit) return false; }
+    while (waiting.length >= (side || 2)) { await new Promise(r => setTimeout(r, 8)); waiting = waiting.filter(p => !done(p)); if (performance.now() - t0 > limit) return false; }
   }
   while (waiting.length && performance.now() - t0 < limit) { await new Promise(r => setTimeout(r, 15)); waiting = waiting.filter(p => !done(p)); if (say && performance.now() - t0 > 4000) say('Preparing the light, ' + (n - waiting.length) + ' of ' + n + '…'); }
   START.log.push([n, Math.round(performance.now() - t0), !!ext]); return !waiting.length;
@@ -17729,6 +17729,7 @@ function lobPrep() { // shapes, light, letters
   if (LOB.prep) return LOB.prep; const t0 = performance.now();
   return LOB.prep = (async () => {
     const lay = await lobLayout(), things = lay.things, pics = Promise.all([['marble', 1024], ['carpet', 512]].map(async ([n, s]) => { try { return typeof ART_IMG !== 'undefined' && ART_IMG[n] ? await ldImage(ART_IMG[n], s) : lkStandIn(n); } catch (e) { return lkStandIn(n); } })), fonts = Promise.all(['500 20px Oswald', '600 20px Cinzel', '600 20px Slip', '20px "Xanh Mono"'].map(f => document.fonts.load(f))).catch(() => { });
+    if (LOB.opening) await startPause();   // what the tap itself did is one stop, the building starts after a breath
     const B = await lobRun(LOBBY.steps(things), 'shapes'), light = await ldLight(lay.gi, B); await fonts; await startPause();
     const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, paper = cv(LOBBY.PAPER.S, LOBBY.PAPER.S), signs = cv(B.SG.W, B.SG.H), clock = cv(256, 341); ldPaper(paper.getContext('2d')); await startPause();
     mirPut(B); Object.assign(LOB, { B, light, paper, signs, clock, pics: await pics, lay }); LOB.sign = {}; LOB.put.clear(); lobShelves(); await startPause(); lobSigns(true); LOB.times.prep = Math.round(performance.now() - t0);
@@ -17745,7 +17746,7 @@ async function lobReady(say) { // everything, up to the first picture
   LOB.times.gl = Math.round(performance.now() - t0); const B = LOB.B, low = !renderer.capabilities.isWebGL2, small = low ? { generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping } : null;
   LD.tex.marble = ldTexture(LOB.pics[0], { flipY: false }); LD.tex.carpet = ldTexture(LOB.pics[1], { flipY: false }); LD.tex.paper = ldTexture(LOB.paper); LD.tex.signs = ldTexture(LOB.signs); LD.tex.clock = ldTexture(LOB.clock, Object.assign({ generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }, small)); wallInit();
   await lobRun(ldSteps(B, LOB.light), 'buffers'); ldBooks([...LOB.put.keys()]); LD.cam = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 60); LD.cam.rotation.order = 'YXZ'; await lobRun(mirBuild(), 'the glass'); lobClock(true); LOB.times.buffers = Math.round(performance.now() - t0);
-  const one = LD.batches[0]; if (!await shadersFirst([one, LD.halo, lobSkinWarm(), MIR.glass].concat(mirSimple() ? [MIR.still] : []), null, 60000)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
+  const one = LD.batches[0]; if (!await shadersFirst([one, LD.halo, lobSkinWarm(), MIR.glass].concat(mirSimple() ? [MIR.still] : []), null, 60000, 8)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
   const gl = renderer.getContext(); for (const p of renderer.info.programs) if (gl.getProgramParameter(p.program, gl.LINK_STATUS) === false && !gl.isContextLost()) throw new Error('the shader of the lobby does not work here: ' + gl.getProgramInfoLog(p.program));
   await lobRun(lobWarm(), 'first use'); ldTime(LOB.env = lkDayLevel(st.time)); await lobRun(ldMirror(), 'mirror'); await lobRun(mirWarm(), 'the glass'); await chipDone(20000); LOB.built = true; LOB.times.ready = Math.round(performance.now() - t0);
 }

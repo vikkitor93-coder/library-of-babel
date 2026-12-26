@@ -124,10 +124,10 @@ var LOBBY = (function () {
       const oF = open('far'), oN = open('near');
       wall(surf('far', [MAIN.x0, 0, MAIN.z0], [1, 0, 0], [0, 1, 0], W0, H), W0, oF); wall(surf('near', [MAIN.x1, 0, MAIN.z1], [-1, 0, 0], [0, 1, 0], W0, H), W0, oN);
       wall(surf('left', [MAIN.x0, 0, MAIN.z1], [0, 0, -1], [0, 1, 0], D0, H), D0, []); wall(surf('right', [MAIN.x1, 0, MAIN.z0], [0, 0, 1], [0, 1, 0], D0, H), D0, aR);
-      yield; M = M4(0, 0, MAIN.z0, 0); dress(W0, oF); for (const x of [-2.15, 2.15]) pilaster(x, 0.5, true); for (const x of [-5.72, 5.72]) pilaster(x, 0.5);
-      yield; M = M4(0, 0, MAIN.z1, 180); dress(W0, oN); for (const x of [-1.6, 1.6]) pilaster(x, 0.5, true); for (const x of [-5.72, 5.72]) pilaster(x, 0.5);
-      yield; M = M4(MAIN.x0, 0, 0, 90); dress(D0, []); for (const x of [-2.0, 2.0]) pilaster(x, 0.5, true); for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
-      yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); for (const x of [-2.0, 2.0]) pilaster(x, 0.5, true); for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
+      yield; M = M4(0, 0, MAIN.z0, 0); dress(W0, oF); yield; for (const x of [-2.15, 2.15]) { pilaster(x, 0.5, true); yield; } for (const x of [-5.72, 5.72]) pilaster(x, 0.5);
+      yield; M = M4(0, 0, MAIN.z1, 180); dress(W0, oN); yield; for (const x of [-1.6, 1.6]) { pilaster(x, 0.5, true); yield; } for (const x of [-5.72, 5.72]) pilaster(x, 0.5);
+      yield; M = M4(MAIN.x0, 0, 0, 90); dress(D0, []); yield; for (const x of [-2.0, 2.0]) { pilaster(x, 0.5, true); yield; } for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
+      yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); yield; for (const x of [-2.0, 2.0]) { pilaster(x, 0.5, true); yield; } for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
       yield; M = null; for (const z of [-3.5, 0, 3.5]) beamX(z, MAIN.x0, MAIN.x1); yield; for (const x of [-2, 2]) beamZ(x, MAIN.z0, MAIN.z1); yield; for (const x of [-4, 4]) strip(x, -6.5, 6.5); for (const z of [-5.25, -1.75, 1.75, 5.25]) pendant(0, 3.8, z);
       yield;   // the clock and the day over the bench
       M = M4(MAIN.x0, 0, 0, 90); id = 'clock'; { const q = GEO.types.clock({ params: {} }, [0.72, 0.72, 0.05]); for (const p of q) { p.geo.translate(0, 2.62, 0.055); if (p.finish === 'clock') { const g = soup(p.geo), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] = 0.25 + U[i + 1] * 0.75; add(g, 'clock', { keep: true }); } else if (p.finish === 'steel') add(p.geo, 'steel'); } }
