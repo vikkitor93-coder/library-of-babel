@@ -69,7 +69,7 @@ const route = r => { const u = r.request().url();
 (async () => {
   const t0 = Date.now(); await coder();
   if (ONLY && ONLY.join() === 'coder') process.exit(fails ? 1 : 0);
-  let mf = null; if (WORKER) { const { Miniflare } = require(require.resolve('miniflare', { paths: [process.env.MINIFLARE_DIR] })); mf = new Miniflare({ modules: true, script: fs.readFileSync(WORKER, 'utf8'), compatibilityDate: '2024-11-01', kvNamespaces: ['SHARES'], cf: false }); store.real = (await mf.ready).origin; console.log('the store: the real worker.js'); }
+  let mf = null; if (WORKER) { const { Miniflare } = require(require.resolve('miniflare', { paths: [process.env.MINIFLARE_DIR] })); mf = new Miniflare({ modules: require('./worker-src.js').modules(WORKER), compatibilityDate: '2024-11-01', kvNamespaces: ['SHARES'], cf: false }); store.real = (await mf.ready).origin; console.log('the store: the real worker.js'); }
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', proxy: { server: 'http://127.0.0.1:9' }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
   const SIZES = [['360', { viewport: { width: 360, height: 644 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }], ['1280', { viewport: { width: 1280, height: 800 } }]];
   const fresh = async (view, url) => {

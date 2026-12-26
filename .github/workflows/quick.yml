@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -40,7 +40,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only comments,dict,ownletters,dict-phone,dict-pc,body-stand,front-type,smoke --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only comments,smoke,site,door,profile-keys,profile-phone,profile-pc,ui,run,front-read,first-look,first-back,first-open,first-fit,lens,easyread,titles,pinch-phone,pinch-wide,pinch-tablet,coll-phone,coll-pc,share-pages,share-store,dict,front-type,world,ends,found-worker,found-phone,found-pc,hang-own,front-codes,hover,front-tales,sharp-own,sharp-wall,sharp-lost,lobby-phone-gep,gif-gallery,hang-sum,hang-touch,hang-pc,hang-photo,hang-gif,paint-share,paint-import,immersive,immersive-fall,letterpic,lobby-phone-a,lobby-pc-a,lobby-mirror-stone,lobby-mirror-pack,lobby-mirror-phone,lobby-mirror-pc,body-stand,body-proto,lobbyclick,mp-first,mp-server,mp-dev,body-say,notes-sum,notes-touch,notes-pc,lobby-pc-gep,lobby-phone-bt,lobby-pc-bt,mapfix-sweep,mapfix-right,edges-map,mybooks,names-worker,names-phone,names-pc,ownletters,paint,fall,railjump,jumpcurve,bottom-near,edges-walls,bottom-far,moire,endwall-phone,far-marks,choice-slow,choice-back,choice-qual,choice-hang,choice-lost,choice-taps,choice-auto,speedtest-stop,lost-simple,lost-full,lost-ready,lost-fault,lost-ways,safe-look,visits-page,wholebook,endwall-pc,endwall-walk,endcap-phone,endcap-pc,lamps-phone,lamps-pc,books-worker,address,door-worker,store-runtime,pictures-worker,line-runtime,visits-worker,visits-runtime,visits-desk,dict-phone,dict-pc,body-poses,body-cost,edges-quick,edges-misc,easyread-pairs,r3,carry,books-clear,rows,numbers,realbooks-phone,realbooks-pc,time,time-lobby,time-speed,npc,fallfast-ways,fallfast-timed,speedtest-quick,speedtest-phone,speedtest-pc,paint-big,sound --shard ${{ matrix.part }}/11 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash

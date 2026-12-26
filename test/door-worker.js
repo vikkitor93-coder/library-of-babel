@@ -6,7 +6,7 @@ let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS
 const KEY = 'made-up-key-0123456789', WEB = 'https://vikkitor93-coder.github.io', AT = 'https://store.test';
 const memory = require('./door-kv.js');
 (async () => {
-  const load = async () => (await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(WORKER, 'utf8') + '\n// ' + Math.random()).toString('base64'))).default;
+  const load = async () => (await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(WORKER) + '\n// ' + Math.random()).toString('base64'))).default;
   let worker = await load(); const kv = memory(), env = { OWNER_KEY: KEY, SHARES: kv };
   const send = async (path, body, o = {}) => { const h = { 'CF-Connecting-IP': o.ip || '10.0.0.1' }; if (o.origin !== null) h.Origin = o.origin || WEB; Object.assign(h, o.headers);
     const t = Date.now(), r = await worker.fetch(new Request(AT + path, { method: o.method || 'POST', headers: h, body: o.method === 'GET' || o.method === 'OPTIONS' ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), o.env || env);

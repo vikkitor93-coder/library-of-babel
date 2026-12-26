@@ -140,3 +140,9 @@ The dictionaries. The page itself holds no words: small files are fetched, one o
   wordfreq by Robyn Speer (which words are common), data Creative Commons Attribution-ShareAlike 4.0, https://github.com/rspeer/wordfreq
   The Intercontinental Dictionary Series, edited by Mary Ritchie Key and Bernard Comrie, 2023, Creative Commons Attribution 4.0, https://ids.clld.org (some words of Guarani, Mapudungun, Aymara, Hausa, Tongan)
   World Loanword Database, edited by Martin Haspelmath and Uri Tadmor, 2009, Creative Commons Attribution 4.0, https://wold.clld.org (some words of Mapudungun, Hausa, Malagasy)
+
+
+The world map of the site owner's page comes from the store server: country shapes of Natural Earth 1:110m (public domain,
+https://www.naturalearthdata.com), by way of world-atlas (ISC licence, Copyright 2013-2019 Michael Bostock). Permission to use, copy,
+modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright
+notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES.

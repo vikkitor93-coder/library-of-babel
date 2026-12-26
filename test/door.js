@@ -11,7 +11,7 @@ const memory = require('./door-kv.js');
 // words only the desk has
 const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:', 'Free limits', 'NEW as seen', 'Make them wait', 'Show them at once', 'Rebuild the wall'];
 (async () => {
-  const source = fs.readFileSync(WORKER, 'utf8'), load = async n => (await import('data:text/javascript;base64,' + Buffer.from(source + '\n// ' + n).toString('base64'))).default;
+  const source = require('./worker-src.js').source(WORKER), load = async n => (await import('data:text/javascript;base64,' + Buffer.from(source + '\n// ' + n).toString('base64'))).default;
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', proxy: { server: 'http://127.0.0.1:9' }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const pub = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
   ok('the public page has none of the desk\'s words', !DESK_WORDS.some(w => pub.toLowerCase().includes(w.toLowerCase())), DESK_WORDS.filter(w => pub.toLowerCase().includes(w.toLowerCase())));
@@ -31,7 +31,7 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
       if (u.startsWith(STORE)) { const h = await q.allHeaders(), headers = { 'cf-connecting-ip': '10.2.0.1' }; for (const k of ['origin', 'content-type', 'authorization', 'access-control-request-method']) if (h[k]) headers[k] = h[k]; if (!headers.origin) headers.origin = WEB;
         const p = new URL(u).pathname; if (p === '/q') asked.push({ method: q.method(), url: u, headers: h, body: q.postData() });
         const a = await worker.fetch(new Request(u, { method: q.method(), headers, body: q.postDataBuffer() || undefined }), env); return r.fulfill({ status: a.status, headers: Object.fromEntries(a.headers), body: Buffer.from(await a.arrayBuffer()) }); }
-      if (u.startsWith('https://raw.githubusercontent.com/')) return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'text/plain', body: fs.readFileSync(WORKER) });
+      if (u.startsWith('https://raw.githubusercontent.com/')) return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'text/plain', body: fs.readFileSync(/\/servers\/share\/(?!worker\.js)[\w-]+\.js$/.test(u) ? path.join(path.dirname(WORKER), u.split('/').pop()) : WORKER) });
       if (u.startsWith(APP)) return r.fulfill({ body: fs.readFileSync(PLAIN), contentType: 'text/html' });
       if (u.startsWith(HOME)) { let f = new URL(u).pathname.slice('/library-of-babel/'.length); if (!f || f.endsWith('/')) f += 'index.html'; const p = path.join(OUT, f); return fs.existsSync(p) ? r.fulfill({ body: fs.readFileSync(p), contentType: f.endsWith('.js') ? 'text/javascript' : 'text/html' }) : r.fulfill({ status: 404, body: '' }); }
       if (u.includes('three.min.js')) return r.fulfill({ body: fs.readFileSync(path.join(__dirname, 'node_modules/three/build/three.min.js')), contentType: 'text/javascript' });
@@ -172,7 +172,7 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
     if (SHOTS) { await D(root => { const l = root.querySelectorAll('.sec'); l[l.length - 1].scrollIntoView(); }); await W(400); await p.screenshot({ path: PICS + 'desk-' + s + '-limits.png' }); }
     await tapIn('#tabs button'); ok(T + 'the other tab is the menu as it was', await E(() => getComputedStyle(document.querySelector('#menu .sh-body')).display !== 'none' && document.getElementById('bReset').offsetParent !== null));
     if (SHOTS) await p.screenshot({ path: PICS + 'desk-' + s + '-menu-tab.png' });
-    await tapIn('#tabs button:last-child'); await E(() => document.querySelector('#menu [data-close]').click()); await W(300); await E(() => document.getElementById('bMenu').click()); await W(300); ok(T + 'closing and opening the menu keeps it open until locked', (await desks()) === 1);
+    await tapIn('#tabs button:nth-child(2)'); await E(() => document.querySelector('#menu [data-close]').click()); await W(300); await E(() => document.getElementById('bMenu').click()); await W(300); ok(T + 'closing and opening the menu keeps it open until locked', (await desks()) === 1);
     ok(T + 'nothing is kept in the browser or the address', await E(k => { const all = JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + location.href + document.cookie; return !all.includes(k) && !/\d{13}\.[0-9a-f]{64}/.test(all); }, KEY));
     await tapIn('#desk .top button:last-child'); await W(400);
     ok(T + 'Lock takes it all away', (await desks()) === 0 && await E(() => !window.__roots.some(r => r.host.isConnected) && getComputedStyle(document.querySelector('#menu .sh-body')).display !== 'none'));
