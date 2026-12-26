@@ -99,6 +99,7 @@ const seed = async old => {
     const n = size[0] + ': ';
     const A = await fresh(size, OLD); await E(A, () => BabelMyB.loaded);
     if (part('old')) {
+      await E(A, () => document.getElementById('fpBooks').click()); await A.waitForTimeout(400);   // (the cards are drawn on the page of books)
       const o = await E(A, () => ({ own: FP.own.map(o => o.title), shelf: FP.rowList(), players: BabelKeys.players(), marks: [...document.querySelectorAll('.pf-mark')].map(e => e.textContent), pr: JSON.parse(localStorage.getItem('babel.look2.tweaks')).pr }));
       ok(n + 'what was kept before is all there, as the first player', o.own.length === 2 && o.shelf.includes('sabc') && o.players.list.length === 1 && o.players.list[0].slot === '' && o.pr === 0.75, o);
       ok(n + 'a book of your own says it is only on this device', o.marks.includes('Only on this device'), o.marks);
@@ -202,7 +203,7 @@ const seed = async old => {
       const pic = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
       await E(B, () => { FP.openWith('first'); }); await again(B);
       await E(B, () => document.getElementById('fpIn').click()); await B.waitForFunction(() => document.getElementById('loading').classList.contains('hidden'), null, { timeout: 150000 });
-      await E(B, pic => { saveNow(); localStorage.setItem(BabelKeys.ls('last'), JSON.stringify({ pic, lob: false, line: 'The first one\u2019s place' })); }, pic); await again(B);
+      await E(B, pic => { localStorage.setItem(BabelKeys.ls('last'), JSON.stringify({ pic, lob: false, line: 'The first one\u2019s place' })); }, pic); await again(B);
       const card = () => E(B, () => ({ back: document.getElementById('loading').classList.contains('back'), words: document.getElementById('fpInT').textContent, pic: document.getElementById('fhLast').getAttribute('src'), rate: BabelTime.rate }));
       const one = await card(); ok(n + 'the first player\u2019s card leads back to where they were', one.back && /Go on/.test(one.words) && one.pic === pic && one.rate === 4, one);
       await Promise.all([B.waitForEvent('load'), E(B, () => { BabelProfile.addPlayer('Robin'); })]); await ready(B);
@@ -239,6 +240,7 @@ const seed = async old => {
       // sending in: the whole text can be looked at first, and the card says what became of it
       await E(C, () => { BabelProfile.sent('own1aaa', { id: 'X1', status: 'waiting' }); BabelProfile.sent('gutenberg|7', { id: 'X2', status: 'shown' }); });
       ok(n + 'a sent book says it waits, or is shown to everyone', await E(C, () => BabelProfile.stateOf('own1aaa') === 'waiting' && BabelProfile.stateOf('ownrb2bbb') === 'shown'));
+      await E(C, () => document.getElementById('fpBooks').click()); await C.waitForTimeout(400);
       await E(C, () => { FP.sel.sabc = 'own1aaa'; FP.draw(); document.querySelector('#fpsabc .pf-mark').scrollIntoView({ block: 'center' }); }); await shot(C, 'sent', size);
       await B.context().close(); await C.context().close();
     }

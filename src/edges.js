@@ -114,7 +114,7 @@ const EZ = typeof THREE !== 'undefined' ? new THREE.Matrix4().makeScale(0, 0, 0)
 function edgeTick() {
   if (!scene3 || !lib) return;
   const { SR, FR } = radii(), sh = edgeShift();
-  const key = EDGE.ver + '|' + (EDGE.info ? 1 : 0) + '|' + (EDGE.oF + sh) + '|' + EDGE.oS + '|' + SR + '|' + FR + '|' + lib.uuid + '|' + G.segLen + '|' + G.floorH;
+  const key = EDGE.ver + '|' + (EDGE.info ? 1 : 0) + '|' + (EDGE.oF + sh) + '|' + EDGE.oS + '|' + SR + '|' + FR + '|' + lib.uuid + '|' + G.segLen + '|' + G.floorH + (FAR.U ? '' : '|');
   if (key === EDGE.key) return; EDGE.key = key;
   const R = { SR: SR + 1, FR: FR + 1 }, W = 2 * R.SR + 1, grid = new Uint8Array(W * (2 * R.FR + 1)).fill(1); let any = false;
   if (EDGE.info && !EDGE.info.all) for (let fi = -R.FR; fi <= R.FR; fi++) for (let si = -R.SR; si <= R.SR; si++) { const v = edgeStat(fi, si); grid[(fi + R.FR) * W + si + R.SR] = v; if (v !== 1) any = true; }
@@ -158,21 +158,24 @@ function edgeBlock(D, fi, si, top) {
   }
   return out;
 }
-function edgeBlocks(R, top) { // the stone of every missing cell that touches an existing one
+function edgeBlocks(R, top, cells) { // the stone of every missing cell that touches an existing one. cells: with the floor and segment of that cell at the end of each
   const D = edgeDims(), out = [];
   for (let fi = -R.FR; fi <= R.FR; fi++) for (let si = -R.SR; si <= R.SR; si++) {
     if (edgeAt(fi, si) !== 0) continue; let near = false;
     for (let a = -1; a <= 1 && !near; a++) for (let b = -1; b <= 1; b++) if (edgeAt(fi + a, si + b) !== 0) { near = true; break; }
-    if (near) out.push(...edgeBlock(D, fi, si, top));
+    if (near) out.push(...edgeBlock(D, fi, si, top).map(b => cells ? b.concat(fi, si) : b));
   }
   return out;
 }
 // The far pass draws the ground, the top and the end walls (world-far.js). These solids only write depth, so that nothing beyond them shows through; should an
-// edge near you ever not be one straight line, they show, and look the same: white marble underfoot, elsewhere flat pale paint, softly and evenly lit. Behind the gallery walls the far pass draws nothing, so there their floors and ceilings always show (the bottom and the top of the stairwells), in the light of the room.
+// edge near you ever not be one straight line, they show, and look the same: white marble underfoot, elsewhere pale stone without joints, softly and evenly lit. Behind the gallery walls the far pass draws nothing, so there their floors and ceilings always show (the bottom and the top of the stairwells), in the light of the room.
+// The ends of the galleries are real walls near you, wherever a cell stands beside one that does not exist: 'end' (world-far.js, FAR_END). They are drawn before the building, so what reaches past the end of the
+// library behind them (the last stairwell, by 1.1 m) is never seen from the walkway or the chasm.
 const EMAT = {}, EGI = { ground: 125, wall: 95, ceil: 89 };   // that light, stored like the baked one: 255 * sqrt(light / 6)
 function edgeMat(kind) {
   if (EMAT[kind]) return EMAT[kind];
   if (kind === 'unseen') return EMAT.unseen = new THREE.MeshBasicMaterial({ colorWrite: false });
+  if (kind === 'end') return FAR.U ? EMAT.end = farEndMat() : edgeMat('wall');
   if (kind === 'ground') return EMAT.ground = lkFinish(new THREE.MeshStandardMaterial({ color: '#f2f2f1', roughness: 0.25, metalness: 0 }), 'marble');
   return EMAT.wall = EMAT.ceil = new THREE.MeshStandardMaterial({ color: '#e7e7e6', roughness: 0.95, metalness: 0 });
 }
@@ -184,13 +187,14 @@ function edgeMeshes() {
   if (EDGE.grp) { scene.remove(EDGE.grp); EDGE.grp.children.forEach(m => m.geometry.dispose()); EDGE.grp = null; }
   if (!EDGE.any) return;
   let room = false, side = 0; const F = {}, quad = (kind, a, b, c, d, n) => { const k = room ? 'room ' + kind + side : kind, f = F[k] = F[k] || { kind, room, side, p: [], n: [] }; for (const v of [a, b, c, a, c, d]) { f.p.push(v[0], v[1], v[2]); f.n.push(n[0], n[1], n[2]); } };
-  for (const [x0, y0, z0, x1, y1, z1] of edgeBlocks(EDGE.gR, 0.012)) {   // 12 mm under the walkway level, so it never flickers with the floor edge
+  for (const [x0, y0, z0, x1, y1, z1, fi, si] of edgeBlocks(EDGE.gR, 0.012, true)) {   // 12 mm under the walkway level, so it never flickers with the floor edge
     room = z0 > 0 || z1 < 0; side = z0 > 0 ? 1 : 0; if (room && !SAFE.on && (y1 < -(REAL.FR + 0.5) * G.floorH || y0 > (REAL.FR + 1.5) * G.floorH)) continue;   // over and under rooms that are not built
                                                                    // a part behind one of the gallery walls
     quad('ground', [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]);
     quad('ceil', [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
-    quad('wall', [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]);
-    quad('wall', [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
+    const g0 = Math.max(y0, edgeAt(fi - 1, si + 1) === 0 ? fi * G.floorH : y0), g1 = Math.max(y0, edgeAt(fi - 1, si - 1) === 0 ? fi * G.floorH : y0);      // beside the lowest floor it stands on the ground, not in it
+    quad(!room && edgeAt(fi, si + 1) !== 0 ? 'end' : 'wall', [x1, g0, z1], [x1, g0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]);
+    quad(!room && edgeAt(fi, si - 1) !== 0 ? 'end' : 'wall', [x0, g1, z0], [x0, g1, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
     quad('wall', [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]);
     quad('wall', [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]);
   }
@@ -199,8 +203,8 @@ function edgeMeshes() {
   for (const f of Object.values(F)) {
     if (plainE && f.room && f.kind === 'wall') continue;    // the rooms have walls of their own
     const g = new THREE.BufferGeometry(), c = f.p.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(f.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(f.n, 3));
-    if (!f.room) { const a = new Uint8Array(c * 4); for (let i = 0; i < c; i++) a[i * 4] = EGI[f.kind]; g.setAttribute('gi', new THREE.BufferAttribute(a, 4, true)); }
-    const un = plainE && !f.room, m = new THREE.Mesh(g, edgeMat(un ? 'unseen' : f.kind)); if (un) m.renderOrder = -8; m.frustumCulled = false; m.userData.edge = f.kind; if (f.room) m.userData.side = f.side; grp.add(m);   // -8: right after the far pass (world-far.js)
+    if (!f.room) { const a = new Uint8Array(c * 4); for (let i = 0; i < c; i++) a[i * 4] = EGI[f.kind] || EGI.wall; g.setAttribute('gi', new THREE.BufferAttribute(a, 4, true)); }
+    const end = f.kind === 'end' && !SAFE.on, un = plainE && !f.room && !end, m = new THREE.Mesh(g, edgeMat(un ? 'unseen' : f.kind === 'end' && !end ? 'wall' : f.kind)); if (un) m.renderOrder = -8; if (end) m.renderOrder = -31; m.frustumCulled = false; m.userData.edge = f.kind; if (f.room) m.userData.side = f.side; grp.add(m);   // -8: right after the far pass (world-far.js)
   }
   scene.add(grp); EDGE.grp = grp; edgeRooms();
 }
@@ -208,3 +212,18 @@ function edgeMeshes() {
 function edgeSolids() { return EDGE.any ? edgeBlocks({ SR: 1, FR: 1 }, 0) : []; }
 // is the dev's free camera outside the library?
 function edgeOutside() { return edgeAt(Math.floor(st.y / G.floorH + 0.0001), Math.floor(st.x / G.segLen)) === 0; }
+/*@dev*/
+// dev: a walk to each of the eight ends in turn (four corners, four sides): towards the wall and along it, looking about. A touch or a key ends it
+EDGE.tourMs = 6000; EDGE.tour = async seen => {
+  const E = [['top', 'low', 'Top left corner'], ['top', 'mid', 'Top'], ['top', 'high', 'Top right corner'], ['mid', 'high', 'Right end'], ['bottom', 'high', 'Bottom right corner'], ['bottom', 'mid', 'Bottom'], ['bottom', 'low', 'Bottom left corner'], ['mid', 'low', 'Left end']], id = EDGE.touring = Date.now(), side = sideOf(st.z), stop = () => { if (EDGE.touring === id) EDGE.touring = 0; };
+  for (const [k, [row, col, name]] of E.entries()) {
+    if (EDGE.touring !== id) return; await quickGo(row, col, side); for (let i = 0; i < 100 && (EDGE.req || !EDGE.info); i++) await new Promise(r => setTimeout(r, 50)); if (EDGE.touring !== id) return; edgeTick(); if (seen) seen(name); toast((k + 1) + ' of 8: ' + name, EDGE.tourMs);
+    if (!k) setTimeout(() => { addEventListener('pointerdown', stop, { once: true, capture: true }); addEventListener('keydown', stop, { once: true, capture: true }); }, 300);
+    const sg = side ? 1 : -1, dir = col === 'low' ? -1 : 1, x0 = col === 'mid' ? 14 : dir < 0 ? 7 : G.segLen - 7, look = dir < 0 ? Math.PI / 2 : -Math.PI / 2, t0 = performance.now();
+    await new Promise(done => { const go = () => { const u = (performance.now() - t0) / EDGE.tourMs; if (u >= 1 || EDGE.touring !== id) { done(); return; } const a = Math.min(1, u * 1.7);
+      Object.assign(st, { x: x0 + dir * (col === 'mid' ? 8 : 6.3) * a, z: sg * (railZ() + 0.6 + 1.9 * Math.max(0, u * 2.4 - 1.4)), yaw: look + 0.7 * Math.sin(u * 9), pitch: row === 'mid' ? 0 : (row === 'top' ? 0.5 : -0.6) * Math.sin(Math.min(1, u * 1.2) * Math.PI) }); requestAnimationFrame(go); }; go(); });
+  }
+  if (EDGE.touring === id) { EDGE.touring = 0; toast('That was the eighth'); }
+};
+if (typeof document !== 'undefined') { const at = document.getElementById('dNpcFreeze'); if (at) { const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<button type="button" id="dEnds">Walk to the eight ends</button>'; at.parentNode.parentNode.appendChild(row); document.getElementById('dEnds').onclick = () => { closeAll(); EDGE.tour().catch(e => { if (!e.cancelled) logError('The ends: ' + e.message); }); }; } }
+/*@/dev*/

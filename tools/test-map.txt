@@ -10,18 +10,19 @@
 ^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp
 ^src/lobby-mp\.js$                     : mp
 ^src/lobby\.css$                       : lobby-phone lobbyclick
-^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire
+^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire endwall
 ^src/look\.js$                         : world speed turn lod start moire
 ^src/far-check\.js$|^test/moirekit\.js$ : moire
 ^src/(faces|foot)\.js$                 : world ends
+^src/foot\.js$                          : door
 ^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
 ^test/popkit\.js$                       : pop
 ^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc r3 lod
 ^src/npc-far\.js$                      : lod
-^src/edges\.js$                        : edges ends bottom
+^src/edges\.js$                        : edges ends bottom endwall
 ^src/physics\.js$                      : fall railjump bottom-near edges-walls run
 ^src/fall-fast\.js$                    : fallfast bottom-near immersive-fall
-^src/safe\.js$                         : bottom-far moire
+^src/safe\.js$                         : bottom-far moire endwall-phone
 ^src/interact\.js$                     : run books-clear lens carry
 ^src/carry\.js$                        : carry
 ^src/play\.js$                         : ui run lens
@@ -46,13 +47,13 @@
 ^src/map\.js$                          : mapfix edges-map
 ^src/(math|worker|rows-math)\.js$      : address numbers rows share
 ^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
-^src/(start|safe)\.js$                 : start freeze first
-^src/speed\.js$                        : speed turn
+^src/(start|safe)\.js$                 : start freeze first far-marks
+^src/speed\.js$                        : speed turn start freeze
 ^src/time\.js$                           : time mp-first npc lobby-phone-a
 ^src/(app\.js|shell\.html)$            : ui run front-read first site lens
 ^src/(editor|publish)\.js$             : site door
 ^src/art-(gi|img)\.js$                 : world lod lobby-phone-a
-^build\.py$                            : site door
+^build\.py$                            : site door start
 ^servers/                              : door-worker books-worker found-worker store-runtime door found
 ^vendor/                               : full
 ^test/slow\.js$                        : freeze turn lobby-freeze

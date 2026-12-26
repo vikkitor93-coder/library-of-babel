@@ -43,6 +43,65 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
       await p.addInitScript(() => { window.__forcePR = 0.5; window.__noRender = true; window.__roots = []; const a = Element.prototype.attachShadow; Element.prototype.attachShadow = function (o) { const r = a.call(this, o); window.__roots.push({ root: r, host: this, mode: o.mode }); return r; }; });
       await p.goto(url); await p.waitForFunction(() => window.FP && FP.ready, null, { timeout: 200000 }); if (await p.evaluate(() => FP.on)) await p.evaluate(() => document.getElementById('fpIn').click()); await p.waitForFunction(() => !FP.on && document.getElementById('loading').matches('.hidden,.gone'), null, { timeout: 200000 }); await p.waitForTimeout(1500); return p; };
     const W = ms => p.waitForTimeout(ms);
+    // the longer hold of a finger: what the page asks of the browser is stood in for, except once
+    const longer = async () => {
+      await E(() => { window.__buzz = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: n => { window.__buzz.push([performance.now(), n]); return true; } }); window.__real = navigator.clipboard; window.__reads = []; });
+      const clip = (mode, text) => E(([mode, text]) => { window.__reads = []; window.__buzz = []; const read = () => { window.__reads.push(navigator.userActivation.isActive); return mode === 'refused' ? Promise.reject(new DOMException('no', 'NotAllowedError')) : Promise.resolve(text); };
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: mode === 'real' ? window.__real : mode === 'none' ? undefined : { readText: read } }); }, [mode, text]);
+      const reads = () => E(() => window.__reads), buzzed = () => E(() => window.__buzz.map(b => JSON.stringify(b[1])).join(' '));
+      const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await E(() => document.getElementById('seedLine').scrollIntoView({ block: 'center' })); await W(7000);
+      const b = await look(), d = await dom(), n = posted().length;
+      const same = async () => (await look()) === b && (await dom()) === d && !(await desks()) && !(await field()) && await E(() => !document.getElementById('menu').classList.contains('hidden') && !String(getSelection()));
+
+      await clip('text', KEY); await hold(); let f = await field();
+      ok(T + 'two seconds: one tick, the keyboard way, the clipboard is not read', !!f && f.type === 'password' && !(await reads()).length && (await buzzed()) === '30' && (await dom()) !== d, [f, await buzzed()]);
+      await p.keyboard.press('Escape'); await W(300); ok(T + 'and Esc leaves all as before', await same());
+
+      for (const [name, text] of [['words', 'two words and some more of them'], ['too short', 'abc-def-ghi'], ['two lines', KEY + '\n' + KEY], ['too long', 'x'.repeat(201)], ['empty', '']]) {
+        await clip('text', text); await hold(4400);
+        ok(T + 'four seconds, clipboard ' + name + ': read once inside the touch, nothing sent, nothing changes', JSON.stringify(await reads()) === '[true]' && posted().length === n && await same(), [await reads(), posted().length - n]);
+      }
+      ok(T + 'two ticks by four seconds: one, then two', (await buzzed()) === '30 [30,90,30]' && await E(() => { const t = window.__buzz[1][0] - window.__buzz[0][0]; return t > 1500 && t < 3000; }), await buzzed());
+
+      // lifted just off the line, without having moved far: nothing
+      await clip('text', KEY); const top = await E(() => document.getElementById('seedLine').getBoundingClientRect().top), [x] = await spot();
+      for (const ms of [2400, 4400]) { await touch('touchStart', x, top + 3); await W(ms); await touch('touchMove', x, top - 4); await touch('touchEnd'); await W(400);
+        ok(T + 'lifted outside the line after ' + ms + ' ms: nothing', !(await reads()).length && posted().length === n && await same(), [await reads(), await field()]); }
+
+      // text that could be the key and is not: sent once, and nothing to see
+      await clip('text', KEY.slice(0, -1) + 'y'); await hold(4400); await W(1500);
+      ok(T + 'a wrong one that could be it: sent once, nothing changes', posted().length === n + 1 && await same(), posted().length - n);
+
+      // the real clipboard of the browser, with the permission given
+      await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: WEB });
+      await clip('real'); await E(k => navigator.clipboard.writeText('  ' + k + '\n'), KEY); await hold(4400);
+      await p.waitForFunction(() => window.__roots.some(r => r.host.isConnected && r.root.querySelector('.card')), null, { timeout: 20000 }).catch(() => { });
+      ok(T + 'four seconds with the key on the clipboard: the desk opens, no field', (await desks()) === 1 && posted().length === n + 2 && JSON.parse(posted()[n + 1].body).w === KEY && !(await field()), posted().length - n);
+      ok(T + 'the text is kept nowhere in the page', await E(k => !(JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + location.href + document.documentElement.outerHTML).includes(k), KEY));
+      await ctx.clearPermissions();
+      const locked = async () => { await E(() => document.getElementById('seedLine').scrollIntoView({ block: 'center' })); await W(200); };
+      const lock = async () => { await tapIn('#desk .top button:last-child'); await W(400); await locked(); };
+      await E(() => navigator.clipboard.writeText('')).catch(() => { }); await lock();
+
+      // no such function, then a refusal: a field that is not a password's, and cannot be seen
+      for (const mode of ['none', 'refused']) {
+        await W(7000); const b2 = await look(), k = posted().length;
+        await clip(mode); await hold(4400); f = await field();
+        const more = await E(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { off: r.right <= 0, spell: a.spellcheck, correct: a.getAttribute('autocorrect'), mode: a.getAttribute('inputmode') }; });
+        ok(T + 'four seconds, clipboard ' + mode + ': the keyboard opens on an unseen field that is not a password\'s', !!f && f.type === 'text' && f.seen === '0' && f.names === '' && f.auto === 'off' && f.size === '16px' && more.off && !more.spell && more.correct === 'off' && more.mode === 'url', [f, more]);
+        ok(T + 'and nothing to see, nothing sent', (await look()) === b2 && posted().length === k);
+        await p.keyboard.insertText(KEY); await W(300); ok(T + 'what is put in it is not seen either', (await look()) === b2);
+        await p.keyboard.press('Enter'); await p.waitForFunction(() => window.__roots.some(r => r.host.isConnected && r.root.querySelector('.card')), null, { timeout: 20000 }).catch(() => { });
+        ok(T + 'and Go sends it: the desk opens, the field is gone', (await desks()) === 1 && posted().length === k + 1 && !(await field()) && await E(() => !document.querySelector('input[inputmode=url][aria-autocomplete]')), posted().length - k);
+        await lock();
+      }
+      // after a refusal the field comes inside the touch, without asking again; twenty seconds alone and it goes
+      await W(7000); const b3 = await look(), d3 = await dom(); await clip('text', KEY); await hold(4400); f = await field();
+      ok(T + 'after a refusal it is not asked again', !!f && f.type === 'text' && !(await reads()).length, f);
+      await W(21000); ok(T + 'twenty seconds and that field is gone too', !(await field()) && (await look()) === b3 && (await dom()) === d3);
+      await clip('real');
+    };
     let p = await open(HOME + '?seed=7'), cdp = phone ? await ctx.newCDPSession(p) : null;
     const E = (f, a) => p.evaluate(f, a);
     const menu = async () => { await E(() => document.getElementById('bMenu').click()); await E(() => document.getElementById('seedLine').scrollIntoView({ block: 'center' })); await W(400); };
@@ -117,6 +176,7 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
     ok(T + 'nothing is kept in the browser or the address', await E(k => { const all = JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + location.href + document.cookie; return !all.includes(k) && !/\d{13}\.[0-9a-f]{64}/.test(all); }, KEY));
     await tapIn('#desk .top button:last-child'); await W(400);
     ok(T + 'Lock takes it all away', (await desks()) === 0 && await E(() => !window.__roots.some(r => r.host.isConnected) && getComputedStyle(document.querySelector('#menu .sh-body')).display !== 'none'));
+    if (phone) await longer();
     await hold(); await enter(KEY); await p.waitForFunction(() => window.__roots.some(r => r.host.isConnected)); ok(T + 'it can be opened again', (await desks()) === 1);
     await hold(); await enter(KEY); await W(1500); ok(T + 'a second time it replaces the first', (await desks()) === 1);
     await p.reload(); await p.waitForFunction(() => window.FP && FP.ready); if (await E(() => FP.on)) await E(() => document.getElementById('fpIn').click()); await p.waitForFunction(() => !FP.on); await W(1500); await menu(); ok(T + 'after a reload it is locked', (await desks()) === 0 && await E(() => window.__roots.length === 0));

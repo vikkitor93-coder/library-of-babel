@@ -5,7 +5,7 @@
   tools/gh-test.sh wait [sha]     look again (the pushed commit, or else the newest run). No call waits more than 100 s.
   tools/gh-test.sh put <commit>   only make the combined commit and say its id (nothing is sent)
   tools/gh-test.sh quick <commit> [--name <name>] [--only a,b] [--dry]
-                                  the quick check of that commit (what it changed since it left main), on up to 4 runners, branch test-quick-<name>
+                                  the quick check of that commit (what it changed since it left main), on up to 4 runners (more than 25 entries: up to 12), branch test-quick-<name>
                                   (name: your worktree's). --only: just these entries. Entries that depend on this computer's time are named for you to run here.
   tools/gh-test.sh wait <sha>     for a quick run too (or: wait --name <name>): ok/FAIL per entry, the last lines of a failure
   tools/gh-test.sh accept <sha> [commit] [--dry]
@@ -18,7 +18,8 @@ HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parent; API = 'https
 OVERLAY = ('test/', '.github/', 'tools/')
 HERE_ONLY = ('speed', 'freeze', 'freeze-short', 'turn', 'lod', 'lobby-freeze', 'start', 'gif')   # and pop-*: what depends on time on this computer stays here
 KEPT = ROOT.parent / '.gh-quick'      # what each quick push was asked to run
-SLOTS, FULL_PARTS = 20, 12            # jobs GitHub runs at once on the free plan; a full run's share, which quick runs leave free
+SLOTS, FULL_PARTS = 20, 12            # jobs GitHub runs at once on the free plan; the runners of a full run
+SMALL = 25                            # a quick selection of more entries than this may take as many runners as a full run
 
 def git(*a, cwd=ROOT, check=True, raw=False):
     r = subprocess.run(['git', '-C', str(cwd)] + list(a), capture_output=True)
@@ -80,6 +81,13 @@ def busy(branch):
         else: o += n
     return q, o
 
+def runners(entries, q, o):
+    """how many runners a quick selection may take. q: jobs of other quick runs, o: of other runs. A full run comes first:
+    while one goes (or anything else), only what it leaves of the 20 is taken, at most 4"""
+    if o: return max(1, min(4, SLOTS - o - q))
+    if entries <= SMALL: return 4 if q <= 4 else max(1, SLOTS - FULL_PARTS - q)
+    return max(1, min(FULL_PARTS, SLOTS - q))
+
 def quick(a):
     dry = '--dry' in a
     if dry: a.remove('--dry')
@@ -103,7 +111,6 @@ def quick(a):
     files = [f for f in git('diff', '--name-only', 'main...' + c).split('\n') if f]
     try: q, o = busy(branch)
     except Exception as e: q, o = 0, 0; print('GitHub could not be asked what is running: %s' % str(e)[:100])
-    most = 4 if q <= 4 else max(1, SLOTS - FULL_PARTS - q)
     plan = {}
 
     def fill(W):
@@ -115,6 +122,7 @@ def quick(a):
             names = ['comments', 'smoke'] + ([] if 'freeze' in names else ['freeze-short']) + names
         names = list(dict.fromkeys(names))
         here = [n for n in names if n in HERE_ONLY or n.startswith('pop-')]; there = [n for n in names if n not in here]
+        most = plan['most'] = runners(len(there), q, o)
         plan.update(there=there, here=here, why=why, parts=0, mins=0)
         if not there: return
         secs = sum(k.TESTS[n][1] + 10 for n in there)
@@ -136,7 +144,7 @@ def quick(a):
     if not plan['there']: print('nothing to send'); return 0
     print('on GitHub (%d, on %d runners, about %.0f min): %s' % (len(plan['there']), plan['parts'], plan['mins'], ' '.join(plan['there'])))
     if plan['mins'] > 8: print('this much is nearly a full run: tools/gh-test.sh <commit> may serve better')
-    if most < 4: print('%d jobs of other quick runs are going: this one gets %d, so that a full run keeps its 12' % (q, most))
+    if plan['there'] and plan['most'] < (4 if len(plan['there']) <= SMALL else FULL_PARTS): print('%d jobs of other runs are going: this one gets at most %d runners, a full run comes first' % (q + o, plan['most']))
     if q + o + plan['parts'] > SLOTS: print('MORE ARE WAITING than GitHub runs at once: %d jobs ahead, 20 at once. This run starts when there is room.' % (q + o))
     if dry: print('dry run: nothing is sent'); return 0
     full = push(comb, branch, 'quick check of %s' % c[:7])
@@ -292,23 +300,47 @@ def accept(sha, commit='HEAD', dry=False):
     with tempfile.TemporaryDirectory(prefix='rel-accept.', dir=ROOT.parent) as tmp:
         unpack(PUB, sha, pathlib.Path(tmp) / 'there'); unpack(ROOT, c, pathlib.Path(tmp) / 'here')
         there = built(pathlib.Path(tmp) / 'there')[3]; k, html, site, here = built(pathlib.Path(tmp) / 'here')
+        tested = servers_of(k, pathlib.Path(tmp) / 'there')
         if there != here: print('accept: REFUSED, another page: tested %s, here %s' % (there, here)); return 1
-        n_ok = write(k, html, site, here, passed(lines), url, dry)
+        n_ok = write(k, html, site, here, passed(lines), url, dry, tested)
     print('accept: %d passes of %s %s (page %s)' % (n_ok, url, 'would count' if dry else 'now count here', here[:8])); return 0
 
-def write(k, html, site, pages, names, url, dry):
+# the public servers of the evening this rule came: passes kept then carry their hash in every key, also of tests that load no server
+OLD_SERVERS = ('5c742a0', '8b252cb', 'acc93c3')
+
+def servers_of(k, d):
+    """the servers part of a key, for the server files that stand in folder d"""
+    return k.md5(*[k.tree_hash(d / 'servers' / f) if (d / 'servers' / f).exists() else '-' for f in ('share/worker.js', 'share/worker.js', 'live/live.js')])
+
+def old_servers(k):
+    got = []
+    for rev in OLD_SERVERS:
+        if git('cat-file', '-t', rev, cwd=PUB, check=False) != 'commit': continue
+        with tempfile.TemporaryDirectory(prefix='rel-srv.', dir=ROOT.parent) as tmp:
+            unpack(PUB, rev, pathlib.Path(tmp) / 'r'); got.append(servers_of(k, pathlib.Path(tmp) / 'r'))
+    return got
+
+def write(k, html, site, pages, names, url, dry, tested):
     """the same keys as check.py makes for a pass of its own"""
-    R = k.ROOT; k.servers_now()
+    # the cache, the servers and the rule for the keys are this folder's: k stands in a folder of its own that is thrown away
+    R = k.ROOT; now = check_of(ROOT); now.servers_now()
     helpers = k.md5(*[(R / 'test' / h).read_bytes() for h in ('slow.js', 'fbloop.js', 'door-kv.js', 'front-care.js', 'places.js', 'offline.js')])
-    servers = k.md5(*[k.tree_hash(os.environ[e]) if os.environ.get(e) else '-' for e in ('WORKER', 'STORE_WORKER', 'LIVE_JS')])
+    servers = k.md5(*[now.tree_hash(os.environ[e]) if os.environ.get(e) else '-' for e in ('WORKER', 'STORE_WORKER', 'LIVE_JS')])
     sources = k.md5(k.tree_hash(R / 'src'), k.tree_hash(R / 'books'), k.tree_hash(R / 'build.py'))
-    n_ok = 0
-    for n in names:
-        if n not in k.TESTS or n == 'comments': continue
-        lane, _, cmd = k.TESTS[n]; f = re.search(r'test/[\w-]+\.js', cmd).group(0)
-        key = k.md5(pages, (R / f).read_bytes(), helpers, cmd, servers, sources if lane == 'node' else '')
-        print('  %s' % n); n_ok += 1
-        if not dry: k.CACHE.mkdir(parents=True, exist_ok=True); (k.CACHE / key).write_text('%s passed on GitHub, run %s\n' % (n, url))
+    n_ok, old = 0, old_servers(now)
+    for n, (lane, _, cmd) in k.TESTS.items():
+        if n == 'comments': continue
+        f = re.search(r'test/[\w-]+\.js', cmd).group(0); test = (R / f).read_bytes(); reads = now.uses_servers(R / f)
+        key = lambda s: k.md5(pages, test, helpers, cmd, s, sources if lane == 'node' else '')
+        new = key(servers if reads else '-')
+        if reads and tested != servers: continue      # it ran against other servers than the public ones of now
+        # a pass kept here under its old key, for a test that loads no server: the same test on the same page
+        kept = [] if reads or (now.CACHE / new).exists() else [now.CACHE / key(s) for s in old if (now.CACHE / key(s)).exists()]
+        if n in names: text = '%s passed on GitHub, run %s' % (n, url)
+        elif kept: text = kept[0].read_text().strip()
+        else: continue
+        print('  %s%s' % (n, '' if n in names else ' (kept here before)')); n_ok += 1
+        if not dry: now.CACHE.mkdir(parents=True, exist_ok=True); (now.CACHE / new).write_text(text + '\n')
     return n_ok
 
 def main():
