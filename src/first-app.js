@@ -17,12 +17,13 @@ function shotSharpen(k) {
   set(pr); SHOT.sharp = pr; return () => set(cur);
 }
 const shotPlace = () => LOB.on ? 'lobby ' + Math.round(LOB.me.x) + ' ' + Math.round(LOB.me.z) + ' ' + Math.round(LOB.me.yaw * 2) : [st.recipe && JSON.stringify(st.recipe).length < 400 ? JSON.stringify(st.recipe) : '', Math.round(st.x), Math.round(st.z), Math.round(st.yaw * 2)].join(' ');
-function shotGrab() {
+function shotGrab(now) { // now: written at once, not a moment later (the page is being put away)
   const q = renderer && renderer.domElement; if (!q || q.width < 40 || q.height < 40 || SHOT.busy) return false; const t0 = performance.now(), wide = q.width > q.height, asp = wide ? 1.5 : 1.36, sw0 = Math.min(q.width, q.height * asp), back = sw0 < 640 ? shotSharpen(640 / sw0) : null, sw = Math.min(q.width, q.height * asp), sh = sw / asp, w = Math.min(640, Math.round(sw)), h = Math.round(w / asp), lob = LOB.on, line = lastLine(lob);
   const c = SHOT.c || (SHOT.c = document.createElement('canvas')); c.width = w; c.height = h; try { c.getContext('2d').drawImage(q, (q.width - sw) / 2, (q.height - sh) * (wide ? 0.5 : 0.46), sw, sh, 0, 0, w, h); } catch (e) { if (back) back(); return false; }
   if (back) { back(); if (performance.now() - t0 > 150 && !window.__shotSharp) { SHOT.small = true; LS.set('shotSmall', 1); } }
   SHOT.busy = true; SHOT.key = shotPlace(); const done = () => { SHOT.busy = false; };
   // WebP, or JPEG where the browser cannot write WebP (it hands out a PNG then); under about 60 KB
+  if (now) { done(); const pic = placeURL(c, 0.72, 83000); if (pic) { FP.last = { pic, lob, line }; LS.set('last', FP.last); SHOT.n++; } return true; }
   const keep = (type, q) => c.toBlob(b => { if (!b) { done(); return; } if (type === 'image/webp' && b.type !== type) { keep('image/jpeg', q); return; } if (b.size > 61000 && q > 0.45) { keep(type, q - 0.15); return; } const r = new FileReader(); r.onerror = done; r.onload = () => { done(); if (r.result.length > 160000) return; FP.last = { pic: r.result, lob, line }; LS.set('last', FP.last); SHOT.n++; FP.home(); }; r.readAsDataURL(b); }, type, q);
   keep('image/webp', 0.72);
   SHOT.ms = Math.max(SHOT.ms, Math.round((performance.now() - t0) * 10) / 10); return true;
@@ -36,10 +37,22 @@ function shotTick(now) { // after every picture of the game loop (play.js)
   if (!LK.stats || LK.stats.kind !== 'full' && LK.stats.kind !== 'keep') { if (LOB.on) LOB.bust++; else STILL.dyn = ''; if (LK.stats && LK.stats.kind === 'skip') return; }   // nothing new was drawn: once more next time
   shotGrab(); SHOT.next = now + SHOT.every;
 }
-function placeShot() { // he leaves for the first screen: the view as it is now
-  if (FP.on || document.hidden || window.__noRender || SAFE.on && !scene3 || pl.falling && !LOB.on) return;
-  try { if (LOB.on) { LOB.bust++; lobDraw(performance.now()); } else { if (!scene3 || !START.been || START.hold3D) return; STILL.dyn = ''; LK.holdLight = true; try { render(); } finally { LK.holdLight = false; } } shotGrab(); } catch (e) { safeLog('the picture of the last place: ' + e.message); }
+function placeShot(away) { // he leaves for the first screen, or (away) puts the page away: the view as it is now
+  if (FP.on || document.hidden && !away || window.__noRender || SAFE.on && !scene3 || pl.falling && !LOB.on) { if (away && !FP.on) placeNone(); return; }
+  try { if (LOB.on) { LOB.bust++; lobDraw(performance.now()); } else { if (!scene3 || !START.been || START.hold3D) return; STILL.dyn = ''; LK.holdLight = true; try { render(); } finally { LK.holdLight = false; } } shotGrab(away); placeTake(); } catch (e) { safeLog('the picture of the last place: ' + e.message); }
 }
+// The same view once more, the whole of it, for the next opening (first.js, placeUp): there the living view comes up through it. So only a view that he will find again: standing on the floor, not
+// zoomed in, nothing half done. Falling, on a bench or a table in the lobby, or in the editor there is none, and an older one goes, because he is no longer there.
+// An open book: the place behind it. The book itself opens again as soon as the game is here, over the picture, before the library is built
+const placeURL = (c, q, max) => { for (; q > 0.3; q -= 0.15) { let u = c.toDataURL('image/webp', q); if (!u.startsWith('data:image/webp')) u = c.toDataURL('image/jpeg', q); if (u.length <= max) return u; } return null; };
+const placeNone = () => { if (LS.get('lastFull', null)) LS.set('lastFull', null); };
+function placeTake() {
+  const lob = LOB.on, at = lob ? lobHere() : [st.x, st.z, st.yaw, st.pitch, st.y].map(v => +v.toFixed(3)), t0 = performance.now();
+  if (!at || ed.on || SPEED.run || SPEED.keep || Math.abs(LENS.k - 1) > 0.01 || !lob && (pl.falling || pl.dead || FF.on || st.fly || !START.done) || renderer.getContext().isContextLost()) { placeNone(); return; }
+  const q = renderer.domElement, k = Math.min(1, 1000 / Math.max(q.width, q.height)), c = SHOT.f || (SHOT.f = document.createElement('canvas')); c.width = Math.round(q.width * k); c.height = Math.round(q.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(q, 0, 0, c.width, c.height);
+  const pic = placeURL(c, 0.64, 190000); LS.set('lastFull', pic ? { pic, w: innerWidth, h: innerHeight, lob, at, key: lob ? '' : FP.placeKey(st.recipe), day: Math.round((lob ? LD.day : LK.day) * 100) / 100, world: lob && BabelTime.mode === 'world' && BabelTime.real } : null); SHOT.full = Math.round(performance.now() - t0);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) placeShot(true); });
 // ---------- going in somewhere else than where he was ----------
 function libraryStart() { // the first book of floor 0; where he was stays one tap away
   if (FP.used && !FP.direct) { prevPlace = { floor: st.floor, seg: st.seg, recipe: st.recipe, pose: { x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch } }; $('bReturn').classList.remove('hidden'); }
@@ -48,7 +61,7 @@ function libraryStart() { // the first book of floor 0; where he was stays one t
 // "Open with" the library, the lobby or the last place: straight there. Whatever cannot be shown leads to the first screen
 function directGo(saved) {
   const c = FP.direct; START.been = !!saved && saved.been !== false; FP.used = START.been;
-  if ((c === 'lobby' || c === 'last' && saved && saved.lob) && !window.__noLobby) { lobGo(); return; } if (c === 'library') libraryStart(); worldGo();
+  if ((c === 'lobby' || c === 'last' && saved && saved.lob) && !window.__noLobby) { lobGo(c === 'last' ? lobAgain(saved) : undefined); return; } if (c === 'library') libraryStart(); worldGo();
 }
 FP.leave = () => { START.want = false; startWay(null); frontShow(); };   // the button "First screen" during that start
 if (FP.on && FP.wish === 'found') (async () => { for (let i = 0; i < 24 && FP.on && FP.view === 'home'; i++) { if (window.BabelFound && BabelFound.entries().length) { if (!sheetOpen()) BabelFound.list(); return; } await new Promise(r => setTimeout(r, 250)); } })();
@@ -93,7 +106,7 @@ const firstDev = {
   slow() { closeAll(); frontShow(); FP.ready = false; FP.msg = 'Opening the library\u2026'; $('loading').classList.remove('still'); FP.home(); FP.say(FP.msg); setTimeout(() => { FP.ready = true; $('loading').classList.add('still'); frontGoal(FP.goal === 'lobby'); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else if (w) frontAct(w[0], w[1]); }, 7000); },
   open() { const v = $('dFirstWith').value; FP.openWith(v); FP.withDraw(); saveNow(); location.reload(); },
   shot() { SHOT.next = 1; SHOT.key = ''; closeAll(); toast('A picture of this place is taken as soon as something is drawn.'); },
-  reset() { for (const k of ['open', 'last']) try { localStorage.removeItem(BabelKeys.ls(k)); } catch (e) { } FP.last = null; FP.withDraw(); if (FP.on) FP.home(); toast('"Open with" and the picture of the last place are cleared.'); }
+  reset() { for (const k of ['open', 'last', 'lastFull']) try { localStorage.removeItem(BabelKeys.ls(k)); } catch (e) { } FP.last = null; FP.withDraw(); if (FP.on) FP.home(); toast('"Open with" and the picture of the last place are cleared.'); }
 };
 document.querySelectorAll('[data-first]').forEach(b => { b.onclick = () => firstDev[b.dataset.first](); });
 window.BabelFirst = { SHOT, WORDS, shotGrab, shotPlace, shotTick, placeShot, frontWords, wordsPlace, directGo, libraryStart, lastLine, dev: firstDev };

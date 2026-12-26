@@ -1,0 +1,42 @@
+// =====================================================================
+// The game kept on the device, the part he sees (keep.js does the work, sw.js answers for the net): the line in the menu, the note about a new version, and changing over to it
+// without losing anything. Only the public page has BabelKeep; elsewhere nothing of this is there.
+// =====================================================================
+(function keepUI() {
+  const K = window.BabelKeep; if (!K) return; let shown = '', box = null, until = 0, going = false;
+  // ---------- changing over: the same place, the same books, and what stands in the fields, for the next opening of this tab only ----------
+  // Not taken along: passwords, files, and fields that are only shown
+  const fields = root => [...root.querySelectorAll('input[id],textarea[id]')].filter(e => (e.tagName === 'TEXTAREA' || /^(text|search|url|number|tel|)$/.test(e.getAttribute('type') || '')) && !e.readOnly && !/password|one-time/.test(e.autocomplete || ''));
+  function swap() {
+    if (typeof ed !== 'undefined' && ed.on) return; const texts = {}; for (const e of fields(document)) if (e.value && e.value !== e.defaultValue) texts[e.id] = e.value;
+    if (!FP.on) placeShot(true); saveNow(); saveBooks(); const o = { v: 1, at: Date.now(), state: snapshotState(), texts }; let ok = false; try { sessionStorage.setItem(K.CARRY, JSON.stringify(o)); ok = true; } catch (e) { }
+    if (!ok && Object.keys(texts).length) { toast('The text you wrote is too long to take along. Copy it first, then load the new version.', 6000); return; }
+    going = true; say('Loading the new version\u2026'); location.reload();
+  }
+  if (K.carried) { // back again
+    const texts = K.carried.texts || {}, put = root => { for (const e of fields(root)) if (e.id in texts) { const v = texts[e.id]; delete texts[e.id]; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } };
+    setTimeout(() => { put(document); if (Object.keys(texts).length) new MutationObserver((l, o) => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1) put(n); if (!Object.keys(texts).length) o.disconnect(); }).observe(document.body, { childList: true, subtree: true }); }, 0);      // a sheet that is only made when it is opened
+  }
+  // ---------- the note ----------
+  function say(text, acts) {
+    if (!box) { box = document.createElement('div'); box.id = 'keepBox'; box.className = 'enamel'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
+    box.innerHTML = '<p>' + esc(text) + '</p>'; for (const [t, f, main] of acts || []) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (main) b.className = 'main'; b.onclick = f; box.appendChild(b); }
+  }
+  const away = () => { if (box) box.remove(); box = null; };
+  // a quiet moment: nothing open over the view, not falling, no other box or message
+  const calm = () => !document.hidden && !sheetOpen() && !document.body.classList.contains('photo') && !document.body.classList.contains('said') && !SPEED.run && !ed.on && (FP.on ? FP.ready && FP.view === 'home' : (LOB.on ? !LOB.going : START.done && START.left <= 0 && !pl.falling && !pl.dead && !FF.on) && !GOOD.box);
+  setInterval(() => {
+    if (going) return; if (box && (sheetOpen() || performance.now() > until && !FP.on || FP.on && FP.view !== 'home')) { away(); return; }
+    if (!K.next || shown === K.next || !calm()) return; shown = K.next; until = performance.now() + 20000;
+    if (input.mouseLook) say('A new version is ready. You find it in the Menu.'); else say('A new version is ready.', [['Load it', swap, true], ['Later', away]]);
+  }, 700);
+  // ---------- the line in the menu ----------
+  const line = document.createElement('div'); line.id = 'keepLine'; line.className = 'row'; $('sndBox').after(line); let act = null, was = '';
+  function draw() {
+    const mb = Math.max(1, Math.round(K.bytes / 1e6)), s = K.next ? ['A new version is ready.', 'Load it', () => { closeAll(); swap(); }] : !K.able ? null : K.off ? ['Not kept on this device. The game comes from the net each time.', 'Keep it here', () => K.set(true)]
+      : K.state === 'coming' ? ['The game is being kept on this device\u2026'] : K.bytes ? ['Kept on this device: ' + mb + ' MB. It opens at once, and without the net.', 'Remove', () => K.set(false)] : null;
+    const key = JSON.stringify(s); if (key === was) return; was = key; line.innerHTML = ''; line.classList.toggle('hidden', !s); if (!s) return; act = s[2]; const p = document.createElement('p'); p.className = 'small'; p.textContent = s[0]; line.appendChild(p);
+    if (s[1]) { const b = document.createElement('button'); b.type = 'button'; b.id = 'keepAct'; b.textContent = s[1]; b.onclick = () => { b.disabled = true; act(); }; line.appendChild(b); }
+  }
+  K.on(draw); draw(); K.swap = swap; K.calm = calm;
+})();

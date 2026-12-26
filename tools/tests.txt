@@ -70,6 +70,13 @@ bottom-near       shared   60  node test/bottom.js $HTML fall,eta,walk,people,ra
 bottom-far        shared   90  node test/bottom.js $HTML far
 books-clear       shared   20  node test/books-clear.js
 titles            shared   30  node test/titles.js
+place-lib         shared  130  ONLY=rules,lib node test/place.js $HTML
+place-rest        shared  130  ONLY=read,lobby node test/place.js $HTML
+keep-first        shared  120  ONLY=first,links node test/keep.js build/keep-1
+keep-new          shared  120  ONLY=new,tabs node test/keep.js build/keep-2
+keep-broken       shared  120  ONLY=broken,damage node test/keep.js build/keep-3
+keep-off          shared  120  ONLY=off node test/keep.js build/keep-4
+keep-full         shared   90  ONLY=full,plain node test/keep.js build/keep-5
 rows              shared   41  node test/rows.js
 numbers           shared   40  node test/numbers.js
 mybooks           shared   90  node test/mybooks.js
@@ -98,6 +105,18 @@ fallfast-timed    solo    200  node test/fallfast.js phone,top,chip
 freeze            solo    200  node test/freeze.js $HTML
 turn              solo    150  node test/turn.js $HTML
 lobby-freeze      solo    145  node test/lobby-freeze.js $HTML
+choice-slow       shared  110  ONLY=slow node test/choice.js $HTML
+choice-back       shared  150  ONLY=back node test/choice.js $HTML
+choice-qual       shared  100  ONLY=qual node test/choice.js $HTML
+choice-hang       shared  120  ONLY=hang node test/choice.js $HTML
+choice-lost       shared   90  ONLY=lost node test/choice.js $HTML
+choice-taps       shared   90  ONLY=taps node test/choice.js $HTML
+choice-auto       shared   70  ONLY=auto node test/choice.js $HTML
+speedtest-quick   shared   60  ONLY=quick,fail node test/speedtest.js $HTML
+speedtest-stop    shared   70  ONLY=stop node test/speedtest.js $HTML
+speedtest-phone   shared  130  ONLY=all SIZE=phone node test/speedtest.js $HTML
+speedtest-pc      shared  130  ONLY=all SIZE=pc node test/speedtest.js $HTML
+
 start             solo    240  node test/start.js $HTML
 speed             solo    105  node test/speed.js $HTML
 lod               solo     55  node test/lod.js $HTML

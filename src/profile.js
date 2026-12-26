@@ -89,7 +89,7 @@ const BabelProfile = (function () {
   // everything of the player in one slot goes away. The device's own things stay
   async function wipe(slot) {
     const N = K.names(slot);
-    for (const k of lsNames(N.ls)) if (K.kindOf(k) !== 'device' || ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last'].includes(k)) localStorage.removeItem(N.ls + k);
+    for (const k of lsNames(N.ls)) if (K.kindOf(k) !== 'device' || K.EACH.includes(k)) localStorage.removeItem(N.ls + k);
     const records = KINDS.map(x => x + '.books').concat('app.layout', 'app.lobby');
     for (const k of records) localStorage.removeItem(N.sls + k);
     try { await dbDo(N.db, PL, 'readwrite', s => s.clear()); } catch (e) { }

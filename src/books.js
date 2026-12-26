@@ -11,7 +11,7 @@ function hideTile() {
   g.putImageData(o, 0, 0); document.documentElement.style.setProperty('--hide', 'url(' + c.toDataURL('image/jpeg', 0.85) + ')');
 }
 // a while after the start: the leather for the panels, and the marble of the galleries for the plaque you read (rules, clock)
-setTimeout(() => { hideTile(); if (typeof ART_IMG !== 'undefined' && ART_IMG.marble) { const m = document.createElement('style'); m.textContent = `#readSheet #readText{background:linear-gradient(rgba(250,250,248,.42) 0 0),url(${ART_IMG.marble}) 20% 35%/620px}`; document.head.appendChild(m); } }, 4000);
+setTimeout(async () => { hideTile(); await LK.art(); if (typeof ART_IMG !== 'undefined' && ART_IMG.marble) { const m = document.createElement('style'); m.textContent = `#readSheet #readText{background:linear-gradient(rgba(250,250,248,.42) 0 0),url(${ART_IMG.marble}) 20% 35%/620px}`; document.head.appendChild(m); } }, 4000);
 // places on this shelf that do not hold their own book: book number -> { gap, who } or { stray: the book that stands there } (carry.js)
 function shelfOdd(c) {
   const m = new Map(), e = entryAt(c.floor, c.seg, c.side, false), [df, ds] = offsetOf(c), near = Math.abs(df) <= 1 && Math.abs(ds) <= 1; if (e) { for (const g of e.out) if (g.shelf === c.shelf) m.set(g.vol, { gap: true }); for (const q of e.strays) if (q.shelf === c.shelf) m.set(q.vol, { stray: q.book }); }
@@ -378,8 +378,8 @@ function renderLook() {
   $('tourBox').classList.toggle('hidden', !tour.length); $('qualBox').classList.toggle('hidden', !q.length);
   $('tourList').innerHTML = tour.map((t, i) => `<button type="button" data-tour="${i}">${esc(typeof t === 'string' ? t : t.name || t.title || t.label || 'View ' + (i + 1))}</button>`).join('');
   $('tourList').querySelectorAll('[data-tour]').forEach(b => b.onclick = async () => { closeAll(); try { await L.goTour(+b.dataset.tour); } catch (e) { logError('Tour: ' + e.message); } });
-  $('qualSel').innerHTML = q.map(n => `<button type="button" data-qual="${esc(n)}" class="${n === L.quality ? 'on' : ''}" aria-pressed="${n === L.quality}">${esc(cap1(n))}</button>`).join('');
-  $('qualNow').textContent = typeof L.now === 'function' ? L.now() : '';
+  $('qualSel').innerHTML = q.map(n => `<button type="button" data-qual="${esc(n)}" class="${n === qualChosen() ? 'on' : ''}" aria-pressed="${n === qualChosen()}">${esc(cap1(n))}</button>`).join('');
+  $('qualNow').textContent = qualSays();
   $('qualNote').textContent = 'Auto changes the sharpness by itself so that it stays smooth.' + (q.includes('Safe') ? ' Safe is for phones that show a black or broken picture.' : '');
   $('qualSel').querySelectorAll('[data-qual]').forEach(b => b.onclick = () => { try { L.setQuality(b.dataset.qual); } catch (e) { logError('Picture quality: ' + e.message); } renderLook(); });
 }

@@ -23,6 +23,24 @@
   fp.say = m => { fp.msg = m; const t = $('loadMsg'); if (t) t.textContent = m; sign(); };
   // the two pictures come right after this script (build.py), so that the page stands before they are read
   fp.pics = o => { fp.pic = o; const h = $('fhPic'), on = () => root.classList.add('pics'); h.classList.remove('hidden'); h.src = o.hall; if (h.decode) h.decode().then(on, on); else h.onload = on; $('fhLob').src = o.lobby; fp.home(); };
+  // ---------- the last picture of his place ----------
+  // Where the page leads back to where he was, the last picture of that place (LS 'lastFull', taken in first-app.js) stands there full size while the place is made ready, and the living view comes
+  // up through it. Only where it is true: the same spot and the same way of looking as in the saved state, the light much as it was, and a screen of about that shape. Else the drawing of the galleries
+  fp.dayLevel = min => { const m = ((min % 1440) + 1440) % 1440; return Math.max(0, Math.min(1, (m - 350) / 20, (1330 - m) / 20)); };   // 0 night, 1 day. 05:50-06:10 the lamps come on, 21:50-22:10 they go out
+  fp.placeKey = r => { const s = JSON.stringify(r || null); if (s.length < 300) return s; let h = 7; for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; return s.length + ':' + h; };
+  fp.placeFits = (P, S, lob, W, H, now) => {   // null, or how it is laid: { cover } over the whole screen, else as high as the screen, the sides cut off or (soft) fading into the dark
+    if (!P || !S || !P.pic || !!P.lob !== !!lob || !P.at) return null; const a = P.at, b = lob ? S.lobAt : S.pose && [S.pose.x, S.pose.z, S.pose.yaw, S.pose.pitch, S.pose.y]; if (!b || !lob && P.key !== fp.placeKey(S.recipe)) return null;
+    let t = (a[2] - b[2]) % (2 * Math.PI); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.35 || Math.abs(t) > 0.12 || Math.abs(a[3] - b[3]) > 0.12 || !lob && Math.abs(a[4] - b[4]) > 0.35) return null;
+    const far = m => Math.abs(fp.dayLevel(m) - P.day) > 0.35; if (typeof S.time === 'number' && far(S.time) || P.world && far(now / 60000)) return null;   // the shared lobby keeps real time (UTC)
+    const k = P.w / P.h / (W / H); if (!(k >= 0.5 && k <= 3) || k > 1 && P.h < H * 0.45) return null; return { cover: k > 0.87 && k < 1, soft: k <= 0.87 };   // the height of the view is the same on every screen, so a picture as high as the screen lies exactly over the living view
+  };
+  fp.placeDown = () => { const i = $('placePic'); if (i) i.remove(); root.classList.remove('place'); };
+  fp.placeUp = (lob, state) => {
+    fp.placeDown(); const P = fp.get('lastFull', null), S = state || fp.get('state', null), how = fp.placeFits(P, S, lob, innerWidth, innerHeight, Date.now()); if (!how) return false;
+    const i = document.createElement('img'); i.id = 'placePic'; i.alt = ''; i.className = how.cover ? 'cover' : how.soft ? 'soft' : ''; i.onerror = fp.placeDown; i.onpointerdown = () => { const s = $('placeSay'); s.classList.remove('nudge'); void s.offsetWidth; s.classList.add('nudge'); };
+    i.src = P.pic; root.insertBefore(i, root.firstChild); root.classList.add('place'); return true;
+  };
+  new MutationObserver(() => { if (root.classList.contains('gone')) fp.placeDown(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
   // ---------- one page at a time, and the phone's back button ----------
   fp.page = (v, o) => {
     o = o || {}; const was = fp.view; fp.view = v; root.classList.toggle('books', v === 'books'); for (const k in PAGES) $(PAGES[k]).classList.toggle('hidden', !fp.on || k !== v); if (!fp.on) return;
@@ -41,11 +59,12 @@
   // straight to the chosen place: the picture of the start stays, with one button that leads here after all
   fp.toFirst = () => { fp.direct = null; $('plFirst').classList.add('hidden'); fp.startView = 'home'; if (fp.leave) fp.leave(); else fp.show(); };
   $('plFirst').onclick = () => fp.toFirst();
-  const q = new URLSearchParams(location.search), hot = window.claude && window.claude.hot, d = hot && hot.data, ask = q.get('front'), sent = window.BabelShare && BabelShare.pending || $('shNote'), own = ask === 'books' ? 'books' : sent ? 'first' : fp.openWith();
+  { const show = fp.show; fp.show = v => { fp.placeDown(); show(v); }; }
+  const q = new URLSearchParams(location.search), hot = window.claude && window.claude.hot, d = hot && hot.data || window.BabelKeep && BabelKeep.carried && BabelKeep.carried.state, ask = q.get('front'), sent = window.BabelShare && BabelShare.pending || $('shNote'), own = ask === 'books' ? 'books' : sent ? 'first' : fp.openWith();
   // a page that was updated while he plays goes straight back to where he was; the news may come a moment later (app.js, boot)
   if ((ask || !q.get('seed')) && !(d && d.recipe && !(d.front && d.front.up))) {
     fp.startView = own === 'books' ? 'books' : 'home'; fp.wish = own; const wait = hot && hot.ready && !d;
-    if (/^(last|library|lobby)$/.test(own) && !(own === 'last' && !fp.isBack)) { fp.direct = own; $('plFirst').classList.remove('hidden'); }
+    if (/^(last|library|lobby)$/.test(own) && !(own === 'last' && !fp.isBack)) { fp.direct = own; $('plFirst').classList.remove('hidden'); if (own === 'last') fp.placeUp(!!saved.lob); }
     else if (wait) { fp.late = setTimeout(() => { fp.late = 0; fp.show(); }, 700); fp.on = true; } else fp.show();
-  }
+  } else if (d && d.recipe) fp.placeUp(!!d.lob, d);
 }

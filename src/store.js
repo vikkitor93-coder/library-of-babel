@@ -95,7 +95,9 @@ window.BabelStore = (function () {
     } catch (e) { }
     /*@/dev*/
     if (!got) try { // no headers of our own here: this address refuses them
-      got = await fetchJSON('https://raw.githubusercontent.com/' + R + '/' + BRANCH + '/' + name + '.json');
+      // what this device saw last time opens the page at once: the net gets a short moment, then the kept copy is taken, and what comes later is kept for the next opening
+      const ask = fetchJSON('https://raw.githubusercontent.com/' + R + '/' + BRANCH + '/' + name + '.json'); got = kept && kind === 'site' ? await Promise.race([ask, new Promise(r => setTimeout(r, 300, 'late'))]) : await ask;
+      if (got === 'late') { ask.then(x => write(pubKey(name), { v: x.v, at: Date.now() }), () => { }); return kept.v; }
       if (kept && kept.saved && Date.now() - kept.at < 360000) return kept.v;   // saved from this device a moment ago: that address may still show the old one
     } catch (e) { }
     if (!got) return kept ? kept.v : null;   // no network: the last one seen

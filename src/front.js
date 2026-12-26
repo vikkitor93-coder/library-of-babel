@@ -284,7 +284,7 @@ function frontDone(saved) { // the library is ready: the way in answers
 }
 // where the way in leads: back to where he was, in the library or in the lobby; the first time to the start of the library
 function frontGoal(lobby) { if (window.__noLobby || LOB.failed) lobby = false; FP.goal = lobby ? 'lobby' : 'library'; FP.isBack = START.been || LOB.built || !!lobby; FP.setIn(FP.isBack ? 'Go on where you were' : 'Walk in', FP.isBack ? lastLine() : ''); FP.home(); if (FP.after) FP.after(); }
-function frontIn() { if (FP.goal === 'lobby') { lobGo(); return; } closeAll(); frontGone(); const p = FP.pend; FP.pend = null; if (p) bookBack(p); }   // back to where he was; the book he had open there opens again
+function frontIn() { const lob = FP.goal === 'lobby', s = LS.get('state', null); if (FP.isBack && !(lob ? LOB.built : START.done)) FP.placeUp(lob, s); if (lob) { lobGo(lobAgain(s)); return; } closeAll(); frontGone(); const p = FP.pend; FP.pend = null; if (p) bookBack(p); }   // back to where he was; the book he had open there opens again
 function frontGone() {
   if (!FP.on || !FP.ready) return; FP.used = true; if (!START.done) { FP.skip(); $('loading').classList.remove('gone', 'hidden', 'still'); updateHud(true); worldGo(); return; }     // the first time: the library is built now, behind the drawing of the galleries
   FP.on = false; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop();
