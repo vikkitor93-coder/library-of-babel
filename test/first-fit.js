@@ -18,7 +18,7 @@ const look = ([min, tap]) => {
   const fh = document.getElementById('fh'), W = innerWidth, H = document.getElementById('loading').getBoundingClientRect().height, bad = [], seen = e => { const s = getComputedStyle(e); if (s.visibility === 'hidden' || s.display === 'none') return false; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
   const tag = e => e.id || e.tagName.toLowerCase() + ' "' + e.textContent.trim().slice(0, 18) + '"', pic = e => !!e.closest('.fpic,#fhShot') && !e.matches('.fpic,#fhShot'), px = n => Math.round(n);
   for (const e of [document.documentElement, document.body, document.getElementById('loading'), fh, ...fh.querySelectorAll('*')]) {   // nothing to scroll
-    if (e.matches('.fpic,#fhShot,img,svg,svg *,option,select,input,.sr,#fpFill,#fpInT,#fpInS,.ftxt b,.ftxt small') || pic(e)) continue;
+    if (e.matches('.fpic,#fhShot,img,svg,svg *,option,select,input,.sr,#fpFill,#fpInT,#fpInS,.ftxt b,.ftxt small') || pic(e) || e.id === 'loading' || e.getBoundingClientRect().width < 3) continue;   // the view lies in #loading, larger than it; a label that is only read out is one pixel
     if (e !== document.documentElement && getComputedStyle(e).overflow === 'visible') continue;   // a box that lets things stick out cannot scroll: what sticks out is looked for below
     if (e.scrollHeight > e.clientHeight + 1 && e.clientHeight) bad.push(tag(e) + ' holds ' + (e.scrollHeight - e.clientHeight) + ' px too much in height');
     if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth) bad.push(tag(e) + ' holds ' + (e.scrollWidth - e.clientWidth) + ' px too much in width');
@@ -53,7 +53,7 @@ const look = ([min, tap]) => {
         if (o.text) await p.evaluate(bigger, o.text); await p.waitForTimeout(60);
         // a very small screen (or very large letters on a small one): the smaller limits
         const k = o.text || 1, tiny = w <= 300 || h <= 420 || h / k < 420, bad = await p.evaluate(look, [tiny ? 12 : 13, tiny ? 36 : 44]), far = await p.evaluate(() => { const e = document.getElementById('fh'); return [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]; }); if (far[0] > 1 || far[1] > 1) scrolled.push(n + ' (' + Math.max(...far) + ')');
-        ok(n, !bad.length, bad.slice(0, 6).join('; ') + (bad.length > 6 ? ' +' + (bad.length - 6) : '')); if (bad.length) scrolls.push(n);
+        ok(n, !bad.length, bad.slice(0, +process.env.N || 6).join('; ') + (bad.length > (+process.env.N || 6) ? ' +' + (bad.length - (+process.env.N || 6)) : '')); if (bad.length) scrolls.push(n);
         if (SHOTS && PICS.includes(name(s))) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, (back ? 'back ' : 'first ') + name(s) + '.png'), scale: 'css' }); }
       }
     }
