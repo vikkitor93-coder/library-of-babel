@@ -279,9 +279,10 @@ vec4 farGlobe(vec3 o, float side, float y0, float ta, float te, bool chasm, floa
   vec2 u = vec2(y0 + uLampP[0].y - o.y, -side * uLampP[0].z - o.z), v = gD.yz; float v2 = dot(v, v), g2 = v2 + gD.x * gD.x, t = dot(u, v) / v2, px = max(t * length(gDX), 1e-4); if (t < ta || t > te || uLampP[0].w <= 0.0) return vec4(0.0);
   vec3 q = o + gD * t; float x = mod(q.x, uG.x), r = max(1.13 * clamp(0.05 + 2.0 * px, 0.092, 0.15), 0.85 * px), tn = side > 0.0 ? -1.0 : 1.0; if (side > 0.0) x = uG.x - x;
   x += place.x * (uG.w - abs(q.z)) + place.y * (uLampP[0].x - 0.5 * uShelf.z) - uLampP[0].x; x -= uG.x * floor(x / uG.x + 0.5); x *= sqrt(v2 / g2);
-  float y = (u.y * v.x - u.x * v.y) / sqrt(v2) * sign(v.y), d = length(vec2(x, y)), R = r + 0.85 * px, c = smoothstep(R, r - 0.85 * px, d) * (1.0 - 0.115 * px * px / (r * r)) / sqrt(1.0 + px * px * px * px * 82.0), rod = 0.0;
+  float y = (u.y * v.x - u.x * v.y) / sqrt(v2) * sign(v.y), d = length(vec2(x, y)), R = r + 0.85 * px; if (d > max(R, 0.3)) return vec4(0.0);      // nearly every pixel ends here
+  float c = smoothstep(R, r - 0.85 * px, d) * (1.0 - 0.115 * px * px / (r * r)) / sqrt(1.0 + px * px * px * px * 82.0), rod = 0.0;
   if (px < 0.03 && d < 0.3) { // the rod, up to the ceiling, seen from any side
-    vec2 e = vec2(-tn * gD.x * gD.y / sqrt(g2 * v2), abs(v.y) / sqrt(v2)); float k = max(length(e), 0.05), h = dot(vec2(x, y), e) / (k * k), w = h < 0.13 ? mix(0.062, 0.011, smoothstep(0.1, 0.125, h)) : 0.009; 
+    vec2 e = vec2(-tn * gD.x * gD.y / sqrt(g2 * v2), abs(v.y) / sqrt(v2)); float k = max(length(e), 0.05), h = dot(vec2(x, y), e) / (k * k), w = h < 0.13 ? mix(0.062, 0.011, smoothstep(0.1, 0.125, h)) : 0.009;
     rod = clamp((w - abs(x * e.y - y * e.x) / k) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / px) * clamp((h - 0.07) * k / px + 0.5, 0.0, 1.0) * clamp((uG.y - 0.36 - uLampP[0].y - h) * k / px + 0.5, 0.0, 1.0) * smoothstep(0.03, 0.015, px) * (1.0 - c); }
   if (c + rod < 0.002) return vec4(0.0);
   if (chasm) { float z = side * (uG.z - 0.235) - o.z, a = max(z / v.y, 0.0) * v.x + o.y - y0, f = max(z / u.y, 0.0), b = u.x * f + o.y - y0, s = 0.1 * f * sqrt(v2) / abs(v.y) + 1e-4, k = 0.1 / r; a = b + (a - b) * k; hp *= k; f = unhid(a + 0.06, b + 0.06, s, hp) * unhid(uG.y - 0.42 - a, uG.y - 0.42 - b, s, hp); c *= f; rod *= f; }      // k: a far lamp is drawn larger than it is (r), what the floors leave of it is that of the true one
@@ -289,7 +290,7 @@ vec4 farGlobe(vec3 o, float side, float y0, float ta, float te, bool chasm, floa
 }
 vec3 globeCol(vec4 g) { return uLampC[0] * mix(7.0, min(7.0, 2.3 / max(lum(uLampC[0]), 0.1)) * (1.0 - 0.58 * g.z * g.z), smoothstep(0.03, 0.012, g.w)); }      // small: a bright dot; large: opal glass, a little darker towards its rim, like the real one near you
 #define GLOBEROD (uDay * 0.25 + uNight * 0.3 + uLampC[0] * 0.055)
-float globeFeed(float a, float px) { return a * min(1.0, lum(uLampC[0])) * 0.8 / (1.0 + (1.0 - clamp(uGS.w, 0.0, 1.0)) * px * (1.5 + 13.0 * px)); }      // what of it feeds the bloom, a: how much of the picture's pixel it is. At night, when every bit of it counts (look.js, POST.down0), the smaller ones feed it less
+float globeFeed(float a, float px) { return a * min(1.0, lum(uLampC[0])) * 0.8 / (1.0 + (1.0 - clamp(uGS.w, 0.0, 1.0)) * px * (3.0 + 13.0 * px)); }      // what of it feeds the bloom, a: how much of the picture's pixel it is. At night, when every bit of it counts (look.js, POST.down0), the smaller ones feed it less
 // Seen as it is without a glass, a rest area's light at a slant is an even column from floor to floor (farLamp). Through the glass, where a floor is large in the picture, it is there where it truly
 // falls, or the column would run on over the floor edges, like a tube of light in front of them. How much of that: 0 .. 1 (by day the lamps add next to nothing: 0). It sets the lamps' place as well. fy: a pixel up and down, in metres
 float seeTrue(float fy) { float k = uTab.z * smoothstep(30.0, 60.0, uTab.w * uG.y / max(fy, 1e-4)); place = (1.0 - k) * vec2(shx, min(slt, 1.0)); return k * (1.0 - clamp(uGS.w, 0.0, 1.0)); }
