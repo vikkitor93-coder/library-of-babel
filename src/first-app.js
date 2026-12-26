@@ -13,7 +13,7 @@ const SHOT = { next: 0, key: '', busy: false, ms: 0, n: 0, every: 120000, ft: 0,
 function shotSharpen(k) {
   const lob = LOB.on, cur = lob ? LOB.pr : T.pr, pr = Math.min(cur * k * 1.01, Math.max(cur, Math.min(window.devicePixelRatio || 1, 2))), more = (pr / cur) ** 2;
   if (SHOT.small || SAFE.on || !cur || pr < cur * 1.05 || !window.__shotSharp && !(SHOT.ft && SHOT.ft < 25 && SHOT.ft * more < 80)) return null;
-  const set = lob ? v => { LOB.sharp = v === cur ? 0 : v; lobSize(); lobDraw(performance.now()); } : v => { T.pr = v; resize(); STILL.dyn = ''; render(); };
+  const set = lob ? v => { LOB.sharp = v === cur ? 0 : v; lobSize(); lobDraw(performance.now()); } : v => { LK.holdLight = true; try { T.pr = v; resize(); STILL.dyn = ''; render(); } finally { LK.holdLight = false; } };
   set(pr); SHOT.sharp = pr; return () => set(cur);
 }
 const shotPlace = () => LOB.on ? 'lobby ' + Math.round(LOB.me.x) + ' ' + Math.round(LOB.me.z) + ' ' + Math.round(LOB.me.yaw * 2) : [st.recipe && JSON.stringify(st.recipe).length < 400 ? JSON.stringify(st.recipe) : '', Math.round(st.x), Math.round(st.z), Math.round(st.yaw * 2)].join(' ');
@@ -38,7 +38,7 @@ function shotTick(now) { // after every picture of the game loop (play.js)
 }
 function placeShot() { // he leaves for the first screen: the view as it is now
   if (FP.on || document.hidden || window.__noRender || SAFE.on && !scene3 || pl.falling && !LOB.on) return;
-  try { if (LOB.on) { LOB.bust++; lobDraw(performance.now()); } else { if (!scene3 || !START.been || START.hold3D) return; STILL.dyn = ''; render(); } shotGrab(); } catch (e) { safeLog('the picture of the last place: ' + e.message); }
+  try { if (LOB.on) { LOB.bust++; lobDraw(performance.now()); } else { if (!scene3 || !START.been || START.hold3D) return; STILL.dyn = ''; LK.holdLight = true; try { render(); } finally { LK.holdLight = false; } } shotGrab(); } catch (e) { safeLog('the picture of the last place: ' + e.message); }
 }
 // ---------- going in somewhere else than where he was ----------
 function libraryStart() { // the first book of floor 0; where he was stays one tap away

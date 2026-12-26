@@ -10,7 +10,7 @@
 ^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp
 ^src/lobby-mp\.js$                     : mp
 ^src/lobby\.css$                       : lobby-phone lobbyclick
-^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire endwall endcap
+^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire
 ^src/look\.js$                         : world speed turn lod start moire
 ^src/far-check\.js$|^test/moirekit\.js$ : moire
 ^src/(faces|foot)\.js$                 : world ends
@@ -19,10 +19,10 @@
 ^test/popkit\.js$                       : pop
 ^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc r3 lod
 ^src/npc-far\.js$                      : lod
-^src/edges\.js$                        : edges ends bottom endwall endcap
+^src/edges\.js$                        : edges ends bottom
 ^src/physics\.js$                      : fall railjump bottom-near edges-walls run
 ^src/fall-fast\.js$                    : fallfast bottom-near immersive-fall
-^src/safe\.js$                         : bottom-far moire endwall-phone
+^src/safe\.js$                         : bottom-far moire
 ^src/interact\.js$                     : run books-clear lens carry
 ^src/carry\.js$                        : carry
 ^src/play\.js$                         : ui run lens

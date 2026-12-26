@@ -506,10 +506,11 @@ const BabelProfile = (function () {
   }
 
   // at the start: what was said before the page was loaded anew, and a half restore that was broken off
+  // what was noted before the page was loaded anew: read now, not when the page is ready, or a restore begun meanwhile would be taken for a broken one and thrown away
+  const told = lsJSON('babel.told'); try { localStorage.removeItem('babel.told'); } catch (e) { }
   (function ready() {
     if (!FP.ready) { setTimeout(ready, 250); return; }
     $('bFront').after($('bProfile'));   // right under the front page, above what the map adds there
-    const told = lsJSON('babel.told'); try { localStorage.removeItem('babel.told'); } catch (e) { }
     if (told && told.say) toast(String(told.say), 4000);
     if (told && /^s[a-z0-9]+$/.test(told.slot) && !K.players().list.some(x => x.slot === told.slot)) wipe(told.slot);
     // the reminder waits for the page of books: the first screen stays as it is
