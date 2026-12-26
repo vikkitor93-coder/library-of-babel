@@ -61,7 +61,9 @@
 ^src/(editor|publish)\.js$             : site door
 ^src/art-(gi|img)\.js$                 : world lod lobby-phone-a
 ^build\.py$                            : site door start
-^servers/                              : door-worker books-worker found-worker store-runtime door found
+^servers/                              : door-worker books-worker found-worker store-runtime door found visits-worker visits-runtime visits-desk
+^src/visits\.js$                        : visits-page
+^test/worker-src\.js$                   : door-worker books-worker found-worker store-runtime door found visits-worker visits-runtime gif-gallery paint-share share-store
 ^vendor/                               : full
 ^test/slow\.js$                        : freeze turn lobby-freeze
 ^test/fbloop\.js$                      : lobby-phone-a mp-first

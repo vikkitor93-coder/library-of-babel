@@ -701,7 +701,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       const hang = Object.assign({ title: name, painter }, src.hang());
       if (!up) {
         if (!await src.local(hang)) throw new Error('it could not be kept on this device');
-        msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
+        msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true; recEvent('use', 'hung');
       } else {
         const code = await src.code(); if (code == null) { msg('Not sent.'); return; }
         let bytes = ''; for (const v of hang.preview) bytes += String.fromCharCode(v);
@@ -709,7 +709,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
         msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000); let r, j = {};
         try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, hang, { preview: btoa(bytes) }, src.extra())) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
         if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
-        if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
+        if (j.status === 'shown' || j.status === 'waiting') recEvent('use', 'hung'); if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
     } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
     finally { if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', () => closeAll()); } } }

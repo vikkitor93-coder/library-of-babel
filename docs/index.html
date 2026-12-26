@@ -131,6 +131,12 @@ The Listen button. It reads with the phone's own voice. None of what follows is 
   Salka (Icelandic), trained on Talromur (Reykjavik University), CC BY 4.0, https://repository.clarin.is/repository/xmlui/handle/20.500.12537/312
   eSpeak NG (the sounds of words), GPL 3.0 or later, https://github.com/espeak-ng/espeak-ng , also built for browsers as @diffusionstudio/piper-wasm 1.0.0
   ONNX Runtime Web 1.22.0 and 1.31.1, MIT, https://github.com/microsoft/onnxruntime
+
+
+The world map of the site owner's page comes from the store server: country shapes of Natural Earth 1:110m (public domain,
+https://www.naturalearthdata.com), by way of world-atlas (ISC licence, Copyright 2013-2019 Michael Bostock). Permission to use, copy,
+modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright
+notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES.
 -->
 <html lang="en">
 <head>
@@ -729,7 +735,8 @@ window.BabelKeys = (function () {
     'giver', 'collas'];   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
   const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'speedOn', 'starting', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
-    'stored', 'unsaved', 'filed', 'nudged'];
+    'stored', 'unsaved', 'filed', 'nudged',
+    'count', 'noCount'];   // the visit count (visits.js): his own switch, and the owner's "do not count this device"
   const EACH = ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last'];   // of the device, but about one player's things: one for each
   // IndexedDB 'babel-look2', store 'places': all of it is the player's. These are the kinds of name there are
   const PLACES = ['own:*', 'p*', 'gal-*', 'paint-meta', 'paint-t*'];
@@ -2976,6 +2983,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">Settings</div>
       <div class="row"><label style="flex:2 1 200px">Open with <select id="sOpen"></select></label></div>
       <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label></div>
+      <div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="small hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p>
       <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
     <details class="card"><summary>The rules<svg class="i"><use href="#i-down"/></svg></summary><div class="in"><ol class="small"><li>No talking</li><li>No running</li><li>No books removed from shelves</li><li>No writing</li><li>No leaving your assigned area</li></ol></div></details>
     <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
@@ -5472,7 +5480,7 @@ async function bookBack(k) { try { const q = k.r ? await resolveRecipe(k.r) : { 
 
 // ---------- recorder ----------
 
-function recEvent(type, data) {  }
+function recEvent(type, data) { if (window.BabelVisits) window.BabelVisits.ev(type, data);  }
 
 // The last line of the menu.
 (function () {
@@ -14969,7 +14977,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       const hang = Object.assign({ title: name, painter }, src.hang());
       if (!up) {
         if (!await src.local(hang)) throw new Error('it could not be kept on this device');
-        msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
+        msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true; recEvent('use', 'hung');
       } else {
         const code = await src.code(); if (code == null) { msg('Not sent.'); return; }
         let bytes = ''; for (const v of hang.preview) bytes += String.fromCharCode(v);
@@ -14977,7 +14985,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
         msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000); let r, j = {};
         try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, hang, { preview: btoa(bytes) }, src.extra())) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
         if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
-        if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
+        if (j.status === 'shown' || j.status === 'waiting') recEvent('use', 'hung'); if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
     } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
     finally { if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', () => closeAll()); } } }
@@ -16087,6 +16095,7 @@ const BabelFound = (function () {
       if (r.status !== 200) say(WHY[j.field] || WHY[j.error] || (r.status === 404 ? 'The collection is not there yet.' : 'It was not taken. Try again later.'));
       else {
         LS.set('fname', name); if (window.BabelProfile) BabelProfile.sent(d.kind === 'source' ? x.src + '|' + x.id : d.own && x.fb ? x.fb.id : x.key || '', j); draft = null; $('fnForm').classList.add('hidden');
+        if (j.status === 'shown' && !j.again) recEvent('use', 'shown');
         if (j.status === 'shown') await load(true);   // so that the list and the row hold it already
         say(j.status === 'shown' ? (j.again ? 'It is on the shelf already.' : 'It is on the shelf.') : (j.again ? 'It was sent in before, and waits for a look.' : 'It waits for a look first.'));
         if (j.status === 'shown') { $('fnSee').classList.remove('hidden'); $('fnSee').onclick = () => { goBack(); list(j.id); }; }
@@ -16676,7 +16685,7 @@ window.BabelProfile = BabelProfile;
     if (lock && pw !== $('csPw2').value) { say('The two passwords are not the same.'); $('csPw2').focus(); return; }
     forget(); long('Making the file\u2026', async J => {
       const o = options(), blob = await pack(chosen(), o, pw, J);
-      await BabelProfile.offer($('csOut'), blob, fileName(o.name), say); say('The file is ready. Tap to keep it, or send it.');
+      await BabelProfile.offer($('csOut'), blob, fileName(o.name), say); say('The file is ready. Tap to keep it, or send it.'); recEvent('use', 'coll');
     });
   };
   async function makeLink(books, opt, J) {
@@ -16692,7 +16701,7 @@ window.BabelProfile = BabelProfile;
     const link = await makeLink(chosen(), options(), J), input = h('input', { id: 'csUrl', readonly: '', 'aria-label': 'The private link' }); input.value = link; input.onfocus = () => input.select();
     const copy = h('button', { type: 'button', class: 'wide pri', id: 'csCopy', onclick: () => copyText(link, 'Link') }, 'Copy the link');
     $('csLinkOut').replaceChildren(input, copy, ...(navigator.share ? [h('button', { type: 'button', class: 'wide', id: 'csSend', onclick: async () => { try { await navigator.share({ url: link }); } catch (e) { if (e.name !== 'AbortError') say('It could not be shared. Use Copy.'); } } }, 'Send it')] : []));
-    say('The link is ready.'); $('csLinkOut').scrollIntoView({ block: 'nearest' });
+    say('The link is ready.'); recEvent('use', 'coll'); $('csLinkOut').scrollIntoView({ block: 'nearest' });
   }); };
 
   // ---------- receiving ----------
@@ -19874,6 +19883,95 @@ function immFrame(dt, now) {
 }
 
 window.BabelImm = IMM;
+
+// =====================================================================
+// The visit count (server: servers/share/stats.js). A few small messages a visit, each saying what happened since the one before:
+// minutes played and where, the kind of device, how the page runs, how often a part was used. No cookie, no number for the visitor
+// or the visit, nothing kept on the device (but his own switch, and the owner's "do not count this device").
+// "Played" = the page is seen and something was done in the last 2 minutes. One message at the start, one after the first minute and
+// every 5 minutes of play, one when the page is put away. A stretch is taken out of the sums as it is sent: never twice.
+// Only the public page counts, and with the real store only at its real address (so that no test or copy adds to the numbers).
+// =====================================================================
+(function () {
+  const to = BUILD.kind === 'site' && BUILD.store ? BUILD.store.replace(/\/+$/, '') : '';
+  const WEB = 'https://vikkitor93-coder.github.io', IDLE = 120000, USES = { book: 0, search: 1, shown: 2, hung: 3, coll: 4 };
+  const asked = !!(navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1');   // Do Not Track, Global Privacy Control
+  const own = () => LS.get('noCount', false) === true;
+  const on = () => !!to && !asked && LS.get('count', true) !== false && !own() && (!/\.workers\.dev$/.test(new URL(to).hostname) || location.origin === WEB);
+  const born = Date.now();
+  let played = 0, sentLen = 0, mark = 60, last = -1e9, tick = Date.now(), pinged = 0, started = false, lost = 0, frames = 0, fpsAll = 0;
+  const places = [0, 0, 0, 0], uses = [0, 0, 0, 0, 0];
+  let rest = 0;   // played seconds not yet sent
+
+  const top = () => navStack[navStack.length - 1] || '';
+  function place() {   // 0 library, 1 lobby, 2 reading, 3 painting, -1 elsewhere (first screen)
+    const t = top();
+    if (/^(paint|gif|flipSheet)/.test(t)) return 3;
+    if (t === 'reader' || t === 'readSheet') return 2;
+    if (LOB.on) return 1;
+    return !FP.on && START.done ? 0 : -1;
+  }
+  function step() {
+    const now = Date.now(), from = tick; tick = now;
+    if (document.visibilityState !== 'visible') return;
+    const d = Math.max(0, Math.min(5000, Math.min(now, last + IDLE) - from)) / 1000; if (!d) return;
+    if (!on()) return;
+    played += d; rest += d;
+    const w = place(); if (w >= 0) places[w] += d;
+    if ((w === 0 || w === 1) && fps > 0) { frames += fps * d; fpsAll += d; }
+    if (played >= mark) { mark = mark < 300 ? 300 : mark + 300; while (played >= mark) mark += 300; send(); }
+  }
+  const lenOf = s => s < 60 ? 0 : s < 300 ? 1 : s < 1200 ? 2 : s < 3600 ? 3 : 4;
+  const phone = () => { try { if (!matchMedia('(pointer:coarse)').matches) return 2; } catch (e) { return 2; } return Math.min(screen.width, screen.height) < 600 ? 0 : 1; };
+  const version = () => { const d = new Date(document.lastModified); return isNaN(d) ? '' : d.toISOString().slice(0, 13).replace('T', ' ') + 'h'; };   // when the page was published
+  // the whole seconds of x go out now, the rest stays for the next time
+  function take(list, i) { const n = Math.floor(list[i]); list[i] -= n; return n; }
+  function send() {
+    if (!on()) return;
+    const m = { k: 1 }, s = Math.floor(rest), now = Date.now(), len = lenOf(played);
+    if (!started) Object.assign(m, { n: 1, a: Math.round((now - born) / 1000), dev: phone(), ver: version(), r: START.tries ? 1 : 0 });
+    else m.a = Math.round((now - born) / 1000);
+    rest -= s;
+    m.s = s; m.p = places.map((x, i) => take(places, i)); m.u = uses.slice(); uses.fill(0);
+    if (len > sentLen) { m.len = [sentLen, len]; sentLen = len; }
+    if (pinged) m.on = Math.round((now - pinged) / 1000);
+    if (m.on > 360) delete m.on;
+    if (m.p[0] + m.p[1] > 0) {
+      m.q = String(LS.get('quality', 'Auto'));
+      m.f = typeof FAR !== 'undefined' && FAR.level > 0 ? 1 : 0;
+      if (fpsAll) m.fps = Math.floor(frames / fpsAll / 10);
+      frames = fpsAll = 0;
+    }
+    if (typeof SAFE !== 'undefined' && SAFE.lost > lost) { m.x = SAFE.lost - lost; lost = SAFE.lost; }
+    started = true; pinged = now;
+    try { fetch(to + '/v', { method: 'POST', body: JSON.stringify(m), keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' }).catch(() => { }); } catch (e) { }
+  }
+  // put away or closed: what has not been said yet goes out now (a phone may close the page without another word)
+  function away() { step(); if (!started || rest >= 1 || uses.some(x => x)) send(); }
+
+  window.BabelVisits = {
+    ev(type, data) {
+      const k = type === 'find' ? 'search' : type === 'open' && data === 'reader' ? 'book' : type === 'use' ? data : '';
+      if (k && on()) uses[USES[k]]++;
+    },
+    own, setOwn(v) { LS.set('noCount', !!v); },
+    ownDevice() { if (LS.get('noCount', null) === null) LS.set('noCount', true); }   // the desk was opened here; a later "count me" stays
+  };
+  if (!to) return;
+  const box = $('sCount'), row = $('countRow');
+  if (box) {
+    row.classList.remove('hidden'); box.checked = !asked && LS.get('count', true) !== false; box.disabled = asked;
+    if (asked) $('countNote').classList.remove('hidden');
+    box.onchange = () => { LS.set('count', box.checked); tick = Date.now(); };
+  }
+  for (const t of ['pointerdown', 'pointermove', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchmove']) addEventListener(t, () => { if (Date.now() - last >= IDLE) { step(); tick = Date.now(); } last = Date.now(); }, { capture: true, passive: true });
+  const words = frontWords; frontWords = function () { window.BabelVisits.ev('find'); return words.apply(this, arguments); };   // "Write anything" on the first screen is a search too
+  setInterval(step, 1000);
+  const first = () => { if (!started && document.visibilityState === 'visible') send(); };
+  setTimeout(first, 1500);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') away(); else { tick = Date.now(); first(); } });
+  addEventListener('pagehide', away);
+})();
 
 
 // =====================================================================

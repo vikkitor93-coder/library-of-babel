@@ -189,6 +189,7 @@ const BabelFound = (function () {
       if (r.status !== 200) say(WHY[j.field] || WHY[j.error] || (r.status === 404 ? 'The collection is not there yet.' : 'It was not taken. Try again later.'));
       else {
         LS.set('fname', name); if (window.BabelProfile) BabelProfile.sent(d.kind === 'source' ? x.src + '|' + x.id : d.own && x.fb ? x.fb.id : x.key || '', j); draft = null; $('fnForm').classList.add('hidden');
+        if (j.status === 'shown' && !j.again) recEvent('use', 'shown');
         if (j.status === 'shown') await load(true);   // so that the list and the row hold it already
         say(j.status === 'shown' ? (j.again ? 'It is on the shelf already.' : 'It is on the shelf.') : (j.again ? 'It was sent in before, and waits for a look.' : 'It waits for a look first.'));
         if (j.status === 'shown') { $('fnSee').classList.remove('hidden'); $('fnSee').onclick = () => { goBack(); list(j.id); }; }

@@ -10,6 +10,10 @@ door-worker       node      5  node test/door-worker.js
 books-worker      node      5  node test/books-worker.js
 found-worker      node      5  node test/found-worker.js
 store-runtime     node      8  node test/store-runtime.js
+visits-worker     node      5  node test/visits-worker.js
+visits-runtime    node      8  node test/visits-runtime.js
+visits-page       shared  120  node test/visits.js
+visits-desk       shared   90  node test/visits-desk.js
 profile-keys      node      2  ONLY=keys node test/profile.js
 profile-phone     shared  150  SIZE=phone node test/profile.js
 profile-pc        shared   80  SIZE=pc node test/profile.js
