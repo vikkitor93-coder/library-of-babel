@@ -6819,7 +6819,7 @@ function solidBoxes(t) {
   t.objects.forEach(o => {
     if (!o.solid || o.inter === 'door') return; const M = objMatrix(o, t), s = eff(o, t).s;
     if (o.type === 'stairs') { const n = stepCount(s), h = s[1] / n, d = s[2] / n; for (let i = 0; i < n; i++) { const zc = s[2] / 2 - (i + 0.5) * d; addBox(M, [-s[0] / 2, -s[1] / 2, zc - d / 2], [s[0] / 2, -s[1] / 2 + (i + 1) * h, zc + d / 2]); } }
-    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); const b = out[out.length - 1]; if (o.type === 'rail') b.rail = 1; if (isRailing(o)) b.railing = 1; p.geo.dispose(); }); }
+    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); const b = out[out.length - 1]; if (o.type === 'rail') b.rail = b.narrow = 1; if (o.type === 'slab' && o.anchor !== 'rail' && b[5] > -t.g.chasm / 2) b.narrow = 1; if (isRailing(o)) b.railing = 1; p.geo.dispose(); }); }
   });
   return out;
 }
@@ -7009,7 +7009,7 @@ function render() {
   if (LK.fit && START.done) { LK.fit = false; if (!LOB.on) resize(); }      // the canvas gets another size right before it is drawn, or it would be empty for a moment
   if (ed.on) { LK.U.uLowY.value = -1e9; edRender(); return; }
   if (FF.k >= 1 && ffDraw()) return;   // a fast fall: the streaks alone (fall-fast.js)
-  const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (LENS.k > 1 && !pc) lensEye(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
+  const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (!pc && !st.fly) eyeGlide(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
   if (camera.fov !== T.fov) { camera.fov = T.fov; camera.updateProjectionMatrix(); }
   // out over the chasm the real gallery gives way to the far view: over one metre, as a fine dither (it was a switch at once, with a metre of hysteresis: a pop of a quarter of the picture)
@@ -8796,31 +8796,35 @@ function edgeOutside() { return edgeAt(Math.floor(st.y / G.floorH + 0.0001), Mat
 
 
 // =====================================================================
-// walking physics: gravity, solid boxes from the template (walls, floors, railing, beds, stairs), step-up, jump, climb,
+// walking physics: gravity, solid boxes from the template (walls, floors, railing, beds, stairs), step-up, jump,
 // crouch, sprint, falling into the chasm, grabbing the railing, waking in a bed
+// A jump is a jump: up with JUMP, down with GRAV, sideways with the speed you have and what the stick makes of it. Nothing pulls, pushes or lifts you,
+// a press on the button counts in the next step and is not remembered, and the feet stand where they come down.
 // =====================================================================
-const PH = { R: 0.24, HS: 1.75, HC: 1.1, STEP: 0.4, GRAV: 9.81, JUMP: 4.9, TERM: 40, EYE_S: 1.62, EYE_C: 1.0 };
+const PH = { R: 0.24, HS: 1.75, HC: 1.1, STEP: 0.4, GRAV: 9.81, JUMP: 4.9, AIR: 12, TERM: 40, EYE_S: 1.62, EYE_C: 1.0 };   // AIR: in the air the stick (also one let go) changes your speed by this much, m/s a second: a walk stops within 11 cm
 const pl = { vx: 0, vy: 0, vz: 0, ground: false, crouch: false, sprint: false, jumpQ: false, fallT: 0, falling: false, fallFrom: null, eye: PH.EYE_S };
 let CB = new Float64Array(0), CBkey = '';
-// the top of the balustrade is a narrow floor. RL: the rails near by, [x0, x1, z, top]; CBrail marks their boxes in CB.
-// HALF: how far off the rail's middle your middle may be and still stand (30 cm in all, as wide as the posts; the drawn pipe is 7 cm, the
-// marble under it 14); CATCH: how far below the top a jump still gets up; GRACE: this long after landing, the far edge holds what the run-up
-// still pushes with; OUT and PUSH: stepping off to the walkway / to the chasm, the body drifts at least this fast until it is this far out,
-// clear of the stone under the edge
-const RAIL = { HALF: 0.15, CATCH: 0.15, GRACE: 0.25, OUT: [0.31, 0.56], PUSH: [0.35, 0.6] };
-let RL = [], CBrail = new Set();
+// The railing and the ledge outside it are narrow: they hold you only while your middle is over them (elsewhere a part of your body is enough). The rail's top reaches HALF to each
+// side of its middle (30 cm in all, as wide as the posts; the drawn pipe is 7 cm, the marble under it 14), the floor LIP past the rail's middle, as far as it is drawn. From the side
+// they are walls like any other, 24 cm from your middle; but who comes down closer than that has missed them: he falls on beside them, may go away, and only no nearer.
+// THIN: the narrow ones near by, each going on through the segments: x from, to; z from, to where it holds you; y from, to; how far a wall keeps you from there. RL: of these the rails,
+// [x0, x1, z of the middle, top]. CBreach: how far from your middle a box of CB still holds you
+const RAIL = { HALF: 0.15, LIP: 0.24 };
+let RL = [], THIN = [], CBreach = new Float64Array(0);
 // solid boxes of the 3 x 3 neighbouring cells, both galleries, in the anchor frame
 function cellBoxes() {
   const key = COL.boxes.length + '|' + G.segLen + '|' + G.floorH + '|' + stateVer + '|' + EDGE.ckey + '|' + EDGE.ver;
   if (key === CBkey && COL.key === 'ok') return CB;
-  const L = G.segLen, H = G.floorH, out = []; RL = []; CBrail = new Set();
-  for (let si = -1; si <= 1; si++) for (let fi = -1; fi <= 1; fi++) for (let side = 0; side < 2; side++) for (const b of COL.boxes) {
+  const L = G.segLen, H = G.floorH, out = [], narrow = []; RL = []; THIN = [];
+  for (let fi = -1; fi <= 1; fi++) for (let side = 0; side < 2; side++) for (let si = -1; si <= 1; si++) for (const b of COL.boxes) {
     if (b.railing && edgeLow(fi, si)) continue;   // the lowest floor has no railing
     const n = out.length;
     if (!side) out.push(b[0] + si * L, b[1] + fi * H, b[2], b[3] + si * L, b[4] + fi * H, b[5]);
     else out.push(L - b[3] + si * L, b[1] + fi * H, -b[5], L - b[0] + si * L, b[4] + fi * H, -b[2]);
-    if (b.rail) { CBrail.add(n); RL.push([out[n], out[n + 3], (out[n + 2] + out[n + 5]) / 2, out[n + 4]]); }
+    if (!b.narrow) continue; const z = (out[n + 2] + out[n + 5]) / 2, q = b.rail ? RAIL.HALF - (b[5] - b[2]) / 2 : RAIL.LIP - railZ() - b[5], r = [out[n], out[n + 3], out[n + 2] - q, out[n + 5] + q, out[n + 1], out[n + 4], PH.R - q]; narrow.push([n / 6, q]);
+    const o = THIN.find(o => [2, 3, 4, 5].every(k => Math.abs(o[k] - r[k]) < 0.01) && o[0] <= r[1] + 0.05 && o[1] >= r[0] - 0.05); if (o) { o[0] = Math.min(o[0], r[0]); o[1] = Math.max(o[1], r[1]); } else { THIN.push(r); if (b.rail) RL.push(r); }
   }
+  RL = RL.map(r => [r[0], r[1], (r[2] + r[3]) / 2, r[5]]);
   // doors: solid only where they are closed in that segment
   for (let si = -1; si <= 1; si++) for (let fi = -1; fi <= 1; fi++) for (let side = 0; side < 2; side++) for (const d of (COL.doors || [])) {
     if (doorOpenAt(d.o, si, fi, side)) continue; const b = d.closed;
@@ -8829,82 +8833,52 @@ function cellBoxes() {
   }
   // the library's edges: every missing cell around the player is solid (ground below the lowest floor, ceiling above the top, end walls)
   for (const b of edgeSolids()) out.push(...b);
-  CB = new Float64Array(out); CBkey = key; COL.key = 'ok'; return CB;
+  CB = new Float64Array(out); CBreach = new Float64Array(out.length / 6).fill(PH.R); for (const [k, q] of narrow) CBreach[k] = q;
+  CBkey = key; COL.key = 'ok'; return CB;
 }
-function hitAt(x, y, z, h) { // index of a solid box the player's box would overlap, or -1
+function hitAt(x, y, z, h, wide) { // index of a solid box the player's box would overlap, or -1. wide: without the narrow ones
   const B = CB, R = PH.R;
-  for (let i = 0; i < B.length; i += 6) if (x + R > B[i] && x - R < B[i + 3] && y + h > B[i + 1] && y < B[i + 4] && z + R > B[i + 2] && z - R < B[i + 5] && !(pl.slip && slipPass(i))) return i;
+  for (let i = 0, k = 0; i < B.length; i += 6, k++) { const q = CBreach[k]; if (x + R > B[i] && x - R < B[i + 3] && y + h > B[i + 1] && y < B[i + 4] && z + q > B[i + 2] && z - q < B[i + 5] && !(wide && q !== R)) return i; }
   return -1;
 }
-// stepping off the rail: your middle is past the edge but your box still reaches over the rail, so for you it is not there until you are clear.
-// Towards the chasm the floor's lip under it is not there either, or it would catch you
-const slipChasm = S => S.dir * S.z < 0 ? 1 : 0;
-function slipPass(i) {
-  const S = pl.slip;
-  if (CBrail.has(i) && Math.abs((CB[i + 2] + CB[i + 5]) / 2 - S.z) < 0.01) return true;
-  return !!slipChasm(S) && (S.z < 0 ? -CB[i + 5] : CB[i + 2]) >= Math.abs(S.z) - 0.32;
-}
-function slipOff(z, dir) { pl.rail = null; pl.ground = false; pl.slip = { z, dir }; }
 const plH = () => (pl.crouch ? PH.HC : PH.HS);
-function moveH(axis, d) {
-  if (!d) return;
-  const h = plH(); let x = st.x + (axis === 0 ? d : 0), z = st.z + (axis === 2 ? d : 0);
+// how far a step goes before the side (or the end) of something narrow stops it. It never moves you: whoever is closer already may go away from it, not nearer
+function narrowStop(axis, to) {
+  const h = plH(), R = PH.R;
+  for (const [x0, x1, z0, z1, y0, y1, keep] of THIN) {
+    if (st.y >= y1 || st.y + h <= y0) continue; const inX = st.x + R > x0 && st.x - R < x1;
+    if (axis === 2) { if (!inX) continue; if (st.z >= z1) to = Math.max(to, z1 + Math.min(keep, st.z - z1)); else if (st.z <= z0) to = Math.min(to, z0 - Math.min(keep, z0 - st.z)); }
+    else if (!inX && st.z < z1 + keep - 1e-6 && st.z > z0 - keep + 1e-6) { if (st.x < x0) to = Math.min(to, x0 - R); else to = Math.max(to, x1 + R); }
+  }
+  return to;
+}
+function moveH(axis, d) { // true: something was in the way
+  if (!d) return false;
+  const h = plH(), want = (axis ? st.z : st.x) + d, to = narrowStop(axis, want); let x = axis ? st.x : to, z = axis ? to : st.z, hit = to !== want;
   for (let guard = 0; guard < 8; guard++) {
-    const i = hitAt(x, st.y, z, h); if (i < 0) break;
+    const i = hitAt(x, st.y, z, h, true); if (i < 0) break;
     const top = CB[i + 4];
-    if (pl.ground && top - st.y <= PH.STEP && top > st.y && hitAt(x, top + 0.002, z, h) < 0) { st.y = top + 0.001; continue; } // step up
-    if (axis === 0) x = d > 0 ? CB[i] - PH.R - 1e-4 : CB[i + 3] + PH.R + 1e-4; else z = d > 0 ? CB[i + 2] - PH.R - 1e-4 : CB[i + 5] + PH.R + 1e-4;
+    if (pl.ground && top - st.y <= PH.STEP && top > st.y && hitAt(x, top + 0.002, z, h, true) < 0) { st.y = top + 0.001; continue; } // step up
+    hit = true; if (axis === 0) x = d > 0 ? CB[i] - PH.R - 1e-4 : CB[i + 3] + PH.R + 1e-4; else z = d > 0 ? CB[i + 2] - PH.R - 1e-4 : CB[i + 5] + PH.R + 1e-4;
   }
   // being pushed out sideways by metres means the start was inside something big (a shelf, the stone past the end): the far
   // side of it could be outside the library, so go back to the walkway of this segment instead
-  if (Math.abs(x - st.x) + Math.abs(z - st.z) > Math.abs(d) + 2) { rescue(''); return; }
-  st.x = x; st.z = z;
+  if (Math.abs(x - st.x) + Math.abs(z - st.z) > Math.abs(d) + 2) { rescue(''); return true; }
+  st.x = x; st.z = z; return hit;
 }
 function moveV(d) {
   const h = plH(); pl.ground = false;
   const n = Math.max(1, Math.ceil(Math.abs(d) / 0.15));
   for (let k = 0; k < n; k++) {
-    const y = st.y + d / n, i = hitAt(st.x, y, st.z, h);
+    const y = st.y + d / n; let i = hitAt(st.x, y, st.z, h); if (i >= 0 && CBreach[i / 6] !== PH.R && st.y < CB[i + 4] && st.y + h > CB[i + 1]) i = hitAt(st.x, y, st.z, h, true);   // something narrow holds the feet that come down onto it, not somebody beside it
     if (i < 0) { st.y = y; continue; }
     if (d < 0) { st.y = CB[i + 4] + 1e-4; pl.ground = true; } else st.y = CB[i + 1] - h - 1e-4;
     pl.vy = 0; break;
   }
   if (!pl.ground && pl.vy <= 0 && hitAt(st.x, st.y - 0.03, st.z, h) >= 0) pl.ground = true;
 }
-function tryClimb() { // climb onto something in front: railing, kiosk, bed
-  const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), h = plH();
-  for (const reach of [0.3, 0.5]) {
-    const x = st.x + fx * reach, z = st.z + fz * reach, i = hitAt(x, st.y + 0.05, z, h); if (i < 0) continue;
-    if (CBrail.has(i)) { if (!pl.crouch && Math.abs(fz) > 0.5) pl.vz = Math.sign(fz) * Math.max(1, Math.abs(pl.vz)); return false; }   // facing the railing: the jump carries you onto it
-    const top = CB[i + 4]; if (top - st.y > 1.35 || top - st.y <= PH.STEP) continue;
-    const x2 = st.x + fx * (reach + 0.15), z2 = st.z + fz * (reach + 0.15);
-    if (hitAt(x2, top + 0.01, z2, h) >= 0) continue;
-    st.x = x2; st.z = z2; st.y = top + 0.01; pl.vy = 0; recEvent('climb', +top.toFixed(2)); return true;
-  }
-  return false;
-}
-const railFind = (z, reach, lo, hi) => RL.find(r => st.x >= r[0] - 1e-6 && st.x <= r[1] + 1e-6 && Math.abs(z - r[2]) <= reach && r[3] >= lo && r[3] <= hi);
-function railStand(r, off, dir) { // feet onto the rail's top, where they are or just inside the edge; the eye follows smoothly
-  const y = r[3] + 1e-4, W = RAIL.HALF - 0.01; pl.eye -= y - st.y; st.y = y; if (Math.abs(off) > RAIL.HALF) off = Math.sign(off) * W; st.z = r[2] + off; pl.vy = 0; pl.ground = true; pl.rail = { z: r[2], top: r[3], grace: RAIL.GRACE, dir };
-}
-// on the rail you walk as on any floor; when your middle passes an edge you step off
-function railWalk(dt) {
-  const R = pl.rail; moveH(0, pl.vx * dt); pl.vy = 0; R.grace -= dt;
-  let z = st.z + pl.vz * dt;
-  if (R.grace > 0 && R.dir * (z - R.z) > RAIL.HALF) z = R.z + R.dir * RAIL.HALF * 0.999;
-  st.z = z;
-  if (Math.abs(z - R.z) > RAIL.HALF) slipOff(R.z, Math.sign(z - R.z));
-  else if (!railFind(R.z, 0.01, R.top - 0.05, R.top + 0.05)) { pl.rail = null; pl.ground = false; } else pl.ground = true;
-}
-// after a step through the air: does this jump end on the rail?
-function railCatch(z0) {
-  if (pl.slip) return;
-  const r = railFind(st.z, 0.6, st.y - 0.1, st.y + RAIL.CATCH); if (!r) return;
-  const d0 = z0 - r[2], d = st.z - r[2], onTop = pl.ground && Math.abs(st.y - r[3]) < 0.01;
-  const coming = Math.abs(d0) > RAIL.HALF && (d0 * d <= 0 || (Math.abs(d) <= 0.31 && pl.vz * d0 < -0.05));
-  if (!pl.falling && (coming || (pl.vy <= 0 && Math.abs(d) <= RAIL.HALF))) railStand(r, d, coming ? -Math.sign(d0) : Math.sign(pl.vz));
-  else if (onTop && Math.abs(d) > RAIL.HALF && Math.abs(d) < 0.31) slipOff(r[2], Math.sign(d));   // its box would hold you up beside it: that is standing on air
-}
+const railUnder = () => RL.find(r => Math.abs(st.y - r[3]) < 0.05 && Math.abs(st.z - r[2]) <= RAIL.HALF && st.x + PH.R > r[0] && st.x - PH.R < r[1]) || null;   // the rail you stand on
+function airSteer(v, x, z, dt) { const dx = x - v.vx, dz = z - v.vz, l = Math.hypot(dx, dz), k = l > PH.AIR * dt ? PH.AIR * dt / l : 1; v.vx += dx * k; v.vz += dz * k; }   // v: { vx, vz } goes towards the speed the stick asks for (also in the lobby)
 function setCrouch(on) {
   if (!on && pl.crouch && hitAt(st.x, st.y, st.z, PH.HS) >= 0) { toast('No room to stand up here.'); return; }
   pl.crouch = on; const b = $('bCrouch'); if (b) b.classList.toggle('on', on);
@@ -8923,21 +8897,15 @@ function physicsStep(dt, mx, my) {
   if (!edgeReady() || pl.dead) { pl.vx = pl.vy = pl.vz = 0; return; }   // just teleported next to an edge: wait until we know where the library ends
   edgeTick(); if (edgeAt(0, 0) === 0) { edgeComeIn(); pl.vx = pl.vy = pl.vz = 0; return; }   // never walk about outside the library, whatever brought you there
   cellBoxes();
-  if (pl.rail && (st.fly || !(Math.abs(st.y - pl.rail.top) < 0.05 && Math.abs(st.z - pl.rail.z) <= RAIL.HALF + 0.005))) pl.rail = null;   // moved away by something else
-  if (pl.slip) { const d = pl.slip.dir * (st.z - pl.slip.z); if (st.fly || d < -0.01 || d >= RAIL.OUT[slipChasm(pl.slip)]) pl.slip = null; }
-  if (pl.rail) pl.ground = true;
   const sp = (pl.crouch ? 0.9 : pl.sprint ? 4.6 : 1.6) * T.speed / 1.5;
   const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), rx = Math.cos(st.yaw), rz = -Math.sin(st.yaw);
   let wx = (fx * -my + rx * mx), wz = (fz * -my + rz * mx); const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
-  if (pl.ground) { pl.vx = wx * sp; pl.vz = wz * sp; }
-  else { const k = Math.min(1, 0.8 * dt); pl.vx += (wx * sp - pl.vx) * k; pl.vz += (wz * sp - pl.vz) * k; }
-  if (pl.jumpQ) { pl.jumpQ = false; if (pl.ground && (pl.rail || !tryClimb())) { if (!pl.crouch) { pl.vy = PH.JUMP; pl.ground = false; pl.rail = null; } } }
+  const ux = pl.vx, uz = pl.vz; if (pl.ground) { pl.vx = wx * sp; pl.vz = wz * sp; } else airSteer(pl, wx * sp, wz * sp, dt);
+  const dx = pl.ground ? pl.vx * dt : (ux + pl.vx) / 2 * dt, dz = pl.ground ? pl.vz * dt : (uz + pl.vz) / 2 * dt;
+  if (pl.jumpQ) { pl.jumpQ = false; if (pl.ground && !pl.crouch) { pl.vy = PH.JUMP; pl.ground = false; } }
   if (pl.settle > 0 && !COL.boxes.length) { pl.vy = 0; return; }   // wait for collision before gravity
-  if (pl.slip) { const S = pl.slip, v = RAIL.PUSH[slipChasm(S)]; if (pl.vz * S.dir < v) pl.vz = S.dir * v; }
-  const onIt = !!pl.rail; if (onIt) railWalk(dt);
-  if (!onIt) pl.vy = Math.max(-PH.TERM, pl.vy - PH.GRAV * dt);
-  const vyIn = pl.vy;
-  if (!onIt) { const z0 = st.z; moveH(0, pl.vx * dt); moveH(2, pl.vz * dt); moveV(pl.vy * dt); railCatch(z0); }
+  const v0 = pl.vy, vyIn = pl.vy = Math.max(-PH.TERM, v0 - PH.GRAV * dt);
+  if (moveH(0, dx)) pl.vx = 0; if (moveH(2, dz)) pl.vz = 0; moveV((v0 + vyIn) / 2 * dt); pl.rail = pl.ground ? railUnder() : null;
   const wasFalling = pl.falling;
   if (wasFalling && pl.ground && edgeAt(-1, 0) === 0) { landBottom(-vyIn); return; }
   pl.falling = !pl.ground && pl.vy < -7;
@@ -8955,11 +8923,11 @@ const GRAB_REACH = 3.5;
 function canGrab() { const a = Math.abs(st.z); return pl.falling && a > railZ() - GRAB_REACH && a < railZ() + 0.4 && !edgeLow(Math.floor((st.y + 1.2) / G.floorH), 0); }   // the lowest floor has none
 // standing spot on the walkway nearest to (x, side), at floor level y=0 of the current anchor floor
 function walkwaySpot() { const sg = st.z < 0 ? -1 : 1, x = Math.min(Math.max(st.x, 0.5), G.segLen - 0.5); return { x: isFinite(x) ? x : 5, z: sg * (railZ() + Math.min(1.2, G.walkway / 2)) }; }
-function rescue(msg) { pl.slip = null; const w = walkwaySpot(); st.x = w.x; st.z = w.z; st.y = 0.03; pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0; pl.chose = false; pl.settle = 20; if (msg) toast(msg, 3000); recEvent('fall', 'rescue'); }
+function rescue(msg) { const w = walkwaySpot(); st.x = w.x; st.z = w.z; st.y = 0.03; pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0; pl.chose = false; pl.settle = 20; if (msg) toast(msg, 3000); recEvent('fall', 'rescue'); }
 // after any teleport or restore: hold still until the collision boxes exist, then make sure there is floor under the player
 function ensureSafe() {
   if (typeof fallQ !== 'undefined' && fallQ.shift) { fallQ.shift = 0; setFallOffset(0); }   // a new place replaces any floors still pending from a fall
-  pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallT = 0; pl.settle = 20; pl.slip = null;
+  pl.vx = pl.vy = pl.vz = 0; pl.falling = false; pl.fallT = 0; pl.settle = 20;
   if (!COL.boxes.length || st.fly) return;
   if (Math.abs(st.z) < railZ()) { if (!edgeReady()) { EDGE.safe = true; return; } edgeTick(); }   // out over the chasm, as after a fall to the bottom: whether there is ground is known when the edges are (edges.js, edgeRequest)
   cellBoxes(); const h = plH();
@@ -8972,7 +8940,7 @@ function grabRail() {
   if (FF.on && canGrab()) return ffStop(grabRail);   // a fast fall first comes to rest at an exact floor
   if (!canGrab()) { toast('Too far from the railing to grab it. Use Wake in a bed.', 3000); return false; }
   const sg = st.z < 0 ? -1 : 1, H = G.floorH;
-  pl.slip = null; st.z = sg * (railZ() + 0.45); st.y = Math.floor((st.y + 1.2) / H) * H + 0.02; pl.vy = 0; pl.vx = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0;
+  st.z = sg * (railZ() + 0.45); st.y = Math.floor((st.y + 1.2) / H) * H + 0.02; pl.vy = 0; pl.vx = pl.vz = 0; pl.falling = false; pl.fallFrom = null; pl.fallT = 0;
   toast('You caught the railing and pulled yourself up.'); recEvent('fall', 'grab'); return true;
 }
 // the novella's rule: you wake in a bed at the next dawn, on the floor you fell from
@@ -11065,7 +11033,7 @@ const gl = $('gl');
 const lookK = () => 0.0038 * (T.sens || 1) / LENS.k;   // zoomed in, the same swipe moves the picture by the same number of pixels
 // ---------- zoom: looking through a glass (the button, Z, the mouse wheel, two fingers on the right half of the view) ----------
 // It is camera.zoom, so camera.fov stays the field of view of the settings. z: where it goes, k: where it is now (what you hold sinks out of the picture: heldPlace, carry.js)
-const LENS = { z: 1, k: 1, from: 1, t: 1, max: 8, held: 0, timer: 0, x: 0, y: 0, zz: 0 };
+const LENS = { z: 1, k: 1, from: 1, t: 1, max: 8, held: 0, timer: 0 };
 function lensTo(z, now) { // now: at once, without gliding
   z = Math.max(1, Math.min(LENS.max, z)); if (z < 1.08) z = 1; if (z === LENS.z && (!now || LENS.k === z)) return; LENS.z = z; LENS.from = LENS.k; LENS.t = now ? 1 : 0; if (now) lensSet(z);
   $('zStep').textContent = z > 1 ? +z.toFixed(1) + 'x' : ''; $('bZoom').classList.toggle('on', z > 1); $('bZoom').setAttribute('aria-label', z > 1 ? 'Zoom in, now ' + $('zStep').textContent : 'Zoom in');
@@ -11225,10 +11193,17 @@ const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + day
 // loop: fixed time step
 // =====================================================================
 const STEP = 1 / 60; let acc = 0, lastT = performance.now(), fpsN = 0, fpsT = 0, fps = 0, recT = 0;
-// Zoomed in, the eye glides between two steps of the game: at 8x one step (2.5 cm) is 4 pixels across the chasm, and a picture that comes with one or with three steps would tremble
-function lensEye(p) { const u = 1 - Math.min(1, acc / STEP), dx = LENS.x - st.x, dy = LENS.y - st.y, dz = LENS.zz - st.z; if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.5) { p.x += dx * u; p.y += dy * u; p.z += dz * u; } }
+// The game goes in steps of a sixtieth of a second, whatever the screen does: a jump is the same at 20 and at 120 pictures a second. The eye glides from the last step but one to the
+// last, so that a picture that comes with none, one or three new steps does not tremble. a: where the eye was before the last step, b: after it (moved since by something else: no gliding)
+const EYES = { a: [0, 0, 0], b: [0, 0, 0] }, eyeNow = o => { o[0] = st.x; o[1] = st.y + pl.eye; o[2] = st.z; };
+function gameStep(dt) { eyeNow(EYES.a); update(dt); eyeNow(EYES.b);  }
+function eyeGlide(p) {
+  const { a, b } = EYES, L = G.segLen, H = G.floorH, u = 1 - Math.min(1, acc / STEP); if (b[0] !== st.x || b[1] !== st.y + pl.eye || b[2] !== st.z) return;
+  let dx = a[0] - b[0], dy = a[1] - b[1]; const dz = a[2] - b[2]; dx -= L * Math.round(dx / L); dy -= H * Math.round(dy / H);      // the anchor went on to the next segment or floor
+  if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.8) { p.x += dx * u; p.y += dy * u; p.z += dz * u; }
+}
+
 function update(dt) {
-  LENS.x = st.x; LENS.y = st.y; LENS.zz = st.z;
   BabelTime.tick(dt);
   checkDawn(); npcBooks(false);
   if (sheetOpen() || ed.on) return;
@@ -11289,7 +11264,7 @@ function frame(now) {
   if (FP.on) { looping = false; return; }
   requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now();
   let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25; if (LOB.on) { lobFrame(now, dt); shotTick(now); SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1; return; }
-  acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; }
+  acc += dt; while (acc >= STEP) { gameStep(STEP); acc -= STEP; }
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
@@ -18405,8 +18380,9 @@ window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.buil
 // One's own way through the lobby: walking, jumping onto things and off them, the bench. (The library has its own: physics.js.) LOB.me: the feet and the look.
 // Things: every low box of the room (LOB.B.solids with a top) is a floor of its own as well as a wall. From above one lands on it, walks on it as on any floor, and steps off
 // when one's middle passes its edge: no pull towards it, no push. Beside it one is a circle that it keeps out. Something lower than a hand's breadth is walked up by itself.
+// In the air the stick steers as in the library (airSteer).
 // =====================================================================
-const LOBM = { R: 0.26, STEP: 0.25, EDGE: 1.7, SPEED: [1.9, 4.6, 0.9], LAMP: 0.14, EYE: PH.EYE_S, LOW: PH.EYE_C, DOWN: 0.95, OFF: 0.6, room: null };   // EDGE: how fast one comes clear of a thing just stepped off (m/s), so that nothing jumps; SPEED: walking, running, crouching
+const LOBM = { R: 0.26, STEP: 0.25, SPEED: [1.9, 4.6, 0.9], LAMP: 0.14, EYE: PH.EYE_S, LOW: PH.EYE_C, DOWN: 0.95, OFF: 0.6, room: null };   // SPEED: walking, running, crouching
 const lobLow = b => !b.no && !b.door && b.top < 1.5, lobFree = b => b.door && LOB.at[b.door] > 0.5;
 // ---------- what one can stand on ----------
 function lobTopOf(b, u, v) { // the height of a low thing at a place in its own frame, or -1 beside it
@@ -18429,13 +18405,13 @@ function lobRoof(x, z) { // the lowest thing over one's head: the ceiling, a lam
   for (const l of LOB.B.lamps) if (!l.strip && !l.spot && Math.hypot(x - l.x, z - l.z) < l.r + LOBM.LAMP) y = Math.min(y, l.y - l.r);
   for (const d of LOB.B.doors) { const dx = x - d.x, dz = z - d.z, v = dx * d.s + dz * d.c; if (v > 0.04 || v < -1) continue; u = Math.abs(dx * d.c - dz * d.s); if (u < D.w / 2) y = Math.min(y, D.spring + Math.sqrt(Math.max(0, D.w * D.w / 4 - u * u))); } return y;
 }
-function lobPush(m, dt) { // out of everything solid: a circle against boxes that may be turned. A low thing that is under one's feet is no wall; one just stepped off lets go of one bit by bit
+function lobPush(m, dt) { // out of everything solid: a circle against boxes that may be turned. A low thing that is under one's feet is no wall; one just stepped off, or missed in a jump, lets one go but no nearer, and does not push (soft: how near one is)
   const R = LOBM.R, y = m.y || 0, soft = LOB.soft || (LOB.soft = new Map()); let hit = false;
   for (let k = 0; k < 3; k++) for (const b of LOB.B.solids) {
     if (lobFree(b)) continue; const low = lobLow(b), dx = m.x - b.x, dz = m.z - b.z; if (Math.abs(dx) > b.hx + b.hz + 1 && Math.abs(dz) > b.hx + b.hz + 1) { if (low) soft.delete(b); continue; }
     let u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c; const cu = Math.max(-b.hx, Math.min(b.hx, u)), cv = Math.max(-b.hz, Math.min(b.hz, v)), du = u - cu, dv = v - cv, d = Math.hypot(du, dv); if (d >= R) { if (low) soft.delete(b); continue; }
     if (low && (y >= b.top - 0.02 || !LOB.air && b.top - y <= LOBM.STEP)) { if (!k) soft.set(b, d); continue; }
-    let r = R; if (low && soft.has(b)) { r = Math.min(R, soft.get(b) + (k ? 0 : LOBM.EDGE * (dt || 0))); if (!k) { if (r >= R) soft.delete(b); else soft.set(b, Math.max(r, d)); } if (d >= r) continue; }
+    let r = R; if (low && soft.has(b)) { r = Math.min(R, soft.get(b)); if (!k) { if (r >= R) soft.delete(b); else soft.set(b, Math.max(r, d)); } if (d >= r) continue; }
     hit = true; if (d > 1e-6) { u = cu + du / d * r; v = cv + dv / d * r; } else { const pu = b.hx - Math.abs(u), pv = b.hz - Math.abs(v); if (pu < pv) u = (u < 0 ? -1 : 1) * (b.hx + r); else v = (v < 0 ? -1 : 1) * (b.hz + r); } m.x = b.x + u * b.c + v * b.s; m.z = b.z - u * b.s + v * b.c;
   } return hit;
 }
@@ -18452,7 +18428,8 @@ function lobWalk(dt, quiet) { // quiet: a panel is open. A jump still comes down
     const g = LOB.glide; if (g && mag > 0.3) LOB.glide = null; if (pl.jumpQ) { pl.jumpQ = false; if (!LOB.air && !pl.crouch && !LOB.glide) { LOB.vy = PH.JUMP; LOB.air = true; LOB.movedAt = performance.now(); recEvent('lobby', 'jump'); } }
     const sp = mag && !LOB.glide ? (pl.crouch ? LOBM.SPEED[2] : pl.sprint ? LOBM.SPEED[1] : LOBM.SPEED[0]) * T.speed / 1.5 : 0, s = Math.sin(m.yaw), c = Math.cos(m.yaw), n = Math.max(1, Math.min(60, Math.ceil(Math.max(sp * dt / 0.10, dt / 0.0167)))), h = dt / n;
     if (LOB.glide) { const g = LOB.glide; g.t = Math.min(1, g.t + dt / g.d); const u = g.t * g.t * (3 - 2 * g.t); m.x = g.a.x + (g.b.x - g.a.x) * u; m.z = g.a.z + (g.b.z - g.a.z) * u; m.yaw = g.a.yaw + g.turn * u; m.pitch = g.a.pitch + (g.b.pitch - g.a.pitch) * u; if (LOB.soft) LOB.soft.clear(); lobFall(m, dt); if (g.t >= 1) { LOB.glide = null; lobPush(m, 0); } }
-    else for (let i = 0; i < n && dt > 0; i++) { const ox = m.x, oz = m.z; m.x += (s * my + c * mx) * sp * h; m.z += (c * my - s * mx) * sp * h; lobPeoplePush(m, h); lobPush(m, h); if (m.y + (pl.crouch ? PH.HC : PH.HS) > lobRoof(m.x, m.z) && m.y > 0.02) { m.x = ox; m.z = oz; } lobFall(m, h); if (!lobInside(m.x, m.z)) { const q = LOB.good || LOBBY.SPAWN[0]; m.x = q[0]; m.z = q[1]; } else LOB.good = [m.x, m.z]; }
+    else for (let i = 0; i < n && dt > 0; i++) { const ox = m.x, oz = m.z, V = LOB.v, ux = V.vx, uz = V.vz, wx = (s * my + c * mx) * sp, wz = (c * my - s * mx) * sp; if (LOB.air) airSteer(V, wx, wz, h); else { V.vx = wx; V.vz = wz; } m.x += (LOB.air ? (ux + V.vx) / 2 : wx) * h; m.z += (LOB.air ? (uz + V.vz) / 2 : wz) * h; lobPeoplePush(m, h); let hit = lobPush(m, h); if (m.y + (pl.crouch ? PH.HC : PH.HS) > lobRoof(m.x, m.z) && m.y > 0.02) { m.x = ox; m.z = oz; hit = true; }
+      if (hit) { const l = Math.hypot(m.x - ox, m.z - oz) / h, k = Math.min(1, Math.hypot(V.vx, V.vz) / Math.max(l, 1e-6)); V.vx = (m.x - ox) / h * k; V.vz = (m.z - oz) / h * k; } /* a wall takes the speed that went into it */ lobFall(m, h); if (!lobInside(m.x, m.z)) { const q = LOB.good || LOBBY.SPAWN[0]; m.x = q[0]; m.z = q[1]; } else LOB.good = [m.x, m.z]; }
     if (mag) LOB.movedAt = performance.now();
   }
   const e = (LOB.sit ? LOB.sit.eye : null) || (pl.crouch && !LOB.air ? LOBM.LOW : LOBM.EYE); LOB.eye = LOB.sit ? e : LOB.eye + (e - LOB.eye) * (1 - Math.exp(-dt * 11)); if (Math.abs(e - LOB.eye) < 1e-3) LOB.eye = e;
@@ -18483,8 +18460,9 @@ function lobSitting(dt) {
   } else { S.t = Math.min(1, S.t + dt / LOBM.OFF); const u = ss((S.t - 0.10) / 0.80), l = Math.sin(Math.PI * S.t) * 0.12; m.x = S.a.x + (S.b.x - S.a.x) * u + fx * l; m.z = S.a.z + (S.b.z - S.a.z) * u + fz * l; S.eye = S.eye0 + (E - S.eye0) * ss((S.t - 0.15) / 0.8); if (S.t >= 1) { LOB.eye = E; LOB.sit = null; } }
 }
 const lobSeated = () => !!LOB.sit && (LOB.sit.phase === 'down' || LOB.sit.phase === 'on');
-function lobStill() { LOB.sit = null; LOB.air = false; LOB.vy = 0; LOB.good = null; if (LOB.soft) LOB.soft.clear(); }   // arriving somewhere: nothing goes on from before
+function lobStill() { LOB.sit = null; LOB.air = false; LOB.vy = LOB.v.vx = LOB.v.vz = 0; LOB.good = null; if (LOB.soft) LOB.soft.clear(); }   // arriving somewhere: nothing goes on from before
 // ---------- what one's own body does now, for whoever draws it (a mirror) and for the others (lobby-mp.js) ----------
+LOB.v = { vx: 0, vz: 0 };      // the speed over the floor
 LOB.q = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, air: false, crouch: false, sprint: false, sit: null, gesture: null };
 function lobMe() { const m = LOB.me, q = LOB.q, g = LOB.ges, t = g ? (performance.now() - g.at) / 1000 : 0; q.x = m.x; q.y = m.y; q.z = m.z; q.yaw = m.yaw; q.pitch = m.pitch; q.vy = LOB.air ? LOB.vy : 0; q.air = !!LOB.air; q.crouch = !!pl.crouch; q.sprint = !!pl.sprint; q.sit = lobSeated() ? LOB.sit.s : null; q.gesture = g && t < LBODY.GLEN[g.n] ? { n: g.n, t } : null; return q; }
 

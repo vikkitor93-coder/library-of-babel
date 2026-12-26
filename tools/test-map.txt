@@ -26,12 +26,12 @@
 ^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc r3 lod lobby-mirror-pack
 ^src/npc-far\.js$                      : lod
 ^src/edges\.js$                        : edges ends bottom endwall endcap
-^src/physics\.js$                      : fall railjump bottom-near edges-walls run
+^src/physics\.js$                      : fall railjump jumpcurve bottom-near edges-walls run
 ^src/fall-fast\.js$                    : fallfast bottom-near immersive-fall
 ^src/safe\.js$                         : bottom-far moire endwall-phone
 ^src/interact\.js$                     : run books-clear lens carry titles notes
 ^src/carry\.js$                        : carry
-^src/play\.js$                         : ui run lens
+^src/play\.js$                         : ui run lens pinch jumpcurve
 ^src/sound\.js$                        : sound
 ^src/(books|voice)\.js$                : ui easyread titles
 ^src/(front|front-page|front-life)\.js$|^src/front\.css$ : front-read front-codes hover first

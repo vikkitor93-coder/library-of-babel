@@ -1,0 +1,51 @@
+# The quick check on GitHub: a template. tools/gh-test.py fills in the parts and the entries and puts it into the snapshot as the only workflow.
+name: quick
+on:
+  push:
+    branches: ['test-quick-*']
+permissions:
+  contents: read
+concurrency:
+  group: quick-${{ github.ref }}       # a newer push to the same branch takes over; branches never cancel each other
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: what the tests need
+        run: cd test && npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.66.1 three@0.128.0 miniflare@4.20260730.0
+      - name: a software Vulkan driver
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers >/dev/null
+      - name: the real servers cannot be reached
+        run: echo "0.0.0.0 babel-live.vikkitor93.workers.dev babel-share.vikkitor93.workers.dev" | sudo tee -a /etc/hosts >/dev/null
+      - name: the released page, to compare the timing tests with
+        run: mkdir /tmp/released && git archive origin/main build.py src books vendor | tar -x -C /tmp/released && python3 /tmp/released/build.py /tmp/released/index.html
+      - name: tests
+        shell: bash
+        env:
+          NO_LOCK: '1'
+          TEST_GL: vulkan
+          TEST_TIMEOUT: '600'
+        run: tools/check.sh full --only fall,railjump,jumpcurve,bottom-near,edges-walls,run,lens,body-stand,body-proto,lobby-phone-a,lobby-pc-a,lobbyclick,ui,world,lost-simple,lost-full,lost-ready,lost-fault,lost-ways --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+      - name: last lines of what failed
+        if: failure()
+        shell: bash
+        run: |
+          esc() { grep -v '^@secs' "$1" | tail -n "$2" | cut -c1-200 | sed 's/%/%25/g' | awk 'NR>1{printf "%%0A"}{printf "%s",$0}'; }
+          S=build/check-logs/summary.txt
+          for t in $(awk '$1=="FAIL"{print $2}' $S 2>/dev/null | sort -u); do
+            [ -f build/check-logs/$t.log ] && echo "::error title=tail $t::$(esc build/check-logs/$t.log 8)"
+          done
+          grep -qE '^(PASSED|FAILED):' $S 2>/dev/null || echo "::error title=tail run::$(esc /tmp/run.out 12)"

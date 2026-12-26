@@ -6,7 +6,7 @@ const gl = $('gl');
 const lookK = () => 0.0038 * (T.sens || 1) / LENS.k;   // zoomed in, the same swipe moves the picture by the same number of pixels
 // ---------- zoom: looking through a glass (the button, Z, the mouse wheel, two fingers on the right half of the view) ----------
 // It is camera.zoom, so camera.fov stays the field of view of the settings. z: where it goes, k: where it is now (what you hold sinks out of the picture: heldPlace, carry.js)
-const LENS = { z: 1, k: 1, from: 1, t: 1, max: 8, held: 0, timer: 0, x: 0, y: 0, zz: 0 };
+const LENS = { z: 1, k: 1, from: 1, t: 1, max: 8, held: 0, timer: 0 };
 function lensTo(z, now) { // now: at once, without gliding
   z = Math.max(1, Math.min(LENS.max, z)); if (z < 1.08) z = 1; if (z === LENS.z && (!now || LENS.k === z)) return; LENS.z = z; LENS.from = LENS.k; LENS.t = now ? 1 : 0; if (now) lensSet(z);
   $('zStep').textContent = z > 1 ? +z.toFixed(1) + 'x' : ''; $('bZoom').classList.toggle('on', z > 1); $('bZoom').setAttribute('aria-label', z > 1 ? 'Zoom in, now ' + $('zStep').textContent : 'Zoom in');
@@ -166,10 +166,17 @@ const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + day
 // loop: fixed time step
 // =====================================================================
 const STEP = 1 / 60; let acc = 0, lastT = performance.now(), fpsN = 0, fpsT = 0, fps = 0, recT = 0;
-// Zoomed in, the eye glides between two steps of the game: at 8x one step (2.5 cm) is 4 pixels across the chasm, and a picture that comes with one or with three steps would tremble
-function lensEye(p) { const u = 1 - Math.min(1, acc / STEP), dx = LENS.x - st.x, dy = LENS.y - st.y, dz = LENS.zz - st.z; if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.5) { p.x += dx * u; p.y += dy * u; p.z += dz * u; } }
+// The game goes in steps of a sixtieth of a second, whatever the screen does: a jump is the same at 20 and at 120 pictures a second. The eye glides from the last step but one to the
+// last, so that a picture that comes with none, one or three new steps does not tremble. a: where the eye was before the last step, b: after it (moved since by something else: no gliding)
+const EYES = { a: [0, 0, 0], b: [0, 0, 0] }, eyeNow = o => { o[0] = st.x; o[1] = st.y + pl.eye; o[2] = st.z; };
+function gameStep(dt) { eyeNow(EYES.a); update(dt); eyeNow(EYES.b); /*@dev*/ if (pl.railShow && devOn) jumpNote(); if (window.__step) window.__step(); /*@/dev*/ }
+function eyeGlide(p) {
+  const { a, b } = EYES, L = G.segLen, H = G.floorH, u = 1 - Math.min(1, acc / STEP); if (b[0] !== st.x || b[1] !== st.y + pl.eye || b[2] !== st.z) return;
+  let dx = a[0] - b[0], dy = a[1] - b[1]; const dz = a[2] - b[2]; dx -= L * Math.round(dx / L); dy -= H * Math.round(dy / H);      // the anchor went on to the next segment or floor
+  if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.8) { p.x += dx * u; p.y += dy * u; p.z += dz * u; }
+}
+/*@dev*/ const eyeAt = () => { const p = { x: st.x, y: st.y + pl.eye, z: st.z }; eyeGlide(p); return p; }; /*@/dev*/
 function update(dt) {
-  LENS.x = st.x; LENS.y = st.y; LENS.zz = st.z;
   BabelTime.tick(dt);
   checkDawn(); npcBooks(false);
   if (sheetOpen() || ed.on) return;
@@ -230,11 +237,12 @@ function frame(now) {
   if (FP.on) { looping = false; return; }
   requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now();
   let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25; if (LOB.on) { lobFrame(now, dt); shotTick(now); SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1; return; }
-  acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; }
+  acc += dt; while (acc >= STEP) { gameStep(STEP); acc -= STEP; }
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   /*@dev*/
   if (rec.on && now - recT > 250) { recT = now; rec.frames.push({ t: Math.round(now - rec.t0), x: +st.x.toFixed(2), y: +st.y.toFixed(2), z: +st.z.toFixed(2), yaw: +st.yaw.toFixed(3), pitch: +st.pitch.toFixed(3), df: st.recipe.df, ds: st.recipe.ds }); }
   if (replay) replayStep(now);
+  if (pl.railShow || JT.c) jumpDraw();
   /*@/dev*/
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
   fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
@@ -359,6 +367,21 @@ function railMarks(on) {
 function railNote() {
   const r = railHere(); if (!r) return ''; const d = (Math.abs(st.z) - Math.abs(r[2])) * 100, w = RAIL.HALF * 100;
   return `edges ${-w}..+${w} cm (+ walkway side)\nyou ${d >= 0 ? '+' : ''}${d.toFixed(1)}  ${Math.abs(d) <= w ? (w - Math.abs(d)).toFixed(1) + ' cm to the nearer edge' : 'off it'}\n`;
+}
+// ... and the last three seconds as curves: the height of the feet (brass, with the rail's top) and the place across the rail (white, the grey band is where it holds you), one dot a step.
+// Under them the last flight: how high, how long, and the largest change from one step to the next, of the height and of the place
+const JT = { h: new Float32Array(180), d: new Float32Array(180), n: 0, air: null, last: null, c: null };
+function jumpNote() {
+  const r = railHere() || RL[0]; if (!r) return; const y = st.y, d = Math.abs(st.z) - Math.abs(r[2]), i = JT.n++ % 180, j = (i + 179) % 180, dy = JT.n > 1 ? Math.abs(y - JT.h[j]) : 0, dd = JT.n > 1 ? Math.abs(d - JT.d[j]) : 0; JT.h[i] = y; JT.d[i] = d;
+  if (!pl.ground && !JT.air && pl.vy > 1) JT.air = { from: JT.h[j], top: y, n: 0, dy: 0, dd: 0 }; const A = JT.air; if (!A) return;
+  A.n++; A.top = Math.max(A.top, y); if (dy < 1) A.dy = Math.max(A.dy, dy); if (dd < 1) A.dd = Math.max(A.dd, dd); if (pl.ground || A.n > 240) { JT.last = Object.assign(A, { on: pl.rail ? 'on the rail' : 'beside it', at: d }); JT.air = null; }
+}
+function jumpDraw() {
+  const on = devOn && devHud && pl.railShow && !sheetOpen(); if (!JT.c) { if (!on) return; const c = JT.c = document.createElement('canvas'); c.id = 'jumpCurve'; c.width = 360; c.height = 220; c.style.cssText = 'position:fixed;left:8px;top:calc(var(--st,0px) + 150px);width:180px;height:110px;background:rgba(20,16,10,.8);pointer-events:none;z-index:20'; document.body.appendChild(c); }
+  JT.c.classList.toggle('hidden', !on); if (!on) return; const c = JT.c.getContext('2d'), r = railHere() || RL[0], X = i => i * 2, Y = h => 160 - h * 100, D = d => 80 + d * 100; c.clearRect(0, 0, 360, 220);
+  c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(0, D(-RAIL.HALF), 360, RAIL.HALF * 200); c.fillStyle = 'rgba(216,178,95,.6)'; if (r) c.fillRect(0, Y(((r[3] % G.floorH) + G.floorH) % G.floorH), 360, 1);
+  for (let k = 0; k < 180; k++) { const i = (JT.n + k) % 180; if (JT.n < 180 && i >= JT.n) continue; c.fillStyle = '#fff'; c.fillRect(X(k), D(JT.d[i]) - 1, 2, 2); c.fillStyle = '#e9c46a'; c.fillRect(X(k), Y(JT.h[i]) - 1, 2, 2); }
+  c.font = '17px sans-serif'; const L = JT.last; c.fillStyle = '#f4ecdb'; if (L) { c.fillText('up ' + (L.top - L.from).toFixed(2) + ' m, ' + (L.n / 60).toFixed(2) + ' s, ' + L.on + ' at ' + (L.at * 100).toFixed(0) + ' cm', 6, 186); c.fillText('largest step: height ' + (L.dy * 100).toFixed(1) + ', place ' + (L.dd * 100).toFixed(1) + ' cm', 6, 208); } else c.fillText('Jump: the curve is drawn here', 6, 186);
 }
 /*@/dev*/
 function stairsJump(dir) { // phone shortcut inside the stairwell: the same spot one floor up or down
