@@ -17,11 +17,12 @@ window.BabelKeep = (function () {
 
   // ---------- the parts of the game ----------
   const part = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = ok; s.onerror = () => no(new Error(src)); document.body.appendChild(s); });
-  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const wait = ms => new Promise(r => setTimeout(r, ms)), painted = () => Promise.race([new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))), wait(150)]);      // the first screen is drawn before the game is read in
   async function again(src) { for (const ms of [0, 1500, 5000, 15000]) { if (ms) await wait(ms); try { await part(src); return true; } catch (e) { } } return false; }
   K.load = (first, art) => {
     let there; K.art = new Promise(r => { there = r; });
-    Promise.allSettled(first.map(part)).then(async l => {
+    for (const src of first) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = src; document.head.appendChild(l); }
+    painted().then(() => Promise.allSettled(first.map(part))).then(async l => {
       const lost = l.find(x => x.reason) || !window.THREE && { reason: 'the engine did not start' }; if (!window.BabelStart || lost && !box('sessionStorage', AGAIN)) { if (await mend(lost ? lost.reason : 'the game did not start') || !window.BabelStart) return; }      // without the engine alone the game still has its map, its books and the search
       if (!lost) box('sessionStorage', AGAIN, null); K.up = true; again(art).then(ok => { K.here = true; there(ok); if (!controlled()) setTimeout(check, 4000); }); if (controlled()) setTimeout(check, 400); });      // the first time only when everything is here: he does not wait for the store
   };
