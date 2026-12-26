@@ -52,7 +52,7 @@ void main() {
 
 // ---------- the light: taken out of its packed form ----------
 async function ldLight(gi, B) { // -> { V: 2 a corner, L: 2 a dot }
-  const open = async (s, n, w) => { const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)), d = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), o = new Uint8Array(n * 2); for (let c = 0; c < 2; c++) { let v = 0; for (let i = 0; i < n; i++) { v = i % w ? (v + d[c * n + i]) & 255 : d[c * n + i]; o[i * 2 + c] = v; } } return o; };
+  const open = async (s, n, w) => { const u = b64u8(s); await lobBreath(); const d = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), o = new Uint8Array(n * 2); for (let c = 0; c < 2; c++) { let v = 0; for (let i = 0; i < n; i++) { if ((i & 32767) === 32767) await lobBreath(); v = i % w ? (v + d[c * n + i]) & 255 : d[c * n + i]; o[i * 2 + c] = v; } } return o; };
   if (!gi || gi.nv !== B.nv || typeof DecompressionStream === 'undefined') return { V: new Uint8Array(B.nv * 2).fill(120), L: new Uint8Array(B.LM.W * B.LM.H * 2).fill(120) };
   return { V: await open(gi.V, B.nv, 3), L: await open(gi.L, B.LM.W * B.LM.H, B.LM.W) };
 }

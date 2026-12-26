@@ -55,7 +55,7 @@ function* farLayoutSteps(t) {
 function* farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to the pieces and return a function that takes the picture again (clock, day sign)
   const scn = farPicture.scn || (farPicture.scn = new THREE.Scene()), made = [];
   for (const o of objs) {
-    const om = objMatrix(o, t), px = om.elements[12];
+    yield; const om = objMatrix(o, t), px = om.elements[12];
     const have = PART.t === t && PART.geo && PART.geo.get(o);      // while the library is being built its shapes are there already (libSteps), else they are made for this
     (have || lkBaked(o, SEGT.matSrc(o, t), partsFor(o, t, true))).forEach(p => {
       let geo = p.geo; if (p.books || p.mat.opacity < 0.5) return;   // clear glass would be written into the picture as solid: it hid the face of the clock

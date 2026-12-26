@@ -47,15 +47,15 @@ function lkTexture(name) {
 }
 const picBlob = async url => { const m = /^data:([^;,]*);base64,/.exec(url); return m ? new Blob([b64u8(url.slice(m[0].length))], { type: m[1] }) : (await fetch(url)).blob(); };
 function lkLoadImages() {
-  const has = typeof ART_IMG !== 'undefined' ? ART_IMG : {};
-  return Promise.all(Object.keys(LKIMG).map(n => new Promise(res => {
+  const has = typeof ART_IMG !== 'undefined' ? ART_IMG : {}, one = (n, i) => new Promise(r => setTimeout(r, i * 3)).then(() => new Promise(res => {      // one after the other: unpacking the text they are written in is work, too
     const t = lkTexture(n), done = im => { t.image = im; t.needsUpdate = true; res(); };
     if (!has[n]) { done(lkStandIn(n)); return; }
     const plain = () => { const im = new Image(); im.onload = () => { (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => n === 'leather' ? lkSlopes(im) : im).then(done); }; im.onerror = () => done(lkStandIn(n)); im.src = has[n]; };
     if (n === 'leather' || typeof createImageBitmap === 'undefined' || window.__plainPics) { plain(); return; }
     // unpacked away from the page's own thread, and upside down already, as the chip wants it: handing it over is then a mere copy (an <img> is unpacked once more while it is handed over)
     picBlob(has[n]).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' })).then(im => { if (!im.width) throw 0; t.flipY = false; done(im); }).catch(plain);
-  })));
+  }));
+  return Promise.all(Object.keys(LKIMG).map(one));
 }
 // the leather comes as a height picture (grey, small). Worked out once here, some rows at a time: R, G = how the surface tilts across and up, B = how high it lies
 async function lkSlopes(im) {

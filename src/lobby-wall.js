@@ -8,7 +8,7 @@ const WALL = { page: 1, pages: 1, total: 0, list: new Array(12).fill(null), stat
 const WALLORD = [4, 5, 3, 6, 2, 7, 1, 0, 10, 9, 11, 8];      // the frame opposite the arch gets the first picture
 const wallStore = () => String(BUILD.store || '').replace(/\/+$/, '');
 const wallHung = () => LS.get('hung', []).filter(x => x && x.title != null && x.preview), wallNope = () => LS.get('reported', []);
-function wallInit() { const A = LOBBY.ART; WALL.d = new Uint8Array(A.W * A.H).fill(236); const t = LD.tex.art = new THREE.DataTexture(WALL.d, A.W, A.H, THREE.LuminanceFormat), full = renderer.capabilities.isWebGL2; Object.assign(t, { magFilter: THREE.LinearFilter, minFilter: full ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: full, unpackAlignment: 1, anisotropy: 4 }); for (let i = 0; i < 12; i++) wallPut(i, null); t.needsUpdate = true; }
+function* wallInit() { const A = LOBBY.ART; WALL.d = new Uint8Array(A.W * A.H).fill(236); const t = LD.tex.art = new THREE.DataTexture(WALL.d, A.W, A.H, THREE.LuminanceFormat), full = renderer.capabilities.isWebGL2; Object.assign(t, { magFilter: THREE.LinearFilter, minFilter: full ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: full, unpackAlignment: 1, anisotropy: 4 }); for (let i = 0; i < 12; i++) { yield; wallPut(i, null); } t.needsUpdate = true; }
 const wallMore = () => WALL.pages > 1, wallNext = () => WALL.pages > 1 ? 'The next 12' : 'More pictures';
 const wallMemory = new Map();   // a GIF of your own where the device keeps nothing: until the page is closed
 const wallKeptGif = async id => wallMemory.get(id) || await IDB.get('gal-' + id);

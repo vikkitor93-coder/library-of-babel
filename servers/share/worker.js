@@ -9,11 +9,13 @@
 //   GET  /s/<id> the same bytes back
 //   GET  /       status text, says whether the store runs
 //
-//   POST /g                hand in a painting (hangs on the wall at once, or waits, see below)
+//   POST /g                hand in a painting (hangs on the wall at once, or waits, see below), or
+//                          with "replace" put a new version of one's own in its place
 //   GET  /g?page=n         the paintings on the wall, pinned first, then newest, 12 a page
 //   GET  /g/preview/<id>   small grey picture of a painting on the wall
 //   GET  /g/film/<id>      the small moving picture of a GIF on the wall
 //   POST /g/report/<id>    report a painting; 3 visitors hide it
+//   POST /g/take/<id>      take one's own painting down (needs its key)
 //   GET  /owner            the owner's page (and /owner/... calls, which need the key)
 //   GET  /owner/limits     today's use of the free limits (needs the key)
 //   POST /q                the same desk from inside the game (see "the desk in the game")
@@ -21,6 +23,11 @@
 //   GET  /f                "Found by visitors": everything that shows, in one answer
 //   POST /f                send a book in (see "found by visitors")
 //   POST /f/report/<id>    report an entry; 3 visitors hide it
+//   POST /f/take/<id>      take back an entry one has sent in (needs its key)
+//   POST /v                visit counting, as daily sums only (see stats.js)
+//   GET  /n/<name>         the code a name leads to (see "names for books")
+//   POST /n                take a name for a code
+//   POST /n/<name>         whose it is, point it elsewhere, rename, delete (needs the name's secret)
 // A path that is not listed here answers the same whatever is sent to it.
 //
 // New pictures: "show at once" (the default) or "wait for me", switched on the
@@ -29,6 +36,42 @@
 // owner refused or removed, and pictures hidden by reports, stay off the wall. A
 // removed picture that is handed in again always waits for the owner. Switching
 // to "wait for me" only affects new pictures.
+//
+// One's own pictures and books. The page makes a random key for each thing it
+// sends in, keeps it on the device and sends it along. Only a hash of it is kept,
+// made together with the thing's id, so that equal keys cannot be seen. Whoever
+// has the key may change or take away that one thing, and nothing else. A thing
+// sent without a key (older pages) can only be taken away by the owner.
+//
+//   POST /g  { code, title, painter?, across, down, width, height, preview,
+//              frames?, fw?, fh?, times?, film?,          (as before)
+//              hang?: 0 to 5, how it hangs: bit 0 = the frame has the picture's
+//                     shape, bits 1 and 2 = the mat (0 white, 1 black, 2 none)
+//              key?:  32 characters 0-9 a-f
+//              replace?: the id of the picture that this one takes the place of;
+//                     needs that picture's key }
+//     200 { id, status, mine? }   status shown, waiting, hidden, refused; mine (only
+//            if a key was sent): false = somebody else hung the same picture first,
+//            this key opens nothing. After "replace" id is the new id: it changes
+//            with the letters or the grid, and stays when only the rest changes.
+//     403 { error: "not_yours" }  no such picture, or not its key (all alike). Also in
+//            the first minute after hanging it, if another place of the net answers
+//     409 { error: "gone" }       the owner or reports took it off the wall
+//     409 { error: "taken" }      the new version is a picture that hangs already, or
+//            one that was taken off the wall. Nothing has changed
+//     400, 413, 429, 500, 503     as ever ("slow_down": this visitor, "full": the day)
+//   POST /g/take/<id>  { key }    200 { ok: true }, 403 not_yours, 429, ...
+//   GET  /g                       a painting has "hang" too, if it is not 0
+//   POST /f  { ..., key? }        200 { id, status, again?, mine? }
+//   POST /f/take/<id>  { key }    200 { ok: true }, 403 not_yours, 429, ...
+//
+// A new version keeps the place on the wall and the pin. The desk marks it NEW,
+// reports made before go on counting, and reports count again if the owner had
+// kept the old one. While new pictures wait for the owner, so does a new version;
+// the old one comes down, its place is kept. What the owner removed or refused,
+// and what reports have hidden, cannot be changed, nor come back this way. Taken
+// down, a picture is deleted; one that was removed, hidden or reported before
+// leaves its id behind and waits for the owner if it is handed in again.
 //
 // What the protections below can NOT stop:
 // - The origin check only binds web browsers. A script can send any Origin
@@ -47,7 +90,10 @@
 //   at the same moment from two places (two senders, or the owner) can lose one
 //   of them on the wall; the owner page says so and can rebuild the wall from
 //   the saved paintings. A switch of the setting can also take a minute to be
-//   seen everywhere.
+//   seen everywhere. What the owner took off the wall is kept apart as well
+//   ("gs", written by the owner only), so no visitor's change can undo that.
+// - Two new versions of one picture sent at the same moment in two places can
+//   both hang. The count of the day (PICTURES_A_DAY) is approximate in that way.
 // - Painting titles and names are only filtered for links. While new pictures
 //   are shown at once, only reports and the owner take other unwanted content
 //   off the wall, after it has been up. "Wait for me" keeps it off.
@@ -60,8 +106,17 @@
 // - "Found by visitors" is one value: changes made in two places within about a
 //   minute can lose one of them. What the owner removed and the owner's switches
 //   are kept apart, so no visitor's change can undo those.
+// - Names: KV has no locking, so two people in two places can take the same name
+//   within about a minute, and the later write wins. The page asks again a
+//   little later whose the name is and tells the one who lost it. Anyone can ask
+//   whether a given name is in use; nobody but the owner can list the names.
+//   Somebody with many addresses can use up the day's names, or take good names
+//   for nothing: the owner can remove and block them.
 // - When the Workers daily request limit is used up, Cloudflare answers with its
 //   own error page before this code runs.
+
+import { VISIT_PATH, VISITOR_HOUR, VISITS_DESK, visit, visitsOwner } from "./stats.js";
+export { VisitCounter } from "./stats.js";
 
 const ALLOWED_ORIGINS = ["https://vikkitor93-coder.github.io"];
 const ALLOW_LOCALHOST = false; // true also accepts http://localhost:<port>, for tests only
@@ -74,7 +129,8 @@ const ID_MIN = 7;
 const ID_MAX = 32;
 
 // Best effort, per running instance only.
-const visitors = new Map(); // salted hash of the address -> { start, count }
+const visitors = new Map(); // salted hash of the address -> { until, count }
+const passers = new Map(); // the same for what everybody does all the time, so that it cannot push the others out
 const recent = new Map(); // id -> { hash, bytes }, the last few saves
 const RECENT_MAX = 4;
 let salt = null;
@@ -85,16 +141,31 @@ let salt = null;
 //   gm:<id>  a GIF's moving picture: width, height, number of small frames, then
 //            the time of each in ms (2 bytes each), then the frames, 4 bits a
 //            pixel, each from a whole byte on
-//   gr:<id>  who reported it
+//   gr:<id>  marks of who reported it, two characters of a keyed hash each:
+//            enough to tell three visitors apart, far too little to say who
 //   gw       the wall: the records of the paintings on it, in display order
-//            (s: 1 once the paintings that were waiting have been dealt with)
-//   gs       the owner's setting (auto) and when the owner last marked all seen
+//            (s: 1 once the paintings that were waiting have been dealt with;
+//            day, n: how many were handed in or changed on that day)
+//   gs       written by the owner only: the setting (auto), when the owner last
+//            marked all seen, gone { id: when it was refused or removed }
 // The waiting queue is not stored: the owner page lists the g: keys.
+// A record: id, state (shown, waiting, hidden, refused, removed), what was sent,
+// at (sent), shown (its place), pin, u (changed); auto: hung without the owner,
+// looked: the owner has seen it, kept: kept although reported, held: waits
+// whatever the setting, hang, key (hashed). After a change by its sender: root
+// (the first id, under which its reports are) and was [id, at] of the one before.
 const PER_PAGE = 12;
 const WALL_MAX = 1000;
 const SWEEP_MAX = 100; // waiting paintings hung in one go
 const SWEEP_AGAIN_MS = 60000; // after a failed try
 const PAINTINGS_PER_DAY = 5;
+const CHANGES_PER_DAY = 10; // new versions, from one visitor
+const PICTURES_A_DAY = 100; // new ones and new versions, everybody together: up to 4 writes each
+const HAND_IN_TRIES = 60; // an hour, from one visitor, taken or not
+const TAKES = 30; // taking down or back, an hour
+const HANG_MAX = 5;
+const OWNER_GONE_MAX = 1000;
+const OWNER_AGE_MS = 60000; // KV itself may be this old
 const REPORTS_PER_DAY = 20;
 const REPORTS_TO_HIDE = 3;
 const PREVIEW_SIDE = 320;
@@ -110,21 +181,46 @@ const FILM_FIELDS = ["frames", "fw", "fh", "times", "film"];
 const DAY_MS = 24 * HOUR_MS;
 const SETTLE_MS = 120000; // older than this, KV shows the same everywhere
 let wallCopy = null; // { wall, read }: the newest wall this instance has seen
-let wallTurn = Promise.resolve();
-const written = new Map(); // id -> record this instance wrote last
-let settingsCopy = null; // the settings this instance wrote last
+const wallLine = line();
+const pictureLine = line();
+const written = new Map(); // id -> record this instance wrote last (dropped: 1 if it deleted it)
+let settingsCopy = null; // { set, read }: the newest settings this instance has seen
+let uncounted = { day: "", n: 0 }; // pictures not yet added to the wall's count of the day
 let sweeping = null; // the sweep that is running now
 let sweepTried = 0;
+
+// A line in which changes stand one behind the other within this instance:
+// first come, first served. A visitor who goes away in the middle must not stop
+// those behind him, so a change is finished all the same, and nobody waits for
+// the one in front of him longer than LINE_MS.
+const LINE_MS = 10000;
+function line() {
+  let last = Promise.resolve();
+  return (env, change) => {
+    const before = last;
+    const run = (async () => {
+      let timer;
+      await Promise.race([before, new Promise((go) => { timer = setTimeout(go, LINE_MS); })]);
+      clearTimeout(timer);
+      return change();
+    })();
+    last = run.then(() => {}, () => {});
+    if (env.finish) env.finish(last);
+    return run;
+  };
+}
 
 export default {
   async fetch(request, env, ctx) {
     ownCounts().requests++;
-    env = counted(env);
+    env = counted(env, ctx);
     const path = new URL(request.url).pathname;
     const method = request.method;
     const origin = request.headers.get("Origin");
 
     if (method === "OPTIONS") return preflight(request, origin);
+
+    if (path === VISIT_PATH) return visit(request, env, origin, originAllowed(origin), () => underLimit(request, "visit", VISITOR_HOUR));
 
     if (path.startsWith("/b/")) {
       try {
@@ -142,17 +238,34 @@ export default {
       }
     }
 
+    const named = NAME_PATH.exec(path);
+    if (named || (path === "/n" && method === "POST")) {
+      const allowed = originAllowed(origin);
+      const reading = method === "GET" || method === "HEAD";
+      const cors = reading ? { "Access-Control-Allow-Origin": "*" } : allowed ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : { Vary: "Origin" };
+      try {
+        if (reading) return await nameRead(named[1], request, env, cors);
+        if (method !== "POST") return json(405, { error: "method" }, { Allow: "GET, HEAD, POST, OPTIONS" });
+        if (!allowed) return json(403, { error: "origin" }, cors);
+        return named ? await nameChange(named[1], request, env, cors) : await nameTake(request, env, cors);
+      } catch (err) {
+        return storeError(err, cors);
+      }
+    }
+
     const saving = path === "/s" || path === "/s/";
     const report = path.startsWith("/g/report/");
     const submit = method === "POST" && (path === "/g" || path === "/g/");
+    const take = path.startsWith("/g/take/") || path.startsWith("/f/take/");
     const found = method === "POST" && (path === "/f" || path === "/f/" || path.startsWith("/f/report/"));
-    if (saving || report || submit || found) {
+    if (saving || report || submit || found || take) {
       if (method !== "POST") return json(405, { error: "method" }, { Allow: "POST, OPTIONS" });
       if (!originAllowed(origin)) return json(403, { error: "origin" }, { Vary: "Origin" });
       const cors = { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
       try {
         if (saving) return await save(request, env, cors);
         if (submit) return await handIn(request, env, cors);
+        if (take) return path[1] === "g" ? await takeDown(path.slice(8), request, env, cors) : await takeBack(path.slice(8), request, env, cors);
         if (found) return path.startsWith("/f/report/") ? await reportFound(path.slice(10), request, env, cors) : await sendIn(request, env, cors);
         return await reportPainting(path.slice(10), request, env, cors);
       } catch (err) {
@@ -333,14 +446,15 @@ async function underLimit(request, kind = "save", max = SAVES_PER_HOUR, windowMs
   const key = kind + (await sha(salt + address(request)));
 
   const now = Date.now();
-  if (visitors.size > 5000) {
-    for (const [k, v] of visitors) if (now >= v.until) visitors.delete(k);
-    if (visitors.size > 5000) visitors.clear();
+  const book = kind === "visit" || kind === "nread" ? passers : visitors;
+  if (book.size > 5000) {
+    for (const [k, v] of book) if (now >= v.until) book.delete(k);
+    if (book.size > 5000) book.clear();
   }
-  let entry = visitors.get(key);
+  let entry = book.get(key);
   if (!entry || now >= entry.until) {
     entry = { until: now + windowMs, count: 0 };
-    visitors.set(key, entry);
+    book.set(key, entry);
   }
   entry.count++;
   return entry.count <= max;
@@ -410,8 +524,17 @@ function storeError(err, cors) {
 const PAINTING_ID = /^[2-9A-HJKMNP-Z]{10}$/;
 const CODE_CHARS = /^[2-9A-HJKMNP-Z]+$/;
 
+// The key of one's own thing, as it is kept: hashed together with what it is for.
+const KEY_SHAPE = /^[0-9a-f]{32}$/;
+const isKey = (key) => typeof key === "string" && KEY_SHAPE.test(key);
+const keyHash = async (what, id, key) => (await sha("babel " + what + " " + id + " " + key)).slice(0, 32);
+const slowDown = (cors, wait) => json(429, { error: "slow_down" }, { ...cors, "Retry-After": String(wait) });
+const notYours = (cors) => json(403, { error: "not_yours" }, cors);
+
 async function handIn(request, env, cors) {
   if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+  // Before anything is read from the store.
+  if (!(await underLimit(request, "gtry", HAND_IN_TRIES))) return slowDown(cors, 3600);
   if (Number(request.headers.get("Content-Length") || 0) > FILM_SUBMIT_MAX) return json(413, { error: "too_big" }, cors);
   const raw = await readLimited(request.body, FILM_SUBMIT_MAX);
   if (raw === null) return json(413, { error: "too_big" }, cors);
@@ -421,7 +544,7 @@ async function handIn(request, env, cors) {
   } catch (e) {
     return json(400, { error: "bad_data" }, cors);
   }
-  const fields = ["code", "title", "painter", "across", "down", "width", "height", "preview", ...FILM_FIELDS];
+  const fields = ["code", "title", "painter", "across", "down", "width", "height", "preview", "hang", "key", "replace", ...FILM_FIELDS];
   if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).every((k) => fields.includes(k))) {
     return json(400, { error: "bad_data" }, cors);
   }
@@ -435,12 +558,16 @@ async function handIn(request, env, cors) {
   if (!title) return bad("title");
   const painter = body.painter === undefined ? "" : cleanText(body.painter, 16);
   if (painter === null) return bad("painter");
-  const { across, down, width, height } = body;
+  const { across, down, width, height, key, replace } = body;
   const whole = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
   if (!whole(across, 400)) return bad("across");
   if (!whole(down, 400) || across * down > 400) return bad("down");
   if (!whole(width, PREVIEW_SIDE)) return bad("width");
   if (!whole(height, PREVIEW_SIDE)) return bad("height");
+  const hang = body.hang === undefined ? 0 : body.hang;
+  if (hang !== 0 && !whole(hang, HANG_MAX)) return bad("hang");
+  if (replace !== undefined && (typeof replace !== "string" || !PAINTING_ID.test(replace))) return bad("replace");
+  if ((key !== undefined || replace !== undefined) && !isKey(key)) return bad("key");
   const size = Math.ceil((width * height) / 2);
   const b64 = body.preview;
   if (size > PREVIEW_MAX || typeof b64 !== "string" || b64.length !== 4 * Math.ceil(size / 3) || !/^[A-Za-z0-9+/]*={0,2}$/.test(b64)) {
@@ -454,41 +581,168 @@ async function handIn(request, env, cors) {
     if (typeof made === "string") return bad(made);
     film = made;
   }
-
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code + " " + across + "x" + down)));
-  const id = idChars(digest).slice(0, 10);
-  if (!(await readWall(env)).s) await sweep(env);
-  const old = await getRecord(env, id);
-  // The same painting is one entry. A removed one may be handed in again.
-  if (old && old.state !== "removed") return json(200, { id, status: await handedBefore(env, old) }, cors);
-
-  if (!(await underLimit(request, "paint", PAINTINGS_PER_DAY, DAY_MS))) {
-    return json(429, { error: "slow_down" }, { ...cors, "Retry-After": "86400" });
-  }
-
   const picture = new Uint8Array(4 + size);
   new DataView(picture.buffer).setUint16(0, width);
   new DataView(picture.buffer).setUint16(2, height);
   for (let i = 0; i < size; i++) picture[4 + i] = pixels.charCodeAt(i);
-  await env.SHARES.put("gp:" + id, picture);
-  if (film) await env.SHARES.put("gm:" + id, film.bytes);
-  const now = Date.now();
-  let record = { id, state: "waiting", code, title, painter, across, down, at: now, shown: 0, pin: 0, kept: 0, u: now };
-  if (film) Object.assign(record, { frames: film.frames, shots: film.shots, fw: film.fw, fh: film.fh });
-  // What the owner once removed waits for the owner, whatever the setting.
-  if (old) record.held = 1;
-  else if ((await readSettings(env)).auto && (await readWall(env)).list.length < WALL_MAX) record = hung(record, now);
-  await putRecord(env, record);
-  if (record.state === "shown") await changeWall(env, (list) => [...without(list, id), record]);
-  return json(200, { id, status: record.state }, cors);
+
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code + " " + across + "x" + down)));
+  const id = idChars(digest).slice(0, 10);
+  const lock = key === undefined ? "" : await keyHash("hang", id, key);
+  // What a record has from the sender, and its files.
+  const sent = { id, code, title, painter, across, down };
+  if (hang) sent.hang = hang;
+  if (film) Object.assign(sent, { frames: film.frames, shots: film.shots, fw: film.fw, fh: film.fh });
+  if (lock) sent.key = lock;
+  const store = async () => {
+    await env.SHARES.put("gp:" + id, picture);
+    if (film) await env.SHARES.put("gm:" + id, film.bytes);
+  };
+
+  return pictureLine(env, async () => {
+    let wall = await readWall(env);
+    if (!wall.s) {
+      await sweep(env);
+      wall = await readWall(env);
+    }
+    const settings = await readSettings(env);
+    if (replace !== undefined) return newVersion(request, env, cors, { sent, store, wall, settings, replace, lock: await keyHash("hang", replace, key) });
+
+    const old = await pictureNow(env, id, settings);
+    // The same painting is one entry. A removed one may be handed in again.
+    if (old && old.state !== "removed") {
+      return json(200, { id, status: await handedBefore(env, old, settings, wall), ...(lock ? { mine: old.key === lock } : {}) }, cors);
+    }
+    if (picturesToday(wall) >= PICTURES_A_DAY) return json(429, { error: "full" }, cors);
+    if (!(await underLimit(request, "paint", PAINTINGS_PER_DAY, DAY_MS))) return slowDown(cors, 86400);
+
+    await store();
+    const now = Date.now();
+    let record = { ...sent, state: "waiting", at: newer1(now, settings.gone[id]), shown: 0, pin: 0, kept: 0, u: now };
+    // What the owner once removed waits for the owner, whatever the setting.
+    if (old) record.held = 1;
+    else if (settings.auto && wall.list.length < WALL_MAX) record = hung(record, now);
+    await putRecord(env, record);
+    countPicture();
+    if (record.state === "shown") await changeWall(env, (list) => [...without(list, id), record]);
+    return json(200, { id, status: record.state, ...(lock ? { mine: true } : {}) }, cors);
+  });
 }
 
-// The record of a painting put on the wall without the owner having seen it.
-const hung = (record, when) => ({ ...record, state: "shown", shown: when, auto: 1, u: Date.now() });
+// The record of a painting put on the wall without the owner having seen it. One
+// that hung before gets its old place back.
+const hung = (record, when) => ({ ...record, state: "shown", shown: record.shown || when, auto: 1, u: Date.now() });
+
+// now, or just after then if that is later
+const newer1 = (now, then) => Math.max(now, (then || 0) + 1);
+
+// The owner has taken it off the wall, or the one it was made from, although
+// somebody's older copy of the store may still say that it hangs.
+const gone1 = (gone, id, at) => Object.hasOwn(gone, id) && gone[id] >= at;
+const takenAway = (p, gone) => gone1(gone, p.id, p.at) || (!!p.was && gone1(gone, p.was[0], p.was[1]));
+
+// The record of a painting as it stands after what the owner has done.
+async function pictureNow(env, id, settings) {
+  const record = await getRecord(env, id);
+  if (!record) return Object.hasOwn(settings.gone, id) ? { id, state: "removed", at: settings.gone[id] } : null;
+  if (record.state !== "refused" && takenAway(record, settings.gone)) return { ...record, state: "removed" };
+  return record;
+}
+
+// How many were handed in or changed today. The wall takes the count along when
+// it is written anyway, so it costs no writes of its own.
+const picturesToday = (wall) => (wall.day === today() ? wall.n : 0) + (uncounted.day === today() ? uncounted.n : 0);
+function countPicture() {
+  uncounted = { day: today(), n: (uncounted.day === today() ? uncounted.n : 0) + 1 };
+}
+
+// A sender puts a new version of his own picture in the place of the old one: the
+// same place on the wall, the same pin, the old record gone.
+async function newVersion(request, env, cors, { sent, store, wall, settings, replace, lock }) {
+  const { id } = sent;
+  const same = id === replace;
+  const old = await pictureNow(env, replace, settings);
+  const there = same ? null : await pictureNow(env, id, settings);
+  // This very change was begun before, and perhaps broke off in the middle.
+  const begun = !!there && there.key === sent.key && !!there.was && there.was[0] === replace;
+  if (!old || !old.key || old.key !== lock) {
+    // Sent again after an answer that was lost: it is done already.
+    if (begun) return json(200, { id, status: there.state, mine: true }, cors);
+    return notYours(cors);
+  }
+  if (old.state !== "shown" && old.state !== "waiting") return json(409, { error: "gone" }, cors);
+  // That picture is here already, or was taken off the wall. (Also one's own: it would leave its reports behind.)
+  if (there && !(begun && (there.state === "shown" || there.state === "waiting"))) return json(409, { error: "taken" }, cors);
+  if (picturesToday(wall) >= PICTURES_A_DAY) return json(429, { error: "full" }, cors);
+  if (!(await underLimit(request, "gchange", CHANGES_PER_DAY, DAY_MS))) return slowDown(cors, 86400);
+
+  await store();
+  const now = Date.now();
+  const root = old.root || old.id;
+  let record = {
+    ...sent, state: "waiting", at: newer1(now, Math.max(old.at, settings.gone[id] || 0)), shown: old.shown, pin: old.pin, kept: 0, u: newer1(now, old.u),
+    was: [old.id, old.at],
+  };
+  if (root !== id) record.root = root;
+  if (old.held || (there && there.held)) record.held = 1;
+  else if (settings.auto && (old.state === "shown" || wall.list.length < WALL_MAX)) record = { ...hung(record, now), u: record.u };
+  await putRecord(env, record);
+  countPicture();
+  await changeWall(env, (list) => {
+    const rest = without(without(list, replace), id);
+    return record.state === "shown" ? [...rest, record] : rest.length < list.length ? rest : null;
+  });
+  if (!same) await dropPicture(env, old);
+  if (!sent.shots && (same ? old : there || {}).shots) await env.SHARES.delete("gm:" + id);
+  return json(200, { id, status: record.state, mine: true }, cors);
+}
+
+// Deletes the record and the files of a painting.
+async function dropPicture(env, record) {
+  await env.SHARES.delete("g:" + record.id);
+  noteWritten({ id: record.id, dropped: 1, u: newer1(Date.now(), record.u) });
+  await dropFiles(env, record);
+}
+
+async function dropFiles(env, record) {
+  await env.SHARES.delete("gp:" + record.id);
+  if (record.shots) await env.SHARES.delete("gm:" + record.id);
+}
+
+const reportsOf = (p) => "gr:" + (p.root || p.id);
+
+// A sender takes his own picture down.
+async function takeDown(id, request, env, cors) {
+  if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+  if (!PAINTING_ID.test(id)) return json(404, { error: "not_found" }, cors);
+  if (!(await underLimit(request, "gtake", TAKES))) return slowDown(cors, 3600);
+  const key = await sentKey(request);
+  if (!key) return json(400, { error: "bad_data" }, cors);
+  const lock = await keyHash("hang", id, key);
+  return pictureLine(env, async () => {
+    const settings = await readSettings(env);
+    const old = await pictureNow(env, id, settings);
+    if (!old || !old.key || old.key !== lock) return notYours(cors);
+    const hangs = old.state === "shown" || old.state === "waiting";
+    // What the owner took away, or was reported, leaves its id behind: handed in again it waits.
+    const mark = !hangs || old.held || ((await env.SHARES.get(reportsOf(old), { type: "json" })) || []).length;
+    if (mark) await putRecord(env, { id, state: old.state === "refused" ? "refused" : "removed", at: old.at, u: newer1(Date.now(), old.u) });
+    await changeWall(env, (list) => (list.some((p) => p.id === id) ? without(list, id) : null));
+    if (mark) await dropFiles(env, old);
+    else await dropPicture(env, old);
+    return json(200, { ok: true }, cors);
+  });
+}
+
+// The body of taking something down or back: { key } and nothing else.
+async function sentKey(request) {
+  const body = await readJson(request, 200);
+  return body && typeof body === "object" && Object.keys(body).join() === "key" && isKey(body.key) ? body.key : "";
+}
 
 // A painting that is here already is handed in again: the status to answer.
-async function handedBefore(env, old) {
-  if (old.state === "waiting" && !old.held && (await readSettings(env)).auto && (await readWall(env)).list.length < WALL_MAX) {
+async function handedBefore(env, old, settings, wall) {
+  if (old.state === "waiting" && !old.held && settings.auto && wall.list.length < WALL_MAX) {
     const next = hung(old, Date.now());
     await putRecord(env, next);
     await changeWall(env, (list) => [...without(list, old.id), next]);
@@ -501,17 +755,27 @@ async function handedBefore(env, old) {
   return old.state;
 }
 
-async function readSettings(env) {
+async function readSettings(env, maxAge = 0) {
+  if (settingsCopy && Date.now() - settingsCopy.read < maxAge) return settingsCopy.set;
   const stored = await env.SHARES.get("gs", { type: "json" });
-  const newest = settingsCopy && (!stored || settingsCopy.u > stored.u) ? settingsCopy : stored;
-  return { auto: true, seen: 0, u: 0, ...newest }; // nothing stored: show at once
+  const newest = settingsCopy && (!stored || settingsCopy.set.u > stored.u) ? settingsCopy.set : stored;
+  const set = { auto: true, seen: 0, u: 0, gone: {}, ...newest }; // nothing stored: show at once
+  settingsCopy = { set, read: Date.now() };
+  return set;
 }
 
+// change: the new parts, or what makes them of the old settings.
 async function writeSettings(env, change) {
   const old = await readSettings(env);
-  const next = { ...old, ...change, u: Math.max(Date.now(), old.u + 1) };
-  await patient(() => env.SHARES.put("gs", JSON.stringify(next)));
-  settingsCopy = next;
+  const set = { ...old, ...(typeof change === "function" ? change(old) : change), u: Math.max(Date.now(), old.u + 1) };
+  await patient(() => env.SHARES.put("gs", JSON.stringify(set)));
+  settingsCopy = { set, read: Date.now() };
+}
+
+// { id: when } with one more, the newest of them kept.
+function marked(map, id, when, max) {
+  const all = Object.entries({ ...map, [id]: when });
+  return Object.fromEntries(all.length > max ? all.sort((a, b) => b[1] - a[1]).slice(0, max) : all);
 }
 
 // Hangs the paintings that were waiting before "show at once" came into force.
@@ -522,6 +786,7 @@ async function sweep(env) {
       if (Date.now() - sweepTried < SWEEP_AGAIN_MS) return;
       sweepTried = Date.now();
       sweeping = showWaiting(env).then(() => { sweepTried = 0; }).finally(() => { sweeping = null; });
+      if (env.finish) env.finish(sweeping.catch(() => {}));
     }
     await sweeping;
   } catch (e) {
@@ -530,16 +795,17 @@ async function sweep(env) {
 }
 
 async function showWaiting(env) {
-  if (!(await readSettings(env)).auto) return;
+  const { auto, gone } = await readSettings(env);
+  if (!auto) return;
   const waiting = (await allRecords(env)).filter((r) => r.state === "waiting" && !r.held).sort((a, b) => a.at - b.at);
   const room = Math.max(0, WALL_MAX - (await readWall(env)).list.length);
   const added = [];
   let done = false;
   try {
     for (const listed of waiting.slice(0, Math.min(room, SWEEP_MAX))) {
-      // The list can be older than the record.
-      const record = (await getRecord(env, listed.id)) || listed;
-      if (record.state !== "waiting" || record.held) continue;
+      // The list can be older than the record, and than its sender's taking it down.
+      const record = await getRecord(env, listed.id);
+      if (!record || record.state !== "waiting" || record.held || takenAway(record, gone)) continue;
       const next = hung(record, record.at);
       await putRecord(env, next);
       added.push(next);
@@ -547,7 +813,7 @@ async function showWaiting(env) {
     done = waiting.length <= SWEEP_MAX;
   } finally {
     const ids = new Set(added.map((p) => p.id));
-    await changeWall(env, (list) => (added.length || done ? [...list.filter((p) => !ids.has(p.id)), ...added] : null), done);
+    await changeWall(env, (list) => (added.length || done ? [...list.filter((p) => !ids.has(p.id)), ...added] : null), { swept: done });
   }
 }
 
@@ -604,11 +870,16 @@ function cleanText(value, max) {
 async function getRecord(env, id) {
   const stored = await env.SHARES.get("g:" + id, { type: "json" });
   const mine = written.get(id);
-  return mine && (!stored || mine.u > stored.u) ? mine : stored;
+  const record = mine && (!stored || mine.u > stored.u) ? mine : stored;
+  return record && record.dropped ? null : record;
 }
 
 async function putRecord(env, record) {
   await patient(() => env.SHARES.put("g:" + record.id, JSON.stringify(record), { metadata: record }));
+  noteWritten(record);
+}
+
+function noteWritten(record) {
   written.set(record.id, record);
   if (written.size > 200) written.delete(written.keys().next().value);
 }
@@ -636,20 +907,29 @@ async function readWall(env, maxAge = 0) {
 }
 
 // One change to the wall at a time within this instance. change(list) returns the
-// new list, or null to write nothing.
-function changeWall(env, change, swept) {
-  const run = wallTurn.then(async () => {
+// new list, or null to write nothing. swept: what waited has been dealt with.
+function changeWall(env, change, { swept } = {}) {
+  return wallLine(env, async () => {
     const wall = await readWall(env);
-    const list = change(wall.list);
+    let list = change(wall.list);
     if (!list) return;
+    const { gone } = await readSettings(env, OWNER_AGE_MS);
+    list = list.filter((p) => !takenAway(p, gone));
     list.sort((a, b) => b.pin - a.pin || b.shown - a.shown);
     const next = { v: Math.max(Date.now(), wall.v + 1), list };
     if (swept || wall.s) next.s = 1;
-    await patient(() => env.SHARES.put("gw", JSON.stringify(next)));
+    const fresh = uncounted;
+    const n = picturesToday(wall);
+    if (n) Object.assign(next, { day: today(), n });
+    uncounted = { day: "", n: 0 };
+    try {
+      await patient(() => env.SHARES.put("gw", JSON.stringify(next)));
+    } catch (err) {
+      if (fresh.day === today()) uncounted = { day: fresh.day, n: fresh.n + (uncounted.day === fresh.day ? uncounted.n : 0) };
+      throw err;
+    }
     wallCopy = { wall: next, read: Date.now() };
   });
-  wallTurn = run.catch(() => {});
-  return run;
 }
 
 const without = (list, id) => list.filter((p) => p.id !== id);
@@ -660,7 +940,15 @@ function publicFields(p) {
     pinned: p.pin > 0, preview: "/g/preview/" + p.id + "?v=" + p.at,
     // Only a GIF has these.
     ...(p.shots ? { frames: p.frames, shots: p.shots, fw: p.fw, fh: p.fh, film: "/g/film/" + p.id + "?v=" + p.at } : {}),
+    ...(p.hang ? { hang: p.hang } : {}),
   };
+}
+
+// The list as visitors may see it: without what the owner has taken away, which
+// an older copy of the wall can still hold.
+async function openList(env, wall) {
+  const { gone } = await readSettings(env, OWNER_AGE_MS);
+  return wall.list.filter((p) => !takenAway(p, gone));
 }
 
 async function wallPage(wanted, env, cors) {
@@ -670,7 +958,7 @@ async function wallPage(wanted, env, cors) {
     await sweep(env);
     wall = await readWall(env);
   }
-  const { list } = wall;
+  const list = await openList(env, wall);
   const paintings = list.slice((page - 1) * PER_PAGE, page * PER_PAGE).map(publicFields);
   const body = { page, pages: Math.max(1, Math.ceil(list.length / PER_PAGE)), total: list.length, paintings };
   const response = json(200, body, cors);
@@ -688,8 +976,8 @@ async function sendPreview(id, env, headers, cache, key = "gp:") {
 
 async function publicPreview(id, env, cors, key) {
   if (PAINTING_ID.test(id)) {
-    let found = (await readWall(env, 30000)).list.some((p) => p.id === id);
-    if (!found) found = (await readWall(env)).list.some((p) => p.id === id);
+    let found = (await openList(env, await readWall(env, 30000))).some((p) => p.id === id);
+    if (!found) found = (await openList(env, await readWall(env))).some((p) => p.id === id);
     if (found) return sendPreview(id, env, cors, "public, max-age=86400", key);
   }
   return json(404, { error: "not_found" }, cors);
@@ -705,12 +993,11 @@ async function reportPainting(id, request, env, cors) {
   if (!painting) return json(404, { error: "not_found" }, cors);
   if (painting.kept) return json(200, { ok: true }, cors); // the owner already looked
 
-  // A keyed, shortened hash for this painting only: the address is not stored.
-  const who = (await sha((ownerKey(env) || "") + " " + id + " " + address(request))).slice(0, 16);
-  const reports = (await env.SHARES.get("gr:" + id, { type: "json" })) || [];
+  const who = await reporter(env, painting.root || id, request);
+  const reports = marks(await env.SHARES.get(reportsOf(painting), { type: "json" }));
   if (!reports.includes(who)) {
     reports.push(who);
-    await patient(() => env.SHARES.put("gr:" + id, JSON.stringify(reports)));
+    await patient(() => env.SHARES.put(reportsOf(painting), JSON.stringify(reports), { expirationTtl: REPORT_KEEP_S }));
   }
   if (reports.length >= REPORTS_TO_HIDE) {
     const record = (await getRecord(env, id)) || painting;
@@ -719,6 +1006,14 @@ async function reportPainting(id, request, env, cors) {
   }
   return json(200, { ok: true }, cors);
 }
+
+// The mark of one who reports: two characters of a keyed hash made for this one
+// thing. Another visitor has the same one in 1 of 256 cases (then one more report
+// is needed), and it fits 1 of 256 of all addresses there are, so it says nothing
+// about anybody. Older ones were longer and are cut when they are read.
+const MARK = 2;
+const reporter = async (env, what, request) => (await sha((ownerKey(env) || "") + " " + what + " " + address(request))).slice(0, MARK);
+const marks = (stored) => [...new Set((stored || []).map((m) => String(m).slice(0, MARK)))];
 
 // ---------- the owner ----------
 
@@ -762,10 +1057,17 @@ async function ownerCall(path, request, env) {
   if (path === "/owner/fact" && method === "POST") return foundAct(request, env);
   if (path === "/owner/fswitch" && method === "POST") return foundSwitch(request, env);
   if (path === "/owner/fadd" && method === "POST") return foundAdd(request, env);
+  if (path === "/owner/visits") return visitsOwner(request, env);
+  if (path === "/owner/names" && method === "GET") return namesDesk(env);
+  if (path === "/owner/nact" && method === "POST") return nameAct(request, env);
   if (path === "/owner/limits" && method === "GET") {
     const answer = await limits(env);
     const board = await readBoard(env);
-    const own = { fToday: sentToday(board), fKept: board.list.length };
+    const names = await env.SHARES.get("nd", { type: "json" });
+    const own = {
+      pToday: picturesToday(await readWall(env)), nToday: (names && names.day === today() ? names.n : 0) + (nameCounting.day === today() ? nameCounting.here : 0),
+      fToday: sentToday(board), fKept: board.list.length,
+    };
     const extra = LIMITS.filter(([id]) => id in own).map(([id, label, max, kind]) => ({ id, label, max, kind, used: own[id] }));
     return json(200, { ...answer, rows: [...answer.rows, ...extra] }, {});
   }
@@ -797,7 +1099,9 @@ async function allRecords(env) {
   } while (cursor);
   for (const [id, mine] of written) {
     const listed = records.get(id);
-    if (!listed || mine.u > listed.u) records.set(id, mine);
+    if (listed && mine.u <= listed.u) continue;
+    if (mine.dropped) records.delete(id);
+    else records.set(id, mine);
   }
   return [...records.values()];
 }
@@ -814,27 +1118,32 @@ async function setting(request, env) {
   await writeSettings(env, { auto });
   if (auto) await showWaiting(env);
   // What waits now keeps waiting: no sweep is due any more.
-  else if (!(await readWall(env)).s) await changeWall(env, (list) => list, true);
+  else if (!(await readWall(env)).s) await changeWall(env, (list) => list, { swept: true });
   return json(200, { ok: true, auto }, {});
 }
+
+// What the desk is given of a record. The hash of the sender's key stays here.
+const forDesk = ({ key, was, ...rest }) => rest;
 
 async function ownerList(env) {
   if (!(await readWall(env)).s) await sweep(env);
   const settings = await readSettings(env);
-  const records = await allRecords(env);
+  const records = (await allRecords(env)).filter((r) => !takenAway(r, settings.gone));
   const wall = await readWall(env);
-  const onWall = new Set(wall.list.map((p) => p.id));
+  const list = await openList(env, wall);
+  const onWall = new Set(list.map((p) => p.id));
   const settled = Date.now() - SETTLE_MS;
-  const wrong = records.filter((r) => r.u < settled && wall.v < settled && (r.state === "shown") !== onWall.has(r.id)).length;
   const byId = new Map(records.map((r) => [r.id, r]));
+  const wrong = wall.v >= settled ? 0 : records.filter((r) => r.u < settled && (r.state === "shown") !== onWall.has(r.id)).length
+    + list.filter((p) => !byId.has(p.id)).length;
   return json(200, {
     auto: settings.auto,
     seen: settings.seen,
     // Newest first everywhere; on the wall the pinned ones stay in front.
-    waiting: records.filter((r) => r.state === "waiting").sort((a, b) => b.at - a.at),
-    reported: records.filter((r) => r.state === "hidden").sort((a, b) => b.at - a.at),
+    waiting: records.filter((r) => r.state === "waiting").sort((a, b) => b.at - a.at).map(forDesk),
+    reported: records.filter((r) => r.state === "hidden").sort((a, b) => b.at - a.at).map(forDesk),
     // The wall as visitors see it, leaving out what this instance knows has changed.
-    shown: wall.list.filter((p) => !byId.has(p.id) || byId.get(p.id).state === "shown").sort((a, b) => b.pin - a.pin || b.at - a.at),
+    shown: list.filter((p) => !byId.has(p.id) || byId.get(p.id).state === "shown").sort((a, b) => b.pin - a.pin || b.at - a.at).map(forDesk),
     wrong,
   }, {});
 }
@@ -842,7 +1151,8 @@ async function ownerList(env) {
 async function rebuild(env) {
   const wall = await readWall(env);
   if (Date.now() - wall.v < SETTLE_MS) return json(409, { error: "wait" }, {});
-  const shown = (await allRecords(env)).filter((r) => r.state === "shown");
+  const { gone } = await readSettings(env);
+  const shown = (await allRecords(env)).filter((r) => r.state === "shown" && !takenAway(r, gone));
   await changeWall(env, () => shown);
   return json(200, { ok: true, total: shown.length }, {});
 }
@@ -876,20 +1186,21 @@ async function act(request, env) {
     next = { ...record, pin: action === "pin" ? now : 0, u: now };
   } else {
     next = { ...record, state: action === "refuse" ? "refused" : "removed", pin: 0, shown: 0, kept: 0, u: now };
+    // First of all, in the owner's own value: nothing a visitor writes can undo it.
+    await writeSettings(env, ({ gone }) => ({ gone: marked(gone, id, Math.max(now, record.at), OWNER_GONE_MAX) }));
   }
 
   next.looked = 1;
   await putRecord(env, next);
   if (next.state === "shown") {
     await changeWall(env, (list) => [...without(list, id), next]);
-    if (record.state === "hidden") await env.SHARES.delete("gr:" + id);
+    if (record.state === "hidden") await env.SHARES.delete(reportsOf(record));
   } else {
     await changeWall(env, (list) => (list.some((p) => p.id === id) ? without(list, id) : null));
-    await env.SHARES.delete("gp:" + id);
-    if (record.shots) await env.SHARES.delete("gm:" + id);
-    await env.SHARES.delete("gr:" + id);
+    await dropFiles(env, record);
+    await env.SHARES.delete(reportsOf(record));
   }
-  return json(200, { ok: true, painting: next }, {});
+  return json(200, { ok: true, painting: forDesk(next) }, {});
 }
 
 // ---------- found by visitors ----------
@@ -899,12 +1210,16 @@ async function act(request, env) {
 // reports on that day). An entry: { id, kind, title, line, name, page, day, at,
 // state, rank, pin, chosen, kept, over } and, by kind: "place" and "text" a share
 // code; "source" src, sid, author, year, lang; "link" url. Nothing about the sender
-// is kept but the name typed. state: shown, waiting, hidden (by reports). over: 1
-// when 3 visitors reported it but enough had been hidden that day.
-// fr:<id>: who reported it (keyed hashes, forgotten after 90 days).
+// is kept but the name typed, and the hash of the key with which he may take it
+// back (key). state: shown, waiting, hidden (by reports). over: 1 when 3 visitors
+// reported it but enough had been hidden that day. back { id: when }, beside the
+// list: taken back by the sender after somebody had reported it. Sent in again, it
+// waits for the owner.
+// fr:<id>: marks of who reported it (see reporter), forgotten after 90 days.
 //
 // A second value "fo" is written by the owner only: { v, once: { kind: shown at
-// once }, gone: { id: when it was refused or removed } }. A visitor's change made
+// once }, gone: { id: when it was refused or removed }, block: { a name for books
+// that nobody may use: when } }. A visitor's change made
 // from an old copy of "fb" can therefore not bring back what the owner took away,
 // nor turn a switch. What is gone keeps only its id, so that it comes back through
 // the owner. Other changes made at the same moment in two places can lose one (no
@@ -918,7 +1233,7 @@ async function act(request, env) {
 
 const FOUND_KINDS = ["place", "source", "text", "link"];
 // Nothing stored: every kind shows at once. A switch on the desk wins over this.
-const FOUND_ONCE = { place: true, source: true, text: true, link: true };
+const FOUND_ONCE = { place: true, source: true, text: true, link: true, name: true }; // name: names for books
 const FOUND_SOURCES = {
   ia: /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/,
   gutenberg: /^[1-9]\d{0,6}$/,
@@ -934,19 +1249,28 @@ const FOUND_BODY = 4000;
 const FOUND_BIG = 160n; // bits of a place's number: more goes by the switch of texts
 const REPORT_KEEP_S = 90 * 86400;
 const FOUND_ID = /^[2-9A-HJKMNP-Z]{10}$/;
-const FOUND_FIELDS = ["kind", "title", "line", "name", "page", "code", "src", "id", "author", "year", "lang", "url"];
+const FOUND_FIELDS = ["kind", "title", "line", "name", "page", "code", "src", "id", "author", "year", "lang", "url", "key"];
+const FOUND_BACK_MAX = 300;
 let boardCopy = null; // { board, read }
-let ownerCopy = null; // "fo" as this instance wrote it last
-let boardTurn = Promise.resolve();
+let ownerCopy = null; // { own, read }: the newest "fo" this instance has seen
+const boardLine = line();
 
 const newer = (mine, stored) => (mine && mine.v > stored.v ? mine : stored);
+
+// What the owner has decided about books sent in and about names.
+async function readOwn(env, maxAge = 0) {
+  if (ownerCopy && Date.now() - ownerCopy.read < maxAge) return ownerCopy.own;
+  const stored = { v: 0, once: {}, gone: {}, block: {}, ...(await env.SHARES.get("fo", { type: "json" })) };
+  const own = newer(ownerCopy && ownerCopy.own, stored);
+  ownerCopy = { own, read: Date.now() };
+  return own;
+}
 
 async function readBoard(env, maxAge = 0) {
   const now = Date.now();
   if (boardCopy && now - boardCopy.read < maxAge) return boardCopy.board;
-  const [list, owned] = await Promise.all(["fb", "fo"].map((key) => env.SHARES.get(key, { type: "json" })));
-  const { v, once, gone } = newer(ownerCopy, owned || { v: 0, once: {}, gone: {} });
-  const board = { ...newer(boardCopy && boardCopy.board, list || { v: 0, day: "", sent: 0, list: [] }), ownerV: v, once, gone };
+  const [list, { v, once, gone, block }] = await Promise.all([env.SHARES.get("fb", { type: "json" }), readOwn(env)]);
+  const board = { ...newer(boardCopy && boardCopy.board, list || { v: 0, day: "", sent: 0, list: [] }), ownerV: v, once, gone, block };
   board.list = board.list.filter((e) => !(gone[e.id] >= (e.at || 0)));
   boardCopy = { board, read: now };
   return board;
@@ -955,28 +1279,26 @@ async function readBoard(env, maxAge = 0) {
 // One change at a time within this instance. change(board) works on its own copy
 // and returns { answer, save, own }: save writes the list, own the owner's part.
 function changeBoard(env, change) {
-  const run = boardTurn.then(async () => {
+  return boardLine(env, async () => {
     const board = structuredClone(await readBoard(env));
     const { answer, save, own } = await change(board);
     if (own) {
       board.ownerV = Math.max(Date.now(), board.ownerV + 1);
-      const mine = { v: board.ownerV, once: board.once, gone: board.gone };
+      const mine = { v: board.ownerV, once: board.once, gone: board.gone, block: board.block };
       await patient(() => env.SHARES.put("fo", JSON.stringify(mine)));
-      ownerCopy = mine;
+      ownerCopy = { own: mine, read: Date.now() };
     }
     if (save) {
       board.v = Math.max(Date.now(), board.v + 1);
-      const { ownerV, once, gone, ...kept } = board;
+      const { ownerV, once, gone, block, ...kept } = board;
       await patient(() => env.SHARES.put("fb", JSON.stringify(kept)));
     }
     if (own || save) boardCopy = { board, read: Date.now() };
     return answer;
   });
-  boardTurn = run.catch(() => {});
-  return run;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date(Date.now()).toISOString().slice(0, 10);
 const sentToday = (board) => (board.day === today() ? board.sent : 0);
 const onceFor = (board) => ({ ...FOUND_ONCE, ...board.once });
 // Chosen first, then pinned, then the order of arrival (or the owner's).
@@ -993,7 +1315,8 @@ function publicEntry(e) {
 async function foundList(env, cors) {
   const board = await readBoard(env, 30000);
   const list = inOrder(board.list.filter((e) => e.state === "shown")).map(publicEntry);
-  const response = json(200, { v: board.v, once: onceFor(board), list }, cors);
+  const { name, ...once } = onceFor(board); // (the names' switch is not about books)
+  const response = json(200, { v: board.v, once, list }, cors);
   response.headers.set("Cache-Control", "public, max-age=60");
   return response;
 }
@@ -1148,22 +1471,45 @@ async function sendIn(request, env, cors) {
   if (body === null) return json(400, { error: "bad_data" }, cors);
   const { entry, by, field } = await readFound(env, body);
   if (!entry) return json(400, field ? { error: "bad_field", field } : { error: "bad_data" }, cors);
+  if (body.key !== undefined && !isKey(body.key)) return json(400, { error: "bad_field", field: "key" }, cors);
+  const lock = body.key === undefined ? "" : await keyHash("found", entry.id, body.key);
   return changeBoard(env, async (board) => {
     const old = board.list.find((e) => e.id === entry.id);
-    // The same book or address is one entry. Nobody is told that one is there that does not show.
-    if (old) return { answer: json(200, old.state === "shown" ? { id: old.id, status: "shown", again: true } : { id: old.id, status: "waiting" }, cors) };
+    // The same book or address is one entry. Nobody is told why one that is there does not show.
+    if (old) {
+      const mine = lock ? { mine: old.key === lock } : {};
+      return { answer: json(200, old.state === "shown" ? { id: old.id, status: "shown", again: true, ...mine } : { id: old.id, status: "waiting", ...mine }, cors) };
+    }
     if (sentToday(board) >= FOUND_A_DAY || board.list.length >= FOUND_MAX) return { answer: json(429, { error: "full" }, cors) };
-    // What the owner once removed waits for the owner, whatever the switch.
+    // What the owner once removed, or its sender took back after a report, waits for the owner, whatever the switch.
     const once = onceFor(board);
-    const state = once[entry.kind] && once[by] && !board.gone[entry.id] ? "shown" : "waiting";
+    const state = once[entry.kind] && once[by] && !board.gone[entry.id] && !(board.back || {})[entry.id] ? "shown" : "waiting";
     if (state === "waiting" && board.list.filter((e) => e.state === "waiting").length >= FOUND_WAITING_MAX) return { answer: json(429, { error: "full" }, cors) };
     if (!(await underLimit(request, "found", FOUND_EACH, DAY_MS))) {
       return { answer: json(429, { error: "slow_down" }, { ...cors, "Retry-After": "86400" }) };
     }
-    board.list.push({ ...entry, day: today(), at: newAt(board, entry.id), state, rank: newRank(board), pin: 0, chosen: 0, kept: 0 });
+    board.list.push({ ...entry, day: today(), at: newAt(board, entry.id), state, rank: newRank(board), pin: 0, chosen: 0, kept: 0, ...(lock ? { key: lock } : {}) });
     board.sent = sentToday(board) + 1;
     board.day = today();
-    return { save: true, answer: json(200, { id: entry.id, status: state }, cors) };
+    return { save: true, answer: json(200, { id: entry.id, status: state, ...(lock ? { mine: true } : {}) }, cors) };
+  });
+}
+
+// A sender takes his own entry back.
+async function takeBack(id, request, env, cors) {
+  if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+  if (!FOUND_ID.test(id)) return json(404, { error: "not_found" }, cors);
+  if (!(await underLimit(request, "ftake", TAKES))) return slowDown(cors, 3600);
+  const key = await sentKey(request);
+  if (!key) return json(400, { error: "bad_data" }, cors);
+  const lock = await keyHash("found", id, key);
+  return changeBoard(env, async (board) => {
+    const entry = board.list.find((e) => e.id === id);
+    if (!entry || !entry.key || entry.key !== lock) return { answer: notYours(cors) };
+    const reported = entry.state === "hidden" || entry.over || marks(await env.SHARES.get("fr:" + id, { type: "json" })).length;
+    if (reported) board.back = marked(board.back, id, Date.now(), FOUND_BACK_MAX);
+    board.list = board.list.filter((e) => e.id !== id);
+    return { save: true, answer: json(200, { ok: true }, cors) };
   });
 }
 
@@ -1183,8 +1529,8 @@ async function reportFound(id, request, env, cors) {
     if (!entry) return { answer: json(404, { error: "not_found" }, cors) };
     const ok = json(200, { ok: true }, cors);
     if (entry.kept || entry.chosen) return { answer: ok }; // the owner has looked
-    const who = (await sha((ownerKey(env) || "") + " f " + id + " " + address(request))).slice(0, 16);
-    const reports = (await env.SHARES.get("fr:" + id, { type: "json" })) || [];
+    const who = await reporter(env, "f " + id, request);
+    const reports = marks(await env.SHARES.get("fr:" + id, { type: "json" }));
     if (!reports.includes(who) && reports.length < REPORTS_TO_HIDE) {
       reports.push(who);
       await patient(() => env.SHARES.put("fr:" + id, JSON.stringify(reports), { expirationTtl: REPORT_KEEP_S }));
@@ -1206,7 +1552,7 @@ async function reportFound(id, request, env, cors) {
 
 async function foundDesk(env) {
   const board = await readBoard(env);
-  const of = (state) => board.list.filter((e) => e.state === state);
+  const of = (state) => board.list.filter((e) => e.state === state).map(forDesk);
   return json(200, {
     once: onceFor(board),
     today: sentToday(board),
@@ -1219,7 +1565,7 @@ async function foundDesk(env) {
 // The switches. They act on what is sent from now on; what waits keeps waiting.
 async function foundSwitch(request, env) {
   const body = await readJson(request, 200);
-  if (!body || !FOUND_KINDS.includes(body.kind) || typeof body.on !== "boolean") return json(400, { error: "bad_data" }, {});
+  if (!body || !Object.hasOwn(FOUND_ONCE, body.kind) || typeof body.on !== "boolean") return json(400, { error: "bad_data" }, {});
   return changeBoard(env, async (board) => {
     board.once = { ...onceFor(board), [body.kind]: body.on };
     return { own: true, answer: json(200, { ok: true, once: board.once }, {}) };
@@ -1238,9 +1584,7 @@ async function foundAct(request, env) {
     const ok = { save: true, answer: json(200, { ok: true }, {}) };
     if (action === "no" || action === "remove") {
       board.list = board.list.filter((e) => e.id !== id);
-      board.gone[id] = Math.max(Date.now(), entry.at || 0);
-      const all = Object.entries(board.gone);
-      if (all.length > FOUND_GONE_MAX) board.gone = Object.fromEntries(all.sort((a, b) => b[1] - a[1]).slice(0, FOUND_GONE_MAX));
+      board.gone = marked(board.gone, id, Math.max(Date.now(), entry.at || 0), FOUND_GONE_MAX);
       ok.own = true;
       await env.SHARES.delete("fr:" + id);
     } else if (action === "yes") {
@@ -1281,6 +1625,305 @@ async function foundAdd(request, env) {
   });
 }
 
+// ---------- names for books ----------
+//
+// A visitor gives a book a name of their own; anyone who types it gets the code
+// it stands for. One KV value for each name, "n:<name>" (a ":" never occurs in
+// a share id): { c: the code, k: the secret kept hashed together with the name,
+// at, u, w: 1 while it waits for the owner }. Only the code is kept, never a text.
+// The secret is made on the visitor's device; whoever has it may point the name
+// elsewhere, rename it or delete it. The owner can remove a name (anybody can take
+// it again then) or block it. "nd" counts the changes of the day, added up
+// in lumps by each instance. Whether a new name leads anywhere at once or waits
+// for the owner is the "name" switch beside those of "Found by visitors", and the
+// names the owner has blocked stand there too (in "fo", written by the owner
+// only: a change sent at the same moment cannot undo a block).
+//
+// Costs: a lookup 1 read, and 1 of "fo" once a minute in each instance. Taking: 4
+// reads, 1 write (and a write of "nd" for every 5th change). Pointing: 3 reads,
+// 1 write. Renaming: 5 reads, 1 write, 1 delete. Deleting: 2 reads, 1 delete.
+// Nothing lists but the owner's desk.
+
+const NAME_PATH = /^\/n\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
+const NAME_SHAPE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const NAME_MIN = 3;
+const NAME_MAX = 40;
+const NAME_CODE_MAX = 130;
+const NAMES_RESERVED = ["admin", "owner", "help", "lobby", "library", "babel", "library-of-babel", "librarian", "official", "moderator",
+  "support", "name", "names", "share", "home", "menu", "map", "settings", "desk", "found", "test", "null", "undefined"];
+const NAMES_A_DAY = 200; // changes of names, everybody together: each one costs a write
+const NAMES_LUMP = 5;
+const NAMES_EACH = 5; // new names a day, from one visitor
+const NAME_CHANGES = 20; // a day: one visitor must not use up the day for all
+const NAMES_BLOCKED = 1000;
+const NAME_READS = 600; // an hour: enough for anyone who types, slow for trying out all words
+const NAME_TRIES = 60; // an hour, taken or not
+const NAME_ASKS = 200; // "is it mine", an hour
+const NAMES_SHOWN = 300; // on the desk
+const namesWritten = new Map(); // name -> { rec, or null when deleted; t }
+let nameCounting = { day: "", here: 0 }; // changes not yet added to "nd"
+const nameLine = line();
+const nameHash = (name, secret) => sha("babel name " + name + " " + secret);
+
+// Does this read as a share code? Its two check characters fit (see share.js).
+function readsAsCode(name) {
+  const d = Array.from(name.replaceAll("-", "").toUpperCase(), (c) => ALPHABET.indexOf(c));
+  if (d.length < 3 || d.includes(-1)) return false;
+  let a = 0, b = 0, power = 1;
+  for (const v of d) {
+    a = (a + v) % 31;
+    b = (b + v * power) % 31;
+    power = (power * 3) % 31;
+  }
+  return !a && !b;
+}
+
+// "" or why nobody can have this name. A name has a letter, so it is never a
+// floor or a book number, and does not read as a share code. share.js has the same rules.
+function nameProblem(name) {
+  if (typeof name !== "string" || name.length < NAME_MIN || name.length > NAME_MAX || !NAME_SHAPE.test(name)) return "shape";
+  if (!/[a-z]/.test(name)) return "digits";
+  if (readsAsCode(name)) return "code";
+  return NAMES_RESERVED.includes(name) ? "reserved" : "";
+}
+
+// A share code as a name may keep it, or null.
+function nameCode(value) {
+  const code = cleanCode(value);
+  if (code === null || code.length > NAME_CODE_MAX) return null;
+  if (code[0] === "~") {
+    const extra = code.split("~")[2];
+    const at = extra ? openCode(extra) : null;
+    return extra && (!at || at.kind !== CODE_AT) ? null : code;
+  }
+  const got = openCode(code);
+  return got && got.kind !== CODE_AT && got.kind <= CODE_FALL ? code : null;
+}
+
+async function getName(env, name) {
+  const stored = await env.SHARES.get("n:" + name, { type: "json" });
+  const mine = namesWritten.get(name);
+  if (!mine || Date.now() - mine.t > SETTLE_MS || (stored && stored.u > mine.t)) return stored;
+  return mine.rec;
+}
+
+function noteName(name, rec) {
+  namesWritten.delete(name);
+  namesWritten.set(name, { rec, t: rec ? rec.u : Date.now() });
+  if (namesWritten.size > 500) namesWritten.delete(namesWritten.keys().next().value);
+}
+
+async function putName(env, name, rec) {
+  const { k, ...seen } = rec;
+  await patient(() => env.SHARES.put("n:" + name, JSON.stringify(rec), { metadata: seen }));
+  noteName(name, rec);
+}
+
+async function dropName(env, name) {
+  await env.SHARES.delete("n:" + name);
+  noteName(name, null);
+}
+
+// May one more change be made today? Returns the function that counts it, or null.
+async function nameRoom(env) {
+  const day = today();
+  if (nameCounting.day !== day) nameCounting = { day, here: 0 };
+  const stored = await env.SHARES.get("nd", { type: "json" });
+  const before = stored && stored.day === day ? stored.n : 0;
+  if (before + nameCounting.here >= NAMES_A_DAY) return null;
+  return async () => {
+    nameCounting.here++;
+    if (nameCounting.here < NAMES_LUMP) return;
+    const n = before + nameCounting.here;
+    nameCounting.here = 0;
+    try {
+      await env.SHARES.put("nd", JSON.stringify({ day, n }));
+    } catch (e) {
+      // The change itself is made; the count is only approximate anyway.
+    }
+  };
+}
+
+const namesAtOnce = (own) => own.once.name !== false;
+const nameBlocked = (own, name) => Object.hasOwn(own.block, name);
+
+const nameStatus = (rec) => (rec.w ? "waiting" : "shown");
+
+async function nameRead(name, request, env, cors) {
+  // Nothing is read for what can never be a name.
+  if (nameProblem(name)) return json(200, { held: true }, cors);
+  if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+  if (!(await underLimit(request, "nread", NAME_READS))) return slowDown(cors, 3600);
+  const [rec, own] = await Promise.all([getName(env, name), readOwn(env, OWNER_AGE_MS)]);
+  // held: waiting or blocked. It cannot be taken, and nothing more is said.
+  const held = nameBlocked(own, name) || (rec && rec.w);
+  const response = json(200, held ? { held: true } : rec ? { code: rec.c } : { free: true }, cors);
+  if (rec && !held) response.headers.set("Cache-Control", "public, max-age=30");
+  return response;
+}
+
+// The body of a change, within its size and with only the fields named; or the refusal.
+async function nameBody(request, fields, cors) {
+  if (Number(request.headers.get("Content-Length") || 0) > 1000) return { no: json(413, { error: "too_big" }, cors) };
+  const body = await readJson(request, 1000);
+  if (body === undefined) return { no: json(413, { error: "too_big" }, cors) };
+  if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).every((k) => fields.includes(k))) {
+    return { no: json(400, { error: "bad_data" }, cors) };
+  }
+  if (!isKey(body.secret)) return { no: json(400, { error: "bad_data" }, cors) };
+  return { body };
+}
+
+const nameBad = (cors, field) => json(400, { error: "bad_field", field }, cors);
+const nameTaken = (cors) => json(409, { error: "taken" }, cors);
+
+// Writes a new name, then reads it again from the store: if somebody else's
+// writing is there, they have it. false: taken.
+async function claim(env, name, rec) {
+  await putName(env, name, rec);
+  const there = await env.SHARES.get("n:" + name, { type: "json" });
+  if (there && there.k !== rec.k && there.u >= rec.u) {
+    noteName(name, there);
+    return false;
+  }
+  return true;
+}
+
+async function nameTake(request, env, cors) {
+  if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+  // Before anything is read from the store.
+  if (!(await underLimit(request, "ntry", NAME_TRIES))) return slowDown(cors, 3600);
+  const { body, no } = await nameBody(request, ["name", "code", "secret"], cors);
+  if (no) return no;
+  const { name } = body;
+  const why = nameProblem(name);
+  if (why) return why === "reserved" ? nameTaken(cors) : nameBad(cors, "name");
+  const code = nameCode(body.code);
+  if (code === null) return nameBad(cors, "code");
+  const k = await nameHash(name, body.secret);
+  return nameLine(env, async () => {
+    const [old, own] = await Promise.all([getName(env, name), readOwn(env)]);
+    if (nameBlocked(own, name) || (old && old.k !== k)) return nameTaken(cors);
+    // Sent again, after an answer that was lost.
+    if (old && old.c === code) return json(200, { name, status: nameStatus(old) }, cors);
+    const count = await nameRoom(env);
+    if (!count) return json(429, { error: "full" }, cors);
+    if (!(await underLimit(request, old ? "nchange" : "nname", old ? NAME_CHANGES : NAMES_EACH, DAY_MS))) return slowDown(cors, 86400);
+    const now = Date.now();
+    const rec = { c: code, k, at: old ? old.at : now, u: now };
+    if (!namesAtOnce(own)) rec.w = 1;
+    if (old) await putName(env, name, rec);
+    else if (!(await claim(env, name, rec))) return nameTaken(cors);
+    await count();
+    return json(200, { name, status: nameStatus(rec) }, cors);
+  });
+}
+
+async function nameChange(name, request, env, cors) {
+  if (!hasStore(env)) return json(500, { error: "setup" }, cors);
+  if (!(await underLimit(request, "nask", NAME_ASKS))) return slowDown(cors, 3600);
+  const { body, no } = await nameBody(request, ["do", "secret", "code", "to"], cors);
+  if (no) return no;
+  const act = body.do;
+  if (!["mine", "point", "rename", "delete"].includes(act)) return json(400, { error: "bad_data" }, cors);
+  if (act !== "mine" && !(await underLimit(request, "ntry", NAME_TRIES))) return slowDown(cors, 3600);
+  if (nameProblem(name)) return act === "mine" ? json(200, { mine: false }, cors) : notYours(cors);
+  let code = null, to = "";
+  if (act === "point" && (code = nameCode(body.code)) === null) return nameBad(cors, "code");
+  if (act === "rename") {
+    to = body.to;
+    const why = nameProblem(to);
+    if (why) return why === "reserved" ? nameTaken(cors) : nameBad(cors, "to");
+  }
+  const k = await nameHash(name, body.secret);
+  return nameLine(env, async () => {
+    const [rec, own] = await Promise.all([getName(env, name), readOwn(env, act === "mine" ? OWNER_AGE_MS : 0)]);
+    // A wrong secret, a blocked name and no name at all are answered alike.
+    if (!rec || nameBlocked(own, name) || rec.k !== k) return act === "mine" ? json(200, { mine: false }, cors) : notYours(cors);
+    if (act === "mine") return json(200, { mine: true, code: rec.c, status: nameStatus(rec) }, cors);
+    if (act === "point" && code === rec.c) return json(200, { name, status: nameStatus(rec) }, cors);
+    if (act === "rename" && to === name) return json(200, { name, status: nameStatus(rec) }, cors);
+    if (act === "delete") {
+      // Not held back by the counts of the day: taking a name away must work.
+      await dropName(env, name);
+      return json(200, { ok: true }, cors);
+    }
+    if (!(await underLimit(request, "nchange", NAME_CHANGES, DAY_MS))) return slowDown(cors, 86400);
+    const count = await nameRoom(env);
+    if (!count) return json(429, { error: "full" }, cors);
+    const next = { ...rec, u: Date.now() };
+    if (code !== null) next.c = code;
+    // Something new to show: it waits again while names wait for the owner.
+    if (namesAtOnce(own)) delete next.w;
+    else next.w = 1;
+    if (act === "point") await putName(env, name, next);
+    else {
+      const other = await getName(env, to);
+      next.k = await nameHash(to, body.secret);
+      if (nameBlocked(own, to) || (other && other.k !== next.k)) return nameTaken(cors);
+      if (!(await claim(env, to, next))) return nameTaken(cors);
+      await dropName(env, name);
+    }
+    await count();
+    return json(200, { name: to || name, status: nameStatus(next) }, cors);
+  });
+}
+
+// ---------- names for books: the desk ----------
+
+async function namesDesk(env) {
+  const all = new Map();
+  let cursor;
+  do {
+    const page = await env.SHARES.list({ prefix: "n:", cursor });
+    for (const key of page.keys) if (key.metadata) all.set(key.name.slice(2), key.metadata);
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  for (const [name, mine] of namesWritten) {
+    if (Date.now() - mine.t > SETTLE_MS) continue;
+    if (!mine.rec) all.delete(name);
+    else if (!all.has(name) || mine.rec.u > all.get(name).u) all.set(name, mine.rec);
+  }
+  const own = await readOwn(env);
+  const rows = [...all].filter(([name]) => !nameBlocked(own, name)).map(([name, r]) => ({ name, code: r.c || "", at: r.at, u: r.u, waiting: !!r.w })).sort((a, b) => b.u - a.u);
+  const shown = rows.filter((r) => !r.waiting);
+  return json(200, {
+    once: namesAtOnce(own),
+    waiting: rows.filter((r) => r.waiting),
+    shown: shown.slice(0, NAMES_SHOWN),
+    total: shown.length,
+    blocked: Object.entries(own.block).map(([name, at]) => ({ name, code: "", at, u: at })).sort((a, b) => b.u - a.u),
+  }, {});
+}
+
+async function nameAct(request, env) {
+  const body = await readJson(request, 300);
+  const { action, name } = body || {};
+  if (!["yes", "remove", "block", "unblock"].includes(action) || typeof name !== "string" || name.length > NAME_MAX || !NAME_SHAPE.test(name)) {
+    return json(400, { error: "bad_data" }, {});
+  }
+  return nameLine(env, async () => {
+    if (action === "block" || action === "unblock") {
+      const answer = await changeBoard(env, async (board) => {
+        if (action === "unblock" && !nameBlocked(board, name)) return { answer: json(404, { error: "not_found" }, {}) };
+        if (action === "block") board.block = marked(board.block, name, Date.now(), NAMES_BLOCKED);
+        else delete board.block[name];
+        return { own: true, answer: json(200, { ok: true }, {}) };
+      });
+      if (action === "block") await dropName(env, name);
+      return answer;
+    }
+    const rec = await getName(env, name);
+    if (!rec) return json(404, { error: "not_found" }, {});
+    if (action === "yes") {
+      const next = { ...rec, u: Date.now() };
+      delete next.w;
+      await putName(env, name, next);
+    } else await dropName(env, name);
+    return json(200, { ok: true }, {});
+  });
+}
+
 // ---------- free limits ----------
 
 // Cloudflare's free limits, checked in its documentation on 2026-12-23. The
@@ -1294,12 +1937,14 @@ const LIMITS = [
   ["kvDelete", "Deletes (refused or removed paintings)", 1000, ""],
   ["kvList", "Lists (only this owner page)", 1000, ""],
   ["kvBytes", "Room used by long links and paintings", 1e9, "b"],
-  ["doRequests", "Live lobby requests", 100000, ""],
-  ["doDuration", "Live lobby running time", 13000, "s"],
-  ["doRowsRead", "Live lobby database reads", 5000000, ""],
-  ["doRowsWritten", "Live lobby database writes", 100000, ""],
-  ["doBytes", "Room used by the live lobby", 5e9, "b"],
+  ["doRequests", "Live lobby and visitors: requests", 100000, ""],
+  ["doDuration", "Live lobby and visitors: running time", 13000, "s"],
+  ["doRowsRead", "Live lobby and visitors: database reads", 5000000, ""],
+  ["doRowsWritten", "Live lobby and visitors: database writes", 100000, ""],
+  ["doBytes", "Room used by the live lobby and the visitors", 5e9, "b"],
   ["books", "Real books: searches and texts fetched today (the game's own limit)", BOOKS_A_DAY, ""],
+  ["pToday", "Pictures handed in or changed today", PICTURES_A_DAY, ""],
+  ["nToday", "Names taken or changed today (about)", NAMES_A_DAY, ""],
   ["fToday", "Books sent in today (Found by visitors)", FOUND_A_DAY, ""],
   ["fKept", "Books kept in Found by visitors", FOUND_MAX, ""],
 ];
@@ -1317,8 +1962,10 @@ function ownCounts() {
   return own;
 }
 
-// The same env, with the store's operations counted.
-function counted(env) {
+// The same env, with the store's operations counted, and finish(promise): what has
+// begun goes on, also when the visitor has gone.
+function counted(plain, ctx) {
+  const env = ctx && ctx.waitUntil ? { ...plain, finish: (work) => ctx.waitUntil(work) } : plain;
   const kv = env.SHARES;
   if (!kv || typeof kv.getWithMetadata !== "function") return env;
   const count = (method, kind) => (...args) => {
@@ -1447,7 +2094,8 @@ async function limits(env) {
   if (!usage || usage.day !== day || usage.key !== key || now >= usage.until) {
     const entry = { day, key, at: now, until: now + CACHE_MS, read: readAnalytics(token, account, day) };
     usage = entry;
-    entry.read.then((r) => { if (r.problems.length) entry.until = now + CACHE_FAILED_MS; });
+    const done = entry.read.then((r) => { if (r.problems.length) entry.until = now + CACHE_FAILED_MS; });
+    if (env.finish) env.finish(done);
   }
   const { at, read } = usage;
   const { used, problems } = await read;
@@ -1819,7 +2467,7 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
 .bar i{display:block;height:100%;background:#7fa66a}
 .warn{color:#f0b040}.warn .bar i{background:#e0982a}
 .bad{color:#ff7b6b}.bad .bar i{background:#e0503f}
-#relimit,#switch,#seen{width:100%;margin-top:10px}
+#relimit,#switch,#seen,#nswitch,#nblockgo{width:100%;margin-top:10px}#nblock{margin-top:10px}#names h3{font-size:17px;margin:0 0 4px}
 #mode{border:1px solid #4a3f2e;border-radius:10px;padding:10px;margin-bottom:12px}
 .new{display:inline-block;margin-right:6px;padding:0 6px;border-radius:5px;background:#f0b040;color:#15120e;font-size:13px}
 [hidden]{display:none!important}
@@ -1848,6 +2496,14 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
 </section>
 <button id="refresh" type="button">Refresh</button>
 <button id="rebuild" type="button" hidden>Rebuild the wall</button>
+<section id="names" class="card">
+<h3>Names for books</h3>
+<div class="info" id="nnow"></div>
+<button id="nswitch" type="button"></button>
+<input id="nblock" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A name to block" aria-label="A name to block">
+<button id="nblockgo" type="button">Block this name</button>
+<div id="nlist"></div>
+</section>
 <h2 id="hw"></h2><div id="waiting"></div>
 <h2 id="hr"></h2><div id="reported"></div>
 <h2 id="hs"></h2><div id="shown"></div>
@@ -1950,6 +2606,51 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
     return box;
   }
 
+  var namesOnce = true;
+  function nact(label, action, name, sure) {
+    var b = el("button", "", label), armed = false;
+    b.type = "button";
+    b.onclick = function () {
+      if (sure && !armed) {
+        armed = true; b.textContent = "Tap again";
+        setTimeout(function () { armed = false; b.textContent = label; }, 3000);
+        return;
+      }
+      run(function () { return call("/owner/nact", { action: action, name: name }); });
+    };
+    return b;
+  }
+  function nameCards(data) {
+    var out = [];
+    [["waiting", "Waiting"], ["shown", "In use"], ["blocked", "Blocked"]].forEach(function (s) {
+      var list = data[s[0]];
+      if (!list.length) return;
+      out.push(el("div", "title", s[1] + " (" + (s[0] === "shown" ? data.total : list.length) + ")"));
+      list.forEach(function (n) {
+        var box = el("div", "card"), row = el("div", "row");
+        box.dataset.name = n.name;
+        box.append(el("div", "title", n.name));
+        if (n.code) box.append(el("div", "info", n.code));
+        if (s[0] === "blocked") row.append(nact("Unblock", "unblock", n.name));
+        else {
+          if (s[0] === "waiting") row.append(nact("Approve", "yes", n.name));
+          row.append(nact("Remove", "remove", n.name, true), nact("Block", "block", n.name, true));
+        }
+        box.append(row);
+        out.push(box);
+      });
+    });
+    return out;
+  }
+  function names() {
+    return call("/owner/names").then(function (r) { return r.json(); }).then(function (data) {
+      namesOnce = data.once;
+      $("nnow").textContent = "New names: " + (namesOnce ? "work at once" : "wait for me");
+      $("nswitch").textContent = namesOnce ? "Make names wait for me" : "Let names work at once";
+      $("nlist").replaceChildren.apply($("nlist"), nameCards(data));
+    }).catch(function () { $("nnow").textContent = "Names not read."; });
+  }
+
   function load() {
     return call("/owner/list").then(function (r) { return r.json(); }).then(function (data) {
       auto = data.auto; seen = data.seen;
@@ -1972,6 +2673,7 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
       $("login").hidden = true;
       $("panel").hidden = false;
       if (first) limits();
+      names();
     });
   }
 
@@ -2044,6 +2746,11 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
   $("switch").onclick = function () { run(function () { return call("/owner/setting", { auto: !auto }); }); };
   $("seen").onclick = function () { run(function () { return call("/owner/seen", {}); }); };
   $("rebuild").onclick = function () { run(function () { return call("/owner/rebuild", {}); }); };
+  $("nswitch").onclick = function () { run(function () { return call("/owner/fswitch", { kind: "name", on: !namesOnce }); }); };
+  $("nblockgo").onclick = function () {
+    var v = $("nblock").value.trim().toLowerCase();
+    if (v) run(function () { return call("/owner/nact", { action: "block", name: v }).then(function (r) { $("nblock").value = ""; return r; }); });
+  };
 })();
 </script></body></html>`;
 
@@ -2126,7 +2833,7 @@ async function door(request, env, origin) {
 
   if (typeof body.w === "string") {
     if (!(await mayEnter(request, await sameKey(body.w, key)))) return nothing();
-    return json(200, { t: await sign(key, Date.now() + TOKEN_MS), u: TOKEN_MS, c: DESK_CODE }, cors);
+    return json(200, { t: await sign(key, Date.now() + TOKEN_MS), u: TOKEN_MS, c: DESK_CODE + VISITS_DESK }, cors);
   }
 
   if (typeof body.t !== "string" || typeof body.p !== "string" || !(await goodToken(body.t, key))) return nothing();
@@ -2277,12 +2984,62 @@ function fload() {
   return call("flist").then(function (r) { return r.json(); }).then(floadInto).catch(function () { fsay.textContent = "Not read."; });
 }
 
+// Names for books: what visitors have called their books.
+var nsec = el("div", "sec"), nsay = el("div", "info"), nswitch = btn("", "wide"), nblock = el("input"), nblockgo = btn("Block this name", "wide"), nlists = el("div"), namesOnce = true;
+nblock.placeholder = "A name to block"; nblock.setAttribute("aria-label", "A name to block"); nblock.autocomplete = "off";
+nsec.append(el("h3", "", "Names for books"), nsay, nswitch, nblock, nblockgo);
+nswitch.onclick = function () { run(function () { return call("fswitch", { kind: "name", on: !namesOnce }); }); };
+nblockgo.onclick = function () {
+  var v = nblock.value.trim().toLowerCase();
+  if (v) run(function () { return call("nact", { action: "block", name: v }).then(function (r) { nblock.value = ""; return r; }); });
+};
+function nact(label, what, name, sure) {
+  var b = btn(label), armed = false;
+  b.onclick = function () {
+    if (sure && !armed) {
+      armed = true; b.textContent = "Tap again";
+      setTimeout(function () { armed = false; b.textContent = label; }, 3000);
+      return;
+    }
+    run(function () { return call("nact", { action: what, name: name }); });
+  };
+  return b;
+}
+function ncard(n, kind) {
+  var box = el("div", "card"), row = el("div", "row");
+  box.dataset.name = n.name;
+  box.append(el("div", "title", n.name));
+  if (n.code) box.append(el("div", "info", n.code));
+  if (kind === "blocked") row.append(nact("Unblock", "unblock", n.name));
+  else {
+    if (kind === "waiting") row.append(nact("Approve", "yes", n.name));
+    row.append(nact("Remove", "remove", n.name, true), nact("Block", "block", n.name, true));
+  }
+  box.append(row);
+  return box;
+}
+function nload() {
+  return call("names").then(function (r) { return r.json(); }).then(function (data) {
+    namesOnce = data.once;
+    nsay.textContent = "New names: " + (namesOnce ? "work at once" : "wait for me");
+    nswitch.textContent = namesOnce ? "Make names wait for me" : "Let names work at once";
+    nlists.replaceChildren();
+    [["waiting", "Waiting"], ["shown", "In use"], ["blocked", "Blocked"]].forEach(function (s) {
+      var grid = el("div", "grid"), list = data[s[0]];
+      grid.dataset.names = s[0];
+      grid.append.apply(grid, list.map(function (n) { return ncard(n, s[0]); }));
+      nlists.append(el("h4", "", s[1] + " (" + (s[0] === "shown" ? data.total : list.length) + ")"), grid);
+    });
+  }).catch(function () { nsay.textContent = "Not read."; });
+}
+
 var lim = el("div", "sec"), reset = el("div", "info"), source = el("div", "info"), bars = el("div"), problems = el("div", "info"), relimit = btn("Refresh limits", "wide");
 lim.append(el("h3", "", "Free limits today"), reset, source, bars, problems,
   el("div", "info", "A daily limit that runs out stops only that part until midnight UTC (the calls limit stops both servers). Room used does not reset."), relimit);
 desk.append(top, say, mode, rebuild);
 lists.forEach(function (l) { desk.append(l.h, l.grid); });
 desk.append(el("h4"), fsec, flists, fform);
+desk.append(el("h4"), nsec, nlists);
 desk.append(el("h4"), lim);
 rebuild.hidden = true; mark.hidden = true;
 root.append(css, tabs, desk);
@@ -2402,7 +3159,7 @@ function load() {
     mark.textContent = "Mark all " + fresh + " NEW as seen";
     rebuild.hidden = !data.wrong;
     say.textContent = data.wrong ? "The wall does not match the saved paintings (" + data.wrong + "). Rebuild it." : "";
-  }).then(fload);
+  }).then(function () { nload(); return fload(); });
 }
 
 var resetAt = 0, skew = 0, reading = false;

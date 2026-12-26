@@ -31,7 +31,7 @@ async function breath(job) {
 async function inPieces(gen, job, each, what) {
   let t = performance.now(), r, n = 0; for (;;) { n++;
     const a = performance.now(), was = scene3; if (job === 'world') scene3 = true; try { r = gen.next(); } finally { if (job === 'world') scene3 = was; } const b = performance.now();      // outside the steps the rest of the game sees no 3D view (scene3), as before it was built
-    /*@dev*/ if (b - a > 20) AHEAD.slow.push([START.step, what || '', n, Math.round(b - a)]); /*@/dev*/ if (veiled() && b - a > AHEAD.worst) { AHEAD.worst = Math.round(b - a); AHEAD.worstAt = job + ' ' + (START.steps || 0); } if (job === 'world') { START.steps = (START.steps || 0) + 1; if (b - a > (START.worst || 0)) { START.worst = Math.round(b - a); START.worstAt = START.steps; } }
+    /*@dev*/ if (b - a > 15) AHEAD.slow.push([Math.round(a), Math.round(b - a), what || START.step, n]); /*@/dev*/ if (veiled() && b - a > AHEAD.worst) { AHEAD.worst = Math.round(b - a); AHEAD.worstAt = job + ' ' + (START.steps || 0); } if (job === 'world') { START.steps = (START.steps || 0) + 1; if (b - a > (START.worst || 0)) { START.worst = Math.round(b - a); START.worstAt = START.steps; } }
     if (r.done) return r.value; if (r.value === 'wait') t = await breath(job); else if (r.value && each) { await each(r.value); t = performance.now(); } if (performance.now() - t > pieceMs(job)) t = await breath(job);
   }
 }
@@ -64,7 +64,7 @@ async function aheadGo() { // called when the first screen has the game behind i
   if (Object.values(JOBS).every(j => j.there() || j.bad())) { AHEAD.state = 'done'; return; }
   AHEAD.state = 'run'; AHEAD.t0 = performance.now(); const lost = PACE.lost;
   try {
-    await nap(350); for (const job of aheadFirst() === 'lobby' ? ['lobby', 'world'] : ['world', 'lobby']) {
+    LK.load(); await nap(350); for (const job of aheadFirst() === 'lobby' ? ['lobby', 'world'] : ['world', 'lobby']) {
       const J = JOBS[job]; if (J.there() || J.bad() || aheadNot(job)) continue; AHEAD.job = job;
       while (!veiled() || document.hidden) { if (!FP.on) return; await nap(300); }      // he has gone in meanwhile: this goes on when he comes back
       const at = performance.now(); if (job === 'world') await breath(job); await J.make(); if (J.there()) AHEAD.t[job] = [Math.round(at - AHEAD.t0), Math.round(performance.now() - AHEAD.t0)];
@@ -79,8 +79,19 @@ window.BabelAhead = AHEAD;
 (function () { // dev: what was made ready behind the first screen, when, and which steps took long; and to let the device try again after a hang or a lost picture
   const ref = typeof document !== 'undefined' && document.getElementById('dNpcFreeze'); if (!ref) return; const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<button type="button" id="dAhead">Ready ahead: what happened</button><button type="button" id="dAheadNew">Forget why it was left out</button><button type="button" id="dAheadOff">Leave it out now (reloads)</button>'; ref.parentNode.parentNode.appendChild(row);
   const $$ = id => document.getElementById(id), sec = v => (v / 1000).toFixed(1) + ' s';
-  $$('dAhead').onclick = () => showOut(JSON.stringify({ state: AHEAD.state, 'left out because': AHEAD.why || undefined, kept: LS.get('aheadNo', null) || undefined, 'library ready from, to': AHEAD.t.world && AHEAD.t.world.map(sec), 'lobby ready from, to': AHEAD.t.lobby && AHEAD.t.lobby.map(sec), 'longest step behind the first screen, ms': [AHEAD.worst, AHEAD.worstAt], 'steps over 20 ms': AHEAD.slow, marks: START.marks, shaders: START.log, times: LK.times }, null, 1), 'What was made ready, and when');
+  $$('dAhead').onclick = () => showOut(JSON.stringify({ state: AHEAD.state, 'left out because': AHEAD.why || undefined, kept: LS.get('aheadNo', null) || undefined, 'library ready from, to': AHEAD.t.world && AHEAD.t.world.map(sec), 'lobby ready from, to': AHEAD.t.lobby && AHEAD.t.lobby.map(sec), 'longest step behind the first screen, ms': [AHEAD.worst, AHEAD.worstAt], 'steps over 15 ms (when, how long, what, which)': AHEAD.slow, marks: START.marks, shaders: START.log, times: LK.times }, null, 1), 'What was made ready, and when');
   $$('dAheadNew').onclick = () => { LS.set('aheadNo', null); toast('The next time the page is opened, the library is made ready ahead again.', 3500); };
   $$('dAheadOff').onclick = () => { const u = new URL(location.href); if (AHEAD.on) u.searchParams.set('ahead', '0'); else u.searchParams.delete('ahead'); location.href = u.href; };
+  // The measured waits as a small line at the lower edge (a test version switches it on by itself: window.__waits): the first picture, when the first screen answers a tap, when both places are ready
+  // behind it, and how long the last way took from the tap (or the door) until the other place stood there
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'dWaits'; b.textContent = 'Show the measured waits'; row.appendChild(b); const W = AHEAD.waits = { on: !!window.__waits || LS.get('waits', 0), tap: 0, place: '', way: '' }, box = document.createElement('div'); box.id = 'waitsLine'; box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = 'position:fixed;z-index:60;left:0;right:0;bottom:0;pointer-events:none;text-align:center;font:11px/1.35 Oswald,sans-serif;letter-spacing:.02em;color:#ffe9bd;background:rgba(10,8,6,.72);padding:1px 6px calc(1px + env(safe-area-inset-bottom,0px))'; const paint = () => { const e = performance.getEntriesByType('paint').find(x => x.name === 'first-contentful-paint'); return e ? e.startTime : 0; };
+  window.addEventListener('click', () => { W.tap = performance.now(); }, true); const ended = () => !!$('loading') && $('loading').classList.contains('hidden') && !(parseFloat(($('lobFade') || { style: {} }).style.opacity) > 0);
+  const where = () => FP.on ? 'the first screen' : LOB.on && ended() && !LOB.leaving ? 'the lobby' : START.done && !LOB.on && !LOB.opening && ended() ? 'the library' : '';
+  const look = () => { if (LOB.leaving && !W.door) { W.door = 1; if (performance.now() - W.tap > 400) W.tap = performance.now(); }      // walked through the door: from then on
+    const p = where(); if (p && p !== W.place) { if (W.place && p !== 'the first screen' && W.tap) W.way = 'Into ' + p + ': ' + sec(performance.now() - W.tap); W.place = p; W.door = 0; } if (W.on) requestAnimationFrame(look); };
+  const draw = () => { if (!W.on) { box.remove(); return; } if (!box.parentNode) document.body.appendChild(box); const t = (k, n) => { const v = AHEAD.t[k]; return v ? n + ' ready ' + sec(AHEAD.t0 + v[1]) : AHEAD.state === 'run' ? n + ' \u2026' : ''; };
+    const s = [['First picture ' + sec(paint()), 'answers a tap ' + sec(Math.max(paint(), W.answers || 0)), t('world', 'library'), t('lobby', 'lobby'), AHEAD.state === 'no' ? 'nothing made ready: ' + AHEAD.why : ''].filter(Boolean).join(' \u00b7 '), W.way].filter(Boolean).join('<br>'); if (box._html !== s) box.innerHTML = box._html = s; setTimeout(draw, 300); };
+  W.answers = FP.upAt || 0; const go = () => { if (W.on) { look(); draw(); } }; b.onclick = () => { W.on = !W.on; LS.set('waits', W.on ? 1 : 0); b.classList.toggle('on', !!W.on); go(); }; b.classList.toggle('on', !!W.on); setTimeout(go, 0);
 })();
 /*@/dev*/

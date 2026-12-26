@@ -775,7 +775,7 @@ window.BabelKeys = (function () {
     'freported', 'reported', 'seed', 'nonudge', 'open', 'timeRate',
     'giver', 'collas'];   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
-  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'ahead', 'aheadNo', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
+  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'ahead', 'aheadNo', 'waits', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
     'stored', 'unsaved', 'filed', 'nudged'];
   const EACH = ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last'];   // of the device, but about one player's things: one for each
   // IndexedDB 'babel-look2', store 'places': all of it is the player's. These are the kinds of name there are
@@ -2755,6 +2755,7 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
     if (/^(last|library|lobby)$/.test(own) && !(own === 'last' && !fp.isBack)) { fp.direct = own; $('plFirst').classList.remove('hidden'); }
     else if (wait) { fp.late = setTimeout(() => { fp.late = 0; fp.show(); }, 700); fp.on = true; } else fp.show();
   }
+  fp.upAt = performance.now();      // from here on it answers
 }
 
 })();
@@ -5718,15 +5719,15 @@ function lkTexture(name) {
 }
 const picBlob = async url => { const m = /^data:([^;,]*);base64,/.exec(url); return m ? new Blob([b64u8(url.slice(m[0].length))], { type: m[1] }) : (await fetch(url)).blob(); };
 function lkLoadImages() {
-  const has = typeof ART_IMG !== 'undefined' ? ART_IMG : {};
-  return Promise.all(Object.keys(LKIMG).map(n => new Promise(res => {
+  const has = typeof ART_IMG !== 'undefined' ? ART_IMG : {}, one = (n, i) => new Promise(r => setTimeout(r, i * 3)).then(() => new Promise(res => {      // one after the other: unpacking the text they are written in is work, too
     const t = lkTexture(n), done = im => { t.image = im; t.needsUpdate = true; res(); };
     if (!has[n]) { done(lkStandIn(n)); return; }
     const plain = () => { const im = new Image(); im.onload = () => { (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => n === 'leather' ? lkSlopes(im) : im).then(done); }; im.onerror = () => done(lkStandIn(n)); im.src = has[n]; };
     if (n === 'leather' || typeof createImageBitmap === 'undefined' || window.__plainPics) { plain(); return; }
     // unpacked away from the page's own thread, and upside down already, as the chip wants it: handing it over is then a mere copy (an <img> is unpacked once more while it is handed over)
     picBlob(has[n]).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' })).then(im => { if (!im.width) throw 0; t.flipY = false; done(im); }).catch(plain);
-  })));
+  }));
+  return Promise.all(Object.keys(LKIMG).map(one));
 }
 // the leather comes as a height picture (grey, small). Worked out once here, some rows at a time: R, G = how the surface tilts across and up, B = how high it lies
 async function lkSlopes(im) {
@@ -7115,7 +7116,7 @@ function* farLayoutSteps(t) {
 function* farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to the pieces and return a function that takes the picture again (clock, day sign)
   const scn = farPicture.scn || (farPicture.scn = new THREE.Scene()), made = [];
   for (const o of objs) {
-    const om = objMatrix(o, t), px = om.elements[12];
+    yield; const om = objMatrix(o, t), px = om.elements[12];
     const have = PART.t === t && PART.geo && PART.geo.get(o);      // while the library is being built its shapes are there already (libSteps), else they are made for this
     (have || lkBaked(o, SEGT.matSrc(o, t), partsFor(o, t, true))).forEach(p => {
       let geo = p.geo; if (p.books || p.mat.opacity < 0.5) return;   // clear glass would be written into the picture as solid: it hid the face of the clock
@@ -8069,7 +8070,7 @@ async function aheadGo() { // called when the first screen has the game behind i
   if (Object.values(JOBS).every(j => j.there() || j.bad())) { AHEAD.state = 'done'; return; }
   AHEAD.state = 'run'; AHEAD.t0 = performance.now(); const lost = PACE.lost;
   try {
-    await nap(350); for (const job of aheadFirst() === 'lobby' ? ['lobby', 'world'] : ['world', 'lobby']) {
+    LK.load(); await nap(350); for (const job of aheadFirst() === 'lobby' ? ['lobby', 'world'] : ['world', 'lobby']) {
       const J = JOBS[job]; if (J.there() || J.bad() || aheadNot(job)) continue; AHEAD.job = job;
       while (!veiled() || document.hidden) { if (!FP.on) return; await nap(300); }      // he has gone in meanwhile: this goes on when he comes back
       const at = performance.now(); if (job === 'world') await breath(job); await J.make(); if (J.there()) AHEAD.t[job] = [Math.round(at - AHEAD.t0), Math.round(performance.now() - AHEAD.t0)];
@@ -8108,8 +8109,8 @@ const startMark = step => { if (step !== START.step) START.marks.push([step, Mat
 async function bootWorld() {
   startMark('building');
   await inPieces(libSteps(function* () { yield 'shaders'; }), 'world', async ask => {
-    if (ask === 'shaders') { startMark('shaders'); await shaderAsk(matList(), true); await breath('world'); startMark('pictures'); }
-    if (ask === 'draw') { startMark('first use'); const rest = !later('things', async () => { await shaderAsk(await inPieces(warmSteps(false, true), 'world', null, 'warmSteps')); await drawEach(); }), there = shaderAsk(await inPieces(warmSteps(true, rest), 'world', null, 'warmSteps')); there.catch(() => { }); await inPieces(npcPlans(!!NPC.hold), 'world', null, 'npcPlans'); await there; await drawEach(); await breath('world'); }      // while the driver works: what the people do today
+    if (ask === 'shaders') { startMark('shaders'); await shaderAsk(matList(), true); await chipDone(20000); await breath('world'); startMark('pictures'); }
+    if (ask === 'draw') { startMark('first use'); const rest = !later('things', async () => { await shaderAsk(await inPieces(warmSteps(false, true), 'world', null, 'warmSteps')); await drawEach(); }), there = shaderAsk(await inPieces(warmSteps(true, rest), 'world', null, 'warmSteps')); there.catch(() => { }); await inPieces(npcPlans(!!NPC.hold), 'world', null, 'npcPlans'); await there; await drawEach(); await breath('world'); if (rest) await inPieces(useSteps(), 'world', null, 'useSteps'); }      // while the driver works: what the people do today
   });
   scene3 = true; if (!START.sized) { START.sized = true; window.addEventListener('resize', resize); } resize();
 }
@@ -10606,20 +10607,22 @@ const PI_ = {}; PARTS.forEach((k, i) => PI_[k] = i);
 const PICK = new Set(['torso', 'head', 'thighL', 'thighR']);
 const HANDB = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0)), CBOOK = [-.036, .001 - GEO.BOOK.W / 2, 0]; // a carried book in the hand's frame: its spine in the palm
 let _npcG = null;
-function npcGeo() { // shapes and materials, made once
-  if (_npcG) return _npcG; const L = npcGeo.L || PG.light(), M = (rough, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: 0xffffff, roughness: rough, metalness: 0, vertexColors: true }, o || {})); m.defines = Object.assign({}, m.defines, { PEOPLE: '', FADES: '' }); return m; };
-  const two_ = { side: THREE.DoubleSide }, skin = M(.55, two_), cloth = M(.95, two_), hair = M(.6, two_), paper = M(.85, { map: PG.printTex() }), page = M(.85, { side: THREE.DoubleSide, map: PG.printTex() }), ware = M(.35), hide = lkFinish(M(.42), 'leather'), gilt = lkFinish(M(.34, { metalness: 1 }), 'gilt'), g = {}; hide.color.set(LK.FINISH.leather.base); gilt.color.set(LK.FINISH.gilt.base);
+const npcGeo = () => _npcG || runAll(npcGeoSteps());
+function* npcGeoSteps() { // shapes and materials, made once
+  const L = npcGeo.L || PG.light(), M = (rough, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: 0xffffff, roughness: rough, metalness: 0, vertexColors: true }, o || {})); m.defines = Object.assign({}, m.defines, { PEOPLE: '', FADES: '' }); return m; };
+  yield; const two_ = { side: THREE.DoubleSide }, skin = M(.55, two_), cloth = M(.95, two_), hair = M(.6, two_), paper = M(.85, { map: PG.printTex() }), page = M(.85, { side: THREE.DoubleSide, map: PG.printTex() }), ware = M(.35), hide = lkFinish(M(.42), 'leather'), gilt = lkFinish(M(.34, { metalness: 1 }), 'gilt'), g = {}; hide.color.set(LK.FINISH.leather.base); gilt.color.set(LK.FINISH.gilt.base);
   for (const k of ['torsoM', 'torsoF', 'robeM', 'robeF', 'headM', 'headF']) if (PN.light(k)) L[k] = PN.light(k);
-  const cb = PG.closedBook().applyMatrix4(HANDB), D = (name, part, geo, mat, per) => { g[name] = { name, part: [].concat(part).map(k => PI_[k]), geo, mat, per: per || 1 }; };
+  yield; const cb = PG.closedBook().applyMatrix4(HANDB), D = (name, part, geo, mat, per) => { g[name] = { name, part: [].concat(part).map(k => PI_[k]), geo, mat, per: per || 1 }; };
   ['torsoM', 'torsoF', 'robeM', 'robeF'].forEach(k => D(k, 'torso', L[k], cloth)); D('headM', 'head', L.headM, skin); D('headF', 'head', L.headF, skin);
   HAIRS.forEach(k => { const z = PN.light('hair' + k), q = z && z.index.count < 330 ? z : L['hair' + k]; if (q) D('hair' + k, 'hair', q, hair); }); if (PN.light('beard')) D('beard', 'hair', PN.light('beard'), hair);
+  yield;
   // limbs come from the detailed bodies (right side, mirrored for the left); the simple lofts stand in if those are missing
   const limbs = (name, a, b, piece, alt, mat) => { const q = PN.light(piece); if (!q) { D(name, [a, b], alt, mat, 2); return; } D(name + 'R', b, q, mat); D(name + 'L', a, PN.light(piece, true), mat); };
-  for (const F of ['M', 'F', 'S']) { limbs('uarm' + F, 'uArmL', 'uArmR', 'uarm' + F, L.uarm, cloth); limbs('fslv' + F, 'fArmL', 'fArmR', 'fslv' + F, L.fsleeve, cloth); } limbs('farm', 'fArmL', 'fArmR', 'farm', L.farm, skin); limbs('hand', 'handL', 'handR', 'hand', L.hand, skin);
-  limbs('thigh', 'thighL', 'thighR', 'thigh', L.thigh, cloth); for (const s of [-1, 1]) { const e = s < 0 ? 'L' : 'R'; D('bare' + e, 'bare' + e, L.shinB, skin); D('skirt' + e, 'thigh' + e, L.skirt(s, .2)[0], cloth); for (const [n, hem] of [['smockM', .252], ['smockF', .300], ['tunicM', .075], ['tunicF', .085], ['skirt', .158]]) D(n + 'low' + e, 'low' + e, L.skirt(s, hem)[1], cloth); } /* as long as the detailed ones */ D('shin', ['shinL', 'shinR'], L.shin, cloth, 2); limbs('shinB', 'shinL', 'shinR', 'shinB', L.shinB, skin); limbs('foot', 'footL', 'footR', 'foot', L.foot, skin);
-  D('book', 'book', PG.openBook(4, 'pages'), [paper, gilt]); D('bookC', 'book', PG.openBook(4, 'cover'), hide); D('spoon', 'spoon', PG.spoon(), ware);
-  { const sh = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: PG.shadowTex(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '', FADES: '' }); D('shadow', 'shadow', sh, mt); } D('page', 'page', PG.turningPage(), page); D('cbook', 'cbook', cb.clone().translate(CBOOK[0], CBOOK[1], CBOOK[2]), [hide, gilt]); D('item', 'item', PG.bowl(12), ware); const bc = (TPL.objects.find(o => /Blanket$/.test(o.id)) || {}).color; D('cover', 'cover', PN.blanket('coverL', bc) || PG.lightBlanket(), cloth); if (PN.ready) { D('coverN', 'cover', PN.blanket('cover', bc), lkFinish(M(.95), 'wool')); D('bookN', 'book', PG.openBook(9, 'pages'), [paper, gilt]); }
-  _npcG = { L, g, M, mats: { skin, cloth, hair, paper, page, ware, hide, gilt } }; return _npcG;
+  yield; for (const F of ['M', 'F', 'S']) { limbs('uarm' + F, 'uArmL', 'uArmR', 'uarm' + F, L.uarm, cloth); limbs('fslv' + F, 'fArmL', 'fArmR', 'fslv' + F, L.fsleeve, cloth); } limbs('farm', 'fArmL', 'fArmR', 'farm', L.farm, skin); limbs('hand', 'handL', 'handR', 'hand', L.hand, skin);
+  yield; limbs('thigh', 'thighL', 'thighR', 'thigh', L.thigh, cloth); for (const s of [-1, 1]) { const e = s < 0 ? 'L' : 'R'; D('bare' + e, 'bare' + e, L.shinB, skin); D('skirt' + e, 'thigh' + e, L.skirt(s, .2)[0], cloth); for (const [n, hem] of [['smockM', .252], ['smockF', .300], ['tunicM', .075], ['tunicF', .085], ['skirt', .158]]) D(n + 'low' + e, 'low' + e, L.skirt(s, hem)[1], cloth); } /* as long as the detailed ones */ D('shin', ['shinL', 'shinR'], L.shin, cloth, 2); limbs('shinB', 'shinL', 'shinR', 'shinB', L.shinB, skin); limbs('foot', 'footL', 'footR', 'foot', L.foot, skin);
+  yield; D('book', 'book', PG.openBook(4, 'pages'), [paper, gilt]); D('bookC', 'book', PG.openBook(4, 'cover'), hide); D('spoon', 'spoon', PG.spoon(), ware);
+  yield; { const sh = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: PG.shadowTex(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '', FADES: '' }); D('shadow', 'shadow', sh, mt); } yield; D('page', 'page', PG.turningPage(), page); D('cbook', 'cbook', cb.clone().translate(CBOOK[0], CBOOK[1], CBOOK[2]), [hide, gilt]); D('item', 'item', PG.bowl(12), ware); const bc = (TPL.objects.find(o => /Blanket$/.test(o.id)) || {}).color; yield; D('cover', 'cover', PN.blanket('coverL', bc) || PG.lightBlanket(), cloth); yield; if (PN.ready) { D('coverN', 'cover', PN.blanket('cover', bc), lkFinish(M(.95), 'wool')); D('bookN', 'book', PG.openBook(9, 'pages'), [paper, gilt]); }
+  if (_npcG) return _npcG; _npcG = { L, g, M, mats: { skin, cloth, hair, paper, page, ware, hide, gilt } }; return _npcG;
 }
 const PROXY = { torso: 'torsoM', head: 'headM', hair: 'hairShort', uArm: 'uarm', fArm: 'farm', hand: 'hand', thigh: 'thigh', shin: 'shin', low: 'shin', bare: 'shin', foot: 'foot' };   // plain shapes for the crosshair
 function npcRebuild() {
@@ -10963,7 +10966,7 @@ function* npcAgain() {
 }
 function* npcShapes() { // the pieces everybody is made of (npcGeo): kept once they are made
   if (_npcG) return; PN.pieces(); yield; const S = ['torsoM', 'torsoF', 'robeM', 'robeF', 'headM', 'headF', 'beard'].concat(HAIRS.map(k => 'hair' + k)); for (const k of S) { PN.light(k); yield; }
-  for (const k of ['uarmM', 'uarmF', 'uarmS', 'fslvM', 'fslvF', 'fslvS', 'farm', 'hand', 'thigh', 'shinB', 'foot']) { PN.light(k); PN.light(k, true); yield; } npcGeo.L = PG.light(); yield; npcGeo();
+  for (const k of ['uarmM', 'uarmF', 'uarmS', 'fslvM', 'fslvF', 'fslvS', 'farm', 'hand', 'thigh', 'shinB', 'foot']) { PN.light(k); PN.light(k, true); yield; } npcGeo.L = PG.light(); yield; PG.printTex(); yield; yield* npcGeoSteps();
 }
 function npcRender() {
   if (!NPC.parts || !lib || NPC.hold && !NEAR.one) return; NPC.frame++; if (NPC.fadeT) { const u = Math.min(1, (performance.now() - NPC.fadeT) / 600); LK.U.uPAll.value = u; if (u === 1) NPC.fadeT = 0; }
@@ -17533,7 +17536,7 @@ void main() {
 
 // ---------- the light: taken out of its packed form ----------
 async function ldLight(gi, B) { // -> { V: 2 a corner, L: 2 a dot }
-  const open = async (s, n, w) => { const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)), d = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), o = new Uint8Array(n * 2); for (let c = 0; c < 2; c++) { let v = 0; for (let i = 0; i < n; i++) { v = i % w ? (v + d[c * n + i]) & 255 : d[c * n + i]; o[i * 2 + c] = v; } } return o; };
+  const open = async (s, n, w) => { const u = b64u8(s); await lobBreath(); const d = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), o = new Uint8Array(n * 2); for (let c = 0; c < 2; c++) { let v = 0; for (let i = 0; i < n; i++) { if ((i & 32767) === 32767) await lobBreath(); v = i % w ? (v + d[c * n + i]) & 255 : d[c * n + i]; o[i * 2 + c] = v; } } return o; };
   if (!gi || gi.nv !== B.nv || typeof DecompressionStream === 'undefined') return { V: new Uint8Array(B.nv * 2).fill(120), L: new Uint8Array(B.LM.W * B.LM.H * 2).fill(120) };
   return { V: await open(gi.V, B.nv, 3), L: await open(gi.L, B.LM.W * B.LM.H, B.LM.W) };
 }
@@ -17645,7 +17648,7 @@ const WALL = { page: 1, pages: 1, total: 0, list: new Array(12).fill(null), stat
 const WALLORD = [4, 5, 3, 6, 2, 7, 1, 0, 10, 9, 11, 8];      // the frame opposite the arch gets the first picture
 const wallStore = () => String(BUILD.store || '').replace(/\/+$/, '');
 const wallHung = () => LS.get('hung', []).filter(x => x && x.title != null && x.preview), wallNope = () => LS.get('reported', []);
-function wallInit() { const A = LOBBY.ART; WALL.d = new Uint8Array(A.W * A.H).fill(236); const t = LD.tex.art = new THREE.DataTexture(WALL.d, A.W, A.H, THREE.LuminanceFormat), full = renderer.capabilities.isWebGL2; Object.assign(t, { magFilter: THREE.LinearFilter, minFilter: full ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: full, unpackAlignment: 1, anisotropy: 4 }); for (let i = 0; i < 12; i++) wallPut(i, null); t.needsUpdate = true; }
+function* wallInit() { const A = LOBBY.ART; WALL.d = new Uint8Array(A.W * A.H).fill(236); const t = LD.tex.art = new THREE.DataTexture(WALL.d, A.W, A.H, THREE.LuminanceFormat), full = renderer.capabilities.isWebGL2; Object.assign(t, { magFilter: THREE.LinearFilter, minFilter: full ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: full, unpackAlignment: 1, anisotropy: 4 }); for (let i = 0; i < 12; i++) { yield; wallPut(i, null); } t.needsUpdate = true; }
 const wallMore = () => WALL.pages > 1, wallNext = () => WALL.pages > 1 ? 'The next 12' : 'More pictures';
 const wallMemory = new Map();   // a GIF of your own where the device keeps nothing: until the page is closed
 const wallKeptGif = async id => wallMemory.get(id) || await IDB.get('gal-' + id);
@@ -18317,15 +18320,17 @@ const lobEyes = () => LOB.on ? LOB.me : st;   // whose head a swipe turns (play.
 const lobEl = (tag, id, html, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; if (tag === 'button') e.type = 'button'; e.innerHTML = html || ''; return e; };
 
 // ---------- getting it ready. First what needs no graphics chip (this may run while the front page is up), then the rest ----------
-async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } if (veiled() && d > AHEAD.worst) { AHEAD.worst = Math.round(d); AHEAD.worstAt = 'lobby, ' + part; } if (performance.now() - t > (LOB.on ? 9 : pieceMs('lobby'))) t = LOB.on ? (await startPause(), performance.now()) : await breath('lobby'); } while (!r.done); return r.value; }
+// (while one is in the lobby, the light of a changed room is made in the same way: lobby-edit.js)
+const lobBreath = async () => { if (LOB.on) await startPause(); else await breath('lobby'); return performance.now(); };
+async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; }  if (veiled() && d > AHEAD.worst) { AHEAD.worst = Math.round(d); AHEAD.worstAt = 'lobby, ' + part; } if (performance.now() - t > (LOB.on ? 9 : pieceMs('lobby'))) t = await lobBreath(); } while (!r.done); return r.value; }
 function lobPrep() { // shapes, light, letters
   if (LOB.prep) return LOB.prep; const t0 = performance.now();
   return LOB.prep = (async () => {
     const lay = await lobLayout(), things = lay.things, pics = Promise.all([['marble', 1024], ['carpet', 512]].map(async ([n, s]) => { try { return typeof ART_IMG !== 'undefined' && ART_IMG[n] ? await ldImage(ART_IMG[n], s) : lkStandIn(n); } catch (e) { return lkStandIn(n); } })), fonts = Promise.all(['500 20px Oswald', '600 20px Cinzel', '600 20px Slip', '20px "Xanh Mono"'].map(f => document.fonts.load(f))).catch(() => { });
-    await breath('lobby');   // what the tap itself did is one stop, the building starts after a breath
-    const B = await lobRun(LOBBY.steps(things), 'shapes'), light = await ldLight(lay.gi, B); await fonts; await breath('lobby');
-    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, paper = cv(LOBBY.PAPER.S, LOBBY.PAPER.S), signs = cv(B.SG.W, B.SG.H), clock = cv(256, 341); ldPaper(paper.getContext('2d')); await breath('lobby');
-    mirPut(B); Object.assign(LOB, { B, light, paper, signs, clock, pics: await pics, lay }); LOB.sign = {}; LOB.put.clear(); lobShelves(); await breath('lobby'); lobSigns(true); LOB.times.prep = Math.round(performance.now() - t0);
+    await lobBreath();   // what the tap itself did is one stop, the building starts after a breath
+    const B = await lobRun(LOBBY.steps(things), 'shapes'), light = await ldLight(lay.gi, B); await fonts; await lobBreath();
+    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, paper = cv(LOBBY.PAPER.S, LOBBY.PAPER.S), signs = cv(B.SG.W, B.SG.H), clock = cv(256, 341); ldPaper(paper.getContext('2d')); await lobBreath();
+    mirPut(B); Object.assign(LOB, { B, light, paper, signs, clock, pics: await pics, lay }); LOB.sign = {}; LOB.put.clear(); lobShelves(); await lobBreath(); await lobRun(lobSignSteps(true), 'signs'); LOB.times.prep = Math.round(performance.now() - t0);
   })().catch(e => { LOB.prep = null; throw e; });
 }
 async function lobLayout() { let d = null; try { d = window.BabelStore ? await Promise.race([BabelStore.get('lobby'), new Promise(r => setTimeout(r, 1800))]) : null; } catch (e) { } return lobMerge(d); }
@@ -18341,11 +18346,11 @@ async function lobMake() {
   await lobPrep(); if (LOB.built) return; const t0 = performance.now(); if (!START.busy || START.done) START.step = 'the lobby';
   if (!renderer) { LK.load(); if (!await init3DSoon('lobby')) throw new Error('no 3D here'); }
   LOB.times.gl = Math.round(performance.now() - t0); const B = LOB.B, low = !renderer.capabilities.isWebGL2, small = low ? { generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping } : null;
-  LD.tex.marble = ldTexture(LOB.pics[0], { flipY: false }); LD.tex.carpet = ldTexture(LOB.pics[1], { flipY: false }); LD.tex.paper = ldTexture(LOB.paper); LD.tex.signs = ldTexture(LOB.signs); LD.tex.clock = ldTexture(LOB.clock, Object.assign({ generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }, small)); wallInit();
-  await lobRun(ldSteps(B, LOB.light), 'buffers'); await breath('lobby'); ldBooks([...LOB.put.keys()]); await breath('lobby'); LD.cam = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 60); LD.cam.rotation.order = 'YXZ'; await lobRun(mirBuild(), 'the glass'); lobClock(true); LOB.times.buffers = Math.round(performance.now() - t0);
-  const one = LD.batches[0]; if (!await shadersFirst([one, LD.halo, lobSkinWarm(), MIR.glass].concat(mirSimple() ? [MIR.still] : []), null, 60000, 8)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
-  const gl = renderer.getContext(); for (const p of renderer.info.programs) if (gl.getProgramParameter(p.program, gl.LINK_STATUS) === false && !gl.isContextLost()) throw new Error('the shader of the lobby does not work here: ' + gl.getProgramInfoLog(p.program));
-  await breath('lobby'); await lobRun(lobWarm(), 'first use'); ldTime(LOB.env = lkDayLevel(st.time)); await lobRun(ldMirror(), 'mirror'); await chipDone(20000); LOB.built = true; LOB.times.ready = Math.round(performance.now() - t0);
+  LD.tex.marble = ldTexture(LOB.pics[0], { flipY: false }); LD.tex.carpet = ldTexture(LOB.pics[1], { flipY: false }); LD.tex.paper = ldTexture(LOB.paper); LD.tex.signs = ldTexture(LOB.signs); LD.tex.clock = ldTexture(LOB.clock, Object.assign({ generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }, small)); await lobRun(wallInit(), 'pictures');
+  await lobRun(ldSteps(B, LOB.light), 'buffers'); await lobBreath(); ldBooks([...LOB.put.keys()]); await lobBreath(); LD.cam = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 60); LD.cam.rotation.order = 'YXZ'; await lobRun(mirBuild(), 'the glass'); await lobBreath(); lobClock(true); await lobBreath(); LOB.times.buffers = Math.round(performance.now() - t0);
+  const own = [LD.batches[0], LD.halo, lobSkinWarm(), MIR.glass].concat(mirSimple() ? [MIR.still] : []); if (!await shadersFirst(own, null, 60000, 8)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
+  const gl = renderer.getContext(); for (const o of own) for (const p of askedFor(o.material)) if (gl.getProgramParameter(p.program, gl.LINK_STATUS) === false && !gl.isContextLost()) throw new Error('the shader of the lobby does not work here: ' + gl.getProgramInfoLog(p.program));
+  await lobBreath(); await lobRun(lobWarm(), 'first use'); await lobBreath(); ldTime(LOB.env = lkDayLevel(st.time)); await lobRun(ldMirror(), 'mirror'); await chipDone(20000); LOB.built = true; LOB.times.ready = Math.round(performance.now() - t0);
 }
 function* lobWarm() { // each picture goes to the chip by itself, with a breath between
   for (const k of ['light', 'marble', 'carpet', 'paper', 'signs', 'art', 'clock']) { if (LD.tex[k]) renderer.initTexture(LD.tex[k]); yield; }
@@ -18439,8 +18444,9 @@ function lobDrawing() { // the page on the easel: rings, drawn with letters
   if (lobFace) return lobFace; const S = ' .:-=+*#%@'; return lobFace = Array.from({ length: 40 }, (_, y) => Array.from({ length: 80 }, (_, x) => { const u = (x - 39.5) / 40, v = (y - 19.5) / 20, r = Math.hypot(u, v), a = Math.atan2(v, u); if (r > 0.97) return ' '; const k = 0.5 + 0.5 * Math.sin(r * 15 - a * 3); return S[Math.max(0, Math.min(9, Math.round(k * k * (1.1 - 0.5 * r) * 9)))]; }).join(''));
 }
 function lobText(q) { const k = q.key, t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
-function lobSigns(all) { // draws again what has changed
-  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
+const lobSigns = all => { runAll(lobSignSteps(all)); };
+function* lobSignSteps(all) { // draws again what has changed
+  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; yield; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
 function lobClock(force) { // the wall clock and the day under it, once a minute of the library's time
   const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
@@ -20662,7 +20668,7 @@ async function boot(hot) {
   if (FP.late) { clearTimeout(FP.late); FP.late = 0; if (!again) FP.show(); } else if (!again && !FP.on && hot && hot.recipe && START.tries) { FP.show(); document.body.classList.add('infront'); } if (again && FP.on) { FP.skip(); document.body.classList.remove('infront'); }
   if (FP.direct && (START.tries || again)) { FP.direct = null; $('plFirst').classList.add('hidden'); if (!again) { FP.show('home'); document.body.classList.add('infront'); } }   // the last start broke off: not straight into the next one
   if (BUILD.kind !== 'app') try { const t = BabelStore.layout.unpack(await BabelStore.get('layout')); if (t) { TPL = t; G = TPL.g; } } catch (e) { logError('The saved room layout could not be used: ' + e.message); }   // before anything is built from it
-  startWorker(); workerGo(); if (FP.wantIn || FP.direct || FP.on && !aheadNot()) LK.load();      // the pictures are unpacked beside the page's own thread while the rest of this goes on
+  startWorker(); workerGo(); if (FP.wantIn || FP.direct) LK.load();      // the pictures are unpacked beside the page's own thread while the rest of this goes on
   const tm = LK.times = {}; LS.set('autoLevel', 1);   // nothing of the 3D view is touched here: that begins when he goes in (worldGo, start.js)
   
   const saved = (hot && hot.recipe) ? hot : LS.get('state', null);

@@ -132,7 +132,7 @@ ahead-lob-b       shared  130  ONLY=lob PART=2/2 node test/ahead.js $HTML
 ahead-both        shared  120  ONLY=both,turn node test/ahead.js $HTML
 ahead-lost        shared  120  ONLY=hide,lost node test/ahead.js $HTML
 ahead-pc          shared  100  SIZE=pc ONLY=rule,turn node test/ahead.js $HTML
-ahead-time        solo    240  LOOKONLY=1 ONLY=time node test/ahead.js $HTML
+ahead-time        solo    300  LOOKONLY=1 ONLY=time node test/ahead.js $HTML
 speed             solo    105  node test/speed.js $HTML
 lod               solo     55  node test/lod.js $HTML
 gif               solo    150  node test/gif.js

@@ -24,8 +24,8 @@ const startMark = step => { if (step !== START.step) START.marks.push([step, Mat
 async function bootWorld() {
   startMark('building');
   await inPieces(libSteps(function* () { yield 'shaders'; }), 'world', async ask => {
-    if (ask === 'shaders') { startMark('shaders'); await shaderAsk(matList(), true); await breath('world'); startMark('pictures'); }
-    if (ask === 'draw') { startMark('first use'); const rest = !later('things', async () => { await shaderAsk(await inPieces(warmSteps(false, true), 'world', null, 'warmSteps')); await drawEach(); }), there = shaderAsk(await inPieces(warmSteps(true, rest), 'world', null, 'warmSteps')); there.catch(() => { }); await inPieces(npcPlans(!!NPC.hold), 'world', null, 'npcPlans'); await there; await drawEach(); await breath('world'); }      // while the driver works: what the people do today
+    if (ask === 'shaders') { startMark('shaders'); await shaderAsk(matList(), true); await chipDone(20000); await breath('world'); startMark('pictures'); }
+    if (ask === 'draw') { startMark('first use'); const rest = !later('things', async () => { await shaderAsk(await inPieces(warmSteps(false, true), 'world', null, 'warmSteps')); await drawEach(); }), there = shaderAsk(await inPieces(warmSteps(true, rest), 'world', null, 'warmSteps')); there.catch(() => { }); await inPieces(npcPlans(!!NPC.hold), 'world', null, 'npcPlans'); await there; await drawEach(); await breath('world'); if (rest) await inPieces(useSteps(), 'world', null, 'useSteps'); }      // while the driver works: what the people do today
   });
   scene3 = true; if (!START.sized) { START.sized = true; window.addEventListener('resize', resize); } resize();
 }
