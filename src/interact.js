@@ -349,10 +349,8 @@ function aimShow() { // play.js calls this a few times a second
   const el = $('aim'); let hov = null;
   if (HOVER.on && !input.mouseLook && !pose) { const h = centerHit({ x: HOVER.x / innerWidth * 2 - 1, y: 1 - HOVER.y / innerHeight * 2 }); if (h && aimedBook(h)) hov = h; }
   aim = centerHit(); const html = hov ? bookLabel(hov, []) : aimLabel(aim);
-  aimPut(el, html);
-  el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!hov); $('cross').classList.toggle('hot', !hov && !!html);
-  if (hov) { const w = el.offsetWidth, h = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + h > innerHeight - 4 ? HOVER.y - h - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; }
-  else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';
+  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!hov); $('cross').classList.toggle('hot', !hov && !!html);
+  const r = hov || aim; NOTES.thing = html && !pose ? noteThing(r) : null; NOTES.x = hov ? HOVER.x : null; NOTES.y = HOVER.y; NOTES.picture = false; NOTES.of = hov || !r ? '' : r.o ? r.o.id : 'x'; notesLook(''); notesLay();   // where it stands: notes.js
 }
 // what stands under the crosshair: the thing, then what you can do with it (up to four lines). What is in your hand has its own buttons
 function aimLabel(r) {

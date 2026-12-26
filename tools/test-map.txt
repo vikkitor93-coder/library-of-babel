@@ -3,18 +3,19 @@
 # A file that no line matches gets everything. Every line that matches counts. Made from what each test loads and uses; keep it up to date.
 ^src/(profile|keys)\.js$                  : profile found front-read site
 ^src/(app|front|front-page|mybooks|store|found|lobby-mp)\.js$ : profile
-^src/lobby\.js$                        : lobby lobbyclick
+^src/notes\.js$                         : notes titles lobbyclick body-say mp-first lens ui hover
+^src/lobby\.js$                        : lobby lobbyclick notes
 ^src/lobby-(geo|gi|draw)\.js$          : lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
 ^src/lobby-(bake|edit)\.js$            : lobby-phone-gep lobby-pc-gep lobby-mirror
 ^src/lobby-wall\.js$                   : lobby-phone-gep lobby-pc-gep gif-gallery paint-share
 ^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp body-cost body-proto lobby-mirror
-^src/lobby-mp\.js$                     : mp body-proto body-say
+^src/lobby-mp\.js$                     : mp body-proto body-say notes
 ^src/lobby-body\.js$                   : body lobby-mirror-pack mp-first lobby-phone-gep
 ^src/lobby-move\.js$                   : body-stand body-proto lobby-phone-a lobby-pc-a lobbyclick
-^src/lobby-say\.js$                    : body-say mp-first
+^src/lobby-say\.js$                    : body-say mp-first notes
 ^src/lobby-show\.js$                   : body-stand body-cost
 ^src/lobby-(mirror|look)\.js$          : lobby-mirror mp lobby lobbyclick lobby-freeze
-^src/lobby\.css$                       : lobby-phone lobbyclick
+^src/lobby\.css$                       : lobby-phone lobbyclick notes
 ^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire endwall endcap
 ^src/look\.js$                         : world speed turn lod start moire
 ^src/far-check\.js$|^test/moirekit\.js$ : moire
@@ -28,7 +29,7 @@
 ^src/physics\.js$                      : fall railjump bottom-near edges-walls run
 ^src/fall-fast\.js$                    : fallfast bottom-near immersive-fall
 ^src/safe\.js$                         : bottom-far moire endwall-phone
-^src/interact\.js$                     : run books-clear lens carry
+^src/interact\.js$                     : run books-clear lens carry titles notes
 ^src/carry\.js$                        : carry
 ^src/play\.js$                         : ui run lens
 ^src/sound\.js$                        : sound
