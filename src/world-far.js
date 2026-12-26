@@ -289,7 +289,7 @@ vec4 farGlobe(vec3 o, float side, float y0, float ta, float te, bool chasm, floa
 }
 vec3 globeCol(vec4 g) { return uLampC[0] * mix(7.0, min(7.0, 2.3 / max(lum(uLampC[0]), 0.1)) * (1.0 - 0.58 * g.z * g.z), smoothstep(0.03, 0.012, g.w)); }      // small: a bright dot; large: opal glass, a little darker towards its rim, like the real one near you
 #define GLOBEROD (uDay * 0.25 + uNight * 0.3 + uLampC[0] * 0.055)
-#define GLOBEFEED(a) ((a) * min(1.0, lum(uLampC[0])) * 0.8)
+float globeFeed(float a, float px) { return a * min(1.0, lum(uLampC[0])) * 0.8 / (1.0 + (1.0 - clamp(uGS.w, 0.0, 1.0)) * px * (1.5 + 13.0 * px)); }      // what of it feeds the bloom, a: how much of the picture's pixel it is. At night, when every bit of it counts (look.js, POST.down0), the smaller ones feed it less
 // Seen as it is without a glass, a rest area's light at a slant is an even column from floor to floor (farLamp). Through the glass, where a floor is large in the picture, it is there where it truly
 // falls, or the column would run on over the floor edges, like a tube of light in front of them. How much of that: 0 .. 1 (by day the lamps add next to nothing: 0). It sets the lamps' place as well. fy: a pixel up and down, in metres
 float seeTrue(float fy) { float k = uTab.z * smoothstep(30.0, 60.0, uTab.w * uG.y / max(fy, 1e-4)); place = (1.0 - k) * vec2(shx, min(slt, 1.0)); return k * (1.0 - clamp(uGS.w, 0.0, 1.0)); }
@@ -473,7 +473,7 @@ void trace(float t0) {
       dimK = inTab ? vec3(1.0) : lkDim(min(ty, tz) * gL); go = 11;
     } else if (go == 11) { // the lamp of the rest area (farGlobe). free: what the floor edges in front have left of this pixel, and they are counted in it already
       go = min(ty, tz) > tB * 1.0001 ? 15 : 12;      // a hair of room: the lowest floor lies in the very plane of the ground, and rounding showed now one, now the other while falling
-      if (!inTab) { vec4 g = farGlobe(o, side, y0, t, tB, over, f); float a = g.x + g.y, k = min(1.0, a / max(free, 0.01)); if (a > 0.0) { layer(0, mix(GLOBEROD, globeCol(g), g.x / a), vec3(0.0), vec3(0.0), k); glow += GLOBEFEED(T * k * g.x / a); } }
+      if (!inTab) { vec4 g = farGlobe(o, side, y0, t, tB, over, f); float a = g.x + g.y, k = min(1.0, a / max(free, 0.01)); if (a > 0.0) { layer(0, mix(GLOBEROD, globeCol(g), g.x / a), vec3(0.0), vec3(0.0), k); glow += globeFeed(T * k * g.x / a, g.w); } }
     } else if (go == 12) { go = 13; if (uKio.z > 0.0 && kiosk(t, min(ty, tz), D, side, y0, away)) last = true; }
     else if (go == 14) {
       last = true; if (op < 0) { // the books behind the wooden frames
@@ -612,7 +612,7 @@ ${FAR_LAMP}void main() {
     if (m > 0.0) flat2 = lkTone(vec3(0.44) * E) * band(yr, fn, max(0.0, top - M * D), top) + (1.0 - lkTone(vec3(0.44) * E)) * clamp(uDay.x, 0.0, 1.0) * band(yr, fn, max(0.0, top - M * (uStrip.x + uStrip.z - R)), max(0.0, top - M * (uStrip.x - uStrip.z - R)));
     else { float a = min(M * uRun.x, top), b = min(M * uRun.y, top); flat2 = lkTone(vec3(0.62) * E) * (band(yr, fn, 0.0, min(M * D, top)) - band(yr, fn, a, b)) + lkTone(vec3(0.17, 0.165, 0.16) * E) * band(yr, fn, a, b); }
     c = mix(c, flat2 + wall * (1.0 - band(yr, fn, m > 0.0 ? max(0.0, top - M * D) : 0.0, m > 0.0 ? top : min(M * D, top))), far); }
-  if (g.x + g.y > 0.0) { float a = g.x + g.y, k = min(1.0, a / max(1.0 - slab, 0.01)) * uTab.z; c = mix(c, lkTone(mix(GLOBEROD, globeCol(g), g.x / a)), k); glow = GLOBEFEED(k * g.x / a) * (1.0 - rail.a); }
+  if (g.x + g.y > 0.0) { float a = g.x + g.y, k = min(1.0, a / max(1.0 - slab, 0.01)) * uTab.z; c = mix(c, lkTone(mix(GLOBEROD, globeCol(g), g.x / a)), k); glow = globeFeed(k * g.x / a * (1.0 - rail.a), g.w); }
   if (see > 0.0) E = mix(E, uDay + uNight * 0.75 + uLampC[0] * 0.05 * exp(-0.35 * abs((xr > 0.5 * L ? xr - L : xr) - uLampP[0].x)), see);      // the floor edge and the railing stand with their backs to the lamp: no light of what lies behind them
   c = mix(c, lkTone(rail.rgb * E), rail.a); if (uSeam > 0.5) c = mix(c, vec3(0.1, 0.25, 0.9) * lum(c) * 1.6, 0.35); gl_FragColor = vec4(lkSrgb(c), 1.0 - feedCode(glow));
 }`;
