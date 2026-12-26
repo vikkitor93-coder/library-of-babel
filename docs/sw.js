@@ -6,7 +6,7 @@
 //   and is never kept.
 // - KEEP false is the emergency switch (build.py --keep-off): this file then takes away every store and itself.
 'use strict';
-const VER = '2c7d633055', NO = +'1', KEEP = 'yes' === 'yes', FILES = JSON.parse('[["./", 952802, "5c82ea2816809cbb5048b6423e809342"], ["vendor/three.018ae7a581.js", 636675, "018ae7a581a72ae293ebab46949ab992"], ["a/game.d31a698b5e.js", 2447481, "d31a698b5e6a78ff54302bfb25d57e0d"], ["a/art.fd6caaee84.js", 2819218, "fd6caaee84380f8e3e8d4e102f362111"]]'), NAME = 'babel-keep-', MARK = './kept.json', BASE = new URL('./', self.location.href);
+const VER = 'b4dd71b28c', NO = +'1', KEEP = 'yes' === 'yes', FILES = JSON.parse('[["./", 952604, "1f02a4313ec2e2e8d41aa2b44a1b8d4e"], ["vendor/three.018ae7a581.js", 636675, "018ae7a581a72ae293ebab46949ab992"], ["a/game.fc194e396c.js", 2447583, "fc194e396c308446380a6a090f633bbd"], ["a/art.fd6caaee84.js", 2819218, "fd6caaee84380f8e3e8d4e102f362111"]]'), NAME = 'babel-keep-', MARK = './kept.json', BASE = new URL('./', self.location.href);
 const names = async () => (await caches.keys()).filter(k => k.startsWith(NAME));
 const mark = async n => { try { const r = await (await caches.open(n)).match(MARK); return r ? await r.json() : null; } catch (e) { return null; } };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -24,7 +24,7 @@ async function fill() {
 }
 // what is out there now, also asked for from here: so the emergency switch and a newer version reach a copy whose page does not run any more. No answer means: go on
 async function out() { try { const r = await fetch('version.json', { cache: 'no-store' }), j = r.ok ? await r.json() : null; return j && typeof j === 'object' ? j : {}; } catch (e) { return {}; } }
-async function leave() { await clear(); await self.registration.unregister(); }
+async function leave() { await clear(); self.registration.unregister().catch(() => { }); }      // not waited for: the browser takes it up only after the installing, and that would wait for it in turn
 const clear = async keep => { for (const n of await names()) if (!keep || !keep.includes(n)) await caches.delete(n); };
 self.addEventListener('install', e => e.waitUntil((async () => {
   if (KEEP && (await out()).keep === false) { await clear(); throw new Error('switched off'); }

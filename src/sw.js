@@ -24,7 +24,7 @@ async function fill() {
 }
 // what is out there now, also asked for from here: so the emergency switch and a newer version reach a copy whose page does not run any more. No answer means: go on
 async function out() { try { const r = await fetch('version.json', { cache: 'no-store' }), j = r.ok ? await r.json() : null; return j && typeof j === 'object' ? j : {}; } catch (e) { return {}; } }
-async function leave() { await clear(); await self.registration.unregister(); }
+async function leave() { await clear(); self.registration.unregister().catch(() => { }); }      // not waited for: the browser takes it up only after the installing, and that would wait for it in turn
 const clear = async keep => { for (const n of await names()) if (!keep || !keep.includes(n)) await caches.delete(n); };
 self.addEventListener('install', e => e.waitUntil((async () => {
   if (KEEP && (await out()).keep === false) { await clear(); throw new Error('switched off'); }

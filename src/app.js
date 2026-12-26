@@ -416,4 +416,5 @@ async function boot(hot) {
   window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => snapshotState());
 }
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(d => boot(d)); else boot(window.claude && window.claude.hot && window.claude.hot.data || window.BabelKeep && BabelKeep.carried && BabelKeep.carried.state || null);
+if (window.BabelKeep) BabelKeep.game = true;   // the last line: all of this script has run (keep.js)
 })();

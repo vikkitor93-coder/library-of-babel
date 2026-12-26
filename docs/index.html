@@ -774,7 +774,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "8e7039bf84", "ver": "2c7d633055"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "8e7039bf84", "ver": "b4dd71b28c"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -854,17 +854,17 @@ window.BabelKeep = (function () {
     parts = first; let there; K.art = new Promise(r => { there = r; });
     for (const src of first) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = src; document.head.appendChild(l); }
     painted().then(() => Promise.allSettled(first.map(part))).then(async l => {
-      const lost = l.find(x => x.reason) || !window.THREE && { reason: 'the engine did not start' }; if (!window.BabelStart || lost && !box('sessionStorage', AGAIN)) { if (await mend(lost ? lost.reason : 'the game did not start') || !window.BabelStart) return; }      // without the engine alone the game still has its map, its books and the search
-      if (!lost) box('sessionStorage', AGAIN, null); K.up = true; again(art).then(ok => { K.here = true; there(ok); if (!controlled()) setTimeout(check, 4000); }); if (controlled()) setTimeout(check, 400); });      // the first time only when everything is here: he does not wait for the store
+      const lost = l.find(x => x.reason); if (!K.game) { mend(lost ? lost.reason : 'the game did not start'); return; }      // K.game: set by the last line of the game's own script (app.js), so a part that came broken shows as well
+      box('sessionStorage', AGAIN, null); K.up = true; again(art).then(ok => { K.here = true; there(ok); if (!controlled()) setTimeout(check, 4000); }); if (controlled()) setTimeout(check, 400); });      // the first time only when everything is here: he does not wait for the store
   };
   const controlled = () => !!(sw && sw.controller);
-  // a part did not come, or came broken: once more from the net, without the store (true: the page loads again). If that does not help or there is no net, the first screen stays, and says so
+  // a part did not come, or came broken: once more from the net, without the store. If that does not help or there is no net, the first screen stays, and says so
   async function mend(err) {
     K.why = String(err && err.message || err); const n = +box('sessionStorage', AGAIN) || 0, j = await ask();
     if (j !== false && n < 2 && box('sessionStorage', AGAIN, String(n + 1))) {
       await drop(); await Promise.all(parts.map(f => fetch(f, { cache: 'reload' }).catch(() => { })));      // past the browser's own cache, which may hold the broken one
-      location.reload(); return true;
-    } if (window.BabelStart) return false;
+      location.reload(); return;
+    }
     if (window.FP && FP.placeDown) FP.placeDown(); say('Part of the game did not come. Check the connection.'); const b = document.createElement('button'); b.type = 'button'; b.id = 'keepAgain'; b.textContent = 'Try again'; b.onclick = () => { box('sessionStorage', AGAIN, null); location.reload(); };
     b.style.cssText = 'position:fixed;z-index:70;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);min-height:52px;padding:0 26px;font-size:18px'; document.body.appendChild(b);
   }
@@ -3880,6 +3880,6 @@ self.onmessage = function (e) {
 })();
 </script>
 
-<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.d31a698b5e.js"], "a/art.fd6caaee84.js");</script>
+<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.fc194e396c.js"], "a/art.fd6caaee84.js");</script>
 </body>
 </html>
