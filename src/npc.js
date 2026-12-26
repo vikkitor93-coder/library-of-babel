@@ -454,7 +454,8 @@ function npcNear(time) { // who gets a detailed body this frame
   NEAR.first = false; NPC.nearTris = 0; for (const q of NEAR.slots) if (q.e) { NPC.nearTris += q.body.tris; }
 }
 // what the hands do, by activity: [roll (palm turned down is plus), wrist bend back, finger curl, finger end curl, thumb across, thumb lifted off the palm]
-const HANDS = { rest: [.12, .05, .16, .22, .15], walk: [.10, .02, .22, .30, .20], carry: [0, 0, -.12, .10, .75], read: [0, 0, -.16, -.26, .95, .42], reach: [.1, .15, .05, .35, .5], lean: [.95, .10, .30, .45, .30], dangle: [.15, -.10, .75, 1.05, .8], sleep: [1.0, .05, .05, .10, .10], toilet: [1.25, .35, .10, .15, .10], sink: [.2, .1, .15, .20, .1], drink: [.8, .3, .25, .35, .3], bowl: [-1.25, .45, .10, .25, .2], spoon: [.7, .2, .75, .9, .9], stairs: [1.2, .4, .15, .2, .1], floor: [1.35, 1.0, .02, .05, .05] };
+const HANDS = { rest: [.12, .05, .16, .22, .15], walk: [.10, .02, .22, .30, .20], carry: [0, 0, -.12, .10, .75], read: [0, 0, -.16, -.26, .95, .42], reach: [.1, .15, .05, .35, .5], lean: [.95, .10, .30, .45, .30], dangle: [.15, -.10, .75, 1.05, .8], sleep: [1.0, .05, .05, .10, .10], toilet: [1.25, .35, .10, .15, .10], sink: [.2, .1, .15, .20, .1], drink: [.8, .3, .25, .35, .3], bowl: [-1.25, .45, .10, .25, .2], spoon: [.7, .2, .75, .9, .9], stairs: [1.2, .4, .15, .2, .1], floor: [1.35, 1.0, .02, .05, .05],
+  wave: [.10, -.05, -.06, -.04, .20], point: [1.10, .02, .02, .05, .25], run: [.10, .05, .80, .95, .70], lap: [1.25, .30, .14, .20, .12], open: [-1.0, .30, .10, .15, .10], stop: [1.35, .30, -.06, -.04, .20] };   // the last line: in the lobby (lobby-people.js)
 const _nqh = new THREE.Quaternion(), _hold = { f: [0, 0, 0], n: [0, 0, 0], z: [0, 0, 0], p: [0, 0, 0] };
 const _n = Array.from({ length: 10 }, () => new THREE.Matrix4()), _nq = Array.from({ length: 8 }, Q4), _nv = [V3(), V3(), V3(), V3()], ZAX = new THREE.Vector3(0, 0, 1), YAX = new THREE.Vector3(0, 1, 0);
 function rotOf(M, q) { _n[9].extractRotation(M); return q.setFromRotationMatrix(_n[9]); }
@@ -462,8 +463,9 @@ function rotOf(M, q) { _n[9].extractRotation(M); return q.setFromRotationMatrix(
 // thighs and its middle drops as a curtain to the seat, and the back lies flat on the seat: nothing goes below it.
 // At the railing (rail) the smock is pulled up: it ends just behind the balusters, which stand between the legs.
 // Bones that are not a joint are written straight into the skeleton: T is the trunk, R the pelvis at size 1.
-function skirtBones(set, out, side, T, H, K, h, C, w, rail) {
-  const t = T.elements, B = PN.B, dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14], up = smooth(Math.max(0, Math.min(1, (Math.atan2(-(dx * t[8] + dy * t[9] + dz * t[10]), -(dx * t[4] + dy * t[5] + dz * t[6])) - .55) / .65)));
+function thighUp(t, H, K) { const dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14]; return smooth(Math.max(0, Math.min(1, (Math.atan2(-(dx * t[8] + dy * t[9] + dz * t[10]), -(dx * t[4] + dy * t[5] + dz * t[6])) - .55) / .65))); }   // how far a thigh is raised, 0 hanging .. 1 as when sitting
+function skirtBones(set, out, side, T, H, K, h, C, w, rail, cap) { // cap: never more seated than that (in the lobby: one raised leg of somebody who runs is no seat)
+  const t = T.elements, B = PN.B, dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14], up = Math.min(cap == null ? 1 : cap, thighUp(t, H, K));
   const flat = Math.hypot(dx, dz) || 1, fx = dx / flat, fz = dz / flat, seat = H[13] - .095 * h - .045, short = Math.max(.008, .07 * w - .062), reach = rail ? short : .72 * flat / h, s = rail ? 1 + (short / .44 - 1) * up : 1;
   set(B.SFL + side, limbBone(_n[6], H[12], H[13], H[14], H[12] + dx * s, H[13] + dy * s, H[14] + dz * s, t[0], t[1], t[2], h, C.TH));
   const wide = (o, k) => { const ax = (side ? 1 : -1) * C.HX * (1 - k), az = 0; for (let r = 0; r < 3; r++) { const a = out[o + r], c = out[o + 8 + r]; out[o + 12 + r] += a * ax + c * az; out[o + r] = a * k; out[o + 8 + r] = c * k; } }, loose = 1 + .16 * up;   // around the leg's own axis
@@ -484,19 +486,19 @@ function skirtBones(set, out, side, T, H, K, h, C, w, rail) {
   if (side) { const a = new Float32Array(16), o = (B.SFL) * 16; for (let j = 0; j < 16; j++) a[j] = (out[o + j] + out[o + 16 + j]) / 2; piece(cur, -.45, -.09, rail ? cx : t[12] + fx * .42 * flat, seat, rail ? cz : t[14] + fz * .42 * flat, .25, .25); for (let j = 0; j < 16; j++) out[cur + j] = a[j] + (out[cur + j] - a[j]) * up; }
   return rail ? up : 0;
 }
-function nearPose(e, js, s) {
-  const q = e.slot, out = q.sk.boneMatrices, RI = q.body.inv, L = npcLook(e.p), d = e.p.d, h = d.h, [R, Nk, SL, EL, HL, SR, ER, HR, TL, KL, AL, TR, KR, AR] = _M, B = PN.B, C = PN.R, now = performance.now() / 1000;
+function nearPose(e, js, s) {   // e.chest, e.breath, e.hands: only in the lobby, where the chest turns and bends by itself (lobby-people.js)
+  const Ch = e.chest || _M[0], q = e.slot, out = q.sk.boneMatrices, RI = q.body.inv, L = npcLook(e.p), d = e.p.d, h = d.h, [R, Nk, SL, EL, HL, SR, ER, HR, TL, KL, AL, TR, KR, AR] = _M, B = PN.B, C = PN.R, now = performance.now() / 1000;
   const set = (b, M) => { const a = M.elements, o = b * 16; for (let c = 0; c < 4; c++) { const x = RI[o + c * 4], y = RI[o + c * 4 + 1], z = RI[o + c * 4 + 2], w = RI[o + c * 4 + 3]; for (let r = 0; r < 4; r++) out[o + c * 4 + r] = a[r] * x + a[4 + r] * y + a[8 + r] * z + a[12 + r] * w; } };
   const at = (M, x, y, z, Q) => { _n[8].compose(_nv[0].set(x, y, z), Q, _nv[1].set(h, h, h)); return M.multiplyMatrices(R, _n[8]); };
   const T = _n[0].copy(R).scale(_nv[1].set(h, h, h)); set(B.TOR, T);
-  const br = NPC.frozen ? 0 : Math.sin(now * 1.5 + e.p.i * 2), ch = _n[1].copy(T); ch.multiply(_n[8].makeTranslation(0, .0012 * br, -.0022 * br)); set(B.CHE, ch);
+  const br = NPC.frozen ? 0 : Math.sin(now * 1.5 + e.p.i * 2), bk = e.breath || 1, ch = _n[1].copy(T); if (e.chest) ch.copy(Ch).scale(_nv[1].set(h, h, h)); ch.multiply(_n[8].makeTranslation(0, .0012 * br * bk, -.0022 * br * bk)); set(B.CHE, ch);
   // neck and head
-  rotOf(R, _nq[0]); rotOf(Nk, _nq[1]); _nv[2].setFromMatrixPosition(Nk); _nv[1].set(h, h, h); set(B.HEA, _n[2].compose(_nv[2], _nq[1], _nv[1])); set(B.NKH, _n[3].compose(_nv[2], _nq[2].copy(_nq[0]).slerp(_nq[1], .5), _nv[1]));
+  rotOf(Ch, _nq[0]); rotOf(Nk, _nq[1]); _nv[2].setFromMatrixPosition(Nk); _nv[1].set(h, h, h); set(B.HEA, _n[2].compose(_nv[2], _nq[1], _nv[1])); set(B.NKH, _n[3].compose(_nv[2], _nq[2].copy(_nq[0]).slerp(_nq[1], .5), _nv[1]));
   // eyes: open and blinking, lowered over a book, closed in sleep
   const pose = s ? s.pose : 'stand', asleep = js.cover > .55, down = js.book === 2 ? .42 : pose === 'eat' ? .30 : pose === 'lean' || pose === 'dangle' ? .16 : .04, bt = (now * .27 + e.p.i * .37 + (e.p.seed % 97) / 97) % 1, blink = NPC.frozen ? 0 : bt < .035 ? Math.sin(bt / .035 * Math.PI) : 0, lid = asleep ? .80 : Math.max(down * .62 + .13, blink * .82); 
   for (let i = 0; i < 2; i++) { const sg = i ? 1 : -1; for (const [b, a] of [[i ? B.EYR : B.EYL, -down * .75], [i ? B.LDR : B.LDL, -lid]]) { _n[8].compose(_nv[0].set(sg * C.EYE[0], C.EYE[1] - C.NY, C.EYE[2]), _nq[3].setFromAxisAngle(XAX, a), ONE); set(b, _n[4].multiplyMatrices(_n[2], _n[8])); } }
   // arms
-  const kind = js.book === 2 ? 'read' : pose === 'walk' ? 'walk' : asleep ? 'sleep' : HANDS[pose] ? pose : pose === 'eat' ? 'bowl' : pose === 'sitStair' ? 'stairs' : pose === 'read' || pose === 'readSit' ? 'reach' : 'rest', re = R.elements;
+  const kind = js.book === 2 ? 'read' : pose === 'walk' ? 'walk' : asleep ? 'sleep' : HANDS[pose] ? pose : pose === 'eat' ? 'bowl' : pose === 'sitStair' ? 'stairs' : pose === 'read' || pose === 'readSit' ? 'reach' : 'rest', re = Ch.elements;
   for (let side = 0; side < 2; side++) {
     const sg = side ? 1 : -1, bb = side ? B.AR : B.AL, S = side ? SR : SL, E = (side ? ER : EL).elements, H = (side ? HR : HL).elements, x = sg * L.shX, y = d.shY * .936, ax = re[0] * x + re[4] * y + re[12], ay = re[1] * x + re[5] * y + re[13], az = re[2] * x + re[6] * y + re[14];
     let hx1 = H[12], hy1 = H[13], hz1 = H[14]; const hold = js.book === 2;
@@ -509,7 +511,7 @@ function nearPose(e, js, s) {
     hinge(ax, ay, az, E[12], E[13], E[14], hx1, hy1, hz1, S, 1); const hx = _hg[0], hy = _hg[1], hz = _hg[2], U = limbBone(_n[4], ax, ay, az, E[12], E[13], E[14], hx, hy, hz, h, C.UA), F = limbBone(_n[5], E[12], E[13], E[14], hx1, hy1, hz1, hx, hy, hz, h, C.FA); if (hold) _nqh.setFromRotationMatrix(_n[9]);
     set(bb + 1, U); rotOf(U, _nq[1]); _nv[1].set(h, h, h); set(bb, _n[6].compose(_nv[2].set(ax, ay, az), _nq[2].copy(_nq[0]).multiply(_nq[3].setFromAxisAngle(ZAX, sg * C.A * 0)).slerp(_nq[1], .5), _nv[1]));
     rotOf(F, _nq[4]); set(bb + 3, F); set(bb + 2, _n[6].compose(_nv[2].set(E[12], E[13], E[14]), _nq[2].copy(_nq[1]).slerp(_nq[4], .5), _nv[1]));
-    const K = HANDS[side && js.book === 1 ? 'carry' : side && pose === 'eat' ? 'spoon' : kind], want = hold ? _nq[5].copy(_nq[4]).invert().multiply(_nqh) : _nq[5].setFromAxisAngle(YAX, sg * K[0]).multiply(_nq[3].setFromAxisAngle(ZAX, sg * K[1])), hq = q.hq[side], hv = q.hv[side], f = q.fresh || NPC.frozen ? 1 : Math.min(1, Math.max(0, (e.dtp == null ? 1 : e.dtp)) * 5);   // hands turn over a fifth of a second or so
+    const K = HANDS[e.hands ? e.hands[side] : side && js.book === 1 ? 'carry' : side && pose === 'eat' ? 'spoon' : kind], want = hold ? _nq[5].copy(_nq[4]).invert().multiply(_nqh) : _nq[5].setFromAxisAngle(YAX, sg * K[0]).multiply(_nq[3].setFromAxisAngle(ZAX, sg * K[1])), hq = q.hq[side], hv = q.hv[side], f = q.fresh || NPC.frozen ? 1 : Math.min(1, Math.max(0, (e.dtp == null ? 1 : e.dtp)) * 5);   // hands turn over a fifth of a second or so
     hq.slerp(want, f); for (let j = 0; j < 4; j++) hv[j] += ((K[2 + j] || 0) - hv[j]) * f;
     _nq[6].copy(_nq[4]).multiply(hq); set(bb + 4, _n[6].compose(_nv[2].set(E[12], E[13], E[14]), _nq[2].copy(_nq[4]).multiply(_nq[3].set(0, hq.y, 0, hq.w).normalize().slerp(_nq[7].identity(), .5)), _nv[1].set(h, h * 1, h)));
     const HM = _n[7].compose(_nv[2].set(hx1, hy1, hz1), _nq[6], _nv[1].set(h, h, h)); set(bb + 5, HM); if (side && pose === 'eat') _spoonM.makeTranslation(-.030, -.098, -.040).premultiply(HM);
@@ -518,12 +520,12 @@ function nearPose(e, js, s) {
     set(bb + 8, _n[4].multiplyMatrices(HM, _n[8].compose(_nv[0].set(sg * C.T1[0], C.T1[1], C.T1[2]), _nq[3].setFromAxisAngle(ZAX, -sg * hv[3]).multiply(_nq[7].setFromAxisAngle(YAX, sg * hv[2])), ONE)));
   }
   // legs
-  let bare = 0;
+  if (e.chest) rotOf(R, _nq[0]); const cap = e.chest ? Math.min(thighUp(T.elements, TL.elements, KL.elements), thighUp(T.elements, TR.elements, KR.elements)) : null; let bare = 0;
   for (let side = 0; side < 2; side++) {
     const bb = side ? B.LR : B.LL, TM = side ? TR : TL, t = TM.elements, K = (side ? KR : KL).elements, A = side ? AR : AL, a = A.elements; hinge(t[12], t[13], t[14], K[12], K[13], K[14], a[12], a[13], a[14], TM, -1); const hx = _hg[0], hy = _hg[1], hz = _hg[2];
     const U = limbBone(_n[4], t[12], t[13], t[14], K[12], K[13], K[14], hx, hy, hz, h, C.TH), F = limbBone(_n[5], K[12], K[13], K[14], a[12], a[13], a[14], hx, hy, hz, h, C.SH); set(bb + 1, U); rotOf(U, _nq[1]); set(bb + 3, F); rotOf(F, _nq[4]); _nv[1].set(h, h, h);
     set(bb, _n[6].compose(_nv[2].set(t[12], t[13], t[14]), _nq[2].copy(_nq[0]).slerp(_nq[1], .5), _nv[1])); set(bb + 2, _n[6].compose(_nv[2].set(K[12], K[13], K[14]), _nq[2].copy(_nq[1]).slerp(_nq[4], .5), _nv[1]));
-    if (L.smock || L.skirt) bare = Math.max(bare, skirtBones(set, out, side, T, t, K, h, C, d.w, pose === 'dangle'));   // after the knee: the hem is made from it
+    if (L.smock || L.skirt) bare = Math.max(bare, skirtBones(set, out, side, T, t, K, h, C, d.w, pose === 'dangle', cap));   // after the knee: the hem is made from it
     _n[8].multiplyMatrices(A, FOOT_OUT[side]); rotOf(_n[8], _nq[5]); if (js.cover > .01) _nq[5].slerp(_nq[3].copy(_nq[4]).multiply(_nq[7].setFromEuler(_eu.set(-.35, 0, 0))).multiply(_nq[7].setFromAxisAngle(YAX, side ? -.45 : .45)), Math.min(1, js.cover * 1.5)); { const f = h * (1 - .45 * Math.min(1, js.cover * 1.5)); set(bb + 5, _n[6].compose(_nv[2].set(a[12], a[13], a[14]), _nq[5], _nv[3].set(f, f, f))); } set(bb + 4, _n[6].compose(_nv[2], _nq[2].copy(_nq[4]).slerp(_nq[5], .5), _nv[1]));
   }
   const mt = nearMats(asleep, bare > .5); if (q.m.material !== mt) q.m.material = mt;

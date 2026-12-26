@@ -662,6 +662,18 @@ body.inlobby #backBox,body.inlobby #fallBox,body.inlobby #poseBox,body.inlobby #
 /* one message at a time: the lobby says its own first-visit words, and the button steps aside while something is said */
 body.inlobby #hint{display:none}body.said #mpB{visibility:hidden}
 #mpState{margin-top:0}#mpLink{overflow-wrap:anywhere}#mpSheet .row button{flex:1 1 0;min-height:48px}#mpNameRow{align-items:center;gap:8px}#mpNameIn{flex:1 1 auto;min-width:0;min-height:44px}
+/* saying something (lobby-say.js) */
+#sayB{position:fixed;right:calc(var(--sr) + 78px);bottom:calc(var(--sb) + 160px);z-index:5;width:54px;height:54px;min-width:0;min-height:0;padding:0;border-radius:50%;display:none;place-items:center;color:var(--ivory);border:1px solid rgba(216,180,120,.85);background:radial-gradient(circle at 34% 22%,rgba(104,96,84,.78),rgba(30,27,24,.78) 48%,rgba(14,13,12,.84));box-shadow:0 0 0 1px rgba(14,13,12,.45),0 1px 0 rgba(255,255,255,.22) inset,0 3px 10px rgba(12,9,5,.32);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+body.inlobby:not(.photo):not(.lobediting):not(.imm) #sayB:not(.hidden){display:grid}#sayB .i{width:25px;height:25px}#sayB:active{transform:scale(.93)}
+#sayB .ring{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);transform:rotate(-90deg);pointer-events:none;opacity:0}#sayB .ring circle{fill:none;stroke:var(--brass2);stroke-width:3;stroke-dasharray:158;stroke-dashoffset:158}
+#sayB.cool .i{opacity:.45}#sayB.cool .ring{opacity:1}#sayB.cool .ring circle{animation:saycool 1.25s linear forwards}@keyframes saycool{to{stroke-dashoffset:0}}
+@media (hover:hover) and (pointer:fine){#sayB{right:20px;bottom:24px}#sayB::after{content:"T";position:absolute;right:-3px;bottom:-3px;min-width:17px;padding:1px 4px;border:1px solid var(--brass);border-radius:2px;background:#161412;font:500 11px/1.2 var(--cond)}}
+.sayG,.sayF{display:grid;gap:8px}.sayG{grid-template-columns:repeat(3,1fr);margin-bottom:12px}.sayF{grid-template-columns:repeat(2,1fr)}@media (min-width:640px){.sayF{grid-template-columns:repeat(3,1fr)}}
+#saySheet [data-say]{position:relative;min-height:48px;padding:6px 10px;font:500 17px/1.2 var(--cond);transition:opacity .15s}#saySheet .sayG [data-say]{display:grid;justify-items:center;gap:2px;min-height:66px}#saySheet .i{width:28px;height:28px;color:var(--ox)}#saySheet.cool [data-say]{opacity:.45}#saySheet kbd{display:none}
+@media (hover:hover) and (pointer:fine){#saySheet kbd{display:block;position:absolute;right:6px;top:5px;font-size:11px;opacity:.7}}
+.saybub{position:absolute;left:0;top:0;max-width:min(240px,70vw);padding:6px 11px 7px;border-radius:11px;background:#fbf6ea;color:#231b13;font:500 16px/1.2 var(--cond);white-space:nowrap;box-shadow:0 1px 6px rgba(12,9,5,.35)}.saybub::after{content:"";position:absolute;left:calc(50% + var(--tip,0px) - 6px);bottom:-6px;border:6px solid transparent;border-top-color:#fbf6ea;border-bottom:0}
+#sayLines{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 118px);z-index:6;width:max-content;max-width:86vw;display:none;pointer-events:none;text-align:center}body.inlobby:not(.photo):not(.imm) #sayLines{display:block}#sayLines div{margin-bottom:4px;padding:3px 11px;border-radius:9px;background:rgba(16,15,14,.78);color:#f4ecd8;font:400 15px/1.3 var(--cond);transition:opacity .4s}#sayLines .out{opacity:0}
+#mpList{max-height:210px;overflow:auto}.mpRow{display:flex;align-items:center;gap:9px;min-height:48px;border-top:1px solid var(--line)}.mpRow i{width:12px;height:12px;border-radius:50%;flex:none}.mpRow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font:500 17px/1.2 var(--cond)}#mpSheet .mpRow button{flex:none;min-height:44px;padding:0 12px;font-size:15px}
 
 
 </style>
@@ -4690,7 +4702,7 @@ var LOBBY = (function () {
   // in steps, so that nothing stands still while it is made; build() runs them all
   function build(things) { const g = steps(things); let r; do r = g.next(); while (!r.done); return r.value; }
   function* steps(things) {
-    const T = (things || THINGS).filter(t => !t.hide), parts = [], signs = [], solids = [], picks = [], lamps = [], slots = [], leaves = [], surfs = [], doors = [], shades = [];
+    const T = (things || THINGS).filter(t => !t.hide), parts = [], signs = [], solids = [], picks = [], lamps = [], slots = [], leaves = [], surfs = [], doors = [], shades = [], seats = [];
     const M4 = (x, y, z, r) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(r * PI / 180));
     const seedOf = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h % 997) / 997; };
     let room = 'main', M = null, id = '';
@@ -4709,8 +4721,10 @@ var LOBBY = (function () {
     function sign(key, style, w, h, x, y, z, px, o) { const g = quad(w, h, x, y, z), q = { key, style, id, w: Math.round(w * px) + 4, h: Math.round(h * px) + 4, mw: w, mh: h, g }; signs.push(q); if (o && o.tilt) { g.translate(-x, -y, -z).rotateX(o.tilt).translate(x, y, z); } add(g, 'sign', { keep: true, sign: q }); return q; }
     // enamel plate with a steel rim, letters on it
     function plate(key, w, h, x, y, z, px) { add(cbox(w + 0.02, h + 0.02, 0.024, 0.003, x, y, z), 'steel'); sign(key, 'enamel', w, h, x, y, z + 0.0135, px); }
-    const solid = (x0, z0, x1, z1, top) => { // a box you cannot walk through, in the frame of the thing
-      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, v = new THREE.Vector3(cx, 0, cz); if (M) v.applyMatrix4(M); const q = M ? new THREE.Vector3(1, 0, 0).transformDirection(M) : { x: 1, z: 0 }; solids.push({ x: v.x, z: v.z, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, c: q.x, s: -q.z, top: top || 9 }); };
+    const solid = (x0, z0, x1, z1, top, more) => { // a box you cannot walk through, in the frame of the thing. top: how high; a low one can be stood on (lobby-move.js), unless more.no. more.on: raised places on it
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, v = new THREE.Vector3(cx, 0, cz); if (M) v.applyMatrix4(M); const q = M ? new THREE.Vector3(1, 0, 0).transformDirection(M) : { x: 1, z: 0 }; solids.push(Object.assign({ id, x: v.x, z: v.z, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, c: q.x, s: -q.z, top: top || 9 }, more)); };
+    // a place to sit: the middle of it, looking along +z of the thing
+    const seat = (x, y, z, n) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(M), q = new THREE.Vector3(0, 0, 1).transformDirection(M); seats.push({ id, n, x: v.x, y: v.y, z: v.z, yaw: Math.atan2(-q.x, -q.z) }); };
     const pick = (what, x0, y0, z0, x1, y1, z1, more) => { const v = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); if (M) v.applyMatrix4(M); const q = M ? new THREE.Vector3(1, 0, 0).transformDirection(M) : { x: 1, z: 0 }; picks.push(Object.assign({ id, what, room, x: v.x, y: v.y, z: v.z, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2, hz: (z1 - z0) / 2, c: q.x, s: -q.z }, more)); };
     const lamp = (x, y, z, r, power, o) => { const v = new THREE.Vector3(x, y, z); if (M) v.applyMatrix4(M); lamps.push(Object.assign({ x: v.x, y: v.y, z: v.z, r, power, room }, o)); };
 
@@ -4841,7 +4855,7 @@ var LOBBY = (function () {
       },
       desk(t) {
         const w = 1.24, d = 0.56; add([cbox(w, 0.1, d, 0.006, 0, 0.05, 0, 'b'), cbox(w - 0.12, 0.74, d - 0.1, 0.005, 0, 0.47, 0), mould(rect(w - 0.36, 0.42, 0, 0.42), [[0, -0.001], [0, 0.006], [0.01, 0.012], [0.022, 0.012], [0.032, 0.003], [0.034, -0.001]], { closed: true, z: d / 2 - 0.05 }), cbox(w - 0.06, 0.04, d - 0.04, 0.012, 0, 0.855, 0), cbox(w + 0.04, 0.05, d + 0.06, 0.008, 0, 0.9, 0)], 'marble', { cut: 0.4 });
-        plate(t.id, 1.0, 0.19, 0, 0.735, d / 2 - 0.044, 330); solid(-w / 2 - 0.02, -d / 2 - 0.03, w / 2 + 0.02, d / 2 + 0.03, 0.93); pick('desk', -w / 2 - 0.02, 0.3, -d / 2, w / 2 + 0.02, 1.25, d / 2 + 0.03, { key: t.id });
+        plate(t.id, 1.0, 0.19, 0, 0.735, d / 2 - 0.044, 330); solid(-w / 2 - 0.02, -d / 2 - 0.03, w / 2 + 0.02, d / 2 + 0.03, 0.925, { on: [{ u0: -0.35, u1: 0.35, v0: -0.19, v1: 0.23, y: 1.045, k: -0.546, v: 0.02 }] });   /* (the sloping rest, with the book or the keys on it) */ pick('desk', -w / 2 - 0.02, 0.3, -d / 2, w / 2 + 0.02, 1.25, d / 2 + 0.03, { key: t.id });
         const keep = M; M = keep.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.99, 0.02)).multiply(new THREE.Matrix4().makeRotationX(0.5));   // a sloping rest towards you
         add([cbox(0.7, 0.03, 0.46, 0.004, 0, 0, 0), cbox(0.7, 0.05, 0.02, 0.004, 0, 0.015, 0.235)], 'marble', { cut: 0.1 });
         if (t.id === 'find') { // an open book
@@ -4853,15 +4867,15 @@ var LOBBY = (function () {
       easel(t) {
         const top = [0, 1.98, -0.1], L = [[-0.42, 0, 0.12], [0.42, 0, 0.12], [0, 0, -0.62]], G = L.map(p => rod(p, [p[0] * 0.1, top[1], top[2]], 0.017, 8, 2)); G.push(rod([-0.36, 0.72, 0.08], [0.36, 0.72, 0.08], 0.014, 8, 2), rod([-0.5, 0.78, 0.11], [0.5, 0.78, 0.11], 0.016, 8, 2), rod([-0.3, 0.76, 0.02], [-0.3, 0.78, 0.11], 0.012, 6, 1), rod([0.3, 0.76, 0.02], [0.3, 0.78, 0.11], 0.012, 6, 1)); add(G, 'red');
         const keep = M; M = keep.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.8, 0.085)).multiply(new THREE.Matrix4().makeRotationX(-0.095)); add(cbox(0.94, 0.94, 0.026, 0.003, 0, 0.47, 0), 'paper'); sign('easel', 'drawing', 0.9, 0.9, 0, 0.47, 0.0138, 330); M = keep;
-        plate(t.id, 0.9, 0.17, 0, 0.6, 0.1, 330); solid(-0.45, -0.55, 0.45, 0.14, 1.9); pick('easel', -0.5, 0.45, -0.1, 0.5, 1.95, 0.16);
+        plate(t.id, 0.9, 0.17, 0, 0.6, 0.1, 330); solid(-0.45, -0.55, 0.45, 0.14, 1.9, { no: true }); pick('easel', -0.5, 0.45, -0.1, 0.5, 1.95, 0.16);
       },
       table(t) {
         const w = 2.3, d = 1.0, y = 0.84, leg = () => turn([[0.30, 0], [0.30, 0.05], [0.26, 0.07], [0.27, 0.10], [0.20, 0.13], [0.13, 0.2], [0.105, 0.34], [0.13, 0.5], [0.19, 0.6], [0.2, 0.63], [0.25, 0.66], [0.27, 0.7], [0.27, 0.74]], 20, { deg: 40 });
         add([mv(leg(), -0.68, 0, 0), mv(leg(), 0.68, 0, 0), cbox(w - 0.2, 0.075, d - 0.18, 0.006, 0, y - 0.095, 0), cbox(w, 0.05, d, 0.014, 0, y - 0.025, 0)], 'marble', { cut: 0.17 }); plate(t.id, 1.05, 0.12, 0, y - 0.118, d / 2 - 0.082, 330);
-        solid(-w / 2, -d / 2, w / 2, d / 2, y); pick('table', -w / 2, 0.55, -d / 2, w / 2, y + 0.01, d / 2 + 0.02);
+        solid(-w / 2, -d / 2, w / 2, d / 2, y, { on: [0, 1, 2, 3].map(i => ({ u0: (i - 1.5) * 0.53 - 0.13, u1: (i - 1.5) * 0.53 + 0.13, v0: 0.01, v1: 0.365, y: y + BK.T, k: 0, v: 0, book: i })) }); pick('table', -w / 2, 0.55, -d / 2, w / 2, y + 0.01, d / 2 + 0.02);
         for (let i = 0; i < 4; i++) slot(i, new THREE.Matrix4().makeTranslation((i - 1.5) * 0.53, y + BK.T / 2, 0.36).multiply(new THREE.Matrix4().makeRotationY([0.06, -0.05, 0.04, -0.07][i])).multiply(new THREE.Matrix4().makeRotationX(-PI / 2)), 0.03 * (i % 2 ? 1 : -1));
       },
-      bench() { add([cbox(1.9, 0.07, 0.46, 0.012, 0, 0.42, 0.29), cbox(1.78, 0.04, 0.4, 0.008, 0, 0.37, 0.28), cbox(0.22, 0.36, 0.36, 0.008, -0.66, 0.18, 0.27, 'b'), cbox(0.22, 0.36, 0.36, 0.008, 0.66, 0.18, 0.27, 'b')], 'marble', { cut: 0.4 }); solid(-0.95, 0, 0.95, 0.53, 0.46); }
+      bench() { add([cbox(1.9, 0.07, 0.46, 0.012, 0, 0.42, 0.29), cbox(1.78, 0.04, 0.4, 0.008, 0, 0.37, 0.28), cbox(0.22, 0.36, 0.36, 0.008, -0.66, 0.18, 0.27, 'b'), cbox(0.22, 0.36, 0.36, 0.008, 0.66, 0.18, 0.27, 'b')], 'marble', { cut: 0.4 }); solid(-0.95, 0, 0.95, 0.53, 0.455); for (let i = 0; i < 3; i++) seat((i - 1) * 0.6, 0.455, 0.27, i); pick('bench', -0.95, 0, 0.05, 0.95, 0.5, 0.53); }
     };
     for (const t of T) { room = 'main'; id = t.id; M = M4(t.x, 0, t.z, t.r); (make[t.kind] || (() => { }))(t); yield; } M = null;
 
@@ -4876,7 +4890,7 @@ var LOBBY = (function () {
     for (const p of parts) if (p.lm) { const a = p.g.attributes.luv.array, s = p.lm; for (let i = 0; i < a.length; i += 2) { a[i] = (s.x + 1.5 + a[i] * k) / LM.W; a[i + 1] = (s.y + 1.5 + a[i + 1] * k) / LM.H; } }
     const SG = { W: 1024, H: 1024 }, dark = { key: 'shade', style: 'shade', id: '', w: 68, h: 68, mw: 1, mh: 1, g: null }; signs.push(dark); { const h = pack(signs, SG.W); if (h > SG.H) SG.H = 2048; for (const q of signs) if (q.g) region(q.g, [q.x + 2, q.y + 2, q.w - 4, q.h - 4], { w: SG.W, h: SG.H }); }
     for (const g of shades) region(g, [dark.x + 2, dark.y + 2, 64, 64], { w: SG.W, h: SG.H }); for (const p of parts) if (p.art != null) region(p.g, p.label ? ART.label(p.art) : ART.pic(p.art), { w: ART.W, h: ART.H }); let nv = 0; for (const p of parts) { p.at = nv; p.n = p.g.attributes.position.count; nv += p.n; }
-    return { parts, signs, solids, picks, lamps, slots, leaves, doors, surfs, LM, SG, nv, things: T };
+    return { parts, signs, solids, picks, lamps, slots, leaves, doors, surfs, seats, LM, SG, nv, things: T };
   }
   // a short name of a layout: the baked light belongs to one
   function sig(things) { const s = JSON.stringify((things || THINGS).filter(t => !t.hide).map(t => [t.id, t.kind, +t.x.toFixed(3), +t.z.toFixed(3), +(t.r || 0).toFixed(1), t.wall || ''])); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }
@@ -5725,12 +5739,12 @@ function lkLampSlots(t) { // the four standard lamps are in the baked light; any
 }
 // by day neutral white with only a breath of warmth (marble and white books must read as white); at night warm lamps: hall, stairs, bedroom, bathroom
 LK.DAY = { strip: '#FFFDFA', stripK: 1.0, lamp: '#FFFCF7', hall: '#FFFBF4', hallD: 0.42, roomK: { 1: 0.72, 2: 0.9, 3: 0.66 }, lampN: ['#FFDCA9', '#FFDCAA', '#FFE7C7', '#FFE7C7'], nightA: '#7C93C8', nightK: 0.13, expDay: 1.0, expNight: 1.55, hallN: 1.9 };
-let lkSnap = true, lkLastT = null;
+let lkSnap = true, lkLastT = null, lkEasedAt = null;   // the light is eased one step a frame, however often a frame is drawn (measuring, the picture of a place)
 LK.snapTime = () => { lkSnap = true; };
 function lkDayLevel(min) { const m = ((min % 1440) + 1440) % 1440, up = (m - 350) / 20, dn = (1330 - m) / 20; return Math.max(0, Math.min(1, Math.min(up, dn))); }   // 05:50-06:10 on, 21:50-22:10 off
 function lkUniforms(t, editor) {
   const U = LK.U, g = t.g, D = LK.DAY; lkLight(g); if (LK.lampTpl !== t) { LK.lampTpl = t; lkLampSlots(t); }
-  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false; lkLastT = st.time;
+  const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else if (lkEasedAt == null || document.timeline.currentTime !== lkEasedAt) { LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkEasedAt = document.timeline.currentTime; } lkSnap = false; lkLastT = st.time;
   const day = LK.day * LK.day * (3 - 2 * LK.day);
   U.uG.value.set(g.segLen, g.floorH, g.chasm / 2, g.chasm / 2 + g.walkway);
   const strip = t.objects.find(o => o.id === 'strip'), sd = SEGT.DEFAULT.objects.find(o => o.id === 'strip'), sc = strip ? strip.mat.emissive : '#000000', se = strip ? Math.min(3, strip.mat.emi) : 0;
@@ -7550,11 +7564,12 @@ const farCapOf = c => { let i = 0; while (i + 1 < LKA.length && c * farRays(i + 
 async function farStep(to) {
   const no = why => { safeLog('far view, step ' + to + ': ' + why + '. It stays at step ' + FAR.level); START.farTop = FAR.level; START.farOff = FAR.level < 2; return false; }, slow = Math.round(START.link || 0);
   if (to === 1 && slow > START.farQuick) return no('an ordinary shader took ' + slow + ' ms here'); if (to === 2 && START.lite > 3 * START.farQuick) return no('step 1 took ' + START.lite + ' ms');
-  const t0 = performance.now(), big = to > 1, mat = big ? FAR.mat : FAR.lite, M = new THREE.Mesh(FAR.mesh.geometry, mat), [q, blur] = farTabInit(), Q = new THREE.Mesh(FAR.mesh.geometry, big ? FAR.tabMat : FAR.tabLite), was = LS.get('farView', null), gen = FARTRY.gen;
+  let t0 = 0; const big = to > 1, mat = big ? FAR.mat : FAR.lite, M = new THREE.Mesh(FAR.mesh.geometry, mat), [q, blur] = farTabInit(), Q = new THREE.Mesh(FAR.mesh.geometry, big ? FAR.tabMat : FAR.tabLite), was = LS.get('farView', null), gen = FARTRY.gen;
   const gone = () => gen !== FARTRY.gen, stop = () => { if (!gone() && FARTRY.to) farUnmark(was); return false; }, off = () => gone() || SAFE.on || !FAR.mesh || START.farTop < to;
   FARTRY.was = was; farMark(to); await farSettle(); if (off()) return stop();
+  t0 = performance.now();      // what the step itself takes: the waits are not the driver's
   const ready = await shadersFirst([M, Q, blur], null, 3e5); if (off()) return stop(); if (!ready) { farNote(to, true); stop(); return no('not ready after 5 minutes'); }
-  if (START.farRetry) { farUnmark(was); if (!await farQuiet(to) || off()) return false; farMark(to); await farSettle(); if (off()) return stop(); }      // warmed without a stop; measured and put in place only when he has time
+  if (START.farRetry) { farUnmark(was); const w0 = performance.now(); if (!await farQuiet(to) || off()) return false; farMark(to); await farSettle(); if (off()) return stop(); t0 += performance.now() - w0; }      // warmed without a stop; measured and put in place only when he has time
   FAR.tkey = ''; lkUniforms(TPL); farTable(to); await chipDone(60000); const cost = await farCost(M); if (off()) return stop(); START.farMs = Math.round(cost * farRays(0) * 10) / 10; const need = LK.quality === 'Auto' ? cost * farRays(0) : cost * farRays(-1);
   if (need > START.farMax) { farNote(to, false); farUnmark(FAR.level ? 'ok 1' : null); farTooSlow(); return no('looking across it would cost ' + Math.round(need) + ' ms a picture'); }
   LK.farCap = farCapOf(cost); if (LK.quality === 'Auto') { LK.auto.i = Math.min(LK.auto.i, LK.farCap); Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); }      // the size of the picture first, then the new view
@@ -9691,7 +9706,8 @@ function npcNear(time) { // who gets a detailed body this frame
   NEAR.first = false; NPC.nearTris = 0; for (const q of NEAR.slots) if (q.e) { NPC.nearTris += q.body.tris; }
 }
 // what the hands do, by activity: [roll (palm turned down is plus), wrist bend back, finger curl, finger end curl, thumb across, thumb lifted off the palm]
-const HANDS = { rest: [.12, .05, .16, .22, .15], walk: [.10, .02, .22, .30, .20], carry: [0, 0, -.12, .10, .75], read: [0, 0, -.16, -.26, .95, .42], reach: [.1, .15, .05, .35, .5], lean: [.95, .10, .30, .45, .30], dangle: [.15, -.10, .75, 1.05, .8], sleep: [1.0, .05, .05, .10, .10], toilet: [1.25, .35, .10, .15, .10], sink: [.2, .1, .15, .20, .1], drink: [.8, .3, .25, .35, .3], bowl: [-1.25, .45, .10, .25, .2], spoon: [.7, .2, .75, .9, .9], stairs: [1.2, .4, .15, .2, .1], floor: [1.35, 1.0, .02, .05, .05] };
+const HANDS = { rest: [.12, .05, .16, .22, .15], walk: [.10, .02, .22, .30, .20], carry: [0, 0, -.12, .10, .75], read: [0, 0, -.16, -.26, .95, .42], reach: [.1, .15, .05, .35, .5], lean: [.95, .10, .30, .45, .30], dangle: [.15, -.10, .75, 1.05, .8], sleep: [1.0, .05, .05, .10, .10], toilet: [1.25, .35, .10, .15, .10], sink: [.2, .1, .15, .20, .1], drink: [.8, .3, .25, .35, .3], bowl: [-1.25, .45, .10, .25, .2], spoon: [.7, .2, .75, .9, .9], stairs: [1.2, .4, .15, .2, .1], floor: [1.35, 1.0, .02, .05, .05],
+  wave: [.10, -.05, -.06, -.04, .20], point: [1.10, .02, .02, .05, .25], run: [.10, .05, .80, .95, .70], lap: [1.25, .30, .14, .20, .12], open: [-1.0, .30, .10, .15, .10], stop: [1.35, .30, -.06, -.04, .20] };   // the last line: in the lobby (lobby-people.js)
 const _nqh = new THREE.Quaternion(), _hold = { f: [0, 0, 0], n: [0, 0, 0], z: [0, 0, 0], p: [0, 0, 0] };
 const _n = Array.from({ length: 10 }, () => new THREE.Matrix4()), _nq = Array.from({ length: 8 }, Q4), _nv = [V3(), V3(), V3(), V3()], ZAX = new THREE.Vector3(0, 0, 1), YAX = new THREE.Vector3(0, 1, 0);
 function rotOf(M, q) { _n[9].extractRotation(M); return q.setFromRotationMatrix(_n[9]); }
@@ -9699,8 +9715,9 @@ function rotOf(M, q) { _n[9].extractRotation(M); return q.setFromRotationMatrix(
 // thighs and its middle drops as a curtain to the seat, and the back lies flat on the seat: nothing goes below it.
 // At the railing (rail) the smock is pulled up: it ends just behind the balusters, which stand between the legs.
 // Bones that are not a joint are written straight into the skeleton: T is the trunk, R the pelvis at size 1.
-function skirtBones(set, out, side, T, H, K, h, C, w, rail) {
-  const t = T.elements, B = PN.B, dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14], up = smooth(Math.max(0, Math.min(1, (Math.atan2(-(dx * t[8] + dy * t[9] + dz * t[10]), -(dx * t[4] + dy * t[5] + dz * t[6])) - .55) / .65)));
+function thighUp(t, H, K) { const dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14]; return smooth(Math.max(0, Math.min(1, (Math.atan2(-(dx * t[8] + dy * t[9] + dz * t[10]), -(dx * t[4] + dy * t[5] + dz * t[6])) - .55) / .65))); }   // how far a thigh is raised, 0 hanging .. 1 as when sitting
+function skirtBones(set, out, side, T, H, K, h, C, w, rail, cap) { // cap: never more seated than that (in the lobby: one raised leg of somebody who runs is no seat)
+  const t = T.elements, B = PN.B, dx = K[12] - H[12], dy = K[13] - H[13], dz = K[14] - H[14], up = Math.min(cap == null ? 1 : cap, thighUp(t, H, K));
   const flat = Math.hypot(dx, dz) || 1, fx = dx / flat, fz = dz / flat, seat = H[13] - .095 * h - .045, short = Math.max(.008, .07 * w - .062), reach = rail ? short : .72 * flat / h, s = rail ? 1 + (short / .44 - 1) * up : 1;
   set(B.SFL + side, limbBone(_n[6], H[12], H[13], H[14], H[12] + dx * s, H[13] + dy * s, H[14] + dz * s, t[0], t[1], t[2], h, C.TH));
   const wide = (o, k) => { const ax = (side ? 1 : -1) * C.HX * (1 - k), az = 0; for (let r = 0; r < 3; r++) { const a = out[o + r], c = out[o + 8 + r]; out[o + 12 + r] += a * ax + c * az; out[o + r] = a * k; out[o + 8 + r] = c * k; } }, loose = 1 + .16 * up;   // around the leg's own axis
@@ -9721,19 +9738,19 @@ function skirtBones(set, out, side, T, H, K, h, C, w, rail) {
   if (side) { const a = new Float32Array(16), o = (B.SFL) * 16; for (let j = 0; j < 16; j++) a[j] = (out[o + j] + out[o + 16 + j]) / 2; piece(cur, -.45, -.09, rail ? cx : t[12] + fx * .42 * flat, seat, rail ? cz : t[14] + fz * .42 * flat, .25, .25); for (let j = 0; j < 16; j++) out[cur + j] = a[j] + (out[cur + j] - a[j]) * up; }
   return rail ? up : 0;
 }
-function nearPose(e, js, s) {
-  const q = e.slot, out = q.sk.boneMatrices, RI = q.body.inv, L = npcLook(e.p), d = e.p.d, h = d.h, [R, Nk, SL, EL, HL, SR, ER, HR, TL, KL, AL, TR, KR, AR] = _M, B = PN.B, C = PN.R, now = performance.now() / 1000;
+function nearPose(e, js, s) {   // e.chest, e.breath, e.hands: only in the lobby, where the chest turns and bends by itself (lobby-people.js)
+  const Ch = e.chest || _M[0], q = e.slot, out = q.sk.boneMatrices, RI = q.body.inv, L = npcLook(e.p), d = e.p.d, h = d.h, [R, Nk, SL, EL, HL, SR, ER, HR, TL, KL, AL, TR, KR, AR] = _M, B = PN.B, C = PN.R, now = performance.now() / 1000;
   const set = (b, M) => { const a = M.elements, o = b * 16; for (let c = 0; c < 4; c++) { const x = RI[o + c * 4], y = RI[o + c * 4 + 1], z = RI[o + c * 4 + 2], w = RI[o + c * 4 + 3]; for (let r = 0; r < 4; r++) out[o + c * 4 + r] = a[r] * x + a[4 + r] * y + a[8 + r] * z + a[12 + r] * w; } };
   const at = (M, x, y, z, Q) => { _n[8].compose(_nv[0].set(x, y, z), Q, _nv[1].set(h, h, h)); return M.multiplyMatrices(R, _n[8]); };
   const T = _n[0].copy(R).scale(_nv[1].set(h, h, h)); set(B.TOR, T);
-  const br = NPC.frozen ? 0 : Math.sin(now * 1.5 + e.p.i * 2), ch = _n[1].copy(T); ch.multiply(_n[8].makeTranslation(0, .0012 * br, -.0022 * br)); set(B.CHE, ch);
+  const br = NPC.frozen ? 0 : Math.sin(now * 1.5 + e.p.i * 2), bk = e.breath || 1, ch = _n[1].copy(T); if (e.chest) ch.copy(Ch).scale(_nv[1].set(h, h, h)); ch.multiply(_n[8].makeTranslation(0, .0012 * br * bk, -.0022 * br * bk)); set(B.CHE, ch);
   // neck and head
-  rotOf(R, _nq[0]); rotOf(Nk, _nq[1]); _nv[2].setFromMatrixPosition(Nk); _nv[1].set(h, h, h); set(B.HEA, _n[2].compose(_nv[2], _nq[1], _nv[1])); set(B.NKH, _n[3].compose(_nv[2], _nq[2].copy(_nq[0]).slerp(_nq[1], .5), _nv[1]));
+  rotOf(Ch, _nq[0]); rotOf(Nk, _nq[1]); _nv[2].setFromMatrixPosition(Nk); _nv[1].set(h, h, h); set(B.HEA, _n[2].compose(_nv[2], _nq[1], _nv[1])); set(B.NKH, _n[3].compose(_nv[2], _nq[2].copy(_nq[0]).slerp(_nq[1], .5), _nv[1]));
   // eyes: open and blinking, lowered over a book, closed in sleep
   const pose = s ? s.pose : 'stand', asleep = js.cover > .55, down = js.book === 2 ? .42 : pose === 'eat' ? .30 : pose === 'lean' || pose === 'dangle' ? .16 : .04, bt = (now * .27 + e.p.i * .37 + (e.p.seed % 97) / 97) % 1, blink = NPC.frozen ? 0 : bt < .035 ? Math.sin(bt / .035 * Math.PI) : 0, lid = asleep ? .80 : Math.max(down * .62 + .13, blink * .82); 
   for (let i = 0; i < 2; i++) { const sg = i ? 1 : -1; for (const [b, a] of [[i ? B.EYR : B.EYL, -down * .75], [i ? B.LDR : B.LDL, -lid]]) { _n[8].compose(_nv[0].set(sg * C.EYE[0], C.EYE[1] - C.NY, C.EYE[2]), _nq[3].setFromAxisAngle(XAX, a), ONE); set(b, _n[4].multiplyMatrices(_n[2], _n[8])); } }
   // arms
-  const kind = js.book === 2 ? 'read' : pose === 'walk' ? 'walk' : asleep ? 'sleep' : HANDS[pose] ? pose : pose === 'eat' ? 'bowl' : pose === 'sitStair' ? 'stairs' : pose === 'read' || pose === 'readSit' ? 'reach' : 'rest', re = R.elements;
+  const kind = js.book === 2 ? 'read' : pose === 'walk' ? 'walk' : asleep ? 'sleep' : HANDS[pose] ? pose : pose === 'eat' ? 'bowl' : pose === 'sitStair' ? 'stairs' : pose === 'read' || pose === 'readSit' ? 'reach' : 'rest', re = Ch.elements;
   for (let side = 0; side < 2; side++) {
     const sg = side ? 1 : -1, bb = side ? B.AR : B.AL, S = side ? SR : SL, E = (side ? ER : EL).elements, H = (side ? HR : HL).elements, x = sg * L.shX, y = d.shY * .936, ax = re[0] * x + re[4] * y + re[12], ay = re[1] * x + re[5] * y + re[13], az = re[2] * x + re[6] * y + re[14];
     let hx1 = H[12], hy1 = H[13], hz1 = H[14]; const hold = js.book === 2;
@@ -9746,7 +9763,7 @@ function nearPose(e, js, s) {
     hinge(ax, ay, az, E[12], E[13], E[14], hx1, hy1, hz1, S, 1); const hx = _hg[0], hy = _hg[1], hz = _hg[2], U = limbBone(_n[4], ax, ay, az, E[12], E[13], E[14], hx, hy, hz, h, C.UA), F = limbBone(_n[5], E[12], E[13], E[14], hx1, hy1, hz1, hx, hy, hz, h, C.FA); if (hold) _nqh.setFromRotationMatrix(_n[9]);
     set(bb + 1, U); rotOf(U, _nq[1]); _nv[1].set(h, h, h); set(bb, _n[6].compose(_nv[2].set(ax, ay, az), _nq[2].copy(_nq[0]).multiply(_nq[3].setFromAxisAngle(ZAX, sg * C.A * 0)).slerp(_nq[1], .5), _nv[1]));
     rotOf(F, _nq[4]); set(bb + 3, F); set(bb + 2, _n[6].compose(_nv[2].set(E[12], E[13], E[14]), _nq[2].copy(_nq[1]).slerp(_nq[4], .5), _nv[1]));
-    const K = HANDS[side && js.book === 1 ? 'carry' : side && pose === 'eat' ? 'spoon' : kind], want = hold ? _nq[5].copy(_nq[4]).invert().multiply(_nqh) : _nq[5].setFromAxisAngle(YAX, sg * K[0]).multiply(_nq[3].setFromAxisAngle(ZAX, sg * K[1])), hq = q.hq[side], hv = q.hv[side], f = q.fresh || NPC.frozen ? 1 : Math.min(1, Math.max(0, (e.dtp == null ? 1 : e.dtp)) * 5);   // hands turn over a fifth of a second or so
+    const K = HANDS[e.hands ? e.hands[side] : side && js.book === 1 ? 'carry' : side && pose === 'eat' ? 'spoon' : kind], want = hold ? _nq[5].copy(_nq[4]).invert().multiply(_nqh) : _nq[5].setFromAxisAngle(YAX, sg * K[0]).multiply(_nq[3].setFromAxisAngle(ZAX, sg * K[1])), hq = q.hq[side], hv = q.hv[side], f = q.fresh || NPC.frozen ? 1 : Math.min(1, Math.max(0, (e.dtp == null ? 1 : e.dtp)) * 5);   // hands turn over a fifth of a second or so
     hq.slerp(want, f); for (let j = 0; j < 4; j++) hv[j] += ((K[2 + j] || 0) - hv[j]) * f;
     _nq[6].copy(_nq[4]).multiply(hq); set(bb + 4, _n[6].compose(_nv[2].set(E[12], E[13], E[14]), _nq[2].copy(_nq[4]).multiply(_nq[3].set(0, hq.y, 0, hq.w).normalize().slerp(_nq[7].identity(), .5)), _nv[1].set(h, h * 1, h)));
     const HM = _n[7].compose(_nv[2].set(hx1, hy1, hz1), _nq[6], _nv[1].set(h, h, h)); set(bb + 5, HM); if (side && pose === 'eat') _spoonM.makeTranslation(-.030, -.098, -.040).premultiply(HM);
@@ -9755,12 +9772,12 @@ function nearPose(e, js, s) {
     set(bb + 8, _n[4].multiplyMatrices(HM, _n[8].compose(_nv[0].set(sg * C.T1[0], C.T1[1], C.T1[2]), _nq[3].setFromAxisAngle(ZAX, -sg * hv[3]).multiply(_nq[7].setFromAxisAngle(YAX, sg * hv[2])), ONE)));
   }
   // legs
-  let bare = 0;
+  if (e.chest) rotOf(R, _nq[0]); const cap = e.chest ? Math.min(thighUp(T.elements, TL.elements, KL.elements), thighUp(T.elements, TR.elements, KR.elements)) : null; let bare = 0;
   for (let side = 0; side < 2; side++) {
     const bb = side ? B.LR : B.LL, TM = side ? TR : TL, t = TM.elements, K = (side ? KR : KL).elements, A = side ? AR : AL, a = A.elements; hinge(t[12], t[13], t[14], K[12], K[13], K[14], a[12], a[13], a[14], TM, -1); const hx = _hg[0], hy = _hg[1], hz = _hg[2];
     const U = limbBone(_n[4], t[12], t[13], t[14], K[12], K[13], K[14], hx, hy, hz, h, C.TH), F = limbBone(_n[5], K[12], K[13], K[14], a[12], a[13], a[14], hx, hy, hz, h, C.SH); set(bb + 1, U); rotOf(U, _nq[1]); set(bb + 3, F); rotOf(F, _nq[4]); _nv[1].set(h, h, h);
     set(bb, _n[6].compose(_nv[2].set(t[12], t[13], t[14]), _nq[2].copy(_nq[0]).slerp(_nq[1], .5), _nv[1])); set(bb + 2, _n[6].compose(_nv[2].set(K[12], K[13], K[14]), _nq[2].copy(_nq[1]).slerp(_nq[4], .5), _nv[1]));
-    if (L.smock || L.skirt) bare = Math.max(bare, skirtBones(set, out, side, T, t, K, h, C, d.w, pose === 'dangle'));   // after the knee: the hem is made from it
+    if (L.smock || L.skirt) bare = Math.max(bare, skirtBones(set, out, side, T, t, K, h, C, d.w, pose === 'dangle', cap));   // after the knee: the hem is made from it
     _n[8].multiplyMatrices(A, FOOT_OUT[side]); rotOf(_n[8], _nq[5]); if (js.cover > .01) _nq[5].slerp(_nq[3].copy(_nq[4]).multiply(_nq[7].setFromEuler(_eu.set(-.35, 0, 0))).multiply(_nq[7].setFromAxisAngle(YAX, side ? -.45 : .45)), Math.min(1, js.cover * 1.5)); { const f = h * (1 - .45 * Math.min(1, js.cover * 1.5)); set(bb + 5, _n[6].compose(_nv[2].set(a[12], a[13], a[14]), _nq[5], _nv[3].set(f, f, f))); } set(bb + 4, _n[6].compose(_nv[2], _nq[2].copy(_nq[4]).slerp(_nq[5], .5), _nv[1]));
   }
   const mt = nearMats(asleep, bare > .5); if (q.m.material !== mt) q.m.material = mt;
@@ -10312,7 +10329,7 @@ window.addEventListener('keydown', e => {
   if (k === 'shift') pl.sprint = true;
   if (k === 'e' && !e.repeat) { if (canGrab()) grabRail(); else interact(); }
   if (k === 'q' && !e.repeat) dropHeld(false);
-  if (k === 't' && !e.repeat) dropHeld(true);
+  if (k === 't' && !e.repeat) { if (LOB.on) sayOpen(); else dropHeld(true); }
   if (/^[1-9]$/.test(k) && !e.repeat) { if (navStack[navStack.length - 1] === 'actSheet') { const a = pendingActs && pendingActs[+k - 1]; if (a) { closeAll(); runAct(a); } } else if (!sheetOpen()) quickAct(+k - 1); }   // the numbers in the label and in the list
   if (k === 'b' && !e.repeat && CARRY.list.length && !sheetOpen()) $('hBooks').click();
   if (k === 'g' && !e.repeat) grabRail();
@@ -16219,13 +16236,22 @@ window.BabelProfile = BabelProfile;
 const LD = { ready: false, S: 4, day: 1, U: null, batches: [], mats: {}, fans: {}, leaves: [], tex: {}, scene: null, cam: null, B: null, gi: null, stats: { tris: 0, calls: 0, programs: 0, bytes: 0 } };
 const LD_VS = `
 attribute vec2 luv; attribute vec3 col; attribute vec4 mat; attribute vec2 li; uniform float uMode; uniform vec2 uOff;   // uOff: which small frame of a GIF's picture is shown (lobby-wall.js)
+#ifdef USE_SKINNING
+#include <skinning_pars_vertex>
+uniform vec2 uLi;   // people (lobby-people.js): their bones are in a small picture, the light is that of the floor they stand on
+#endif
 
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal;
+#ifdef USE_SKINNING
+  vec4 sw = skinWeight / max(dot(skinWeight, vec4(1.0)), 1e-3); mat4 sm = getBoneMatrix(skinIndex.x) * sw.x + getBoneMatrix(skinIndex.y) * sw.y + getBoneMatrix(skinIndex.z) * sw.z + getBoneMatrix(skinIndex.w) * sw.w;
+  vec4 w = modelMatrix * (sm * vec4(position, 1.0)); vN = normalize(mat3(sm) * normal); vE = uLi * ((0.80 + 0.20 * vN.y) * (0.86 + 0.14 * clamp(w.y - modelMatrix[3].y, 0.0, 1.0)));
+#else
+  vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal; vE = li;
+#endif
   if (uMode > 1.5) { vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), f = normalize(cameraPosition - w.xyz); w.xyz += (r * normal.x + u * normal.y) * uv.x + f * uv.y; vN = normal; }     // a halo: a sheet that always faces you
-  vP = w.xyz; vC = lin(col); vU = vec4(uv + uOff, luv); vM = mat; vE = li; gl_Position = projectionMatrix * viewMatrix * w;
+  vP = w.xyz; vC = lin(col); vU = vec4(uv + uOff, luv); vM = mat; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
@@ -16557,29 +16583,254 @@ async function wallBook(fn) { const w = WALL.open; if (!w) return; try { const [
 
 
 // =====================================================================
-// People in the lobby, for when others join (n-live/PROTOCOL.md) and for the library's own. lobFigure(p) gives one figure of a person as npc.js describes them
-// (name, height, skin, hair, seed, look): the same detailed body as in the library, bent here (not on the graphics chip) and drawn by the lobby's one shader, two draws each.
-//   f.set(x, z, yaw, phase, stride): where, which way, and how they walk (phase: the step they are in, stride: 0 standing .. 1)     f.remove()
+// How the people in the lobby move: walking, running, crouching, jumping and landing, turning on the spot, sitting down and standing up, standing about, gestures.
+// A body is told where it is and what it does (lobby-people.js: f.pose), and works out everything between by itself. Nothing here draws, and nothing knows the page.
+//   Feet: one that stands is nailed to the ground until it steps (so nothing slides), a stepping one swings to where the body will be. The legs follow the feet (two bones, bent
+//   at the knee), the hips are as high as the legs allow. Time: it is worked out in steps of a sixtieth of a second and shown between the last two, so it is the same at any
+//   number of pictures a second. Lengths in metres for a body of 1.72 m, times h. Angles: a plus tilts back or up (as npc.js), limbs a plus swings forward.
+// =====================================================================
+const LBODY = (function () {
+  'use strict';
+  const H = 1 / 60, GR = 9.81, TAU = Math.PI * 2, { sin, cos, abs, min, max, sqrt, hypot, sign } = Math;
+  const smo = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u, lim = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => a - TAU * Math.round(a / TAU), near = (a, b) => b + wrap(a - b), frac = v => v - Math.floor(v);
+  const to = (v, w, s) => v + lim(w - v, -s, s), soft = s => 1 - Math.exp(-H / s);        // a steady way to w in s seconds for the whole of it; the share of a sixtieth in a soft following
+  const rnd = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; };
+  // what a pose is: hips (place, turn, tilt, lean to the side), chest (its own tilt; its turn), head (turn and tilt in the room), feet (place, turn, heel up), arms (forward, out, twist, elbow)
+  const NAMES = 'px py pz pw pp pr cp cw cr hp hw hr x0 y0 z0 w0 p0 x1 y1 z1 w1 p1 s0 a0 t0 e0 s1 a1 t1 e1 out'.split(' '), C = {}; NAMES.forEach((n, i) => { C[n] = i; }); const NC = NAMES.length, FT = [C.x0, C.x1], AR = [C.s0, C.s1];
+  const LEG = 0.85 * 0.998, HIP = 0.914, BALL = 0.12, HEEL = 0.05, ANK = 0.07;
+  const UP = 0.95, OFF = 0.75, GATHER = 0.20;          // seconds to sit down, to stand up; how long before a jump one goes down for it, where that is known
+  // gestures: how long, which arm goes where. The first three are the server's; the others go with phrases (lobby-say.js)
+  const WAVE = 0, POINT = 1, NOD = 2, SHAKE = 3, BECKON = 4, HOLD = 5, SHRUG = 6, GLEN = [2.4, 2.2, 1.3, 1.5, 2.2, 2.0, 1.7];
+  // the page says what is under them. ground(x, z, y): the height of what one can stand on there, not higher than y. foot(x, z, y, X, Z, out): the place nearest to (x, z) on what somebody at (X, Z) stands on
+  const A = { ground: () => 0, foot: null };
+
+  // where the ankle is, for a foot that stands at (x, z), turned by w, its heel lifted by p (or its toes, below 0): [forward, up]
+  function ankle(p, h, o) { const s = sin(p), c = cos(p); if (p >= 0) { o[0] = (BALL - BALL * c + ANK * s) * h; o[1] = (BALL * s + ANK * c) * h; } else { o[0] = (-HEEL + HEEL * c + ANK * s) * h; o[1] = (-HEEL * s + ANK * c) * h; } return o; }
+  const _a = [0, 0], _f = [0, 0, 0], _g = { sw: 0 };
+
+  function make(d, seed) {
+    const foot = s => ({ s, x: 0, y: 0, z: 0, w: 0, p: 0, sw: false, u: 0, ph: null, dur: 0.3, fx: 0, fy: 0, fz: 0, fw: 0, fp: 0, lp: 0, lift: 0.05 });
+    return { d, seed: seed || 1, on: false, t: rnd(seed || 1, 5) * 40, acc: 0, q: null, p0: new Float64Array(NC), p1: new Float64Array(NC), p: new Float64Array(NC), s: new Float64Array(NC).fill(NaN), F: [foot(-1), foot(1)], vx: 0, vz: 0, ax: 0, yaw: 0, wv: 0, y: 0, hy: HIP * d.h, ly: 0, pw: 0, cw: 0, cr: 0, run: 0, go: 0, gait: false, ph: 0, still: 9, back: false, air: false, at: 0, ga: 0, y0: 0, jump: false, re: 0, fv: 0, hit: 0, ht: 9, lead: 1, si: 0, seat: null, sx: 0, sy: 0, sz: 0, sw: 0, kn: -9, gx: 0, gz: 0, dip: 0, h0: 0 };
+  }
+  const want = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, air: false, pre: 0, crouch: false, sprint: false, sit: null, gesture: null };
+  const take = q => { const o = Object.assign({}, want); for (const k in o) if (q[k] != null) o[k] = q[k]; o.crouch = !!o.crouch; o.air = !!o.air; return o; };
+  function home(b, q, F, o) { // where this foot stands when nothing moves
+    const h = b.d.h, k = smo(b.cr), s = F.s; let x = q.x, z = q.z, w = b.yaw, f = 0.022 * s * (b.seed % 2 ? 1 : -1) - 0.10 * k * (s > 0 ? 1 : -0.4), r = mix(0.095, b.d.sk ? 0.105 : 0.135, k);
+    if (b.seat && b.si > 0) { x = b.sx; z = b.sz; w = b.sw; f = 0.475 + 0.02 * s * (b.seed % 2 ? 1 : -1); r = b.d.sk ? 0.085 : 0.11; }
+    f *= h; r *= s * h; const S = sin(w), K = cos(w); o[0] = x - S * f + K * r; o[1] = z - K * f - S * r; o[2] = w; return o;
+  }
+  function plant(b, F, x, z, w, y, X, Z) { const t = A.foot ? A.foot(x, z, y, X, Z, _f) : null; F.x = t ? t[0] : x; F.z = t ? t[2] : z; F.y = t ? t[1] : 0; F.w = w; F.sw = false; }
+  function reset(b, q) { // there at once
+    q = take(q); const h = b.d.h; b.s.fill(NaN); Object.assign(b, { on: true, acc: 0, vx: q.vx, vz: q.vz, ax: 0, yaw: q.yaw, wv: 0, y: q.y, ly: q.yaw, pw: q.yaw, cw: q.yaw, cr: q.crouch ? 1 : 0, run: 0, go: 0, gait: false, still: 9, air: false, ga: 0, re: 0, hit: 0, ht: 9, si: q.sit ? 1 : 0, seat: null, hy: HIP * h });
+    if (q.sit) sitAt(b, q.sit, true); for (const F of b.F) { const o = home(b, q, F, [0, 0, 0]); plant(b, F, o[0], o[1], o[2], b.y + 0.3, q.x, q.z); F.p = 0; } b.q = q; if (b.cr) b.hy = 0.55 * h; if (q.sit) b.pw = b.cw = b.sw; const s = Object.assign({}, q, { vx: 0, vz: 0, pre: 0 }); for (let i = 0; i < 20; i++) step(b, s); b.p0.set(b.p1); b.p.set(b.p1);
+  }
+  function sitAt(b, s, now) { if (now || !b.seat) { b.sx = s.x; b.sy = s.y; b.sz = s.z; b.sw = near(s.yaw, b.yaw); } b.seat = s; }
+
+  // one sixtieth of a second: q is where it is and what it does
+  function step(b, q) {
+    const d = b.d, h = d.h, P = b.p1, F = b.F, X = q.x, Z = q.z; b.p0.set(P); b.t += H; const t = b.t;
+    const kv = soft(0.075), vx0 = b.vx, vz0 = b.vz; b.vx += (q.vx - b.vx) * kv; b.vz += (q.vz - b.vz) * kv; const sp = hypot(b.vx, b.vz), yaw1 = near(q.yaw, b.yaw); b.wv += ((yaw1 - b.yaw) / H - b.wv) * soft(0.10); const yaw = b.yaw = yaw1;
+    const fwx = -sin(yaw), fwz = -cos(yaw), acc = ((b.vx - vx0) * fwx + (b.vz - vz0) * fwz) / H; b.ax += (lim(acc, -12, 12) - b.ax) * soft(0.12);
+
+    // ---------- leaving the ground, and landing ----------
+    if (q.air && !b.air && b.si < 0.3) { b.air = true; b.at = 0; b.jump = q.vy > 1.2; b.known = t - b.kn < 0.05; b.h0 = b.hy; b.y0 = b.y; b.gait = false; b.seat = null; b.si = 0; b.run0 = lim((sp - 1.3) / 2.4, 0, 1); const lx = -sin(b.ly), lz = -cos(b.ly), a0 = (F[0].x - X) * lx + (F[0].z - Z) * lz, a1 = (F[1].x - X) * lx + (F[1].z - Z) * lz; b.lead = F[0].sw ? 0 : F[1].sw ? 1 : a0 > a1 ? 0 : 1; for (const f of F) { f.fx = f.x; f.fy = f.y; f.fz = f.z; f.fw = f.w; f.fp = f.p; f.sw = false; } }
+    if (!q.air && b.air) { b.air = false; b.y = q.y; b.hit = min(0.27, 0.025 + 0.042 * max(0, b.fv)); b.ht = 0; b.re = 0; b.still = 0; for (const f of F) { f.lp = lim(f.p, -0.3, 0.6); plant(b, f, f.x, f.z, f.w, q.y + 0.26, X, Z); f.p = f.lp; } }
+    b.cr = to(b.cr, q.crouch && !b.air && !q.sit ? 1 : 0, H / 0.32); const k = smo(b.cr);
+    if (!b.air) { if (q.pre > 0 && q.pre < GATHER) { b.kn = t; b.ga = q.pre > 0.07 ? smo((GATHER - q.pre) / 0.11) : 1 - pow2(1 - q.pre / 0.07); } else b.ga = to(b.ga, 0, H / 0.12); }   // down, and up again so quickly that it carries into the jump
+    // sitting
+    const down = !!q.sit && !b.air; if (down) { if (!b.seat || b.si === 0) { b.seat = null; sitAt(b, q.sit); } else if (b.seat !== q.sit) sitAt(b, q.sit); if (b.si === 0) { b.gx = P[C.px]; b.gz = P[C.pz]; } const e = soft(0.16); b.sx += (b.seat.x - b.sx) * e; b.sy += (b.seat.y - b.sy) * e; b.sz += (b.seat.z - b.sz) * e; b.sw = near(b.seat.yaw, yaw); } b.si = to(b.si, down ? 1 : 0, H / (down ? UP : OFF)); if (b.si === 0) b.seat = null; const sit = !!b.seat, S = b.si;
+    if (!b.air) b.y += (q.y - b.y) * (abs(q.y - b.y) > 0.45 ? 1 : soft(0.05));
+
+    // ---------- the feet ----------
+    const moving = !b.air && !sit && sp > (b.gait ? 0.10 : 0.22); b.still = moving || abs(b.wv) > 0.5 ? 0 : b.still + H; b.run = to(b.run, sp > 3 && !q.crouch ? 1 : sp > 2.5 && b.run > 0.5 && !q.crouch ? 1 : 0, H / 0.26); b.go = to(b.go, moving ? 1 : 0, H / 0.24); const r = smo(b.run), g = smo(b.go);
+    if (moving) { const way = Math.atan2(-b.vx, -b.vz), rel = wrap(way - yaw); if (abs(rel) > (b.back ? 1.5 : 1.95)) b.back = true; else b.back = false; const e = b.back ? wrap(rel - Math.PI) : rel; b.ly += wrap(yaw + lim(e, -1.05, 1.05) * 0.85 - b.ly) * soft(0.10); } else b.ly += wrap((sit ? b.sw : yaw) - b.ly) * soft(0.10); b.ly = near(b.ly, yaw);
+    const stride = mix(0.40 + 0.53 * sp, 0.55 + 0.50 * sp, r) * (1 - 0.14 * k) * (b.back ? 0.82 : 1) * h, freq = max(0.55, sp / stride), beta = mix(mix(0.60, 0.66, k), 0.30, r), fore = mix(0.44, 0.38, r), lx = -sin(b.ly), lz = -cos(b.ly), rx = cos(b.ly), rz = -sin(b.ly);
+    if (moving && !b.gait) { b.gait = true; // the foot that is further behind goes first; one already in the air goes on
+      const v = a => ((a.x - X) * b.vx + (a.z - Z) * b.vz), i = F[0].sw ? 0 : F[1].sw ? 1 : v(F[0]) < v(F[1]) - 0.004 ? 0 : v(F[1]) < v(F[0]) - 0.004 ? 1 : b.seed % 2; b.ph = (F[i].sw ? beta + F[i].u * (1 - beta) : max(beta + 0.19 * (1 - r) * min(1, hypot(q.vx, q.vz) / 1.9), 0.52)) - (i ? 0 : 0.5) + 1; }   // (the first step is a short one: the other foot is already under the body)   // (running, there is a moment with both in the air: the other one has only just come down)
+    if (!moving) b.gait = false; if (b.gait) b.ph += freq * H;
+    if (!b.air) for (let i = 0; i < 2; i++) {
+      const f = F[i], o = F[1 - i], ph = frac(b.ph + (i ? 0 : 0.5));
+      if (b.gait) {
+        const reach = hypot(f.x - X, f.z - Z);
+        if (!f.sw && (ph >= beta && (ph - beta) / (1 - beta) < 0.6 || reach > mix(0.78, 0.95, r) * h && ph < beta && (!o.sw || r > 0.5))) { swing(f, mix(0.055, 0.16, r) + 0.02 * k); f.ph = ph; f.dur = (1 - beta) / freq; }
+      } else if (!f.sw && !o.sw) { // standing: a step where the body has turned or shifted away from its feet
+        const a = off(b, q, f), c = off(b, q, o), n = a > 1 || b.still > 0.30 && a > 0.30; if (n && (a > c || a === c && (b.wv > 0) === (f.s < 0))) { swing(f, 0.05); f.dur = 0.30; }
+      }
+      if (f.sw) {
+        if (b.gait) { if (f.ph == null) f.ph = beta; f.u = ph < f.ph - 0.05 ? 1 : max(f.u, (ph - f.ph) / (1 - f.ph)); } else f.u = min(1, f.u + H / f.dur);   // on the way it is down when its turn in the stride begins
+        let tx, tz, tw; if (b.gait) { const T = f.u < 1 ? (1 - ph) / freq : 0, ts = beta / freq * fore, w = mix(mix(0.078, 0.12, k), 0.055, r) * h * f.s, sx = b.vx * (T + ts), sz = b.vz * (T + ts); tx = X + sx + rx * w; tz = Z + sz + rz * w; tw = b.ly; } else { const m = home(b, q, f, _f); tx = m[0]; tz = m[1]; tw = m[2] + (sit ? 0 : lim(b.wv * 0.12, -0.5, 0.5)); }
+        // the last part of a step no longer changes its aim
+        if (f.u < 0.72 || f.tx == null) { f.tx = tx; f.tz = tz; f.tw = tw; const away = b.gait && b.y > 0.3 && A.ground(X + b.vx * (1 - ph) / freq, Z + b.vz * (1 - ph) / freq, b.y + 0.26) < b.y - 0.27, g_ = A.foot && !away ? A.foot(tx, tz, b.y + 0.26, X, Z, _f) : null; if (away) f.ty = b.y; /* walking off an edge: the foot goes on into the air */ else if (g_) { f.tx = g_[0]; f.ty = g_[1]; f.tz = g_[2]; } else f.ty = 0; }
+        const u = f.u, s0 = b.gait ? 0.9 * (1 - (f.ph || beta)) : 0, e = u * (s0 + u * (3 - 2 * s0 + u * (s0 - 2))); f.x = mix(f.fx, f.tx, e);   /* on the way it leaves with the body, and comes down at rest */ f.z = mix(f.fz, f.tz, e); f.w = f.fw + wrap(f.tw - f.fw) * e; f.y = mix(f.fy, f.ty, e) + f.lift * h * sin(Math.PI * Math.pow(u, mix(1, 0.8, r))) + max(0, f.ty - f.fy) * 0.5 * sin(Math.PI * u);
+        const hp = b.gait ? mix(b.back ? 0.45 : 0.85, 1.25, r) * min(1, 0.3 + sp / 1.6) : 0.35, dn = b.gait ? mix(-0.20, -0.04, r) * (b.back || k > 0.5 ? 0.3 : 1) : 0; f.p = mix(mix(f.fp, hp, smo(u / mix(0.22, 0.5, r))), dn, smo((u - mix(0.18, 0.35, r)) / mix(0.68, 0.6, r)));
+        if (u >= 1) { f.sw = false; f.lp = f.p; f.y = f.ty; f.tx = null; }
+      } else { // it stands: the toes come down, later the heel comes up
+        if (b.gait) { const e = ph / beta, hp = mix(b.back ? 0.30 : 0.80, 0.95, r) * min(1, sp / 1.4) * (1 - 0.35 * k); const dn = f.lp * (1 - smo(e / 0.16)), up_ = e < 1.05 ? hp * smo((e - mix(0.56, 0.42, r)) / mix(0.42, 0.50, r)) : 0; const w = abs(up_) > abs(dn) ? up_ : dn; f.p += (w - f.p) * soft(mix(0.018, 0.008, r)); } else f.p += (0 - f.p) * soft(0.05);
+      }
+    }
+
+    // ---------- the hips: how high, how tilted ----------
+    let hx = down ? b.gx : X, hz = down ? b.gz : Z, tilt = 0, chest = 0, roll = 0, croll = 0, low = HIP - 0.012 * g - 0.066 * r; const sway = idle(b, t) * (1 - g) * (1 - k * 0.7) * (b.air || sit ? 0 : 1), pr = frac(b.ph), beat = cos(TAU * pr), bob = cos(2 * TAU * (pr - beta / 2)), both = cos(2 * TAU * (pr - (beta - 0.5) / 2));
+    low -= 0.375 * k; tilt -= 0.30 * k; chest -= 0.40 * k; hx -= fwx * 0.10 * k * h; hz -= fwz * 0.10 * k * h;
+    // walking, the hips are lowest while both feet are down, just as much as the legs ask for: the one in front has come down with its toes up, the one behind stands on its toes
+  if (g > 0 && r < 1) { const T = sp / freq, e2 = LEG * h, m = (e, p) => { ankle(p, h, _a); const x = max(0, e - abs(_a[0])); return (_a[1] + sqrt(max(0.05, e2 * e2 - x * x))) / h; }, f = T * beta * fore, D = low - min(m(f, -0.2), m(T * 0.5 - f, 0.55 * min(1, sp / 1.4))) + 0.006; b.dip += (lim(D, 0, 0.13) - b.dip) * soft(0.08); low -= 1.06 * b.dip * (0.5 + 0.5 * both) * g * (1 - r) * (1 - k); } else b.dip = 0;
+  low -= 0.030 * r * bob * g; tilt -= (0.025 * (1 - r) * sp / 1.9 + 0.10 * r) * g * (b.back ? -0.5 : 1); chest -= (0.02 + 0.10 * r) * g * (b.back ? 0 : 1); chest -= lim(b.ax * 0.018, -0.12, 0.14);
+    { const m = 0.032 * h * sway; hx += cos(yaw) * m; hz -= sin(yaw) * m; roll -= 0.055 * sway; croll += 0.075 * sway; low -= 0.006 * abs(sway); roll += 0.035 * g * beat * (1 - r); } // weight on one leg: the other hip sinks, the shoulders level out
+    low -= 0.19 * b.ga; tilt -= 0.18 * b.ga; chest -= 0.30 * b.ga;
+    let lnd = 0; if (b.ht < 1.2) { b.ht += H; const e = b.ht / 0.10; lnd = e * Math.exp(1 - e); const m = b.hit * lnd * (1 - 0.35 * g); low -= m; tilt -= 0.8 * m; chest -= 1.1 * m; }
+    let py, arms = null; const pwT = b.air ? b.ly : sit ? b.sw : moving ? b.ly : near((near(F[0].w, yaw) + near(F[1].w, yaw)) / 2, yaw) * 0.6 + yaw * 0.4; b.pw = near(b.pw, yaw); b.pw += wrap(pwT - b.pw) * soft(0.075);
+
+    if (b.air) { // ---------- in the air ----------
+      b.at += H; const tau = b.at, gy = A.ground(X, Z, q.y + 0.05), drop = max(0, q.y - gy), tl = (q.vy + sqrt(q.vy * q.vy + 2 * GR * drop)) / GR; b.fv = -q.vy; b.re = to(b.re, 1 - smo((tl - 0.03) / 0.27), H / 0.12); const re = b.re * (tau > 0.25 || !b.jump ? 1 : 0);
+      // nobody told us of the jump before: one still goes down for it, and the push is all the quicker
+      const own = b.jump && !b.known, lag = own ? (q.y - b.y0) * (1 - smo((tau - 0.06) / 0.20)) : 0, ga = own ? (tau < 0.06 ? smo(tau / 0.06) : 1 - smo((tau - 0.06) / 0.09)) : to(b.ga, 0, H / 0.09); b.ga = ga; const Y = q.y - lag;
+      const tuck = (b.jump ? smo((tau - 0.13) / 0.26) : 0.45 * smo(tau / 0.22)) * (1 - re), R = b.run0, push = b.jump ? smo(tau / 0.05) * (1 - smo((tau - 0.10) / 0.22)) : 0;
+      py = Y + mix(b.h0, (0.905 + 0.012 * push - 0.035 * tuck - 0.045 * re) * h, smo(tau / 0.13)) - (own ? 0.15 * h * ga : 0); tilt = -0.06 * tuck - 0.10 * R * tuck - (own ? 0.18 * ga : 0); chest = -0.12 * tuck - 0.12 * re - (own ? 0.30 * ga : 0); b.y = q.y; b.hy = py - q.y;
+      for (let i = 0; i < 2; i++) { const f = F[i], lead = i === b.lead, fw = mix(-0.09 * tuck, lead ? mix(0.36, 0.13, re) : mix(-0.42, -0.16, re), R * smo(tau / 0.2)) * h, u_ = (mix(0.21, lead ? 0.20 : 0.26, R) * tuck) * h, sd = 0.10 * f.s * h, e = smo(tau / (0.10 + 0.08 * R)), tp = mix(mix(0.55, lead ? 0.05 : 1.0, R) * tuck + 0.75 * push * (lead ? 1 - R : 1), -0.02, re);
+        const ex = X - sin(b.ly) * fw + cos(b.ly) * sd, ez = Z - cos(b.ly) * fw - sin(b.ly) * sd; f.x = mix(f.fx, ex, e); f.z = mix(f.fz, ez, e); f.y = max(mix(f.fy, Y + u_, e), gy); f.w = f.fw + wrap(b.ly - f.fw) * e; f.p = mix(f.fp, tp, smo(tau / 0.09)); f.tx = null; }
+    } else {
+      const st = low * h; let top = 9, hard = 9, ground = b.y; const K = cos(b.pw), W = sin(b.pw), e2 = LEG * h;
+      for (const f of F) { ankle(f.p, h, _a); const ax = f.x - sin(f.w) * _a[0], az = f.z - cos(f.w) * _a[0], ex = ax - (hx + K * f.s * d.hipX), ez = az - (hz - W * f.s * d.hipX), y = f.y + _a[1] + sqrt(max(0.05, e2 * e2 - ex * ex - ez * ez)) - ground, m = max(y, (HIP - 0.17 - 0.30 * k) * h); top = min(top, m + (f.sw ? 1.4 * pow2(min(f.u, 1 - f.u)) * h : 0)); if (!f.sw) hard = min(hard, m); }
+      const w = min(st, top - 0.004); b.hy += (w - b.hy) * soft(b.ht < 0.5 || b.ga ? 0.012 : 0.04); b.hy = min(b.hy, hard); py = ground + b.hy;
+      if (sit) { // ---------- sitting down, sitting, standing up: lean forward, go down over the feet, lean back ----------
+        const fx = -sin(b.sw), fz = -cos(b.sw), feet = 0.475 * h, u = smo((S - 0.06) / 0.72), v = smo((S - 0.12) / 0.76), sx = b.sx + fx * feet, sz = b.sz + fz * feet, seat = b.sy + 0.095 * h + 0.045, e = smo(S / 0.12); hx = mix(hx, mix(sx - fx * 0.02, b.sx, u), e); hz = mix(hz, mix(sz - fz * 0.02, b.sz, u), e); py = mix(py, mix(HIP * h, seat, v), e); b.hy = py - ground;
+        const lean = sin(Math.PI * lim(S / 0.98, 0, 1)); tilt = mix(tilt, 0.05 * v - 0.26 * lean, e); chest = mix(chest, -0.03 - 0.42 * lean, e); arms = S; roll *= 1 - S; croll *= 1 - S; }
+    }
+
+    // ---------- chest and head ----------
+    const cwT = sit ? near(b.sw, yaw) + lim(wrap(yaw - b.sw), -1.2, 1.2) * 0.28 * S : g > 0 || b.air ? yaw - 0.11 * beat * g * mix(1, 1.9, r) * (b.back ? -1 : 1) : b.pw + wrap(yaw - b.pw) * 0.7; b.cw = near(b.cw, yaw); b.cw += wrap(cwT - b.cw) * soft(0.055);
+    const ges = q.gesture, gn = ges ? ges.n : -1, gt = ges ? ges.t : 0, ge = gn >= 0 && gn < GLEN.length ? smo(gt / 0.28) * smo((GLEN[gn] - gt) / 0.38) : 0; let hp = lim(q.pitch, -1.2, 1.1) * 0.72 - 0.05 * k, hw = b.cw + lim(wrap(yaw - b.cw), -1.15, 1.15) + 0.10 * look(b, t) * (1 - g) * (1 - ge), hr = -0.03 * sway;
+    if (ge) { if (gn === NOD) hp -= 0.30 * ge * pow2(sin(Math.PI * gt / 0.52)); else if (gn === SHAKE) hw += 0.30 * ge * sin(TAU * gt / 0.62); else if (gn === WAVE) { hr -= 0.05 * ge; croll -= 0.04 * ge; } else if (gn === SHRUG) hr += 0.13 * ge; }
+
+    // ---------- arms ----------
+    const kn = 0.10 * k; for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, c = -beat * s * (b.back ? -0.7 : 1), at = AR[i]; // c: 1 when this arm is in front (its leg is behind)
+      let sw = 0.03 + g * (mix(0.30 * min(1.2, sp / 1.7), 0.62, r) * c + mix(0.02, -0.02, r)) + 0.30 * k, ab = 0.075 + 0.05 * r * g + 0.10 * k - 0.02 * sway * s, tw = 0, el = 0.20 + g * mix(0.13 + 0.16 * max(0, c), 1.25 + 0.22 * c, r) + 0.65 * k; el += 0.012 * sin(t * 1.1 + i + b.seed);
+      sw -= 0.75 * b.ga; el += 0.35 * b.ga; ab += 0.10 * b.ga;
+      if (b.air) { const tau = b.at, re = b.re, up_ = b.jump ? smo((tau - 0.04) / 0.18) : smo(tau / 0.3), R = b.run0, opp = (i === b.lead ? -1 : 1); sw = mix(mix(sw, b.jump ? 0.95 : 0.35, up_), 0.42, re); sw = mix(sw, mix(0.75 * opp + 0.15, 0.3, re), R * up_); ab = mix(ab, mix(b.jump ? 0.34 : 0.52, 0.34, re), up_); el = mix(el, mix(b.jump ? 0.75 : 0.65, 0.55, re), up_); }
+      if (lnd && !b.air) { const e = min(1, b.hit / 0.2) * (b.ht < 0.1 ? 1 : 1 - smo((b.ht - 0.1) / 0.45)); sw = mix(sw, 0.42 - 0.75 * lnd * 0.5, e * (1 - 0.6 * g)); ab = mix(ab, 0.34, e * (1 - 0.5 * g)); el = mix(el, 0.60, e * (1 - 0.6 * g)); }
+      if (arms != null) { const e = smo((arms - 0.42) / 0.5), m = sin(Math.PI * lim(arms, 0, 1)); sw = mix(sw + 0.45 * m, 0.13, e); el = mix(el + 0.25 * m, 0.88, e); ab = mix(ab, 0.05, e); tw = -0.30 * e; }
+      if (ge && (i || gn === SHRUG)) { let T = null; if (gn === WAVE) T = [0.18, 1.22, 1.45, 1.72 + 0.36 * sin(TAU * gt / 0.56)]; else if (gn === POINT) T = [1.52 + lim(q.pitch, -0.9, 0.7) - (tilt + chest), -0.02, 0, 0.06]; else if (gn === BECKON) T = [0.95, 0.16, 0.1, 1.30 + 0.50 * sin(TAU * gt / 0.62)]; else if (gn === HOLD) T = [0.80, 0.20, 0.08, 1.80]; else if (gn === SHRUG) T = [0.22, 0.34, 0.42, 1.45]; if (T) { sw = mix(sw, T[0], ge); ab = mix(ab, T[1], ge); tw = mix(tw, T[2], ge); el = mix(el, T[3], ge); } }
+      P[at] = ease(b, at, sw); P[at + 1] = ease(b, at + 1, ab); P[at + 2] = tw; P[at + 3] = ease(b, at + 3, max(0.03, el)); }
+
+    P[C.px] = hx; P[C.py] = py; P[C.pz] = hz; P[C.pw] = b.pw + 0.085 * beat * g * (1 - 0.3 * r) * (b.back ? -1 : 1); P[C.pp] = ease(b, C.pp, tilt); P[C.pr] = ease(b, C.pr, roll); P[C.cp] = ease(b, C.cp, chest); P[C.cw] = b.cw; P[C.cr] = ease(b, C.cr, croll); P[C.hp] = ease(b, C.hp, hp); P[C.hw] = hw; P[C.hr] = hr; P[C.out] = kn;
+    for (let i = 0; i < 2; i++) { const f = F[i], o = FT[i]; P[o] = f.x; P[o + 1] = f.y; P[o + 2] = f.z; P[o + 3] = near(f.w, yaw); P[o + 4] = f.p; }
+  }
+  const pow2 = v => v * v, SOFT = soft(0.028), ease = (b, i, v) => { const s = b.s; return s[i] = s[i] === s[i] ? s[i] + (v - s[i]) * SOFT : v; };        // the last roughness off: 28 thousandths of a second
+  function swing(f, lift) { f.sw = true; f.u = 0; f.ph = null; f.lift = lift; f.fx = f.x; f.fy = f.y; f.fz = f.z; f.fw = f.w; f.fp = f.p; f.tx = null; }
+  function off(b, q, f) { const o = home(b, q, f, _f); return max(hypot(f.x - o[0], f.z - o[1]) / 0.13, abs(wrap(f.w - o[2])) / 0.48); } // 1: time for a step
+  // standing about: the weight goes from one leg to the other every few seconds (-1 .. 1), and now and then a look to the side
+  function idle(b, t) { const T = 6.5, n = Math.floor(t / T), e = (t / T - n) * T, v = i => (i % 2 ? 1 : -1) * (0.45 + 0.55 * rnd(b.seed, i)) * (rnd(b.seed, i + 50) < 0.18 ? 0 : 1); return mix(v(n - 1), v(n), smo((e - 2.5 * rnd(b.seed, n + 90)) / 1.5)); }
+  function look(b, t) { const T = 5.3, n = Math.floor(t / T), e = (t / T - n) * T, v = i => rnd(b.seed, i + 200) < 0.55 ? 0 : 2 * rnd(b.seed, i + 300) - 1; return mix(v(n - 1), v(n), smo((e - 2 * rnd(b.seed, n + 400)) / 0.7)); }
+
+  // height and speed between two moments: whoever is in the air falls as everything does, so the moment of the jump and of the landing are known, however seldom pictures come
+  function fly(o, q, dt, s, m) { // s: seconds after o
+    const e = dt - s; m.air = false; m.vy = 0; m.y = q.y; if (o.air && q.air && abs(o.y + o.vy * dt - GR * dt * dt / 2 - q.y) > 0.15) { m.air = true; m.y = mix(o.y, q.y, s / dt); m.vy = mix(o.vy, q.vy, s / dt); return; }
+    if (o.air) { const y = o.y + o.vy * s - GR * s * s / 2, vy = o.vy - GR * s; if (q.air || vy > 0 || y > q.y) { m.air = true; m.y = y; m.vy = vy; } return; }
+    if (!q.air) return; const g = lim((sqrt(max(0, q.vy * q.vy + 2 * GR * (q.y - o.y))) - q.vy) / GR, 0, dt); if (e > g + 1e-9) { m.y = o.y; return; } m.air = true; m.y = q.y - q.vy * e - GR * e * e / 2; m.vy = q.vy + GR * e;
+  }
+  // the pose at this moment. dt: seconds since the last time (0: at once). q: x, y, z, yaw, pitch, vx, vz, vy, air, pre (seconds to a jump that is known), crouch, sprint, sit, gesture
+  const _m = Object.assign({}, want), _ges = { n: 0, t: 0 };
+  function pose(b, q, dt) {
+    q = take(q); if (!b.on || !dt || dt > 0.6 || hypot(q.x - b.q.x, q.z - b.q.z) > max(1.2, 9 * dt) && !q.sit && !b.seat) { reset(b, q); return b.p; }
+    const o = b.q, far = hypot(q.x - o.x, q.z - o.z) > 9 * dt + 0.02, vx = far ? q.vx : (q.x - o.x) / dt, vz = far ? q.vz : (q.z - o.z) / dt, n0 = b.acc, all = n0 + dt; let k = 0; const m = _m; Object.assign(m, q); if (q.gesture) m.gesture = _ges;
+    for (; (k + 1) * H <= all + 1e-9; k++) { const u = lim(((k + 1) * H - n0) / dt, 0, 1); m.x = mix(o.x, q.x, u); m.z = mix(o.z, q.z, u); m.yaw = o.yaw + wrap(q.yaw - o.yaw) * u; m.pitch = mix(o.pitch, q.pitch, u); m.vx = vx; m.vz = vz; fly(o, q, dt, u * dt, m); m.pre = m.air ? 0 : q.pre ? q.pre + (1 - u) * dt : o.pre > u * dt ? o.pre - u * dt : 0; if (q.gesture) { _ges.n = q.gesture.n; _ges.t = max(0, q.gesture.t - (1 - u) * dt); } step(b, m); }
+    b.acc = all - k * H; b.q = q; const u = lim(b.acc / H, 0, 1), p = b.p, a = b.p0, c = b.p1; for (let i = 0; i < NC; i++) p[i] = a[i] + (c[i] - a[i]) * u; return p;
+  }
+
+  // ---------- from a pose to the joints, as npc.js names them: hips, neck, then shoulder, elbow, wrist and hip, knee, ankle, left and right. (ox, oy, oz) is where the body's own zero is ----------
+  let V = null; function fk(p, d, M, chest, ox, oy, oz) {
+    if (!V) V = { q: Array.from({ length: 4 }, () => new THREE.Quaternion()), e: new THREE.Euler(), v: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), t: new THREE.Matrix4(), X: new THREE.Vector3(1, 0, 0) };
+    const { q, e, v, one, t, X } = V, h = d.h, [R, Nk, SL, EL, HL, SR, ER, HR, TL, KL, AL, TR, KR, AR_] = M;
+    R.compose(v.set(p[C.px] - ox, p[C.py] - oy, p[C.pz] - oz), q[0].setFromEuler(e.set(p[C.pp], p[C.pw], p[C.pr], 'YXZ')), one);
+    const wy = 0.17 * h; q[1].setFromEuler(e.set(p[C.cp], wrap(p[C.cw] - p[C.pw]), p[C.cr], 'YXZ')); chest.multiplyMatrices(R, t.makeTranslation(0, wy, 0)).multiply(t.makeRotationFromQuaternion(q[1])).multiply(t.makeTranslation(0, -wy, 0));
+    q[0].multiply(q[1]).invert(); q[2].setFromEuler(e.set(p[C.hp], p[C.hw], p[C.hr], 'YXZ')).premultiply(q[0]); Nk.multiplyMatrices(chest, t.compose(v.set(0, d.neckY, 0), q[2], one));
+    for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, a = AR[i], S = i ? SR : SL, E = i ? ER : EL, W = i ? HR : HL; q[3].setFromEuler(e.set(p[a], -s * p[a + 2], s * p[a + 1], 'XZY')); S.multiplyMatrices(chest, t.compose(v.set(s * d.shX, d.shY, 0), q[3], one)); E.multiplyMatrices(S, t.compose(v.set(0, -d.ua, 0), q[3].setFromAxisAngle(X, p[a + 3]), one)); W.multiplyMatrices(E, t.makeTranslation(0, -d.fa, 0)); }
+    for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, o = FT[i], T = i ? TR : TL, K = i ? KR : KL, N = i ? AR_ : AL, w = p[o + 3], re = R.elements; ankle(p[o + 4], h, _a);
+      let ax = p[o] - ox - sin(w) * _a[0], ay = p[o + 1] - oy + _a[1], az = p[o + 2] - oz - cos(w) * _a[0]; const hx = re[0] * s * d.hipX + re[12], hy = re[1] * s * d.hipX + re[13], hz = re[2] * s * d.hipX + re[14];
+      let dx = ax - hx, dy = ay - hy, dz = az - hz, l = hypot(dx, dy, dz) || 1e-6; const a = d.thigh, c = d.shin, L = (a + c) * 0.9995; if (l > L) { const f = L / l; dx *= f; dy *= f; dz *= f; ax = hx + dx; ay = hy + dy; az = hz + dz; l = L; } const m = max(l, 0.10 * h);
+      // the knee points where the leg does: between the hips and the foot, a little outwards
+      const kw = p[C.pw] + wrap(w - p[C.pw]) * 0.5 - s * (0.05 + p[C.out]), ux = dx / l, uy = dy / l, uz = dz / l; let kx = -sin(kw), ky = 0.15, kz = -cos(kw); const dt = kx * ux + ky * uy + kz * uz; kx -= dt * ux; ky -= dt * uy; kz -= dt * uz; const n = hypot(kx, ky, kz) || 1; kx /= n; ky /= n; kz /= n;
+      const ca = (a * a + m * m - c * c) / (2 * a * m), sa = sqrt(max(0, 1 - ca * ca)), X_ = hx + ux * a * ca + kx * a * sa, Y_ = hy + uy * a * ca + ky * a * sa, Z_ = hz + uz * a * ca + kz * a * sa;
+      const rx = -uy * kz + uz * ky, ry = -uz * kx + ux * kz, rz = -ux * ky + uy * kx, te = T.elements; te[0] = -rx; te[1] = -ry; te[2] = -rz; te[3] = 0; te[4] = -ux; te[5] = -uy; te[6] = -uz; te[7] = 0; te[8] = -kx; te[9] = -ky; te[10] = -kz; te[11] = 0; te[12] = hx; te[13] = hy; te[14] = hz; te[15] = 1;
+      K.copy(T); K.elements[12] = X_; K.elements[13] = Y_; K.elements[14] = Z_; N.compose(v.set(ax, ay, az), q[3].setFromEuler(e.set(-p[o + 4], w, 0, 'YXZ')), one); }
+  }
+  // how far off the ground, and where the soft dark patch lies: between the feet
+  return { C, NAMES, NC, H, GLEN, WAVE, POINT, NOD, SHAKE, BECKON, HOLD, SHRUG, GATHER, make, pose, reset, fk, ankle, env: A, smo, rnd };
+})();
+
+// =====================================================================
+// People in the lobby: those who joined (lobby-mp.js), one's own body for a mirror, and any of the library's own. lobFigure(p) gives one figure of a person as npc.js describes them
+// (name, height, skin, hair, seed, look): the same detailed body as in the library, drawn by the lobby's own shader in two draws. How it moves is lobby-body.js; here its joints
+// become the bones of the body (nearPose, npc.js) and go to the graphics chip in a small picture, which bends the body there.
+//   f.pose(q, dt)   q: x, y (the feet), z, yaw, pitch, vx, vz, vy, air, crouch, sprint, sit (a seat or null), gesture ({ n, t } or null); dt: seconds since the last time, 0 = at once
+//   f.set(x, z, yaw, phase, stride)   on the floor, standing or on the way (stride 0 .. 1)      f.layers(n)   only for cameras that look at that layer      f.remove()
+//   f.m, f.under: the body and the soft dark patch under it, both in LD.scene. LOBPEOPLE.cams: more cameras than one's own that show them (a mirror's)
 // The body shapes come with the library: until START.done there are none, and lobFigure answers null.
 // =====================================================================
-const LOBPEOPLE = { list: [], n: 0 };
+const LOBPEOPLE = { list: [], n: 0, cams: [], ms: 0, cpu: false, drawn: 0 }, LOBSELF = 2;   // LOBSELF: the layer of one's own body: LD.cam does not look at it
+const _lj = { cover: 0, book: 0, item: 0 }, _ls = { pose: 'stand' }, _lb = [0, 0], _lsp = typeof THREE !== 'undefined' ? new THREE.Sphere() : null, _lpm = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
+function lobLight(x, z, o) { // the light somebody stands in: that of the floor there. On a table or a bench the floor below lies in its shadow: then that of the open floor around it
+  const under = (x, z, all) => LOB.B.solids.some(b => { if (!all && !lobLow(b)) return false; const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.c - dz * b.s) < b.hx + 0.14 && Math.abs(dx * b.s + dz * b.c) < b.hz + 0.14; }); if (!under(x, z)) return lobFloorLight(x, z, o);
+  let n = 0, a = 0, b = 0; for (const r of [0.6, 0.95, 1.3, 1.7]) { for (let i = 0; i < 8; i++) { const X = x + Math.sin(i * Math.PI / 4) * r, Z = z + Math.cos(i * Math.PI / 4) * r; if (!lobInside(X, Z) || under(X, Z, true)) continue; lobFloorLight(X, Z, o); a += o[0]; b += o[1]; n++; } if (n > 2) break; } if (!n) return lobFloorLight(x, z, o); o[0] = a / n; o[1] = b / n; return o;
+}
+function lobFloorLight(x, z, o) { // between the four dots of the floor's light picture nearest to a place (daylight, lamps: 0 .. 1)
+  const s = LOB.B.surfs.find(s => s.name === (x > 6.2 ? 'gfloor' : 'floor')), LM = LOB.B.LM, L = LOB.light.L, u = Math.max(0, Math.min(s.w - 1.001, 1 + (x - s.O[0]) / s.mw * (s.w - 3))), v = Math.max(0, Math.min(s.h - 1.001, 1 + (s.O[2] - z) / s.mh * (s.h - 3))), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
+  for (let k = 0; k < 2; k++) { const at = (p, q) => L[((s.y + q) * LM.W + s.x + p) * 2 + k]; o[k] = ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b) / 255; } return o;
+}
+function lobSkinMat(tex) { return ldMaterial(tex, 'main', { u: { uLi: { value: new THREE.Vector2(0.5, 0.5) } }, m: { skinning: true } }); }
+function lobSpotMat() { // darkest in the middle, nothing at the rim. The same shader as the signs have
+  if (!LOBPEOPLE.spot) { const n = 32, d = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.min(1, Math.hypot(i - 15.5, j - 15.5) / 15.5), a = 1 - r; d[(j * n + i) * 4 + 3] = 165 * a * a * (3 - 2 * a); } const t = LOBPEOPLE.spot = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; }
+  if (LOBPEOPLE.spotOf !== LD.scene) { LOBPEOPLE.spotOf = LD.scene; LOBPEOPLE.spotMat = ldMaterial(LOBPEOPLE.spot, 'main', { u: { uMode: { value: 1 } }, m: { transparent: true, depthWrite: false } }); } return LOBPEOPLE.spotMat;
+}
+// a small stand-in with every part of the figures' shader, so that it is ready before the first of them comes (lobReady). It is never seen
+function lobSkinWarm() {
+  if (LOBPEOPLE.warm) return LOBPEOPLE.warm; const g = new THREE.BufferGeometry(), z = (n, k) => new THREE.BufferAttribute(new Float32Array(3 * n).fill(k || 0), n); g.setAttribute('position', z(3)); g.setAttribute('normal', z(3, 1)); g.setAttribute('uv', z(2)); g.setAttribute('luv', z(2)); g.setAttribute('col', z(4, 1)); g.setAttribute('mat', z(4)); g.setAttribute('li', z(4)); g.setAttribute('skinIndex', z(4)); g.setAttribute('skinWeight', z(4, 0.25));
+  const m = new THREE.SkinnedMesh(g, lobSkinMat(LD.tex.paper)); lobBones(m); m.frustumCulled = false; return LOBPEOPLE.warm = m;
+}
+function lobBones(m) { // the bones are written straight into their picture (nearPose); nothing of three.js's own is asked for them
+  const N = 45, bones = Array.from({ length: N }, () => LOBPEOPLE.bone || (LOBPEOPLE.bone = new THREE.Bone())), sk = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())); sk.update = () => { }; m.bindMode = 'detached'; m.bind(sk, new THREE.Matrix4());
+  if (renderer.capabilities.floatVertexTextures) { sk.boneMatrices = new Float32Array(1024); const t = new THREE.DataTexture(sk.boneMatrices, 16, 16, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; sk.boneTexture = t; sk.boneTextureSize = 16; } return sk;
+}
 function lobFigure(p) {
-  if (!LOB.built || !START.done || !NPC.parts || !PN.ready) return null; p.d = p.d || npcDims(p); const body = npcBody(p), g0 = body.geo, a = g0.attributes, n = a.position.count, P0 = a.position.array, N0 = a.normal.array, bi = a.skinIndex.array, bw = a.skinWeight.array, LM = LOB.B.LM, W = LOBBY.PAPER.white, S = LOBBY.PAPER.S;
-  const used = new Uint8Array(n), ix = g0.index.array, face = g0.groups[0], pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(a.uv.array), luv = new Float32Array(n * 2), col = new Uint8Array(n * 4), mat = new Uint8Array(n * 4), li = new Uint8Array(n * 4); if (face) for (let i = face.start; i < face.start + face.count; i++) used[ix[i]] = 1;
+  if (!LOB.built || !START.done || !NPC.parts || !PN.ready) return null; p.d = p.d || npcDims(p); const body = npcBody(p), g0 = body.geo, a = g0.attributes, n = a.position.count, LM = LOB.B.LM, W = LOBBY.PAPER.white, S = LOBBY.PAPER.S, cpu = LOBPEOPLE.cpu || !renderer.capabilities.floatVertexTextures;
+  const used = new Uint8Array(n), ix = g0.index.array, face = g0.groups[0], uv = new Float32Array(a.uv.array), luv = new Float32Array(n * 2), col = new Uint8Array(n * 4), mat = new Uint8Array(n * 4); if (face) for (let i = face.start; i < face.start + face.count; i++) used[ix[i]] = 1;
   for (let i = 0; i < n; i++) { luv[i * 2] = (LM.W - 1.5) / LM.W; luv[i * 2 + 1] = (LM.H - 1.5) / LM.H; for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.max(0, Math.min(1, a.color.array[i * 3 + k])) * 255; mat[i * 4] = used[i] ? 90 : 0; mat[i * 4 + 1] = used[i] ? 150 : 245; if (!used[i]) { uv[i * 2] = (W[0] + 8) / S; uv[i * 2 + 1] = 1 - (W[1] + 8) / S; } }
-  const g = new THREE.BufferGeometry(), at = (k, d, z, norm) => { const q = new THREE.BufferAttribute(d, z, !!norm); if (k === 'position' || k === 'normal' || k === 'li') q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); return q; }, aP = at('position', pos, 3), aN = at('normal', nor, 3), aL = at('li', li, 4, true); at('uv', uv, 2); at('luv', luv, 2); at('col', col, 4, true); at('mat', mat, 4, true); g.setIndex(g0.index.clone());
-  let end = 0; for (const q of g0.groups) if (q.materialIndex < 3) end = Math.max(end, q.start + q.count); if (face) g.addGroup(face.start, face.count, 0); g.addGroup(face ? face.start + face.count : 0, end - (face ? face.start + face.count : 0), 1); const m = new THREE.Mesh(g, [LOBPEOPLE.face || (LOBPEOPLE.face = ldMaterial(PN.faceTex(0), 'main')), LD.matOf('paper', 'main')]); m.frustumCulled = false; m.renderOrder = 0;
-  // the soft dark patch under the feet: the same as under the books
-  const sh = new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2).toNonIndexed(), q = LOB.B.signs.find(x => x.style === 'shade'), su = sh.attributes.uv.array, G = LOB.B.SG; for (let i = 0; i < su.length; i += 2) { su[i] = (q.x + 2 + su[i] * 64) / G.W; su[i + 1] = 1 - (q.y + 2 + (1 - su[i + 1]) * 64) / G.H; } const under = new THREE.Mesh(ldGeometry([ldPiece({ n: 6, at: 0, fin: 'shade', g: sh }, new Uint8Array(12).fill(120), [luv[0], luv[1]])]), LD.matOf('signs', 'main')); under.renderOrder = 2; LD.scene.add(m, under);
-  const e = { p, cM: new THREE.Matrix4(), idx: NK.CAP - 1, t: -1, px: 0, pz: 0, near2: true }, js = newJS(), floor = LOB.B.surfs.find(s => s.name === 'floor'), gal = LOB.B.surfs.find(s => s.name === 'gfloor'), skin = new Float32Array(PN.B.N * 16), slot = { sk: { boneMatrices: skin }, body, hq: [new THREE.Quaternion(), new THREE.Quaternion()], hv: [[0, 0, 0, 0], [0, 0, 0, 0]], look: [0, 0], fresh: true, m: { material: null } }; e.slot = slot; body.used = true;
-  const f = { p, m, under, set(x, z, yaw, phase, stride) {
-    walkJS(p.d, js, x, 0, z, yaw, phase || 0, NK.AMP * (stride || 0)); drawPerson(e, js, null); hidePerson(e.idx); const B = skin, s = x > 6.2 ? gal : floor, u = s.U[0] ? (x - s.O[0]) / s.mw : 0, v = (s.O[2] - z) / s.mh, L = LOB.light.L, o = ((Math.max(0, Math.min(s.h - 1, Math.round(s.y + v * (s.h - 1) - s.y))) + s.y) * LM.W + s.x + Math.max(0, Math.min(s.w - 1, Math.round(u * (s.w - 1))))) * 2, l0 = L[o], l1 = L[o + 1];
-    for (let i = 0; i < n; i++) { const x0 = P0[i * 3], y0 = P0[i * 3 + 1], z0 = P0[i * 3 + 2], u0 = N0[i * 3], u1 = N0[i * 3 + 1], u2 = N0[i * 3 + 2]; let X = 0, Y = 0, Z = 0, A = 0, C = 0, D = 0, w = 0; for (let k = 0; k < 4; k++) { const t = bw[i * 4 + k]; if (!t) continue; const b = bi[i * 4 + k] * 16; w += t; X += t * (B[b] * x0 + B[b + 4] * y0 + B[b + 8] * z0 + B[b + 12]); Y += t * (B[b + 1] * x0 + B[b + 5] * y0 + B[b + 9] * z0 + B[b + 13]); Z += t * (B[b + 2] * x0 + B[b + 6] * y0 + B[b + 10] * z0 + B[b + 14]); A += t * (B[b] * u0 + B[b + 4] * u1 + B[b + 8] * u2); C += t * (B[b + 1] * u0 + B[b + 5] * u1 + B[b + 9] * u2); D += t * (B[b + 2] * u0 + B[b + 6] * u1 + B[b + 10] * u2); }
-      if (!w) { pos[i * 3] = x; pos[i * 3 + 1] = 1; pos[i * 3 + 2] = z; continue; } w = 1 / w; pos[i * 3] = X * w;   // (a corner under the clothes, never drawn)
-       pos[i * 3 + 1] = Y * w; pos[i * 3 + 2] = Z * w; const h = 1 / (Math.hypot(A, C, D) || 1); nor[i * 3] = A * h; nor[i * 3 + 1] = C * h; nor[i * 3 + 2] = D * h; const k = (0.80 + 0.20 * C * h) * (0.86 + 0.14 * Math.min(1, Math.max(0, Y * w))); li[i * 4] = l0 * k; li[i * 4 + 1] = l1 * k; }
-    aP.needsUpdate = aN.needsUpdate = aL.needsUpdate = true; under.position.set(x, 0.0135, z); f.x = x; f.z = z; LOB.bust++; return f; }, remove() { if (m.parent) m.parent.remove(m, under); g.dispose(); under.geometry.dispose(); body.used = false; const i = LOBPEOPLE.list.indexOf(f); if (i >= 0) LOBPEOPLE.list.splice(i, 1); LOB.bust++; } };
+  const g = new THREE.BufferGeometry(), at = (k, d, z, norm) => { const q = new THREE.BufferAttribute(d, z, !!norm); g.setAttribute(k, q); return q; }; at('uv', uv, 2); at('luv', luv, 2); at('col', col, 4, true); at('mat', mat, 4, true); g.setIndex(new THREE.BufferAttribute(g0.index.array, 1));
+  // a chip that cannot read such a picture: then the body is bent here, more seldom
+  let P = null, N = null, li = null; if (cpu) { P = at('position', new Float32Array(n * 3), 3); N = at('normal', new Float32Array(n * 3), 3); li = at('li', new Uint8Array(n * 4), 4, true); for (const q of [P, N, li]) q.setUsage(THREE.DynamicDrawUsage); } else { at('position', a.position.array, 3); at('normal', a.normal.array, 3); at('skinIndex', a.skinIndex.array, 4); at('skinWeight', a.skinWeight.array, 4, true); }
+  let end = 0; for (const q of g0.groups) if (q.materialIndex < 3) end = Math.max(end, q.start + q.count); if (face) g.addGroup(face.start, face.count, 0); g.addGroup(face ? face.start + face.count : 0, end - (face ? face.start + face.count : 0), 1); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.85, 0), 1.35);
+  const own = () => cpu ? [ldMaterial(PN.faceTex(0), 'main'), LD.matOf('paper', 'main')] : [lobSkinMat(PN.faceTex(0)), lobSkinMat(LD.tex.paper)], m = cpu ? new THREE.Mesh(g, own()) : new THREE.SkinnedMesh(g, own()), sk = cpu ? { boneMatrices: new Float32Array(720) } : lobBones(m); m.renderOrder = 0;
+  // the soft dark patch under the feet, round
+  const sh = new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2).toNonIndexed(); const under = new THREE.Mesh(ldGeometry([ldPiece({ n: 6, at: 0, fin: 'shade', g: sh }, new Uint8Array(12).fill(120), [luv[0], luv[1]])]), lobSpotMat()); under.renderOrder = 2; LD.scene.add(m, under);
+  const e = { p, near2: true, chest: new THREE.Matrix4(), breath: 2.2, hands: ['rest', 'rest'], dtp: 1, slot: { sk, body, hq: [new THREE.Quaternion(), new THREE.Quaternion()], hv: [[0, 0, 0, 0], [0, 0, 0, 0]], look: [0, 0], fresh: true, m: { material: null } } }; body.used = true;
+  const b = LBODY.make(p.d, p.seed), C = LBODY.C; let since = 0, scene = LD.scene, stands = 0;
+  const f = {
+    p, m, under, b, light: null, q: null, x: 0, y: 0, z: 0, idle: false,
+    // draw: false only works out how it goes on (it is not in the picture, or its turn comes later: f.draw()); the body is taken along
+    pose(q, dt, draw) {
+      const v = LBODY.pose(b, q, dt); f.q = b.q; /* (its own copy: whoever asks may use one record for all) */ since += dt || 1; if (draw !== false) return f.draw(); const dx = v[C.px] - f.x, dz = v[C.pz] - f.z; m.position.x += dx; m.position.z += dz; under.position.x += dx; under.position.z += dz; f.x += dx; f.z += dz; return f; },
+    draw() {
+      const v = b.p, q = f.q, dt = since; if (scene !== LD.scene) { scene = LD.scene; scene.add(m, under); m.material = own(); under.material = lobSpotMat(); }   // (dev: the room was built anew)
+      const x = v[C.px], z = v[C.pz], gy = lobTop(x, z, q.y + 0.27), y = q.air ? gy : q.y; stands += (Math.min(1, Math.max(0, q.y - gy) / 1.2) - stands) * (1 - Math.exp(-dt / 0.05));
+      lobLight(x, z, _lb); if (!f.light) f.light = _lb.slice(); const w_ = 1 - Math.exp(-dt / 0.12); for (let k = 0; k < 2; k++) f.light[k] += (_lb[k] - f.light[k]) * w_;   // (it changes gently, also in a jump onto something)
+      LBODY.fk(v, p.d, _M, e.chest, x, q.y, z); const ge = q.gesture && q.gesture.t < LBODY.GLEN[q.gesture.n] - 0.25 ? q.gesture.n : -1, sp = Math.hypot(b.vx, b.vz), way = q.sit ? 'lap' : b.run > 0.5 && !b.air ? 'run' : sp > 0.3 ? 'walk' : 'rest'; e.hands[0] = ge === LBODY.SHRUG ? 'open' : way; e.hands[1] = ge === LBODY.WAVE ? 'wave' : ge === LBODY.HOLD ? 'stop' : ge === LBODY.POINT ? 'point' : ge === LBODY.SHRUG || ge === LBODY.BECKON ? 'open' : way;
+      e.dtp = since; since = 0; nearPose(e, _lj, _ls); if (cpu) f.bend(P.array, N.array, li.array, x, q.y, z); else sk.boneTexture.needsUpdate = true; m.position.set(cpu ? 0 : x, cpu ? 0 : q.y, cpu ? 0 : z); if (cpu) g.boundingSphere.center.set(x, q.y + 0.85, z);
+      if (!cpu) for (const k of m.material) k.uniforms.uLi.value.set(f.light[0], f.light[1]);
+      // the patch lies between the feet, on whatever they stand on, and never over its edge
+      const fx = (v[C.x0] + v[C.x1]) / 2, fz = (v[C.z0] + v[C.z1]) / 2, k = Math.min(1 - 0.5 * stands, lobRim(fx, fz, y)); under.position.set(fx, y + (y > 0.02 ? 0.004 : 0.0135), fz); under.scale.set(k, 1, k); under.visible = k > 0.1; f.x = x; f.y = q.y; f.z = z; f.idle = !b.air && !q.sit && b.go === 0 && !q.gesture && !b.F[0].sw && !b.F[1].sw && b.ht > 1; if (cpu) { for (const w of [P, N, li]) w.needsUpdate = true; } LOB.bust++; return f; },
+    set(x, z, yaw, phase, stride) { const o = stride && b.on ? f.q : null; return f.pose({ x, y: 0, z, yaw, vx: o ? (x - o.x) * 30 : 0, vz: o ? (z - o.z) * 30 : 0 }, o ? 1 / 30 : 0); },   // each call is a thirtieth of a second further
+    // the bent body as numbers: for a chip that cannot do it itself, and for the tests
+    bend(pos, nor, li, X, Y, Z) { const B = sk.boneMatrices, P0 = a.position.array, N0 = a.normal.array, bi = a.skinIndex.array, bw = a.skinWeight.array, lit = f.light; for (let i = 0; i < n; i++) { const x0 = P0[i * 3], y0 = P0[i * 3 + 1], z0 = P0[i * 3 + 2], u0 = N0[i * 3], u1 = N0[i * 3 + 1], u2 = N0[i * 3 + 2]; let x = 0, y = 0, z = 0, A = 0, C = 0, D = 0, w = 0; for (let k = 0; k < 4; k++) { const t = bw[i * 4 + k]; if (!t) continue; const b = bi[i * 4 + k] * 16; w += t; x += t * (B[b] * x0 + B[b + 4] * y0 + B[b + 8] * z0 + B[b + 12]); y += t * (B[b + 1] * x0 + B[b + 5] * y0 + B[b + 9] * z0 + B[b + 13]); z += t * (B[b + 2] * x0 + B[b + 6] * y0 + B[b + 10] * z0 + B[b + 14]); A += t * (B[b] * u0 + B[b + 4] * u1 + B[b + 8] * u2); C += t * (B[b + 1] * u0 + B[b + 5] * u1 + B[b + 9] * u2); D += t * (B[b + 2] * u0 + B[b + 6] * u1 + B[b + 10] * u2); }
+      if (!w) { pos[i * 3] = X; pos[i * 3 + 1] = Y + 1; pos[i * 3 + 2] = Z; continue; }   /* a corner under the clothes, never drawn */ w = 1 / w; pos[i * 3] = X + x * w; pos[i * 3 + 1] = Y + y * w; pos[i * 3 + 2] = Z + z * w; if (!nor) continue; const h = 1 / (Math.hypot(A, C, D) || 1); nor[i * 3] = A * h; nor[i * 3 + 1] = C * h; nor[i * 3 + 2] = D * h; const k = (0.80 + 0.20 * C * h) * (0.86 + 0.14 * Math.min(1, Math.max(0, y * w))) * 255; li[i * 4] = lit[0] * k; li[i * 4 + 1] = lit[1] * k; } },
+    show(on) { if (m.visible !== on) { m.visible = on; under.visible = on; LOB.bust++; } return f; },
+    layers(k) { m.layers.set(k); under.layers.set(k); return f; },
+    remove() { if (m.parent) m.parent.remove(m, under); g.dispose(); under.geometry.dispose(); if (!cpu) { sk.boneTexture.dispose(); for (const k of m.material) k.dispose(); } body.used = false; const i = LOBPEOPLE.list.indexOf(f); if (i >= 0) LOBPEOPLE.list.splice(i, 1); LOB.bust++; }
+  };
   LOBPEOPLE.list.push(f); return f;
 }
+// does any camera look there? lobLook once a picture, then lobSeen for each figure
+function lobLook() { const L = LOBPEOPLE.fr || (LOBPEOPLE.fr = []); L.length = 0; for (const c of [LD.cam, ...LOBPEOPLE.cams]) { if (!c.parent) c.updateMatrixWorld(); L.push(new THREE.Frustum().setFromProjectionMatrix(_lpm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse.copy(c.matrixWorld).invert()))); } }
+function lobSeen(x, y, z) { _lsp.center.set(x, y + 0.9, z); _lsp.radius = 1.4; return (LOBPEOPLE.fr || []).some(f => f.intersectsSphere(_lsp)); }
 
 
 // =====================================================================
@@ -16588,7 +16839,7 @@ function lobFigure(p) {
 // It is no floor and no segment: the library (st, its scene, its walking) knows nothing of it. While you are here, st stays the place in the library you came from,
 // so the way back needs nothing but the door. The hooks elsewhere are few: play.js (frame, look), interact.js (Use), books.js (teleport), start.js (building meanwhile).
 // =====================================================================
-const LOB = { on: false, opening: null, built: false, going: null, me: { x: 0, y: 0, z: 5.75, yaw: 0, pitch: -0.02 }, vy: 0, eye: 1.62, pr: 0, lv: 1, put: new Map(), page: {}, sign: {}, bust: 0, envT: null, env: -9, key: '', glide: null, prep: null, at: {}, times: {}, moved: null };
+const LOB = { on: false, opening: null, built: false, going: null, me: { x: 0, y: 0, z: 5.75, yaw: 0, pitch: -0.02 }, vy: 0, air: false, sit: null, ges: null, eye: 1.62, pr: 0, lv: 1, put: new Map(), page: {}, sign: {}, bust: 0, envT: null, env: -9, key: '', glide: null, prep: null, at: {}, times: {}, moved: null };
 const lobEyes = () => LOB.on ? LOB.me : st;   // whose head a swipe turns (play.js)
 const lobEl = (tag, id, html, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; if (tag === 'button') e.type = 'button'; e.innerHTML = html || ''; return e; };
 
@@ -16614,7 +16865,7 @@ async function lobReady(say) { // everything, up to the first picture
   LOB.times.gl = Math.round(performance.now() - t0); const B = LOB.B, low = !renderer.capabilities.isWebGL2, small = low ? { generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping } : null;
   LD.tex.marble = ldTexture(LOB.pics[0], { flipY: false }); LD.tex.carpet = ldTexture(LOB.pics[1], { flipY: false }); LD.tex.paper = ldTexture(LOB.paper); LD.tex.signs = ldTexture(LOB.signs); LD.tex.clock = ldTexture(LOB.clock, Object.assign({ generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }, small)); wallInit();
   await lobRun(ldSteps(B, LOB.light), 'buffers'); ldBooks([...LOB.put.keys()]); LD.cam = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 60); LD.cam.rotation.order = 'YXZ'; lobClock(true); LOB.times.buffers = Math.round(performance.now() - t0);
-  const one = LD.batches[0]; if (!await shadersFirst([one, LD.halo], null, 60000)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
+  const one = LD.batches[0]; if (!await shadersFirst([one, LD.halo, lobSkinWarm()], null, 60000)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
   const gl = renderer.getContext(); for (const p of renderer.info.programs) if (gl.getProgramParameter(p.program, gl.LINK_STATUS) === false && !gl.isContextLost()) throw new Error('the shader of the lobby does not work here: ' + gl.getProgramInfoLog(p.program));
   await lobRun(lobWarm(), 'first use'); ldTime(LOB.env = lkDayLevel(st.time)); await lobRun(ldMirror(), 'mirror'); await chipDone(20000); LOB.built = true; LOB.times.ready = Math.round(performance.now() - t0);
 }
@@ -16634,7 +16885,7 @@ async function lobGo(at) {   // at: where to stand (x, z, turned to), else at th
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks.', 6500, true); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
 }
-function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: -0.02 }); LOB.vy = 0; }
+function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: -0.02 }); lobStill(); }
 function worldQuiet() { if (START.done || worldP || !LOB.on) return; worldGo(true); }
 const lobFade = v => { const f = $('lobFade'); f.style.opacity = v; return new Promise(r => setTimeout(r, v ? 230 : 0)); };
 // ---------- leaving: something sets a place in the library (teleport), or a door leads back to where st still is ----------
@@ -16650,7 +16901,7 @@ async function lobOut() { // called when the library is ready, too (worldShow, s
   $('loading').classList.add('gone', 'hidden'); LK.snapTime(); updateHud(true); startGoing(); if (typeof NEAR !== 'undefined') NEAR.first = false; lastT = performance.now(); acc = 0; startLoop(); render(); saveSoon(); requestAnimationFrame(() => requestAnimationFrame(() => lobFade(0))); recEvent('lobby', 'out');   // the people near the door get their detailed bodies one a frame, not all in the first picture
 }
 function lobClose() { // the room is put away (its shapes and pictures stay in memory; the large picture it is drawn into does not)
-  LOB.on = false; BabelTime.here(false); LOB.going = null; LOB.glide = null; document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
+  lobStill();   LOB.on = false; BabelTime.here(false); LOB.going = null; LOB.glide = null; document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
 }
 
 // ---------- the picture ----------
@@ -16674,20 +16925,8 @@ function lobAuto(dt) { // like Auto in the library: only pictures in motion coun
   const full = lobPr() >= (window.devicePixelRatio || 1) - 0.01; if (ms > 30 && LOB.lv > 0) { LOB.lv--; a.cap = Math.min(a.cap, LOB.lv); a.wait = 10; lobSize(); } else if (ms < 19 && LOB.lv < a.cap && !full && START.done) { LOB.lv++; a.wait = 10; lobSize(); }
 }
 
-// ---------- walking ----------
-function lobPush(m) { // out of everything solid: a circle against boxes that may be turned
-  const R = 0.26; for (let k = 0; k < 3; k++) for (const b of LOB.B.solids) { if (b.door && LOB.at[b.door] > 0.5) continue; const dx = m.x - b.x, dz = m.z - b.z; if (Math.abs(dx) > b.hx + b.hz + 1 && Math.abs(dz) > b.hx + b.hz + 1) continue; let u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c; const cu = Math.max(-b.hx, Math.min(b.hx, u)), cv = Math.max(-b.hz, Math.min(b.hz, v)), du = u - cu, dv = v - cv, d = Math.hypot(du, dv); if (d >= R) continue;
-    if (d > 1e-6) { u = cu + du / d * R; v = cv + dv / d * R; } else { const pu = b.hx - Math.abs(u), pv = b.hz - Math.abs(v); if (pu < pv) u = (u < 0 ? -1 : 1) * (b.hx + R); else v = (v < 0 ? -1 : 1) * (b.hz + R); } m.x = b.x + u * b.c + v * b.s; m.z = b.z - u * b.s + v * b.c; }
-}
+// ---------- walking: lobby-move.js ----------
 const lobRoom = m => m.x > LOBBY.MAIN.x1 + 0.2 ? 'gal' : 'main';
-function lobWalk(dt) {
-  const m = LOB.me, K = input.keys; let mx = input.mx, my = input.my; if (K.has('w') || K.has('arrowup')) my = -1; if (K.has('s') || K.has('arrowdown')) my = 1; if (K.has('a')) mx = -1; if (K.has('d')) mx = 1; if (K.has('arrowleft')) m.yaw += 1.8 * dt / LENS.k; if (K.has('arrowright')) m.yaw -= 1.8 * dt / LENS.k;
-  let mag = Math.hypot(mx, my); if (mag < 0.06) mx = my = mag = 0; if (mag > 1) { mx /= mag; my /= mag; }
-  const g = LOB.glide; if (g) { if (mag > 0.3) LOB.glide = null; else { g.t = Math.min(1, g.t + dt / g.d); const u = g.t * g.t * (3 - 2 * g.t); m.x = g.a.x + (g.b.x - g.a.x) * u; m.z = g.a.z + (g.b.z - g.a.z) * u; m.yaw = g.a.yaw + g.turn * u; m.pitch = g.a.pitch + (g.b.pitch - g.a.pitch) * u; if (g.t >= 1) { LOB.glide = null; lobPush(m); } } }
-  else if (mag) { const sp = (pl.crouch ? 0.9 : pl.sprint ? 4.6 : 1.9) * T.speed / 1.5 * dt, s = Math.sin(m.yaw), c = Math.cos(m.yaw), n = Math.ceil(sp / 0.12); for (let i = 0; i < n; i++) { m.x += (s * my + c * mx) * sp / n; m.z += (c * my - s * mx) * sp / n; lobPush(m); } }
-  if (pl.jumpQ) { pl.jumpQ = false; if (m.y <= 0) LOB.vy = 4.2; } if (LOB.vy || m.y > 0) { LOB.vy -= 9.81 * dt; m.y += LOB.vy * dt; if (m.y <= 0) { m.y = 0; LOB.vy = 0; } }
-  const e = pl.crouch ? 1.0 : 1.62; LOB.eye += (e - LOB.eye) * Math.min(1, dt * 10); if (Math.abs(e - LOB.eye) < 1e-3) LOB.eye = e;
-}
 function lobGlide(x, z, yaw, pitch) { const m = LOB.me; let t = (yaw - m.yaw) % (2 * Math.PI); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; LOB.glide = { a: Object.assign({}, m), b: { x, z, pitch: pitch || 0 }, turn: t, t: 0, d: Math.max(0.35, Math.min(1.3, Math.hypot(x - m.x, z - m.z) / 5)) }; }
 // in front of something: p is one of the boxes one can aim at (its z axis looks out to where you stand)
 function lobFront(p, d, look) { const x = p.x + p.s * d, z = p.z + p.c * d; lobGlide(x, z, Math.atan2(x - p.x, z - p.z), Math.atan2((look == null ? p.y : look) - LOB.eye, d)); }
@@ -16804,6 +17043,7 @@ function lobHit(nx, ny) { // the box a line of sight meets first. nx, ny: a poin
   const box = (b, hy, y, pad) => { const ox = o.x - b.x, oz = o.z - b.z, u = ox * b.c - oz * b.s, v = ox * b.s + oz * b.c, du = d.x * b.c - d.z * b.s, dv = d.x * b.s + d.z * b.c; let t0 = 0, t1 = 60; for (const [p, q, h] of [[u, du, b.hx + pad], [o.y - y, d.y, hy + pad], [v, dv, b.hz + pad]]) { if (Math.abs(q) < 1e-9) { if (Math.abs(p) > h) return -1; continue; } let a = (-h - p) / q, e = (h - p) / q; if (a > e) { const s = a; a = e; e = s; } if (a > t0) t0 = a; if (e < t1) t1 = e; if (t0 > t1) return -1; } return t0; };
   for (const b of LOB.B.solids) { if (b.door || b.top < 1.5 && b.top > 1) continue; const h = Math.min(b.top, LOBBY.H), t = box(b, h / 2, h / 2, 0); if (t >= 0 && t < bt) bt = t + 0.5; }   // walls and furniture stand in the way (half a metre of grace: the boxes one aims at lie on them)
   for (const p of LOB.B.picks) { if (p.slot && !LOB.put.has(p.slot.no) || p.off) continue; const t = box(p, p.hy, p.y, 0.01); if (t < 0 || t > bt + 0.02) continue; const w = p.what === 'case' || p.what === 'table' ? t + 0.6 : t; if (!best || w < best.w) best = { p, w, t, d: t }; }
+  if (typeof MP !== 'undefined') for (const q of MP.players.values()) { if (!q.fig || q.away || q.hidden || !mpSees(q.x, q.z)) continue; const H = q.sit ? 1.3 : q.low ? 1.1 : 1.75, b = { x: q.x, z: q.z, hx: 0.2, hz: 0.2, c: 1, s: 0 }, t = box(b, H / 2, (q.y || 0) + H / 2, 0); if (t >= 0.3 && t < bt && t < 9 && (!best || t < best.w)) best = { p: Object.assign(b, { what: 'person', who: q, y: q.y + 1.2 }), w: t, t, d: t }; }
   return best;
 }
 function lobWhat(r) { // { title, acts, x }
@@ -16813,6 +17053,8 @@ function lobWhat(r) { // { title, acts, x }
   if (p.what === 'edge') { return { title: p.text, sub: START.done ? '' : 'Getting ready', acts: [['Go there', () => { lobKeep(); if (p.book) quickBook(p.book, 0); else quickGo(p.row, p.col, 0); }]], near: 4.2, d: 2.6 }; }
   if (p.what === 'desk') return { title: t.name, acts: [['Use', () => { if (p.key === 'find') openSheet('finder'); else lobType(); }]] };
   if (p.what === 'easel') return { title: t.name, acts: [['Paint', () => { if (window.BabelPaint) BabelPaint.open(); else toast('The painter is not in this version yet.', 3000); }]] };
+  if (p.what === 'bench') return { title: t.name, acts: [[LOB.sit ? 'Stand up' : 'Sit down', () => lobSit(p.id)]], near: 3.4, d: 1.05 };
+  if (p.what === 'person') return { title: p.who.name, acts: sayActs(p.who), near: 9 };
   if (p.what === 'picture') return wallWhat(p);
   if (p.what === 'case' || p.what === 'table') return { title: t.name, acts: [], near: 0, d: p.what === 'case' ? 2.05 : 1.5, walk: true };
   return null;
@@ -16822,22 +17064,23 @@ const LOBFINE = () => !matchMedia('(pointer:coarse)').matches, lobReach = w => w
 function lobType() { $('mGoTo').onclick(); $('gFloor').value = $('gSeg').value = ''; $('gCode').focus({ preventScroll: true }); }
 function lobUse(r, tapped) { // Use, E, or a tap
   
-  const w = lobWhat(r); if (!w) { if (!tapped) toast('Nothing here. Aim the dot at something, or tap it.'); return; }
+  if (LOB.sit) { lobStand(); return; } const w = lobWhat(r); if (!w) { if (!tapped) toast('Nothing here. Aim the dot at something, or tap it.'); return; }
   if (tapped && w.near != null && r.d > w.near) { lobFront(r.p, w.d, w.walk ? 1.35 : null); return; }      // far away: first go and stand before it
   if (w.walk) { if (!tapped) lobFront(r.p, w.d, 1.35); return; }
   if (!tapped && LOBFINE() && lobFar(w, r)) { toast('Walk up to it first.', 2000); return; }
   if (!w.acts.length) { toast(w.title + (w.sub ? ': ' + w.sub[0].toLowerCase() + w.sub.slice(1) : '') + '.', 3000); return; }
   recEvent('lobby', w.title); if (w.acts.length === 1) w.acts[0][1](); else offerActs(w.acts, w.x && LOBAT.get(lobKey(w.x)) && LOBAT.get(lobKey(w.x)).item ? { item: LOBAT.get(lobKey(w.x)).item } : null, w.title);
 }
-function lobQuick(i) { const r = lobHit(), w = lobWhat(r); if (!w || !w.acts[i]) return; if (LOBFINE() && lobFar(w, r)) { toast('Walk up to it first.', 2000); return; } w.acts[i][1](); }
+function lobQuick(i) { if (LOB.sit) { if (!i) lobStand(); return; } const r = lobHit(), w = lobWhat(r); if (!w || !w.acts[i]) return; if (LOBFINE() && lobFar(w, r)) { toast('Walk up to it first.', 2000); return; } w.acts[i][1](); }
 function lobLabel(r, free) { // HTML
+  if (LOB.sit) return !free && LOB.sit.phase === 'on' && performance.now() - LOB.sit.at < 9000 ? 'Bench\n' + actsHTML([['Stand up', lobStand]], true).replace(/\n$/, '') : '';   // (whatever one looks at from there: Use gets one up)
   const w = lobWhat(r); if (!w || r.d > (w.x ? 4.2 : w.door ? 9 : 6.5) || w.walk) return ''; const far = !free && LOBFINE() && lobFar(w, r), A = free || far ? [] : w.acts.slice(0, 3), hint = far && w.acts.length ? '\nWalk up to use' : '';
   if (w.x && (w.x.item && w.x.item.kind !== 'new' && !(w.x.item.kind === 'life' && !FP.life) || w.x.shared && !w.x.shared.fresh)) { const q = lobFind(w.x); return (q.item ? bookLabel({ item: q.item }, A) : esc(w.title) + '\n\u2026\n' + actsHTML(A, true)).replace(/\n$/, '') + hint; }      // a book: the same label as everywhere (interact.js), once its place is known
   return (esc(w.title) + '\n' + (w.sub ? esc(w.sub) + '\n' : '') + actsHTML(A, true)).replace(/\n$/, '') + hint;
 }
 function lobAim() {
   const el = $('aim'), hov = HOVER.on && !input.mouseLook ? lobHit(HOVER.x / innerWidth * 2 - 1, 1 - HOVER.y / innerHeight * 2) : null, h = hov ? lobLabel(hov, true).replace(/\n$/, '') : ''; const r = h ? null : lobHit(), html = h || (HOVER.on && !input.mouseLook ? '' : lobLabel(r)); LOB.aim = r;
-  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && r.p.what === 'picture'); $('cross').classList.toggle('hot', !h && !!html); $('gl').style.cursor = '';
+  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && /^(picture|person)$/.test(r.p.what)); $('cross').classList.toggle('hot', !h && !!html); $('gl').style.cursor = '';
   if (h) { const w = el.offsetWidth, g = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + g > innerHeight - 4 ? HOVER.y - g - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; } else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';
 }
 { // a short tap is aimed where the finger is. With the mouse, as in the library: a click begins looking about (play.js); while looking, a click uses what is under the dot, if it is close. It never moves one
@@ -16850,7 +17093,7 @@ function lobAim() {
 function lobFrame(now, dt) {
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   BabelTime.tick(dt); checkDawn(); lensTick(dt); const shut = sheetCovers(), half = sheetOpen();
-  if (!half && !LOB.leaving) lobWalk(dt); lobDoors(dt); mpFrame(now, dt); lobClock(); wallTick(dt);
+  if (!half && !LOB.leaving) lobWalk(dt); else if (!LOB.leaving && (LOB.air || LOB.sit && LOB.sit.phase !== 'on')) lobWalk(dt, true); else LOB.q.vx = LOB.q.vz = 0; lobDoors(dt); mpFrame(now, dt); lobClock(); wallTick(dt);
   let day = lkDayLevel(st.time); if (dt > 0 && (BabelTime.gliding || BabelTime.quick)) day = LD.day + Math.max(-dt / 1.2, Math.min(dt / 1.2, day - LD.day));   // eased: joining, and days that fly
   if (Math.abs(day - LD.day) > 0.004 || (day === 0 || day === 1) && day !== LD.day) { ldTime(day); LOB.bust++; } if (Math.abs(day - LOB.env) > 0.2 || (day === 0 || day === 1) && day !== LOB.env) { if (!LOB.envT) { LOB.env = day; LOB.envT = ldMirror(); } } if (LOB.envT && LOB.envT.next().done) LOB.envT = null;
   if (START.done !== LOB.told) { LOB.told = START.done; lobSigns(); } if (now - (LOB.aimT || 0) > 120 && !half) { LOB.aimT = now; lobAim(); } if (half && $('aim')._html) { $('aim').classList.add('hidden'); $('aim')._html = ''; }
@@ -16874,20 +17117,109 @@ function lobMarks() { $('lobMarkList').innerHTML = $('bmList') ? '' : ''; render
 }
 // the shapes and letters are made while the front page is up and nothing else goes on: then the room is there soon after the tap
 setTimeout(function idle() { if (!FP.on || LOB.prep || LOB.failed) return; if (!FP.ready || document.hidden || sheetOpen()) { setTimeout(idle, 600); return; } if (FP.goal !== 'lobby' && START.been) return; lobPrep().catch(e => safeLog('the lobby: ' + e.message)); }, 1500);
-window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.built; }, go: () => lobGo(), hang: (...a) => wallHang(...a), figure: p => lobFigure(p) };
+window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.built; }, go: () => lobGo(), hang: (...a) => wallHang(...a), figure: p => lobFigure(p), me: () => lobMe() };
+
+
+// =====================================================================
+// One's own way through the lobby: walking, jumping onto things and off them, the bench. (The library has its own: physics.js.) LOB.me: the feet and the look.
+// Things: every low box of the room (LOB.B.solids with a top) is a floor of its own as well as a wall. From above one lands on it, walks on it as on any floor, and steps off
+// when one's middle passes its edge: no pull towards it, no push. Beside it one is a circle that it keeps out. Something lower than a hand's breadth is walked up by itself.
+// =====================================================================
+const LOBM = { R: 0.26, STEP: 0.25, EDGE: 1.7, SPEED: [1.9, 4.6, 0.9], LAMP: 0.14, EYE: PH.EYE_S, LOW: PH.EYE_C, DOWN: 0.95, OFF: 0.6, room: null };   // EDGE: how fast one comes clear of a thing just stepped off (m/s), so that nothing jumps; SPEED: walking, running, crouching
+const lobLow = b => !b.no && !b.door && b.top < 1.5, lobFree = b => b.door && LOB.at[b.door] > 0.5;
+// ---------- what one can stand on ----------
+function lobTopOf(b, u, v) { // the height of a low thing at a place in its own frame, or -1 beside it
+  if (Math.abs(u) > b.hx || Math.abs(v) > b.hz) return -1; let y = b.top; if (b.on) for (const q of b.on) { if (u < q.u0 || u > q.u1 || v < q.v0 || v > q.v1) continue; if (q.book != null) { const s = LOB.B.slots.find(s => s.id === b.id && s.n === q.book); if (!s || !LOB.put.has(s.no)) continue; } y = Math.max(y, q.y + q.k * (v - q.v)); } return y;
+}
+let _lobOn = null; function lobTop(x, z, yMax) { // the highest top at a place that is not above yMax: 0 is the floor. _lobOn: whose top it is
+  let y = 0; _lobOn = null; for (const b of LOB.B.solids) { if (!lobLow(b) || b.top > yMax) continue; const dx = x - b.x, dz = z - b.z, t = lobTopOf(b, dx * b.c - dz * b.s, dx * b.s + dz * b.c); if (t > y) { y = Math.min(t, yMax); _lobOn = b; } } return y;
+}
+function lobFoot(x, z, y, X, Z, o) { // where a foot goes that wants to (x, z), of somebody who stands at (X, Z): on the same thing, not over its edge
+  lobTop(X, Z, y); const b = _lobOn; o[0] = x; o[1] = 0; o[2] = z; if (!b) return o; const dx = x - b.x, dz = z - b.z, m = 0.05, u = Math.max(m - b.hx, Math.min(b.hx - m, dx * b.c - dz * b.s)), v = Math.max(m - b.hz, Math.min(b.hz - m, dx * b.s + dz * b.c)); o[0] = b.x + u * b.c + v * b.s; o[2] = b.z - u * b.s + v * b.c; o[1] = Math.min(y, lobTopOf(b, u, v)); return o;
+}
+function lobRim(x, z, y) { // how large a patch may lie there before it hangs over the edge (1: 0.75 m)
+  if (y < 0.02) return 1; lobTop(x, z, y + 0.05); const b = _lobOn; if (!b) return 0; const dx = x - b.x, dz = z - b.z; return Math.max(0, Math.min(1, Math.min(b.hx - Math.abs(dx * b.c - dz * b.s), b.hz - Math.abs(dx * b.s + dz * b.c)) / 0.34 + 0.12));
+}
+LBODY.env.ground = lobTop; LBODY.env.foot = lobFoot;
+// ---------- what one bumps into ----------
+const lobInside = (x, z) => { const M = LOBBY.MAIN, G2 = LOBBY.GAL, A = LOBBY.ARCH; if (x > M.x0 && x < M.x1 && z > M.z0 && z < M.z1 || x > G2.x0 && x < G2.x1 && z > G2.z0 && z < G2.z1 || x >= M.x1 && x <= G2.x0 && Math.abs(z - A.z) < A.w / 2) return true; return LOB.B.doors.some(d => { const dx = x - d.x, dz = z - d.z, u = dx * d.c - dz * d.s, v = dx * d.s + dz * d.c; return Math.abs(u) < LOBBY.DOOR.w / 2 && v <= 0 && v > -0.9; }); };
+function lobRoof(x, z) { // the lowest thing over one's head: the ceiling, a lamp, the crown of an arch
+  const A = LOBBY.ARCH, D = LOBBY.DOOR; let y = LOBBY.H - 0.31, u = Math.abs(z - A.z); if (x > LOBBY.MAIN.x1 - 0.04 && x < LOBBY.GAL.x0 + 0.04) y = Math.min(y, A.spring + Math.sqrt(Math.max(0, A.w * A.w / 4 - u * u)));
+  for (const l of LOB.B.lamps) if (!l.strip && !l.spot && Math.hypot(x - l.x, z - l.z) < l.r + LOBM.LAMP) y = Math.min(y, l.y - l.r);
+  for (const d of LOB.B.doors) { const dx = x - d.x, dz = z - d.z, v = dx * d.s + dz * d.c; if (v > 0.04 || v < -1) continue; u = Math.abs(dx * d.c - dz * d.s); if (u < D.w / 2) y = Math.min(y, D.spring + Math.sqrt(Math.max(0, D.w * D.w / 4 - u * u))); } return y;
+}
+function lobPush(m, dt) { // out of everything solid: a circle against boxes that may be turned. A low thing that is under one's feet is no wall; one just stepped off lets go of one bit by bit
+  const R = LOBM.R, y = m.y || 0, soft = LOB.soft || (LOB.soft = new Map()); let hit = false;
+  for (let k = 0; k < 3; k++) for (const b of LOB.B.solids) {
+    if (lobFree(b)) continue; const low = lobLow(b), dx = m.x - b.x, dz = m.z - b.z; if (Math.abs(dx) > b.hx + b.hz + 1 && Math.abs(dz) > b.hx + b.hz + 1) { if (low) soft.delete(b); continue; }
+    let u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c; const cu = Math.max(-b.hx, Math.min(b.hx, u)), cv = Math.max(-b.hz, Math.min(b.hz, v)), du = u - cu, dv = v - cv, d = Math.hypot(du, dv); if (d >= R) { if (low) soft.delete(b); continue; }
+    if (low && (y >= b.top - 0.02 || !LOB.air && b.top - y <= LOBM.STEP)) { if (!k) soft.set(b, d); continue; }
+    let r = R; if (low && soft.has(b)) { r = Math.min(R, soft.get(b) + (k ? 0 : LOBM.EDGE * (dt || 0))); if (!k) { if (r >= R) soft.delete(b); else soft.set(b, Math.max(r, d)); } if (d >= r) continue; }
+    hit = true; if (d > 1e-6) { u = cu + du / d * r; v = cv + dv / d * r; } else { const pu = b.hx - Math.abs(u), pv = b.hz - Math.abs(v); if (pu < pv) u = (u < 0 ? -1 : 1) * (b.hx + r); else v = (v < 0 ? -1 : 1) * (b.hz + r); } m.x = b.x + u * b.c + v * b.s; m.z = b.z - u * b.s + v * b.c;
+  } return hit;
+}
+function lobPeoplePush(m, dt) { // nobody stands inside somebody else: whoever moves is led round the other, gently, so that no one can bar a door
+  if (typeof MP === 'undefined' || !MP.players.size || performance.now() - (LOB.movedAt || 0) > 700) return; for (const p of MP.players.values()) { if (p.away || !p.fig || p.hidden || Math.abs((p.y || 0) - m.y) > 1.5) continue; const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz), r = p.sit ? 0.34 : 0.44; if (d >= r) continue; const s = Math.min(r - d, 1.3 * dt), a = d > 1e-3 ? [dx / d, dz / d] : [Math.cos(m.yaw), -Math.sin(m.yaw)]; m.x += a[0] * s; m.z += a[1] * s; }
+}
+// ---------- one picture's way ----------
+function lobWalk(dt, quiet) { // quiet: a panel is open. A jump still comes down, and one still sits down, but no key counts
+  const m = LOB.me, K = input.keys; let mx = input.mx, my = input.my; if (K.has('w') || K.has('arrowup')) my = -1; if (K.has('s') || K.has('arrowdown')) my = 1; if (K.has('a')) mx = -1; if (K.has('d')) mx = 1; if (K.has('arrowleft')) m.yaw += 1.8 * dt / LENS.k; if (K.has('arrowright')) m.yaw -= 1.8 * dt / LENS.k;
+  if (quiet) { mx = my = 0; pl.jumpQ = false; } let mag = Math.hypot(mx, my); if (mag < 0.06) mx = my = mag = 0; if (mag > 1) { mx /= mag; my /= mag; } const px = m.x, pz = m.z;
+  
+  if (LOB.sit) { if ((mag > 0.3 || pl.jumpQ) && LOB.sit.phase !== 'up') lobStand(); pl.jumpQ = false; lobSitting(dt); }
+  else {
+    const g = LOB.glide; if (g && mag > 0.3) LOB.glide = null; if (pl.jumpQ) { pl.jumpQ = false; if (!LOB.air && !pl.crouch && !LOB.glide) { LOB.vy = PH.JUMP; LOB.air = true; LOB.movedAt = performance.now(); recEvent('lobby', 'jump'); } }
+    const sp = mag && !LOB.glide ? (pl.crouch ? LOBM.SPEED[2] : pl.sprint ? LOBM.SPEED[1] : LOBM.SPEED[0]) * T.speed / 1.5 : 0, s = Math.sin(m.yaw), c = Math.cos(m.yaw), n = Math.max(1, Math.min(60, Math.ceil(Math.max(sp * dt / 0.10, dt / 0.0167)))), h = dt / n;
+    if (LOB.glide) { const g = LOB.glide; g.t = Math.min(1, g.t + dt / g.d); const u = g.t * g.t * (3 - 2 * g.t); m.x = g.a.x + (g.b.x - g.a.x) * u; m.z = g.a.z + (g.b.z - g.a.z) * u; m.yaw = g.a.yaw + g.turn * u; m.pitch = g.a.pitch + (g.b.pitch - g.a.pitch) * u; if (LOB.soft) LOB.soft.clear(); lobFall(m, dt); if (g.t >= 1) { LOB.glide = null; lobPush(m, 0); } }
+    else for (let i = 0; i < n && dt > 0; i++) { const ox = m.x, oz = m.z; m.x += (s * my + c * mx) * sp * h; m.z += (c * my - s * mx) * sp * h; lobPeoplePush(m, h); lobPush(m, h); if (m.y + (pl.crouch ? PH.HC : PH.HS) > lobRoof(m.x, m.z) && m.y > 0.02) { m.x = ox; m.z = oz; } lobFall(m, h); if (!lobInside(m.x, m.z)) { const q = LOB.good || LOBBY.SPAWN[0]; m.x = q[0]; m.z = q[1]; } else LOB.good = [m.x, m.z]; }
+    if (mag) LOB.movedAt = performance.now();
+  }
+  const e = (LOB.sit ? LOB.sit.eye : null) || (pl.crouch && !LOB.air ? LOBM.LOW : LOBM.EYE); LOB.eye = LOB.sit ? e : LOB.eye + (e - LOB.eye) * (1 - Math.exp(-dt * 11)); if (Math.abs(e - LOB.eye) < 1e-3) LOB.eye = e;
+  const q = LOB.q; if (dt > 0) { const j = Math.hypot(m.x - px, m.z - pz) > 1 ? 0 : 1 / dt; q.vx = (m.x - px) * j; q.vz = (m.z - pz) * j; }
+}
+function lobFall(m, h) { // down onto the highest thing under one's middle, or off its edge
+  if (!LOB.air) { const g = lobTop(m.x, m.z, m.y + LOBM.STEP); if (g > m.y - LOBM.STEP) { if (Math.abs(g - m.y) > 1e-6) { LOB.eye -= g - m.y; m.y = g; } return; } LOB.air = true; LOB.vy = 0; LOB.movedAt = performance.now(); }   // (a small step up or down: the eye follows evenly)
+  const y0 = m.y, H = pl.crouch ? PH.HC : PH.HS, top = lobRoof(m.x, m.z); m.y += LOB.vy * h - PH.GRAV * h * h / 2; LOB.vy -= PH.GRAV * h; if (LOB.vy > 0 && m.y + H > top) { m.y = Math.max(Math.min(y0, m.y), top - H); LOB.vy = 0; }
+  if (LOB.vy <= 0) { const g = lobTop(m.x, m.z, y0 + 0.02); if (m.y <= g) { m.y = g; LOB.air = false; LOB.landed = performance.now(); LOB.hit = LOB.vy; LOB.vy = 0; LOB.movedAt = LOB.landed; } }
+}
+// ---------- the bench ----------
+// one turns, sits down at the free place that is nearest, looks about, and any step or Use gets one up again. Nobody decides who sits where: whoever came later moves over
+const lobTaken = (s, not) => typeof MP !== 'undefined' && [...MP.players.values()].some(p => p !== not && p.sit && !p.away && Math.hypot(p.sit.x - s.x, p.sit.z - s.z) < 0.3);
+function lobSeat(id) { let best = null, bd = 1e9; const m = LOB.me; for (const s of LOB.B.seats) { if (id && s.id !== id || lobTaken(s)) continue; const d = Math.hypot(s.x - m.x, s.z - m.z); if (d < bd) { bd = d; best = s; } } return best; }
+const lobBefore = s => ({ x: s.x - Math.sin(s.yaw) * 0.475, z: s.z - Math.cos(s.yaw) * 0.475 });        // where one's feet are, sitting there
+function lobSit(id) {
+  if (LOB.sit) { lobStand(); return; } const s = lobSeat(id); if (!s) { toast('Every place is taken just now.', 2500); return; } const m = LOB.me, q = lobBefore(s); if (pl.crouch) setCrouch(false); LOB.glide = null; if (LOB.soft) LOB.soft.clear();
+  let t = (s.yaw - m.yaw) % (2 * Math.PI); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; const l = Math.hypot(q.x - m.x, q.z - m.z);
+  LOB.sit = { s, phase: 'go', t: 0, a: Object.assign({}, m), b: q, turn: t, d: Math.max(0.35, Math.min(2.6, Math.max(l / 1.6, Math.abs(t) / 3.2))), eye: LOB.eye, at: 0 }; recEvent('lobby', 'sit');
+}
+function lobStand() { const S = LOB.sit; if (!S || S.phase === 'up') return; if (S.phase === 'go') { LOB.sit = null; return; } S.up = S.phase === 'down' ? S.t : 1; S.phase = 'up'; S.t = 0; S.a = Object.assign({}, LOB.me); S.eye0 = LOB.eye; LOB.movedAt = performance.now(); }
+function lobSitting(dt) {
+  const S = LOB.sit, m = LOB.me, s = S.s, E = LOBM.EYE, low = s.y + 0.72, ss = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw); LOB.movedAt = S.phase === 'on' ? LOB.movedAt : performance.now();
+  if (S.phase === 'go') { S.t = Math.min(1, S.t + dt / S.d); const u = ss(S.t), w = ss((S.t - 0.15) / 0.85); m.x = S.a.x + (S.b.x - S.a.x) * ss(S.t / 0.92); m.z = S.a.z + (S.b.z - S.a.z) * ss(S.t / 0.92); m.yaw = S.a.yaw + S.turn * w; m.pitch = S.a.pitch * (1 - u) - 0.04 * u; lobFall(m, dt); S.eye += (E - S.eye) * (1 - Math.exp(-dt * 11)); if (S.t >= 1 && !LOB.air && m.y < 0.02) { S.phase = 'down'; S.t = 0; S.at = performance.now(); S.eye = E; m.y = 0; } return; }
+  m.y = 0; if (S.phase === 'down') { S.t = Math.min(1, S.t + dt / LOBM.DOWN); const u = ss((S.t - 0.06) / 0.72), v = ss((S.t - 0.12) / 0.76), l = Math.sin(Math.PI * S.t) * 0.16; m.x = S.b.x + (s.x - S.b.x) * u + fx * l; m.z = S.b.z + (s.z - S.b.z) * u + fz * l; S.eye = E + (low - E) * v - l * 0.25; if (S.t >= 1) S.phase = 'on'; }
+  else if (S.phase === 'on') { // somebody else in the same place: the one who came later moves over
+    m.x += (s.x - m.x) * (1 - Math.exp(-dt / 0.16)); m.z += (s.z - m.z) * (1 - Math.exp(-dt / 0.16)); S.eye += (low - S.eye) * (1 - Math.exp(-dt * 8)); if ((S.look = (S.look || 0) + dt) > 0.3) { S.look = 0; const o = typeof MP !== 'undefined' && [...MP.players.values()].find(p => p.sit && !p.away && !p.fake && Math.hypot(p.sit.x - s.x, p.sit.z - s.z) < 0.3); if (o && (o.sitAt < S.at - 1500 || Math.abs(o.sitAt - S.at) <= 1500 && MP.slot > o.slot)) { const n = lobSeat(s.id); if (n) { S.s = n; S.b = lobBefore(n); S.at = performance.now(); } else { toast('Somebody sits there already.', 2500); lobStand(); } } }
+  } else { S.t = Math.min(1, S.t + dt / LOBM.OFF); const u = ss((S.t - 0.10) / 0.80), l = Math.sin(Math.PI * S.t) * 0.12; m.x = S.a.x + (S.b.x - S.a.x) * u + fx * l; m.z = S.a.z + (S.b.z - S.a.z) * u + fz * l; S.eye = S.eye0 + (E - S.eye0) * ss((S.t - 0.15) / 0.8); if (S.t >= 1) { LOB.eye = E; LOB.sit = null; } }
+}
+const lobSeated = () => !!LOB.sit && (LOB.sit.phase === 'down' || LOB.sit.phase === 'on');
+function lobStill() { LOB.sit = null; LOB.air = false; LOB.vy = 0; LOB.good = null; if (LOB.soft) LOB.soft.clear(); }   // arriving somewhere: nothing goes on from before
+// ---------- what one's own body does now, for whoever draws it (a mirror) and for the others (lobby-mp.js) ----------
+LOB.q = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, air: false, crouch: false, sprint: false, sit: null, gesture: null };
+function lobMe() { const m = LOB.me, q = LOB.q, g = LOB.ges, t = g ? (performance.now() - g.at) / 1000 : 0; q.x = m.x; q.y = m.y; q.z = m.z; q.yaw = m.yaw; q.pitch = m.pitch; q.vy = LOB.air ? LOB.vy : 0; q.air = !!LOB.air; q.crouch = !!pl.crouch; q.sprint = !!pl.sprint; q.sit = lobSeated() ? LOB.sit.s : null; q.gesture = g && t < LBODY.GLEN[g.n] ? { n: g.n, t } : null; return q; }
 
 
 // =====================================================================
 // Others in the lobby: the page's side of babel-live (PROTOCOL.md of the server). Entering the lobby joins the one for everybody; "Play alone" is a choice that is remembered.
 // Without the server one plays on alone, and nothing here is needed for that.
-// Joined: one socket, my place at most 5 times a second and only when it changes, the others drawn as lobFigure()s that glide between what arrives,
-// and the server's world clock (time.js). The server takes connections from the public page only, and the Claude app's frame blocks any socket:
+// Joined: one socket, my place at most 5 times a second and only when it changes, the others drawn as lobFigure()s that move on between what arrives,
+// and the server's world clock (time.js). A server of version 2 also passes on how high one stands, jumping, crouching, sitting and where one looks; an older one gets and
+// sends what it knows. Gestures and phrases: lobby-say.js. The server takes connections from the public page only, and the Claude app's frame blocks any socket:
 // there (BUILD.live is '' in the one-file page) the panel says where multiplayer works.
 // =====================================================================
 const MP_PAGE = 'https://vikkitor93-coder.github.io/library-of-babel/';
 const MP = {
   want: false, state: 'off', note: '', ws: null, key: '', code: '', slot: -1, id: '', players: new Map(), bounds: [-500, 500, -500, 500], tries: 0, everOn: false, busyTried: false,
-  timer: 0, guard: 0, beat: 0, sendT: 0, last: null, lastAt: 0, idleAt: null, helloAt: 0, notBefore: 0, stopped: false, worst: 0, heard: 0, msgs: [], tags: null, delay: 300
+  timer: 0, guard: 0, beat: 0, sendT: 0, last: null, lastAt: 0, idleAt: null, helloAt: 0, notBefore: 0, stopped: false, worst: 0, heard: 0, msgs: [], tags: null, delay: 380, v: 1, tok: 6, tokAt: 0
 };
 const mpUrl = () => String(BUILD.live || '');
 const MP_WORDS = ['Quiet', 'Patient', 'Curious', 'Gentle', 'Wandering', 'Hopeful', 'Drowsy', 'Careful', 'Bright', 'Humble'], MP_WHO = ['Reader', 'Scholar', 'Clerk', 'Pilgrim', 'Seeker', 'Scribe', 'Visitor', 'Keeper'];
@@ -16920,7 +17252,7 @@ function mpConnect() {
   clearTimeout(MP.timer); clearTimeout(MP.guard); clearInterval(MP.beat); clearInterval(MP.sendT); mpDropSocket(); if (!MP.want) return;
   MP.state = MP.everOn ? 'retry' : 'connecting'; mpShow(); let w; try { w = MP.ws = new WebSocket(mpUrl()); } catch (e) { mpLost(); return; }
   w.binaryType = 'arraybuffer';
-  w.onopen = () => { const me = mpMe(), q = mpPlace(); MP.helloAt = performance.now(); mpSay(['hi', { name: me.name, look: me.look, code: MP.code, key: MP.key, x: q.x, z: q.z, h: q.h }]); };
+  w.onopen = () => { const me = mpMe(), q = mpPlace(); MP.helloAt = performance.now(); mpSay(['hi', { v: 2, name: me.name, look: me.look, code: MP.code, key: MP.key, x: q.x, z: q.z, h: q.h }]); };
   w.onmessage = e => { if (w !== MP.ws) return; mpCount(false); MP.heard = performance.now(); try { if (typeof e.data === 'string') { if (e.data !== 'q') mpText(JSON.parse(e.data)); } else mpMoves(new DataView(e.data)); } catch (err) { safeLog('multiplayer: ' + err.message); } };
   w.onclose = w.onerror = () => { if (w === MP.ws) mpLost(); };
   MP.guard = setTimeout(() => { if (w === MP.ws && MP.state !== 'on') mpLost(); }, 8000);
@@ -16938,14 +17270,15 @@ function mpText(m) {
   const [type, a, b] = m;
   if (type === 'c') { BabelTime.joinWorld(a, performance.now() - MP.helloAt); return; }
   if (type === 'w') {
-    clearTimeout(MP.guard); MP.state = 'on'; MP.everOn = true; MP.tries = 0; MP.id = a.id; MP.slot = a.slot; MP.key = a.key; MP.code = a.code || ''; MP.note = ''; MP.bounds = Array.isArray(a.bounds) && a.bounds.length === 4 ? a.bounds : [-500, 500, -500, 500];
+    clearTimeout(MP.guard); MP.state = 'on'; MP.everOn = true; MP.tries = 0; MP.id = a.id; MP.slot = a.slot; MP.key = a.key; MP.code = a.code || ''; MP.note = ''; MP.v = a.v >= 2 ? 2 : 1; MP.tok = 5; MP.bounds = Array.isArray(a.bounds) && a.bounds.length === 4 ? a.bounds : [-500, 500, -500, 500];
     const seen = new Set(); for (const row of a.players) { mpPlayer(row); seen.add(row[0]); } for (const k of [...MP.players.keys()]) if (!seen.has(k) && !MP.players.get(k).fake) mpGone(k);
     // not yet moved from where one arrives: to a place of one's own, so that nobody stands inside another
     const me = LOB.me, s0 = LOBBY.SPAWN[0]; if (!a.resumed && LOB.on && Math.hypot(me.x - s0[0], me.z - s0[1]) < 0.05) { const s = LOBBY.SPAWN[a.slot % LOBBY.SPAWN.length]; me.x = s[0]; me.z = s[1]; }
-    MP.last = null; MP.beat = setInterval(mpBeat, 55000); MP.sendT = setInterval(mpSend, 220); mpSend(); mpShow(); return;
+    MP.last = null; MP.beat = setInterval(mpBeat, 55000); MP.sendT = setInterval(() => mpSend(), 220); mpSend(); mpShow(); return;
   }
   if (type === 'j') { mpPlayer(a); mpShow(); return; }
   if (type === 'l') { mpGone(a); mpShow(); return; }
+  if (type === 'g' || type === 'f') { const p = MP.players.get(a); if (p) sayHear(p, type, b); return; }
   if (type === 'me') { const p = MP.players.get(a); if (p) { p.name = mpName(b); if (p.tag) p.tag.lastChild.textContent = p.name; } return; }
   if (type === 'x') {
     if (a === 'idle') { mpEnd('idle', 'You stood still for 5 minutes and left the others. Move to join them again.'); MP.idleAt = Object.assign({}, LOB.me); MP.sendT = setInterval(mpWake, 500); return; }
@@ -16958,67 +17291,85 @@ function mpWake() { const m = LOB.me, o = MP.idleAt; if (MP.want && MP.state ===
 function mpBeat() { // is the line still there? (answered without waking the server)
   const w = MP.ws, t = performance.now(); if (!w) return; mpSay('p'); setTimeout(() => { if (w === MP.ws && MP.heard < t) mpLost(); }, 10000);
 }
-// where I am, as the server counts
+const mpMode = q => q.air ? 3 : q.sit ? 2 : q.crouch ? 1 : 0;
+// where I am and what I do, as the server counts. b: 0 standing, 1 crouching, 2 sitting, 3 in the air; and 4 when running
 function mpPlace() {
-  const m = LOB.me, B = MP.bounds, c = (v, a, b) => Math.max(a, Math.min(b, Math.round(v * 100)));
-  return { x: c(m.x, B[0], B[1]), z: c(m.z, B[2], B[3]), h: Math.round(m.yaw / (2 * Math.PI) * 256) & 255 };
+  const q = lobMe(), B = MP.bounds, c = (v, a, b) => Math.max(a, Math.min(b, Math.round(v * 100)));
+  return { x: c(q.x, B[0], B[1]), z: c(q.z, B[2], B[3]), h: Math.round(q.yaw / (2 * Math.PI) * 256) & 255, y: c(q.y, 0, 250), v: q.air ? Math.max(-60, Math.min(60, Math.round(q.vy * 10))) : 0, b: mpMode(q) | (q.sprint && !q.crouch ? 4 : 0), p: Math.max(-90, Math.min(90, Math.round(q.pitch * 180 / Math.PI))) };
 }
-function mpSend() {
-  if (MP.state !== 'on') return; const q = mpPlace(), L = MP.last, now = performance.now(), away = !LOB.on, moved = !!L && Math.hypot(q.x - L.x, q.z - L.z) >= 3 && !away;
-  q.s = (moved ? 1 : 0) | (CARRY.list.length ? 4 : 0) | (away ? 8 : 0);
-  if (L && (away ? L.s & 8 : !moved && q.s === L.s && !(Math.abs(((q.h - L.h + 384) & 255) - 128) >= 4 && now - MP.lastAt > 1000))) return;
-  const v = new DataView(new ArrayBuffer(7)); v.setUint8(0, 1); v.setInt16(1, q.x, true); v.setInt16(3, q.z, true); v.setUint8(5, q.h); v.setUint8(6, q.s); mpSay(v.buffer); MP.last = q; MP.lastAt = now;
+function mpToken() { const t = performance.now(); MP.tok = Math.min(6, MP.tok + (t - MP.tokAt) / 1000 * 4.6); MP.tokAt = t; if (MP.tok < 1) return false; MP.tok--; return true; }   // the server drops what comes quicker than 5 a second (10 at once), and in the end the line
+function mpSend(now_) { // every 0.22 s, and at once when something begins or ends (a jump, landing, the bench). 'now': before a gesture, so that it points the right way
+  if (MP.state !== 'on') return; const q = mpPlace(), L = MP.last, now = performance.now(), away = !LOB.on, two = MP.v > 1, moved = !!L && (Math.hypot(q.x - L.x, q.z - L.z) >= 3 || two && Math.abs(q.y - L.y) >= 3) && !away;
+  q.s = (moved && (q.b & 3) < 2 ? 1 : (q.b & 3) === 2 ? 2 : 0) | (CARRY.list.length ? 4 : 0) | (away ? 8 : 0); const turn = L ? Math.abs(((q.h - L.h + 384) & 255) - 128) : 0, since = now - MP.lastAt;
+  if (L && !(now_ === 'now' && (turn || q.p !== L.p)) && (away ? L.s & 8 : !moved && q.s === L.s && !(two && q.b !== L.b) && !(turn >= 4 && since > 1000) && !(two && (turn >= 24 && since > 440 || Math.abs(q.p - L.p) >= 12 && since > 1000)))) return;
+  if (!mpToken()) return; const v = new DataView(new ArrayBuffer(two ? 11 : 7)); v.setUint8(0, two ? 3 : 1); v.setInt16(1, q.x, true); v.setInt16(3, q.z, true); v.setUint8(5, q.h); v.setUint8(6, q.s); if (two) { v.setUint8(7, q.y); v.setInt8(8, q.v); v.setUint8(9, q.b); v.setInt8(10, q.p); } mpSay(v.buffer); MP.last = q; MP.lastAt = now;
 }
 
 // ---------- the others ----------
-function mpPlayer(row) { // [slot,id,name,look,x,z,h,s]
-  const [slot, id, name, look, x, z, h, s] = row; let p = MP.players.get(slot); if (p && p.id !== id) { mpGone(slot); p = null; }
-  if (!p) { p = { slot, id, fig: null, tag: null, track: [], x: x / 100, z: z / 100, yaw: h / 256 * 2 * Math.PI, phase: 0, stride: 0, skinT: 0, dirty: true }; MP.players.set(slot, p); }
-  p.name = mpName(name); p.look = Array.isArray(look) ? look : [0, 0, 0, 0]; if (p.tag) p.tag.lastChild.textContent = p.name; mpSample(p, x / 100, z / 100, h, s);
+function mpPlayer(row) { // [slot,id,name,look,x,z,h,s] and from version 2 also y,v,b,p
+  const [slot, id, name, look, x, z, h, s, y, v, b, tilt] = row; let p = MP.players.get(slot); if (p && p.id !== id) { mpGone(slot); p = null; }
+  if (!p) { p = mpNew({ slot, id, x: x / 100, z: z / 100, yaw: h / 256 * 2 * Math.PI }); p.hidden = MP.hide && MP.hide.has(id); }
+  p.name = mpName(name); p.look = Array.isArray(look) ? look : [0, 0, 0, 0]; if (p.tag) p.tag.lastChild.textContent = p.name; mpSample(p, x / 100, z / 100, h, s, y, v, b, tilt);
 }
-function mpMoves(v) { if (v.getUint8(0) !== 2) return; for (let i = 0, n = v.getUint8(1); i < n; i++) { const at = 2 + i * 7, slot = v.getUint8(at), p = slot !== MP.slot && MP.players.get(slot); if (p) mpSample(p, v.getInt16(at + 1, true) / 100, v.getInt16(at + 3, true) / 100, v.getUint8(at + 5), v.getUint8(at + 6)); } }
-function mpSample(p, x, z, h, s) {
-  const t = performance.now(), T2 = p.track, last = T2[T2.length - 1]; p.away = !!(s & 8);
-  if (last && t - last.t > 320) T2.push(Object.assign({}, last, { t: t - 220 }));   // stood still until just now: do not spread the step over the whole pause
-  if (last && Math.hypot(x - last.x, z - last.z) > 3) T2.length = 0;   // a leap (a door): no walking through the room
-  T2.push({ t, x, z, yaw: h / 256 * 2 * Math.PI }); while (T2.length > 12) T2.shift(); p.dirty = true;
+function mpNew(o) { const p = Object.assign({ fig: null, tag: null, track: [], airs: [], gy: 0, x: 0, y: 0, z: 0, yaw: 0, sit: null, sitAt: 0, stride: 0, skinT: 0, was: 0, ges: null, say: null }, o); MP.players.set(p.slot, p); return p; }
+function mpMoves(v) { const k = v.getUint8(0), n = k === 2 ? 7 : k === 4 ? 11 : 0; if (!n) return; for (let i = 0, c = v.getUint8(1); i < c; i++) { const at = 2 + i * n, slot = v.getUint8(at), p = slot !== MP.slot && MP.players.get(slot); if (p) mpSample(p, v.getInt16(at + 1, true) / 100, v.getInt16(at + 3, true) / 100, v.getUint8(at + 5), v.getUint8(at + 6), ...(n > 7 ? [v.getUint8(at + 7), v.getInt8(at + 8), v.getUint8(at + 9), v.getInt8(at + 10)] : [])); } }
+// something arrived: where he is, how high (y, cm), how quickly up or down (v, 0.1 m/s), what he does (b), where he looks (tilt, degrees)
+function mpSample(p, x, z, h, s, y, v, b, tilt) {
+  const t = performance.now(), T2 = p.track, last = T2[T2.length - 1], mode = b & 3; p.away = !!(s & 8); y = (+y || 0) / 100; v = (+v || 0) / 10; const top = mode === 3 ? 0 : lobTop(x, z, y + 0.03); if (Math.abs(top - y) < 0.031) y = top;   // (a centimetre is not fine enough for feet)
+  const o = { t, x, z, yaw: h / 256 * 2 * Math.PI, y, air: mode === 3, crouch: mode === 1, sprint: !!(b & 4), pitch: (+tilt || 0) * Math.PI / 180, sit: null }; if (mode === 2) { let bd = 0.7; for (const q of LOB.B.seats) { const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; o.sit = q; } } } if (o.sit && p.sit !== o.sit) p.sitAt = t; p.sit = o.sit; p.low = o.crouch;
+  if (last && Math.hypot(x - last.x, z - last.z) > 3) { T2.length = 0; p.airs.length = 0; p.gy = y; } // a leap (a door): no walking through the room
+  else if (last && t - last.t > 320 && !last.air) T2.push(Object.assign({}, last, { t: t - 220 }));   // stood still until just now: do not spread the step over the whole pause
+  // a jump or a fall: from one height and one speed all of its curve is known, back to where it began
+  const A = p.airs, cur = A[A.length - 1], open = cur && cur.t1 === Infinity, G9 = PH.GRAV; if (o.air) {
+    const at = cur ? (t - cur.t0) / 1000 : 0, same = open && Math.abs(cur.y0 + cur.v0 * at - G9 * at * at / 2 - y) < 0.6; if (!same) { if (open) { cur.t1 = Math.min(t, cur.t0 + 1000 * mpDown(cur, p.gy)); cur.y1 = p.gy; }
+      const up = (PH.JUMP - v) / G9, yj = y - (PH.JUMP * up - G9 * up * up / 2), yf = y + v * v / (2 * G9); A.push(Math.abs(yj - p.gy) < 0.25 ? { t0: t - up * 1000, y0: p.gy, v0: PH.JUMP, t1: Infinity } : v <= 0.3 && Math.abs(yf - p.gy) < 0.25 ? { t0: t + Math.min(0, v) / G9 * 1000, y0: p.gy, v0: 0, t1: Infinity } : { t0: t, y0: y, v0: v, t1: Infinity }); while (A.length > 4) A.shift(); }
+  } else { if (open) { cur.y1 = y; cur.t1 = Math.min(t + 250, cur.t0 + 1000 * mpDown(cur, y)); } p.gy = y; }
+  T2.push(o); while (T2.length > 16) T2.shift();
 }
-function mpAt(p, t) { // where they were at time t, between two of what arrived
-  const L = p.track; while (L.length > 1 && L[1].t <= t) L.shift(); const a = L[0], b = L[1]; if (!a) return null; if (!b || t <= a.t) return a;
-  const u = (t - a.t) / (b.t - a.t), turn = ((b.yaw - a.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
-  return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, yaw: a.yaw + turn * u };
+const mpDown = (a, y) => { const d = a.v0 * a.v0 + 2 * PH.GRAV * (a.y0 - y); return d > 0 ? (a.v0 + Math.sqrt(d)) / PH.GRAV : a.v0 / PH.GRAV; };   // seconds until such a jump comes down to a height
+const _mpA = { x: 0, z: 0, yaw: 0, pitch: 0 }, _mpQ = {};
+function mpLine(L, t, o) { // the straight way between two of what arrived
+  let i = L.length - 1; while (i > 0 && L[i].t > t) i--; const a = L[i], b = L[i + 1]; if (!b || t <= a.t) { o.x = a.x; o.z = a.z; o.yaw = a.yaw; o.pitch = a.pitch; return o; }
+  const u = (t - a.t) / (b.t - a.t), turn = ((b.yaw - a.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; o.x = a.x + (b.x - a.x) * u; o.z = a.z + (b.z - a.z) * u; o.yaw = a.yaw + turn * u; o.pitch = a.pitch + (b.pitch - a.pitch) * u; return o;
 }
-function mpGone(slot) { const p = MP.players.get(slot); if (!p) return; if (p.fig) p.fig.remove(); if (p.tag) p.tag.remove(); MP.players.delete(slot); }
+function mpAt(p, t) { // where and how they were at time t, for f.pose. The corners of the way are rounded: the mean of a short time before and after
+  const L = p.track; if (!L.length) return null; while (L.length > 2 && L[1].t < t - 400) L.shift(); const W = 90, o = _mpA, q = _mpQ; mpLine(L, t, o); const yaw = o.yaw; let x = 0, z = 0, w = 0, tilt = 0, ax = 0, az = 0, bx = 0, bz = 0;
+  for (let i = -2; i <= 2; i++) { const k = 3 - Math.abs(i); mpLine(L, t + i * W / 2, o); x += o.x * k; z += o.z * k; tilt += o.pitch * k; w += k * (((o.yaw - yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); if (i === -2) { ax = o.x; az = o.z; } if (i === 2) { bx = o.x; bz = o.z; } }
+  q.x = x / 9; q.z = z / 9; q.yaw = yaw + w / 9; q.pitch = tilt / 9; q.vx = (bx - ax) / (2 * W) * 1000; q.vz = (bz - az) / (2 * W) * 1000;
+  let a = L[0]; for (const s of L) if (s.t <= t) a = s; q.crouch = a.crouch; q.sprint = a.sprint; q.sit = a.sit; q.vy = 0; q.air = false; q.pre = 0; let y = a.air ? null : a.y, yt = a.t;
+  for (const e of p.airs) { if (e.t0 > t) { if (e.v0 > 1.5 && !q.pre) q.pre = (e.t0 - t) / 1000; continue; } if (t < e.t1) { const s = (t - e.t0) / 1000, yy = e.y0 + e.v0 * s - PH.GRAV * s * s / 2, vy = e.v0 - PH.GRAV * s, g = vy < 0 && e.t1 === Infinity ? lobTop(q.x, q.z, yy + 0.25) : -1; if (yy <= g) { y = g; yt = t; } else { y = yy; yt = t; q.vy = vy; q.air = true; } } else if (y == null || e.t1 >= yt) { y = e.y1; yt = e.t1; } }
+  if (y == null) y = lobTop(q.x, q.z, p.y + 0.05); q.y = Math.max(0, y); if (q.sit) q.y = 0; return q;
+}
+function mpGone(slot) { const p = MP.players.get(slot); if (!p) return; if (p.fig) p.fig.remove(); if (p.tag) p.tag.remove(); if (p.bub) p.bub.remove(); MP.players.delete(slot); }
 function mpClear() { for (const k of [...MP.players.keys()]) if (!MP.players.get(k).fake) mpGone(k); }
 function mpFigure(p) {
   const l = p.look, n = i => Math.abs(l[i] | 0), person = { i: p.slot + 1, key: 'mp' + p.id, name: p.name, h: 1.62 + (n(3) % 5) * 0.04, w: 1, skin: SKIN[n(1) % SKIN.length], hair: HAIR[n(2) % HAIR.length], cloth: mpColour(p.slot), bed: 0, seed: strSeed(String(p.id)), side: 0, look: { fem: n(0) & 1 } };
-  person.d = npcDims(person); const k = npcLook(person); k.top = k.legs = person.cloth; const f = lobFigure(person); if (f) f.set(p.x, p.z, p.yaw, 0, 0); return f;
+  person.d = npcDims(person); const k = npcLook(person); k.top = k.legs = person.cloth; return lobFigure(person);
 }
 const _mpV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 function mpSees(x, z) { // is the wall to the gallery in the way?
   const m = LOB.me, w = (LOBBY.MAIN.x1 + LOBBY.GAL.x0) / 2; if ((m.x - w) * (x - w) >= 0) return true; return Math.abs(m.z + (z - m.z) * (w - m.x) / (x - m.x) - LOBBY.ARCH.z) < LOBBY.ARCH.w / 2;
 }
 function mpFrame(now, dt) { // lobby.js, every picture
-  if (!MP.players.size) return; const start = performance.now(), t = now - MP.delay; let built = false; const due = [];
+  if (MP.state === 'on' && MP.v > 1 && MP.last && LOB.on && mpMode(lobMe()) !== (MP.last.b & 3)) mpSend(); if (LOB.on) sayFrame(now); if (!MP.players.size) return; const start = performance.now(), t = now - MP.delay; let built = false; const due = []; lobLook();
   for (const p of MP.players.values()) {
-    const q = mpAt(p, t); if (!q) continue; const d = Math.hypot(q.x - p.x, q.z - p.z), walking = d > 0.002 && d < 1;
-    if (d > 0.001 || Math.abs(q.yaw - p.yaw) > 0.01) p.dirty = true; p.x = q.x; p.z = q.z; p.yaw = q.yaw; if (walking) p.phase += d * Math.PI / 0.65;
-    const to = walking ? 1 : 0, was = p.stride; p.stride += Math.max(-5 * dt, Math.min(5 * dt, to - p.stride)); if (was !== p.stride) p.dirty = true;
-    if (p.away) { if (p.fig) { p.fig.remove(); p.fig = null; } if (p.tag) p.tag.style.display = 'none'; continue; }
-    if (!p.fig) { if (!built && START.done) { p.fig = mpFigure(p); built = true; if (p.fig) p.skinT = now; } } else if (p.dirty) due.push(p);
+    if (p.away || p.hidden) { if (p.fig) { p.fig.remove(); p.fig = null; } if (p.tag) p.tag.style.display = 'none'; if (p.bub) p.bub.style.display = 'none'; continue; }
+    const q = p.fake && p.act ? p.act(now, Math.min(0.5, (now - (p.was || now)) / 1000)) : mpAt(p, t); if (!q) continue; const g = p.ges; q.gesture = g && now >= g.at && now - g.at < 1000 * LBODY.GLEN[g.n] ? { n: g.n, t: (now - g.at) / 1000 } : p.own || null; p.x = q.x; p.y = q.y; p.z = q.z; p.yaw = q.yaw; const slow = MP.slow || 1;
+    if (!p.fig) { if (built || !START.done) continue; built = true; p.fig = mpFigure(p); if (!p.fig) continue; p.fig.pose(q, 0); p.skinT = now; p.was = now; continue; }
+    const d = Math.min(0.5, (now - p.was) / 1000) / slow; p.was = now; if (d <= 0) continue; p.d2 = (q.x - LOB.me.x) ** 2 + (q.z - LOB.me.z) ** 2; p.seen = lobSeen(q.x, q.y, q.z) && (LOBPEOPLE.cams.length || mpSees(q.x, q.z)); const f = p.fig, x = f.x, z = f.z;
+    f.pose(q, d, false); p.stride = f.b.go; if (!p.seen) continue; if (Math.abs(f.x - x) + Math.abs(f.z - z) > 4e-4) LOB.bust++; const wait = f.idle ? 32 : p.d2 > 144 ? 45 : p.d2 > 64 ? 30 : 0; if (now - p.skinT >= wait) due.push(p);
   }
-  // bending a body takes a few milliseconds: the ones that waited longest first, as many as fit; in between a body only glides
-  due.sort((a, b) => a.skinT - b.skinT); const t0 = performance.now(); for (const p of due) { if (performance.now() - t0 > 5) break; if (now - p.skinT < 60) continue; p.fig.set(p.x, p.z, p.yaw, p.phase, p.stride); p.fig.m.position.set(0, 0, 0); p.skinT = now; p.dirty = false; }
-  for (const p of MP.players.values()) if (p.fig && !p.away) { const m = p.fig.m, dx = p.x - p.fig.x, dz = p.z - p.fig.z; if (Math.abs(m.position.x - dx) + Math.abs(m.position.z - dz) > 0.001) { m.position.set(dx, 0, dz); p.fig.under.position.set(p.x, 0.0135, p.z); LOB.bust++; } }
-  mpTags(); MP.worst = Math.max(MP.worst, performance.now() - start);
+  // working out a body's bones takes a little: the nearest and those that waited longest first, as many as fit; in between a body only goes along
+  due.sort((a, b) => (b.late || 0) - (a.late || 0) || a.d2 - b.d2); const t0 = performance.now(); let n = 0; for (const p of due) { if (n && performance.now() - t0 > 4) { p.late = (p.late || 0) + 1; continue; } p.fig.draw(); p.skinT = now; p.late = 0; n++; } LOBPEOPLE.drawn = n;
+  mpTags(now); MP.worst = Math.max(MP.worst, performance.now() - start); LOBPEOPLE.ms += (performance.now() - start - LOBPEOPLE.ms) * 0.05;
 }
-function mpTags() {
+function mpTags(now) {
   const c = LD.cam; c.updateMatrixWorld();
   for (const p of MP.players.values()) {
-    if (p.away) continue;
+    if (p.away || p.hidden) continue;
     if (!p.tag) { p.tag = document.createElement('div'); p.tag.className = 'mpTag'; p.tag.append(document.createElement('i'), document.createElement('span')); p.tag.firstChild.style.background = mpColour(p.slot); p.tag.lastChild.textContent = p.name; MP.tags.appendChild(p.tag); }
-    const v = _mpV.set(p.x, p.fig ? p.fig.p.h + 0.08 : 1.8, p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
-    const show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 14 && mpSees(p.x, p.z); p.tag.style.display = show ? '' : 'none'; if (show) p.tag.style.transform = 'translate(' + ((v.x + 1) / 2 * innerWidth).toFixed(1) + 'px,' + ((1 - v.y) / 2 * innerHeight).toFixed(1) + 'px) translate(-50%,-100%)';
+    const v = _mpV.set(p.fig ? p.fig.x : p.x, p.fig ? p.fig.b.p[LBODY.C.py] + 0.90 * p.fig.p.d.h : p.y + 1.8, p.fig ? p.fig.z : p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
+    const show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 14 && mpSees(p.x, p.z); p.tag.style.display = show ? '' : 'none'; const X = (v.x + 1) / 2 * innerWidth, Y = (1 - v.y) / 2 * innerHeight; if (show) p.tag.style.transform = 'translate(' + X.toFixed(1) + 'px,' + Y.toFixed(1) + 'px) translate(-50%,-100%)'; sayBubble(p, show, X, Y, now);
   }
 }
 
@@ -17027,14 +17378,14 @@ function mpShow() {
   const n = [...MP.players.values()].filter(p => !p.fake).length + 1, s = MP.state;
   $('mpB').textContent = s === 'on' ? n + (n === 1 ? ' here: only you' : ' here') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'Reconnecting\u2026' : 'Join others';
   $('mpState').textContent = !mpUrl() ? 'Multiplayer works on the public page:' : s === 'on' ? (n === 1 ? 'You are joined. Nobody else is here just now.' : n + ' here, you among them.') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'The connection broke. Trying again\u2026' : MP.note || 'You are on your own.';
-  $('mpJoin').classList.toggle('hidden', !mpUrl()); $('mpJoin').classList.toggle('pri', !mpSolo()); $('mpAlone').classList.toggle('pri', mpSolo()); $('mpAlone').classList.toggle('hidden', !mpUrl()); $('mpNameRow').classList.toggle('hidden', !mpUrl()); $('mpLink').classList.toggle('hidden', !!mpUrl());
+  $('mpJoin').classList.toggle('hidden', !mpUrl()); $('mpJoin').classList.toggle('pri', !mpSolo()); $('mpAlone').classList.toggle('pri', mpSolo()); $('mpAlone').classList.toggle('hidden', !mpUrl()); $('mpNameRow').classList.toggle('hidden', !mpUrl()); $('mpLink').classList.toggle('hidden', !!mpUrl()); if (!$('mpSheet').classList.contains('hidden')) sayList();
 }
 {
   const b = lobEl('button', 'mpB', 'Join others', 'enamel'); document.body.appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
   const s = document.createElement('section'); s.id = 'mpSheet'; s.className = 'sheet half hidden'; s.setAttribute('aria-label', 'Others in the lobby');
-  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><p class="small">Joined, others see your figure, its name and where it stands, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent.</p></div>';
+  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><div id="mpList"></div><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><p class="small">Joined, others see your figure, its name, where it is and what it does, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent. Somebody you hide is hidden from you only.</p></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
-  b.onclick = () => { $('mpNameIn').value = mpMe().name; mpShow(); openSheet('mpSheet'); };
+  b.onclick = () => { $('mpNameIn').value = mpMe().name; openSheet('mpSheet'); mpShow(); };
   $('mpJoin').onclick = () => { closeAll(); LS.set('mpAlone', false); MP.stopped = false; MP.notBefore = 0; if (MP.state !== 'on') mpJoin(); };
   $('mpAlone').onclick = () => { closeAll(); LS.set('mpAlone', true); mpAlone(); };
   $('mpNameIn').onchange = () => { const me = mpMe(), name = $('mpNameIn').value.trim().slice(0, 16); if (!name) { $('mpNameIn').value = me.name; return; } me.name = name; LS.set('mpMe', me); if (MP.state === 'on') mpSay(['me', { name, look: me.look }]); };
@@ -17042,8 +17393,56 @@ function mpShow() {
   addEventListener('pageshow', e => { if (e.persisted && MP.want) mpConnect(); });
   mpShow();
 }
-window.BabelMP = { MP, join: mpJoin, alone: mpAlone };
+window.BabelMP = { MP, join: mpJoin, alone: mpAlone, sayGo: (k, n) => sayGo(k, n),  };
 
+
+// =====================================================================
+// Saying something in the shared lobby: three gestures and twelve ready-made phrases, no text of one's own. One round button, key T, or a tap on somebody.
+// Only a number travels (PROTOCOL.md of the server: "g" and "f"); the words are here. What the others say stands in a small bubble over them for five seconds, and in a short
+// line when they are out of sight. Every phrase comes with a movement, so in immersive mode, where no words stand on the screen, one still sees what is meant.
+// =====================================================================
+const SAYS = [['Hello!', LBODY.WAVE], ['Follow me', LBODY.BECKON], ['Look at this', LBODY.POINT], ['Over here', LBODY.BECKON], ['Wait for me', LBODY.HOLD], ['Thank you', LBODY.NOD], ['Found anything?', LBODY.SHRUG], ['I am lost', LBODY.SHRUG], ['Which floor are you from?', null], ['Good night', LBODY.WAVE], ['Yes', LBODY.NOD], ['No', LBODY.SHAKE]];
+const SAY = { COOL: 1250, SHOW: 5000, at: -1e9, lines: [], look: false, on: false }, sayDone = { Wave: 'You wave.', Point: 'You point where you look.', Nod: 'You nod.' };
+const sayLeft = () => Math.max(0, SAY.COOL - (performance.now() - SAY.at));
+function sayGo(kind, n) { // 'g': a gesture, 'f': a phrase
+  if (!LOB.on || sayLeft() > 0) return false; const now = performance.now(), ges = kind === 'g' ? n : SAYS[n][1]; SAY.at = now; if (ges != null) LOB.ges = { n: ges, at: now }; for (const b of [$('sayB'), $('saySheet')]) { b.classList.add('cool'); } setTimeout(() => { for (const b of [$('sayB'), $('saySheet')]) b.classList.remove('cool'); }, SAY.COOL);
+  if (MP.state === 'on') { mpSend('now'); mpSay([kind, n]); } sayLine(kind === 'g' ? Object.values(sayDone)[n] : 'You: ' + SAYS[n][0]); recEvent('say', kind + n); return true;
+}
+function sayHear(p, kind, n) { // from the server
+  if (p.hidden || !Number.isInteger(n) || n < 0 || n >= (kind === 'g' ? 3 : SAYS.length)) return; const now = performance.now(), ges = kind === 'g' ? n : SAYS[n][1]; if (ges != null) p.ges = { n: ges, at: now + 250 };   // (a figure is drawn a little behind: it has come to its place then)
+  if (kind === 'f') { p.say = { text: SAYS[n][0], at: now + 200, end: now + 200 + SAY.SHOW, line: false }; }
+}
+function sayBubble(p, show, X, Y, now) { // mpTags: over the name
+  const s = p.say; if (!s) { return; } if (now > s.end) { p.say = null; if (p.bub) p.bub.style.display = 'none'; return; } if (IMM.on || now < s.at) return;
+  if (!show) { if (p.bub) p.bub.style.display = 'none'; if (!s.line) { s.line = true; sayLine(p.name + ': ' + s.text); } return; }
+  if (!p.bub) { p.bub = document.createElement('div'); p.bub.className = 'saybub'; MP.tags.appendChild(p.bub); } s.from = s.from || now; if (now - s.from > 500) s.line = true;   /* seen for long enough to be read: no line on top */ if (p.bub.textContent !== s.text) { p.bub.textContent = s.text; p.bub.style.display = ''; s.w = 0; } p.bub.style.display = ''; s.w = s.w || p.bub.offsetWidth;
+  const x = Math.max(s.w / 2 + 6, Math.min(innerWidth - s.w / 2 - 6, X)); p.bub.style.opacity = Math.min(1, (now - s.at) / 160, (s.end - now) / 400).toFixed(2); p.bub.style.setProperty('--tip', (X - x).toFixed(0) + 'px'); p.bub.style.transform = 'translate(' + x.toFixed(1) + 'px,' + Math.max(56, Y - 28).toFixed(1) + 'px) translate(-50%,-100%)';
+}
+function sayLine(text) { // at most two short lines, each for a few seconds
+  if (IMM.on) return; const L = $('sayLines'), d = document.createElement('div'); d.textContent = text; L.appendChild(d); while (L.children.length > 2) L.firstChild.remove(); setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 450); }, 4200);
+}
+function sayFrame() { // is there anybody to say it to?
+  const on = MP.state === 'on' || [...MP.players.values()].some(p => p.fake); if (on !== SAY.on) { SAY.on = on; $('sayB').classList.toggle('hidden', !on); }
+}
+function sayOpen() { // the button, T, or T again
+  if (!LOB.on || LOB.leaving) return; if (navStack[navStack.length - 1] === 'saySheet') { closeAll(); return; } if (sheetOpen()) return; if (!SAY.on) { toast(mpUrl() ? 'Nobody can hear you: you are on your own here.' : 'Here you are on your own. Others are in the lobby of the public page.', 3000); return; }
+  SAY.look = input.mouseLook; openSheet('saySheet');
+}
+function sayPick(kind, n) { if (sayLeft() > 0) return; closeAll(); if (SAY.look) { SAY.look = false; startMouseLook(); } sayGo(kind, n); }
+const sayActs = () => [['Wave', () => { sayGo('g', 0); }], ['Say something', () => sayOpen()]].slice(0, SAY.on ? 2 : 0);
+// ---------- hiding somebody: on this page only, as long as it is open. Nobody is told ----------
+function sayHide(id, on) { const H = MP.hide || (MP.hide = new Set()); if (on) H.add(id); else H.delete(id); for (const p of MP.players.values()) if (p.id === id) { p.hidden = on; if (on) { p.say = p.ges = null; toast(p.name + ' is hidden from you. The button above lists who is here.', 3500); } } sayList(); }
+function sayList() { // who is here, in the panel of lobby-mp.js
+  const L = $('mpList'), P = [...MP.players.values()].filter(p => !p.away || p.hidden); L.textContent = ''; for (const p of P) { const r = document.createElement('div'), i = document.createElement('i'), n = document.createElement('span'), b = document.createElement('button'); r.className = 'mpRow'; i.style.background = mpColour(p.slot); n.textContent = p.name; b.type = 'button'; b.textContent = p.hidden ? 'Show' : 'Hide this player'; b.setAttribute('aria-label', (p.hidden ? 'Show ' : 'Hide ') + p.name); b.onclick = () => sayHide(p.id, !p.hidden); r.append(i, n, b); L.appendChild(r); }
+}
+{
+  const ico = d => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>', B = lobEl('button', 'sayB', '<svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="25"/></svg>' + ico('<path d="M4 5.5h16v10.5h-8.5L7 20v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>'), 'hidden'); B.setAttribute('aria-label', 'Say something'); document.body.appendChild(B); B.onclick = sayOpen;
+  document.body.appendChild(Object.assign(lobEl('div', 'sayLines'), { ariaLive: 'polite' })); const s = document.createElement('section'); s.id = 'saySheet'; s.className = 'sheet half hidden'; s.setAttribute('aria-label', 'Say something'); let k = 0; const key = () => ++k < 10 ? '<kbd>' + k + '</kbd>' : '';
+  const G = [['Wave', '<path d="M7.5 12.5 6 9.4a1.3 1.3 0 0 1 2.3-1.1l1.6 3M9.900 11.3 8.300 6.500a1.300 1.300 0 0 1 2.500-.8l1.500 4.600M12.300 10.300l-.5-5a1.300 1.300 0 0 1 2.600-.2l.6 5.200 1.600-2.300a1.300 1.300 0 0 1 2.200 1.400c-1.500 2.700-1.700 4-2.300 6.300-.7 2.800-2.600 4.100-4.800 4.100-2.600 0-4-1.200-4.900-3.200L7.500 12.500"/><path d="M4 6.500C4.500 5 5.300 4 6.300 3.200M20 16.500c-.4 1.400-1.100 2.500-2 3.300"/>'], ['Point', '<path d="M3 13.500h11.500M10 9.300l4.500 4.200-4.500 4.200"/><circle cx="19" cy="13.500" r="2"/>'], ['Nod', '<circle cx="12" cy="8.500" r="4.700"/><path d="M12 15.500v5M9.500 18.300l2.500 2.500 2.500-2.500"/>']];
+  s.innerHTML = '<div class="sh-head"><h2>Say something</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><div class="sayG">' + G.map((g, i) => '<button type="button" data-say="g' + i + '">' + ico(g[1]) + g[0] + key() + '</button>').join('') + '</div><div class="sayF">' + SAYS.map((f, i) => '<button type="button" data-say="f' + i + '">' + esc(f[0]) + key() + '</button>').join('') + '</div></div>'; document.body.appendChild(s);
+  s.querySelector('[data-close]').onclick = () => closeAll(); s.querySelectorAll('[data-say]').forEach(b => b.onclick = () => sayPick(b.dataset.say[0], +b.dataset.say.slice(1)));
+  window.addEventListener('keydown', e => { if (navStack[navStack.length - 1] !== 'saySheet' || e.repeat || !/^[1-9]$/.test(e.key)) return; const b = s.querySelectorAll('[data-say]')[+e.key - 1]; if (b) b.click(); });
+}
 
 // =====================================================================
 // The first screen, the part that needs the game (its page: first.js, its look: first.css). Here: the picture of the place where he was, going straight somewhere ("Open with"),
