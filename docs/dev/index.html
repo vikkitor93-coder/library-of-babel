@@ -776,7 +776,7 @@ window.BabelKeys = (function () {
   'use strict';
   // localStorage, without the 'babel.look2.' in front. A name ending in * stands for every name that begins so
   const PROFILE = ['who', 'state', 'before-square', 'books', 'bm', 'finds', 'own', 'own.*', 'lay', 'life', 'read', 'lang', 'front', 'rbtemp', 'rbref', 'rblang', 'sent', 'recent',
-    'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'imm', 'roomTools', 'hung', 'sentPics', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
+    'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'imm', 'roomTools', 'hung', 'sentPics', 'sentBooks', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
     'freported', 'reported', 'seed', 'nonudge', 'open', 'timeRate',
     'giver', 'collas'];   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
@@ -15859,8 +15859,8 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   let gal = null, galTurn = 0;
   function galOpen(src) {
     gal = src; galTurn++; const up = galUp() && !src.here; $('pgPic').innerHTML = '';
-    $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = src.painter != null ? src.painter : LS.get('painter', ''); $('pgWhat').textContent = (src.change === 'shared' ? 'It hangs as a new picture. The old one stays on the wall, too: the shared gallery cannot take one back yet. ' : '') + src.what;
-    $('pgSend').textContent = src.change === 'here' ? 'Hang it like this' : up ? 'Hang it' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit; $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && src.limit.fix);
+    $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = src.painter != null ? src.painter : LS.get('painter', ''); $('pgWhat').textContent = (src.change === 'shared' ? 'It takes the place of the old one, on everybody\u2019s wall. ' : '') + src.what;
+    $('pgSend').textContent = src.change ? 'Hang it like this' : up ? 'Hang it' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit; $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && src.limit.fix);
     if (navStack[navStack.length - 1] !== 'paintGal') openSheet('paintGal'); $('paintGal').querySelector('.sh-body').scrollTop = 0; hangOpen(src);
   }
   function galFix(label, act, quiet) { // quiet: no word that something is being changed
@@ -15915,15 +15915,14 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
         msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
       } else {
         const code = await src.code(); if (code == null) { msg('Not sent.'); return; }
-        let bytes = ''; for (const v of hang.preview) bytes += String.fromCharCode(v);
         if (!galCode(code)) { msg(galField('code')); return; }
-        msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000); let r, j = {};
-        try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, hang, { preview: btoa(bytes) }, src.extra())) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
-        if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
-        if (j.status === 'shown') wallFresh(); if (j.id && j.status !== 'refused') { id = j.id; LS.set('sentPics', [{ id }].concat(hangSent().filter(x => x.id !== id)).slice(0, 12)); } msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
+        msg('Sending\u2026'); const old = first.old, { status, j } = await hangSend(Object.assign({ code }, hang, src.extra()), wallStyleNo(src.style), old).catch(e => { throw Object.assign(e, { quiet: true }); });
+        if (status !== 200) { msg(j.error === 'bad_field' ? galField(j.field) : old && j.error === 'slow_down' ? 'That is enough for today: ten changes a day. Try again tomorrow.' : HANGSAYS[j.error] || GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
+        if (j.status === 'shown' || old) wallFresh(old && WALL.page); if (j.id && hangKeys.find(j.id) && j.mine) id = j.id;
+        msg(j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : j.mine === false && j.status === 'shown' ? hangKeys.find(j.id) ? 'This picture of yours hangs here already. Tap it to change how it hangs.' : 'Somebody hung this same picture before. It hangs once.' : old ? j.status === 'shown' ? 'It hangs like this now. Others see it within a minute.' : 'Sent. It is off the wall until the owner has looked at it. Then it hangs in its place again.' : j.status === 'shown' ? 'It hangs in the lobby now.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
-      if (id) await hangKeep(id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent; hvEnd({ was }); closeAll(); toast(t, 3500); }   // he stands before it
-    } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
+      if (id) await hangKeep(id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent; hvEnd({ was, stay: !!first.old }); closeAll(); toast(t, 3500); }   // he stands before it
+    } catch (e) { msg(e.quiet ? 'Not sent: the gallery does not answer. Try again; it will not hang twice.' : 'Not sent: ' + (e.message || 'something went wrong') + '.'); }
     finally { hangBusy(false); if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', async () => closeAll(), true); } } }
   };
   // the drawing as a PNG: letters as large as a phone's memory allows (4,000 pixels a side at most)
@@ -16936,7 +16935,8 @@ const BabelFound = (function () {
   // the last list is kept on the device: it shows at once next time, and while the store cannot be reached
   let data = LS.get('found', null), asked = 0, loading = null, sel = '';
   const reported = new Set(LS.get('freported', []));
-  const entries = () => ((online() && data && data.list) || []).filter(good);
+  const keys = ownKeys(L => L ? LS.set('sentBooks', L) : LS.get('sentBooks', [])), taken = new Set(), whatOf = b => b.kind === 'link' ? b.url : b.kind === 'source' ? b.src + '|' + (b.sid || b.id) : b.code;   // the keys to what one has sent in (hang.js); taken back in this visit
+  const entries = () => ((online() && data && data.list) || []).filter(e => good(e) && !taken.has(e.id));
   function load(force) {
     if (!online()) { draw(); return Promise.resolve(); }
     if (loading) return loading; if (!force && Date.now() - asked < 60000) return Promise.resolve(); asked = Date.now();
@@ -16962,7 +16962,7 @@ const BabelFound = (function () {
   const walkable = e => e.kind !== 'link';
   const btn = (what, cls, text) => `<button type="button" class="${cls}" data-fn="${what}">${text}</button>`;
   const buttons = (e, cls1, cls2) => btn('read', cls1, e.kind === 'link' ? 'Open the page' : 'Read') + (walkable(e) ? btn('walk', cls2, 'Walk to it') : '');
-  const reportBtn = e => reported.has(e.id) ? '<span class="fn-done">Reported</span>' : btn('report', 'ln', 'Report');
+  const reportBtn = e => keys.find(e.id, whatOf(e)) ? btn('take', 'ln', 'Take it down') : reported.has(e.id) ? '<span class="fn-done">Reported</span>' : btn('report', 'ln', 'Report');
 
   // ---------- the row on the front page ----------
   function draw() {
@@ -17044,10 +17044,19 @@ const BabelFound = (function () {
     if (r.status !== 200 && r.status !== 404) { toast(r.status === 429 ? 'That is enough reports for one day.' : 'The report was not taken. Try again later.', 4000); return; }
     reported.add(e.id); LS.set('freported', [...reported].slice(-200)); toast('Reported. Thank you.', 3000); draw(); if (!$('fnList').classList.contains('hidden')) drawList();
   }
+  // one's own: off the shelf again
+  let taking = false;
+  async function take(e) {
+    const k = keys.find(e.id, whatOf(e)); if (!k || taking || !await ask({ head: 'Take this down?', text: '\u201c' + e.title + '\u201d goes off the shelf for everyone. The book itself stays where it is.', yes: 'Take it down', no: 'Keep it' })) return;
+    taking = true; let r = { status: 0 }; try { r = await net('/f/take/' + e.id, { key: k.key }); } catch (x) { } taking = false;
+    if (r.status !== 200) { toast(r.status === 403 ? 'The collection does not find this as yours. If you sent it in just now, wait a minute and try again.' : r.status === 429 ? 'That is enough for now. Try again in an hour.' : r.status ? 'It could not be taken down just now. Try again later.' : 'The collection could not be reached. Try again later.', 5000); return; }
+    keys.drop(k.id); taken.add(e.id); const sent = LS.get('sent', {}); for (const x in sent) if (sent[x] && sent[x].id === e.id) delete sent[x]; LS.set('sent', sent);
+    toast('It is off the shelf. Others may see it for a minute more.', 4000); shelve(); draw(); if (FP.on) FP.draw(); if (!$('fnList').classList.contains('hidden')) drawList();
+  }
   function tap(e) {
     const b = e.target.closest('button'); if (!b) return; const box = b.closest('[data-id]'), it = box && entries().find(x => x.id === box.dataset.id);
     if (b.classList.contains('fb')) { if (!b.dataset.id) { list(); return; } sel = b.dataset.id; document.querySelectorAll('#fnRow .fb').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); card(); return; }
-    const what = b.dataset.fn; if (what === 'all') list(it && it.id); else if (!it) return; else if (what === 'report') report(it); else if (what) open(it, what);
+    const what = b.dataset.fn; if (what === 'all') list(it && it.id); else if (!it) return; else if (what === 'report') report(it); else if (what === 'take') take(it); else if (what) open(it, what);
   }
   $('fpRows').addEventListener('click', e => { if (e.target.closest('#fnRow')) tap(e); });
   $('fnItems').addEventListener('click', tap);
@@ -17097,7 +17106,9 @@ const BabelFound = (function () {
         const p = await sharePlan(at);
         Object.assign(body, { kind: p.own || p.found || d.words ? 'text' : 'place', page, code: p.code || await shareStore(p) });
       }
-      const r = await net('/f', body), j = r.j || {};
+      const k = keys.begin(whatOf(body)); let r = await net('/f', Object.assign({ key: k.key }, body)), old = false;
+      if (r.status === 400 && r.j && r.j.error === 'bad_data') { old = true; r = await net('/f', body); }   // an older store: no keys there
+      const j = r.j || {}; if (r.status === 200) { keys.end(k, j.id, !old && j.mine); taken.delete(j.id); } else if (old || r.status < 500 && r.status !== 429) keys.undo(k);
       if (r.status !== 200) say(WHY[j.field] || WHY[j.error] || (r.status === 404 ? 'The collection is not there yet.' : 'It was not taken. Try again later.'));
       else {
         LS.set('fname', name); if (window.BabelProfile) BabelProfile.sent(d.kind === 'source' ? x.src + '|' + x.id : d.own && x.fb ? x.fb.id : x.key || '', j); draft = null; $('fnForm').classList.add('hidden');
@@ -17177,10 +17188,11 @@ const BabelFound = (function () {
       fake = async (path, body) => {
         if (mode === 'down') throw new Error('down');
         if (path === '/f' && body === undefined) return { status: 200, j: { once: { place: mode !== 'waiting', source: mode !== 'waiting', text: false, link: false }, list: L.filter(e => !hidden.has(e.id)) } };
+        if (path.startsWith('/f/take/')) { hidden.add(path.slice(8)); return { status: 200, j: { ok: true } }; }
         if (path.startsWith('/f/report/')) { if (mode === 'reported') hidden.add(path.slice(10)); return { status: 200, j: { ok: true } }; }
         const waits = mode === 'waiting' || body.kind === 'text' || body.kind === 'link', id = 'DEVSENT' + L.length;
         if (!waits) L = [Object.assign({ id, day: '2026-01-01', chosen: false, sid: body.id }, body, { id })].concat(L);
-        return { status: 200, j: { id, status: waits ? 'waiting' : 'shown' } };
+        return { status: 200, j: { id, status: waits ? 'waiting' : 'shown', mine: true } };
       };
       data = mode === 'down' ? null : { once: {}, list: [] }; reported.clear(); asked = 0; sel = ''; shelve();
       load(true).then(() => { if (FP.on) FP.draw(); toast('Found by visitors: ' + mode + ' (made up, in this page only).', 3500); });
@@ -17216,7 +17228,7 @@ const BabelProfile = (function () {
   // ---------- is a part what it says it is? Never trusted: it came in a file ----------
   const ID = /^[A-Za-z0-9_:.,|~-]{1,90}$/, id = x => typeof x === 'string' && ID.test(x) && !BAD(x);
   const NUM = ['side', 'shelf', 'vol', 'page', 'words', 'df', 'ds', 'across', 'down', 'frames', 'shots', 'fw', 'fh', 'width', 'height', 'x', 'y', 'z', 'yaw', 'pitch'];
-  const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'sentPics', 'shared', 'freported', 'reported'];
+  const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'sentPics', 'sentBooks', 'shared', 'freported', 'reported'];
   const MAPS = ['lay', 'life', 'read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks', 'state', 'before-square', 'mpMe', 'collas'];
   function walk(v, depth, draft) {
     if (depth > 40) throw fail(BROKEN); if (!v || typeof v !== 'object' || ArrayBuffer.isView(v)) return;
@@ -17245,7 +17257,8 @@ const BabelProfile = (function () {
     if (['who', 'fname', 'painter', 'paper', 'ink', 'giver'].includes(p.k) && !(typeof v === 'string' && v.length <= 200)) no();
     if ((p.k === 'rsize' || p.k === 'seed' || p.k === 'timeRate') && typeof v !== 'number') no();
     if (p.k === 'open' && !(typeof v === 'string' && v.length <= 20)) no();
-    if (['own', 'rbtemp', 'finds', 'hung', 'sentPics'].includes(p.k) && !v.every(x => isObj(x) && id(x.id))) no();
+    if (['own', 'rbtemp', 'finds', 'hung', 'sentPics', 'sentBooks'].includes(p.k) && !v.every(x => isObj(x) && id(x.id))) no();
+    if ((p.k === 'sentPics' || p.k === 'sentBooks') && !v.every(x => (x.key == null || /^[0-9a-f]{32}$/.test(x.key)) && (x.of == null || typeof x.of === 'string' && x.of.length <= 600))) no();
     if (p.k === 'own' || p.k === 'rbtemp') { if (!v.every(x => typeof x.title === 'string')) no(); }
     if (p.k === 'finds' && !v.every(x => typeof x.name === 'string' && isObj(x.ref))) no();
     if (p.k === 'bm' && !v.every(x => isObj(x) && typeof x.name === 'string' && isObj(x.r) && (x.set == null || id(x.set)))) no();
@@ -17352,7 +17365,8 @@ const BabelProfile = (function () {
       out.lay = { shelves: union(a.shelves || [], b.shelves || [], s => s.id), order, gone: mine.lay ? (a.gone || []) : (b.gone || []), edits };
     }
     if (both('bm')) out.bm = union(mine.bm, theirs.bm, b => JSON.stringify([b.name, b.r, b.side, b.shelf, b.vol, b.page]));
-    for (const [k, max] of [['recent', 8], ['notes', 20], ['caps', 12], ['hung', 12], ['sentPics', 12], ['shared', 4], ['freported', 200], ['reported', 200]]) if (both(k)) out[k] = union(mine[k], theirs[k], x => k === 'recent' ? x.t : x && x.id != null ? x.id : JSON.stringify(x), max);
+    for (const [k, max] of [['recent', 8], ['notes', 20], ['caps', 12], ['hung', 12], ['sentPics', 100], ['sentBooks', 100], ['shared', 4], ['freported', 200], ['reported', 200]]) if (both(k)) out[k] = union(mine[k], theirs[k], x => k === 'recent' ? x.t : x && x.id != null ? x.id : JSON.stringify(x), max);
+    for (const k of ['sentPics', 'sentBooks']) if (both(k)) out[k] = out[k].map(x => x.key ? x : theirs[k].find(y => y.id === x.id && y.key) || x);   // a key that only one side has is not lost
     for (const k of ['read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks']) if (both(k)) out[k] = Object.assign({}, theirs[k], mine[k]);
     for (const [from, id] of map) for (const k of ['rbref', 'sent']) if (out[k] && theirs[k] && theirs[k][from] && !out[k][id]) out[k][id] = theirs[k][from];
     return out;
@@ -17585,7 +17599,7 @@ const BabelProfile = (function () {
   $('pfPlayers').onclick = e => { const b = e.target.closest('[data-p]'); if (b) toPlayer(b.dataset.p); };
   $('pfNew').onclick = async () => { const name = await ask({ head: 'New player', text: 'Each player on this device has their own books, bookmarks and place.', value: '', yes: 'Start' }); if (name) try { addPlayer(name); } catch (e) { say(e.why || FULL); } };
   $('pfFresh').onclick = async () => {
-    if (!await ask({ head: 'Start afresh?', text: 'Your books, bookmarks, pictures, finds and place on this device will be deleted. This cannot be undone. Save them to a file first if you want them.', yes: 'Delete it all', no: 'Keep it' })) return;
+    if (!await ask({ head: 'Start afresh?', text: (['sentPics', 'sentBooks'].some(k => (lsJSON(K.ls(k)) || []).length) ? 'What you hung for everyone or sent in can then no longer be changed or taken down by you. ' : '') + 'Your books, bookmarks, pictures, finds and place on this device will be deleted. This cannot be undone. Save them to a file first if you want them.', yes: 'Delete it all', no: 'Keep it' })) return;
     try { await afresh(); } catch (e) { say(e.why || FULL); }
   };
 
@@ -18062,10 +18076,11 @@ function ldBooks(on) {
 function* ldMirror() {
   const X = LD.U.uX.value, keep = X.clone(), size = 128;
   for (const k of ['main', 'gal']) {
-    const R = LD.env[k]; if (!R.rt) { R.rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat }); R.cam = new THREE.CubeCamera(0.05, 40, R.rt); R.cam.position.copy(R.uBC.value); }
-    R.cam.updateMatrixWorld(true); R.rt.texture.generateMipmaps = false;
-    for (let i = 0; i < 6; i++) { R.tE.value = null; const hid = LD.halo.visible; LD.halo.visible = false; X.y = 0; X.z = 1; if (i === 5) R.rt.texture.generateMipmaps = true; const was = renderer.getRenderTarget(); renderer.setRenderTarget(R.rt, i); renderer.clear(); renderer.render(LD.scene, R.cam.children[i]); renderer.setRenderTarget(was); X.copy(keep); LD.halo.visible = hid; if (i % 3 === 2) yield; }   // each face takes the room's own picture away for itself: between two, another run may have finished and handed it back (GL: feedback loop)
-    R.tE.value = R.rt.texture;
+    // two for each room: the one the stone shows stays until the other is done, so nothing turns black in between
+    const R = LD.env[k]; if (!R.rt) R.rt = []; const n = R.rt[0] && R.tE.value === R.rt[0].texture ? 1 : 0, T = R.rt[n] || (R.rt[n] = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat })); if (!R.cam) { R.cam = new THREE.CubeCamera(0.05, 40, T); R.cam.position.copy(R.uBC.value); }
+    R.cam.updateMatrixWorld(true); T.texture.generateMipmaps = false;
+    for (let i = 0; i < 6; i++) { const before = R.tE.value; R.tE.value = null; const hid = LD.halo.visible; LD.halo.visible = false; X.y = 0; X.z = 1; if (i === 5) T.texture.generateMipmaps = true; const was = renderer.getRenderTarget(); renderer.setRenderTarget(T, i); renderer.clear(); renderer.render(LD.scene, R.cam.children[i]); renderer.setRenderTarget(was); X.copy(keep); LD.halo.visible = hid; R.tE.value = before; if (i % 3 === 2) yield; }   // each face takes the room's own picture away for itself: between two, another run may have finished and shown the one that is being drawn (GL: feedback loop)
+    R.tE.value = T.texture;
   }
   X.copy(keep); LD.still = '';
 }
@@ -18083,7 +18098,7 @@ function ldTime(day, now) {
 // How a picture hangs (its frame square or in its own shape, the narrow edge round it white, black or none) goes with the small picture: wallStyle. What was cut off
 // was cut before the letters were made, so the book holds what hangs (hang.js).
 // =====================================================================
-const WALL = { page: 1, pages: 1, total: 0, list: new Array(12).fill(null), state: 'new', tex: null, d: null, near: -1, nearT: 0, sharp: null, turning: false, open: null };
+const WALL = { page: 1, pages: 1, total: 0, list: new Array(12).fill(null), state: 'new', tex: null, d: null, near: -1, nearT: 0, sharp: null, turning: false, open: null, gone: new Set() };   // gone: one's own that were taken down or replaced in this visit; the store's list may show them for a minute more
 const WALLORD = [4, 5, 3, 6, 2, 7, 1, 0, 10, 9, 11, 8];      // the frame opposite the arch gets the first picture
 const wallStore = () => String(BUILD.store || '').replace(/\/+$/, '');
 const wallHung = () => LS.get('hung', []).filter(x => x && x.title != null && x.preview), wallNope = () => LS.get('reported', []);
@@ -18096,10 +18111,10 @@ const wallKeptGif = async id => wallMemory.get(id) || await IDB.get('gal-' + id)
 const wallBytes = s => { if (typeof s !== 'string') return new Uint8Array(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); return u; };
 const wallGrey = (p, i) => (i & 1 ? p[i >> 1] & 15 : p[i >> 1] >> 4) / 15;      // two dots in a byte, the first in the high half; 0 black, 1 white
 // The style of a picture stands in the half byte that is left over at the end of its small picture when that has an odd number of dots: 1 + frame + 2 * edge. Older small
-// pictures have a 0 there, or no such half byte, and hang as they always did: { shape: false, edge: 'white' }
+// pictures have a 0 there, or no such half byte, and hang as they always did: { shape: false, edge: 'white' }. The store has the same less one as a field of its own (hang), and that goes first
 const WALLEDGE = ['white', 'black', 'none'], WALLPLAIN = { shape: false, edge: 'white' };
 const wallStyleNo = s => !s || !s.shape && s.edge === 'white' ? 0 : 1 + (s.shape ? 1 : 0) + 2 * Math.max(0, WALLEDGE.indexOf(s.edge));
-function wallStyle(w) { const n = w && w.p && w.w * w.h % 2 && w.p.length === (w.w * w.h + 1) / 2 ? (w.p[w.p.length - 1] & 15) - 1 : -1; return n < 1 || n > 5 ? WALLPLAIN : { shape: !!(n & 1), edge: WALLEDGE[n >> 1] }; }
+function wallStyle(w) { const n = w && w.hang ? w.hang : w && w.p && w.w * w.h % 2 && w.p.length === (w.w * w.h + 1) / 2 ? (w.p[w.p.length - 1] & 15) - 1 : -1; return n < 1 || n > 5 ? WALLPLAIN : { shape: !!(n & 1), edge: WALLEDGE[n >> 1] }; }
 // the frame of a picture: its inside in metres (fw, fh), where in it the picture lies (box: shares of it, from the top left), the light of the mat (0..255), and whether a thin line runs round it
 function wallFit(across, down, s) {
   const r = across / down, P = LOBBY.PIC, long = Math.max(across, down), e = s.edge === 'none' ? 0 : 0.0225; let fw = P, fh = P, bx, by;
@@ -18122,18 +18137,18 @@ function wallHangAll(list) { WALL.list.fill(null); list.slice(0, 12).forEach((w,
 
 // ---------- the list ----------
 function wallEntry(o) { // from the store or from this device -> what a frame needs, or null if it makes no sense
-  const n = (v, m) => Number.isInteger(v) && v >= 1 && v <= m, w = { id: String(o.id || ''), code: String(o.code || ''), title: String(o.title || '').slice(0, 40), painter: String(o.painter || '').slice(0, 16), across: o.across, down: o.down, w: o.width, h: o.height, p: null, mine: !!o.mine, rows: o.rows || null }; if (!n(w.across, 400) || !n(w.down, 400) || w.across * w.down > 400) return null;
+  const n = (v, m) => Number.isInteger(v) && v >= 1 && v <= m, w = { id: String(o.id || ''), code: String(o.code || ''), title: String(o.title || '').slice(0, 40), painter: String(o.painter || '').slice(0, 16), across: o.across, down: o.down, w: o.width, h: o.height, p: null, mine: !!o.mine, rows: o.rows || null, hang: n(o.hang, 5) ? o.hang : 0 }; if (!n(w.across, 400) || !n(w.down, 400) || w.across * w.down > 400) return null;
   // a GIF moves: its small frames come from the store (film) or from this device (local)
   if (n(o.frames, 100000) && n(o.shots, 64) && n(o.fw, 128) && n(o.fh, 128)) w.anim = { frames: o.frames, shots: o.shots, url: typeof o.film === 'string' && /^\/g\/film\/[\w?=&.-]+$/.test(o.film) ? o.film : '' }; if (o.local) w.local = w.id; return w;
 }
 const wallMine = () => wallHung().map(o => { const w = wallEntry(Object.assign({ mine: true }, o)); if (w) try { w.p = wallBytes(o.preview); if (w.p.length < Math.ceil(w.w * w.h / 2)) return null; } catch (e) { return null; } return w; }).filter(Boolean);
 // A picture of the visitor's was just hung in the shared gallery: the list is read again, past the browser's kept copy of it (the store lets it be kept a minute).
-function wallFresh() { WALL.fresh = true; if (LOB.built) wallLoad(1); else WALL.state = 'new'; }
+function wallFresh(page) { WALL.fresh = true; if (LOB.built) wallLoad(page || 1); else WALL.state = 'new'; }
 async function wallLoad(page) {
   const at = wallStore(), mine = page === 1 ? wallMine() : [], turn = WALL.turn = {}; WALL.page = page; if (!at) { WALL.state = 'none'; WALL.pages = 1; WALL.total = 0; wallHangAll(mine); return; }
   WALL.state = 'loading'; wallHangAll(mine); let j = null; const get = async (u, f) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { signal: c.signal, credentials: 'omit', cache: WALL.fresh ? 'reload' : 'default' }); if (!r.ok) throw new Error('HTTP ' + r.status); return await f(r); } finally { clearTimeout(t); } };
   try { j = await get(at + '/g?page=' + page, r => r.json()); } catch (e) { if (WALL.turn !== turn) return; WALL.state = 'error'; WALL.retry = performance.now() + 60000; wallHangAll(mine); lobSigns(); return; } if (WALL.turn !== turn) return;
-  WALL.pages = Math.max(1, j.pages | 0); WALL.total = j.total | 0; const no = wallNope(), L = mine.concat((Array.isArray(j.paintings) ? j.paintings : []).filter(o => o && !no.includes(o.id)).map(wallEntry).filter(Boolean)).slice(0, 12); WALL.state = 'ok'; WALL.fresh = false; wallHangAll(L); lobSigns();
+  WALL.pages = Math.max(1, j.pages | 0); WALL.total = j.total | 0; const no = wallNope().concat([...WALL.gone]), L = mine.concat((Array.isArray(j.paintings) ? j.paintings : []).filter(o => o && !no.includes(o.id)).map(wallEntry).filter(Boolean)).slice(0, 12); WALL.state = 'ok'; WALL.fresh = false; wallHangAll(L); lobSigns();
   await Promise.all(L.map(async w => { if (w.p || !/^[2-9A-HJKMNP-Z]{4,32}$/.test(w.id)) return; try { const o = (j.paintings.find(q => q.id === w.id) || {}).preview, u = typeof o === 'string' && /^\/g\/preview\/[\w?=&.-]+$/.test(o) ? o : '/g/preview/' + w.id, b = new Uint8Array(await get(at + u, r => r.arrayBuffer())); w.w = b[0] << 8 | b[1]; w.h = b[2] << 8 | b[3]; if (w.w < 1 || w.h < 1 || w.w > 320 || w.h > 320 || b.length < 4 + Math.ceil(w.w * w.h / 2)) return; w.p = b.subarray(4); } catch (e) { return; } if (WALL.turn !== turn) return; const i = WALL.list.indexOf(w); if (i >= 0) { wallPut(i, w); LD.tex.art.needsUpdate = true; LOB.bust++; } }));
 }
 async function wallTurn(d, walked) { // through the door at the end: the same wing with the next twelve
@@ -18292,7 +18307,7 @@ function wallWhat(p) {
 const wallStep = i => Math.max(2.0, Math.min(3.4, ((WALL.size && WALL.size[i] || [LOBBY.PIC])[0] + 0.16) * innerHeight / (2 * Math.tan(T.fov * Math.PI / 360) * innerWidth)));   // how far from it one stands to see all of its frame
 const wallBox = p => [0, p.y, p.hx, p.hy, 0.05];   // the frame and its plate, in the frame's own directions: middle, half sizes
 async function wallOpen(w) {
-  WALL.open = w; const s = $('lobPic'); s.querySelector('h2').textContent = w.title || 'Without a title'; $('lpSub').textContent = wallPlateLine(w); $('lpMsg').textContent = 'Opening its pages\u2026'; $('lpBox').innerHTML = ''; $('lpBox').classList.remove('big'); $('lpBox').classList.remove('hidden'); for (const i of ['lpRead', 'lpWalk']) $(i).disabled = true; $('lpPlay').classList.toggle('hidden', !w.anim); $('lpReport').classList.toggle('hidden', !w.id || w.mine); $('lpDown').classList.toggle('hidden', !w.mine); $('lpChange').classList.toggle('hidden', !hangMine(w)); openSheet('lobPic');
+  WALL.open = w; const s = $('lobPic'); s.querySelector('h2').textContent = w.title || 'Without a title'; $('lpSub').textContent = wallPlateLine(w); $('lpMsg').textContent = 'Opening its pages\u2026'; $('lpBox').innerHTML = ''; $('lpBox').classList.remove('big'); $('lpBox').classList.remove('hidden'); for (const i of ['lpRead', 'lpWalk']) $(i).disabled = true; $('lpPlay').classList.toggle('hidden', !w.anim); { const own = hangMine(w); $('lpReport').classList.toggle('hidden', !w.id || own || w.mine); $('lpDown').classList.toggle('hidden', !own && !w.mine); $('lpChange').classList.toggle('hidden', !own); } openSheet('lobPic');
   const small = document.createElement('canvas'); if (w.p) { small.width = w.w; small.height = w.h; const g = small.getContext('2d'), id = g.createImageData(w.w, w.h); for (let i = 0; i < w.w * w.h; i++) { const v = 20 + 235 * wallGrey(w.p, i); id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); $('lpBox').appendChild(small); small.style.aspectRatio = w.across + '/' + w.down; }
   try {
     const P = await wallPages(w); if (WALL.open !== w) return; if (w.p && !wallSame(w, P.at)) { wallBad(w); $('lpBox').innerHTML = ''; $('lpBox').classList.add('hidden'); $('lpMsg').textContent = 'The small picture on the wall is not what stands in this book, so it is not shown.'; return; }
@@ -18311,7 +18326,7 @@ async function wallBook(fn) { const w = WALL.open; if (!w) return; try { const [
   $('lpPlay').onclick = () => WALL.open && wallPlay(WALL.open);
   $('lpHang').onclick = () => { closeAll(); BabelGal.choose(); };
   $('lpChange').onclick = () => hangChange(WALL.open);
-  $('lpDown').onclick = () => { const w = WALL.open; IDB.del('gal-src-' + w.id); if (w.local) { IDB.del('gal-' + w.local); wallMemory.delete(w.local); } LS.set('hung', LS.get('hung', []).filter(x => x.id !== w.id)); goBack(); wallLoad(1); };
+  $('lpDown').onclick = () => { const w = WALL.open; if (!w.mine) { hangDown(w); return; } IDB.del('gal-src-' + w.id); if (w.local) { IDB.del('gal-' + w.local); wallMemory.delete(w.local); } LS.set('hung', LS.get('hung', []).filter(x => x.id !== w.id)); goBack(); wallLoad(1); };
   $('lpReport').onclick = async () => {
     const w = WALL.open; if (!w || !await ask({ head: 'Report this picture?', text: 'Its painter is not told. It disappears from this wall for you, and it gets looked at.', yes: 'Report it', no: 'Keep it' })) return;
     let why = ''; try { const r = await fetch(wallStore() + '/g/report/' + encodeURIComponent(w.id), { method: 'POST', credentials: 'omit' }); if (!r.ok) { try { why = (await r.json()).error; } catch (e) { why = 'other'; } } } catch (e) { why = 'offline'; }
@@ -19815,7 +19830,7 @@ function hvTimes(n) { if (HV.times && HV.times.n === n && HV.times.of === HV.pic
 function hvEnd(done) { // done: it was hung; what is shown stays until the wall has it
   if (!HV.on) return; HV.on = false; hvMake.job++; clearTimeout(HV.later); clearTimeout(HV.plateT); cancelAnimationFrame(HV.raf); $('hvTouch').classList.add('hidden'); $('paintGal').classList.remove('wall', 'half'); document.body.classList.remove('hanging'); HV.toned.clear();
   if (HV.wall) { const i = HV.i, m = LOB.me, F = LOB.B.picks.find(p => p.what === 'picture' && p.n === i); mirShift(0, 0); if (LOB.on) { if (done) Object.assign(m, { x: F.x + F.s * wallStep(i), z: F.z + F.c * wallStep(i), y: 0, pitch: 0 }); else Object.assign(m, HV.back); } const off = HV.off = () => { clearInterval(HV.hold); HV.hold = null; hvBare(); HV.wall = false; for (const k in HV.tex) HV.tex[k].dispose(); HV.tex = {}; if (LD.tex.art) { wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; } LOB.bust++; };
-    if (!done) off(); else { if (WALL.page !== 1) wallLoad(1); const was = done.was, t = performance.now(); HV.hold = setInterval(() => { const w = WALL.list[i]; if (w !== was && w && w.p || performance.now() - t > 6000 || !LOB.on) off(); }, 100); } }
+    if (!done) off(); else { if (WALL.page !== 1 && !done.stay) wallLoad(1); const was = done.was, t = performance.now(); HV.hold = setInterval(() => { const w = WALL.list[i]; if (w !== was && w && w.p || performance.now() - t > 6000 || !LOB.on) off(); }, 100); } }
 }
 // the letters of every frame, and what is sent or kept made of them. say: how far it is
 const hangBusy = on => { HV.sending = on; $('paintGal').classList.toggle('sending', on); $('hvTouch').style.pointerEvents = on ? 'none' : ''; };   // while it is being sent nothing can be moved
@@ -19827,8 +19842,43 @@ async function hangFinal(src, say) {
 // what the device keeps, so that it can hang another way later: the source (never sent) and what was set
 async function hangKeep(id) { if (!HV.on || !id) return; const p = HV.pic, set = Object.assign({}, HV.S); try { const k = p.keep ? await p.keep() : null; await IDB.put('gal-src-' + id, Object.assign({ set }, k)); } catch (e) { } }
 
+// ---------- what one has sent in, and the keys to it ----------
+// Each picture and each book that is sent in gets a random key of its own. It is made here and kept (on the device and in the profile file) BEFORE it is sent; the store keeps a hash of it. Who has
+// the key may change that one thing or take it down. Entries: { id, key, of }. of: what was sent last and is without an answer yet. Sent once more it goes with the same key, and on the wall it is
+// known by it. The key goes into the body of what is sent and nowhere else: no link, no message, no log
+function ownKeys(kept, dropped) { // kept(list): keeps it; kept(): reads it
+  const all = () => kept().filter(x => x && x.id && x.key), put = L => { kept(L.slice(0, 100)); if (dropped) L.slice(100).forEach(dropped); }, but = (e, id) => all().filter(x => x.key !== e.key && x.id !== id);
+  return {
+    all, find: (id, of) => all().find(x => x.id === id || !!of && x.of === of),
+    begin(of, old) { // old: { id, key } of the one that is changed
+      const e = old ? { id: old.id, key: old.key, of } : all().find(x => x.of === of && /^new/.test(x.id)) || { id: 'new' + Date.now().toString(36), key: Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''), of }; put([e].concat(but(e))); return e;
+    },
+    end(e, id, mine) { put(mine === true && id ? [{ id, key: e.key }].concat(but(e, id)) : but(e)); },   // mine: only then the key opens it
+    undo(e, old) { put((old ? [{ id: old.id, key: old.key }] : []).concat(but(e))); },
+    drop: id => put(all().filter(x => x.id !== id))
+  };
+}
+const hangKeys = ownKeys(L => L ? LS.set('sentPics', L) : LS.get('sentPics', []), x => IDB.del('gal-src-' + x.id)), hangOf = (code, across, down) => String(code).replace(/[\s\-_.\u2010-\u2015\u2212]+/g, '').toUpperCase() + ' ' + across + 'x' + down;
+const hangOwn = w => w && !w.mine && w.id ? hangKeys.find(w.id, w.code && hangOf(w.code, w.across, w.down)) : null, hangMine = w => !!w && !w.bad && (w.mine || !!hangOwn(w));
+async function hangPost(path, body, ms) { const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms); try { const r = await fetch(wallStore() + path, { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, j: await r.json().catch(() => null) || {} }; } finally { clearTimeout(t); } }
+// hands a picture in. old: the own one that it takes the place of. no: how it hangs (wallStyleNo). -> { status, j }; j.error 'old_store': this store cannot change pictures yet. No answer: throws, the key stays
+async function hangSend(body, no, old) {
+  const e = hangKeys.begin(hangOf(body.code, body.across, body.down), old), b64 = b => { let s = ''; for (const v of b) s += String.fromCharCode(v); return btoa(s); }, p = Uint8Array.from(body.preview), bare = p.slice(); if (no) bare[bare.length - 1] &= 240;
+  let r = await hangPost('/g', Object.assign({}, body, { preview: b64(bare), key: e.key }, no ? { hang: no - 1 } : {}, old ? { replace: old.id } : {}), 60000), keyed = true;
+  if (r.status === 400 && r.j.error === 'bad_data') { if (old) r.j.error = 'old_store'; else { keyed = false; r = await hangPost('/g', Object.assign({}, body, { preview: b64(p) }), 60000); } }   // an older store: no keys there, and how it hangs goes with the small picture
+  const j = r.j; if (r.status === 200) { const id = j.status === 'refused' ? '' : j.id; hangKeys.end(e, id, keyed && j.mine); if (old && id && id !== old.id) { WALL.gone.add(old.id); IDB.del('gal-src-' + old.id); } WALL.gone.delete(id); } else if (!keyed || r.status < 500 && r.status !== 403 && r.status !== 429) hangKeys.undo(e, old);
+  return r;
+}
+// takes one's own picture off everybody's wall
+async function hangDown(w) {
+  const e = hangOwn(w), B = [$('lpDown'), $('lpChange')]; if (!e || B[0].disabled || !await ask({ head: 'Take this picture down?', text: 'It goes off the wall for everyone. This cannot be undone.', yes: 'Take it down', no: 'Keep it' })) return;
+  for (const b of B) b.disabled = true; let r = { status: 0 }; try { r = await hangPost('/g/take/' + encodeURIComponent(w.id), { key: e.key }, 20000); } catch (x) { } for (const b of B) b.disabled = false;
+  if (r.status !== 200) { toast(r.status === 403 ? HANGSAYS.not_yours : r.status === 429 ? 'That is enough for now. Try again in an hour.' : r.status ? 'It could not be taken down just now. Try again later.' : 'The gallery does not answer. Try again.', 5000); return; }
+  hangKeys.drop(e.id); IDB.del('gal-src-' + e.id); IDB.del('gal-src-' + w.id); WALL.gone.add(w.id); if (WALL.open === w) goBack(); wallFresh(WALL.page); toast('It is off the wall. Others may see it for a minute more.', 4500);
+}
+const HANGSAYS = { not_yours: 'The gallery does not find this picture as yours. If you hung it just now, wait a minute and try again.', gone: 'This picture was taken off the wall, so it can no longer be changed.', taken: 'That picture hangs here already, or was taken off the wall before. Nothing has changed.', old_store: 'The gallery cannot change pictures yet. Nothing has changed.' };
+
 // ---------- change how a picture of one's own hangs ----------
-const hangSent = () => LS.get('sentPics', []).filter(x => x && x.id), hangMine = w => !!w && !w.bad && (w.mine || hangSent().some(x => x.id === w.id));
 async function hangChange(w) {
   if (!hangMine(w)) return; const here = !!w.mine;
   try {
@@ -19836,7 +19886,7 @@ async function hangChange(w) {
       await PT.ready(); const kept = await IDB.get('gal-src-' + w.id).catch(() => null), o = { here, id: here ? w.id : undefined, title: w.title }; let pic = kept && kept.photo ? await PT.photoFrom(kept) : kept && kept.gif ? await BabelPaint.gif.from(kept) : null; const st = wallStyle(w), set = pic ? kept.set : { frame: st.shape ? 'shape' : 'square', mat: st.edge }; let s;
       if (pic) s = pic.n > 1 ? BabelGal.source(pic, w.title, o) : PT.galSource(pic, w.title, o);
       else { const Q = await wallPages(w); if (w.anim) { if (!Q.meta || !Q.vols) throw new Error('its frames are not written down'); s = await BabelGal.make(await BabelGal.lettersOf(Q.vols, Q.meta), Q.meta, w.title, o); } else s = PT.galLetters(Q.at, w.across, w.down, w.title, o); }
-      return Object.assign(s, { set, painter: w.painter, at: WALL.list.indexOf(w), change: here ? 'here' : 'shared' });
+      return Object.assign(s, { set, painter: w.painter, at: WALL.list.indexOf(w), change: here ? 'here' : 'shared', old: here ? null : { id: w.id, key: hangOwn(w).key } });
     }, 90000); closeAll(); PT.galShow(src);
   } catch (e) { if (!e.cancelled) toast('It cannot be changed: ' + e.message + '.', 4500); }
 }
@@ -19879,7 +19929,7 @@ const hvTab = t => { document.querySelectorAll('#hvTabs button').forEach(b => { 
 @media (min-width:900px) and (min-height:521px){#paintGal.wall{left:auto;right:18px;top:50%;bottom:auto;transform:translateY(-50%);width:372px;margin:0;max-height:calc(100% - 40px);border-radius:6px;box-shadow:0 0 0 1px #0b0a09,0 10px 34px rgba(8,6,3,.5);animation:none}#paintGal.wall>.sh-body{padding:14px 16px 14px}#paintGal.wall #hvTabs{display:none}#paintGal.wall #hvPages{display:block}#paintGal.wall .hvPage{visibility:visible;margin-bottom:8px}}
 @media (max-height:520px) and (min-width:600px){#paintGal.wall{left:auto;right:0;top:0;bottom:0;width:min(336px,47%);max-height:none;border-radius:0}}</style>`);
 }
-/*@dev*/ window.BabelHang = { HV, open: hangOpen, plan: hvPlan, ready: hvReady, change: hangChange, preset: hvPreset, changed: hvChanged, says: () => $('hvSays').textContent, letters: k => HV.made && HV.made.get(k || 0), fit: wallFit, style: wallStyle, styleNo: wallStyleNo, frame: wallFrame }; /*@/dev*/
+/*@dev*/ window.BabelHang = { HV, keys: hangKeys, open: hangOpen, plan: hvPlan, ready: hvReady, change: hangChange, preset: hvPreset, changed: hvChanged, says: () => $('hvSays').textContent, letters: k => HV.made && HV.made.get(k || 0), fit: wallFit, style: wallStyle, styleNo: wallStyleNo, frame: wallFrame }; /*@/dev*/
 
 // =====================================================================
 // The first screen, the part that needs the game (its page: first.js, its look: first.css). Here: the picture of the place where he was, going straight somewhere ("Open with"),

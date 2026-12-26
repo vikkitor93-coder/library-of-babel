@@ -15,7 +15,7 @@ const BabelProfile = (function () {
   // ---------- is a part what it says it is? Never trusted: it came in a file ----------
   const ID = /^[A-Za-z0-9_:.,|~-]{1,90}$/, id = x => typeof x === 'string' && ID.test(x) && !BAD(x);
   const NUM = ['side', 'shelf', 'vol', 'page', 'words', 'df', 'ds', 'across', 'down', 'frames', 'shots', 'fw', 'fh', 'width', 'height', 'x', 'y', 'z', 'yaw', 'pitch'];
-  const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'sentPics', 'shared', 'freported', 'reported'];
+  const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'sentPics', 'sentBooks', 'shared', 'freported', 'reported'];
   const MAPS = ['lay', 'life', 'read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks', 'state', 'before-square', 'mpMe', 'collas'];
   function walk(v, depth, draft) {
     if (depth > 40) throw fail(BROKEN); if (!v || typeof v !== 'object' || ArrayBuffer.isView(v)) return;
@@ -44,7 +44,8 @@ const BabelProfile = (function () {
     if (['who', 'fname', 'painter', 'paper', 'ink', 'giver'].includes(p.k) && !(typeof v === 'string' && v.length <= 200)) no();
     if ((p.k === 'rsize' || p.k === 'seed' || p.k === 'timeRate') && typeof v !== 'number') no();
     if (p.k === 'open' && !(typeof v === 'string' && v.length <= 20)) no();
-    if (['own', 'rbtemp', 'finds', 'hung', 'sentPics'].includes(p.k) && !v.every(x => isObj(x) && id(x.id))) no();
+    if (['own', 'rbtemp', 'finds', 'hung', 'sentPics', 'sentBooks'].includes(p.k) && !v.every(x => isObj(x) && id(x.id))) no();
+    if ((p.k === 'sentPics' || p.k === 'sentBooks') && !v.every(x => (x.key == null || /^[0-9a-f]{32}$/.test(x.key)) && (x.of == null || typeof x.of === 'string' && x.of.length <= 600))) no();
     if (p.k === 'own' || p.k === 'rbtemp') { if (!v.every(x => typeof x.title === 'string')) no(); }
     if (p.k === 'finds' && !v.every(x => typeof x.name === 'string' && isObj(x.ref))) no();
     if (p.k === 'bm' && !v.every(x => isObj(x) && typeof x.name === 'string' && isObj(x.r) && (x.set == null || id(x.set)))) no();
@@ -151,7 +152,8 @@ const BabelProfile = (function () {
       out.lay = { shelves: union(a.shelves || [], b.shelves || [], s => s.id), order, gone: mine.lay ? (a.gone || []) : (b.gone || []), edits };
     }
     if (both('bm')) out.bm = union(mine.bm, theirs.bm, b => JSON.stringify([b.name, b.r, b.side, b.shelf, b.vol, b.page]));
-    for (const [k, max] of [['recent', 8], ['notes', 20], ['caps', 12], ['hung', 12], ['sentPics', 12], ['shared', 4], ['freported', 200], ['reported', 200]]) if (both(k)) out[k] = union(mine[k], theirs[k], x => k === 'recent' ? x.t : x && x.id != null ? x.id : JSON.stringify(x), max);
+    for (const [k, max] of [['recent', 8], ['notes', 20], ['caps', 12], ['hung', 12], ['sentPics', 100], ['sentBooks', 100], ['shared', 4], ['freported', 200], ['reported', 200]]) if (both(k)) out[k] = union(mine[k], theirs[k], x => k === 'recent' ? x.t : x && x.id != null ? x.id : JSON.stringify(x), max);
+    for (const k of ['sentPics', 'sentBooks']) if (both(k)) out[k] = out[k].map(x => x.key ? x : theirs[k].find(y => y.id === x.id && y.key) || x);   // a key that only one side has is not lost
     for (const k of ['read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks']) if (both(k)) out[k] = Object.assign({}, theirs[k], mine[k]);
     for (const [from, id] of map) for (const k of ['rbref', 'sent']) if (out[k] && theirs[k] && theirs[k][from] && !out[k][id]) out[k][id] = theirs[k][from];
     return out;
@@ -384,7 +386,7 @@ const BabelProfile = (function () {
   $('pfPlayers').onclick = e => { const b = e.target.closest('[data-p]'); if (b) toPlayer(b.dataset.p); };
   $('pfNew').onclick = async () => { const name = await ask({ head: 'New player', text: 'Each player on this device has their own books, bookmarks and place.', value: '', yes: 'Start' }); if (name) try { addPlayer(name); } catch (e) { say(e.why || FULL); } };
   $('pfFresh').onclick = async () => {
-    if (!await ask({ head: 'Start afresh?', text: 'Your books, bookmarks, pictures, finds and place on this device will be deleted. This cannot be undone. Save them to a file first if you want them.', yes: 'Delete it all', no: 'Keep it' })) return;
+    if (!await ask({ head: 'Start afresh?', text: (['sentPics', 'sentBooks'].some(k => (lsJSON(K.ls(k)) || []).length) ? 'What you hung for everyone or sent in can then no longer be changed or taken down by you. ' : '') + 'Your books, bookmarks, pictures, finds and place on this device will be deleted. This cannot be undone. Save them to a file first if you want them.', yes: 'Delete it all', no: 'Keep it' })) return;
     try { await afresh(); } catch (e) { say(e.why || FULL); }
   };
 

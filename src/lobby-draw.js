@@ -141,10 +141,11 @@ function ldBooks(on) {
 function* ldMirror() {
   const X = LD.U.uX.value, keep = X.clone(), size = 128;
   for (const k of ['main', 'gal']) {
-    const R = LD.env[k]; if (!R.rt) { R.rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat }); R.cam = new THREE.CubeCamera(0.05, 40, R.rt); R.cam.position.copy(R.uBC.value); }
-    R.cam.updateMatrixWorld(true); R.rt.texture.generateMipmaps = false;
-    for (let i = 0; i < 6; i++) { R.tE.value = null; const hid = LD.halo.visible; LD.halo.visible = false; X.y = 0; X.z = 1; if (i === 5) R.rt.texture.generateMipmaps = true; const was = renderer.getRenderTarget(); renderer.setRenderTarget(R.rt, i); renderer.clear(); renderer.render(LD.scene, R.cam.children[i]); renderer.setRenderTarget(was); X.copy(keep); LD.halo.visible = hid; if (i % 3 === 2) yield; }   // each face takes the room's own picture away for itself: between two, another run may have finished and handed it back (GL: feedback loop)
-    R.tE.value = R.rt.texture;
+    // two for each room: the one the stone shows stays until the other is done, so nothing turns black in between
+    const R = LD.env[k]; if (!R.rt) R.rt = []; const n = R.rt[0] && R.tE.value === R.rt[0].texture ? 1 : 0, T = R.rt[n] || (R.rt[n] = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat })); if (!R.cam) { R.cam = new THREE.CubeCamera(0.05, 40, T); R.cam.position.copy(R.uBC.value); }
+    R.cam.updateMatrixWorld(true); T.texture.generateMipmaps = false;
+    for (let i = 0; i < 6; i++) { const before = R.tE.value; R.tE.value = null; const hid = LD.halo.visible; LD.halo.visible = false; X.y = 0; X.z = 1; if (i === 5) T.texture.generateMipmaps = true; const was = renderer.getRenderTarget(); renderer.setRenderTarget(T, i); renderer.clear(); renderer.render(LD.scene, R.cam.children[i]); renderer.setRenderTarget(was); X.copy(keep); LD.halo.visible = hid; R.tE.value = before; if (i % 3 === 2) yield; }   // each face takes the room's own picture away for itself: between two, another run may have finished and shown the one that is being drawn (GL: feedback loop)
+    R.tE.value = T.texture;
   }
   X.copy(keep); LD.still = '';
 }

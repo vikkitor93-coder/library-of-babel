@@ -24,7 +24,8 @@ const BabelFound = (function () {
   // the last list is kept on the device: it shows at once next time, and while the store cannot be reached
   let data = LS.get('found', null), asked = 0, loading = null, sel = '';
   const reported = new Set(LS.get('freported', []));
-  const entries = () => ((online() && data && data.list) || []).filter(good);
+  const keys = ownKeys(L => L ? LS.set('sentBooks', L) : LS.get('sentBooks', [])), taken = new Set(), whatOf = b => b.kind === 'link' ? b.url : b.kind === 'source' ? b.src + '|' + (b.sid || b.id) : b.code;   // the keys to what one has sent in (hang.js); taken back in this visit
+  const entries = () => ((online() && data && data.list) || []).filter(e => good(e) && !taken.has(e.id));
   function load(force) {
     if (!online()) { draw(); return Promise.resolve(); }
     if (loading) return loading; if (!force && Date.now() - asked < 60000) return Promise.resolve(); asked = Date.now();
@@ -50,7 +51,7 @@ const BabelFound = (function () {
   const walkable = e => e.kind !== 'link';
   const btn = (what, cls, text) => `<button type="button" class="${cls}" data-fn="${what}">${text}</button>`;
   const buttons = (e, cls1, cls2) => btn('read', cls1, e.kind === 'link' ? 'Open the page' : 'Read') + (walkable(e) ? btn('walk', cls2, 'Walk to it') : '');
-  const reportBtn = e => reported.has(e.id) ? '<span class="fn-done">Reported</span>' : btn('report', 'ln', 'Report');
+  const reportBtn = e => keys.find(e.id, whatOf(e)) ? btn('take', 'ln', 'Take it down') : reported.has(e.id) ? '<span class="fn-done">Reported</span>' : btn('report', 'ln', 'Report');
 
   // ---------- the row on the front page ----------
   function draw() {
@@ -132,10 +133,19 @@ const BabelFound = (function () {
     if (r.status !== 200 && r.status !== 404) { toast(r.status === 429 ? 'That is enough reports for one day.' : 'The report was not taken. Try again later.', 4000); return; }
     reported.add(e.id); LS.set('freported', [...reported].slice(-200)); toast('Reported. Thank you.', 3000); draw(); if (!$('fnList').classList.contains('hidden')) drawList();
   }
+  // one's own: off the shelf again
+  let taking = false;
+  async function take(e) {
+    const k = keys.find(e.id, whatOf(e)); if (!k || taking || !await ask({ head: 'Take this down?', text: '\u201c' + e.title + '\u201d goes off the shelf for everyone. The book itself stays where it is.', yes: 'Take it down', no: 'Keep it' })) return;
+    taking = true; let r = { status: 0 }; try { r = await net('/f/take/' + e.id, { key: k.key }); } catch (x) { } taking = false;
+    if (r.status !== 200) { toast(r.status === 403 ? 'The collection does not find this as yours. If you sent it in just now, wait a minute and try again.' : r.status === 429 ? 'That is enough for now. Try again in an hour.' : r.status ? 'It could not be taken down just now. Try again later.' : 'The collection could not be reached. Try again later.', 5000); return; }
+    keys.drop(k.id); taken.add(e.id); const sent = LS.get('sent', {}); for (const x in sent) if (sent[x] && sent[x].id === e.id) delete sent[x]; LS.set('sent', sent);
+    toast('It is off the shelf. Others may see it for a minute more.', 4000); shelve(); draw(); if (FP.on) FP.draw(); if (!$('fnList').classList.contains('hidden')) drawList();
+  }
   function tap(e) {
     const b = e.target.closest('button'); if (!b) return; const box = b.closest('[data-id]'), it = box && entries().find(x => x.id === box.dataset.id);
     if (b.classList.contains('fb')) { if (!b.dataset.id) { list(); return; } sel = b.dataset.id; document.querySelectorAll('#fnRow .fb').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); card(); return; }
-    const what = b.dataset.fn; if (what === 'all') list(it && it.id); else if (!it) return; else if (what === 'report') report(it); else if (what) open(it, what);
+    const what = b.dataset.fn; if (what === 'all') list(it && it.id); else if (!it) return; else if (what === 'report') report(it); else if (what === 'take') take(it); else if (what) open(it, what);
   }
   $('fpRows').addEventListener('click', e => { if (e.target.closest('#fnRow')) tap(e); });
   $('fnItems').addEventListener('click', tap);
@@ -185,7 +195,9 @@ const BabelFound = (function () {
         const p = await sharePlan(at);
         Object.assign(body, { kind: p.own || p.found || d.words ? 'text' : 'place', page, code: p.code || await shareStore(p) });
       }
-      const r = await net('/f', body), j = r.j || {};
+      const k = keys.begin(whatOf(body)); let r = await net('/f', Object.assign({ key: k.key }, body)), old = false;
+      if (r.status === 400 && r.j && r.j.error === 'bad_data') { old = true; r = await net('/f', body); }   // an older store: no keys there
+      const j = r.j || {}; if (r.status === 200) { keys.end(k, j.id, !old && j.mine); taken.delete(j.id); } else if (old || r.status < 500 && r.status !== 429) keys.undo(k);
       if (r.status !== 200) say(WHY[j.field] || WHY[j.error] || (r.status === 404 ? 'The collection is not there yet.' : 'It was not taken. Try again later.'));
       else {
         LS.set('fname', name); if (window.BabelProfile) BabelProfile.sent(d.kind === 'source' ? x.src + '|' + x.id : d.own && x.fb ? x.fb.id : x.key || '', j); draft = null; $('fnForm').classList.add('hidden');
@@ -265,10 +277,11 @@ const BabelFound = (function () {
       fake = async (path, body) => {
         if (mode === 'down') throw new Error('down');
         if (path === '/f' && body === undefined) return { status: 200, j: { once: { place: mode !== 'waiting', source: mode !== 'waiting', text: false, link: false }, list: L.filter(e => !hidden.has(e.id)) } };
+        if (path.startsWith('/f/take/')) { hidden.add(path.slice(8)); return { status: 200, j: { ok: true } }; }
         if (path.startsWith('/f/report/')) { if (mode === 'reported') hidden.add(path.slice(10)); return { status: 200, j: { ok: true } }; }
         const waits = mode === 'waiting' || body.kind === 'text' || body.kind === 'link', id = 'DEVSENT' + L.length;
         if (!waits) L = [Object.assign({ id, day: '2026-01-01', chosen: false, sid: body.id }, body, { id })].concat(L);
-        return { status: 200, j: { id, status: waits ? 'waiting' : 'shown' } };
+        return { status: 200, j: { id, status: waits ? 'waiting' : 'shown', mine: true } };
       };
       data = mode === 'down' ? null : { once: {}, list: [] }; reported.clear(); asked = 0; sel = ''; shelve();
       load(true).then(() => { if (FP.on) FP.draw(); toast('Found by visitors: ' + mode + ' (made up, in this page only).', 3500); });

@@ -45,7 +45,7 @@
 ^src/numbers\.js$                      : numbers titles
 ^src/share(-app|-model)?\.js$          : share paint-share found
 ^src/store\.js$                        : site paint-share gif-gallery
-^src/paint\.(js|css)$                  : paint paint-share paint-import hang-photo hang-gif
+^src/paint\.(js|css)$                  : paint paint-share paint-import hang-photo hang-gif hang-own
 ^src/paint-import\.js$                 : paint-import hang-photo
 ^src/letterpic(-ui)?\.(js|css)$        : letterpic gif paint-import
 ^src/(flipbook|gif-import)\.js$        : gif gif-gallery hang-gif
@@ -73,4 +73,4 @@
 ^test/places\.js$                       : door gif-gallery paint-share mp
 ^test/.*\.(txt|json)$|^test/node_modules$ : -
 ^(tools|bake|docs|ci|\.github)/|\.md$|^\.gitignore$ : -
-^src/found\.js$                        : found front-read ui first
+^src/found\.js$                        : found front-read ui first hang-own

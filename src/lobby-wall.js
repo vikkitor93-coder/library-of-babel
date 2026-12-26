@@ -6,7 +6,7 @@
 // How a picture hangs (its frame square or in its own shape, the narrow edge round it white, black or none) goes with the small picture: wallStyle. What was cut off
 // was cut before the letters were made, so the book holds what hangs (hang.js).
 // =====================================================================
-const WALL = { page: 1, pages: 1, total: 0, list: new Array(12).fill(null), state: 'new', tex: null, d: null, near: -1, nearT: 0, sharp: null, turning: false, open: null };
+const WALL = { page: 1, pages: 1, total: 0, list: new Array(12).fill(null), state: 'new', tex: null, d: null, near: -1, nearT: 0, sharp: null, turning: false, open: null, gone: new Set() };   // gone: one's own that were taken down or replaced in this visit; the store's list may show them for a minute more
 const WALLORD = [4, 5, 3, 6, 2, 7, 1, 0, 10, 9, 11, 8];      // the frame opposite the arch gets the first picture
 const wallStore = () => String(BUILD.store || '').replace(/\/+$/, '');
 const wallHung = () => LS.get('hung', []).filter(x => x && x.title != null && x.preview), wallNope = () => LS.get('reported', []);
@@ -19,10 +19,10 @@ const wallKeptGif = async id => wallMemory.get(id) || await IDB.get('gal-' + id)
 const wallBytes = s => { if (typeof s !== 'string') return new Uint8Array(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); return u; };
 const wallGrey = (p, i) => (i & 1 ? p[i >> 1] & 15 : p[i >> 1] >> 4) / 15;      // two dots in a byte, the first in the high half; 0 black, 1 white
 // The style of a picture stands in the half byte that is left over at the end of its small picture when that has an odd number of dots: 1 + frame + 2 * edge. Older small
-// pictures have a 0 there, or no such half byte, and hang as they always did: { shape: false, edge: 'white' }
+// pictures have a 0 there, or no such half byte, and hang as they always did: { shape: false, edge: 'white' }. The store has the same less one as a field of its own (hang), and that goes first
 const WALLEDGE = ['white', 'black', 'none'], WALLPLAIN = { shape: false, edge: 'white' };
 const wallStyleNo = s => !s || !s.shape && s.edge === 'white' ? 0 : 1 + (s.shape ? 1 : 0) + 2 * Math.max(0, WALLEDGE.indexOf(s.edge));
-function wallStyle(w) { const n = w && w.p && w.w * w.h % 2 && w.p.length === (w.w * w.h + 1) / 2 ? (w.p[w.p.length - 1] & 15) - 1 : -1; return n < 1 || n > 5 ? WALLPLAIN : { shape: !!(n & 1), edge: WALLEDGE[n >> 1] }; }
+function wallStyle(w) { const n = w && w.hang ? w.hang : w && w.p && w.w * w.h % 2 && w.p.length === (w.w * w.h + 1) / 2 ? (w.p[w.p.length - 1] & 15) - 1 : -1; return n < 1 || n > 5 ? WALLPLAIN : { shape: !!(n & 1), edge: WALLEDGE[n >> 1] }; }
 // the frame of a picture: its inside in metres (fw, fh), where in it the picture lies (box: shares of it, from the top left), the light of the mat (0..255), and whether a thin line runs round it
 function wallFit(across, down, s) {
   const r = across / down, P = LOBBY.PIC, long = Math.max(across, down), e = s.edge === 'none' ? 0 : 0.0225; let fw = P, fh = P, bx, by;
@@ -45,18 +45,18 @@ function wallHangAll(list) { WALL.list.fill(null); list.slice(0, 12).forEach((w,
 
 // ---------- the list ----------
 function wallEntry(o) { // from the store or from this device -> what a frame needs, or null if it makes no sense
-  const n = (v, m) => Number.isInteger(v) && v >= 1 && v <= m, w = { id: String(o.id || ''), code: String(o.code || ''), title: String(o.title || '').slice(0, 40), painter: String(o.painter || '').slice(0, 16), across: o.across, down: o.down, w: o.width, h: o.height, p: null, mine: !!o.mine, rows: o.rows || null }; if (!n(w.across, 400) || !n(w.down, 400) || w.across * w.down > 400) return null;
+  const n = (v, m) => Number.isInteger(v) && v >= 1 && v <= m, w = { id: String(o.id || ''), code: String(o.code || ''), title: String(o.title || '').slice(0, 40), painter: String(o.painter || '').slice(0, 16), across: o.across, down: o.down, w: o.width, h: o.height, p: null, mine: !!o.mine, rows: o.rows || null, hang: n(o.hang, 5) ? o.hang : 0 }; if (!n(w.across, 400) || !n(w.down, 400) || w.across * w.down > 400) return null;
   // a GIF moves: its small frames come from the store (film) or from this device (local)
   if (n(o.frames, 100000) && n(o.shots, 64) && n(o.fw, 128) && n(o.fh, 128)) w.anim = { frames: o.frames, shots: o.shots, url: typeof o.film === 'string' && /^\/g\/film\/[\w?=&.-]+$/.test(o.film) ? o.film : '' }; if (o.local) w.local = w.id; return w;
 }
 const wallMine = () => wallHung().map(o => { const w = wallEntry(Object.assign({ mine: true }, o)); if (w) try { w.p = wallBytes(o.preview); if (w.p.length < Math.ceil(w.w * w.h / 2)) return null; } catch (e) { return null; } return w; }).filter(Boolean);
 // A picture of the visitor's was just hung in the shared gallery: the list is read again, past the browser's kept copy of it (the store lets it be kept a minute).
-function wallFresh() { WALL.fresh = true; if (LOB.built) wallLoad(1); else WALL.state = 'new'; }
+function wallFresh(page) { WALL.fresh = true; if (LOB.built) wallLoad(page || 1); else WALL.state = 'new'; }
 async function wallLoad(page) {
   const at = wallStore(), mine = page === 1 ? wallMine() : [], turn = WALL.turn = {}; WALL.page = page; if (!at) { WALL.state = 'none'; WALL.pages = 1; WALL.total = 0; wallHangAll(mine); return; }
   WALL.state = 'loading'; wallHangAll(mine); let j = null; const get = async (u, f) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { signal: c.signal, credentials: 'omit', cache: WALL.fresh ? 'reload' : 'default' }); if (!r.ok) throw new Error('HTTP ' + r.status); return await f(r); } finally { clearTimeout(t); } };
   try { j = await get(at + '/g?page=' + page, r => r.json()); } catch (e) { if (WALL.turn !== turn) return; WALL.state = 'error'; WALL.retry = performance.now() + 60000; wallHangAll(mine); lobSigns(); return; } if (WALL.turn !== turn) return;
-  WALL.pages = Math.max(1, j.pages | 0); WALL.total = j.total | 0; const no = wallNope(), L = mine.concat((Array.isArray(j.paintings) ? j.paintings : []).filter(o => o && !no.includes(o.id)).map(wallEntry).filter(Boolean)).slice(0, 12); WALL.state = 'ok'; WALL.fresh = false; wallHangAll(L); lobSigns();
+  WALL.pages = Math.max(1, j.pages | 0); WALL.total = j.total | 0; const no = wallNope().concat([...WALL.gone]), L = mine.concat((Array.isArray(j.paintings) ? j.paintings : []).filter(o => o && !no.includes(o.id)).map(wallEntry).filter(Boolean)).slice(0, 12); WALL.state = 'ok'; WALL.fresh = false; wallHangAll(L); lobSigns();
   await Promise.all(L.map(async w => { if (w.p || !/^[2-9A-HJKMNP-Z]{4,32}$/.test(w.id)) return; try { const o = (j.paintings.find(q => q.id === w.id) || {}).preview, u = typeof o === 'string' && /^\/g\/preview\/[\w?=&.-]+$/.test(o) ? o : '/g/preview/' + w.id, b = new Uint8Array(await get(at + u, r => r.arrayBuffer())); w.w = b[0] << 8 | b[1]; w.h = b[2] << 8 | b[3]; if (w.w < 1 || w.h < 1 || w.w > 320 || w.h > 320 || b.length < 4 + Math.ceil(w.w * w.h / 2)) return; w.p = b.subarray(4); } catch (e) { return; } if (WALL.turn !== turn) return; const i = WALL.list.indexOf(w); if (i >= 0) { wallPut(i, w); LD.tex.art.needsUpdate = true; LOB.bust++; } }));
 }
 async function wallTurn(d, walked) { // through the door at the end: the same wing with the next twelve
@@ -215,7 +215,7 @@ function wallWhat(p) {
 const wallStep = i => Math.max(2.0, Math.min(3.4, ((WALL.size && WALL.size[i] || [LOBBY.PIC])[0] + 0.16) * innerHeight / (2 * Math.tan(T.fov * Math.PI / 360) * innerWidth)));   // how far from it one stands to see all of its frame
 const wallBox = p => [0, p.y, p.hx, p.hy, 0.05];   // the frame and its plate, in the frame's own directions: middle, half sizes
 async function wallOpen(w) {
-  WALL.open = w; const s = $('lobPic'); s.querySelector('h2').textContent = w.title || 'Without a title'; $('lpSub').textContent = wallPlateLine(w); $('lpMsg').textContent = 'Opening its pages\u2026'; $('lpBox').innerHTML = ''; $('lpBox').classList.remove('big'); $('lpBox').classList.remove('hidden'); for (const i of ['lpRead', 'lpWalk']) $(i).disabled = true; $('lpPlay').classList.toggle('hidden', !w.anim); $('lpReport').classList.toggle('hidden', !w.id || w.mine); $('lpDown').classList.toggle('hidden', !w.mine); $('lpChange').classList.toggle('hidden', !hangMine(w)); openSheet('lobPic');
+  WALL.open = w; const s = $('lobPic'); s.querySelector('h2').textContent = w.title || 'Without a title'; $('lpSub').textContent = wallPlateLine(w); $('lpMsg').textContent = 'Opening its pages\u2026'; $('lpBox').innerHTML = ''; $('lpBox').classList.remove('big'); $('lpBox').classList.remove('hidden'); for (const i of ['lpRead', 'lpWalk']) $(i).disabled = true; $('lpPlay').classList.toggle('hidden', !w.anim); { const own = hangMine(w); $('lpReport').classList.toggle('hidden', !w.id || own || w.mine); $('lpDown').classList.toggle('hidden', !own && !w.mine); $('lpChange').classList.toggle('hidden', !own); } openSheet('lobPic');
   const small = document.createElement('canvas'); if (w.p) { small.width = w.w; small.height = w.h; const g = small.getContext('2d'), id = g.createImageData(w.w, w.h); for (let i = 0; i < w.w * w.h; i++) { const v = 20 + 235 * wallGrey(w.p, i); id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); $('lpBox').appendChild(small); small.style.aspectRatio = w.across + '/' + w.down; }
   try {
     const P = await wallPages(w); if (WALL.open !== w) return; if (w.p && !wallSame(w, P.at)) { wallBad(w); $('lpBox').innerHTML = ''; $('lpBox').classList.add('hidden'); $('lpMsg').textContent = 'The small picture on the wall is not what stands in this book, so it is not shown.'; return; }
@@ -234,7 +234,7 @@ async function wallBook(fn) { const w = WALL.open; if (!w) return; try { const [
   $('lpPlay').onclick = () => WALL.open && wallPlay(WALL.open);
   $('lpHang').onclick = () => { closeAll(); BabelGal.choose(); };
   $('lpChange').onclick = () => hangChange(WALL.open);
-  $('lpDown').onclick = () => { const w = WALL.open; IDB.del('gal-src-' + w.id); if (w.local) { IDB.del('gal-' + w.local); wallMemory.delete(w.local); } LS.set('hung', LS.get('hung', []).filter(x => x.id !== w.id)); goBack(); wallLoad(1); };
+  $('lpDown').onclick = () => { const w = WALL.open; if (!w.mine) { hangDown(w); return; } IDB.del('gal-src-' + w.id); if (w.local) { IDB.del('gal-' + w.local); wallMemory.delete(w.local); } LS.set('hung', LS.get('hung', []).filter(x => x.id !== w.id)); goBack(); wallLoad(1); };
   $('lpReport').onclick = async () => {
     const w = WALL.open; if (!w || !await ask({ head: 'Report this picture?', text: 'Its painter is not told. It disappears from this wall for you, and it gets looked at.', yes: 'Report it', no: 'Keep it' })) return;
     let why = ''; try { const r = await fetch(wallStore() + '/g/report/' + encodeURIComponent(w.id), { method: 'POST', credentials: 'omit' }); if (!r.ok) { try { why = (await r.json()).error; } catch (e) { why = 'other'; } } } catch (e) { why = 'offline'; }

@@ -38,7 +38,7 @@ let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS
   const a = await painted(APP, 1); await a.waitForFunction(() => !document.getElementById('askSheet').classList.contains('hidden')); const said = await a.evaluate(() => document.getElementById('askHead').textContent + ' / ' + document.getElementById('askText').textContent); ok('without a store it says there is no short line, and offers the number', /No short line/.test(said) && /number/.test(said), said);
   // ---------- the gallery against the real store code (servers/share/worker.js of the public repository, with a KV in memory) ----------
   const WORKER = process.env.WORKER || require('./places.js').worker, PICS = process.env.PICS || '', PHOTO = process.env.PHOTO || '';
-  if (!fs.existsSync(WORKER)) ok('the store code is there (set WORKER=<path to worker.js>)', false, WORKER); else await gallery((await import('data:text/javascript;base64,' + fs.readFileSync(WORKER).toString('base64'))).default);
+  if (!fs.existsSync(WORKER)) ok('the store code is there (set WORKER=<path to worker.js>)', false, WORKER); else await gallery((await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(WORKER)).toString('base64'))).default);
   async function gallery(worker) {
     const mem = new Map(), val = (e, t) => !e ? null : t === 'json' ? JSON.parse(Buffer.from(e.v).toString()) : t === 'stream' ? new Response(e.v).body : e.v;
     const env = { OWNER_KEY: 'made-up-key-0123456789', SHARES: { get: async (k, o) => val(mem.get(k), o && o.type), getWithMetadata: async (k, o) => ({ value: val(mem.get(k), o && o.type), metadata: mem.has(k) ? mem.get(k).m : null }),

@@ -661,8 +661,8 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   let gal = null, galTurn = 0;
   function galOpen(src) {
     gal = src; galTurn++; const up = galUp() && !src.here; $('pgPic').innerHTML = '';
-    $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = src.painter != null ? src.painter : LS.get('painter', ''); $('pgWhat').textContent = (src.change === 'shared' ? 'It hangs as a new picture. The old one stays on the wall, too: the shared gallery cannot take one back yet. ' : '') + src.what;
-    $('pgSend').textContent = src.change === 'here' ? 'Hang it like this' : up ? 'Hang it' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit; $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && src.limit.fix);
+    $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = src.painter != null ? src.painter : LS.get('painter', ''); $('pgWhat').textContent = (src.change === 'shared' ? 'It takes the place of the old one, on everybody\u2019s wall. ' : '') + src.what;
+    $('pgSend').textContent = src.change ? 'Hang it like this' : up ? 'Hang it' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit; $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && src.limit.fix);
     if (navStack[navStack.length - 1] !== 'paintGal') openSheet('paintGal'); $('paintGal').querySelector('.sh-body').scrollTop = 0; hangOpen(src);
   }
   function galFix(label, act, quiet) { // quiet: no word that something is being changed
@@ -717,15 +717,14 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
         msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
       } else {
         const code = await src.code(); if (code == null) { msg('Not sent.'); return; }
-        let bytes = ''; for (const v of hang.preview) bytes += String.fromCharCode(v);
         if (!galCode(code)) { msg(galField('code')); return; }
-        msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000); let r, j = {};
-        try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, hang, { preview: btoa(bytes) }, src.extra())) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
-        if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
-        if (j.status === 'shown') wallFresh(); if (j.id && j.status !== 'refused') { id = j.id; LS.set('sentPics', [{ id }].concat(hangSent().filter(x => x.id !== id)).slice(0, 12)); } msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
+        msg('Sending\u2026'); const old = first.old, { status, j } = await hangSend(Object.assign({ code }, hang, src.extra()), wallStyleNo(src.style), old).catch(e => { throw Object.assign(e, { quiet: true }); });
+        if (status !== 200) { msg(j.error === 'bad_field' ? galField(j.field) : old && j.error === 'slow_down' ? 'That is enough for today: ten changes a day. Try again tomorrow.' : HANGSAYS[j.error] || GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
+        if (j.status === 'shown' || old) wallFresh(old && WALL.page); if (j.id && hangKeys.find(j.id) && j.mine) id = j.id;
+        msg(j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : j.mine === false && j.status === 'shown' ? hangKeys.find(j.id) ? 'This picture of yours hangs here already. Tap it to change how it hangs.' : 'Somebody hung this same picture before. It hangs once.' : old ? j.status === 'shown' ? 'It hangs like this now. Others see it within a minute.' : 'Sent. It is off the wall until the owner has looked at it. Then it hangs in its place again.' : j.status === 'shown' ? 'It hangs in the lobby now.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
-      if (id) await hangKeep(id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent; hvEnd({ was }); closeAll(); toast(t, 3500); }   // he stands before it
-    } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
+      if (id) await hangKeep(id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent; hvEnd({ was, stay: !!first.old }); closeAll(); toast(t, 3500); }   // he stands before it
+    } catch (e) { msg(e.quiet ? 'Not sent: the gallery does not answer. Try again; it will not hang twice.' : 'Not sent: ' + (e.message || 'something went wrong') + '.'); }
     finally { hangBusy(false); if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', async () => closeAll(), true); } } }
   };
   // the drawing as a PNG: letters as large as a phone's memory allows (4,000 pixels a side at most)

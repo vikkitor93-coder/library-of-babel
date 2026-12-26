@@ -163,7 +163,7 @@ function hvTimes(n) { if (HV.times && HV.times.n === n && HV.times.of === HV.pic
 function hvEnd(done) { // done: it was hung; what is shown stays until the wall has it
   if (!HV.on) return; HV.on = false; hvMake.job++; clearTimeout(HV.later); clearTimeout(HV.plateT); cancelAnimationFrame(HV.raf); $('hvTouch').classList.add('hidden'); $('paintGal').classList.remove('wall', 'half'); document.body.classList.remove('hanging'); HV.toned.clear();
   if (HV.wall) { const i = HV.i, m = LOB.me, F = LOB.B.picks.find(p => p.what === 'picture' && p.n === i); mirShift(0, 0); if (LOB.on) { if (done) Object.assign(m, { x: F.x + F.s * wallStep(i), z: F.z + F.c * wallStep(i), y: 0, pitch: 0 }); else Object.assign(m, HV.back); } const off = HV.off = () => { clearInterval(HV.hold); HV.hold = null; hvBare(); HV.wall = false; for (const k in HV.tex) HV.tex[k].dispose(); HV.tex = {}; if (LD.tex.art) { wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; } LOB.bust++; };
-    if (!done) off(); else { if (WALL.page !== 1) wallLoad(1); const was = done.was, t = performance.now(); HV.hold = setInterval(() => { const w = WALL.list[i]; if (w !== was && w && w.p || performance.now() - t > 6000 || !LOB.on) off(); }, 100); } }
+    if (!done) off(); else { if (WALL.page !== 1 && !done.stay) wallLoad(1); const was = done.was, t = performance.now(); HV.hold = setInterval(() => { const w = WALL.list[i]; if (w !== was && w && w.p || performance.now() - t > 6000 || !LOB.on) off(); }, 100); } }
 }
 // the letters of every frame, and what is sent or kept made of them. say: how far it is
 const hangBusy = on => { HV.sending = on; $('paintGal').classList.toggle('sending', on); $('hvTouch').style.pointerEvents = on ? 'none' : ''; };   // while it is being sent nothing can be moved
@@ -175,8 +175,43 @@ async function hangFinal(src, say) {
 // what the device keeps, so that it can hang another way later: the source (never sent) and what was set
 async function hangKeep(id) { if (!HV.on || !id) return; const p = HV.pic, set = Object.assign({}, HV.S); try { const k = p.keep ? await p.keep() : null; await IDB.put('gal-src-' + id, Object.assign({ set }, k)); } catch (e) { } }
 
+// ---------- what one has sent in, and the keys to it ----------
+// Each picture and each book that is sent in gets a random key of its own. It is made here and kept (on the device and in the profile file) BEFORE it is sent; the store keeps a hash of it. Who has
+// the key may change that one thing or take it down. Entries: { id, key, of }. of: what was sent last and is without an answer yet. Sent once more it goes with the same key, and on the wall it is
+// known by it. The key goes into the body of what is sent and nowhere else: no link, no message, no log
+function ownKeys(kept, dropped) { // kept(list): keeps it; kept(): reads it
+  const all = () => kept().filter(x => x && x.id && x.key), put = L => { kept(L.slice(0, 100)); if (dropped) L.slice(100).forEach(dropped); }, but = (e, id) => all().filter(x => x.key !== e.key && x.id !== id);
+  return {
+    all, find: (id, of) => all().find(x => x.id === id || !!of && x.of === of),
+    begin(of, old) { // old: { id, key } of the one that is changed
+      const e = old ? { id: old.id, key: old.key, of } : all().find(x => x.of === of && /^new/.test(x.id)) || { id: 'new' + Date.now().toString(36), key: Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''), of }; put([e].concat(but(e))); return e;
+    },
+    end(e, id, mine) { put(mine === true && id ? [{ id, key: e.key }].concat(but(e, id)) : but(e)); },   // mine: only then the key opens it
+    undo(e, old) { put((old ? [{ id: old.id, key: old.key }] : []).concat(but(e))); },
+    drop: id => put(all().filter(x => x.id !== id))
+  };
+}
+const hangKeys = ownKeys(L => L ? LS.set('sentPics', L) : LS.get('sentPics', []), x => IDB.del('gal-src-' + x.id)), hangOf = (code, across, down) => String(code).replace(/[\s\-_.\u2010-\u2015\u2212]+/g, '').toUpperCase() + ' ' + across + 'x' + down;
+const hangOwn = w => w && !w.mine && w.id ? hangKeys.find(w.id, w.code && hangOf(w.code, w.across, w.down)) : null, hangMine = w => !!w && !w.bad && (w.mine || !!hangOwn(w));
+async function hangPost(path, body, ms) { const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms); try { const r = await fetch(wallStore() + path, { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, j: await r.json().catch(() => null) || {} }; } finally { clearTimeout(t); } }
+// hands a picture in. old: the own one that it takes the place of. no: how it hangs (wallStyleNo). -> { status, j }; j.error 'old_store': this store cannot change pictures yet. No answer: throws, the key stays
+async function hangSend(body, no, old) {
+  const e = hangKeys.begin(hangOf(body.code, body.across, body.down), old), b64 = b => { let s = ''; for (const v of b) s += String.fromCharCode(v); return btoa(s); }, p = Uint8Array.from(body.preview), bare = p.slice(); if (no) bare[bare.length - 1] &= 240;
+  let r = await hangPost('/g', Object.assign({}, body, { preview: b64(bare), key: e.key }, no ? { hang: no - 1 } : {}, old ? { replace: old.id } : {}), 60000), keyed = true;
+  if (r.status === 400 && r.j.error === 'bad_data') { if (old) r.j.error = 'old_store'; else { keyed = false; r = await hangPost('/g', Object.assign({}, body, { preview: b64(p) }), 60000); } }   // an older store: no keys there, and how it hangs goes with the small picture
+  const j = r.j; if (r.status === 200) { const id = j.status === 'refused' ? '' : j.id; hangKeys.end(e, id, keyed && j.mine); if (old && id && id !== old.id) { WALL.gone.add(old.id); IDB.del('gal-src-' + old.id); } WALL.gone.delete(id); } else if (!keyed || r.status < 500 && r.status !== 403 && r.status !== 429) hangKeys.undo(e, old);
+  return r;
+}
+// takes one's own picture off everybody's wall
+async function hangDown(w) {
+  const e = hangOwn(w), B = [$('lpDown'), $('lpChange')]; if (!e || B[0].disabled || !await ask({ head: 'Take this picture down?', text: 'It goes off the wall for everyone. This cannot be undone.', yes: 'Take it down', no: 'Keep it' })) return;
+  for (const b of B) b.disabled = true; let r = { status: 0 }; try { r = await hangPost('/g/take/' + encodeURIComponent(w.id), { key: e.key }, 20000); } catch (x) { } for (const b of B) b.disabled = false;
+  if (r.status !== 200) { toast(r.status === 403 ? HANGSAYS.not_yours : r.status === 429 ? 'That is enough for now. Try again in an hour.' : r.status ? 'It could not be taken down just now. Try again later.' : 'The gallery does not answer. Try again.', 5000); return; }
+  hangKeys.drop(e.id); IDB.del('gal-src-' + e.id); IDB.del('gal-src-' + w.id); WALL.gone.add(w.id); if (WALL.open === w) goBack(); wallFresh(WALL.page); toast('It is off the wall. Others may see it for a minute more.', 4500);
+}
+const HANGSAYS = { not_yours: 'The gallery does not find this picture as yours. If you hung it just now, wait a minute and try again.', gone: 'This picture was taken off the wall, so it can no longer be changed.', taken: 'That picture hangs here already, or was taken off the wall before. Nothing has changed.', old_store: 'The gallery cannot change pictures yet. Nothing has changed.' };
+
 // ---------- change how a picture of one's own hangs ----------
-const hangSent = () => LS.get('sentPics', []).filter(x => x && x.id), hangMine = w => !!w && !w.bad && (w.mine || hangSent().some(x => x.id === w.id));
 async function hangChange(w) {
   if (!hangMine(w)) return; const here = !!w.mine;
   try {
@@ -184,7 +219,7 @@ async function hangChange(w) {
       await PT.ready(); const kept = await IDB.get('gal-src-' + w.id).catch(() => null), o = { here, id: here ? w.id : undefined, title: w.title }; let pic = kept && kept.photo ? await PT.photoFrom(kept) : kept && kept.gif ? await BabelPaint.gif.from(kept) : null; const st = wallStyle(w), set = pic ? kept.set : { frame: st.shape ? 'shape' : 'square', mat: st.edge }; let s;
       if (pic) s = pic.n > 1 ? BabelGal.source(pic, w.title, o) : PT.galSource(pic, w.title, o);
       else { const Q = await wallPages(w); if (w.anim) { if (!Q.meta || !Q.vols) throw new Error('its frames are not written down'); s = await BabelGal.make(await BabelGal.lettersOf(Q.vols, Q.meta), Q.meta, w.title, o); } else s = PT.galLetters(Q.at, w.across, w.down, w.title, o); }
-      return Object.assign(s, { set, painter: w.painter, at: WALL.list.indexOf(w), change: here ? 'here' : 'shared' });
+      return Object.assign(s, { set, painter: w.painter, at: WALL.list.indexOf(w), change: here ? 'here' : 'shared', old: here ? null : { id: w.id, key: hangOwn(w).key } });
     }, 90000); closeAll(); PT.galShow(src);
   } catch (e) { if (!e.cancelled) toast('It cannot be changed: ' + e.message + '.', 4500); }
 }
@@ -227,4 +262,4 @@ const hvTab = t => { document.querySelectorAll('#hvTabs button').forEach(b => { 
 @media (min-width:900px) and (min-height:521px){#paintGal.wall{left:auto;right:18px;top:50%;bottom:auto;transform:translateY(-50%);width:372px;margin:0;max-height:calc(100% - 40px);border-radius:6px;box-shadow:0 0 0 1px #0b0a09,0 10px 34px rgba(8,6,3,.5);animation:none}#paintGal.wall>.sh-body{padding:14px 16px 14px}#paintGal.wall #hvTabs{display:none}#paintGal.wall #hvPages{display:block}#paintGal.wall .hvPage{visibility:visible;margin-bottom:8px}}
 @media (max-height:520px) and (min-width:600px){#paintGal.wall{left:auto;right:0;top:0;bottom:0;width:min(336px,47%);max-height:none;border-radius:0}}</style>`);
 }
-/*@dev*/ window.BabelHang = { HV, open: hangOpen, plan: hvPlan, ready: hvReady, change: hangChange, preset: hvPreset, changed: hvChanged, says: () => $('hvSays').textContent, letters: k => HV.made && HV.made.get(k || 0), fit: wallFit, style: wallStyle, styleNo: wallStyleNo, frame: wallFrame }; /*@/dev*/
+/*@dev*/ window.BabelHang = { HV, keys: hangKeys, open: hangOpen, plan: hvPlan, ready: hvReady, change: hangChange, preset: hvPreset, changed: hvChanged, says: () => $('hvSays').textContent, letters: k => HV.made && HV.made.get(k || 0), fit: wallFit, style: wallStyle, styleNo: wallStyleNo, frame: wallFrame }; /*@/dev*/

@@ -13,7 +13,7 @@ const route = r => { const u = r.request().url();
   if (u.includes('/examples/js/')) return r.fulfill({ body: fs.readFileSync(path.join(__dirname, 'node_modules/three/examples/js/', u.split('/examples/js/')[1])), contentType: 'text/javascript' });
   if (u.startsWith('blob:') || u.startsWith('data:')) return r.continue(); return r.abort(); };
 (async () => {
-  const worker = (await import('data:text/javascript;base64,' + fs.readFileSync(WORKER).toString('base64'))).default;
+  const worker = (await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(WORKER)).toString('base64'))).default;
   const mem = new Map(), val = (e, t) => !e ? null : t === 'json' ? JSON.parse(Buffer.from(e.v).toString()) : t === 'stream' ? new Response(e.v).body : e.v;
   const env = { OWNER_KEY: 'made-up-key-0123456789', SHARES: { get: async (k, o) => val(mem.get(k), o && o.type), getWithMetadata: async (k, o) => ({ value: val(mem.get(k), o && o.type), metadata: mem.has(k) ? mem.get(k).m : null }),
     put: async (k, v, o) => { mem.set(k, { v: typeof v === 'string' ? Buffer.from(v) : new Uint8Array(v), m: o && o.metadata }); }, delete: async k => { mem.delete(k); }, list: async o => ({ keys: [...mem].filter(([k]) => k.startsWith(o.prefix)).map(([k, e]) => ({ name: k, metadata: e.m })), list_complete: true }) } };
