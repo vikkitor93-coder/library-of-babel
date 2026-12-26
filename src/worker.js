@@ -147,15 +147,18 @@ function oldPlace(m) {
 // of those, in order)
 // own: words that stand on the page as marks in other letters (ownletters.js): from A[i] to B[i], to be read as W[i], or as V[i] with the bare letters. Such a word is found as a whole
 const seekBooks = new Map(); let seekIdx = [];
+const LOW = Uint8Array.from({ length: 95 }, (_, c) => c >= 33 && c <= 58 ? c + 64 : c + 32), PLAIN = Uint8Array.from({ length: 95 }, (_, c) => c + 32);
 function seekIndex(key, how) {
   const id = key + '|' + how, had = seekIdx.find(x => x.id === id); if (had) return had;
-  const B = seekBooks.get(key), C = B.C, soft = how === 2 && B.soft || [], own = how !== 1 && B.own || { A: [] }, L = new Uint8Array(N), P = new Uint32Array(N), G = new Uint8Array(N), E = new Map(); let n = 0, k = 0, w = 0, end = -1;
-  // what stands between a letter and the next: 0 = nothing, 1 = blanks, 2 = the end of a line, which may be either (not in a book whose lines end where words end: cut; after a double dash also when
-  // the line stops short: such words are cut there)
-  const add = (c, i, e, gap) => { if (n) { if (gap === undefined) { const over = Math.floor((end - 1) / BM.COLS) !== Math.floor(i / BM.COLS); gap = i === end ? over ? B.cut ? 1 : 2 : 0 : over && n > 1 && L[n - 1] === 45 && L[n - 2] === 45 ? 2 : 1; } G[n - 1] = gap; } if (e !== i + 1) E.set(n, e); P[n] = i; L[n++] = how !== 1 && c >= 65 && c <= 90 ? c + 32 : c; end = e; };
-  for (let i = 0; i < N; i++) {
-    if (own.A[w] === i) { const e = own.B[w], q = how === 2 ? own.V[w] : own.W[w]; let first = true, blank = 0; for (let j = 0; j < q.length && n < N; j++) { const c = q.charCodeAt(j); if (c === 32) { blank = 1; continue; } add(c, i, e, first ? undefined : blank); first = false; blank = 0; } i = e - 1; w++; continue; }
-    const c = C[i]; if (c === 0) continue; if (soft[k] === i) { k++; if (n) E.set(n - 1, i + 1); end = i + 1; continue; } add(c + 32, i, i + 1);
+  const B = seekBooks.get(key), C = B.C, soft = how === 2 && B.soft || [], own = how !== 1 && B.own || { A: [] }, low = how === 1 ? PLAIN : LOW, L = new Uint8Array(N), P = new Uint32Array(N), G = new Uint8Array(N), E = new Map(), edge = B.cut ? 1 : 2;
+  // G: what stands between a letter and the next: 0 = nothing, 1 = blanks, 2 = the end of a line, which may be either (not in a book whose lines end where words end: cut; after a double dash also
+  // when the line stops short: such words are cut there). E: where a letter ends that is more than one place long
+  let n = 0, k = 0, w = 0, end = -1, i = 0, nextSoft = soft.length ? soft[0] : -1, nextOwn = own.A.length ? own.A[0] : -1;
+  while (i < N) for (let col = i % BM.COLS; col < BM.COLS; col++, i++) {
+    const c = C[i]; if (c === 0) continue; if (i === nextSoft) { k++; nextSoft = k < soft.length ? soft[k] : -1; if (n) E.set(n - 1, i + 1); end = i + 1; continue; }
+    if (n) G[n - 1] = i === end ? col === 0 ? edge : 0 : n > 1 && L[n - 1] === 45 && L[n - 2] === 45 && end - 1 - (end - 1) % BM.COLS !== i - col ? 2 : 1;
+    if (i !== nextOwn) { P[n] = i; L[n++] = low[c]; end = i + 1; continue; }
+    const e = own.B[w], q = how === 2 ? own.V[w] : own.W[w]; w++; nextOwn = w < own.A.length ? own.A[w] : -1; for (let j = 0, m = 0; j < q.length; j++) { let x = q.charCodeAt(j); if (x === 32) { G[n - 1] = 1; continue; } if (x >= 65 && x <= 90) x += 32; if (m++ && q.charCodeAt(j - 1) !== 32) G[n - 1] = 0; E.set(n, e); P[n] = i; L[n++] = x; } end = e; col += e - i - 1; i = e - 1;
   }
   const x = { id, n, G, E, P: n < N / 2 ? P.slice(0, n) : P, s: new TextDecoder('latin1').decode(L.subarray(0, n)) }; seekIdx = [x].concat(seekIdx).slice(0, 2); return x;
 }
