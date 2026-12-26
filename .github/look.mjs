@@ -1,4 +1,4 @@
-// look 2
+// look 3
 import { createHash } from "node:crypto";
 const STORE = "https://babel-share.vikkitor93.workers.dev", LIVE = "https://babel-live.vikkitor93.workers.dev", WEB = "https://vikkitor93-coder.github.io";
 const sum = (b) => createHash("sha256").update(b).digest("hex").slice(0, 12);
@@ -21,6 +21,9 @@ await ask("found by visitors", STORE + "/f", { tell: (j) => ({ entries: j.list.l
 await ask("a free name", STORE + "/n/a-name-nobody-has-taken", { text: true });
 await ask("a name, only its head", STORE + "/n/a-name-nobody-has-taken", { method: "HEAD" });
 await ask("a reserved name", STORE + "/n/library", { text: true });
+const long = g && g.paintings.map((p) => p.code).find((c) => c[0] === "~");
+if (long) await ask("the share behind a picture", STORE + "/s/" + long.split("~")[1]);
+await ask("a real book by its number", STORE + "/b/pg/number/1342", { tell: (j) => ({ found: j.response && j.response.numFound }) });
 await ask("an unknown share", STORE + "/s/2222222", { text: true });
 await ask("an unknown path", STORE + "/nothing-here", { text: true });
 await ask("may the page send", STORE + "/g", { method: "OPTIONS", headers: { "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type" } });
