@@ -2,19 +2,19 @@
 // Words in their own letters. The library has 95 characters, so a word in another alphabet stands in a book as a mark that says which alphabet, and a spelling that can be turned back
 // letter by letter:  {c~kniga} = книга.  Wherever a page is drawn, the word is drawn in its own letters; the page itself, and so the book's place, stay as they are. This holds for every
 // book of the library that has such a mark in it, whoever wrote it. No net, no table of books: the rule is all there is.
-//   OWN.write(word)      a word of any language -> the mark, or the word itself where the library has its letters        OWN.pack(text)  the same for every word of a text
-//   OWN.read(mark)       '{c~kniga}' -> { t: 'книга', s: 'c' }, or null: then it is no mark                               OWN.text(text)  a text with its marks turned back
-//   OWN.line(line)       the marks in one line of a page: [{ a, b, t, rtl, s }], letters a to b of it. Neighbours that belong together are one
-//   OWN.groups(line)     for drawing: what follows a word moves up to it, as far as the next gap of two blanks, so that columns stay where they are
-//   OWN.html(text)       for the reading view       OWN.canvas(g, line, x, y, cw)   one line on a canvas       OWN.show(true | false)   own letters, or the page as it is in the library
-//   OWN.can(s, t)        has this device letters for that script? If not, the page's own spelling is shown, never empty boxes
+//   SCRIPTS.write(word)      a word of any language -> the mark, or the word itself where the library has its letters        SCRIPTS.pack(text)  the same for every word of a text
+//   SCRIPTS.read(mark)       '{c~kniga}' -> { t: 'книга', s: 'c' }, or null: then it is no mark                               SCRIPTS.text(text)  a text with its marks turned back
+//   SCRIPTS.line(line)       the marks in one line of a page: [{ a, b, t, rtl, s }], letters a to b of it. Neighbours that belong together are one
+//   SCRIPTS.groups(line)     for drawing: what follows a word moves up to it, as far as the next gap of two blanks, so that columns stay where they are
+//   SCRIPTS.html(text)       for the reading view       SCRIPTS.canvas(g, line, x, y, cw)   one line on a canvas       SCRIPTS.show(true | false)   own letters, or the page as it is in the library
+//   SCRIPTS.can(s, t)        has this device letters for that script? If not, the page's own spelling is shown, never empty boxes
 // The letter before the ~ :
 //   c Cyrillic (after GOST 7.79 B)   g Greek (Beta Code)   l Latin with accents   h Hebrew (Michigan-Claremont)   a Arabic (Buckwalter)   G Georgian   A Armenian   E Ethiopic (SERA)   C Cherokee
 //   d Devanagari  b Bengali  p Gurmukhi  j Gujarati  t Tamil  e Telugu  n Kannada  m Malayalam  s Sinhala (Harvard-Kyoto)   T Thai  L Lao  K Khmer  M Burmese  B Tibetan   J kana   H Hangul
 //   u Unicode numbers, four figures a letter: {u~732B} = 猫, for Chinese characters, which no spelling can give back
 // In every spelling: # and four figures = the letter with this Unicode number; _ keeps two letters apart that would be read as one ({c~det_skij}); other signs and figures stand for themselves.
 // =====================================================================
-const OWN = (function () {
+const SCRIPTS = (function () {
   'use strict';
   // a run of letters from `from` on, and how each is spelled ("." = no spelling of its own)
   const run = (from, list) => list.split(' ').map((t, i) => [String.fromCodePoint(from + i), t]).filter(x => x[1] !== '.'), pairs = list => list.split(' ').map(x => { const c = [...x]; return [c[0], c.slice(1).join('')]; });
@@ -116,6 +116,7 @@ const OWN = (function () {
 
   // ---------- writing ----------
   const MOST = 34;   // a mark is never longer than this: a long word becomes two or three side by side
+  const NOBEGIN = /[\u3001\u3002\u3005\u3009\u300b\u300d\u300f\u3011\u3015\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7\u30ee\u30fb\u30fc\uff01\uff09\uff0c\uff0e\uff0f\uff1a\uff1b\uff1f\u2019\u201d\u2026]/;
   function one(w, s) { // one word of one script -> its mark
     const t = S[s].write(w); return t && !/[{} ]/.test(t) ? '{' + s + '~' + t + '}' : one(w, 'u');
   }
@@ -123,7 +124,10 @@ const OWN = (function () {
     w = String(w).normalize('NFC'); if (/^[ -~]*$/.test(w)) return w; if (/\s/.test(w)) return w.split(/(\s+)/).map(x => /^\s*$/.test(x) ? x && ' ' : write(x)).join('');
     const E = /^([!-\/:-@[-`{-~]*)([^]*?)([!-\/:-@[-`{-~]*)$/.exec(w); if (E[1] || E[3]) return E[1] + write(E[2]) + E[3];      // signs around it stay outside
     const s = scriptOf(w) || 'u'; let m = one(w, s); if (s === 'J') { const u = one(w, 'u'); if (u && u.length < m.length) m = u; } if (m.length <= MOST) return m;
-    const C = [...w], VIR = /[\u094d\u09cd\u0a4d\u0acd\u0bcd\u0c4d\u0ccd\u0d4d\u0dca\u17d2\u1039]/, tied = k => /[\p{M}\u200c\u200d\u0e33\u0eb3\u3083\u3085\u3087]/u.test(C[k]) || VIR.test(C[k - 1] || '') || /[\u200c\u200d]/.test(C[k - 1] || ''); let k = C.length >> 1; while (k < C.length && tied(k)) k++; if (k >= C.length) { k = C.length >> 1; while (k > 0 && tied(k)) k--; } return k > 0 && k < C.length ? write(C.slice(0, k).join('')) + write(C.slice(k).join('')) : m;
+    // in the middle, but after a slash if there is one; never inside a syllable, and as print does it: no piece begins with a comma or a closing sign, none ends with an opening one
+    const C = [...w], VIR = /[\u094d\u09cd\u0a4d\u0acd\u0bcd\u0c4d\u0ccd\u0d4d\u0dca\u17d2\u1039]/, tied = k => /[\p{M}\u200c\u200d\u0e33\u0eb3]/u.test(C[k]) || NOBEGIN.test(C[k]) || VIR.test(C[k - 1] || '') || /[\u200c\u200d\uff08\u3008\u300a\u300c\u300e\u3010\u3014\u2018\u201c]/.test(C[k - 1] || '');
+    const mid = C.length >> 1; let k = mid, far = 1e9; C.forEach((c, i) => { if (c === '\uff0f' && i + 1 < C.length && i && Math.abs(i + 1 - mid) < far) { far = Math.abs(i + 1 - mid); k = i + 1; } });
+    while (k < C.length && tied(k)) k++; if (k >= C.length) { k = mid; while (k > 0 && tied(k)) k--; } return k > 0 && k < C.length ? write(C.slice(0, k).join('')) + write(C.slice(k).join('')) : m;
   }
   // every word of a text that has letters the library lacks; what stands around it stays
   const pack = t => String(t).normalize('NFC').replace(/[^\s!-\/:-@[-`{-~]*[^\s -~\u2000-\u206f][^\s!-\/:-@[-`{-~]*/g, write);
@@ -165,4 +169,4 @@ const OWN = (function () {
   }
   return { write, pack, read, line, text, has, groups, word, html, canvas, show, can, scriptOf, S, FIND, FACE };
 })();
-if (typeof module !== 'undefined') module.exports = OWN; else window.OWN = OWN;
+if (typeof module !== 'undefined') module.exports = SCRIPTS; else window.SCRIPTS = SCRIPTS;
