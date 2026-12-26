@@ -1,7 +1,7 @@
 // The far floors show no patterns that are not there, and their lines run on into the vanishing point as far as the screen can show them.
 //   tools/locked.sh node test/moire.js [html] [lines,night,simple,flicker,canvas,dev]
 // Small crops of a phone's picture (412 x 915 at 2.625) at steps of Auto, each against a reference of the same view: 8 x 8 samples for every pixel of the screen, every floor
-// by itself, put together in linear light (test/moirekit.js).
+// by itself, put together in linear light (test/moirekit.js); at night without the globes of the lamps, for this is about lines (test/lamps.js looks at the lamps).
 // pattern: what is left of picture minus reference after a blur that the lines themselves do not survive, in grey levels of 255
 // haze:    how far from the vanishing point (or from the line of them, looking down) less than half of the reference's lines is in the picture, in CSS pixels, after it has been stretched to the screen
 // flicker: how much more the picture changes than the reference while the eye turns by a third of a pixel, in grey levels
@@ -14,7 +14,7 @@ const NIGHT = [['along the hall at night', V.hall, FACE, 1335, { 1: [5, 99], '1+
 const SIMPLE = [['simple far view, falling', 'easy', V.fall, DOWN, 2], ['simple far view, along the hall', 'easy', V.hall, VP, 4.4], ['Safe, falling', 'safe', V.fall, DOWN, 2]];
 (async () => {
   const { browser, page, errs, dpr } = await kit.open(HTML, 'phone'), E = (f, a) => page.evaluate(f, a);
-  const lines = async list => { for (const [name, view, C, time, L] of list) { const r = await E(({ V, C, time, dpr, steps }) => { const K = __moi; K.step('1'); K.go(Object.assign({}, V, { time })); const R = K.ref(C, dpr * 8), g = K.screen(C, dpr), Rg = K.grey(K.area(R, g)), at = K.where({ dir: V.pitch < -0.3 ? [1e-6, -1, 0] : [1, 0, 0] }), a2 = K.where({ dir: [1, 0, 0] }), l = Math.hypot(a2[0] - at[0], a2[1] - at[1]), across = V.pitch < -0.3 ? [(a2[1] - at[1]) / l, (at[0] - a2[0]) / l] : null, out = {};
+  const lines = async list => { for (const [name, view, C, time, L] of list) { const r = await E(({ V, C, time, dpr, steps }) => { const K = __moi; K.step('1'); K.go(Object.assign({}, V, { time })); const R = K.ref(C, dpr * 8, false, time > 1200), g = K.screen(C, dpr), Rg = K.grey(K.area(R, g)), at = K.where({ dir: V.pitch < -0.3 ? [1e-6, -1, 0] : [1, 0, 0] }), a2 = K.where({ dir: [1, 0, 0] }), l = Math.hypot(a2[0] - at[0], a2[1] - at[1]), across = V.pitch < -0.3 ? [(a2[1] - at[1]) / l, (at[0] - a2[0]) / l] : null, out = {};
       for (const s of steps) { K.step(s); const sh = K.shot(C), p = sh.pic, q = K.stretch(sh.out, g), G = K.grey(q); out[s] = { pattern: K.pattern(K.grey(p), K.grey(K.area(R, p)), p.w, p.h, 2), haze: K.half(K.gain(G, Rg, g, at, across, 2, 44)), size: p.fw + ' x ' + p.fh, all: K.gain(G, Rg, g, at, across, 4, 44).map(v => v[1]).join(' ') }; } return out; }, { V: view, C, time, dpr, steps: Object.keys(L) });
     for (const s in L) { const m = r[s], [p, h] = L[s]; num.push(`${name.replace(/^(\w)\w* (\w+ ?\w*).*/, '$1.$2')} ${s} p${m.pattern[0]} m${m.pattern[2]} h${m.haze}`); ok(`${name}, step ${s} (${m.size}): no pattern that is not there`, m.pattern[0] < p, `${m.pattern[0]} grey levels (at most ${p}), worst hundredth ${m.pattern[1]}, mean ${m.pattern[2]}`); if (h < 99) ok(`${name}, step ${s}: the lines run on into the vanishing point`, m.haze <= h, `half of them is lost within ${m.haze} px (at most ${h}); left, every 4 px from the point: ${m.all}`); } } };
   if (WANT.includes('lines')) await lines(LINES);

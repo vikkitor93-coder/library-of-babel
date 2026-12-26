@@ -6,5 +6,13 @@
   "workers_dev": true,
   "keep_vars": true,
   "kv_namespaces": [{ "binding": "SHARES", "id": "658324daf6f3459d9601272355a15fd7" }],
-  "observability": { "enabled": true, "redact_query_string": true, "logs": { "enabled": true, "invocation_logs": false } }
+  // The visit counter (stats.js) is not switched on yet: without its Durable Object the messages of the page are answered and forgotten.
+  // Nothing about visitors is kept: a log line can carry the address and the browser of whoever asked, a trace does.
+  // The dashboard's live log still works while it is open.
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false },
+    "traces": { "enabled": false },
+    "redact_query_string": true
+  }
 }

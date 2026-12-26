@@ -39,8 +39,8 @@ const route = r => { const u = r.request().url();
     if (!phone) {
       await E(() => BabelFront.frontWalk('tortoise')); await shown(); await W(400);
       await page.mouse.move(640, 400); await until(() => document.getElementById('aim').classList.contains('hov')); await W(300);
-      let q = await E(() => { const a = document.getElementById('aim').getBoundingClientRect(); return { x: a.left + a.width / 2, y: a.top, t: document.getElementById('aim').textContent }; });
-      ok('pointing with the mouse: text and number, by the pointer, without the actions', q.t.startsWith(front + '\n') && /\nNo\. /.test(q.t) && q.t.split('\n').length === 3 && Math.abs(q.x - 640) < 3 && Math.abs(q.y - 420) < 3 && !/Take/.test(q.t), q); await shot('3-hover');
+      let q = await E(() => { const a = document.getElementById('aim').getBoundingClientRect(); return { x: a.left + a.width / 2, y: a.top, b: a.bottom, T: BabelNotes.NOTES.thing, t: document.getElementById('aim').textContent }; });
+      ok('pointing with the mouse: text and number, by that book and not over it, without the actions', q.t.startsWith(front + '\n') && /\nNo\. /.test(q.t) && q.t.split('\n').length === 3 && Math.abs(q.x - 640) < 200 && (q.y >= q.T[3] && q.y < q.T[3] + 70 || q.b <= q.T[1] && q.b > q.T[1] - 70 || q.y < 420 && q.b > 380) && !/Take/.test(q.t), q); await shot('3-hover');
       let other = ''; for (let x = 700; x < 1000 && !other; x += 40) { await page.mouse.move(x, 400); await W(600); const s = await E(() => document.getElementById('aim').classList.contains('hov') ? document.getElementById('aim').textContent : ''); if (s && !s.startsWith(front) && !s.startsWith('\u2026')) other = s; }
       ok('pointing beside it: that book, not the one at the dot', /\nShelf \d+ \u00b7 Book [\d,]+\nNo\. /.test(other), other);
       await page.locator('#bMenu').hover(); await W(500); ok('pointer off the view (on a button): the label of the dot again', !(await E(() => document.getElementById('aim').classList.contains('hov'))) && /Take/.test(await aim()), await aim());

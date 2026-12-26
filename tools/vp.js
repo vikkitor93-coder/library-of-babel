@@ -79,7 +79,7 @@ function rings(d, vp, maxRow) {
 // ---------- columns of light ----------
 // group = { ref: the row where the columns are looked for, parts: [[name, first row, last row, ground]] }
 function columns(d, V, vpx, group) {
-  const W = d.w, H = d.h, rb = (x, y) => { const i = (y * W + x) * 4; return d.px[i] - d.px[i + 2]; };
+  const W = d.w, H = d.h, rb = (x, y) => { const i = (y * W + x) * 4, p = d.px; return Math.min(p[i], p[i + 1], p[i + 2]) > 225 ? 90 : p[i] - p[i + 2]; };      // the globe of a lamp is white, not warm, and as good as the warmest there is: counted as nothing, it cut the column in two where it hangs, and the centre of that row jumped to one side
   const warm = (x, y) => Math.max(0, rb(x, y) - WARM);                                   // red clearly above blue
   // on the blue ground the reflection is only warmer than the ground beside it
   const cache = new Map(), ground = (x, y) => { let row = cache.get(y); if (!row) { row = new Float32Array(W); for (let i = 0; i < W; i++) { const a = []; for (let k = -24; k <= 24; k += 3) a.push(rb(Math.max(0, Math.min(W - 1, i + k)), y)); a.sort((p, q) => p - q); row[i] = Math.max(0, rb(i, y) - a[4] - 9); } cache.set(y, row); } return row[x]; };
