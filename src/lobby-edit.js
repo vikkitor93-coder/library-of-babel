@@ -50,7 +50,7 @@ async function lobEdBuild(light) {
   clearTimeout(LED.timer); if (LED.busy) { LED.again = true; return; } LED.busy = true;
   try {
     const lay = lobMerge({ v: 1, set: LED.set, gi: LED.gi }), B = await lobRun(LOBBY.steps(lay.things), 'shapes'), old = LD.scene, L = light || (lay.gi && lay.gi.sig === lay.sig && lay.gi.nv === B.nv ? await ldLight(lay.gi, B) : ledCarry(LOB.B, LOB.light, B)); wallDull(); if (LOBHAND.m) { LOBHAND.m.parent.remove(LOBHAND.m); LOBHAND.m.geometry.dispose(); LOBHAND.m = null; } LOBHAND.key = ''; if (LD.cam.parent) LD.cam.parent.remove(LD.cam); if (LED.box && LED.box.parent) LED.box.parent.remove(LED.box);
-    old.traverse(o => { if (o.geometry) o.geometry.dispose(); }); const at = Object.assign({}, LOB.at); Object.assign(LOB, { B, light: L, lay }); for (const s of ldSteps(B, L)) void s; ldBooks([]); LOB.sign = {}; LOB.put = new Map(); lobShelves(); lobSigns(true); LD.tex.signs.needsUpdate = LD.tex.paper.needsUpdate = true; for (const s of ldMirror()) void s; LOB.at = {}; void at; LOB.key = ''; LOB.bust++; lobSize(); ledList(); ledPick(LED.id);
+    old.traverse(o => { if (o.geometry) o.geometry.dispose(); }); const at = Object.assign({}, LOB.at); Object.assign(LOB, { B, light: L, lay }); for (const s of ldSteps(B, L)) void s; mirPut(B); for (const s of mirBuild()) void s; ldBooks([]); LOB.sign = {}; LOB.put = new Map(); lobShelves(); lobSigns(true); LD.tex.signs.needsUpdate = LD.tex.paper.needsUpdate = true; for (const s of ldMirror()) void s; LOB.at = {}; void at; LOB.key = ''; LOB.bust++; lobSize(); ledList(); ledPick(LED.id);
   } finally { LED.busy = false; } if (LED.again) { LED.again = false; lobEdBuild(); }
 }
 // ---------- saving ----------

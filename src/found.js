@@ -160,7 +160,7 @@ const BabelFound = (function () {
     $('fnUrl').value = ''; $('fnTitle').value = [...title].slice(0, 80).join(''); $('fnLine').value = ''; $('fnName').value = LS.get('fname', '') || LS.get('who', ''); seeAll(kind === 'book' && d.own && x.fb ? x.fb.id : ''); $('fnPage').value = page || 1; d.page = page;
     // (a Wikisource page named with ":" goes by the switch of links as well)
     const by = kind === 'link' ? ['link'] : words ? ['text'] : kind === 'source' ? ['source'].concat(String(x.id).includes(':') ? ['link'] : []) : ['place'], wait = by.some(k => data.once && data.once[k] === false);
-    $('fnAll').querySelector('span').textContent = 'The title, your line, your name and the ' + (kind === 'link' ? 'address' : 'book') + '. Put nothing private in them.' + (wait ? ' This one waits for a look first.' : '');
+    $('fnAll').querySelector('span').textContent = 'The title, your line, your name and the ' + (kind === 'link' ? 'address' : 'book') + '. Put nothing private in them. For friends only, use Share a collection.' + (wait ? ' This one waits for a look first.' : '');
     openSheet('fnSend'); $('fnSend').querySelector('.sh-body').scrollTop = 0;
   }
   // a book of one's own goes in as all of its text: every letter of it can be looked at first
@@ -200,10 +200,10 @@ const BabelFound = (function () {
 
   // ---------- from where a book is in hand ----------
   // the reader's "More"
-  $('mPut').insertAdjacentHTML('afterend', '<button type="button" id="mShow" class="hidden"><b>Show it to everyone</b><span>Send it in to \u201cFound by visitors\u201d.</span></button>');
+  $('mPut').insertAdjacentHTML('afterend', '<button type="button" id="mShow" class="hidden"><b>Show it to everyone</b><span>Public: it goes on \u201cFound by visitors\u201d.</span></button>');
   // a real book that was fetched (realbooks.js, 'ownrb...') goes in as what it is, its source, never as its whole text; one from a pasted link has no source to name
   const realRef = id => LS.get('rbref', {})[id] || null, isReal = id => /^ownrb/.test(id);
-  $('rMoreB').addEventListener('click', () => { const id = st.book && st.book.fb && st.book.fb.id; $('mShow').classList.toggle('hidden', !can() || !!id && (!/^own/.test(id) || isReal(id) && !realRef(id))); });   // the books of the front page are there for everybody already
+  $('rMoreB').addEventListener('click', () => { const id = st.book && st.book.fb && st.book.fb.id; $('mShow').classList.toggle('hidden', !can() || !!id && (!/^own/.test(id) || FP.given(id) || isReal(id) && !realRef(id))); });   // the books of the front page are there for everybody already
   $('mShow').onclick = () => { const b = st.book; if (!b) return; const at = Object.create(b), r = b.fb && realRef(b.fb.id); at.page = readerPage(b); goBack(); send(r ? Object.assign({ page: at.page + 1 }, r) : at); };
   // under each result of the real books
   document.addEventListener('rbdraw', () => { if (can()) document.querySelectorAll('#rbOut .rbshow').forEach(box => {
@@ -221,7 +221,7 @@ const BabelFound = (function () {
   }
   // a book the reader put on his own front page
   async function front(id) {
-    const it = FP.item(id); if (!it) return; const f = it.find, w = f && f.ref && f.ref.w, own = /^own/.test(w ? w[0] : id) ? (w ? w[0] : id) : '';
+    const it = FP.item(id); if (!it || FP.given(id)) return; const f = it.find, w = f && f.ref && f.ref.w, own = /^own/.test(w ? w[0] : id) ? (w ? w[0] : id) : '';
     try {
       if (own && isReal(own)) { const r = realRef(own); if (r) send(Object.assign({ page: f && f.ref.page ? f.ref.page + 1 : 0 }, r)); else toast('A book from a pasted link can be sent in as its web address.', 4000); return; }
       if (own) { const o = FP.item(own), lang = FP.ed(o).lang; send({ fb: { id: own, lang, title: it.slip }, recipe: frontRecipe(own, lang), page: f && f.ref.page || 0, c: null, runs: [] }); return; }   // (kept as sent under the text's own id)

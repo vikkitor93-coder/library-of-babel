@@ -169,10 +169,10 @@ function preRender() {
 // It is drawn only inside the mirror (see mirrorR.onBeforeRender). You wear the same smock as everybody.
 const selfB = { p: null, e: null, key: '', ph: 0, lx: 0, lz: 0, kit: [], js: null };
 function selfPose() {
-  if (typeof npcKit !== 'function' || !NPC.parts || NPC.top >= NK.CAP) return; const key = 'smock';
+  if (typeof npcKit !== 'function' || !NPC.parts || NPC.top >= NK.CAP) return; const me = typeof lookPerson === 'function' ? mpMe() : null, key = me ? me.look.join() + me.name : 'smock';   // as you chose to look in the lobby's mirror (what is worn over the smock stays there)
   if (!body || selfB.key !== key) {
     if (body) { scene.remove(body); selfB.kit.forEach(m => m.dispose && m.dispose()); }
-    selfB.key = key; const p = selfB.p = { i: 0, key: 'you', name: 'You', h: 1.72, w: 1, skin: '#d9a98a', hair: '#3b2a1e', cloth: '#efede7', bed: 0, seed: seed >>> 0, side: 0, look: { fem: 0, hair: 'Short' } };
+    selfB.key = key; const p = selfB.p = { i: 0, key: 'you', name: 'You', h: 1.72, w: 1, skin: '#d9a98a', hair: '#3b2a1e', cloth: '#efede7', bed: 0, seed: seed >>> 0, side: 0, look: { fem: 0, hair: 'Short' } }; if (me && lookOpen(me.look)) { const q = lookPerson(me.look, { name: me.name, id: 'me' }); for (const k of ['h', 'skin', 'hair', 'cloth', 'seed', 'look']) p[k] = q[k]; p.wear = { cloth: q.cloth, sleeve: q.wear.sleeve }; }
     p.d = npcDims(p); selfB.js = newJS(); selfB.e = { p, cM: new THREE.Matrix4(), idx: NK.CAP - 1, t: -1, px: 0, pz: 0 };
     body = new THREE.Group(); body.visible = false; const c = new THREE.Color(); selfB.kit = npcKit(p).map(it => { const m = new THREE.InstancedMesh(it.q.geo, it.q.mat, 1); m.setColorAt(0, c.setRGB(it.r, it.g, it.b)); m.frustumCulled = false; m.raycast = () => {}; m.userData.k = it.k; body.add(m); return m; }); scene.add(body);
   }
@@ -243,7 +243,7 @@ function aimActions(r, A) {
     case 'shower': A.push([s0.water ? 'Turn the shower off' : 'Turn the shower on', () => { const q = s(); q.water = !q.water; changed(); waterSoundInit(); }]); break;
     case 'sink': A.push([s0.water ? 'Turn the tap off' : 'Turn the tap on', () => { const q = s(); q.water = !q.water; changed(); waterSoundInit(); }]); break;
     case 'toilet': A.push(['Flush', () => { flushSound(); toast('Flushed.'); }]); break;
-    case 'mirror': A.push(['Look in the mirror', () => toast('You, in a white smock. You look tired.')]); break;
+    case 'mirror': A.push(['Look in the mirror', () => toast('You, in ' + lookSmock() + ' smock. You look tired.')]); break;
     case 'light': A.push(['Switch the lights ' + (now && now.lights[o.params.group] ? 'on' : 'off'), () => { const q = e(); q.lights[o.params.group] = !q.lights[o.params.group]; changed(); }]); break;
     case 'door': { const open = s0.open != null ? s0.open : !!o.params.open; A.push([open ? 'Close the door' : 'Open the door', () => { s().open = !open; changed(); }]); break; }
     default: { const f = TAGMSG[o.tag]; if (f) A.push(['Look', () => toast(f(), 4500)]); }
