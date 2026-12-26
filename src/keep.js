@@ -10,14 +10,14 @@ window.BabelKeep = (function () {
   const B = window.BABEL_BUILD || {}, NAME = 'babel-keep-', CARRY = 'babel.carry', AGAIN = 'babel.again', OFF = BabelKeys.ls('keepOff'), BAD = BabelKeys.ls('keepBad'), MARK = './kept.json', HOUR = 36e5;
   const box = (s, k, v) => { try { const b = window[s]; if (v === undefined) return b.getItem(k); if (v === null) b.removeItem(k); else b.setItem(k, v); return true; } catch (e) { return null; } };
   let sw = null; try { sw = B.kind === 'site' && window.isSecureContext && window.top === window && window.caches && navigator.serviceWorker || null; } catch (e) { }
-  const subs = [], K = { ver: B.ver || '', able: !!sw, here: false, art: null, next: null, why: '', state: '', bytes: 0, on: f => { subs.push(f); }, get off() { return !!box('localStorage', OFF); } };
+  const subs = [], K = { ver: B.ver || '', no: null, able: !!sw, here: false, art: null, next: null, why: '', state: '', bytes: 0, on: f => { subs.push(f); }, get off() { return !!box('localStorage', OFF); } };
   const tell = () => subs.forEach(f => { try { f(K); } catch (e) { } }), say = m => { if (window.FP && FP.say) FP.say(m); };
   // changing over to a new version: what the page before it left here (keep-app.js), for this one opening only
   { const c = box('sessionStorage', CARRY); if (c) { box('sessionStorage', CARRY, null); try { const o = JSON.parse(c); if (o && o.v === 1 && Date.now() - o.at < 6e5) K.carried = o; } catch (e) { } } }
 
   // ---------- the parts of the game ----------
   const part = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = ok; s.onerror = () => no(new Error(src)); document.body.appendChild(s); });
-  const wait = ms => new Promise(r => setTimeout(r, ms)), painted = () => Promise.race([new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))), wait(150)]);      // the first screen is drawn before the game is read in
+  const wait = ms => new Promise(r => setTimeout(r, ms)), painted = () => Promise.race([new Promise(r => { try { new PerformanceObserver(r).observe({ type: 'paint', buffered: true }); } catch (e) { setTimeout(r, 50); } }), wait(document.hidden ? 0 : 700)]);      // the first screen is on the screen before the game is read in, or has had its time
   async function again(src) { for (const ms of [0, 1500, 5000, 15000]) { if (ms) await wait(ms); try { await part(src); return true; } catch (e) { } } return false; }
   let parts = [];
   K.load = (first, art) => {
@@ -50,22 +50,24 @@ window.BabelKeep = (function () {
   }
   // null: nothing sensible there; false: no net
   async function ask() { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000); try { const r = await fetch('version.json', { cache: 'no-store', signal: c.signal }); if (!r.ok) return null; const j = await r.json(); return j && typeof j.v === 'string' ? j : null; } catch (e) { return e instanceof SyntaxError ? null : false; } finally { clearTimeout(t); } }
-  const settled = w => new Promise(r => { const f = () => { if (/^(activated|redundant)$/.test(w.state)) { w.removeEventListener('statechange', f); r(w.state); } }; w.addEventListener('statechange', f); f(); });
+  const settled = w => Promise.race([wait(18e4), new Promise(r => { const f = () => { if (/^(activated|redundant)$/.test(w.state)) { w.removeEventListener('statechange', f); r(w.state); } }; w.addEventListener('statechange', f); f(); })]);      // it may take long on a slow line, but not for ever
   let busy = null;
   function check() { return busy || (busy = look().catch(e => { K.why = String(e && e.message || e); }).then(() => { busy = null; K.state = ''; K.at = Date.now(); tell(); })); }
   async function look() {
     if (!sw) return; const j = await ask(); if (!j) { const m = await kept(K.ver); K.bytes = m ? m.bytes : 0; return; }
     if (j.keep === false) { const was = controlled() || !!await reg(); await drop(); if (was && j.v !== K.ver) newer(j.v); return; }      // the emergency switch
     if (K.off) { await drop(); return; }
+    // a device that had no room twice is left alone for three days, or every visit would fetch all of it for nothing
+    let b = null; try { b = JSON.parse(box('localStorage', BAD)); } catch (e) { } const before = await kept(K.ver); if (before) K.no = before.no; if (!before && b && b.n > 1 && Date.now() - b.at < 72 * HOUR) { K.why = 'no room'; if (K.no != null && j.no > K.no) newer(j.v); return; }
     let r = await reg(), m = await kept(j.v); if (!r) { K.state = 'coming'; tell(); r = await sw.register('sw.js', { updateViaCache: 'none' }); if (!r) return; } else if (!m) await r.update();
     const w = r.installing || r.waiting; if (w && !m) { K.state = 'coming'; tell(); await settled(w); } K.state = ''; m = await kept(j.v); const mine = await kept(K.ver);
-    if (m) { box('localStorage', BAD, null); K.bytes = m.bytes; if (j.v !== K.ver && !(mine && mine.no > m.no)) newer(j.v); return; } K.bytes = mine ? mine.bytes : 0;
-    if (!mine && controlled() && j.v !== K.ver) { newer(j.v); return; }      // there was too little room: the old one had to go, the next opening comes from the net
+    if (m) { box('localStorage', BAD, null); K.bytes = m.bytes; if (j.v !== K.ver && !(K.no > m.no)) newer(j.v); return; } K.bytes = mine ? mine.bytes : 0;
     // it could not be kept. A device that cannot take the new version in for a day must not stay on the old one: then the store goes, and the page comes from the net again
-    let b = null; try { b = JSON.parse(box('localStorage', BAD)); } catch (e) { } b = b && b.v === j.v ? b : { v: j.v, at: Date.now(), n: 0 }; b.n++; box('localStorage', BAD, JSON.stringify(b)); K.why = 'could not be kept'; if (mine && mine.no < j.no && b.n > 2 && Date.now() - b.at > 24 * HOUR) { await drop(); newer(j.v); }
+    b = b && (b.v === j.v || !mine && Date.now() - b.at < 72 * HOUR) ? b : { v: j.v, at: Date.now(), n: 0 }; b.n++; box('localStorage', BAD, JSON.stringify(b)); K.why = 'could not be kept'; if (!mine && K.no != null && j.no > K.no) { newer(j.v); return; }      // there was too little room and the old one had to go: the next opening comes from the net
+    if (mine && mine.no < j.no && b.n > 2 && Date.now() - b.at > 24 * HOUR) { await drop(); newer(j.v); }
   }
   function newer(v) { if (K.next === v) return; K.next = v; tell(); }
-  K.set = async on => { box('localStorage', OFF, on ? null : 'true'); if (on) await check(); else await drop(); tell(); };
+  K.set = async on => { box('localStorage', OFF, on ? null : 'true'); box('localStorage', BAD, null); if (on) await check(); else await drop(); tell(); };
   Object.assign(K, { check, drop, kept, controlled, carry: o => !!box('sessionStorage', CARRY, JSON.stringify(o)) });
   if (sw) { document.addEventListener('visibilitychange', () => { if (!document.hidden && K.up && Date.now() - (K.at || 0) > HOUR / 2) check(); }); setInterval(() => { if (!document.hidden && K.up) check(); }, 2 * HOUR); if (/[?&]fresh\b/.test(location.search)) drop(); }
   return K;

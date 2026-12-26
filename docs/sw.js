@@ -6,7 +6,7 @@
 //   and is never kept.
 // - KEEP false is the emergency switch (build.py --keep-off): this file then takes away every store and itself.
 'use strict';
-const VER = 'ce7558e5a4', NO = +'1', KEEP = 'yes' === 'yes', FILES = JSON.parse('[["./", 952195, "53d503c051091f74c6432bf2d2060dcd"], ["vendor/three.018ae7a581.js", 636675, "018ae7a581a72ae293ebab46949ab992"], ["a/game.d31a698b5e.js", 2447481, "d31a698b5e6a78ff54302bfb25d57e0d"], ["a/art.fd6caaee84.js", 2819218, "fd6caaee84380f8e3e8d4e102f362111"]]'), NAME = 'babel-keep-', MARK = './kept.json', BASE = new URL('./', self.location.href);
+const VER = '2c7d633055', NO = +'1', KEEP = 'yes' === 'yes', FILES = JSON.parse('[["./", 952802, "5c82ea2816809cbb5048b6423e809342"], ["vendor/three.018ae7a581.js", 636675, "018ae7a581a72ae293ebab46949ab992"], ["a/game.d31a698b5e.js", 2447481, "d31a698b5e6a78ff54302bfb25d57e0d"], ["a/art.fd6caaee84.js", 2819218, "fd6caaee84380f8e3e8d4e102f362111"]]'), NAME = 'babel-keep-', MARK = './kept.json', BASE = new URL('./', self.location.href);
 const names = async () => (await caches.keys()).filter(k => k.startsWith(NAME));
 const mark = async n => { try { const r = await (await caches.open(n)).match(MARK); return r ? await r.json() : null; } catch (e) { return null; } };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -22,15 +22,15 @@ async function fill() {
   const c = await caches.open(NAME + VER); for (const f of FILES) await bring(c, f);      // one after the other: somebody may be playing meanwhile
   await c.put(MARK, new Response(JSON.stringify({ v: VER, no: NO, bytes: FILES.reduce((a, f) => a + f[1], 0), at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }));
 }
-// the emergency switch in version.json, also asked for from here: so it reaches a copy whose page does not run any more. No answer means: go on
-async function switchedOff() { try { const r = await fetch('version.json', { cache: 'no-store' }); return r.ok && (await r.json()).keep === false; } catch (e) { return false; } }
+// what is out there now, also asked for from here: so the emergency switch and a newer version reach a copy whose page does not run any more. No answer means: go on
+async function out() { try { const r = await fetch('version.json', { cache: 'no-store' }), j = r.ok ? await r.json() : null; return j && typeof j === 'object' ? j : {}; } catch (e) { return {}; } }
 async function leave() { await clear(); await self.registration.unregister(); }
 const clear = async keep => { for (const n of await names()) if (!keep || !keep.includes(n)) await caches.delete(n); };
 self.addEventListener('install', e => e.waitUntil((async () => {
-  if (KEEP && await switchedOff()) { await clear(); throw new Error('switched off'); }
+  if (KEEP && (await out()).keep === false) { await clear(); throw new Error('switched off'); }
   if (KEEP) try { await fill(); } catch (err) {
     if (!err || err.name !== 'QuotaExceededError') throw err;
-    await clear(); try { await fill(); } catch (x) { await clear(); throw x; }      // no room: the old version makes room for the new one; if that is not enough, nothing is kept and the page loads as it always did
+    await clear(); try { await fill(); } catch (x) { await leave(); throw x; }      // no room: the old version makes room for the new one; if that is not enough, nothing is kept and the page loads as it always did
   }
   await self.skipWaiting(); })()));
 // stores of other versions go, but the one before stays while a page may still be reading from it
@@ -48,7 +48,7 @@ self.addEventListener('fetch', e => {
   if (FILES.some(f => f[0] === name) || /^(a|vendor)\/[a-z]+\.[0-9a-f]{10}\.js$/.test(name)) e.respondWith(file(name, q));
 });
 async function behind() { // after an opening from the store
-  if (await switchedOff()) return leave(); if ((await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).length < 2) await tidy(0);
+  const j = await out(); if (j.keep === false) return leave(); if (j.no > NO) await self.registration.update().catch(() => { }); if ((await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).length < 2) await tidy(0);
 }
 async function page(e) {
   try { const c = await caches.open(NAME + VER), r = await c.match(MARK) && await c.match('./'); if (r) { e.waitUntil(behind().catch(() => { })); return r; } } catch (x) { }
