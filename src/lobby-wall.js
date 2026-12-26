@@ -158,7 +158,7 @@ async function filmMake(i, w, f) {
     const x0 = (k % cols) * fw, y0 = (k / cols | 0) * fh; for (let y = 0; y < fh; y++) { const row = (H - 1 - y0 - y) * W + x0; for (let x = 0; x < fw; x++) { const o = y * fw + x, v = dots[k * bytes + (o >> 1)]; D[row + x] = 18 + 232 * (o & 1 ? v & 15 : v >> 4) / 15; } }
     const now = performance.now(); if (now - t > 4) { filmStats.worst = Math.max(filmStats.worst, now - a); filmStats.slices++; await startPause(); if (f.dead) return; t = a = performance.now(); }
   }
-  const tex = new THREE.DataTexture(D, W, H, THREE.LuminanceFormat); Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false, unpackAlignment: 1 }); tex.needsUpdate = true; await startPause(); if (f.dead || !LOB.on) { tex.dispose(); return; }
+  const tex = new THREE.DataTexture(D, W, H, THREE.LuminanceFormat); Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false, unpackAlignment: 1 }); tex.needsUpdate = true; for (let n = 0; n < 80 && !w.p && !f.dead; n++) await new Promise(r => setTimeout(r, 60));   /* how it hangs comes with the small picture */ await startPause(); if (f.dead || !LOB.on) { tex.dispose(); return; }
   a = performance.now(); renderer.initTexture(tex); const mesh = wallFace(i, w, tex, (u, v) => [(0.5 + Math.max(0, Math.min(1, u)) * (fw - 1)) / W, (H - fh + 0.5 + Math.max(0, Math.min(1, v)) * (fh - 1)) / H]); mesh.visible = false; LD.scene.add(mesh); Object.assign(f, { film, tex, mesh, cols, W, H, shot: -1, state: 'ok' }); filmStats.built++; filmStats.worst = Math.max(filmStats.worst, performance.now() - a);
 }
 function wallFilms() {

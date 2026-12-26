@@ -667,7 +667,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   }
   function galFix(label, act, quiet) { // quiet: no word that something is being changed
     const b = $('pgFix'); b.classList.toggle('hidden', !label); b.textContent = label || ''; b.onclick = act ? async () => { b.disabled = true; if (!quiet) $('pgMsg').textContent = 'Changing it\u2026'; try { await act(); } catch (e) { $('pgMsg').textContent = 'That did not work: ' + e.message + '.'; } b.disabled = false; } : null; }
-  // a picture that stands still: the surface s. book() -> what the sharing wants of the book that holds it, or null; found: it is a book already, not a drawing that needs one. o: { here (this device only), id (in the place of this one) }
+  // a picture that stands still: the surface s. book() -> what the sharing wants of the book that holds it, or null. o: { here (this device only), id (in the place of this one) }
   const surfaceOf = (chars, nx, ny) => { const s = surface(nx, ny); for (let i = 0; i < nx * ny; i++) { const t = newTile(), c = chars.subarray(i * PN, i * PN + PN); if (c.some(v => v !== 32)) { t.chars.set(c); s.tiles.set(pkey(i % nx, i / nx | 0), t); } } return s; };
   const bookOf = (s, name) => async () => { // the book with just these pages (a cover before them if there are several), blank after them
     const n = s.nx * s.ny, parts = n > 1 ? [cover(s.nx, s.ny, name)] : []; for (let py = 0; py < s.ny; py++) for (let px = 0; px < s.nx; px++) parts.push(pageText(s, px, py)); const t = parts.join(''); await workerUp;
@@ -680,7 +680,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     o = o || {}; const { up, max, what } = galWords(o), size = s.nx * s.ny, rows = () => rowsOf(s), again = (chars, nx, ny) => { const q = surfaceOf(chars, nx, ny); return still(q, name, bookOf(q, name), o); };
     return {
       title: name, here: o.here, el: () => pictureCanvas(s).c, across: s.nx, down: s.ny, what, max,
-      pic: { kind: 'letters', n: 1, nx: s.nx, ny: s.ny, at: (k, x, y) => charOf(s, x, y) - 32, found: !!o.found }, build: async c => again(c.frames[0], c.gx, c.gy),
+      pic: { kind: 'letters', n: 1, nx: s.nx, ny: s.ny, at: (k, x, y) => charOf(s, x, y) - 32 }, build: async c => again(c.frames[0], c.gx, c.gy),
       limit: size > max ? { msg: up ? 'The gallery takes at most ' + GAL_MAX + ' pages; this one has ' + size + '.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall; this one has ' + size + '.', label: 'Shrink it to one page', fix: async () => { const cols = s.nx * PC, lines = s.ny * PL, chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = charOf(s, x, y); const r = PT.shrink({ w: cols, h: lines, chars, changed: 0 }); galOpen(again(r.chars, 1, 1)); } } : null,
       hang() { const q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny, this.style); return { across: s.nx, down: s.ny, width: q.width, height: q.height, preview: q.preview }; },
       local: async hang => { const id = o.id || 'me' + Date.now().toString(36); return wallHang(Object.assign({ rows: rows(), id }, hang)) && id; },
@@ -696,13 +696,13 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   function galBook(got, name) {
     const cover = paintCoverIn(got.content), book = async () => ({ c: got.c, page: cover ? cover.page : got.page, runs: [], content: got.content, recipe: got.c.r });
     let s; if (cover) s = fromBook(got.content, cover); else { s = surface(1, 1); const t = newTile(), at = got.page * PN; for (let j = 0; j < PN; j++) t.chars[j] = got.content[at + j] + 32; s.tiles.set(pkey(0, 0), t); }
-    galOpen(still(s, (cover && cover.title) || name, book, { found: true }));
+    galOpen(still(s, (cover && cover.title) || name, book));
   }
   $('ptGal').onclick = () => {
     commit(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
     const s = galCut(); galOpen(still(s, title, async () => await locate([s.nx, s.ny]) ? asBook() : null));
   };
-  $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook, { found: true })); };
+  $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook)); };
   const galName = id => { if ($('paintGal').classList.contains('hv')) hvTab('plate'); $(id).focus({ preventScroll: true }); };   // what is wrong stands under this tab
   $('pgSend').onclick = async () => {
     const btn = $('pgSend'), first = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !first) return;

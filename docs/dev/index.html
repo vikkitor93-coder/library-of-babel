@@ -678,7 +678,7 @@ body.inlobby:not(.photo):not(.lobediting):not(.imm) #sayB:not(.hidden){display:g
 @media (hover:hover) and (pointer:fine){#saySheet kbd{display:block;position:absolute;right:7px;top:5px;color:#6d5227;border:0;background:none;font-size:12px}}
 .saybub{position:absolute;left:0;top:0;max-width:min(240px,70vw);padding:6px 11px 7px;border-radius:11px;background:#fbf6ea;color:#231b13;font:500 16px/1.2 var(--cond);white-space:nowrap;box-shadow:0 1px 6px rgba(12,9,5,.35)}.saybub::after{content:"";position:absolute;left:calc(50% + var(--tip,0px) - 6px);bottom:-6px;border:6px solid transparent;border-top-color:#fbf6ea;border-bottom:0}
 #sayLines,#sayOwn{position:fixed;z-index:6;width:max-content;display:none;pointer-events:none}body.ingal #toast{max-width:min(calc(100vw - 92px),440px)}#sayLines{left:50%;transform:translateX(-50%);top:calc(var(--st) + 86px);max-width:min(86vw,440px);text-align:center}#sayOwn{left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 10px);max-width:min(300px,calc(100vw - 222px))}/* where they stand: notes.js */
-body.inlobby:not(.photo):not(.imm) :is(#sayLines,#sayOwn){display:block}#sayLines div,#sayOwn div{width:max-content;max-width:100%;padding:3px 11px;border-radius:9px;background:rgba(16,15,14,.78);color:#f4ecd8;font:400 15px/1.3 var(--cond);transition:opacity .4s}#sayLines div{margin:0 auto}#sayOwn div{font-size:13px;padding:2px 9px}:is(#sayLines,#sayOwn) div+div{margin-top:4px}:is(#sayLines,#sayOwn) .out{opacity:0}
+body.inlobby:not(.photo):not(.imm) :is(#sayLines,#sayOwn){display:block}#sayLines div,#sayOwn div{width:max-content;max-width:100%;padding:3px 11px;border-radius:9px;background:rgba(16,15,14,.78);color:#f4ecd8;font:400 15px/1.3 var(--cond);transition:opacity .4s}#sayLines div{margin:0 auto}body.atpic #sayLines{max-width:min(300px,calc(100vw - 222px));text-align:left}body.atpic #sayLines div{margin-left:0;margin-right:0}#sayOwn div,body.atpic #sayLines div{font-size:13px;padding:2px 9px}body.atpic #toast{font-size:13px;line-height:1.3;padding:5px 12px 6px}:is(#sayLines,#sayOwn) div+div{margin-top:4px}:is(#sayLines,#sayOwn) .out{opacity:0}
 #mpList{max-height:210px;overflow:auto}.mpRow{display:flex;align-items:center;gap:9px;min-height:48px;border-top:1px solid var(--line)}.mpRow i{width:12px;height:12px;border-radius:50%;flex:none}.mpRow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font:500 17px/1.2 var(--cond)}#mpSheet .mpRow button{flex:none;min-height:44px;padding:0 12px;font-size:15px}
 /* the mirror's panel (lobby-mirror.js): under the picture on a phone, beside it on a wide screen; the picture stays bright and free */
 #mirSheet{max-height:54%;padding-bottom:calc(var(--sb) + 4px);z-index:21}#mirSheet>.sh-head{min-height:46px;padding:3px calc(var(--sr) + 4px) 3px calc(var(--sl) + 8px);gap:6px}#mirSheet .sh-head h2{display:none}
@@ -11579,20 +11579,22 @@ function noteFixed() { // the buttons and signs that stand where they stand
 const notePut = (e, x, y) => { const s = e.style, l = Math.round(x) + 'px', t = Math.round(y) + 'px'; if (s.left !== l) s.left = l; if (s.top !== t) s.top = t; if (s.bottom !== 'auto') { s.bottom = 'auto'; s.transform = 'none'; } }, noteLet = e => { if (e.style.left) e.style.left = e.style.top = e.style.bottom = e.style.transform = e.style.maxWidth = ''; };
 const noteOpen = e => e && e.childElementCount > 0 && e.getBoundingClientRect().height > 0;
 function notesLay() { // a few times a second (aimShow, lobAim), and when something is said
-  const el = $('aim'), t = $('toast'), S = $('sayLines'), O = $('sayOwn'), B = document.body.classList, loose = B.contains('falling') || B.contains('editing') || FP.on || sheetOpen();
+  const el = $('aim'), t = $('toast'), S = $('sayLines'), O = $('sayOwn'), B = document.body.classList, before = NOTES.picture === true && !!NOTES.thing, loose = B.contains('falling') || B.contains('editing') || FP.on || sheetOpen();
+  B.toggle('atpic', before && !loose);   // before a picture the notice is small, and what others say goes to the lower left with one's own words
   if (loose) { NOTES.boxes = []; NOTES.was = NOTES.col = null; NOTES.key = ''; noteLet(el); noteLet(t); return; }
   const A = noteFixed().slice(), T = NOTES.thing, E = NOTES.edge, W = innerWidth, H = innerHeight, touch = !hasKeys(), base = { W, H, left: E.left, right: E.right, top: NOTES.top + 8, bottom: E.bottom, touch, thing: T };
-  const aimOn = !el.classList.contains('hidden') && !!el._html, said = B.contains('said'), key = [W, H, NOTES.x, aimOn && el._html, said && t.textContent, S && S.textContent, S && S.childElementCount, O && O.childElementCount, T && T.map(v => Math.round(v / 2)), A.map(r => r.map(Math.round))].join('|'); if (key === NOTES.key) return; NOTES.key = key;
+  const aimOn = !el.classList.contains('hidden') && !!el._html, said = B.contains('said'), key = [W, H, NOTES.x, before, aimOn && el._html, said && t.textContent, S && S.textContent, S && S.childElementCount, O && O.childElementCount, T && T.map(v => Math.round(v / 2)), A.map(r => r.map(Math.round))].join('|'); if (key === NOTES.key) return; NOTES.key = key;
   NOTES.boxes = A.slice(); const put = r => { A.push(r); NOTES.boxes.push(r); };
   if (aimOn) {
     const w = Math.ceil(el.getBoundingClientRect().width), h = Math.ceil(el.getBoundingClientRect().height), more = NOTES.x == null ? [] : [[NOTES.x - 2, NOTES.y - 2, NOTES.x + 13, NOTES.y + 20]], p = noteSpot(w, h, Object.assign({}, base, { avoid: A.concat(more), x: NOTES.x, was: NOTES.was, fresh: NOTES.of !== NOTES.last })); NOTES.last = NOTES.of;
     notePut(el, p.x, p.y); NOTES.was = p; put([p.x, p.y, p.x + w, p.y + h]);
   } else NOTES.was = null; el.classList.toggle('tight', aimOn && NOTES.was.k === 'tight' && NOTES.picture === true);
-  if (noteOpen(O)) { const r = O.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height), p = noteSpot(w, h, Object.assign({}, base, { avoid: A, thing: T, x: E.left + w / 2, touch: true, was: { k: 'corner' } })); notePut(O, p.x, p.y); put([p.x, p.y, p.x + w, p.y + h]); }
+  for (const e of before ? [O, S] : [O]) while (noteOpen(e)) { // low at the left; where there is little room the oldest line goes first
+    e.style.maxWidth = ''; const r = e.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height), p = noteSpot(w, h, Object.assign({}, base, { avoid: A, thing: T, x: E.left + w / 2, touch: true, was: { k: 'corner' } })); if (before && p.k !== 'corner' && e.childElementCount > 1) { e.firstChild.remove(); continue; } notePut(e, p.x, p.y); put([p.x, p.y, p.x + w, p.y + h]); break; }
   let list, size, w, h, p; const wide = v => { for (const e of [t, S]) if (e) e.style.maxWidth = v; }; wide(''); for (let narrow = false; ;) { // where there is little room: narrower, beside the thing; then the oldest lines go first
-    list = [said && t, noteOpen(S) && S].filter(Boolean); if (!list.length) { NOTES.col = null; return; } size = list.map(e => { const r = e.getBoundingClientRect(); return [Math.ceil(r.width), Math.ceil(r.height)]; }); w = Math.max(...size.map(s => s[0])); h = size.reduce((s, q) => s + q[1] + 6, -6); p = noteColumn(w, h, Object.assign({}, base, { avoid: A, was: NOTES.col }));
+    list = [said && t, !before && noteOpen(S) && S].filter(Boolean); if (!list.length) { NOTES.col = null; return; } size = list.map(e => { const r = e.getBoundingClientRect(); return [Math.ceil(r.width), Math.ceil(r.height)]; }); w = Math.max(...size.map(s => s[0])); h = size.reduce((s, q) => s + q[1] + 6, -6); p = noteColumn(w, h, Object.assign({}, base, { avoid: A, was: NOTES.col }));
     const r = [p[0], p[1], p[0] + w, p[1] + h]; if (r[3] <= E.bottom + 1 && !(T && noteHit(r, T, 1)) && !A.some(b => noteHit(r, b, 1))) break;
-    const room = T ? Math.max(T[0] - 12 - E.left, E.right - T[2] - 12) : 0; if (!narrow && room >= 130 && room < w) { narrow = true; wide(Math.floor(room) + 'px'); NOTES.col = null; continue; } if (!S || S.childElementCount < 2) break; S.firstChild.remove();
+    const room = T ? Math.max(T[0] - 12 - E.left, E.right - T[2] - 12) : 0; if (!narrow && room >= 130 && room < w) { narrow = true; wide(Math.floor(room) + 'px'); NOTES.col = null; continue; } if (before || !S || S.childElementCount < 2) break; S.firstChild.remove();
   }
   NOTES.col = [p[0] + w / 2, p[1]]; let y = p[1]; list.forEach((e, i) => { const x = p[0] + (w - size[i][0]) / 2; notePut(e, x, y); put([x, y, x + size[i][0], y + size[i][1]]); y += size[i][1] + 6; });
 }
@@ -15533,7 +15535,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   }
   function galFix(label, act, quiet) { // quiet: no word that something is being changed
     const b = $('pgFix'); b.classList.toggle('hidden', !label); b.textContent = label || ''; b.onclick = act ? async () => { b.disabled = true; if (!quiet) $('pgMsg').textContent = 'Changing it\u2026'; try { await act(); } catch (e) { $('pgMsg').textContent = 'That did not work: ' + e.message + '.'; } b.disabled = false; } : null; }
-  // a picture that stands still: the surface s. book() -> what the sharing wants of the book that holds it, or null; found: it is a book already, not a drawing that needs one. o: { here (this device only), id (in the place of this one) }
+  // a picture that stands still: the surface s. book() -> what the sharing wants of the book that holds it, or null. o: { here (this device only), id (in the place of this one) }
   const surfaceOf = (chars, nx, ny) => { const s = surface(nx, ny); for (let i = 0; i < nx * ny; i++) { const t = newTile(), c = chars.subarray(i * PN, i * PN + PN); if (c.some(v => v !== 32)) { t.chars.set(c); s.tiles.set(pkey(i % nx, i / nx | 0), t); } } return s; };
   const bookOf = (s, name) => async () => { // the book with just these pages (a cover before them if there are several), blank after them
     const n = s.nx * s.ny, parts = n > 1 ? [cover(s.nx, s.ny, name)] : []; for (let py = 0; py < s.ny; py++) for (let px = 0; px < s.nx; px++) parts.push(pageText(s, px, py)); const t = parts.join(''); await workerUp;
@@ -15546,7 +15548,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     o = o || {}; const { up, max, what } = galWords(o), size = s.nx * s.ny, rows = () => rowsOf(s), again = (chars, nx, ny) => { const q = surfaceOf(chars, nx, ny); return still(q, name, bookOf(q, name), o); };
     return {
       title: name, here: o.here, el: () => pictureCanvas(s).c, across: s.nx, down: s.ny, what, max,
-      pic: { kind: 'letters', n: 1, nx: s.nx, ny: s.ny, at: (k, x, y) => charOf(s, x, y) - 32, found: !!o.found }, build: async c => again(c.frames[0], c.gx, c.gy),
+      pic: { kind: 'letters', n: 1, nx: s.nx, ny: s.ny, at: (k, x, y) => charOf(s, x, y) - 32 }, build: async c => again(c.frames[0], c.gx, c.gy),
       limit: size > max ? { msg: up ? 'The gallery takes at most ' + GAL_MAX + ' pages; this one has ' + size + '.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall; this one has ' + size + '.', label: 'Shrink it to one page', fix: async () => { const cols = s.nx * PC, lines = s.ny * PL, chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = charOf(s, x, y); const r = PT.shrink({ w: cols, h: lines, chars, changed: 0 }); galOpen(again(r.chars, 1, 1)); } } : null,
       hang() { const q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny, this.style); return { across: s.nx, down: s.ny, width: q.width, height: q.height, preview: q.preview }; },
       local: async hang => { const id = o.id || 'me' + Date.now().toString(36); return wallHang(Object.assign({ rows: rows(), id }, hang)) && id; },
@@ -15562,13 +15564,13 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   function galBook(got, name) {
     const cover = paintCoverIn(got.content), book = async () => ({ c: got.c, page: cover ? cover.page : got.page, runs: [], content: got.content, recipe: got.c.r });
     let s; if (cover) s = fromBook(got.content, cover); else { s = surface(1, 1); const t = newTile(), at = got.page * PN; for (let j = 0; j < PN; j++) t.chars[j] = got.content[at + j] + 32; s.tiles.set(pkey(0, 0), t); }
-    galOpen(still(s, (cover && cover.title) || name, book, { found: true }));
+    galOpen(still(s, (cover && cover.title) || name, book));
   }
   $('ptGal').onclick = () => {
     commit(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
     const s = galCut(); galOpen(still(s, title, async () => await locate([s.nx, s.ny]) ? asBook() : null));
   };
-  $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook, { found: true })); };
+  $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook)); };
   const galName = id => { if ($('paintGal').classList.contains('hv')) hvTab('plate'); $(id).focus({ preventScroll: true }); };   // what is wrong stands under this tab
   $('pgSend').onclick = async () => {
     const btn = $('pgSend'), first = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !first) return;
@@ -16522,7 +16524,7 @@ const BabelGal = (function () {
     else if (up && packed.length > ENTRY_MAX) { const n = Math.max(2, Math.min(meta.n - 1, Math.floor(meta.n * ENTRY_MAX * 0.95 / packed.length))); limit = { msg: 'Its books are ' + mb(packed.length) + ' even packed. The gallery takes at most ' + mb(ENTRY_MAX) + '.', label: meta.n > 2 ? 'Send ' + n + ' of its ' + meta.n + ' frames' : 'Make the frames smaller', fix: async () => { const s = meta.n > 2 ? fewer(text, meta, n) : await smaller(text, meta); await next(s.text, s.meta); } }; }
     return {
       title: name, here: o.here, limit, el: () => moving(f), across: meta.w, down: meta.h, max: FRAME_PAGES, what: GIFSAYS(up, meta.n),
-      pic: limit ? null : { kind: 'letters', n: meta.n, nx: meta.w, ny: meta.h, at: (k, x, y) => lettersAt(text, meta.w, meta.h, k)(x, y), times: meta.d, found: true }, build: async c => make(await textOf(c.frames), { w: c.gx, h: c.gy, n: meta.n, d: meta.d }, name, o),
+      pic: limit ? null : { kind: 'letters', n: meta.n, nx: meta.w, ny: meta.h, at: (k, x, y) => lettersAt(text, meta.w, meta.h, k)(x, y), times: meta.d }, build: async c => make(await textOf(c.frames), { w: c.gx, h: c.gy, n: meta.n, d: meta.d }, name, o),
       hang() { const q = wallPreview(lettersAt(text, meta.w, meta.h, 0), meta.w, meta.h, this.style); return { across: meta.w, down: meta.h, width: q.width, height: q.height, preview: q.preview }; },
       local: async hang => {
         const id = o.id || 'me' + Date.now().toString(36), extra = meta.n > 1 ? { frames: meta.n, shots: f.shots, fw: f.fw, fh: f.fh } : {};
@@ -17903,7 +17905,7 @@ async function filmMake(i, w, f) {
     const x0 = (k % cols) * fw, y0 = (k / cols | 0) * fh; for (let y = 0; y < fh; y++) { const row = (H - 1 - y0 - y) * W + x0; for (let x = 0; x < fw; x++) { const o = y * fw + x, v = dots[k * bytes + (o >> 1)]; D[row + x] = 18 + 232 * (o & 1 ? v & 15 : v >> 4) / 15; } }
     const now = performance.now(); if (now - t > 4) { filmStats.worst = Math.max(filmStats.worst, now - a); filmStats.slices++; await startPause(); if (f.dead) return; t = a = performance.now(); }
   }
-  const tex = new THREE.DataTexture(D, W, H, THREE.LuminanceFormat); Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false, unpackAlignment: 1 }); tex.needsUpdate = true; await startPause(); if (f.dead || !LOB.on) { tex.dispose(); return; }
+  const tex = new THREE.DataTexture(D, W, H, THREE.LuminanceFormat); Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false, unpackAlignment: 1 }); tex.needsUpdate = true; for (let n = 0; n < 80 && !w.p && !f.dead; n++) await new Promise(r => setTimeout(r, 60));   /* how it hangs comes with the small picture */ await startPause(); if (f.dead || !LOB.on) { tex.dispose(); return; }
   a = performance.now(); renderer.initTexture(tex); const mesh = wallFace(i, w, tex, (u, v) => [(0.5 + Math.max(0, Math.min(1, u)) * (fw - 1)) / W, (H - fh + 0.5 + Math.max(0, Math.min(1, v)) * (fh - 1)) / H]); mesh.visible = false; LD.scene.add(mesh); Object.assign(f, { film, tex, mesh, cols, W, H, shot: -1, state: 'ok' }); filmStats.built++; filmStats.worst = Math.max(filmStats.worst, performance.now() - a);
 }
 function wallFilms() {
@@ -19325,7 +19327,7 @@ function sayList() { // who is here, in the panel of lobby-mp.js
 //   A black mat round a picture is made of letters, too, and stands in the book. Only the frame's own look (its shape, the narrow edge) goes beside the letters (wallStyle, lobby-wall.js).
 // While a finger drags, the source itself is shown in the greys its letters would have, on a small picture; the letters follow when the hand rests.
 //   src.pic: { kind: 'picture', n (frames), nx, ny (pages it has now), canvas(k), light(k), Q, kit(), base: { w, h, M }, times, keep() }   base: what of the picture is wanted, M: its spots -> the picture's
-//            { kind: 'letters', n, nx, ny, at(k, x, y) -> 0..94, times, found: it has a book already }
+//            { kind: 'letters', n, nx, ny, at(k, x, y) -> 0..94, times }
 //   src.build({ gx, gy, frames }) -> the same kind of src for the final letters
 // =====================================================================
 const HV = { on: false, src: null, pic: null, S: null, wall: false, i: 4, draft: null, ver: 0, made: null, still: null, shots: [], toned: new Map(), live: null, sharp: null, tex: {}, mesh: null, size: '', shot: 0, dirty: false, raf: 0, back: null, px: 300, hold: null, t: { drag: 0, sharp: 0 } };
@@ -19421,7 +19423,8 @@ function hvSnap() { // near the middle it goes to the middle, an edge near the f
   const S = HV.S; if (S.frame === 'shape') return; const [w, h] = hvSize(), m = Math.max(w, h); for (const [k, v] of [['x', w], ['y', h]]) { const a = v / m * S.zoom / 2; for (const to of [0, a - 0.5, 0.5 - a]) if (Math.abs(S[k] - to) < 0.018) { S[k] = Math.abs(to) < 1e-9 ? 0 : to; break; } }
 }
 function hvPreset(k) { const S = HV.S; S.x = S.y = 0; S.zoom = k === 'fill' && S.frame === 'square' ? hvFull() : 1; hvChanged(); }
-function hvDefault() { const S = HV.S; S.x = S.y = 0; S.zoom = S.frame === 'square' && !(HV.pic.found && HV.pic.kind === 'letters') && 1 - 1 / hvFull() <= 0.21 ? hvFull() : 1; }
+function hvDefault() { // a photo or a GIF fills the frame if about a fifth at most is lost by it. Letters hang whole: cutting a drawing is for the one who drew it
+  const S = HV.S; S.x = S.y = 0; S.zoom = S.frame === 'square' && HV.pic.kind === 'picture' && 1 - 1 / hvFull() <= 0.21 ? hvFull() : 1; }
 function hvZoom(f, px, py) { // about a point of the frame, given from its middle in shares of it
   const S = HV.S, z = S.zoom; S.zoom = z * f; hvClamp(); const q = S.zoom / z; S.x = px - (px - S.x) * q; S.y = py - (py - S.y) * q; hvChanged();
 }
@@ -19461,7 +19464,7 @@ function hvWall() { // stand before the frame, with the panel under or beside it
 
 // ---------- open, every picture, close ----------
 function hangOpen(src) { // paint.js: the sheet is open
-  hvEnd(); HV.src = src; HV.pic = src.pic; const s = $('paintGal'), pic = !!src.pic; $('hvBox').classList.toggle('hidden', !pic); s.classList.toggle('hv', pic); (pic ? $('hvBox').querySelector('[data-page="plate"]') : $('hvBox').parentNode).insertBefore($('pgFields'), pic ? null : $('pgMsg')); if (!pic) { $('pgPic').replaceChildren(src.el()); return; }
+  hvEnd(); if (HV.hold) HV.off(); HV.src = src; HV.pic = src.pic; const s = $('paintGal'), pic = !!src.pic; $('hvBox').classList.toggle('hidden', !pic); s.classList.toggle('hv', pic); (pic ? $('hvBox').querySelector('[data-page="plate"]') : $('hvBox').parentNode).insertBefore($('pgFields'), pic ? null : $('pgMsg')); if (!pic) { $('pgPic').replaceChildren(src.el()); return; }
   Object.assign(HV, { on: true, S: Object.assign({ frame: 'square', mat: 'white', zoom: 1, x: 0, y: 0, quarter: 0 }, src.set), P: null, made: null, still: null, shots: [], shot: 0, over: false, sending: false, plated: false, toned: new Map(), live: document.createElement('canvas'), sharp: document.createElement('canvas'), t0: performance.now(), last: 0 }); HV.P = hvPlan(); if (!src.set) hvDefault(); hvTab('pic');
   if (LOB.on && !LOB.leaving && LOB.built) hvWall(); else hvFlat(); hvPlate(); hvChanged(); $('hvGo').classList.toggle('hidden', HV.wall || LOB.failed || src.at != null); cancelAnimationFrame(HV.raf); HV.raf = requestAnimationFrame(hvLoop); hvDraw();
 }
@@ -19480,8 +19483,8 @@ function hvLoop(now) {
 function hvTimes(n) { if (HV.times && HV.times.n === n && HV.times.of === HV.pic) return HV.times; const d = HV.pic.times || 100, N = HV.pic.n, at = k => Array.isArray(d) ? d[k % d.length] : d, L = Array.from({ length: n }, (_, s) => { let t = 0; for (let k = Math.floor(s * N / n); k < Math.floor((s + 1) * N / n); k++) t += at(k); return Math.max(20, t); }); L.all = L.reduce((a, b) => a + b, 0); L.n = n; L.of = HV.pic; return HV.times = L; }
 function hvEnd(done) { // done: it was hung; what is shown stays until the wall has it
   if (!HV.on) return; HV.on = false; hvMake.job++; clearTimeout(HV.later); clearTimeout(HV.plateT); cancelAnimationFrame(HV.raf); $('hvTouch').classList.add('hidden'); $('paintGal').classList.remove('wall', 'half'); document.body.classList.remove('hanging'); HV.toned.clear();
-  if (HV.wall) { const i = HV.i, m = LOB.me, F = LOB.B.picks.find(p => p.what === 'picture' && p.n === i); mirShift(0, 0); if (LOB.on) { if (done) Object.assign(m, { x: F.x + F.s * 2.1, z: F.z + F.c * 2.1, y: 0, pitch: 0 }); else Object.assign(m, HV.back); } const off = () => { clearInterval(HV.hold); HV.hold = null; hvBare(); HV.wall = false; for (const k in HV.tex) HV.tex[k].dispose(); HV.tex = {}; if (LD.tex.art) { wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; } LOB.bust++; };
-    if (HV.hold) clearInterval(HV.hold); if (!done) off(); else { const was = done.was, t = performance.now(); HV.hold = setInterval(() => { const w = WALL.list[i]; if (w !== was && w && w.p || performance.now() - t > 6000 || !LOB.on) off(); }, 100); } }
+  if (HV.wall) { const i = HV.i, m = LOB.me, F = LOB.B.picks.find(p => p.what === 'picture' && p.n === i); mirShift(0, 0); if (LOB.on) { if (done) Object.assign(m, { x: F.x + F.s * 2.1, z: F.z + F.c * 2.1, y: 0, pitch: 0 }); else Object.assign(m, HV.back); } const off = HV.off = () => { clearInterval(HV.hold); HV.hold = null; hvBare(); HV.wall = false; for (const k in HV.tex) HV.tex[k].dispose(); HV.tex = {}; if (LD.tex.art) { wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; } LOB.bust++; };
+    if (!done) off(); else { if (WALL.page !== 1) wallLoad(1); const was = done.was, t = performance.now(); HV.hold = setInterval(() => { const w = WALL.list[i]; if (w !== was && w && w.p || performance.now() - t > 6000 || !LOB.on) off(); }, 100); } }
 }
 // the letters of every frame, and what is sent or kept made of them. say: how far it is
 async function hangFinal(src, say) {

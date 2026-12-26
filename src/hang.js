@@ -6,7 +6,7 @@
 //   A black mat round a picture is made of letters, too, and stands in the book. Only the frame's own look (its shape, the narrow edge) goes beside the letters (wallStyle, lobby-wall.js).
 // While a finger drags, the source itself is shown in the greys its letters would have, on a small picture; the letters follow when the hand rests.
 //   src.pic: { kind: 'picture', n (frames), nx, ny (pages it has now), canvas(k), light(k), Q, kit(), base: { w, h, M }, times, keep() }   base: what of the picture is wanted, M: its spots -> the picture's
-//            { kind: 'letters', n, nx, ny, at(k, x, y) -> 0..94, times, found: it has a book already }
+//            { kind: 'letters', n, nx, ny, at(k, x, y) -> 0..94, times }
 //   src.build({ gx, gy, frames }) -> the same kind of src for the final letters
 // =====================================================================
 const HV = { on: false, src: null, pic: null, S: null, wall: false, i: 4, draft: null, ver: 0, made: null, still: null, shots: [], toned: new Map(), live: null, sharp: null, tex: {}, mesh: null, size: '', shot: 0, dirty: false, raf: 0, back: null, px: 300, hold: null, t: { drag: 0, sharp: 0 } };
@@ -102,7 +102,8 @@ function hvSnap() { // near the middle it goes to the middle, an edge near the f
   const S = HV.S; if (S.frame === 'shape') return; const [w, h] = hvSize(), m = Math.max(w, h); for (const [k, v] of [['x', w], ['y', h]]) { const a = v / m * S.zoom / 2; for (const to of [0, a - 0.5, 0.5 - a]) if (Math.abs(S[k] - to) < 0.018) { S[k] = Math.abs(to) < 1e-9 ? 0 : to; break; } }
 }
 function hvPreset(k) { const S = HV.S; S.x = S.y = 0; S.zoom = k === 'fill' && S.frame === 'square' ? hvFull() : 1; hvChanged(); }
-function hvDefault() { const S = HV.S; S.x = S.y = 0; S.zoom = S.frame === 'square' && !(HV.pic.found && HV.pic.kind === 'letters') && 1 - 1 / hvFull() <= 0.21 ? hvFull() : 1; }
+function hvDefault() { // a photo or a GIF fills the frame if about a fifth at most is lost by it. Letters hang whole: cutting a drawing is for the one who drew it
+  const S = HV.S; S.x = S.y = 0; S.zoom = S.frame === 'square' && HV.pic.kind === 'picture' && 1 - 1 / hvFull() <= 0.21 ? hvFull() : 1; }
 function hvZoom(f, px, py) { // about a point of the frame, given from its middle in shares of it
   const S = HV.S, z = S.zoom; S.zoom = z * f; hvClamp(); const q = S.zoom / z; S.x = px - (px - S.x) * q; S.y = py - (py - S.y) * q; hvChanged();
 }
@@ -142,7 +143,7 @@ function hvWall() { // stand before the frame, with the panel under or beside it
 
 // ---------- open, every picture, close ----------
 function hangOpen(src) { // paint.js: the sheet is open
-  hvEnd(); HV.src = src; HV.pic = src.pic; const s = $('paintGal'), pic = !!src.pic; $('hvBox').classList.toggle('hidden', !pic); s.classList.toggle('hv', pic); (pic ? $('hvBox').querySelector('[data-page="plate"]') : $('hvBox').parentNode).insertBefore($('pgFields'), pic ? null : $('pgMsg')); if (!pic) { $('pgPic').replaceChildren(src.el()); return; }
+  hvEnd(); if (HV.hold) HV.off(); HV.src = src; HV.pic = src.pic; const s = $('paintGal'), pic = !!src.pic; $('hvBox').classList.toggle('hidden', !pic); s.classList.toggle('hv', pic); (pic ? $('hvBox').querySelector('[data-page="plate"]') : $('hvBox').parentNode).insertBefore($('pgFields'), pic ? null : $('pgMsg')); if (!pic) { $('pgPic').replaceChildren(src.el()); return; }
   Object.assign(HV, { on: true, S: Object.assign({ frame: 'square', mat: 'white', zoom: 1, x: 0, y: 0, quarter: 0 }, src.set), P: null, made: null, still: null, shots: [], shot: 0, over: false, sending: false, plated: false, toned: new Map(), live: document.createElement('canvas'), sharp: document.createElement('canvas'), t0: performance.now(), last: 0 }); HV.P = hvPlan(); if (!src.set) hvDefault(); hvTab('pic');
   if (LOB.on && !LOB.leaving && LOB.built) hvWall(); else hvFlat(); hvPlate(); hvChanged(); $('hvGo').classList.toggle('hidden', HV.wall || LOB.failed || src.at != null); cancelAnimationFrame(HV.raf); HV.raf = requestAnimationFrame(hvLoop); hvDraw();
 }
@@ -161,8 +162,8 @@ function hvLoop(now) {
 function hvTimes(n) { if (HV.times && HV.times.n === n && HV.times.of === HV.pic) return HV.times; const d = HV.pic.times || 100, N = HV.pic.n, at = k => Array.isArray(d) ? d[k % d.length] : d, L = Array.from({ length: n }, (_, s) => { let t = 0; for (let k = Math.floor(s * N / n); k < Math.floor((s + 1) * N / n); k++) t += at(k); return Math.max(20, t); }); L.all = L.reduce((a, b) => a + b, 0); L.n = n; L.of = HV.pic; return HV.times = L; }
 function hvEnd(done) { // done: it was hung; what is shown stays until the wall has it
   if (!HV.on) return; HV.on = false; hvMake.job++; clearTimeout(HV.later); clearTimeout(HV.plateT); cancelAnimationFrame(HV.raf); $('hvTouch').classList.add('hidden'); $('paintGal').classList.remove('wall', 'half'); document.body.classList.remove('hanging'); HV.toned.clear();
-  if (HV.wall) { const i = HV.i, m = LOB.me, F = LOB.B.picks.find(p => p.what === 'picture' && p.n === i); mirShift(0, 0); if (LOB.on) { if (done) Object.assign(m, { x: F.x + F.s * 2.1, z: F.z + F.c * 2.1, y: 0, pitch: 0 }); else Object.assign(m, HV.back); } const off = () => { clearInterval(HV.hold); HV.hold = null; hvBare(); HV.wall = false; for (const k in HV.tex) HV.tex[k].dispose(); HV.tex = {}; if (LD.tex.art) { wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; } LOB.bust++; };
-    if (HV.hold) clearInterval(HV.hold); if (!done) off(); else { const was = done.was, t = performance.now(); HV.hold = setInterval(() => { const w = WALL.list[i]; if (w !== was && w && w.p || performance.now() - t > 6000 || !LOB.on) off(); }, 100); } }
+  if (HV.wall) { const i = HV.i, m = LOB.me, F = LOB.B.picks.find(p => p.what === 'picture' && p.n === i); mirShift(0, 0); if (LOB.on) { if (done) Object.assign(m, { x: F.x + F.s * 2.1, z: F.z + F.c * 2.1, y: 0, pitch: 0 }); else Object.assign(m, HV.back); } const off = HV.off = () => { clearInterval(HV.hold); HV.hold = null; hvBare(); HV.wall = false; for (const k in HV.tex) HV.tex[k].dispose(); HV.tex = {}; if (LD.tex.art) { wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; } LOB.bust++; };
+    if (!done) off(); else { if (WALL.page !== 1) wallLoad(1); const was = done.was, t = performance.now(); HV.hold = setInterval(() => { const w = WALL.list[i]; if (w !== was && w && w.p || performance.now() - t > 6000 || !LOB.on) off(); }, 100); } }
 }
 // the letters of every frame, and what is sent or kept made of them. say: how far it is
 async function hangFinal(src, say) {

@@ -72,7 +72,7 @@ const BabelGal = (function () {
     else if (up && packed.length > ENTRY_MAX) { const n = Math.max(2, Math.min(meta.n - 1, Math.floor(meta.n * ENTRY_MAX * 0.95 / packed.length))); limit = { msg: 'Its books are ' + mb(packed.length) + ' even packed. The gallery takes at most ' + mb(ENTRY_MAX) + '.', label: meta.n > 2 ? 'Send ' + n + ' of its ' + meta.n + ' frames' : 'Make the frames smaller', fix: async () => { const s = meta.n > 2 ? fewer(text, meta, n) : await smaller(text, meta); await next(s.text, s.meta); } }; }
     return {
       title: name, here: o.here, limit, el: () => moving(f), across: meta.w, down: meta.h, max: FRAME_PAGES, what: GIFSAYS(up, meta.n),
-      pic: limit ? null : { kind: 'letters', n: meta.n, nx: meta.w, ny: meta.h, at: (k, x, y) => lettersAt(text, meta.w, meta.h, k)(x, y), times: meta.d, found: true }, build: async c => make(await textOf(c.frames), { w: c.gx, h: c.gy, n: meta.n, d: meta.d }, name, o),
+      pic: limit ? null : { kind: 'letters', n: meta.n, nx: meta.w, ny: meta.h, at: (k, x, y) => lettersAt(text, meta.w, meta.h, k)(x, y), times: meta.d }, build: async c => make(await textOf(c.frames), { w: c.gx, h: c.gy, n: meta.n, d: meta.d }, name, o),
       hang() { const q = wallPreview(lettersAt(text, meta.w, meta.h, 0), meta.w, meta.h, this.style); return { across: meta.w, down: meta.h, width: q.width, height: q.height, preview: q.preview }; },
       local: async hang => {
         const id = o.id || 'me' + Date.now().toString(36), extra = meta.n > 1 ? { frames: meta.n, shots: f.shots, fw: f.fw, fh: f.fh } : {};
