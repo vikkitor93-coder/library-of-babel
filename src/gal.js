@@ -108,8 +108,8 @@ const BabelGal = (function () {
   $('hgDraw').onclick = start;
   $('hgPhoto').onclick = () => { start(); $('ptPhoto').click(); };
   $('hgGif').onclick = () => { start(); BabelPaint.gif.open(); $('gfFile').click(); };
-  document.head.insertAdjacentHTML('beforeend', '<style>.gal-film{display:block;margin:0 auto;max-width:100%;image-rendering:auto;box-shadow:0 0 0 1px var(--brass)}#hangSheet .big2{margin-top:8px}#bHang{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 116px);z-index:3;display:none;min-height:44px;padding:0 18px;font:500 16px/1 var(--cond);white-space:nowrap}body.inlobby.ingal:not(.photo) #bHang{display:block}body.said #bHang{visibility:hidden}</style>');
-  { const b = document.createElement('button'); b.type = 'button'; b.id = 'bHang'; b.className = 'enamel'; b.textContent = 'Hang your own'; b.onclick = choose; document.body.appendChild(b); }
+  document.head.insertAdjacentHTML('beforeend', '<style>.gal-film{display:block;margin:0 auto;max-width:100%;image-rendering:auto;box-shadow:0 0 0 1px var(--brass)}#hangSheet .big2{margin-top:8px}#bHang{position:fixed;right:calc(var(--sr) + 8px);top:calc(var(--st) + 72px);z-index:3;display:none;width:60px;min-height:62px;padding:4px 2px;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:400 11px/1.12 var(--cond);letter-spacing:.03em}#bHang .i{width:22px;height:22px;color:var(--brass2)}body.inlobby.ingal:not(.photo) #bHang{display:flex}body.looking #bHang{opacity:.3}body #bHang.away{opacity:0;pointer-events:none}</style>');
+  { const b = document.createElement('button'); b.type = 'button'; b.id = 'bHang'; b.className = 'enamel'; b.innerHTML = '<svg class="i"><use href="#i-frame"/></svg><span>Hang<br>your own</span>'; b.setAttribute('aria-label', 'Hang your own'); b.onclick = choose; document.body.appendChild(b); }
   /*@dev*/
   async function testHang() { // a GIF made here, hung in your own lobby
     closeAll(); await P.open(); await BabelPaint.gif.load(BabelPaint.gif.testGif(16).buffer, 'turning-head.gif'); await BabelPaint.gif.go(true, { here: true }); $('pgTitle').value = 'Test GIF'; $('pgSend').click();
