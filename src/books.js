@@ -62,7 +62,7 @@ async function openBookAt(c, opt) {
 }
 // the panel with a book in it: b = { c (its place; null while it is looked up), content, runs, page, why, set, fb (a book of the front page: front.js) }
 function showBook(b, opt) {
-  if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b; wholeShow(false); spreadShow(false);
+  if (SK.on) skClose(); if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b; wholeShow(false); spreadShow(false);
   openSheet('reader'); $('why').classList.add('hidden'); readerHead();
   if (easyWanted(b) && !(opt && opt.real)) flowOpen(b, opt || {}); else { flowOff(); showPage(b.page); } saveSoon();
   if (typeof paintLook === 'function') paintLook(b);   // a book with a picture's cover offers the whole picture
@@ -136,8 +136,8 @@ function turnLeaf(from, to) {
 function bookMarked(b) { return !!b.marked || !!b.c && glow.list.some(m => m.vol === b.c.vol && m.shelf === b.c.shelf && m.side === b.c.side && BM.sEq(m.floor, b.c.floor) && BM.sEq(m.seg, b.c.seg)); }
 function showPage(p, turn) {
   const b = st.book; if (!b) return; p = Math.max(0, Math.min(BM.PAGES - 1, p | 0));
-  const go = turn && p !== b.page ? turnLeaf(b.page, p) : null; b.page = p;
-  $('pageText').innerHTML = pageHTML(b, b.page); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
+  if (WD.on) wdShut(); const go = turn && p !== b.page ? turnLeaf(b.page, p) : null; b.page = p;
+  $('pageText').innerHTML = pageHTML(b, b.page); skPage($('pageText'), b.page); wdDrawn(); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
   $('book').classList.toggle('marked', bookMarked(b)); $('rBook').classList.toggle('on', bookMarked(b));
   const left = b.page / (BM.PAGES - 1); $('book').style.setProperty('--lpx', (1.5 + left * 6.5).toFixed(1) + 'px'); $('book').style.setProperty('--rpx', (8 - left * 6.5).toFixed(1) + 'px');
   $('rPrev').disabled = b.page === 0; $('rNext').disabled = b.page === BM.PAGES - 1;
@@ -158,16 +158,16 @@ if (window.FONTS_READY) FONTS_READY.then(() => { faceW = 0; if (st.book) fitPage
   let sx = 0, sy = 0, on = false, tapT = 0, tapX = 0, tapY = 0; const pg = $('page');
   pg.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; on = true; });
   pg.addEventListener('pointerup', e => { if (!on || !st.book) return; on = false; const dx = e.clientX - sx, dy = e.clientY - sy, t = e.timeStamp;
-    if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
+    if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; if (!wdMouseWord(e)) zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
     if (!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) showPage(st.book.page + (dx < 0 ? 1 : -1), true); });
 })();
 // ---------- both pages: the whole opening on the screen at once, over either view. Even page numbers lie on the left (page 1 stands alone on the right); a tap goes back in at that spot ----------
 const SP = { on: false, p: 0, from: 0, swiped: false }, spEl = $('spread');
 const spLeft = p => p % 2 ? p : p - 1;
 function spreadDraw() {
-  const b = st.book, l = spLeft(SP.p), left = b.c ? $('rHeadL').textContent : '', right = $('rHeadR').textContent; if (!faceW) faceW = faceWidth();
+  if (WD.on) wdShut(); const b = st.book, l = spLeft(SP.p), left = b.c ? $('rHeadL').textContent : '', right = $('rHeadR').textContent; if (!faceW) faceW = faceWidth();
   const FS = 10, ROW = 13.2, k = FS / SET, leaf = p => { const none = p < 0 || p >= BM.PAGES; return `<div class="leaf${p % 2 ? ' verso' : ''}" data-p="${p}" style="width:${Math.ceil(FS * BM.COLS * faceW + 28)}px${none ? ';visibility:hidden' : ''}"><div class="rh"><span>${esc(left)}</span><span>${esc(right)}</span></div><div class="pb" style="width:${(FS * BM.COLS * faceW).toFixed(2)}px;height:${ROW * BM.LINES}px"><pre style="font-size:${SET}px;line-height:${(ROW / k).toFixed(3)}px;transform:scale(${k})">${none ? '' : pageHTML(b, p)}</pre></div><div class="ft"><span>${p + 1}</span></div></div>`; };
-  $('spBook').innerHTML = leaf(l) + leaf(l + 1); $('rPage').value = SP.p + 1; $('rPrev').disabled = l <= 0; $('rNext').disabled = l + 2 >= BM.PAGES; spreadFit();
+  $('spBook').innerHTML = leaf(l) + leaf(l + 1); if (SK.on) skPages(); wdDrawn(); $('rPage').value = SP.p + 1; $('rPrev').disabled = l <= 0; $('rNext').disabled = l + 2 >= BM.PAGES; spreadFit();
 }
 function spreadFit() { if (!SP.on) return; const s = $('spBook'); s.style.transform = 'none'; const w = s.offsetWidth, h = s.offsetHeight, k = Math.min((spEl.clientWidth - 12) / w, (spEl.clientHeight - 12) / h); s.style.transform = `translate(-50%,-50%) scale(${k.toFixed(5)})`; }
 function spreadShow(on) { SP.on = on; $('reader').classList.toggle('spread', on); levelShow(); $('rSpread').setAttribute('aria-pressed', on); if (!on) { $('spBook').innerHTML = ''; if (st.book && !RV.on) { $('rPrev').disabled = st.book.page === 0; $('rNext').disabled = st.book.page === BM.PAGES - 1; } } }
@@ -190,7 +190,7 @@ function wholeDraw() {
   if (!WB.view && c && WB.across === c.nx) { // the drawing fills the screen at first; the rest of the book is a drag or a pinch away
     const W = wbCv.clientWidth, H = wbCv.clientHeight, w = c.nx * BM.COLS, h = c.ny * BM.LINES * 2, k = Math.min((W - 8) / w, (H - 8) / h); WB.view = { x: (W - w * k) / 2, y: (H - h * k) / 2 - (c.page + 1 + lead) / c.nx * BM.LINES * 2 * k, k };
   }
-  WB.r = BabelWhole.render(st.book.content, WB.across, wbCv, Object.assign({}, WB.view, { lead })); $('wbN').textContent = WB.across; $('wbLess').disabled = WB.across <= 1; $('wbMore').disabled = WB.across >= 40;
+  WB.r = BabelWhole.render(st.book.content, WB.across, wbCv, Object.assign({}, WB.view, { lead })); $('wbN').textContent = WB.across; $('wbLess').disabled = WB.across <= 1; $('wbMore').disabled = WB.across >= 40; skWhole();
 }
 const wholeSoon = () => { if (!WB.raf) WB.raf = requestAnimationFrame(wholeDraw); };
 function levelShow() { const n = WB.on ? 2 : SP.on ? 1 : 0; $('reader').classList.toggle('out', n > 0); $('rLevels').querySelectorAll('[data-l]').forEach(b => { const on = +b.dataset.l === n; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }

@@ -131,6 +131,15 @@ The Listen button. It reads with the phone's own voice. None of what follows is 
   Salka (Icelandic), trained on Talromur (Reykjavik University), CC BY 4.0, https://repository.clarin.is/repository/xmlui/handle/20.500.12537/312
   eSpeak NG (the sounds of words), GPL 3.0 or later, https://github.com/espeak-ng/espeak-ng , also built for browsers as @diffusionstudio/piper-wasm 1.0.0
   ONNX Runtime Web 1.22.0 and 1.31.1, MIT, https://github.com/microsoft/onnxruntime
+
+
+The dictionaries. The page itself holds no words: small files are fetched, one or two at a time, from the game's own repository on GitHub (or from jsDelivr, which reads the same files) when someone looks a word up or opens a dictionary.
+
+  Wiktionary, English edition and Simple English edition, by their many contributors, Creative Commons Attribution-ShareAlike 4.0 (and the GNU Free Documentation License), https://en.wiktionary.org , https://simple.wiktionary.org . Shortened. The data and the dictionary volumes of the game are under the same licence, https://creativecommons.org/licenses/by-sa/4.0/
+  taken from the machine-readable copy at https://kaikki.org , made with wiktextract (Tatu Ylonen: Wiktextract: Wiktionary as Machine-Readable Structured Data, LREC 2022, pp. 1317-1325)
+  wordfreq by Robyn Speer (which words are common), data Creative Commons Attribution-ShareAlike 4.0, https://github.com/rspeer/wordfreq
+  The Intercontinental Dictionary Series, edited by Mary Ritchie Key and Bernard Comrie, 2023, Creative Commons Attribution 4.0, https://ids.clld.org (some words of Guarani, Mapudungun, Aymara, Hausa, Tongan)
+  World Loanword Database, edited by Martin Haspelmath and Uri Tadmor, 2009, Creative Commons Attribution 4.0, https://wold.clld.org (some words of Mapudungun, Hausa, Malagasy)
 -->
 <html lang="en">
 <head>
@@ -685,6 +694,42 @@ body.infront #toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0p
 @media (min-width:900px) and (min-height:521px){.sheet.lp{width:min(1240px,calc(100vw - 48px));margin-left:max(-620px,calc(24px - 50vw))}}
 @media (min-width:760px) and (min-height:521px),(min-width:600px) and (max-height:520px){.lp-main{display:grid;grid-template-columns:minmax(0,1fr) 348px;grid-template-rows:minmax(0,1fr) auto;gap:6px 0}.lp-view{grid-column:1;grid-row:1/3}.lp-view.hidden~*{grid-column:1/3}.lp-side{grid-column:2;grid-row:1;overflow:auto}.lp-bar{grid-column:2;grid-row:2}.lp.typing .lp-bar{display:flex}.lp.typing .lp-keys{display:flex}}
 #rLevels .lp-ink{flex:0 0 112px;width:112px;min-height:44px;padding:2px 26px 2px 8px;font:400 15px/1.2 var(--cond);color:var(--ink)}#rLevels .ac{flex-wrap:nowrap}#rLevels .ac span{white-space:nowrap;font-size:14px}
+/* ---------- search inside a book (search.js): the line lies over the reader's head, the list hangs from it ---------- */
+#rSeek{position:absolute;z-index:6;left:0;right:0;top:0;margin:0}#reader.seek>#rTrail{display:none}
+#skBar{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:calc(var(--st) + 5px) calc(var(--sr) + 6px) 4px calc(var(--sl) + 10px);color:var(--ivory);font-family:var(--cond);background:linear-gradient(180deg,#2b2722,#161412 42%,#100f0e);box-shadow:0 1px 0 #0b0a09,0 2px 0 var(--brass),0 3px 0 var(--brassd),0 6px 12px rgba(20,12,4,.4)}
+#skBar .a{flex:1 1 230px;display:flex;align-items:center;gap:6px}#skBar .a>.i{color:var(--brass2);width:21px;height:21px}
+#skBar .b{flex:1 1 220px;display:flex;align-items:center;justify-content:flex-end;gap:2px}
+#skIn{flex:1;min-width:0;width:auto;height:44px;padding:4px 10px;font:18px/1.3 var(--mono);color:var(--ink);background:var(--field);border-color:var(--brassd)}#skBar #skIn:focus-visible{outline:2px solid var(--brass2);outline-offset:-3px;box-shadow:none}
+#skBar button{background:none;box-shadow:none;border-color:transparent;color:var(--ivory);padding:0 9px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:15px}#skBar button .i{color:var(--brass2)}#skBar button:active{background:rgba(201,160,99,.28)}
+#skBar #skL{border-color:rgba(201,160,99,.55)}#skBar #skL.on{background:var(--brass);color:#1c140a;font-weight:500}#skBar #skBack{padding:0 10px 0 2px;margin-left:-8px;color:var(--brass2)}#skBar .hidden{display:none}
+#skN{flex:1;min-width:0;padding-left:4px;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ivory)}
+#skBox{display:flex;flex-direction:column;background:var(--grain),linear-gradient(180deg,#f0e7d4,#e9dec7) #ece2cd;color:var(--ink);margin-top:3px;box-shadow:0 10px 26px rgba(10,7,3,.5);overflow:hidden}
+#skOpt{flex:none;display:flex;gap:6px;padding:8px calc(var(--sr) + 10px) 6px calc(var(--sl) + 10px)}#skOpt button{flex:0 1 auto;padding:0 11px;font-size:14px;white-space:nowrap}#rSeek.low #skOpt{display:none}
+#skOut{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;outline:0;touch-action:pan-y;border-top:1px solid var(--line)}#skRows{position:relative}
+#skRows>p{margin:0;padding:14px calc(var(--sr) + 14px) 10px calc(var(--sl) + 14px);font:400 16px/1.45 var(--cond);color:var(--mute)}#skRows>#skFinder{margin:0 14px 14px;padding:0 16px}
+#skRows>button[data-i]{position:absolute;left:0;right:0;width:100%;height:58px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;display:flex;align-items:center;gap:10px;padding:0 calc(var(--sr) + 12px) 0 calc(var(--sl) + 14px);text-align:left}#skRows>button:active{background:#e0d3b6}#skRows>button.on{background:#f8f2e4;color:var(--ink);box-shadow:inset 4px 0 0 var(--ox)}
+#skRows .t{flex:1;min-width:0;font:400 16px/1.38 var(--serif,Georgia,serif);max-height:2.76em;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#skRows .t.raw{font:14px/1.5 var(--mono);max-height:3em;white-space:pre-wrap;word-break:break-all}
+#skRows .t b{font:inherit;font-weight:600;color:#141005;background:rgba(232,184,74,.72);border-radius:2px;padding:0 1px}#skRows .p{flex:none;font:400 15px/1 var(--cond);color:var(--ox);white-space:nowrap}
+#reader mark.sk{color:inherit;background:rgba(222,170,66,.5);border-radius:2px;padding:.1em 0;box-shadow:none;-webkit-box-decoration-break:clone;box-decoration-break:clone}#reader mark.sk.on{background:#e9ab2e;color:#141005;box-shadow:0 0 0 .1em var(--ox)}#reader.dim #flowText mark.sk:not(.on){background:rgba(214,160,60,.42);color:#fff4dc}
+#flowText a.sk span{background:rgba(222,170,66,.5)}#wbHits{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+#rBar #rSeekB{padding:2px 10px}
+@media (min-width:560px){#skBar{flex-wrap:nowrap}#skBar .a,#skBar .b{display:contents}#skBar #skX{order:9}#skIn{flex:1 1 200px}#skN{flex:0 1 auto;margin:0 12px 0 8px}#skBar #skBack{margin-left:2px}}
+@media (max-width:400px){#rCtl button{padding:2px 9px}#rBar input{width:54px}#rBar .of{padding:0 2px 0 5px}}
+@media (max-height:520px){#skBar{padding-top:calc(var(--st) + 2px);padding-bottom:2px}}
+@media (min-width:900px) and (min-height:521px){#skBar{border-radius:5px 5px 0 0}}
+/* ---------- the card that says what a word means (word.js): paper with a brass edge; on a phone a sheet from below, else beside the word ---------- */
+#rWord{position:absolute;z-index:8;margin:0;display:flex;flex-direction:column;color:var(--ink);background:var(--grain),linear-gradient(180deg,#fbf6ea,#f1e8d3) #f4ecd9;border-top:2px solid var(--brass);box-shadow:0 0 0 1px var(--brassd),0 10px 30px rgba(10,7,3,.5);overflow:hidden;font-family:var(--cond);border-radius:4px}
+@media (max-width:559px){#rWord{left:0;right:0;bottom:0;border-radius:0;box-shadow:0 0 0 1px var(--brassd),0 -8px 26px rgba(10,7,3,.45);padding-bottom:var(--sb)}#rWord.top{bottom:auto;top:0;padding:var(--st) 0 0;border-top:0;border-bottom:2px solid var(--brass)}}
+#rWord .h{flex:none;display:flex;align-items:center;padding:0 2px 0 14px;min-height:44px}#wdHead{flex:1;min-width:0;display:flex;align-items:baseline;gap:9px;white-space:nowrap;overflow:hidden}#wdHead b{font:600 21px/1.3 var(--serif,Georgia,serif);overflow:hidden;text-overflow:ellipsis}#wdHead span{font:400 15px/1 var(--serif,Georgia,serif);color:var(--mute)}#wdHead i{font:italic 400 16px/1 var(--serif,Georgia,serif);color:var(--mute)}
+#rWord .h button{flex:none;min-width:40px;min-height:44px;padding:0;border:0;background:none;color:var(--ox);display:grid;place-items:center}#rWord .h .hidden{display:none}#rWord .h .i{width:22px;height:22px}#rWord button:active{background:#e6d9bd}
+#wdText{flex:1 1 auto;min-height:20px;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 14px 6px;outline:0;font:400 16px/1.42 var(--serif,Georgia,serif)}#wdText ol{margin:0 0 5px;padding:0 0 0 1.25em}#wdText ol.o{list-style:none;padding:0}#wdText li{margin:0 0 2px}#wdText li i{color:var(--ox);font-size:.94em}#wdText p{margin:0 0 5px}#wdText p b{font:inherit;font-weight:600}
+#wdText .s,#wdText .n,#wdText .v{font:400 15px/1.5 var(--cond);color:var(--mute)}#wdText .v b{font-family:var(--serif,Georgia,serif);color:var(--ink)}#wdText .e{margin-top:9px;padding-top:7px;border-top:1px solid var(--line)}#wdText .q{font-style:italic}#wdBy{flex:none;padding:0 14px 1px;font:400 11.5px/15px var(--cond);color:var(--mute);text-align:right}#wdBy:empty{display:none}#wdBy a{color:var(--ox)}
+#wdText .w{display:inline;min-width:0;min-height:0;padding:0 1px;border:0;border-bottom:1px solid rgba(110,26,28,.5);border-radius:0;background:none;font:400 16px/1.4 var(--serif,Georgia,serif);color:var(--ox);position:relative;margin-right:5px}#wdText .w::after{content:"";position:absolute;inset:-7px -4px}
+#rWord .f{flex:none;display:flex;gap:6px;align-items:center;padding:4px 8px 5px;border-top:1px solid var(--line)}#rWord .f button{padding:0 10px;min-height:40px;font-size:14.5px;white-space:nowrap}#rWord .f .hidden{display:none}#wdLang{margin-left:auto;width:auto;flex:0 1 auto;max-width:132px;min-width:64px;min-height:40px;padding:2px 26px 2px 8px;font:400 14.5px/1.2 var(--cond);background-position:right 8px center}
+#reader mark.wd{color:#fff;background:var(--ox);border-radius:2px;padding:.1em .08em;margin:0 -.08em;-webkit-box-decoration-break:clone;box-decoration-break:clone}#reader.dim #flowText mark.wd{background:#e0b36a;color:#1b1c21}
+#reader mark.wr{color:inherit;background:rgba(201,160,99,.34);border-radius:1px;padding:0;box-shadow:0 .1em 0 #8f5145}#reader.dim #flowText mark.wr{color:#fff4dc}
+/* a held finger looks a word up; the device's own marking of text would come up at the same time */
+@media (hover:none),(pointer:coarse){#page,#flow,#spread{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 /* the lobby (lobby.js) */
 #lobFade{position:fixed;inset:0;background:#f3efe6;z-index:14;pointer-events:none;opacity:0;transition:opacity .22s}
 #bList{display:none!important}body.inlobby #bList{display:flex!important}
@@ -776,7 +821,7 @@ window.BabelKeys = (function () {
   'use strict';
   // localStorage, without the 'babel.look2.' in front. A name ending in * stands for every name that begins so
   const PROFILE = ['who', 'state', 'before-square', 'books', 'bm', 'finds', 'own', 'own.*', 'lay', 'life', 'read', 'lang', 'front', 'rbtemp', 'rbref', 'rblang', 'sent', 'recent',
-    'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'imm', 'roomTools', 'hung', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
+    'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'seek', 'wordlang', 'imm', 'roomTools', 'hung', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
     'freported', 'reported', 'seed', 'nonudge', 'open', 'timeRate',
     'giver', 'collas'];   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
@@ -1022,7 +1067,7 @@ function ftFold(s, at) {
   for (let k = 0; k < a.length; k++) { let r = ftSpell(a[k], a[k - 1], a[k + 1]); if (r === null) r = /[\p{L}\p{N}]/u.test(a[k]) ? '?' : '*'; if (at) for (let j = 0; j < r.length; j++) at.push(i); o += r; i += a[k].length; }
   return o;
 }
-const ftHard = s => s.replace(/\x01/g, ' '), frontFold = s => ftHard(ftFold(String(s).normalize('NFC')));
+const ftHard = s => s.replace(/\x01/g, ' '), frontFold = (s, at) => ftHard(ftFold(String(s).normalize('NFC'), at));
 const frontCant = s => { const bad = new Set(), a = [...String(s).normalize('NFC')]; a.forEach((c, k) => { if (ftSpell(c, a[k - 1], a[k + 1]) === null) bad.add(c); }); return [...bad]; };   // the letters that cannot be spelled out
 
 // ---------------------------------------------------------------- lines
@@ -1151,7 +1196,7 @@ function frontSet(src, meta) {
 const ftWords = t => t.split(/[\s\u2014]+|--+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
 
 // ---------------------------------------------------------------- pages -> blocks
-// blocks [{ k, t, p }]: k 'h' heading, 'p' paragraph, 'c' centred line, 'v' kept lines (t has \n; the contents also have toc: [{ t, p }]), 'b' break. pages [{ p, b, c }]: page p begins in block b at
+// blocks [{ k, t, p, s }]: s = where in the book its first letter stands, k 'h' heading, 'p' paragraph, 'c' centred line, 'v' kept lines (t has \n; the contents also have toc: [{ t, p }]), 'b' break. pages [{ p, b, c }]: page p begins in block b at
 // letter c of its t. Pages without text are left out. With the source text the blocks have the real letters, without it those of the page
 function frontFlow(str, first, last, src) {
   const blocks = [], pages = []; let cur = null, foot = 99, full = false;
@@ -1160,13 +1205,13 @@ function frontFlow(str, first, last, src) {
     for (let l = 0; l < FT.LINES; l++) {
       const at = p * FT.PAGE + l * 80, raw = str.slice(at, at + 80), line = raw.trimEnd(); if (!line) { gap++; continue; } if (ftIsNoise(raw)) break;
       const t = line.trimStart(), ind = line.length - t.length, top = l === 0, fresh = top && foot > 2, mid = ind > 9 && ind === ftMid(t); let c = 0;
-      const add = (k, x) => { blocks.push(cur = { k, t: k === 'toc' ? '' : t, p }); if (x) Object.assign(cur, x); };
+      const add = (k, x) => { blocks.push(cur = { k, t: k === 'toc' ? '' : t, p, s: at + ind }); if (x) Object.assign(cur, x); };
       const more = sep => { c = cur.t.length + sep.length; cur.t += sep + t; };
-      if (ind === 6) { const m = /^(.+?)(?: +\.)* +(\d+)$/.exec(t) || [0, t, 0], e = { t: m[1], p: m[2] - 1 }; if (!cur || !cur.toc) { blocks.push(cur = { k: 'v', t: '', p, toc: [] }); } else { c = cur.t.length + 1; cur.t += '\n'; } cur.t += e.t + ' ... ' + (e.p + 1); cur.toc.push(e); }
+      if (ind === 6) { const m = /^(.+?)(?: +\.)* +(\d+)$/.exec(t) || [0, t, 0], e = { t: m[1], p: m[2] - 1 }; if (!cur || !cur.toc) { blocks.push(cur = { k: 'v', t: '', p, s: at + ind, toc: [] }); } else { c = cur.t.length + 1; cur.t += '\n'; } cur.t += e.t + ' ... ' + (e.p + 1); cur.toc.push(e); }
       else if (ind === 0 && cur && cur.k === 'p' && !gap && !fresh) more(ftJoin(cur.t, full));
       else if (ind < 8) add('p');
       else if (mid) { if (t === '* * *') add('b'); else if (gap > 1) add('h'); else if (!gap && !top && cur.k === 'h' && was >= 0) more(ftJoin(cur.t, false)); else add('c'); }
-      else { const s = ' '.repeat(ind - 8) + t; if (cur && cur.k === 'v' && !cur.toc && gap < 2 && !fresh) { const sep = gap ? '\n\n' : '\n'; c = cur.t.length + sep.length; cur.t += sep + s; } else { blocks.push(cur = { k: 'v', t: s, p }); } }
+      else { const s = ' '.repeat(ind - 8) + t; if (cur && cur.k === 'v' && !cur.toc && gap < 2 && !fresh) { const sep = gap ? '\n\n' : '\n'; c = cur.t.length + sep.length; cur.t += sep + s; } else { blocks.push(cur = { k: 'v', t: s, p, s: at + ind }); } }
       if (seen < 0) { pages.push({ p, b: blocks.length - 1, c }); seen = l; } was = l; gap = 0; full = line.length === 80 && !t.includes(' ');
     }
     foot = was < 0 ? 99 : FT.LINES - 1 - was;
@@ -1299,7 +1344,7 @@ function ftInflate(d) {
   return Uint8Array.from(out);
 }
 const frontPack = src => require('zlib').deflateRawSync(Buffer.from(src, 'utf8'), { level: 9, memLevel: 9 }).toString('base64');   // Node only
-if (typeof module !== 'undefined') module.exports = { FT, frontUnzip, frontUnpack, frontPack, frontSet, frontFlow, frontFold, frontPlain, frontCant, ftParse, ftInflate, ftIsNoise, ftNoise, ftWrap, ftListed };
+if (typeof module !== 'undefined') module.exports = { FT, ftTitle, frontUnzip, frontUnpack, frontPack, frontSet, frontFlow, frontFold, frontPlain, frontCant, ftParse, ftInflate, ftIsNoise, ftNoise, ftWrap, ftListed };
 
 // GENERATED from books/*.txt by tools/front-books.js: change the texts there, not here. z = the packed source text (frontUnpack in front-type.js)
 const FRONT_BOOKS = [
@@ -1708,6 +1753,341 @@ const FRONT_CURIOS = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = { LIFE, FRONT_CURIOS };
 
+// GENERATED by tools/dict/use.sh: version test of the dictionaries (refs/dictionaries/test-<part>). A line of langs: code, name, its own name, continent, where, words, volumes, volumes of common words,
+// written in Latin letters on the pages, a short word list, other sources, the part with its words, the part with its volumes
+const DICT_DATA = { name: "test", also: 2, langs: `en|English||0|Britain, Ireland, North America, Australia|779441|87|4||||0|1
+de|German|Deutsch|0|Germany, Austria, Switzerland|142808|11|1||||2|4
+fr|French|français|0|France, Belgium, Switzerland, Canada, West Africa|123241|9|1||||3|5
+es|Spanish|español|0|Spain, Latin America|136091|9|1||||2|5
+it|Italian|italiano|0|Italy, Switzerland|168500|12|1||||1|5
+pt|Portuguese|português|0|Portugal, Brazil, Angola, Mozambique|89742|8|1||||3|5
+nl|Dutch|Nederlands|0|Netherlands, Belgium|89293|7|1||||4|2
+ru|Russian|русский|0|Russia|99444|8|1||||0|4
+uk|Ukrainian|українська|0|Ukraine|47837|5|1||||3|5
+be|Belarusian|беларуская|0|Belarus|26277|3|1||||6|6
+pl|Polish|polski|0|Poland|129389|12|1||||3|4
+cs|Czech|čeština|0|Czechia|62348|4|1||||4|6
+sk|Slovak|slovenčina|0|Slovakia|25073|2|||||6|7
+hu|Hungarian|magyar|0|Hungary|68343|6|1||||4|5
+ro|Romanian|română|0|Romania, Moldova|106817|6|1||||4|6
+bg|Bulgarian|български|0|Bulgaria|49995|5|1||||3|5
+sh|Serbo-Croatian|srpskohrvatski|0|Serbia, Croatia, Bosnia, Montenegro|85691|6|1||||4|6
+sl|Slovene|slovenščina|0|Slovenia|15750|2|||||7|7
+mk|Macedonian|македонски|0|North Macedonia|50758|3|1||||4|6
+sq|Albanian|shqip|0|Albania, Kosovo|19088|2|||||7|7
+el|Greek|ελληνικά|0|Greece, Cyprus|47605|4|1||||4|5
+sv|Swedish|svenska|0|Sweden, Finland|78542|6|1||||3|5
+da|Danish|dansk|0|Denmark|39781|3|1||||6|6
+nb|Norwegian (Bokmål)|norsk bokmål|0|Norway|31374|3|1||||0|6
+nn|Norwegian (Nynorsk)|norsk nynorsk|0|Norway|26788|2|||||6|7
+is|Icelandic|íslenska|0|Iceland|28583|2|||||5|7
+fo|Faroese|føroyskt|0|Faroe Islands|11650|1|||||7|7
+fi|Finnish|suomi|0|Finland|204280|15|1||||2|3
+et|Estonian|eesti|0|Estonia|19631|2|||||6|7
+lv|Latvian|latviešu|0|Latvia|23984|3|1||||5|7
+lt|Lithuanian|lietuvių|0|Lithuania|17935|2|||||6|7
+ga|Irish|Gaeilge|0|Ireland|31835|3|1||||6|7
+gd|Scottish Gaelic|Gàidhlig|0|Scotland|11860|1|||||7|7
+cy|Welsh|Cymraeg|0|Wales|25391|2|||||6|7
+eu|Basque|euskara|0|Basque Country|9679|1|||||6|7
+ca|Catalan|català|0|Catalonia, Andorra|47035|4|1||||5|6
+gl|Galician|galego|0|Galicia|32644|3|1||||5|6
+mt|Maltese|Malti|0|Malta|12043|1|||||7|7
+zh|Chinese|中文|1|China, Taiwan, Singapore|178235|14|1|1|||1|3
+ja|Japanese|日本語|1|Japan|112180|9|1|1|||2|4
+ko|Korean|한국어|1|Korea|52612|4|1|1|||3|5
+hi|Hindi|हिन्दी|1|India|33185|3|1|1|||5|6
+ur|Urdu|اردو|1|Pakistan, India|13700|1||1|||7|7
+bn|Bengali|বাংলা|1|Bangladesh, India|14217|1||1|||7|7
+pa|Punjabi|ਪੰਜਾਬੀ|1|India, Pakistan|9163|1||1|||7|7
+mr|Marathi|मराठी|1|India|12464|1||1|||7|7
+gu|Gujarati|ગુજરાતી|1|India|8330|1||1|||7|7
+te|Telugu|తెలుగు|1|India|18304|2||1|||7|7
+ta|Tamil|தமிழ்|1|India, Sri Lanka|14260|2||1|||5|7
+kn|Kannada|ಕನ್ನಡ|1|India|4441|1||1|||7|7
+ml|Malayalam|മലയാളം|1|India|13006|1||1|||7|7
+ne|Nepali|नेपाली|1|Nepal|3484|1||1|||7|7
+si|Sinhala|සිංහල|1|Sri Lanka|2888|1||1|||7|7
+th|Thai|ไทย|1|Thailand|23434|2||1|||4|7
+lo|Lao|ລາວ|1|Laos|6857|1||1|||7|7
+km|Khmer|ខ្មែរ|1|Cambodia|12217|1||1|||7|7
+my|Burmese|မြန်မာ|1|Myanmar|10372|1||1|||7|7
+vi|Vietnamese|Tiếng Việt|1|Vietnam|47208|3|1||||6|6
+id|Indonesian|bahasa Indonesia|1|Indonesia|40316|4|1||||6|6
+ms|Malay|bahasa Melayu|1|Malaysia, Brunei, Singapore|19943|2|||||7|7
+jv|Javanese|basa Jawa|1|Java|4307|1||1|||6|7
+tl|Tagalog||1|Philippines|35565|3|1||||3|6
+ar|Arabic|العربية|1|Middle East, North Africa|35802|3|1|1|||4|6
+he|Hebrew|עברית|1|Israel|23272|2||1|||5|7
+fa|Persian|فارسی|1|Iran, Afghanistan|25554|2||1|||6|7
+ps|Pashto|پښتو|1|Afghanistan, Pakistan|5080|1||1|||7|7
+kmr|Kurdish (Northern)|Kurmancî|1|Turkey, Syria, Iraq|8702|1|||||7|7
+tr|Turkish|Türkçe|1|Turkey, Cyprus|45518|4|1||||5|6
+az|Azerbaijani|azərbaycanca|1|Azerbaijan, Iran|20135|2|||||6|7
+hy|Armenian|հայերեն|1|Armenia|27030|2||1|||5|7
+ka|Georgian|ქართული|1|Georgia|33904|3|1|1|||5|6
+kk|Kazakh|қазақша|1|Kazakhstan|18324|2||1|||6|7
+uz|Uzbek|oʻzbekcha|1|Uzbekistan|10678|1|||||7|7
+ky|Kyrgyz|кыргызча|1|Kyrgyzstan|8580|1|||||7|7
+mn|Mongolian|монгол|1|Mongolia|11130|1|||||7|7
+bo|Tibetan|བོད་སྐད|1|Tibet|5209|1||1|||7|7
+sw|Swahili|Kiswahili|2|Tanzania, Kenya, Uganda, Congo|12796|1|||||7|7
+ha|Hausa||2|Nigeria, Niger|4986|1||||12|7|7
+yo|Yoruba|Yorùbá|2|Nigeria, Benin|6060|1|||||7|7
+am|Amharic|አማርኛ|2|Ethiopia|3686|1||1|||7|1
+om|Oromo|Afaan Oromoo|2|Ethiopia, Kenya|1444|1|||1||7|6
+so|Somali|Soomaali|2|Somalia, Djibouti|1713|1|||1||7|7
+ti|Tigrinya|ትግርኛ|2|Eritrea, Ethiopia|1517|1||1|1||7|7
+zu|Zulu|isiZulu|2|South Africa|3365|1|||||7|7
+xh|Xhosa|isiXhosa|2|South Africa|3341|1|||||7|7
+af|Afrikaans||2|South Africa, Namibia|11151|1|||||7|7
+st|Sotho|Sesotho|2|Lesotho, South Africa|1031|1|||1||7|7
+ny|Chichewa||2|Malawi, Zambia|1801|1|||1||7|7
+mg|Malagasy||2|Madagascar|5750|1||||2|7|7
+ln|Lingala|lingála|2|Congo|1680|1|||1||7|7
+wo|Wolof||2|Senegal, Gambia|1034|1|||1||7|7
+nv|Navajo|Diné bizaad|3|United States|9938|1|||||7|7
+nci|Nahuatl (Classical)|Nāhuatlahtōlli|3|Mexico|3029|1|||||7|0
+ht|Haitian Creole|kreyòl ayisyen|3|Haiti|2747|1|||||7|7
+chr|Cherokee|ᏣᎳᎩ|3|United States|3297|1||1|||7|7
+oj|Ojibwe|Anishinaabemowin|3|Canada, United States|1998|1|||||7|2
+kl|Greenlandic|kalaallisut|3|Greenland|3049|1|||||7|7
+qu|Quechua|Runasimi|4|Peru, Bolivia, Ecuador|2844|1|||||6|7
+gug|Guarani|avañeʼẽ|4|Paraguay, Bolivia|2513|1||||1|7|7
+ay|Aymara|aymar aru|4|Bolivia, Peru|1223|1|||1|1|7|7
+arn|Mapudungun||4|Chile, Argentina|3104|1||||12|7|7
+mi|Māori|te reo Māori|5|New Zealand|18227|2|||||7|7
+haw|Hawaiian|ʻōlelo Hawaiʻi|5|Hawaii|3916|1|||||7|7
+sm|Samoan|gagana Sāmoa|5|Samoa|1007|1|||1||3|7
+to|Tongan|lea fakatonga|5|Tonga|2098|1||||1|7|7
+tpi|Tok Pisin||5|Papua New Guinea|2010|1|||||7|7
+la|Latin|lingua Latina|6|Rome|53207|5|1||||2|6
+grc|Ancient Greek|Ἑλληνική|6|Greece|24744|3|1||||4|6`.split('\n').map(l => { const f = l.split('|'), P = ['Europe', 'Asia', 'Africa', 'North America', 'South America', 'Oceania', 'Old languages']; return { code: f[0], name: f[1], own: f[2] || f[1], part: P[f[3]], where: f[4], words: +f[5], vols: +f[6], common: +f[7], latin: !!f[8], list: !!f[9], src: [...f[10]].map(Number), at: +f[11], bat: +f[12] }; }) };
+
+// =====================================================================
+// Dictionaries as books: the words of one volume -> its 410 pages. No DOM; also loaded by Node (tools/dict/pack.js, which cuts a dictionary into volumes with the same code).
+// A volume's text decides where it stands in the library, so what is made here may never change for a version of the data that is out: change nothing below without a new
+// version of the data (DICT_DATA). test/dict.js holds the sums of some volumes.
+//   dictArts(text)         the lines of a volume's file (word, Latin letters, kind, meaning ... between tabs) -> the articles, in their order
+//   dictSet(arts, meta)    -> { str, first, last, words, toc, flow, spots }: as frontSet gives them. flow: the reading view, with the real letters. spots: where each article begins
+//   dictFit(arts, from)    how many articles from this one on fill a volume
+// The page: the first and the last word of the page and its number at the top, a rule, two columns of 38 letters; what goes on after the first line of an article stands two letters in.
+// =====================================================================
+const DB = { W: 38, GAP: 4, TOP: 2, FIRST: 2, ROWS: 38 };   // FIRST: the page index of the first page with words (0 = title, 1 = how to read it)
+const DB_KIND = { n: 'n.', v: 'v.', a: 'adj.', r: 'adv.', pn: 'pron.', pp: 'prep.', po: 'postp.', c: 'conj.', i: 'interj.', nu: 'num.', N: 'prop.', ph: 'phr.', pr: 'proverb', 'x-': 'prefix', '-x': 'suffix', '-x-': 'affix', 'x-x': 'affix', d: 'det.', ar: 'article', pt: 'particle', ct: 'contr.', ab: 'abbr.', ch: 'char.', sy: 'sign', l: 'letter', rt: 'root', cl: 'counter' };
+const DBT = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? require('./front-type.js') : { get frontFold() { return frontFold; }, get frontCant() { return frontCant; }, get ftTitle() { return ftTitle; } };
+// letters of the languages of the world that the library's spelling (front-type.js) does not know, and what comes nearest
+const DB_ROUGH = (() => { const m = {}; '\u0253b \u0257d \u0199k \u01b4y \u0294\' \u02c0\' \u0241\' \u0242\' \u0268i \u026ai \u0269i \u0289u \u028au \u028bv \u0272ny \u0273n \u0263gh \u0283sh \u0292zh \u028ely \u027er \u027br \u027dr \u0279r \u0280r \u0282sh \u0290zh \u0288t \u0256d \u0250a \u0251a \u0252o \u0264o \u026fu \u0265w \u026d1l \u026bl \u026clh \u026eldh \u0278f \u03b2b \u03c7kh \u028cu \u0275o \u0261g \u0260g \u029bg \u0262g \u0127h \u0295\' \u01c0| \u01c1|| \u01c2| \u01c3! \u02d0 \u02b0h \u02b7w \u02b2y \u207fn \u02e0 \u02c8 \u02cc \u0237j \u025ce \u025ae \u029dy \u0255sh \u0291zh \u00f8o \u0111d \ua78c\' \u02bb\' \u1d7bi \u0180b \u019ap \u01a5p \u01adt \u0276oe \u0258e \u0271m \u0274n'.split(' ').forEach(x => { const c = [...x][0], t = x.slice(c.length).replace('1l', 'l'); m[c] = t; const C = c.toUpperCase(); if (C !== c && C.length === 1) m[C] = t.charAt(0).toUpperCase() + t.slice(1); }); return m; })();
+const dbRough = s => /[\u0180-\u02e0\u03b2\u03c7\u1d7b\u207f\ua78b\ua78c]/.test(s) ? [...s].map(c => c in DB_ROUGH && DBT.frontCant(c).length ? DB_ROUGH[c] : c).join('') : s;
+// the library's spelling of a text; letters it has none for are left out
+function dbFold(s) { const f = DBT.frontFold; if (/^[ -~]*$/.test(s)) return s; s = dbRough(s); const bad = DBT.frontCant(s); if (bad.length) { const b = new Set(bad); s = [...s.normalize('NFC')].filter(c => !b.has(c)).join('').replace(/\(\s*[,;]?\s*\)|\[\s*\]|"\s*"/g, '').replace(/\s+([,;.)])/g, '$1'); } return f(s).replace(/\s+/g, ' ').trim(); }
+const dbHead = (word, latin) => (word = dbRough(word), DBT.frontCant(word).length ? latin ? dbFold(latin) : '' : DBT.frontFold(word).replace(/\s+/g, ' ').trim());   // how the word stands on the page; '' = it cannot
+const dbKey = head => head.toLowerCase().replace(/[^a-z0-9]+/g, '') || head;
+function dictArts(text) {
+  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1]); out.push(a = { word: f[0], latin: f[1], head, key: dbKey(head), kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
+}
+const dbKinds = (a, fold) => a.kinds.map(([k, m]) => { const n = m.map(fold).filter(Boolean), q = DB_KIND[k]; return (q ? q + ' ' : '') + (n.length > 1 ? n.map((x, i) => (i + 1) + '. ' + x.replace(/[.;]$/, '')).join('; ') : (n[0] || '').replace(/[.;]$/, '')); }).join('. -- ') + '.';
+const dbLetter = k => /^[a-z]/.test(k) ? k[0].toUpperCase() : '0-9';
+function dbLines(a) { // an article in lines of one column
+  const out = []; let cur = '', w = DB.W; const cut = () => { out.push(out.length ? '  ' + cur : cur); cur = ''; w = DB.W - 2; };
+  for (let t of (a.head + ', ' + dbKinds(a, dbFold)).split(' ')) { if (cur && cur.length + 1 + t.length <= w) { cur += ' ' + t; continue; } if (cur) cut(); while (t.length > w) { cur = t.slice(0, w); t = t.slice(w); cut(); } cur = t; } if (cur) cut(); return out;
+}
+// articles into columns and pages, from article `from` on. put(page, column, row, text) and at(article, page, column, row) are told where everything goes; -> the first article that has no room
+function dbLay(arts, from, pages, put, at) {
+  let p = 0, c = 0, y = 0, was = ''; const next = () => { y = 0; if (++c > 1) { c = 0; p++; } };
+  for (let i = from; i < arts.length; i++) {
+    const a = arts[i], L = dbLines(a), s = dbLetter(a.key), sign = s !== was && (s > was || !was), S = { p, c, y };
+    if (sign) { if (y && y + 5 > DB.ROWS) next(); }
+    else if (y && DB.ROWS - y < Math.min(2, L.length)) next();
+    const h = sign ? (y ? 3 : 2) : 0; let q = p, d = c, r = y + h; const need = L.length - (DB.ROWS - r); if (need > 0) { const more = Math.ceil(need / DB.ROWS); q = p + ((c + more) >> 1); } if (q >= pages) { void S; return i; }
+    if (sign) { was = s; const t = '- ' + s + ' -'; if (put) put(p, c, y + (y ? 1 : 0), ' '.repeat((DB.W - t.length) >> 1) + t); if (at) at(-1, p, c, y, s, i); y += h; }
+    if (at) at(i, p, c, y); for (const l of L) { if (y >= DB.ROWS) next(); if (put) put(p, c, y, l); y++; } if (y >= DB.ROWS) next(); void d;
+  }
+  return arts.length;
+}
+const dictFit = (arts, from) => dbLay(arts, from || 0, 410 - DB.FIRST) - (from || 0);
+function dictSet(arts, meta) {
+  const blank = ' '.repeat(80), P = 410, page = Array.from({ length: P }, () => null), rows = p => page[p] || (page[p] = Array.from({ length: 40 }, () => ['', ''])), toc = [], spots = [], blocks = [], pages = []; let last = DB.FIRST;
+  const end = dbLay(arts, 0, P - DB.FIRST, (p, c, y, t) => { rows(p + DB.FIRST)[y + DB.TOP][c] = t; last = p + DB.FIRST; }, (i, p, c, y, s, j) => {
+    p += DB.FIRST; if (i < 0) { toc.push({ t: s, p }); blocks.push({ k: 'h', t: s, p }); if (!pages.length || pages[pages.length - 1].p !== p) pages.push({ p, b: blocks.length - 1, c: 0 }); return; } void j;
+    const a = arts[i], h = a.word + (a.latin && a.latin !== a.word ? ' (' + a.latin + ')' : ''); spots.push([p, (y + DB.TOP) * 80 + c * (DB.W + DB.GAP)]); blocks.push({ k: 'p', t: h + ', ' + dbKinds(a, x => x), p, h: a.word.length, a: i }); if (!pages.length || pages[pages.length - 1].p !== p) pages.push({ p, b: blocks.length - 1, c: 0 });
+  }); if (end < arts.length) throw new Error('too many words for one volume');
+  // the words at the head of each page
+  const on = new Map(); spots.forEach((s, i) => { const q = on.get(s[0]); if (q) q[1] = i; else on.set(s[0], [i, i]); }); let shown = 0; const out = [], line = s => { if (s.length > 80) throw new Error('a line is too long: ' + s); return s.padEnd(80); }, short = s => s.length > 30 ? s.slice(0, 27) + '...' : s;
+  const T = DBT.ftTitle(meta), H = dbHow(meta);
+  for (let p = 0; p < P; p++) { const r = page[p]; if (!r) { for (let y = 0; y < 40; y++) out.push(p === 0 ? line(T[y] || '') : p === 1 ? line(H[y] || '') : blank); continue; }
+    const q = on.get(p) || [shown, shown], a = short(arts[q[0]].head), b = short(arts[q[1]].head), n = String(p + 1); shown = q[1]; let top = a.padEnd((80 - n.length) >> 1) + n; top = top.padEnd(80 - b.length) + b; r.forEach((x, y) => out.push(y === 0 ? line(top) : y === 1 ? '-'.repeat(80) : line(x[0].padEnd(DB.W + DB.GAP) + x[1]))); }
+  const str = out.join(''); if (str.length !== 1312000) throw new Error('the volume has ' + str.length + ' letters');
+  return { str, toc: toc.length > 1 ? toc : [], first: DB.FIRST, last, words: arts.length, flow: { blocks, pages }, spots };
+}
+function dbHow(meta) { // page 2
+  const mid = t => ' '.repeat(Math.max(0, (80 - t.length) >> 1)) + t, o = ['', '', '', '', mid('HOW TO READ THIS BOOK'), ''], par = t => { let c = ''; for (const w of dbFold(t).split(' ')) { if (c.length + w.length + 1 > 60) { o.push(' '.repeat(10) + c); c = ''; } c += (c ? ' ' : '') + w; } o.push(' '.repeat(10) + c, ''); };
+  par('The words stand in the order of the alphabet, as they are spelled here: spaces, hyphens and accents do not count. At the head of each page stand its first and its last word.');
+  par('This library has only the letters of the Latin alphabet, without accents. ' + (meta.latin ? 'The words of this language are written in letters of its own; here they stand as they are spelled in Latin ones. ' : '') + 'The view Easy read shows every word as it is really written.');
+  par('n. noun, v. verb, adj. adjective, adv. adverb, pron. pronoun, prep. preposition, conj. conjunction, interj. interjection, num. number, det. determiner, phr. phrase, abbr. abbreviation, prop. a proper name.');
+  if (meta.about) par(meta.about); for (const c of meta.credits || []) par(c); return o;
+}
+// what stands on the title page and on page 2 of volume k (from 1) of n. ed: 'c' the common words, 'v' all of them. l: the language as DICT_DATA has it
+function dictMeta(l, ed, k, n, words) {
+  const vol = n > 1 ? (ed === 'c' ? 'The common words, volume ' : 'Volume ') + k + ' of ' + n : ed === 'c' ? 'The common words' : '', num = String(words).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return { title: l.name + (l.list ? ' Word List' : ' Dictionary'), by: vol, year: '', credit: 'Words and meanings from Wiktionary, the free dictionary. Licence CC BY-SA 4.0. See page 2.', latin: l.latin,
+    about: (l.code === 'en' ? 'English words, explained in English. ' : l.name + ' words, explained in English. ') + (l.list ? 'A short list, not a dictionary: free sources have only ' + num + ' words of this language.' : 'This volume has ' + num + ' of them.'),
+    credits: ['Source: Wiktionary, the free dictionary (wiktionary.org), written by its many contributors' + (l.code === 'en' ? ', in its English and its Simple English edition' : '') + '; October 2026, shortened. Licence: Creative Commons Attribution-ShareAlike 4.0 (creativecommons.org/licenses/by-sa/4.0). This book is under the same licence.']
+      .concat((l.src || []).includes(1) ? ['Also: The Intercontinental Dictionary Series, edited by Mary Ritchie Key and Bernard Comrie, 2023 (ids.clld.org), CC BY 4.0.'] : [], (l.src || []).includes(2) ? ['Also: World Loanword Database, edited by Martin Haspelmath and Uri Tadmor, 2009 (wold.clld.org), CC BY 4.0.'] : []) };
+}
+const dictSum = str => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
+if (typeof module !== 'undefined') module.exports = { dbRough, dictMeta, dictSum, dictArts, dictSet, dictFit, dbHead, dbKey, dbFold, DB_KIND };
+
+// =====================================================================
+// Dictionaries: looking a word up. No DOM here. The data lies in small files in the game's own repository (refs/dictionaries/..., made by tools/dict),
+// is fetched only when somebody looks something up or opens a dictionary, and stays on the device. The word itself never leaves it: what is asked for is the
+// file with the part of the alphabet that holds the word.
+//   DICT.look(word, lang)  -> { word, lang, name, state: 'ok' | 'none' | 'away' | 'off', say, entries, near, credit, link }    never throws
+//   DICT.near(word, lang)  -> words spelled alike        DICT.langs(), DICT.has(lang)        DICT.kind  'full' | 'sample'
+// A file is text, one entry a line, its parts between tabs:  word, kind, Latin letters, sound, meaning, meaning ...    or, for a word that only points to another:  word, >how, base
+// The lines stand in the order of DICT.key(word): the word as the library's pages spell it (front-type.js), letters and figures only, small.
+// =====================================================================
+const DICT = (function () {
+  'use strict';
+  const D = typeof window !== 'undefined' && window.DICT_TEST ? window.DICT_TEST : typeof DICT_DATA !== 'undefined' ? DICT_DATA : { name: '', langs: [] }, FTY = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? require('./front-type.js') : { frontFold, frontCant, frontUnzip, ftInflate }, rough = typeof dbRough !== 'undefined' ? dbRough : require('./dict-book.js').dbRough;
+  const KIND = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb', pn: 'pronoun', pp: 'preposition', po: 'postposition', c: 'conjunction', i: 'interjection', nu: 'number', N: 'name', ph: 'phrase', pr: 'proverb', 'x-': 'prefix', '-x': 'suffix', '-x-': 'part of a word', 'x-x': 'part of a word',
+    d: 'determiner', ar: 'article', pt: 'particle', ct: 'contraction', ab: 'abbreviation', ch: 'character', sy: 'sign', l: 'letter', rt: 'root', cl: 'counting word', ro: 'in Latin letters' };
+  const PARTS = ['Europe', 'Asia', 'Africa', 'North America', 'South America', 'Oceania', 'Old languages'], CREDIT = 'Wiktionary, CC BY-SA 4.0', full = () => !!D.name || !!W.DICT_BASE, W = typeof window !== 'undefined' ? window : {};
+  const byCode = new Map(D.langs.map(l => [l.code, l]));
+
+  // ---------- the order of the words ----------
+  // as the pages of the library spell it: schön -> schoen, þú -> thu, кот -> kot. Letters they have no spelling for stay what they are
+  const MARKS = /[\u0591-\u05c7\u0610-\u061a\u064b-\u065f\u0670\u0640\u200b-\u200f\u00ad]/g, REST = /[^\p{L}\p{M}\p{N}]+/gu;
+  function key(w) {
+    let s = String(w).normalize('NFC').toLowerCase(); if (/^[a-z0-9]*$/.test(s)) return s; s = rough(s.replace(MARKS, ''));
+    let o = s; if (!/^[ -~]*$/.test(s)) o = FTY.frontCant(s).length ? [...s].map(c => { const r = FTY.frontFold(c); return r === '?' || r === '*' ? c : r; }).join('') : FTY.frontFold(s);
+    const k = o.toLowerCase().replace(REST, ''); return k || s.trim();
+  }
+  const less = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  // the last of the sorted list L that is not after k
+  const under = (L, k) => { let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; if (L[m] <= k) a = m + 1; else b = m; } return a - 1; };
+
+  // ---------- the files: from the device, else from the net ----------
+  const CACHE = 'babel-dict', REPO = 'vikkitor93-coder/library-of-babel';
+  // the data lies in a few parts, refs/dictionaries/<version>-<part> (none over 50 MB, or the second place would not take it). A version that is out never changes. Read from GitHub; when GitHub does not
+  // give it, from jsDelivr, which reads GitHub
+  const PLACES = [(at, p) => 'https://raw.githubusercontent.com/' + REPO + '/refs/dictionaries/' + D.name + '-' + at + '/' + p, (at, p) => 'https://cdn.jsdelivr.net/gh/' + REPO + '@refs%2Fdictionaries%2F' + D.name + '-' + at + '/' + p];
+  const partOf = path => { const f = path.split('/'); if (f[0] === 'a') return D.also; const l = byCode.get(f[0] === 'b' ? f[1] : f[0]); return f[0] === 'b' ? l.bat : l.at; };
+  const mem = new Map(), KEEP = 24;   // the last pieces read, unpacked
+  const off = () => !!(W.claude && typeof W.claude.use === 'function');   // inside the Claude app the page may not reach other sites
+  const away = code => Object.assign(new Error(code), { code });
+  async function bytes(path) {
+    const from = W.DICT_BASE ? [W.DICT_BASE + path] : PLACES.map(f => f(partOf(path), path)), name = from[0]; let c = null; try { c = await caches.open(CACHE); const r = await c.match(name); if (r) return new Uint8Array(await r.arrayBuffer()); } catch (e) { }
+    let why = 'away';
+    for (const url of from) {
+      const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
+      try { const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop.signal }); if (!r.ok) { if (r.status === 429) why = 'often'; continue; } const b = new Uint8Array(await r.arrayBuffer()); if (c) c.put(name, new Response(b)).catch(() => { }); return b; } catch (e) { } finally { clearTimeout(t); }
+    }
+    throw away(why);
+  }
+  const unzip = b => typeof frontUnzip !== 'undefined' ? frontUnzip(b) : FTY.frontUnzip(b);
+  function file(path) { // the text of one file
+    let p = mem.get(path); if (p) { mem.delete(path); mem.set(path, p); return p; }
+    p = full() ? bytes(path).then(unzip) : Promise.resolve(DICT_SAMPLE[path] || ''); mem.set(path, p); p.catch(() => mem.delete(path)); if (mem.size > KEEP) mem.delete(mem.keys().next().value); return p;
+  }
+  const inflate = async b => { try { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } catch (e) { return FTY.ftInflate(b); } }, kindOf = () => full() ? 'full' : 'sample';
+  const index = async lang => { const t = await file(lang + '/i.z'); return t.keys || JSON.parse(t); };
+  const lines = new Map();   // the lines of a piece, with their keys worked out as they are needed
+  async function piece(lang, n) { const p = lang + '/' + n + '.z', t = await file(p); let x = lines.get(p); if (!x) { x = { l: t.split('\n').filter(Boolean), k: [] }; lines.set(p, x); if (lines.size > KEEP) lines.delete(lines.keys().next().value); } return x; }
+  const keyAt = (x, i) => x.k[i] != null ? x.k[i] : (x.k[i] = key(x.l[i].slice(0, x.l[i].indexOf('\t'))));
+  async function find(lang, k) { // every line with this key
+    const I = await index(lang), n = under(I.keys, k); if (n < 0) return []; const x = await piece(lang, n); let a = 0, b = x.l.length; while (a < b) { const m = (a + b) >> 1; if (keyAt(x, m) < k) a = m + 1; else b = m; }
+    const out = []; for (; a < x.l.length && keyAt(x, a) === k; a++) out.push(x.l[a]); return out;
+  }
+
+  // ---------- one entry ----------
+  const LISTS = { '=1': 'The Intercontinental Dictionary Series', '=2': 'World Loanword Database' };
+  function entry(line, lang) {
+    const f = line.split('\t'), to = f[1][0] === '>';
+    return to ? { lang, word: f[0], latin: '', sound: '', kind: '', mean: [], base: { word: f[2], how: f[1].slice(1) || 'form of' }, via: null, source: 'Wiktionary' }
+      : { lang, word: f[0], latin: f[2], sound: f[3], kind: LISTS[f[1]] ? '' : KIND[f[1]] || f[1], mean: f.slice(4), base: null, via: null, source: LISTS[f[1]] || 'Wiktionary' };
+  }
+  const bare = w => String(w == null ? '' : w).normalize('NFC').replace(/[\u00ad\u200b-\u200f]/g, '').replace(/[\u2018\u2019\u02bc]/g, '\'').replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
+  async function get(w, lang) { // the entries of a word, best first
+    const L = (await find(lang, key(w))).map(l => entry(l, lang)), low = w.toLowerCase(), first = w[0] !== low[0] && w.slice(1) === low.slice(1);   // "The" at the beginning of a sentence is also "the"
+    const rank = e => e.word === w || first && e.word === low ? 0 : e.word.toLowerCase() === low ? 1 : 2; const S = L.map((e, i) => [rank(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), n = S.filter(x => !x[0]).length; return (n ? S.slice(0, n + 4) : S).map(x => x[2]);   // the word itself, and a few written almost like it
+  }
+  async function follow(L, lang) { // what a form points to stands right behind it; a form of a form goes one step on
+    const out = [], seen = new Set(), had = new Set(), put = e => { const k = [e.word, e.kind, e.mean[0] || '', e.base ? e.base.word : ''].join('\t'); if (had.has(k)) return; had.add(k); out.push(e); }, self = new Set(L.map(e => e.word));
+    for (const e of L) {
+      put(e); if (!e.base || seen.has(e.base.word) || seen.size > 3) continue; seen.add(e.base.word); const via = { word: e.word, how: e.base.how };
+      let B = []; try { B = (await get(e.base.word, lang)).filter(x => x.word === e.base.word); const own = B.filter(x => x.mean.length), on = !own.length && B.find(x => x.base && !self.has(x.base.word)); if (on) B = (await get(on.base.word, lang)).filter(x => x.word === on.base.word && x.mean.length); else B = own; } catch (x) { if (!out.some(q => q.mean.length)) throw x; B = []; }
+      B.slice(0, 5).forEach(x => put(Object.assign(x, { via })));
+    }
+    return out;
+  }
+
+  // ---------- looking up ----------
+  const link = w => 'https://en.wiktionary.org/wiki/' + encodeURIComponent(w.replace(/ /g, '_'));
+  async function look(word, lang) {
+    lang = lang || 'en'; const l = byCode.get(lang), w = bare(word), a = { word: w, lang, name: l ? l.name : '', state: 'none', say: '', entries: [], near: [], credit: CREDIT, link: link(w) };
+    if (off()) return Object.assign(a, { state: 'off', say: 'The dictionaries are on the public page. This app cannot reach them.' });
+    if (!l) return Object.assign(a, { state: 'off', say: 'There is no dictionary for this language.' }); if (!w) return Object.assign(a, { say: 'There is no word here.' });
+    try {
+      let L = await get(w, lang); const s = /^(.{2,})'s?$/i.exec(w); if (!L.length && s) L = await get(s[1], lang);   // the cat's
+      a.entries = (await follow(L.slice(0, 14), lang)).slice(0, 24); if (a.entries.length) { a.state = 'ok'; const o = [...new Set(a.entries.map(e => e.source))].filter(x => x !== 'Wiktionary'); if (o.length) a.credit = (a.entries.some(e => e.source === 'Wiktionary') ? CREDIT + '; ' : '') + o.join(' and ') + ', CC BY 4.0'; a.link = link(a.entries[0].word); return a; }
+      a.near = await near(w, lang); a.say = 'Not in the ' + l.name + ' dictionary.'; return a;
+    } catch (e) { return Object.assign(a, { state: 'away', say: e.code === 'often' ? 'Too many requests from here just now. Try again in a few minutes.' : 'This part of the dictionary is not on this device yet, and the net cannot be reached.' }); }
+  }
+  // how many letters have to be changed, put in, left out or swapped; more than most: most + 1
+  function apart(a, b, most) {
+    if (Math.abs(a.length - b.length) > most) return most + 1; let p2 = null, p = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) { const c = [i]; let low = i; for (let j = 1; j <= b.length; j++) { let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (p2 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1); c.push(v); if (v < low) low = v; } if (low > most) return most + 1; p2 = p; p = c; }
+    return p[b.length];
+  }
+  async function near(word, lang) { // from the commonest words of the language, and from the words around it in the alphabet
+    lang = lang || 'en'; if (!byCode.has(lang) || off()) return []; const k = key(bare(word)), most = k.length < 5 ? 1 : 2, got = new Map(); if (!k) return [];
+    const take = (w, q, order) => { const d = apart(k, q, most); if (d <= most && (d || w !== word)) { const v = d * 1e6 + (w[0] === word[0] ? 0 : 2e5) + order, old = got.get(w); if (old == null || v < old) got.set(w, v); } };
+    try { const t = await file(lang + '/w.z'); t.split('\n').forEach((w, i) => { if (w && Math.abs(w.length - k.length) < 4) take(w, key(w), i); }); } catch (e) { }
+    try { const I = await index(lang), x = await piece(lang, Math.max(0, under(I.keys, k))); x.l.forEach((l, i) => take(l.slice(0, l.indexOf('\t')), keyAt(x, i), 1e5 + (l.includes('\t>') ? 5e4 : 0))); } catch (e) { }
+    return [...got].sort((a, b) => a[1] - b[1]).slice(0, 8).map(x => x[0]);
+  }
+  // ---------- is it a word at all: one file of marks for a language (a Bloom filter: about 1 in 1,000 is wrongly called a word), and one small file that says in which languages ----------
+  const ALSO = 64, hash = (k, seed) => { let h = 0x811c9dc5 ^ seed; for (let i = 0; i < k.length; i++) { h = Math.imul(h ^ k.charCodeAt(i), 0x01000193); } h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); return (h ^ h >>> 13) >>> 0; };
+  const spots = (k, n) => { const a = hash(k, 1), b = hash(k, 2) | 1, o = []; for (let i = 0; i < 10; i++) o.push(((a + Math.imul(i, b)) >>> 0) % n); return o; };
+  const marks = new Map();
+  async function many(words, lang) { // -> { word as asked: true }
+    lang = lang || 'en'; const o = {}; if (!byCode.has(lang) || off()) return o; let p = marks.get(lang);
+    if (!p) { p = kindOf() === 'full' ? bytes(lang + '/b.z').then(inflate) : index(lang).then(async I => { const s = new Set(); for (let i = 0; i < I.keys.length; i++) { const x = await piece(lang, i); x.l.forEach((l, j) => s.add(keyAt(x, j))); } return s; }); marks.set(lang, p); p.catch(() => marks.delete(lang)); }
+    let b; try { b = await p; } catch (e) { return o; } for (const w of words) { const k = key(bare(w)); if (k && (b instanceof Set ? b.has(k) : spots(k, b.length * 8).every(i => b[i >> 3] >> (i & 7) & 1))) o[w] = true; } return o;
+  }
+  async function also(word) { // -> [{ code, name }], at most 12, in the order of DICT.langs()
+    const k = key(bare(word)); if (!k || off() || kindOf() !== 'full') return []; let t; try { t = await file('a/' + hash(k, 7) % ALSO + '.z'); } catch (e) { return []; }
+    const i = t.startsWith(k + '\t') ? 0 : t.indexOf('\n' + k + '\t') + 1; if (!i && !t.startsWith(k + '\t')) return []; const e = t.indexOf('\n', i); return [...t.slice(i + k.length + 1, e < 0 ? undefined : e)].map(c => D.langs[c.charCodeAt(0) - 35]).filter(Boolean).slice(0, 12).map(l => ({ code: l.code, name: l.name }));
+  }
+  // ---------- as books: a volume of a dictionary is a book like any other, its text decides where it stands (dict-book.js). id: dict<version>-<language>-<c: the common words, v: all><volume> ----------
+  const item = id => {
+    const m = /^dict([a-z0-9]+)-([a-z]+)-([cv])(\d+)$/.exec(id || ''), l = m && m[1] === String(D.name || '') && byCode.get(m[2]); if (!l) return null; const ed = m[3], k = +m[4], n = ed === 'c' ? l.common || 0 : l.vols || 0; if (k < 1 || k > n) return null;
+    const a = dictMeta(l, ed, k, n, 0); return { id, kind: 'dict', slip: l.name, vol: true, home: '', fill: 'blank', seed: 1, dict: { code: l.code, ed, k, n }, ed: [{ lang: 'en', name: 'English', title: a.title + (a.by ? ', ' + a.by.charAt(0).toLowerCase() + a.by.slice(1) : ''), by: '', year: '', note: l.where, credit: a.credit }] };
+  };
+  const bookId = (code, ed, k) => 'dict' + D.name + '-' + code + '-' + ed + k;
+  // the volumes of one language: [{ ed, vols: [id, ...] }], the common words first
+  const books = code => { const l = byCode.get(code), ids = (ed, n) => Array.from({ length: n || 0 }, (_, i) => bookId(code, ed, i + 1)); return l ? [{ ed: 'c', vols: ids('c', l.common) }, { ed: 'v', vols: ids('v', l.vols) }].filter(x => x.vols.length) : []; };
+  async function volume(id) { // the book, as FP.book gives it
+    const it = item(id); if (!it) throw new Error('This page does not have this dictionary.'); if (off()) throw new Error('The dictionaries are on the public page. This app cannot reach them.');
+    const { code, ed, k, n } = it.dict, l = byCode.get(code), e = it.ed[0]; let t; try { t = await file('b/' + code + '/' + ed + k + '.z'); } catch (x) { throw new Error(x.code === 'often' ? 'too many requests from here just now. Try again in a few minutes.' : 'this volume is not on this device yet, and the net cannot be reached.'); }
+    const arts = dictArts(t), s = dictSet(arts, dictMeta(l, ed, k, n, arts.length)), flow = s.flow; delete s.flow;
+    return Object.assign({ key: id + '|en', id, lang: 'en', kind: 'dict', fill: 'blank', ed: e, title: e.title, by: '', src: null, arts, mkFlow: () => flow, code }, s);
+  }
+  // where a word stands: { id, page, run: [from, to] }, or null. In the common words first
+  async function where(code, word) {
+    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const h = [a.word, dbKey(dbHead(a.word, a.latin))];
+    const I = await index(code); for (const ed of ['c', 'v']) { const V = I.books[ed]; if (!V) continue; const k = Math.max(0, under(V.map(v => v[0]), h[1])) + 1; for (const j of [k, k - 1]) { if (j < 1) continue; const id = bookId(code, ed, j), B = await FP.book(id, 'en'), i = B.arts.findIndex(a => a.word === h[0]); if (i >= 0) { const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].head.length)] }; } } }
+    return null;
+  }
+  // a volume that was taken from its shelf in the library: known by its title page
+  function byTitle(head) {
+    const w = head.replace(/\s+/g, ' ').trim(); for (const l of D.langs) { const t = frontFold(l.name.toUpperCase()) + (l.list ? ' WORD LIST' : ' DICTIONARY'); if (!w.startsWith(t)) continue; const m = /[Vv]olume (\d+) of (\d+)/.exec(w), ed = /common words/.test(w) ? 'c' : 'v'; return bookId(l.code, ed, m ? +m[1] : 1); } return null;
+  }
+  return { item, books, volume, where, byTitle, credits: true, look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
+})();
+if (typeof module !== 'undefined') module.exports = DICT; else window.DICT = DICT;
+
 // The front page, first part: the shelf, the slips and the card. It runs before three.js has been asked for (FRONT.md), so it stands in the first moments and can be looked at while the
 // library is built. What needs the library (reading, walking there, own texts, place codes) is in front.js, inside the app: it takes over with FP.act; a tap that comes earlier waits in FP.wait.
 const FP = (function () {
@@ -1771,7 +2151,7 @@ const FP = (function () {
     for (const b of all) if (!used.has(b.id) && !b.vol) out[rows.includes(b.home) ? b.home : 'A'].push(b);
     const L = (out[row] || []).filter(b => !fp.hidden(b.id)); return row === 'A' ? L.concat([NEWBOOK]) : L;
   };
-  fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || fp.temp.filter(o => o.id === id).map(ownItem)[0] || null;   // temp: real books fetched and not (yet) on a shelf (realbooks.js)
+  fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || fp.temp.filter(o => o.id === id).map(ownItem)[0] || typeof DICT !== 'undefined' && DICT.item(id) || null;   // temp: real books fetched and not (yet) on a shelf (realbooks.js)
   // may this one be edited, moved and taken away here? What was added on this phone: always. What came with the page: only in the site author's builds
   fp.can = b => b.kind !== 'new' && !fp.given(b.id) && (fp.dev || (b.kind === 'own' || b.kind === 'find') && !fp.pub.has(b.id));
   fp.ed = (b, lang) => b.ed.find(e => e.lang === (lang != null ? lang : fp.lang[b.id])) || b.ed[0];
@@ -1782,9 +2162,9 @@ const FP = (function () {
   fp.meta = (b, e) => Object.assign({ id: b.id, fill: b.fill, seed: b.seed }, e, b.kind === 'life' && fp.life ? { title: lifeTitle(), by: '' } : {});
   fp.titlePage = (b, e) => { const a = ftTitle(fp.meta(b, e)); let s = ''; for (let l = 0; l < FT.LINES; l++) s += (a[l] || '').padEnd(FT.COLS); return s; };
   fp.book = (id, lang) => {
-    const b = fp.item(id); if (!b || !/^(book|life|own|row)$/.test(b.kind)) return Promise.reject(new Error('This book is no longer on its shelf.'));
+    const b = fp.item(id); if (!b || !/^(book|life|own|row|dict)$/.test(b.kind)) return Promise.reject(new Error('This book is no longer on its shelf.'));
     const e = fp.ed(b, lang), key = id + '|' + e.lang; let m = fp.mem.find(x => x.key === key);
-    if (!m) { m = { key, p: (async () => { if (b.kind === 'row') { const v = b.row.v, str = await fp.rowText(b); fp.pages.set(key, [v.first, v.last, v.words]); return { key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: e.title, by: e.by, src: null, str, toc: v.toc, first: v.first, last: v.last, words: v.words }; } const src = await fp.source(b, e), meta = fp.meta(b, e), s = frontSet(src, meta); fp.pages.set(key, [s.first, s.last, s.words]); return Object.assign({ key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: meta.title, by: e.by, src }, s); })() }; m.p.catch(() => { fp.mem = fp.mem.filter(x => x !== m); }); }
+    if (!m) { m = { key, p: (async () => { if (b.kind === 'dict') { const B = await DICT.volume(id); fp.pages.set(key, [B.first, B.last, B.words]); return B; } if (b.kind === 'row') { const v = b.row.v, str = await fp.rowText(b); fp.pages.set(key, [v.first, v.last, v.words]); return { key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: e.title, by: e.by, src: null, str, toc: v.toc, first: v.first, last: v.last, words: v.words }; } const src = await fp.source(b, e), meta = fp.meta(b, e), s = frontSet(src, meta); fp.pages.set(key, [s.first, s.last, s.words]); return Object.assign({ key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: meta.title, by: e.by, src }, s); })() }; m.p.catch(() => { fp.mem = fp.mem.filter(x => x !== m); }); }
     fp.mem = [m].concat(fp.mem.filter(x => x !== m)).slice(0, 3); return m.p;
   };
   fp.forget = id => { fp.mem = fp.mem.filter(x => x.key.split('|')[0] !== id); for (const k of [...fp.pages.keys()]) if (k.split('|')[0] === id) fp.pages.delete(k); };
@@ -1850,7 +2230,7 @@ const FP = (function () {
     if (on && !still) { const s = box.querySelector('.fs-x'), l = on.offsetLeft, r = l + on.offsetWidth, m = 30; if (l - m < s.scrollLeft) s.scrollTo({ left: l - m, behavior: 'smooth' }); else if (r + m > s.scrollLeft + s.clientWidth) s.scrollTo({ left: r + m - s.clientWidth, behavior: 'smooth' }); }
   };
   // one section for every shelf there is now
-  const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (s.id !== 'fnRow' && !want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } for (const id of ['fnRow', 'fnEnd']) if ($(id)) box.appendChild($(id)); };   // found.js's own row stays last
+  const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (!/^(fn|dc)Row$/.test(s.id) && !want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } for (const id of ['dcRow', 'fnRow', 'fnEnd']) if ($(id)) box.appendChild($(id)); };   // found.js's own row stays last
   fp.draw = row => { if (fp.view !== 'books') { if (fp.home) fp.home(); if (fp.after) fp.after(); return; } sections(); for (const r of row && fp.rowList().includes(row) ? [row] : fp.rowList()) { const old = $('fp' + r).querySelector('.fs-x'), x = old ? old.scrollLeft : null; shelf(r); const s = $('fp' + r).querySelector('.fs-x'), on = s.querySelector('.on'); if (x != null) s.scrollLeft = x; if (on && (on.offsetLeft < s.scrollLeft || on.offsetLeft + on.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2; $('fp' + r).classList.toggle('hidden', !fp.items(r).length); } if (fp.after) fp.after(); };
   fp.card = card; fp.fit = fit;
   fp.do = (what, id, from) => { if (fp.act) return fp.act(what, id); fp.wait = [what, id]; if (from) { from.classList.add('busy'); from.textContent = 'One moment\u2026'; } };
@@ -1865,7 +2245,7 @@ const FP = (function () {
   if (document.fonts && document.fonts.load) document.fonts.load('600 17px Slip').then(() => { if (fp.on) document.querySelectorAll('#fpRows .slip>span').forEach(fit); }).catch(() => {});
   $('fpRows').innerHTML = '<section class="fs" id="fpA"></section><section class="fs" id="fpB"></section>';
   $('fpRows').addEventListener('click', e => {
-    const b = e.target.closest('button'), sec = b && b.closest('.fs'); if (!sec || sec.id === 'fnRow') return; const row = sec.id.slice(2);
+    const b = e.target.closest('button'), sec = b && b.closest('.fs'); if (!sec || /Row$/.test(sec.id)) return; const row = sec.id.slice(2);
     if (b.classList.contains('fb')) fp.pick(row, b.dataset.id); else if (b.dataset.lang != null) { fp.lang[fp.sel[row]] = b.dataset.lang; put('lang', fp.lang); fp.draw(row); } else if (b.dataset.do) fp.do(b.dataset.do, fp.sel[row], b);
   });
   $('fp').addEventListener('scroll', () => fp.spots(), { passive: true });
@@ -1874,7 +2254,7 @@ const FP = (function () {
   const add = document.createElement('button'); add.type = 'button'; add.id = 'fpAdd'; add.textContent = '+ Add a book'; add.onclick = () => fp.do('paste', 'new'); $('fpTop').appendChild(add);
   return fp;
 })();
-Object.assign(window, { FP, FT, FRONT_BOOKS, FRONT_CURIOS, FRONT_SERIES, LIFE, frontUnzip, frontUnpack, frontSet, frontFlow, frontFold, frontPlain });
+Object.assign(window, { FP, FT, FRONT_BOOKS, FRONT_CURIOS, FRONT_SERIES, LIFE, frontUnzip, frontUnpack, frontSet, frontFlow, frontFold, frontCant, frontPlain });
 
 // The English that the packing of passages learns from (share.js): everyday sentences, and pieces of books long out of copyright (R. L. Stevenson,
 // The Bottle Imp; Mark Twain, Captain Stormfield; H. G. Wells, A Vision of Judgment; Lewis Carroll, What the Tortoise Said to Achilles).
@@ -2876,7 +3256,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 #whole,#rLevels{display:none}#reader.whole>#whole{display:block;flex:1;min-height:0;position:relative;margin:0}#wbCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #reader.out>#rLevels{display:flex;flex:none;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:0;margin-bottom:0;padding:4px 6px;background:#1d1a17;color:var(--ivory);font:400 15px/1 var(--cond)}
 #rLevels div{display:flex;align-items:center;gap:4px}#rLevels button{min-width:44px;min-height:44px;background:none;box-shadow:none;color:var(--ivory);border-color:rgba(201,160,99,.55);padding:0 10px}#rLevels button.on{background:var(--brass);color:#1c140a;font-weight:500}#rLevels b{min-width:2em;text-align:center}#reader:not(.whole) #rLevels .ac{display:none}
-#reader.whole>#page,#reader.whole>#flow,#reader.whole>#rThin,#reader.whole>#rType,#reader.whole>#rTrail,#reader.whole>#rWhere,#reader.whole>#why,#reader.whole #rCtl>:not(#rMoreB){display:none!important}#reader.whole #rCtl{justify-content:flex-end}
+#reader.whole>#page,#reader.whole>#flow,#reader.whole>#rThin,#reader.whole>#rType,#reader.whole>#rTrail,#reader.whole>#rWhere,#reader.whole>#why,#reader.whole #rCtl>:not(#rMoreB,#rSeekB){display:none!important}#reader.whole #rCtl{justify-content:flex-end}
 #reader.out>#rWhole{display:none}
 #spread{display:none}#reader.spread>#spread{display:block;flex:1;min-height:0;position:relative;overflow:hidden;margin:0;touch-action:none;cursor:zoom-in}#spBook{position:absolute;left:50%;top:50%;display:flex;transform-origin:50% 50%}#spBook .leaf{flex:none;padding-top:1px}
 #reader.spread>#page,#reader.spread>#flow,#reader.spread>#rThin,#reader.spread>#rType,#reader.spread>#rTrail,#reader.spread>#rWhere,#reader.spread>#why,#reader.spread #rZoom,#reader.spread #rView,#reader.spread #rAa{display:none!important}#reader.spread.flow #rPrev,#reader.spread.flow #rNext{display:flex}
@@ -2909,6 +3289,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <input id="rPage" type="number" inputmode="numeric" min="1" max="410" value="1" aria-label="Page"><span class="of">of 410</span>
     <button type="button" id="rNext" aria-label="Next page"><svg class="i"><use href="#i-next"/></svg></button>
     <span class="sp"></span>
+    <button type="button" id="rSeekB" aria-label="Search in this book"><svg class="i"><use href="#i-find"/></svg></button>
     <button type="button" id="rZoom">Zoom</button>
     <button type="button" id="rView" class="hidden">Real page</button>
     <button type="button" id="rMoreB" aria-haspopup="dialog">More</button></div>
@@ -3116,7 +3497,7 @@ textarea.out{font:13px/1.35 var(--mono);height:150px}
       <div class="row"><button type="button" id="dExport">Export notes + captures</button><button type="button" id="dRecExp">Export recording</button><button type="button" id="dReplay">Replay recording</button><button type="button" id="dLog">Error log</button></div>
       <textarea class="out hidden" id="dOut" aria-label="Output"></textarea>
       <div class="row"><button type="button" id="dCopyOut" class="hidden">Copy</button><button type="button" id="dApply" class="hidden">Load this state</button></div></div>
-    <div class="card"><b>Self-tests</b><div class="row"><button type="button" id="dTest">Run self-tests</button><button type="button" id="dFront">Check the books of the front page</button><button type="button" id="dEasy">A book in easy read</button><button type="button" id="dEasyShelf">A shelf book in easy read</button><button type="button" id="dSpread">A shelf book, both pages</button><button type="button" id="dWhole">A shelf book, every page</button></div><div id="testOut" class="small"></div></div>
+    <div class="card"><b>Self-tests</b><div class="row"><button type="button" id="dTest">Run self-tests</button><button type="button" id="dFront">Check the books of the front page</button><button type="button" id="dEasy">A book in easy read</button><button type="button" id="dEasyShelf">A shelf book in easy read</button><button type="button" id="dSpread">A shelf book, both pages</button><button type="button" id="dWhole">A shelf book, every page</button><button type="button" id="dSeek">Search in a book</button><button type="button" id="dSeekSet">Search in three volumes</button></div><div id="testOut" class="small"></div></div>
   </div>
 </section>
 <div id="markLayer" class="hidden"><div id="markTip" class="enamel">Drag a box around the problem</div><div id="markBox" class="hidden"></div></div>
@@ -3711,6 +4092,39 @@ function oldPlace(m) {
   return { f: now.floor, s: now.seg, steps, plain: plainSteps };
 }
 
+// ---------- search inside a book ----------
+// The letters of the book in one long string, without its blanks, and the place of each letter. A passage is looked for in the same form, and only then are the blanks between its letters
+// compared: at the end of a line (a page, too) a word may go on or a new one begin, so both count there. So one rule serves a book of noise, a found text whose lines are cut anywhere, and a
+// text set in lines. how: 0 = small letters, 1 = the letters as they are, 2 = small letters without the second one of ae, oe, ue, aa where the text itself has a single letter (soft: the places
+// of those, in order)
+const seekBooks = new Map(); let seekIdx = [];
+function seekIndex(key, how) {
+  const id = key + '|' + how, had = seekIdx.find(x => x.id === id); if (had) return had;
+  const { C, soft, cut } = seekBooks.get(key), L = new Uint8Array(N), P = new Uint32Array(N); let n = 0, k = 0;
+  for (let i = 0; i < N; i++) { const c = C[i]; if (c === 0) continue; if (how === 2 && soft[k] === i) { k++; continue; } P[n] = i; L[n++] = how !== 1 && c >= 33 && c <= 58 ? c + 64 : c + 32; }
+  const x = { id, n, cut, C: how === 2 ? C : null, P: n < N / 2 ? P.slice(0, n) : P, s: new TextDecoder('latin1').decode(L.subarray(0, n)) }; seekIdx = [x].concat(seekIdx).slice(0, 3); return x;
+}
+const seekWord = c => c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122;
+// what stands between letter k and the next: 0 = nothing, 1 = blanks, 2 = the end of a line, which may be either (not in a book whose lines end where words end: cut; after a double dash also when the line stops short: such words are cut there)
+function seekGap(x, k) { const P = x.P, b = P[k + 1]; let a = P[k]; if (x.C && a + 1 < b && x.C[a + 1]) a++; const over = Math.floor(a / BM.COLS) !== Math.floor(b / BM.COLS); return b - a === 1 ? over ? x.cut ? 1 : 2 : 0 : over && k > 0 && x.s.charCodeAt(k) === 45 && x.s.charCodeAt(k - 1) === 45 ? 2 : 1; }
+// f: { q: the letters, gap: after which of them (numbers from 0, in order) a blank stands }
+function seekIn(x, f, words, out) {
+  const q = f.q, m = q.length, G = new Uint8Array(m); for (const g of f.gap) G[g] = 1;
+  for (let i = x.s.indexOf(q); i >= 0;) {
+    let ok = true; for (let j = 0; ok && j < m - 1; j++) { const g = seekGap(x, i + j); ok = g === 2 || g === G[j]; }
+    if (ok && words) ok = !(i > 0 && seekWord(x.s.charCodeAt(i)) && seekWord(x.s.charCodeAt(i - 1)) && seekGap(x, i - 1) === 0) && !(i + m < x.n && seekWord(x.s.charCodeAt(i + m - 1)) && seekWord(x.s.charCodeAt(i + m)) && seekGap(x, i + m - 1) === 0);
+    if (ok) { let e = x.P[i + m - 1] + 1; if (x.C && e < N && x.C[e] && !(i + m < x.n && x.P[i + m] === e)) e++; out.push(x.P[i], e); } i = x.s.indexOf(q, ok ? i + m : i + 1);
+  }
+}
+function seekAll(m) {
+  const all = [], one = []; for (const f of m.forms) { if (!f.q) continue; const o = []; seekIn(seekIndex(m.key, m.exact ? 1 : f.soft ? 2 : 0), f, m.words, o); if (o.length) one.push(o); }
+  if (one.length < 2) return Uint32Array.from(one[0] || []);
+  for (const o of one) for (let i = 0; i < o.length; i += 2) all.push([o[i], o[i + 1]]); all.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const out = []; let end = -1; for (const [s, e] of all) if (s >= end) { out.push(s, e); end = e; } return Uint32Array.from(out);
+}
+// the words around a hit: [before, itself, after]
+function seekAround(C, s, e) { const t = (a, b) => BM.textOf(C, Math.max(0, a), Math.min(N, b)).replace(/ +/g, ' '); return [t(s - 60, s), t(s, Math.min(e, s + 160)), t(e, e + 120)]; }
+
 let LAY = BM.DEF; // current library layout (shelves, books per shelf)
 function setLayout(L) { if (L && L.shelves > 0 && L.perShelf > 0) LAY = { shelves: L.shelves | 0, perShelf: L.perShelf | 0 }; }
 function coordsOk(c) { return c && Number.isInteger(c.side) && c.side >= 0 && c.side < 2 && c.shelf >= 0 && c.shelf < LAY.shelves && c.vol >= 0 && c.vol < LAY.perShelf; }
@@ -3797,6 +4211,12 @@ self.onmessage = function (e) {
       case 'pow10': post({ id, ok: true, v: p10(m.k) }); return;
       case 'occ': { // every place a passage occurs in a book
         const s = BM.textOf(m.content, 0, N), out = []; let i = s.indexOf(m.p); while (i >= 0 && out.length < 200) { out.push([i, i + m.p.length]); i = s.indexOf(m.p, i + 1); } post({ id, ok: true, runs: out }); return; }
+      case 'seek': { // search in a book: m.key names it; the first time also content (or c, its place); forms: see seekIn. Without forms: only get ready. snips: for so many hits also the words around them; around: only the words around these places
+        if (m.content || m.c) { let C = m.content; if (!C) { const A = BM.coordsToAddr(m.c, LAY); if (!A) { post({ id, ok: false, beyond: true, error: 'Beyond the end of the library' }); return; } C = BM.scramble(A); } seekBooks.delete(m.key); seekBooks.set(m.key, { C, soft: m.soft || null, cut: !!m.cut }); while (seekBooks.size > 12) seekBooks.delete(seekBooks.keys().next().value); seekIdx = seekIdx.filter(x => x.id.split('|')[0] !== m.key); }
+        const B = seekBooks.get(m.key); if (!B) { post({ id, ok: true, need: true }); return; } if (m.around) { post({ id, ok: true, snip: m.around.map(q => seekAround(B.C, q[0], q[1])) }); return; } if (!m.forms) { seekIndex(m.key, 0); post({ id, ok: true }); return; }
+        const t0 = performance.now(), hits = seekAll(m), snip = []; for (let i = 0; i < Math.min(m.snips || 0, hits.length / 2); i++) snip.push(seekAround(B.C, hits[2 * i], hits[2 * i + 1])); post({ id, ok: true, hits, snip, ms: performance.now() - t0 }, [hits.buffer]); return;
+      }
+      case 'seekEnd': seekBooks.clear(); seekIdx = []; post({ id, ok: true }); return;   // the search is shut: its strings go
       case 'goto': { // the exact place for a wanted floor and segment: snapped to the library's edge (snapF, snapS: +1 / -1) or, when it does not exist, moved to the nearest edge
         let f = BM.sNorm(m.f), sg = BM.sNorm(m.s), moved = '';
         const has = (a, b) => !!a && !!b && !!BM.coordsToAddr({ side: 0, shelf: 0, vol: 0, floor: a, seg: b }, LAY), huge = n => ({ neg: n < 0, d: new Uint8Array(N).fill(94) });
@@ -5264,7 +5684,8 @@ var LOBBY = (function () {
   const H = 4.3, WALL = 0.4, MAIN = { x0: -6, x1: 6, z0: -7, z1: 7 }, GAL = { x0: 6.4, x1: 11.8, z0: -7, z1: 7 }, ARCH = { z: 0, w: 2.3, spring: 1.95 };
   const BOUNDS = { x0: -600, x1: 1180, z0: -700, z1: 700 };                 // centimetres, as the protocol counts
   const SPAWN = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) SPAWN.push([[0, -0.85, 0.85, -1.7, 1.7][c], 5.75 - r * 0.8]);   // the first is yours when you are alone
-  const CASE = { W: 3.0, D: 0.42, Y: [0.15, 0.585, 1.145, 1.725, 2.13], TOP: 2.54, COLS: 5, STEP: 0.545, SLOTS: 10 }, BK = { W: 0.25, H: 0.345, T: 0.036 }, SLIP = { W: 0.30, H: 0.17 };
+  const CASE = { W: 3.0, D: 0.42, Y: [0.15, 0.585, 1.145, 1.725, 2.13], TOP: 2.54, COLS: 5, STEP: 0.545, SLOTS: 10 }, DICTS = { W: 3.0, D: 0.36, ROWS: 5, PER: 23, Y0: 0.17, STEP: 0.41, TOP: 2.17, H: 2.55 },      // the case of dictionaries: how many thick volumes on a shelf, the first shelf, from shelf to shelf, the underside of its front board, its height
+    BK = { W: 0.25, H: 0.345, T: 0.036 }, SLIP = { W: 0.30, H: 0.17 };
   const DOOR = { w: 1.46, spring: 2.06 }, PIC = 1.2, PICY = 1.72;
 
   // ---------- what stands where. The dev version can move, turn, rename or hide any of these (lobby.js); wall: a door sits in that wall and slides along it ----------
@@ -5282,7 +5703,8 @@ var LOBBY = (function () {
     { id: 'code', kind: 'desk', name: 'Type a code or number', x: 1.78, z: 0.75, r: -12 },
     { id: 'paint', kind: 'easel', name: 'Paint a page', x: 3.5, z: -1.2, r: -26 },
     { id: 'table', kind: 'table', name: 'Shared with you', x: 0, z: -2.4, r: 0 },
-    { id: 'bench', kind: 'bench', name: 'Bench', x: -6, z: 0, r: 90 }
+    { id: 'dicts', kind: 'dicts', name: 'Dictionaries', x: -6, z: 0, r: 90 },
+    { id: 'bench', kind: 'bench', name: 'Bench', x: 8.86, z: -2.24, r: -90 }
   ].concat(Array.from({ length: 12 }, (_, i) => ({ id: 'pic' + i, kind: 'frame', name: 'Frame ' + (i + 1), x: 0, z: 0, r: 0 })));      // a frame of the gallery: x is how far it hangs from its usual place, along its wall
 
   // ---------- finishes. t: which picture (marble, carpet, paper = the sheet with slips, covers, spines and a white spot, signs, art, clock); g: gloss, r: roughness, m: metal ----------
@@ -5383,8 +5805,8 @@ var LOBBY = (function () {
       yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); for (const x of [-2.0, 2.0]) pilaster(x, 0.5, true); for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
       yield; M = null; for (const z of [-3.5, 0, 3.5]) beamX(z, MAIN.x0, MAIN.x1); yield; for (const x of [-2, 2]) beamZ(x, MAIN.z0, MAIN.z1); yield; for (const x of [-4, 4]) strip(x, -6.5, 6.5); for (const z of [-5.25, -1.75, 1.75, 5.25]) pendant(0, 3.8, z);
       yield;   // the clock and the day over the bench
-      M = M4(MAIN.x0, 0, 0, 90); id = 'clock'; { const q = GEO.types.clock({ params: {} }, [0.72, 0.72, 0.05]); for (const p of q) { p.geo.translate(0, 2.62, 0.055); if (p.finish === 'clock') { const g = soup(p.geo), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] = 0.25 + U[i + 1] * 0.75; add(g, 'clock', { keep: true }); } else if (p.finish === 'steel') add(p.geo, 'steel'); } }
-      add(cbox(1.02, 0.17, 0.03, 0.004, 0, 1.98, 0.02), 'steel'); { const g = quad(1.0, 0.15, 0, 1.98, 0.0365), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] *= 0.15; add(g, 'clock', { keep: true }); }
+      M = M4(MAIN.x0, 0, 0, 90); id = 'clock'; { const q = GEO.types.clock({ params: {} }, [0.72, 0.72, 0.05]); for (const p of q) { p.geo.translate(0, 2.97, 0.055); if (p.finish === 'clock') { const g = soup(p.geo), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] = 0.25 + U[i + 1] * 0.75; add(g, 'clock', { keep: true }); } else if (p.finish === 'steel') add(p.geo, 'steel'); } }
+      add(cbox(1.02, 0.17, 0.03, 0.004, 0, 3.46, 0.02), 'steel'); { const g = quad(1.0, 0.15, 0, 3.46, 0.0365), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] *= 0.15; add(g, 'clock', { keep: true }); }
       M = null; }
     // the arch to the gallery
     { id = 'arch'; const path = [[ARCH.w / 2, 0]].concat(arcOf(0, ARCH.w, ARCH.spring, 18), [[-ARCH.w / 2, 0]]); for (const [x, r, rm] of [[MAIN.x1, -90, 'main'], [GAL.x0, 90, 'gal']]) { room = rm; M = M4(x, 0, ARCH.z, r); casing(path, ARCH.w, ARCH.spring); if (rm === 'main') plate('arch', 1.7, 0.42, 0, 3.61, 0.02, 250); }
@@ -5467,6 +5889,25 @@ var LOBBY = (function () {
         const pair = t.id === 'pairs'; for (const [r, y] of [[0, Y[2]], [1, Y[1]]]) for (let c = 0; c < (pair ? 4 : 5); c++) { const x = pair ? (c < 2 ? -0.53 : 0.53) + (c % 2 ? 0.129 : -0.129) : (c - 2) * CASE.STEP, n = r * (pair ? 4 : 5) + c, k = seedOf(t.id + n) - 0.5; slot(n, new THREE.Matrix4().makeTranslation(x, y + 0.001, D - 0.115).multiply(new THREE.Matrix4().makeRotationX(-0.13)), k * (pair ? 0.02 : 0.05), pair ? (c % 2 ? 0.024 : -0.024) : 0); }
         pick('case', -W / 2, 0, 0, W / 2, TOP + 0.45, 0.2);
       },
+      // the dictionaries: five shelves of thick volumes, one for each language, its name on the back, the continents on the edges of the shelves. The page writes them (lobby.js); how many
+      // places there are is fixed, so that the baked light fits whatever languages there are
+      dicts(t) {
+        const { W, D, ROWS, PER, Y0, STEP, TOP, H: HH } = DICTS, sd = 0.11, iw = W - 2 * sd, zb = 0.03, G = [], y = i => Y0 + (ROWS - 1 - i) * STEP;
+        for (const k of [-1, 1]) G.push(cbox(sd, TOP - 0.02, D, 0.005, k * (W / 2 - sd / 2), TOP / 2, D / 2, 'bk')); G.push(cbox(W + 0.06, 0.13, D + 0.03, 0.006, 0, 0.065, D / 2 + 0.015, 'bk'));
+        for (let i = 0; i < ROWS; i++) G.push(cbox(iw, 0.045, D - 0.025, 0.004, 0, y(i) - 0.0225, D / 2 - 0.008, 'klr')); G.push(cbox(W, 0.29, D, 0.005, 0, TOP + 0.145, D / 2, 'k'), cbox(W + 0.05, 0.03, D + 0.025, 0.008, 0, TOP + 0.013, D / 2 + 0.012, 'k'), cbox(W + 0.06, 0.03, D + 0.03, 0.008, 0, TOP + 0.3, D / 2 + 0.015, 'k'), cbox(W + 0.13, 0.04, D + 0.065, 0.012, 0, TOP + 0.332, D / 2 + 0.032, 'k'), cbox(W + 0.18, 0.03, D + 0.09, 0.006, 0, HH - 0.015, D / 2 + 0.045, 'k')); add(G, 'marble', { cut: 0.55 });
+        add(flat([-iw / 2, 0.13, zb], [iw, 0, 0], [0, TOP - 0.13, 0], 8, 10), 'marble'); sign(t.id, 'stone', 2.5, 0.2, 0, TOP + 0.158, D + 0.002, 190);
+        const q = iw / PER, hw = 0.052, h = BK.H, zf = D - 0.055, arc = [[-hw, -0.02], [-hw * 0.72, -0.0065], [0, 0], [hw * 0.72, -0.0065], [hw, -0.02]], nn = [[-0.9, 0.43], [-0.36, 0.93], [0, 1], [0.36, 0.93], [0.9, 0.43]], [rx, ry, rw, rh] = PAPER.spine, S = PAPER.S;
+        for (let i = 0; i < ROWS; i++) {
+          for (const k of [-1, 1]) sign('de' + i + (k < 0 ? 'a' : 'b'), 'edge', iw / 2, 0.036, k * iw / 4, y(i) - 0.0225, D - 0.0195, 490);
+          add(flat([-iw / 2 + 0.01, y(i) + h - 0.003, zf - 0.022], [iw - 0.02, 0, 0], [0, 0, -0.2], 7, 1), 'gilt'); const P = [], N = [], U = [];
+          for (let j = 0; j < PER; j++) { const xc = -iw / 2 + (j + 0.5) * q, no = i * PER + j;
+            for (let a = 0; a < 4; a++) { const A = arc[a], B = arc[a + 1], u = v => (rx + 0.5 + (v / hw * 0.5 + 0.5) * (rw - 1)) / S, V = [1 - (ry + rh - 0.5) / S, 1 - (ry + 0.5) / S]; for (const [p, m, e] of [[A, nn[a], 0], [B, nn[a + 1], 0], [B, nn[a + 1], 1], [A, nn[a], 0], [B, nn[a + 1], 1], [A, nn[a], 1]]) { P.push(xc + p[0], y(i) + e * h, zf + p[1]); N.push(m[0], 0, m[1]); U.push(u(p[0]), V[e]); } }
+            const g = grid([0.045, 0.3].map(v => [-0.72, 0, 0.72].map(k => [xc + k * hw, y(i) + v, zf + (k ? -0.005 : 0.0015)])), { dir: [0, 0, 1] }), gu = g.attributes.uv.array, gp = g.attributes.position.array; for (let k = 0; k < gu.length / 2; k++) { gu[k * 2] = (gp[k * 3] - xc) / (hw * 1.44) + 0.5; gu[k * 2 + 1] = (gp[k * 3 + 1] - y(i) - 0.045) / 0.255; }
+            const w = { key: 'dn' + no, style: 'tome', id, w: 38, h: 126, mw: hw * 1.44, mh: 0.255, g }; signs.push(w); add(g, 'sign', { keep: true, sign: w }); pick('dict', xc - q / 2, y(i) - 0.02, zf - 0.05, xc + q / 2, y(i) + h, zf + 0.02, { n: no }); }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); add(g, 'spine', { keep: true });
+        }
+        solid(-W / 2 - 0.03, 0, W / 2 + 0.03, D + 0.04); pick('case', -W / 2, 0, 0, W / 2, HH, 0.2);
+      },
       desk(t) {
         const w = 1.24, d = 0.56; add([cbox(w, 0.1, d, 0.006, 0, 0.05, 0, 'b'), cbox(w - 0.12, 0.74, d - 0.1, 0.005, 0, 0.47, 0), mould(rect(w - 0.36, 0.42, 0, 0.42), [[0, -0.001], [0, 0.006], [0.01, 0.012], [0.022, 0.012], [0.032, 0.003], [0.034, -0.001]], { closed: true, z: d / 2 - 0.05 }), cbox(w - 0.06, 0.04, d - 0.04, 0.012, 0, 0.855, 0), cbox(w + 0.04, 0.05, d + 0.06, 0.008, 0, 0.9, 0)], 'marble', { cut: 0.4 });
         plate(t.id, 1.0, 0.19, 0, 0.735, d / 2 - 0.044, 330); solid(-w / 2 - 0.02, -d / 2 - 0.03, w / 2 + 0.02, d / 2 + 0.03, 0.925, { on: [{ u0: -0.35, u1: 0.35, v0: -0.19, v1: 0.23, y: 1.045, k: -0.546, v: 0.02 }] });   /* (the sloping rest, with the book or the keys on it) */ pick('desk', -w / 2 - 0.02, 0.3, -d / 2, w / 2 + 0.02, 1.25, d / 2 + 0.03, { key: t.id });
@@ -5491,7 +5932,7 @@ var LOBBY = (function () {
       },
       bench() { add([cbox(1.9, 0.07, 0.46, 0.012, 0, 0.42, 0.29), cbox(1.78, 0.04, 0.4, 0.008, 0, 0.37, 0.28), cbox(0.22, 0.36, 0.36, 0.008, -0.66, 0.18, 0.27, 'b'), cbox(0.22, 0.36, 0.36, 0.008, 0.66, 0.18, 0.27, 'b')], 'marble', { cut: 0.4 }); solid(-0.95, 0, 0.95, 0.53, 0.455); for (let i = 0; i < 3; i++) seat((i - 1) * 0.6, 0.455, 0.27, i); pick('bench', -0.95, 0, 0.05, 0.95, 0.5, 0.53); }
     };
-    for (const t of T) { room = 'main'; id = t.id; free = /^(desk|table|easel)$/.test(t.kind); M = M4(t.x, 0, t.z, t.r); (make[t.kind] || (() => { }))(t); yield; } M = null; free = false;
+    for (const t of T) { room = t.x > MAIN.x1 + 0.2 ? 'gal' : 'main'; id = t.id; free = /^(desk|table|easel)$/.test(t.kind); M = M4(t.x, 0, t.z, t.r); (make[t.kind] || (() => { }))(t); yield; } M = null; free = false;
 
     // walls you cannot walk through, with their openings (doors are closed off by the page until they are open)
     const S = (x0, z0, x1, z1, more) => solids.push(Object.assign({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, c: 1, s: 0, top: 9 }, more)), far = -9;
@@ -5514,7 +5955,7 @@ var LOBBY = (function () {
     for (const p of B.parts) { const a = p.g.attributes, F = FIN[p.fin]; P.set(a.position.array, p.at * 3); N.set(a.normal.array, p.at * 3); alb.fill(F.e ? -2 : p.fin === 'sign' || p.slot ? -1 : F.a, p.at / 3, (p.at + p.n) / 3); if (p.lm) { luv.set(a.luv.array, p.at * 2); lm.push([p.at, p.n, B.surfs.indexOf(p.lm)]); } }
     return { P, N, luv, alb, lm, LM: B.LM, surfs: B.surfs.map(s => ({ O: s.O, U: s.U, V: s.V, x: s.x, y: s.y, w: s.w, h: s.h, mw: s.mw, mh: s.mh })), lamps: B.lamps, S: 4, strip: 13, lamp: 0.95 };
   }
-  return { bakeInput, H, WALL, MAIN, GAL, ARCH, BOUNDS, SPAWN, CASE, BK, SLIP, DOOR, PIC, PICY, THINGS, FIN, PAPER, ART, build, steps, sig, pack, bookGeo };
+  return { bakeInput, H, WALL, MAIN, GAL, ARCH, BOUNDS, SPAWN, CASE, DICTS, BK, SLIP, DOOR, PIC, PICY, THINGS, FIN, PAPER, ART, build, steps, sig, pack, bookGeo };
 })();
 /* To change in n-live/PROTOCOL.md (and its worker) for this room: x is -600..1180, z is -700..700 centimetres (it says -500..500 for both);
    the arrival places are LOBBY.SPAWN (20, metres). Heading and poses fit as they are. */
@@ -11853,8 +12294,9 @@ function openSheet(id) {
   if (input.mouseLook) stopMouseLook();
   updateHud(false); syncBack();
 }
-function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
+function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { wdShut(); WD.page = false; skClose(); if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
 function goBack() {
+  if (navStack[navStack.length - 1] === 'reader' && (wdShut() || skBackKey())) return true;   // the card of a word goes first, then a search in the open book
   const id = navStack.pop(); if (!id) return false; hideSheet(id);
   const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden');
   updateHud(false); syncBack(); if (prev === 'map') requestAnimationFrame(drawMapAny); return true;
@@ -13351,7 +13793,7 @@ async function openBookAt(c, opt) {
 }
 // the panel with a book in it: b = { c (its place; null while it is looked up), content, runs, page, why, set, fb (a book of the front page: front.js) }
 function showBook(b, opt) {
-  if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b; wholeShow(false); spreadShow(false);
+  if (SK.on) skClose(); if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b; wholeShow(false); spreadShow(false);
   openSheet('reader'); $('why').classList.add('hidden'); readerHead();
   if (easyWanted(b) && !(opt && opt.real)) flowOpen(b, opt || {}); else { flowOff(); showPage(b.page); } saveSoon();
   if (typeof paintLook === 'function') paintLook(b);   // a book with a picture's cover offers the whole picture
@@ -13425,8 +13867,8 @@ function turnLeaf(from, to) {
 function bookMarked(b) { return !!b.marked || !!b.c && glow.list.some(m => m.vol === b.c.vol && m.shelf === b.c.shelf && m.side === b.c.side && BM.sEq(m.floor, b.c.floor) && BM.sEq(m.seg, b.c.seg)); }
 function showPage(p, turn) {
   const b = st.book; if (!b) return; p = Math.max(0, Math.min(BM.PAGES - 1, p | 0));
-  const go = turn && p !== b.page ? turnLeaf(b.page, p) : null; b.page = p;
-  $('pageText').innerHTML = pageHTML(b, b.page); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
+  if (WD.on) wdShut(); const go = turn && p !== b.page ? turnLeaf(b.page, p) : null; b.page = p;
+  $('pageText').innerHTML = pageHTML(b, b.page); skPage($('pageText'), b.page); wdDrawn(); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
   $('book').classList.toggle('marked', bookMarked(b)); $('rBook').classList.toggle('on', bookMarked(b));
   const left = b.page / (BM.PAGES - 1); $('book').style.setProperty('--lpx', (1.5 + left * 6.5).toFixed(1) + 'px'); $('book').style.setProperty('--rpx', (8 - left * 6.5).toFixed(1) + 'px');
   $('rPrev').disabled = b.page === 0; $('rNext').disabled = b.page === BM.PAGES - 1;
@@ -13447,16 +13889,16 @@ if (window.FONTS_READY) FONTS_READY.then(() => { faceW = 0; if (st.book) fitPage
   let sx = 0, sy = 0, on = false, tapT = 0, tapX = 0, tapY = 0; const pg = $('page');
   pg.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; on = true; });
   pg.addEventListener('pointerup', e => { if (!on || !st.book) return; on = false; const dx = e.clientX - sx, dy = e.clientY - sy, t = e.timeStamp;
-    if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
+    if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; if (!wdMouseWord(e)) zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
     if (!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) showPage(st.book.page + (dx < 0 ? 1 : -1), true); });
 })();
 // ---------- both pages: the whole opening on the screen at once, over either view. Even page numbers lie on the left (page 1 stands alone on the right); a tap goes back in at that spot ----------
 const SP = { on: false, p: 0, from: 0, swiped: false }, spEl = $('spread');
 const spLeft = p => p % 2 ? p : p - 1;
 function spreadDraw() {
-  const b = st.book, l = spLeft(SP.p), left = b.c ? $('rHeadL').textContent : '', right = $('rHeadR').textContent; if (!faceW) faceW = faceWidth();
+  if (WD.on) wdShut(); const b = st.book, l = spLeft(SP.p), left = b.c ? $('rHeadL').textContent : '', right = $('rHeadR').textContent; if (!faceW) faceW = faceWidth();
   const FS = 10, ROW = 13.2, k = FS / SET, leaf = p => { const none = p < 0 || p >= BM.PAGES; return `<div class="leaf${p % 2 ? ' verso' : ''}" data-p="${p}" style="width:${Math.ceil(FS * BM.COLS * faceW + 28)}px${none ? ';visibility:hidden' : ''}"><div class="rh"><span>${esc(left)}</span><span>${esc(right)}</span></div><div class="pb" style="width:${(FS * BM.COLS * faceW).toFixed(2)}px;height:${ROW * BM.LINES}px"><pre style="font-size:${SET}px;line-height:${(ROW / k).toFixed(3)}px;transform:scale(${k})">${none ? '' : pageHTML(b, p)}</pre></div><div class="ft"><span>${p + 1}</span></div></div>`; };
-  $('spBook').innerHTML = leaf(l) + leaf(l + 1); $('rPage').value = SP.p + 1; $('rPrev').disabled = l <= 0; $('rNext').disabled = l + 2 >= BM.PAGES; spreadFit();
+  $('spBook').innerHTML = leaf(l) + leaf(l + 1); if (SK.on) skPages(); wdDrawn(); $('rPage').value = SP.p + 1; $('rPrev').disabled = l <= 0; $('rNext').disabled = l + 2 >= BM.PAGES; spreadFit();
 }
 function spreadFit() { if (!SP.on) return; const s = $('spBook'); s.style.transform = 'none'; const w = s.offsetWidth, h = s.offsetHeight, k = Math.min((spEl.clientWidth - 12) / w, (spEl.clientHeight - 12) / h); s.style.transform = `translate(-50%,-50%) scale(${k.toFixed(5)})`; }
 function spreadShow(on) { SP.on = on; $('reader').classList.toggle('spread', on); levelShow(); $('rSpread').setAttribute('aria-pressed', on); if (!on) { $('spBook').innerHTML = ''; if (st.book && !RV.on) { $('rPrev').disabled = st.book.page === 0; $('rNext').disabled = st.book.page === BM.PAGES - 1; } } }
@@ -13479,7 +13921,7 @@ function wholeDraw() {
   if (!WB.view && c && WB.across === c.nx) { // the drawing fills the screen at first; the rest of the book is a drag or a pinch away
     const W = wbCv.clientWidth, H = wbCv.clientHeight, w = c.nx * BM.COLS, h = c.ny * BM.LINES * 2, k = Math.min((W - 8) / w, (H - 8) / h); WB.view = { x: (W - w * k) / 2, y: (H - h * k) / 2 - (c.page + 1 + lead) / c.nx * BM.LINES * 2 * k, k };
   }
-  WB.r = BabelWhole.render(st.book.content, WB.across, wbCv, Object.assign({}, WB.view, { lead })); $('wbN').textContent = WB.across; $('wbLess').disabled = WB.across <= 1; $('wbMore').disabled = WB.across >= 40;
+  WB.r = BabelWhole.render(st.book.content, WB.across, wbCv, Object.assign({}, WB.view, { lead })); $('wbN').textContent = WB.across; $('wbLess').disabled = WB.across <= 1; $('wbMore').disabled = WB.across >= 40; skWhole();
 }
 const wholeSoon = () => { if (!WB.raf) WB.raf = requestAnimationFrame(wholeDraw); };
 function levelShow() { const n = WB.on ? 2 : SP.on ? 1 : 0; $('reader').classList.toggle('out', n > 0); $('rLevels').querySelectorAll('[data-l]').forEach(b => { const on = +b.dataset.l === n; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
@@ -13713,7 +14155,8 @@ const strBytes = s => { const x = new Uint8Array(BM.N); for (let i = 0; i < BM.N
 // is this one of the books of the shelf? Their title page is nearly empty; then the whole text is compared
 async function frontKnow(content) {
   let n = 0; for (let i = 0; i < BM.PAGE; i++) if (!content[i]) n++; if (n < 2300) return null; const head = BM.textOf(content, 0, BM.PAGE);
-  for (const it of FP.all()) { if (!/^(book|life|own)$/.test(it.kind) || it.kind === 'life' && !FP.life) continue; for (const e of it.ed) try { if (FP.titlePage(it, e) !== head) continue; const B = await FP.book(it.id, e.lang); let i = BM.PAGE; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } } return null;
+  for (const it of FP.all()) { if (!/^(book|life|own)$/.test(it.kind) || it.kind === 'life' && !FP.life) continue; for (const e of it.ed) try { if (FP.titlePage(it, e) !== head) continue; const B = await FP.book(it.id, e.lang); let i = BM.PAGE; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } }
+  const d = DICT.byTitle(head); if (d) try { const B = await FP.book(d, 'en'); let i = 0; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } return null;
 }
 
 // ---------- the reading view: one column of real letters, drawn from the 410 pages; the page view stays one tap away ----------
@@ -13761,7 +14204,7 @@ function plainHTML(b, m, runs) { // the letters exactly as they are, with the pa
   put(b.t.length); return o;
 }
 function flowMake(B) { // blocks, the pages that begin in each, running lengths; a book whose parts stand on scattered pages (@page) is read part by part
-  if (B.flow) return B.flow; const F = B.flow = B.raw ? plainFlow(B) : frontFlow(B.str, B.first, B.last, B.src), n = F.blocks.length; F.cum = new Float64Array(n + 1); F.marks = new Map(); F.blocks.forEach((b, i) => { F.cum[i + 1] = F.cum[i] + b.t.length + 20; });
+  if (B.flow) return B.flow; const F = B.flow = B.raw ? plainFlow(B) : B.mkFlow ? B.mkFlow() : frontFlow(B.str, B.first, B.last, B.src), n = F.blocks.length; F.cum = new Float64Array(n + 1); F.marks = new Map(); F.blocks.forEach((b, i) => { F.cum[i + 1] = F.cum[i] + b.t.length + 20; });
   for (const q of F.pages) { if (!F.marks.has(q.b)) F.marks.set(q.b, []); F.marks.get(q.b).push(q); }
   const at = B.fill === 'noise' ? [...String(B.src).matchAll(/^@page +(\d+)/gm)].map(m => m[1] - 1) : [], cut = [0]; for (const p of at) { const q = F.pages.find(x => x.p === p); if (q && q.b && !q.c) cut.push(q.b); } cut.sort((a, b) => a - b); F.sec = [...new Set(cut)].map((b0, i, a) => ({ b0, b1: i + 1 < a.length ? a[i + 1] : n })).filter(s => s.b1 > s.b0); return F;
 }
@@ -13775,7 +14218,7 @@ function blockHTML(F, i, B) {
   const b = F.blocks[i], m = F.marks.get(i) || [], a = `data-b="${i}"`;
   if (b.toc) return `<div class="toc" ${a}>${m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join('')}${b.toc.map(e => `<a data-p="${e.p}" role="link" tabindex="0"><span>${esc(typo(e.t, '', B.lang))}</span><b>${e.p + 1}</b></a>`).join('')}</div>`;
   if (B.raw) return `<p${b.k === 'p' ? '' : ` class="${b.k}"`} ${a}>${plainHTML(b, m, B.of.runs)}</p>`;
-  let x = rich(b.t, m, B); if (B.id === 'life') x = x.replace('findahelpline.com', '<a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a>');   // the quiet page (LIFE.care): the one address in a book that leads out of the library
+  let x = b.h ? '<b>' + rich(b.t.slice(0, b.h), m, B) + '</b>' + rich(b.t.slice(b.h), [], B) : rich(b.t, m, B); if (B.id === 'life') x = x.replace('findahelpline.com', '<a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a>');   // the quiet page (LIFE.care): the one address in a book that leads out of the library
   return b.k === 'h' ? `<h3 ${a}>${x}</h3>` : b.k === 'b' ? `<p class="b" ${a}>${m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join('')}*&ensp;*&ensp;*</p>` : `<p${b.k === 'p' ? '' : ` class="${b.k}"`} ${a}>${x}</p>`;
 }
 function flowDraw(sec) {
@@ -13784,7 +14227,7 @@ function flowDraw(sec) {
   for (let i = S.b0; i < S.b1; i++) { part += blockHTML(F, i, B); len += (Math.ceil(F.blocks[i].t.length / per) + 0.3 + (F.blocks[i].k === 'p' ? 0 : 1)) * lh; if (++n >= 16 || len > 1500) shut(); } shut();   // the browser lays out only the parts near the screen (content-visibility)
   const from = FP.item(B.id), by = [B.ed.by, B.ed.year].filter(Boolean).join(', '), left = BM.PAGES - 1 - B.last, one = F.sec.length < 2, care = B.id === 'life' && LIFE.care(FP.life || {});   // care: nothing about empty pages under the quiet page
   $('flowText').innerHTML = (sec === 0 && B.title ? `<header><h2>${esc(typo(B.title, '', B.lang))}</h2>${by ? `<p>${esc(by)}</p>` : ''}</header>` : '') + h + `<footer>${one && !care ? `<p>${B.kind === 'row' ? 'That was the end of this volume. The rest of the book is noise.' : left > 1 ? `The other ${left} pages of this book are empty.` : 'That was the last page.'}</p>` : ''}${B.ed.credit && one ? `<p>${esc(B.ed.credit)}</p>` : ''}</footer>`;
-  RV.drawn = b; $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); $('flowText').classList.toggle('raw', !!B.raw); RV.end = one;
+  RV.drawn = b; if (WD.on) wdShut(); if (SK.on) setTimeout(skFlow, 0); wdDrawn(); $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); $('flowText').classList.toggle('raw', !!B.raw); RV.end = one;
 }
 function flowLook() { flowEl.style.setProperty('--fs', RV.size + 'px'); const h = new Date().getHours(), night = RV.paper ? RV.paper === 'dark' : h >= 21 || h < 6; $('reader').classList.toggle('dim', night); $('rPaper').setAttribute('aria-label', night ? 'Light paper' : 'Dark paper'); $('rPaper').setAttribute('aria-pressed', night); const i = RV.sizes.indexOf(RV.size); $('rLess').disabled = i === 0; $('rMoreL').disabled = i === RV.sizes.length - 1; }
 function readerMode(flow) {
@@ -13853,8 +14296,11 @@ let flipT = 0; const flipStop = () => { clearInterval(flipT); flipT = 0; if (st.
 function flipBook(b) { if (flipT) { flipStop(); return; } $('rView').textContent = 'Stop'; if (b.page === BM.PAGES - 1) showPage(0); flipT = setInterval(() => { if (st.book !== b || b.page === BM.PAGES - 1 || $('reader').classList.contains('hidden')) flipStop(); else showPage(b.page + 1); }, 83); }
 // a tapped page number: go there, and remember where he came from
 function followRef(p) { const b = st.book; if (!b) return; zoomOff(); b.trail.push(RV.on ? Object.assign({ flow: 1, sec: RV.sec, p: RV.p }, flowAt(paperTop() + 4)) : { p: b.page }); if (b.trail.length > 200) b.trail.shift(); if (!RV.on) showPage(p, true); else if (!flowPage(p)) { readerMode(false); showPage(p); } trailShow(); }
-function trailShow() { const b = st.book, t = b && b.trail && b.trail[b.trail.length - 1]; $('rTrail').classList.toggle('hidden', !t); if (t) $('rTrailT').textContent = 'Back to page ' + (t.p + 1); }
-$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; zoomOff(); if (t.flow) { if (!RV.on) { RV.b = b; readerMode(true); } flowSure(t.sec, t.b); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } trailShow(); };
+function trailShow() { const b = st.book, t = b && b.trail && b.trail[b.trail.length - 1]; $('rTrail').classList.toggle('hidden', !t); if (t) $('rTrailT').textContent = t.book ? 'Back to ' + (t.book.name || t.book.fb && t.book.fb.title || 'the book').slice(0, 26) : 'Back to page ' + (t.p + 1); }
+function trailGo(t) {
+  if (t.book) { const b = t.book; showBook(b, { real: true }); b.trail = t.trail; if (t.flow) { flowOpen(b, {}); flowSure(t.sec, t.b); flowTo(t.b, t.f); } else showPage(t.p); return; }   // another book lay open before this one (word.js: the dictionary)
+  zoomOff(); if (t.flow) { if (!RV.on) { RV.b = st.book; readerMode(true); } flowSure(t.sec, t.b); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } }
+$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; trailGo(t); trailShow(); };
 // a finger is wider than a word: the nearest page number within reach counts
 function tapRef(box, e) { let best = null, d = 24; for (const a of box.querySelectorAll('a[data-p]')) for (const r of a.getClientRects()) { const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), k = Math.hypot(dx, dy); if (k < d) { d = k; best = a; } } if (best) followRef(+best.dataset.p); return !!best; }
 flowEl.addEventListener('click', e => { if (e.target.closest('button, a[href]') || String(getSelection()).length) return; tapRef(flowEl, e); }); $('page').addEventListener('click', e => { if (st.book && st.book.fb) tapRef($('page'), e); });
@@ -13867,7 +14313,7 @@ async function frontRead(id, lang, opt) {
   try {
     if (it.code || it.find) { const ref = await refFor(it); if (ref.w && FP.item(ref.w[0])) return frontRead(ref.w[0], ref.w[1], { page: ref.page }); const c = await withWork('Finding the book\u2026', () => frontCoords(id), 20000); await openBookAt(c, { page: ref.page || 0, recipe: c.r }); if (st.book) { st.book.name = it.slip; readerHead(); } return; }
     if (it.make) { const s = it.make(); b = { c: null, content: strBytes(s), runs: [], page: 0, why: null, set: null, fb: null, any: it.id === 'flip' ? 'flip' : 'any', name: it.ed[0].title, recipe: { b: { k: 'c', id }, df: 0, ds: 0 } }; }
-    else { const B = it.kind === 'row' ? await withWork('Finding the book\u2026', () => FP.book(id, lang), 20000) : await FP.book(id, lang); b = { c: null, runs: [], page: 0, why: null, set: it.kind === 'row' ? { vols: FP.serOf(it.ser), k: it.k - 1, ser: it.ser } : null, fb: B, recipe: frontRecipe(B.id, B.lang) }; let x = null; Object.defineProperty(b, 'content', { get: () => x || (x = strBytes(B.str)) }); }
+    else { const B = it.kind === 'row' || it.kind === 'dict' ? await withWork(it.kind === 'dict' ? 'Fetching the volume\u2026' : 'Finding the book\u2026', () => FP.book(id, lang), 40000) : await FP.book(id, lang); b = { c: null, runs: [], page: 0, why: null, set: it.kind === 'row' ? { vols: FP.serOf(it.ser), k: it.k - 1, ser: it.ser } : null, fb: B, recipe: frontRecipe(B.id, B.lang) }; let x = null; Object.defineProperty(b, 'content', { get: () => x || (x = strBytes(B.str)) }); }
   } catch (e) { if (!e.cancelled) toast('This book could not be opened: ' + e.message, 4000); return; }
   showBook(b, opt); RV.ms = Math.round(performance.now() - t0); placeLater(b, frontCoords(id, lang)); recEvent('front', id);
 }
@@ -13996,9 +14442,451 @@ async function frontCheck(say) {
 // dev: a book opened straight into easy read. 'shelf' is a book of noise from a shelf, else one of the front page
 async function devEasy(what) { LS.set('easyread', true); closeAll(); if (what !== 'shelf') { await frontRead('bottle', 'en', { start: true }); return; } await workerUp; const q = (await call('addr', { kind: 'rand', seed: 7 })).coords; await openBookAt({ side: q.side, shelf: q.shelf, vol: q.vol, floor: BM.sNorm(q.floor), seg: BM.sNorm(q.seg) }, { page: 0 }); }
 $('dEasy').onclick = () => devEasy(); $('dSpread').onclick = () => devEasy('shelf').then(() => levelSet(1)); $('dWhole').onclick = () => devEasy('shelf').then(() => levelSet(2)); $('dEasyShelf').onclick = () => devEasy('shelf');
+$('dSeek').onclick = () => devEasy().then(() => skOpen('the bottle')); $('dSeekSet').onclick = async () => { closeAll(); $('fText').value = Array.from({ length: 42000 }, (_, i) => 'Line ' + (i + 1) + ' of a long text that needs three volumes, and in line ' + (i % 997) + ' a sea bird cries.').join(' '); $('fPage').value = 1; openSheet('finder'); await runFind(false); await goFound(); skOpen('sea bird'); SK.all = true; skRun(0); };
 $('dFront').onclick = async () => { const o = $('testOut'); const r = await frontCheck(n => { o.textContent = 'Opening ' + n + '\u2026'; }); o.innerHTML = `<b>${r.filter(x => x.pass).length}/${r.length} books are right</b><br>` + r.map(x => (x.pass ? 'PASS ' : 'FAIL ') + esc(x.name) + (x.info ? ' (' + esc(x.info) + ')' : '')).join('<br>'); };
 window.BabelFront = { FP, RV, WH, get SP() { return SP; }, get WB() { return WB; }, spreadSet, levelSet, easySet, easyBook, t: { openBookAt: (c, o) => openBookAt(c, o), call: (...a) => call(...a), flowMake, showPage, ownPut, closeAll: () => closeAll(), immApply: () => immApply(), sNorm: v => BM.sNorm(v) }, frontCoords, frontRead, frontWalk, frontKnow, frontCheck, frontShow, frontIn, frontAct, codeOf, codeOpen, codeGo, refOf, followRef, flowPage, flowAt, flowWhere, typo, pageRefs, ask, standBefore, get prevPlace() { return prevPlace; } };   // dev and tests
 /*@/dev*/
+
+// =====================================================================
+// Search inside the open book: the magnifier in the reader's bar, or Ctrl+F. One rule for every book and every view: the letters of its 410 pages are searched (worker.js, 'seek'), small and
+// capital letters, accents, line and page ends make no difference. A line to type in lies over the head of the reader, so nothing under it moves; the list hangs from it and ends where the
+// phone's keyboard begins. After a jump the list folds away, and one tap leads back to where he was reading.
+// =====================================================================
+const SK = { on: false, list: false, q: '', n: 0, parts: [], cur: -1, from: null, seq: 0, ver: 0, keys: 0, all: false, busy: false, ms: 0, out: false, exact: false, words: false, ROW: 58 };
+{
+  const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+  $('reader').insertAdjacentHTML('beforeend', `<div id="rSeek" class="hidden" role="search" aria-label="Search in this book"><div id="skBar"><div class="a">${ic('find')}<input id="skIn" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search in this book" aria-label="Search in this book"><button type="button" id="skX" aria-label="Close the search">${ic('close')}</button></div>
+<div class="b"><button type="button" id="skBack" class="hidden"></button><span id="skN" role="status"></span><button type="button" id="skL" aria-expanded="false" aria-controls="skBox">List</button><button type="button" id="skUp" aria-label="Previous place">${ic('up')}</button><button type="button" id="skDn" aria-label="Next place">${ic('down')}</button></div></div>
+<div id="skBox" class="hidden"><div id="skOpt"><button type="button" id="skExact" aria-pressed="false">Exact letters</button><button type="button" id="skWords" aria-pressed="false">Whole words</button><button type="button" id="skAll" aria-pressed="false">All volumes</button></div><div id="skOut" tabindex="-1"><div id="skRows"></div></div></div></div>`);
+  $('whole').insertAdjacentHTML('beforeend', '<canvas id="wbHits" aria-hidden="true"></canvas>');
+}
+const skEl = $('rSeek'), skCount = n => BM.fmtInt(n) + (n === 1 ? ' place' : ' places');
+
+// ---------- what is looked for ----------
+// the same text in the ways a page may spell it: spelled out as the books here do it (K\u00f6ln = Koeln), and with the bare letters (Koln)
+const skBare = s => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[\u00f8\u00d8]/g, c => c === '\u00f8' ? 'o' : 'O');
+function skForm(s, soft) { let q = '', gap = []; for (const c of s.replace(/\s+/g, ' ').trim()) if (c === ' ') gap.push(q.length - 1); else q += c; return { q, gap, soft: !!soft }; }
+function skForms(text, soft) {
+  const low = s => SK.exact ? s : s.toLowerCase(), a = low(frontFold(text)), b = low(frontFold(skBare(text))), out = [skForm(a)]; if (SK.exact) return out;
+  if (b !== a) out.push(skForm(b)); if (soft) out.push(skForm(b, true)); return out;
+}
+// Where a text of the shelf writes a single letter with two on the page (\u00f6 = oe): the places of the second ones. So \u201cschon\u201d finds \u201csch\u00f6n\u201d there, but not \u201cschoen\u201d in a book that has it so.
+// Worked out in short pieces of time, when the search is opened
+const SK_TWO = /[\u00e4\u00f6\u00fc\u00e5\u00f8\u00c4\u00d6\u00dc\u00c5\u00d8]/;
+async function skSoft(b) {
+  const B = b.fb; if (!B || !B.src || !SK_TWO.test(B.src)) return null; const F = flowMake(B), out = []; let t0 = performance.now();
+  for (let i = 0; i < F.blocks.length; i++) {
+    const x = F.blocks[i]; if (x.toc || !SK_TWO.test(x.t)) continue; const S = skSpots(b, i, true); if (S) for (let k = 1; k < S.P.length; k++) if (S.T[k] === S.T[k - 1] && SK_TWO.test(x.t[S.T[k]])) out.push(S.P[k]);
+    if (performance.now() - t0 > 7) { await new Promise(r => setTimeout(r, 0)); if (st.book !== b) return null; t0 = performance.now(); }
+  }
+  return out.length ? Uint32Array.from(out) : null;
+}
+// the letters of the book go to the worker once. b.sk: { key, soft }
+function skReady(b) { return b.sk || (b.sk = (async () => { const soft = await skSoft(b), key = 'b' + (++SK.keys); await call('seek', { key, content: b.content, soft, cut: skDict(b) }); return { key, soft: !!soft }; })()); }
+async function skAsk(b, text) {
+  for (let n = 0; ; n++) { const k = await skReady(b), r = await call('seek', { key: k.key, forms: skForms(text, k.soft), exact: SK.exact, words: SK.words }); if (!r.need || n) return r; b.sk = null; }   // need: the worker was started anew
+}
+// letters this library has none for (Chinese, say) stand as ? on every page. In a text of the shelf the real letters are known: there they are looked for
+function skReal(b, text) {
+  if (!skTrue(b)) return []; const F = flowMake(b.fb), q = text.replace(/\s+/g, ' ').trim().toLowerCase(), out = [];
+  F.blocks.forEach((x, i) => { if (x.toc) return; const t = x.t.toLowerCase(); if (t.length !== x.t.length) return; for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + q.length)) { const S = skSpots(b, i); if (!S) return; const a = S.T.findIndex(v => v >= at); let z = a; while (z + 1 < S.T.length && S.T[z + 1] < at + q.length) z++; if (a >= 0 && S.P[z] >= S.P[a]) out.push(S.P[a], S.P[z] + 1); } });
+  return Uint32Array.from(out);
+}
+
+// ---------- from the pages to the reading view ----------
+const skFlowOf = b => flowMake(easyBook(b));
+const skStart = x => x.at ? x.at.length ? x.at[0] : BM.N : x.s;
+// A volume of a dictionary has two columns of 38 letters on a page (dict-book.js), and its articles are the blocks of the reading view (x.a: which one; spots: where each begins). Its lines end
+// where words end, and a line of one column does not go on in the other
+const skDict = b => !!(b.fb && b.fb.spots && b.fb.arts), skTrue = b => !!b.fb && (!!b.fb.src || skDict(b));   // skTrue: the real letters of the text are known
+function skColumn(C, p, off, n) { // the places of the next n letters down the column, and on into the next one
+  const out = []; let y = off / BM.COLS | 0, c = off % BM.COLS >= 40 ? 1 : 0; while (out.length < n && p < BM.PAGES) { const a = p * BM.PAGE + y * BM.COLS + c * 42; for (let x = 0; x < 38; x++) if (C[a + x]) out.push(a + x); if (++y >= BM.LINES) { y = 2; if (++c > 1) { c = 0; p++; } } } out.length = Math.min(out.length, n); return out;
+}
+function skArticle(b, x) { // the letters of an article: what the page has no letter for is left out there, so the two are laid side by side and joined again after a gap
+  if (x.a == null) return null; const at = [], f = frontFold(x.t, at), F = []; for (let j = 0; j < f.length; j++) if (f[j] !== ' ') F.push(j); const C = b.content, L = skColumn(C, b.fb.spots[x.a][0], b.fb.spots[x.a][1], F.length + 40), P = [], T = [], same = (i, j) => i < L.length && j < F.length && C[L[i]] + 32 === f.charCodeAt(F[j]);
+  for (let i = 0, j = 0; i < L.length && j < F.length;) { if (same(i, j)) { P.push(L[i++]); T.push(at[F[j++]]); continue; } let d = 1; for (; d < 60; d++) { let q = 0; while (q < 4 && same(i, j + d + q)) q++; if (q === 4) { j += d; break; } q = 0; while (q < 4 && same(i + d + q, j)) q++; if (q === 4) { i += d; break; } } if (d === 60) break; }
+  return P.length ? { P, T } : null;
+}
+// every letter of a block that is not a blank: P = its place in the book, T = its place in the block's text. null: the block cannot be matched (the contents)
+function skSpots(b, i, once) {
+  const x = skFlowOf(b).blocks[i]; if (x.spots !== undefined) return x.spots; if (skDict(b)) return x.spots = skArticle(b, x); const P = [], T = []; let ok = !x.toc;
+  if (x.at) { for (let j = 0; j < x.t.length; j++) if (x.t[j] !== ' ') { P.push(x.at[j]); T.push(j); } ok = x.at.length > 0; }
+  else if (ok) { const at = [], f = frontFold(x.t, at), C = b.fb.str; let c = x.s; for (let j = 0; ok && j < f.length; j++) { if (f[j] === ' ' || f[j] === '\n') continue; while (C[c] === ' ') c++; if (C[c] !== f[j]) ok = false; else { P.push(c++); T.push(at[j]); } } }
+  const S = ok ? { P, T } : null; if (!once) x.spots = S; return S;
+}
+const skFind = (n, less) => { let a = 0, z = n; while (a < z) { const m = (a + z) >> 1; if (less(m)) a = m + 1; else z = m; } return a; };   // the first of n for which less() is false
+// the block with letter s of the book, or -1 (a page the reading view leaves out: the title, noise, an empty one)
+function skBlock(b, s) {
+  if (skDict(b)) { const key = (p, off) => p * 80 + (off % BM.COLS >= 40 ? 40 : 0) + (off / BM.COLS | 0), k = key(s / BM.PAGE | 0, s % BM.PAGE), D = b.fb.spots, a = skFind(D.length, m => key(D[m][0], D[m][1]) <= k) - 1; if (a < 0 || s % BM.PAGE < 2 * BM.COLS) return -1; const F = skFlowOf(b); if (!F.ofArt) { F.ofArt = []; F.blocks.forEach((x, i) => { if (x.a != null) F.ofArt[x.a] = i; }); } return F.ofArt[a]; }
+  const L = skFlowOf(b).blocks, i = skFind(L.length, m => skStart(L[m]) <= s) - 1; if (i < 0) return -1; if (L[i].toc) return L[i + 1] && L[i + 1].p === (s / BM.PAGE | 0) || s < L[i].s + BM.PAGE ? i : -1; const S = skSpots(b, i); return S && S.P.length && s <= S.P[S.P.length - 1] ? i : -1; }
+
+// ---------- the marks ----------
+// R: [[from, to, class, number]] in the letters of el, in order. The small page numbers of the reading view do not count
+function skWrap(el, R) {
+  if (!R.length) return; const W = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentNode.classList.contains('pm') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT }), L = []; let at = 0; for (let n = W.nextNode(); n; n = W.nextNode()) { L.push([n, at]); at += n.length; }
+  let k = L.length - 1; for (let r = R.length - 1; r >= 0; r--) { const [a, z, cls, i] = R[r]; while (k > 0 && L[k][1] >= z) k--;
+    for (let j = k; j >= 0 && L[j][1] + L[j][0].length > a; j--) { const n = L[j][0], s0 = L[j][1], x = Math.max(0, a - s0), y = Math.min(n.length, z - s0); if (y <= x) continue; if (y < n.length) n.splitText(y); const t = x ? n.splitText(x) : n, m = document.createElement('mark'); m.className = cls; if (i != null) m.dataset.h = i; t.replaceWith(m); m.appendChild(t); if (!x) L[j][0] = { length: 0 }; } }
+}
+function skStrip(root, cls) { const P = new Set(); root.querySelectorAll('mark.' + cls).forEach(m => { P.add(m.parentNode); m.replaceWith(...m.childNodes); }); P.forEach(p => p.normalize()); }
+const skHits = () => { const p = SK.parts.find(x => x.k === SK.k); return p ? p.hits : null; };
+// letters from .. to of the book, cut to page p, as places in the text of a page as it is drawn (40 lines with a line break after each), without the blanks at the ends of the lines
+function skOnPage(C, p, s, e) {
+  const s0 = p * BM.PAGE, out = []; s = Math.max(s, s0); e = Math.min(e, s0 + BM.PAGE);
+  for (let l = Math.floor((s - s0) / BM.COLS); s < e; l++) { const end = Math.min(e, s0 + (l + 1) * BM.COLS); let a = s, z = end; while (a < z && !C[a]) a++; while (z > a && !C[z - 1]) z--; if (z > a) out.push([a - s0 + l, z - s0 + l]); s = end; } return out;
+}
+function skPage(pre, p) { // a page of the book: #pageText, or one of the two of an opening
+  if (!SK.on || !SK.n) return; const H = skHits(); if (!H) return; const n = H.length / 2, s0 = p * BM.PAGE, C = st.book.content, R = []; let i = skFind(n, m => H[2 * m + 1] <= s0);
+  for (; i < n && H[2 * i] < s0 + BM.PAGE; i++) for (const [a, z] of skOnPage(C, p, H[2 * i], H[2 * i + 1])) R.push([a, z, 'sk' + (i === SK.here ? ' on' : ''), i]); skWrap(pre, R);
+}
+// the text of a block as the reading view shows it is a little shorter: two dashes are one there, three dots one sign. Places in t -> places in what is shown
+function skShown(t, shown) { const M = new Uint32Array(t.length + 1); let j = 0, i = 0; while (i < t.length) { let n = 1; if (t[i] === '-' && shown[j] === '\u2014') { n = 0; while (n < 3 && t[i + n] === '-') n++; } else if (t[i] === '.' && shown[j] === '\u2026') n = 3; for (let q = 0; q < n; q++) M[i + q] = j; i += n; j++; } M[t.length] = j; return M; }
+const skText = el => { let t = ''; const W = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = W.nextNode(); n; n = W.nextNode()) if (!n.parentNode.classList.contains('pm')) t += n.data; return t; };
+// from which to which of its letters letters s .. e of the book are (in a dictionary their places do not always rise)
+function skSpan(S, s, e) { const n = S.P.length; if (S.up === undefined) S.up = S.P.every((p, i) => !i || p > S.P[i - 1]); if (S.up) return [skFind(n, m => S.P[m] < s), skFind(n, m => S.P[m] < e) - 1]; let a = S.P.findIndex(p => p >= s && p < e), z = a; if (a < 0) return [0, -1]; while (z + 1 < n && S.P[z + 1] >= s && S.P[z + 1] < e) z++; return [a, z]; }
+// a stretch of the book inside block i: where it stands in the text on the screen, or null
+function skInBlock(b, i, s, e, M) { const S = skSpots(b, i); if (!S) return null; const [a, z] = skSpan(S, s, e); return z < a ? null : [M[S.T[a]], M[S.T[z] + 1] > M[S.T[z]] ? M[S.T[z] + 1] : M[S.T[z]] + 1]; }
+function skPart(sec) { // one part of the reading view (the browser lays out only those near the screen, and only those get marks)
+  if (sec._sk === SK.ver) return; sec._sk = SK.ver; const H = skHits(), b = st.book, n = H.length / 2;
+  if (skDict(b)) { // which places lie in which article is worked out once for what was found
+    if (SK.byArt !== H) { SK.byArt = H; SK.arts = new Map(); for (let h = 0; h < n; h++) { const i = skBlock(b, H[2 * h]); if (!SK.arts.has(i)) SK.arts.set(i, []); SK.arts.get(i).push(h); } }
+    for (const el of sec.children) { const i = +el.dataset.b, A = SK.arts.get(i); if (!A) continue; const M = skShown(skFlowOf(b).blocks[i].t, skText(el)), R = A.map(h => { const r = skInBlock(b, i, H[2 * h], H[2 * h + 1], M); return r && [r[0], r[1], 'sk' + (h === SK.here ? ' on' : ''), h]; }).filter(Boolean).sort((x, y) => x[0] - y[0]); skWrap(el, R); } return;
+  }
+  for (const el of sec.children) { const i = +el.dataset.b, L = skFlowOf(b).blocks, x = L[i]; if (!x) continue; const s0 = skStart(x), s1 = i + 1 < L.length ? skStart(L[i + 1]) : BM.N; let h = skFind(n, m => H[2 * m + 1] <= s0); if (h >= n || H[2 * h] >= s1) continue;
+    if (x.toc) { const A = el.querySelectorAll('a'); for (; h < n && H[2 * h] < s1; h++) { const r = skTocRow(b, x, H[2 * h]); if (A[r]) A[r].classList.add('sk'); } continue; }
+    const M = skShown(x.t, skText(el)), R = []; for (; h < n && H[2 * h] < s1; h++) { const r = skInBlock(b, i, H[2 * h], H[2 * h + 1], M); if (r) R.push([r[0], r[1], 'sk' + (h === SK.here ? ' on' : ''), h]); } skWrap(el, R); }
+}
+function skTocRow(b, x, s) { let r = -1; const C = b.content; for (let l = Math.floor(x.s / BM.COLS); l * BM.COLS <= s; l++) for (let c = 0; c < BM.COLS; c++) if (C[l * BM.COLS + c]) { r++; break; } return r; }
+function skFlow() {   // only what is near the screen
+  if (!SK.on || !SK.n || !RV.on || RV.drawn !== st.book || !skHits()) return; const P = flowParts(), top = paperTop(), h = flowEl.clientHeight; if (!P.length || !h) return;
+  for (let i = skFind(P.length, m => P[m].getBoundingClientRect().bottom < top - h); i < P.length && P[i].getBoundingClientRect().top < top + 2 * h; i++) skPart(P[i]);
+}
+flowEl.addEventListener('scroll', () => { if (SK.on && SK.n && !SK.tick) SK.tick = setTimeout(() => { SK.tick = 0; skFlow(); }, 90); }, { passive: true });
+function skWhole() { // the whole book as one picture: every place is a spot of brass, at least three points wide, the one he is at has a ring
+  const c = $('wbHits'), g = c.getContext('2d'), W = wbCv.clientWidth, H = wbCv.clientHeight, dpr = window.devicePixelRatio || 1, L = SK.on && WB.on && WB.r && skHits(); if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); if (!WB.on || !WB.r) return;
+  if (WD.on && WD.w) { const r = wdRects(), q = wbCv.getBoundingClientRect(); g.strokeStyle = '#6e1a1c'; g.lineWidth = 2.5; g.strokeRect(r.left - q.left - 2, r.top - q.top - 1, r.right - r.left + 4, r.bottom - r.top + 2); }
+  if (!L) return; const v = WB.r.view, lead = v.lead || 0, n = L.length / 2, k = v.k, step = Math.max(1, Math.floor(n / 30000)); let here = null; g.fillStyle = k > 3 ? 'rgba(222,160,46,.45)' : 'rgba(214,138,20,.85)';
+  const box = (s, e) => { const p = Math.floor(s / BM.PAGE), q = s % BM.PAGE, r = Math.floor((p + lead) / WB.across), c = (p + lead) % WB.across, x = v.x + (c * BM.COLS + q % BM.COLS) * k, y = v.y + (r * BM.LINES + Math.floor(q / BM.COLS)) * 2 * k, w = Math.max(3, Math.min(e - s, BM.COLS - q % BM.COLS) * k), h = Math.max(3, 2 * k); return [x, y, w, h]; };
+  for (let i = 0; i < n; i += step) { const q = box(L[2 * i], L[2 * i + 1]); if (q[0] < W && q[1] < H && q[0] + q[2] > 0 && q[1] + q[3] > 0) g.fillRect(q[0], q[1], q[2], q[3]); }
+  if (SK.here >= 0) { here = box(L[2 * SK.here], L[2 * SK.here + 1]); g.strokeStyle = '#fff'; g.lineWidth = 4; const m = 7, r = () => g.strokeRect(here[0] - m, here[1] - m, here[2] + 2 * m, here[3] + 2 * m); r(); g.strokeStyle = '#8b1f22'; g.lineWidth = 2; r(); }
+}
+// after a view was drawn (books.js, front.js): marks on what is on the screen now
+function skDraw() { if (!SK.on) return; skPages(); skFlow(); if (WB.on) skWhole(); }
+function skPages() { if (SP.on) $('spBook').querySelectorAll('.leaf').forEach(l => { const p = $('spBook') && l.querySelector('pre'); skStrip(p, 'sk'); if (+l.dataset.p >= 0 && +l.dataset.p < BM.PAGES) skPage(p, +l.dataset.p); }); if (!RV.on) { skStrip($('pageText'), 'sk'); skPage($('pageText'), st.book.page); } }
+function skClean() { SK.ver++; skStrip($('flowText'), 'sk'); $('flowText').querySelectorAll('a.sk').forEach(a => a.classList.remove('sk')); skStrip($('pageText'), 'sk'); skStrip($('spBook'), 'sk'); skWhole(); }
+function skAgain() { if (st.book) { skClean(); skDraw(); } }
+
+// ---------- the line, the list ----------
+const skVols = b => b.set && !b.set.dict && b.set.vols.length > 1 ? b.set.vols : null;
+function skOpen(text) {
+  const b = st.book; if (!b || SK.moving) return; if (navStack[navStack.length - 1] !== 'reader') { if (!navStack.includes('reader')) return; while (navStack[navStack.length - 1] !== 'reader') goBack(); }
+  wdShut(); typeBox(false); flipStop(); const fresh = !SK.on; SK.on = true; SK.k = b.set ? b.set.k : 0; if (fresh) { SK.cur = SK.here = -1; SK.from = null; SK.out = false; }
+  $('reader').classList.add('seek'); skEl.classList.remove('hidden'); if (fresh) skHead(true); $('skAll').classList.toggle('hidden', !skVols(b)); if (!skVols(b)) SK.all = false; if (text != null) $('skIn').value = text; else if (fresh && b.skQ) $('skIn').value = b.skQ;
+  skPaint(); skList(true); $('skIn').focus({ preventScroll: true }); $('skIn').select(); skReady(b).catch(() => { }); if ($('skIn').value.trim()) skRun(0); else skNone();
+}
+function skHead(on) { // the head under the line is made as high as the line, so that it covers nothing of the book
+  const h = $('reader').querySelector('.sh-head'), was = h.offsetHeight; h.style.minHeight = on ? $('skBar').offsetHeight - 3 + 'px' : ''; const d = h.offsetHeight - was; if (!d) return; if (RV.on) flowEl.scrollTop += d; else fitPage(); if (SP.on) spreadFit();
+}
+function skClose() { // the marks go; where he is now stays, with "Back to page ..." if he has moved
+  if (!SK.on) return; SK.on = false; SK.sig = ''; SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; const b = st.book, o = SK.from; SK.from = null; if (o && b && readerPage(b) === o.p && b.trail[b.trail.length - 1] === o.t) b.trail.pop();   // he is on that page: nothing to go back to
+  if (b) { b.skQ = $('skIn').value; b.sk = null; } $('skIn').value = ''; if (!SK.moving) call('seekEnd', {}).catch(() => { }); if (st.book) trailShow();
+}
+function skBackKey() { if (!SK.on) return false; if (SK.list && SK.cur >= 0) skList(false); else skClose(); return true; }   // Esc, and the phone's back button (play.js, goBack): first the list, then the search
+function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; skClean(); skPaint(); skRows(); }
+function skPaint() {
+  const n = SK.n, more = SK.busy ? '\u2026' : ''; $('skN').textContent = !SK.q ? '' : SK.cur >= 0 ? BM.fmtInt(SK.cur + 1) + ' of ' + BM.fmtInt(n) + more : n ? skCount(n) + more : SK.busy ? 'Looking\u2026' : 'Not here'; $('skUp').disabled = $('skDn').disabled = !n; $('skL').disabled = false;
+  const o = SK.from; $('skBack').classList.toggle('hidden', !o); if (o) { $('skBack').innerHTML = '<svg class="i"><use href="#i-back"/></svg>Page ' + (o.p + 1); $('skBack').setAttribute('aria-label', 'Back to page ' + (o.p + 1)); }
+  for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) { $(id).classList.toggle('on', SK[k]); $(id).setAttribute('aria-pressed', SK[k]); }
+}
+function skList(on) { SK.list = on; $('skBox').classList.toggle('hidden', !on); $('skL').setAttribute('aria-expanded', on); $('skL').classList.toggle('on', on); if (on) { skFit(); skRows(); if (SK.cur >= 0) { const o = $('skOut'), y = SK.cur * SK.ROW; if (y < o.scrollTop || y + SK.ROW > o.scrollTop + o.clientHeight) { o.scrollTop = y - o.clientHeight / 2 + SK.ROW / 2; skRows(); } } } }
+function skFit() { // the list ends above the keyboard. Chrome leaves the page as high as it was and says in visualViewport what is left of it
+  if (!SK.on || !SK.list) return; const vv = window.visualViewport, foot = vv && vv.scale < 1.05 ? Math.min(innerHeight, vv.offsetTop + vv.height) : innerHeight, box = $('skBox'), r = $('reader').getBoundingClientRect(), room = Math.min(foot, r.bottom) - box.getBoundingClientRect().top;
+  skEl.classList.toggle('low', room < 190); box.style.maxHeight = Math.max(60, Math.min(room, r.width > 700 && room > 420 ? Math.max(300, room * 0.62) : room)) + 'px'; box.style.height = box.style.maxHeight; skRows();
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', skFit); visualViewport.addEventListener('scroll', skFit); } addEventListener('resize', () => { if (SK.on) { $('reader').querySelector('.sh-head').style.minHeight = $('skBar').offsetHeight - 3 + 'px'; skFit(); } });
+const skAt = i => { for (const p of SK.parts) { const n = p.hits.length / 2; if (i < n) return { part: p, i, s: p.hits[2 * i], e: p.hits[2 * i + 1] }; i -= n; } return null; };
+// the words around a place: with the real letters where the text is known, else as they stand on the page
+function skSnip(h) {
+  if (h.part.k !== SK.k) return h.part.snip && h.part.snip[h.i] || (skFar(h), ['', '', '\u2026']); const b = st.book, C = b.content, i = skTrue(b) ? skBlock(b, h.s) : -1, x = i >= 0 && skFlowOf(b).blocks[i], S = x && !x.toc && skSpots(b, i), tidy = s => s.replace(/\s+/g, ' ');
+  const span = S && skSpan(S, h.s, h.e); if (S && span[1] >= span[0]) { const a = S.T[span[0]], z = S.T[span[1]] + 1; return [tidy(x.t.slice(Math.max(0, a - 60), a)), tidy(x.t.slice(a, Math.min(z, a + 160))), tidy(x.t.slice(z, z + 120))]; }
+  return [tidy(BM.textOf(C, Math.max(0, h.s - 60), h.s)), tidy(BM.textOf(C, h.s, Math.min(h.e, h.s + 160))), tidy(BM.textOf(C, h.e, Math.min(BM.N, h.e + 120)))];
+}
+// the words around a place in another volume come from the worker, for the rows that are on the screen
+function skFar(h) { const p = h.part, A = p.want || (p.want = []); if (p.snip === null || A.includes(h.i)) return; A.push(h.i); if (A.length > 1) return; setTimeout(async () => { const I = p.want.slice(), r = await call('seek', { key: p.key, around: I.map(i => [p.hits[2 * i], p.hits[2 * i + 1]]) }).catch(() => ({})); if (r.snip) I.forEach((i, n) => { p.snip[i] = r.snip[n]; }); p.want = []; if (r.snip && SK.parts.includes(p)) skRows(); }, 40); }
+function skRows() { // only the rows on the screen are there
+  const box = $('skRows'), out = $('skOut'); if (!SK.list) return;
+  if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
+  const R = SK.ROW, a = Math.max(0, Math.floor(out.scrollTop / R) - 4), z = Math.min(SK.n, Math.ceil((out.scrollTop + out.clientHeight) / R) + 4), raw = !(st.book && st.book.fb); box.style.height = SK.n * R + 'px'; let h = '';
+  for (let i = a; i < z; i++) { const q = skAt(i), [x, y, w] = skSnip(q), v = SK.all ? 'Vol. ' + (q.part.k + 1) + ', ' : ''; let before = x.length > 26 ? x.slice(-26) : x; if (before !== x) before = '\u2026' + (raw ? before : before.replace(/^\S{0,9}\s/, '')); const after = w.length < 110 ? w : (raw ? w : w.replace(/\s\S*$/, '')) + '\u2026'; h += `<button type="button" data-i="${i}" class="${i === SK.cur ? 'on' : ''}" style="top:${i * R}px"><span class="t${raw ? ' raw' : ''}">${esc(before)}<b>${esc(y)}</b>${esc(after)}</span><span class="p">${v}p. ${Math.floor(q.s / BM.PAGE) + 1}</span></button>`; }
+  box.innerHTML = h;
+}
+$('skOut').addEventListener('scroll', skRows, { passive: true });
+$('skRows').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'skFinder') { const q = $('skIn').value; skClose(); $('fText').value = q; openSheet('finder'); return; } $('skIn').blur(); skGo(+b.dataset.i); };
+
+// ---------- the search itself ----------
+function skRun(ms) { clearTimeout(SK.wait); SK.wait = setTimeout(skNow, ms); }
+async function skNow() {
+  const b = st.book, text = $('skIn').value, sig = [text, SK.exact, SK.words, SK.all, SK.k].join('|'); if (sig === SK.sig && SK.q) return;   // the same again: what is found stays, and the place he is at
+  const me = ++SK.seq, on = () => SK.on && me === SK.seq && st.book === b; if (!SK.on || !b) return; if (!text.trim()) { skNone(); return; }
+  SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
+  const put = () => { if (!on()) return false; SK.parts = parts; SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); SK.cur = SK.here = -1; if (SK.n) { skAgain(); } else skClean(); skPaint(); $('skOut').scrollTop = 0; skRows(); return true; };
+  try {
+    const cant = frontCant(text).filter(c => /[\p{L}\p{N}]/u.test(c)), H = cant.length ? skReal(b, text) : (await skAsk(b, text)).hits; if (!on()) return; SK.none = cant.length && !H.length ? 'This library has no letter for ' + cant.slice(0, 4).join(' ') + '. On its pages it stands as a question mark.' : '';
+    parts = [{ k: k0, hits: H, snip: null }]; SK.busy = !!vols; SK.ms = Math.round(performance.now() - t0); put(); if (vols) skRest(b, vols, k0, text, parts, on);
+  } catch (e) { skFail(e, on); }
+}
+function skFail(e, on) { if (on()) { SK.busy = false; SK.sig = ''; skPaint(); if (!e.cancelled) toast('The search stopped: ' + e.message, 3500); } }
+async function skRest(b, vols, k0, text, parts, on) { // the other volumes, one after the other, while the first places can be read already
+  try {
+    for (let k = 0; k < vols.length; k++) { if (k === k0) continue; if (!on()) return; $('skN').textContent = (SK.n ? skCount(SK.n) + ', ' : '') + 'volume ' + (k + 1) + ' of ' + vols.length + '\u2026';
+      const r = await skVolume(b, k, text); if (!on()) return; if (!r.hits.length) continue; const cur = SK.cur >= 0 ? skAt(SK.cur) : null; parts.push({ k, hits: r.hits, snip: r.snip, key: r.key }); parts.sort((x, y) => x.k - y.k); SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); if (cur) SK.cur = skIndex(cur.part, cur.i); skPaint(); skRows(); }
+    SK.busy = false; skPaint(); skRows();
+  } catch (e) { skFail(e, on); }
+}
+const skIndex = (part, i) => { for (const p of SK.parts) { if (p === part) return i; i += p.hits.length / 2; } return -1; };
+async function skVolume(b, k, text) { // another volume of the same set: a found text has its place, one of the shelf is made from its text
+  const v = b.set.vols[k], key = 'v' + (b.set.ser || 's') + k, m = { key, forms: skForms(text, false), exact: SK.exact, words: SK.words, snips: 60 }; b.set.keys = b.set.keys || 'k' + (++SK.keys); m.key += b.set.keys;
+  let r = await call('seek', m); if (!r.need) return Object.assign(r, { key: m.key }); const more = b.set.ser ? { content: strBytes((await FP.book(v.id, 'en')).str) } : { c: { side: v.coords.side, shelf: v.coords.shelf, vol: v.coords.vol, floor: plain(v.coords.floor), seg: plain(v.coords.seg) } };
+  return Object.assign(await call('seek', Object.assign(m, more)), { key: m.key });
+}
+// the next place after the page he reads: where the arrows begin
+function skNear() { const H = skHits(), me = SK.parts.find(x => x.k === SK.k); if (!H || !H.length) return 0; const p = readerPage(st.book) * BM.PAGE, i = skFind(H.length / 2, m => H[2 * m] < p); return skIndex(me, i < H.length / 2 ? i : 0); }
+function skStep(d) { if (!SK.n) return; skGo(SK.cur >= 0 ? (SK.cur + d + SK.n) % SK.n : d > 0 ? skNear() : (skNear() - 1 + SK.n) % SK.n); }
+async function skGo(i) {
+  const h = skAt(i), b = st.book; if (!h || !b) return; if (h.part.k !== SK.k) { skMove(h, i); return; }
+  if (!SK.from) skLeave(b); SK.cur = i; SK.here = h.i; skList(false); skPaint(); skShow(h.s);
+}
+// where he was reading: kept once, before the first jump
+function skLeave(b) {
+  const p = readerPage(b), t = RV.on ? Object.assign({ flow: 1, sec: RV.sec, p }, flowAt(paperTop() + 4)) : { p: SP.on ? p : b.page }; b.trail.push(t); SK.from = { p, t, lv: WB.on ? 2 : SP.on ? 1 : 0, sp: SP.p, view: WB.on && WB.r ? Object.assign({}, WB.r.view) : null, zoom: zoomed && !RV.on ? [$('page').scrollLeft, $('page').scrollTop] : null }; trailShow();
+}
+function skReturn() { // one tap: back to the page, the view and the line
+  const o = SK.from, b = st.book; if (!o || !b) return; SK.from = null; SK.cur = SK.here = -1; const k = b.trail.indexOf(o.t); if (k >= 0) b.trail.length = k; SK.out = false;
+  if (o.lv === 0) { zoomOff(); trailGo(o.t); if (o.zoom && zoomed) $('page').scrollTo(...o.zoom); } else if (o.lv === 1) { if (!SP.on) levelSet(1); spreadGo(o.sp); } else { if (!WB.on) levelSet(2); if (o.view) WB.view = { x: o.view.x, y: o.view.y, k: o.view.k }; wholeDraw(); }
+  trailShow(); skAgain(); skPaint(); if (SK.list) skRows();
+}
+function skShow(s) {
+  const b = st.book, p = Math.floor(s / BM.PAGE);
+  if (WB.on) { const v = WB.r.view, q = s % BM.PAGE, x = v.x + ((p + (v.lead || 0)) % WB.across * BM.COLS + q % BM.COLS) * v.k, y = v.y + (Math.floor((p + (v.lead || 0)) / WB.across) * BM.LINES + Math.floor(q / BM.COLS)) * 2 * v.k, W = wbCv.clientWidth, H = wbCv.clientHeight; if (x < 20 || y < 20 || x > W - 40 || y > H - 40) wholeZoom(1, 0, 0, W / 2 - x, H / 2 - y); skWhole(); return; }
+  if (SP.on) { if (spLeft(SP.p) !== spLeft(p)) spreadGo(p); else { SP.p = p; $('rPage').value = p + 1; skDraw(); } return; }
+  if (RV.on || SK.out) { const i = skBlock(b, s); if (i >= 0) { SK.out = false; if (!RV.on) { RV.b = b; readerMode(true); flowLook(); } RV.stay = null; skClean(); flowSure(secOf(skFlowOf(b), i), i); const el = flowBlock(i), sec = el.closest('section'); skPart(sec); const m = el.querySelector('mark.sk.on') || el; flowPut(m, 0, Math.round(flowEl.clientHeight * 0.36)); setTimeout(skFlow, 120); return; } }
+  const left = RV.on; if (left) { SK.out = true; readerMode(false); }   // a page the reading view leaves out: the page itself, until the next place is one of its own again
+  if (left || p !== b.page) showPage(p); else skDraw(); skSee();
+}
+function skSee() { const m = $('pageText').querySelector('mark.sk.on'), g = $('page'); if (!m) return; const r = m.getBoundingClientRect(), v = g.getBoundingClientRect(); if (r.top < v.top + 12 || r.bottom > v.bottom - 12) g.scrollTop += r.top - v.top - v.height * 0.4; if (r.left < v.left + 6 || r.right > v.right - 6) g.scrollLeft += r.left - v.left - Math.max(0, (v.width - r.width) / 2); }
+async function skMove(h, i) { // a place in another volume: that volume opens, and the search goes with it
+  const b = st.book, set = b.set, k = h.part.k, page = Math.floor(h.s / BM.PAGE), keep = { parts: SK.parts, n: SK.n, q: SK.q, all: SK.all, text: $('skIn').value }; SK.moving = true;
+  try { if (set.ser) await frontRead(set.vols[k].id, 'en', { page }); else await openVolume(set, k, page); } finally { SK.moving = false; }
+  const now = st.book; if (!now || now === b) return; if (now.set) now.set.keys = set.keys; SK.on = true; SK.k = k; SK.from = null; SK.out = false; Object.assign(SK, { parts: keep.parts, n: keep.n, q: keep.q, all: keep.all, cur: i, here: h.i, busy: false }); $('skIn').value = keep.text; SK.sig = [keep.text, SK.exact, SK.words, SK.all, k].join('|'); $('reader').classList.add('seek'); skEl.classList.remove('hidden'); skHead(true); $('skAll').classList.remove('hidden');
+  for (const p of keep.parts) if (!p.snip) { const r = await skVolume(now, p.k, keep.text).catch(() => null); if (r) { p.snip = r.snip; p.key = r.key; } } if (st.book !== now) return; skList(false); skAgain(); skPaint(); skShow(h.s);
+}
+
+// ---------- hands and keys ----------
+$('rSeekB').onclick = () => skOpen(); $('skX').onclick = skClose; $('skUp').onclick = () => skStep(-1); $('skDn').onclick = () => skStep(1); $('skBack').onclick = skReturn; $('skL').onclick = () => skList(!SK.list);
+$('skIn').oninput = () => { if (!SK.list) skList(true); skRun(SK.all ? 450 : 110); }; $('skIn').onfocus = () => { if (SK.on && !SK.list) skList(true); };
+for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) $(id).onclick = () => { SK[k] = !SK[k]; if (k !== 'all') LS.set('seek', { exact: SK.exact, words: SK.words }); skPaint(); skRun(0); };
+Object.assign(SK, LS.get('seek', {}));
+$('skIn').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else if (SK.q !== $('skIn').value) { clearTimeout(SK.wait); skNow().then(() => skStep(1)); } else skStep(e.shiftKey ? -1 : 1); }   // a phone: the keyboard goes, the list has the whole screen
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skBackKey(); }
+};
+// Ctrl+F belongs to the search only while a book is open (or in your hands, in immersive mode); everywhere else it is the browser's own
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(), hand = typeof BK !== 'undefined' && BK.want && !navStack.length; if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k === 'f') { if (hand) { e.preventDefault(); e.stopImmediatePropagation(); const b = BK.c; openBookAt(b, { page: 0 }).then(() => skOpen()); return; } if (!st.book || !navStack.includes('reader')) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) skOpen(); return; }
+  if (!SK.on || navStack[navStack.length - 1] !== 'reader' || e.target.matches && e.target.matches('input,textarea,select')) return;
+  if (k === 'enter' && !(e.target.matches && e.target.matches('button,a')) || k === 'f3') { e.preventDefault(); e.stopImmediatePropagation(); skStep(e.shiftKey ? -1 : 1); }
+}, true);
+window.BabelSeek = { SK, open: skOpen, close: skClose, go: skGo, step: skStep, back: skReturn, now: skNow, at: skAt, snip: skSnip, spots: skSpots, block: skBlock, forms: skForms };
+
+// =====================================================================
+// Look a word up while reading. Hold a finger on it (0.4 s), or click it twice with a mouse: it is marked, and a small card says what it means (dict.js, DICT.look). The same in every view
+// whose letters are large enough. Dragging on from the held word marks a passage, to copy or to look for. The word itself is never sent anywhere: DICT fetches a piece of the alphabet.
+// What the other gestures do stays: a swipe turns the page, two taps zoom, a tap goes into a page of an opening, one finger scrolls or moves the whole book.
+// =====================================================================
+const WD = { on: false, w: null, lang: 'en', a: null, seq: 0, all: false, hold: 0, id: null, held: false, from: null, spots: null, page: false, HOLD: 400 };
+{
+  const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+  $('reader').insertAdjacentHTML('beforeend', `<div id="rWord" class="hidden" role="dialog" aria-label="What this word means"><div class="h"><span id="wdHead"></span><button type="button" id="wdSay" class="hidden" aria-label="Say it"><svg class="i" viewBox="0 0 24 24"><path d="M4 9.6v4.8h3.4l4.6 4V5.600l-4.600 4zM15.200 9a4.300 4.300 0 0 1 0 6M17.800 6.400a8 8 0 0 1 0 11.200"/></svg></button><button type="button" id="wdPrev" aria-label="The word before">${ic('back')}</button><button type="button" id="wdNext" aria-label="The next word">${ic('next')}</button><button type="button" id="wdX" aria-label="Close">${ic('close')}</button></div>
+<div id="wdText" tabindex="-1" aria-live="polite"></div><div id="wdBy"></div><div class="f"><button type="button" id="wdAll">More</button><button type="button" id="wdCopy">Copy</button><button type="button" id="wdSeek">Find in book</button><button type="button" id="wdBook" class="hidden">Dictionary</button><select id="wdLang" aria-label="Language"></select></div></div>`);
+  $('mText').insertAdjacentHTML('beforebegin', '<button type="button" id="mWords" class="hidden"><b id="mWordsT">Words on this page</b><span id="mWordsS"></span></button>');
+}
+const wdEl = $('rWord'), wdDict = () => WD.dict || (typeof DICT !== 'undefined' ? DICT : window.DICT || null), wdCoarse = () => matchMedia('(hover:none),(pointer:coarse)').matches;
+
+// ---------- in which language ----------
+// what he chose for this book, else the language the book has, else what its first words look like, else the one he used last
+const WD_SCRIPT = [['ja', /[\u3040-\u30ff]/g], ['ko', /[\uac00-\ud7af]/g], ['zh', /[\u4e00-\u9fff]/g], ['uk', /[\u0456\u0457\u0454\u0491]/gi], ['ru', /[\u0400-\u04ff]/g], ['el', /[\u0370-\u03ff\u1f00-\u1fff]/g], ['he', /[\u0590-\u05ff]/g], ['ar', /[\u0600-\u06ff]/g], ['hi', /[\u0900-\u097f]/g], ['th', /[\u0e00-\u0e7f]/g], ['ka', /[\u10a0-\u10ff]/g], ['hy', /[\u0530-\u058f]/g]];
+const WD_SMALL = { en: 'the and of to was is that it you he with for', de: 'der das und ist nicht ich ein eine zu mit den sich auch', is: 'og a\u00f0 ad sem ekki \u00fea\u00f0 thad vi\u00f0 vid er um \u00e9g eg var', fr: 'le la les et est dans une pas que pour qui des il', es: 'el los las es una que por con para del se y su', it: 'il che di un per non con della sono si la gli', pt: 'o que uma com para os as em n\u00e3o nao do da se',
+  nl: 'het een en van ik niet dat zijn met de op te', da: 'og det er ikke en til jeg han af p\u00e5 som at', sv: 'och det \u00e4r inte en att jag han av p\u00e5 som den', no: 'og det er ikke en til jeg han av p\u00e5 som \u00e5', la: 'et in non est cum ad ut sed quod qui ex', pl: 'i w nie na si\u0119 to \u017ce z do jest', fi: 'ja on ei se ett\u00e4 oli h\u00e4n mutta kun niin' };
+function wdGuess(t) {
+  t = String(t).slice(0, 30000); const n = (t.match(/\p{L}/gu) || []).length; if (n < 12) return ''; for (const [c, r] of WD_SCRIPT) if ((t.match(r) || []).length > n * (c === 'uk' || c === 'ja' ? 0.02 : 0.4)) return c;
+  const W = t.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean), has = new Map(); for (const w of W) has.set(w, (has.get(w) || 0) + 1); let best = '', most = Math.max(1.5, W.length * 0.08); for (const c in WD_SMALL) { let k = 0; for (const w of new Set(WD_SMALL[c].split(' '))) k += has.get(w) || 0; if (k > most) { most = k; best = c; } } return best;
+}
+function wdKnown(b) { // the language of the text itself; '' for noise
+  if (b.lang_ !== undefined) return b.lang_; const D = wdDict(); let l = b.fb ? b.fb.lang || '' : ''; if (!l || D && !D.has(l)) l = wdGuess(b.fb ? b.fb.src || b.fb.str.slice(b.fb.first * BM.PAGE, (b.fb.first + 8) * BM.PAGE) : (b.runs || []).slice(0, 3).map(r => BM.textOf(b.content, r[0], Math.min(r[1], r[0] + 20000))).join(' ')) || l; return b.lang_ = l;
+}
+const wdKept = () => Object.assign({ last: '', by: {} }, LS.get('wordlang', {}));
+function wdLang(b) { const D = wdDict(), k = wdKept(), known = wdKnown(b), ok = l => l && (!D || D.has(l)) && l; return (known || b.fb ? ok(k.by[easyBook(b).key]) || ok(known) : '') || ok(k.last) || 'en'; }
+function wdKeep(b, l) { const k = wdKept(); if (b.fb || wdKnown(b)) { const key = easyBook(b).key; delete k.by[key]; k.by[key] = l; const old = Object.keys(k.by); old.slice(0, Math.max(0, old.length - 40)).forEach(x => delete k.by[x]); } else k.last = l; LS.set('wordlang', k); }
+
+// ---------- which word ----------
+const WD_NOGAP = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u, WD_IN = /[\p{L}\p{M}\p{N}]/u;
+// the word round letter j of a text: [from, to]. An apostrophe or one hyphen belongs to it only between letters. Scripts without blanks: the browser knows where a word ends
+function wdSpan(t, j) {
+  if (!t[j] || !WD_IN.test(t[j])) return null;
+  if (WD_NOGAP.test(t[j]) && window.Intl && Intl.Segmenter) { let from = j, to = j + 1; while (from > 0 && j - from < 40 && WD_NOGAP.test(t[from - 1])) from--; while (to < t.length && to - j < 40 && WD_NOGAP.test(t[to])) to++; for (const s of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(t.slice(from, to))) if (from + s.index + s.segment.length > j) return [from + s.index, from + s.index + s.segment.length]; }
+  const link = i => /['\u2019\u2010-]/.test(t[i] || '') && WD_IN.test(t[i - 1] || '') && WD_IN.test(t[i + 1] || ''); let a = j, z = j + 1; while (a > 0 && (WD_IN.test(t[a - 1]) || link(a - 1))) a--; while (z < t.length && (WD_IN.test(t[z]) || link(z))) z++; return [a, z];
+}
+const wdAlnum = c => c >= 16 && c <= 25 || c >= 33 && c <= 58 || c >= 65 && c <= 90;   // codes of the library's letters: figures, capitals, small letters
+// the word at letter s of the book: { s, e, text, tries }. tries: what is looked up, in order, each with its place: a line may end inside a word or between two, and a page may not say which
+function wdWord(b, s) {
+  const i = skTrue(b) ? skBlock(b, s) : -1, S = i >= 0 ? skSpots(b, i) : null, out = [], put = (text, s, e) => { if (text && !out.some(x => x.text === text)) out.push({ text, s, e }); };
+  if (S) { // the real letters
+    const t = skFlowOf(b).blocks[i].t, k = skDict(b) ? S.P.indexOf(s) : skFind(S.P.length, m => S.P[m] < s), r = S.P[k] === s && wdSpan(t, S.T[k]); if (!r) return null; const place = (a, z) => [S.P[skFind(S.T.length, m => S.T[m] < a)], S.P[skFind(S.T.length, m => S.T[m] < z) - 1] + 1];
+    put(t.slice(r[0], r[1]), ...place(r[0], r[1])); wdParts(t, r, S.T[k], (a, z) => put(t.slice(a, z), ...place(a, z)));
+  } else {
+    const C = b.content, w0 = Math.max(0, s - 100), t = BM.textOf(C, w0, Math.min(BM.N, s + 100)), r = wdSpan(t, s - w0); if (!r) return null; let [a, z] = r; if (skDict(b)) { put(t.slice(a, z), w0 + a, w0 + z); return Object.assign({ at: s, tries: out }, out[0]); } const row = x => Math.floor((w0 + x) / BM.COLS), edge = x => row(x) * BM.COLS + BM.COLS - w0;   // edge: where the line of letter x ends
+    // a word divided with a hyphen at the end of a line: both halves
+    const rest = (x, y) => t.slice(x, y).trim() === ''; if (t[z] === '-' && edge(z) < t.length && rest(z + 1, edge(z)) && WD_IN.test(t[edge(z)])) { const q = wdSpan(t, edge(z)); put(t.slice(a, z) + t.slice(q[0], q[1]), w0 + a, w0 + q[1]); put(t.slice(a, z) + '-' + t.slice(q[0], q[1]), w0 + a, w0 + q[1]); }
+    else if (row(a) > 0 && (w0 + a) % BM.COLS === 0) { let h = a - 1; while (h > 0 && t[h] === ' ' && row(h) === row(a) - 1) h--; if (t[h] === '-' && row(h) === row(a) - 1 && WD_IN.test(t[h - 1] || '')) { const q = wdSpan(t, h - 1); put(t.slice(q[0], q[1]) + t.slice(a, z), w0 + q[0], w0 + z); put(t.slice(q[0], q[1]) + '-' + t.slice(a, z), w0 + q[0], w0 + z); } }
+    put(t.slice(a, z), w0 + a, w0 + z); wdParts(t, r, s - w0, (x, y) => put(t.slice(x, y), w0 + x, w0 + y));
+    if (row(a) !== row(z - 1)) { const l = Math.max(a, edge(s - w0) - BM.COLS), h = Math.min(z, edge(s - w0)); put(t.slice(l, h).replace(/^[-']|[-']$/g, ''), w0 + l, w0 + h); }   // the half he touched
+  }
+  return out.length ? Object.assign({ at: s, tries: out }, out[0]) : null;
+}
+function wdParts(t, r, j, put) { const q = t.slice(r[0], r[1]); if (!/[\u2010-]/.test(q)) return; let a = j, z = j; while (a > r[0] && !/[\u2010-]/.test(t[a - 1])) a--; while (z < r[1] && !/[\u2010-]/.test(t[z])) z++; put(a, z); }   // of "well-known" the part he touched
+// the letter of the book under a point of the screen, or the nearest one within reach (a finger is wider than a letter); -1: none, or the letters are too small to choose one
+function wdGrid(r, p, x, y, reach) {
+  const cw = r.width / BM.COLS, ch = r.height / BM.LINES, C = st.book.content, s0 = p * BM.PAGE, u = (x - r.left) / cw, v = (y - r.top) / ch, real = skTrue(st.book); if (!(cw >= 3)) return -1; let best = -1, d = reach;
+  for (let l = Math.max(0, Math.floor(v - reach / ch)); l <= Math.min(BM.LINES - 1, v + reach / ch); l++) for (let c = Math.max(0, Math.floor(u - reach / cw)); c <= Math.min(BM.COLS - 1, u + reach / cw); c++) { const i = s0 + l * BM.COLS + c; if (!wdAlnum(C[i]) && !(real && C[i] === 31)) continue; const k = Math.hypot(Math.max(0, Math.abs(c + 0.5 - u) - 0.5) * cw, Math.max(0, Math.abs(l + 0.5 - v) - 0.5) * ch); if (k < d) { d = k; best = i; } } return best;
+}
+function wdFlow(x, y, reach) { // the reading view: the block at that height, the line in it, the letter in that
+  const P = flowParts(), sec = P[skFind(P.length, m => P[m].getBoundingClientRect().bottom <= y)]; if (!sec) return -1; const el = [...sec.children].find(q => { const r = q.getBoundingClientRect(); return y >= r.top - 4 && y <= r.bottom + 4; }); if (!el || el.dataset.b == null) return -1;
+  const b = st.book, x0 = skFlowOf(b).blocks[+el.dataset.b], S = skSpots(b, +el.dataset.b); if (!S) return -1; const L = [], W = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n = 0; for (let q = W.nextNode(); q; q = W.nextNode()) if (!q.parentNode.classList.contains('pm')) { L.push([q, n]); n += q.length; }
+  const R = document.createRange(), box = i => { let k = L.length - 1; while (k > 0 && L[k][1] > i) k--; R.setStart(L[k][0], i - L[k][1]); R.setEnd(L[k][0], i - L[k][1] + 1); return R.getBoundingClientRect(); };
+  let a = skFind(n, i => { const r = box(i); return r.height === 0 || r.bottom < y; }), best = -1, d = reach; if (a >= n) return -1; const M = skShown(x0.t, L.map(q => q[0].data).join('')); for (; a < n; a++) { const r = box(a); if (r.height && r.top > y + 2) break; if (!r.width) continue; const k = Math.max(0, r.left - x, x - r.right), t = skFind(x0.t.length, m => M[m] < a); if (k < d && WD_IN.test(x0.t[t] || '')) { d = k; best = t; } }
+  return best < 0 ? -1 : S.P[Math.min(S.P.length - 1, skFind(S.T.length, m => S.T[m] < best))];
+}
+function wdAt(x, y, touch) {
+  const b = st.book, reach = touch ? 16 : 2.5; if (!b) return -1;
+  if (WB.on) { if (!WB.r) return -1; const c = wbCv.getBoundingClientRect(), q = WB.r.at(x - c.left, y - c.top), v = WB.r.view; if (!q) return -1; const k = v.k, i = q.page + (v.lead || 0); return wdGrid({ left: c.left + v.x + i % WB.across * BM.COLS * k, top: c.top + v.y + Math.floor(i / WB.across) * BM.LINES * 2 * k, width: BM.COLS * k, height: BM.LINES * 2 * k }, q.page, x, y, reach); }
+  if (SP.on) { for (const l of $('spBook').querySelectorAll('.leaf')) { const r = l.querySelector('pre').getBoundingClientRect(); if (l.style.visibility !== 'hidden' && x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6) return wdGrid(r, +l.dataset.p, x, y, reach); } return -1; }
+  return RV.on ? wdFlow(x, y, reach) : wdGrid($('pageText').getBoundingClientRect(), b.page, x, y, reach);
+}
+
+// ---------- marks: letters s .. e of the book, in the view that is up ----------
+function wdMark(s, e, cls) {
+  const b = st.book, C = b.content; if (WB.on) { skWhole(); return; } if (SP.on) { $('spBook').querySelectorAll('.leaf').forEach(l => { const p = +l.dataset.p; if (p >= 0 && p < BM.PAGES) skWrap(l.querySelector('pre'), skOnPage(C, p, s, e).map(r => [...r, cls])); }); return; } if (!RV.on) { skWrap($('pageText'), skOnPage(C, b.page, s, e).map(r => [...r, cls])); return; }
+  const L = skFlowOf(b).blocks; if (skDict(b)) { const i = skBlock(b, s), el = i >= 0 && flowBlock(i), r = el && skInBlock(b, i, s, e, skShown(L[i].t, skText(el))); if (r) skWrap(el, [[r[0], r[1], cls]]); return; }
+  let i = skFind(L.length, m => skStart(L[m]) <= s) - 1; for (i = Math.max(0, i); i < L.length && skStart(L[i]) < e; i++) { const el = flowBlock(i); if (!el || L[i].toc || !skSpots(b, i)) continue; const r = skInBlock(b, i, s, e, skShown(L[i].t, skText(el))); if (r) skWrap(el, [[r[0], r[1], cls]]); }
+}
+function wdUnmark() { for (const r of [$('pageText'), $('flowText'), $('spBook')]) skStrip(r, 'wd'); if (WB.on) skWhole(); }
+function wdRects() { // where the marked word is on the screen: one box, or null
+  if (WB.on && WD.w) { const v = WB.r.view, c = wbCv.getBoundingClientRect(), p = Math.floor(WD.w.s / BM.PAGE) + (v.lead || 0), q = WD.w.s % BM.PAGE, x = c.left + v.x + (p % WB.across * BM.COLS + q % BM.COLS) * v.k, y = c.top + v.y + (Math.floor(p / WB.across) * BM.LINES + Math.floor(q / BM.COLS)) * 2 * v.k; return { left: x, top: y, right: x + Math.min(BM.COLS, WD.w.e - WD.w.s) * v.k, bottom: y + 2 * v.k }; }
+  const R = [...$('reader').querySelectorAll('mark.wd')].flatMap(m => [...m.getClientRects()]).filter(r => r.width); return R.length ? { left: Math.min(...R.map(r => r.left)), top: Math.min(...R.map(r => r.top)), right: Math.max(...R.map(r => r.right)), bottom: Math.max(...R.map(r => r.bottom)) } : null;
+}
+
+// ---------- the card ----------
+function wdOpen(s) { // the word at letter s
+  const b = st.book, w = b && s >= 0 && wdWord(b, s); if (!w) return false; WD.lang = wdLang(b); if (skDict(b)) { const i = skBlock(b, s), S = i >= 0 && skSpots(b, i), D = wdDict(); if (S && S.T[S.P.indexOf(w.s)] < skFlowOf(b).blocks[i].h && D.has(b.fb.code)) WD.lang = b.fb.code; }   // the head of an article is a word of that language, the rest is English
+  WD.pass = false; WD.on = true; wdTake(w); WD.all = false; wdEl.classList.remove('hidden', 'top'); wdLook(); return true;
+}
+function wdTake(w) { wdUnmark(); WD.w = w; wdMark(w.s, w.e, 'wd'); }
+async function wdLook(word) { // word: one that does not stand here (a tap on a word in the card)
+  const me = ++WD.seq, b = st.book, on = () => WD.on && me === WD.seq && st.book === b, tries = word ? [{ text: word }] : WD.w.tries, D = wdDict(); WD.word = tries[0].text; WD.a = null; WD.also = null; wdStill(); wdHead(); wdLangs(); wdSayShow(); wdBody('');
+  if (!D) { WD.a = { state: 'off', say: 'There is no dictionary in this copy of the library.', entries: [], near: [] }; wdDraw(); return; }
+  const wait = setTimeout(() => { if (on() && !WD.a) wdBody('<p class="s">Looking it up\u2026</p>'); }, 300); let first = null, got = null;
+  try { for (const t of tries) { const a = await D.look(t.text, WD.lang); if (!on()) return; first = first || a; if (a.state !== 'none') { got = a; if (t !== tries[0]) { WD.word = t.text; wdTake(Object.assign({}, WD.w, t)); } break; } } } catch (e) { got = { state: 'away', say: 'The dictionary could not be read.', entries: [], near: [] }; } finally { clearTimeout(wait); }
+  if (!on()) return; WD.a = got || first; wdDraw(); if (D.also && !/off|away/.test(WD.a.state)) D.also(WD.word).then(L => { if (on() && L && L.length) { WD.also = L.filter(x => x.code !== WD.lang); wdDraw(); } }).catch(() => { });
+}
+const wdBody = h => { $('wdText').innerHTML = h; wdPlace(); };
+function wdStill() { for (const id of ['wdCopy', 'wdAll', 'wdBook']) $(id).classList.add('hidden'); $('wdBy').innerHTML = ''; for (const id of ['wdPrev', 'wdNext']) $(id).classList.toggle('hidden', !!WD.pass); }
+function wdHead() { const e = WD.a && WD.a.entries.find(x => x.word), a = e && !e.base ? e : e && WD.a.entries.find(x => x.mean.length), up = WD.a && e ? e.word : WD.word; $('wdHead').innerHTML = `<b lang="${esc(WD.lang)}">${esc(up)}</b>` + (a && a.latin ? `<i>${esc(a.latin)}</i>` : '') + (e && e.sound ? `<span>${esc(e.sound)}</span>` : ''); }
+function wdDraw() {
+  const a = WD.a; if (!a) return; wdHead(); const E = a.entries.filter(e => e.mean.length), link = w => `<button type="button" class="w" data-w="${esc(w)}">${esc(w)}</button>`; let h = '';
+  if (a.state !== 'ok' || !a.entries.length) { h = `<p class="s">${esc(a.say || 'Not in the dictionary.')}</p>`; if (a.near && a.near.length) h += `<p class="n"><span>Spelled alike:</span> ${a.near.slice(0, WD.all ? 8 : 5).map(link).join(' ')}</p>`; }
+  else { // short: three meanings, the first of each kind before the second of one. All: every entry
+    const said = new Set(), how = e => { if (!e.via) return ''; const k = e.via.word + e.via.how + e.word; if (said.has(k)) return ''; said.add(k); return `<p class="v"><b>${esc(e.via.word)}</b>, ${esc(e.via.how)} ${link(e.word)} ${esc(e.sound)}</p>`; }, group = (e, M, many) => how(e) + `<ol${many ? '' : ' class="o"'}>${M.map((m, i) => `<li>${i ? '' : `<i>${esc(e.kind)}</i> `}${esc(m)}</li>`).join('')}</ol>`;
+    if (!E.length) h = a.entries.slice(0, 4).filter(e => e.base).map(e => `<p class="v"><b>${esc(e.word)}</b>, ${esc(e.base.how)} ${link(e.base.word)}</p>`).join('');
+    else if (WD.all) { let was = ''; h = E.map(e => { const t = e.word + e.sound; const hd = t !== was && !(e === E[0]) ? `<p class="e"><b>${esc(e.word)}</b> ${esc(e.sound)}</p>` : ''; was = t; return hd + group(e, e.mean, e.mean.length > 1); }).join(''); }
+    else { const G = E.slice(0, 3).map(e => [e, 1]); let n = G.length; for (const g of G) while (n < 3 && g[0].mean.length > g[1]) { g[1]++; n++; } h = G.map(([e, k]) => group(e, e.mean.slice(0, k), k > 1)).join(''); }
+  }
+  if (WD.also && WD.also.length) h += `<p class="n"><span>Also a word in</span> ${WD.also.slice(0, WD.all ? 12 : 4).map(l => `<button type="button" class="w" data-l="${esc(l.code)}">${esc(l.name)}</button>`).join(' ')}</p>`;
+  $('wdBy').innerHTML = a.state !== 'ok' ? '' : esc(a.credit || '') + (WD.all && a.link ? `. <a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">The word there</a> (leaves the library)` : '');
+  const more = E.reduce((n, e) => n + e.mean.length, 0) > 3 || E.length > 3; $('wdAll').classList.toggle('hidden', !more); $('wdAll').textContent = WD.all ? 'Less' : 'More'; const D = wdDict(); $('wdBook').classList.toggle('hidden', !(D && D.open && a.state === 'ok' && (!D.canOpen || D.canOpen(WD.lang)))); wdBody(h);
+}
+function wdLangs() { // the languages there are: the one of the book first
+  const D = wdDict(), sel = $('wdLang'), L = D ? D.langs() : []; sel.classList.toggle('hidden', L.length < 2 || !!WD.pass); if (sel.dataset.n !== String(L.length)) { sel.dataset.n = L.length; sel.innerHTML = L.slice().sort((a, b) => a.name.localeCompare(b.name)).map(l => `<option value="${esc(l.code)}">${esc(l.name)}</option>`).join(''); } sel.value = WD.lang;
+}
+$('wdLang').onchange = () => { WD.lang = $('wdLang').value; wdKeep(st.book, WD.lang); wdLook(WD.w && WD.w.tries.some(t => t.text === WD.word) ? null : WD.word); };
+// where it goes: on a phone a sheet from below, a third of the height at most, or from above when the word lies down there; else beside the word. Never over the word
+function wdPlace() {
+  if (!WD.on) return; const W = innerWidth, H = innerHeight, box = $('reader').getBoundingClientRect(), s = wdEl.style; let r = wdRects(); wdEl.classList.toggle('all', WD.all); s.cssText = '';
+  if (W < 560) {
+    s.maxHeight = Math.round(H * (WD.all ? 0.78 : 1 / 3)) + 'px'; const h = wdEl.offsetHeight, top = H - h; wdEl.classList.remove('top'); if (!r || WD.all) return; if (r.bottom <= top - 6) return;
+    if (RV.on && !SP.on && !WB.on) { flowEl.scrollTop += r.bottom - top + 40; r = wdRects(); if (r && r.bottom <= top - 4) return; } wdEl.classList.add('top'); return;
+  }
+  wdEl.classList.remove('top'); const w = Math.min(380, box.width - 16), most = Math.min(H * 0.62, 460); s.width = w + 'px'; s.maxHeight = most + 'px'; if (!r) { s.left = '8px'; s.bottom = '60px'; return; }
+  const L = Math.max(4, box.left + 6), Rr = Math.min(W - 4, box.right - 6), up = r.top - 10 - 4, down = H - r.bottom - 10 - 4; let h = wdEl.offsetHeight, x = Math.max(L, Math.min(Rr - w, (r.left + r.right) / 2 - w / 2)), y;
+  if (down >= Math.min(h, 190) || down >= up) { h = Math.min(h, down); y = r.bottom + 10; } else { h = Math.min(h, up); y = r.top - 10 - h; }
+  if (Math.max(up, down) < 130) { const right = Rr - r.right - 10, left = r.left - 10 - L; h = Math.min(wdEl.scrollHeight, H - 16, most); s.width = Math.min(w, Math.max(right, left)) + 'px'; x = right >= left ? r.right + 10 : r.left - 10 - Math.min(w, left); y = Math.max(8, Math.min(H - h - 8, r.top - h / 2)); }   // a low screen: beside it
+  s.maxHeight = Math.floor(h) + 'px'; s.left = Math.round(x - box.left) + 'px'; s.top = Math.round(y - box.top) + 'px';
+}
+function wdShut() { if (!WD.on) return false; WD.on = false; WD.seq++; WD.w = null; WD.a = null; if (document.activeElement && wdEl.contains(document.activeElement)) document.activeElement.blur(); wdEl.classList.add('hidden'); wdUnmark(); return true; }
+function wdStep(d) { // the word before, the next one: a finger does not always hit
+  const b = st.book, w = WD.w; if (!w) return; const C = b.content, p = Math.floor(w.s / BM.PAGE), lo = RV.on && !SP.on && !WB.on ? 0 : p * BM.PAGE, hi = lo ? lo + BM.PAGE : RV.on && !SP.on && !WB.on ? BM.N : BM.PAGE; let i = d > 0 ? w.e : w.s - 1; for (let n = 0; n < 900 && i >= lo && i < hi; n++, i += d) if (wdAlnum(C[i]) || skTrue(b) && C[i] === 31) { const q = wdWord(b, i); if (!q || RV.on && !SP.on && !WB.on && skBlock(b, i) < 0) continue; WD.pass = false; wdTake(q); WD.all = false; const r = wdRects(); if (r && RV.on && !SP.on && !WB.on) { const t = paperTop(); if (r.top < t + 20 || r.bottom > t + flowEl.clientHeight - 20) flowEl.scrollTop += r.top - t - flowEl.clientHeight * 0.35; } wdLook(); return; }
+}
+// a passage: from the held word on to the one under the finger
+function wdPass(s) { const b = st.book, q = s >= 0 && wdWord(b, s), f = WD.from; if (!q || !f || skDict(b) && Math.floor(q.s / BM.COLS) !== Math.floor(f.s / BM.COLS)) return; const a = Math.min(f.s, q.s), z = Math.max(f.e, q.e); if (WD.w && WD.w.s === a && WD.w.e === z) return; if (a === f.s && z === f.e) { WD.pass = false; wdTake(f); wdLook(); return; } WD.seq++; WD.pass = true; wdTake({ s: a, e: z, at: a, text: wdPlain(b, a, z), tries: [] }); const n = WD.w.text.split(/\s+/).filter(x => WD_IN.test(x)).length; WD.a = null; $('wdHead').innerHTML = `<b>${BM.fmtInt(n)} words</b>`; $('wdSay').classList.add('hidden'); wdStill(); $('wdCopy').classList.remove('hidden'); wdLangs(); wdBody(`<p class="q">${esc(WD.w.text.length > 170 ? WD.w.text.slice(0, 110) + ' \u2026 ' + WD.w.text.slice(-50) : WD.w.text)}</p>`); }
+function wdPlain(b, s, e) { // letters s .. e as text: with the real letters where they are known
+  if (b.fb && b.fb.src) { const L = skFlowOf(b).blocks, out = []; for (let i = Math.max(0, skBlock(b, s)); i < L.length && skStart(L[i]) < e; i++) { const S = skSpots(b, i); if (!S) continue; const a = skFind(S.P.length, m => S.P[m] < s), z = skFind(S.P.length, m => S.P[m] < e) - 1; if (z >= a) out.push(L[i].t.slice(S.T[a], S.T[z] + 1)); } if (out.length) return out.join('\n\n'); }
+  return BM.textOf(b.content, s, e).replace(/ +/g, ' ').trim();
+}
+
+// ---------- say it: with the device's own voice, if it has one for the language ----------
+const WD_VOICE = { sh: ['hr', 'sr'], tl: ['fil', 'tl'], nb: ['nb', 'no'], nn: ['nn', 'no'], no: ['no', 'nb'], zh: ['zh', 'cmn'], he: ['he', 'iw'], id: ['id', 'in'] };
+function wdVoice() { const y = window.speechSynthesis; if (!y || !window.SpeechSynthesisUtterance) return null; const V = y.getVoices(), want = WD_VOICE[WD.lang] || [WD.lang]; for (const c of want) { const v = V.find(v => { const l = v.lang.toLowerCase().replace('_', '-'); return l === c || l.startsWith(c + '-'); }); if (v) return v; } return null; }
+function wdSayShow() { $('wdSay').classList.toggle('hidden', !!WD.pass || !wdVoice()); }
+if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { if (WD.on) wdSayShow(); });
+$('wdSay').onclick = () => { const v = wdVoice(), c = BabelVoice.control, e = WD.a && WD.a.entries[0]; if (!v) return; if (c && c.state && !c.state.paused) c.pause(); const u = new SpeechSynthesisUtterance(e && e.word || WD.word); u.voice = v; u.lang = v.lang; u.rate = 0.9; u.volume = window.BabelSound ? BabelSound.level('voice') : 1; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+
+// ---------- the buttons ----------
+$('wdX').onclick = () => wdShut(); $('wdPrev').onclick = () => wdStep(-1); $('wdNext').onclick = () => wdStep(1); $('wdAll').onclick = () => { WD.all = !WD.all; wdDraw(); $('wdText').scrollTop = 0; };
+$('wdSeek').onclick = () => { const t = WD.w && WD.pass ? WD.w.text.replace(/\s+/g, ' ') : WD.word; wdShut(); skOpen(t); }; $('wdCopy').onclick = () => { const t = WD.pass ? WD.w.text : WD.word; copyText(t, WD.pass ? 'Passage' : 'Word'); };
+$('wdText').onclick = e => { const b = e.target.closest('button.w'); if (!b) return; if (b.dataset.l) { WD.lang = b.dataset.l; wdLook(WD.word); } else wdLook(b.dataset.w); };
+$('wdBook').onclick = async () => { // the dictionary is a book of the library: it opens in place of this one, and one tap leads back
+  const b = st.book, p = readerPage(b), at = RV.on ? Object.assign({ flow: 1, sec: RV.sec }, flowAt(paperTop() + 4)) : {}, D = wdDict(), w = WD.a && WD.a.entries[0] ? WD.a.entries[0].word : WD.word, trail = (b.trail || []).slice(), lang = WD.lang; wdShut();
+  try { if (await D.open(lang, w) && st.book && st.book !== b) { st.book.trail.push(Object.assign({ book: b, trail, p }, at)); trailShow(); } } catch (e) { toast('The dictionary could not be opened: ' + e.message, 4000); }
+};
+document.addEventListener('pointerdown', e => { if (WD.on && !wdEl.contains(e.target)) { WD.shutAt = e.timeStamp; wdShut(); } }, true);   // a touch anywhere else puts it away
+window.addEventListener('resize', () => wdPlace()); flowEl.addEventListener('scroll', () => { if (WD.on && innerWidth >= 560) wdPlace(); if (WD.page) { clearTimeout(WD.soon); WD.soon = setTimeout(() => wdWords(), 350); } }, { passive: true });
+
+// ---------- hold, or click twice ----------
+const wdOff = () => { clearTimeout(WD.hold); WD.hold = 0; };
+function wdDown(e) {
+  if (WD.held || WD.id != null && WD.hold) { wdOff(); WD.id = null; WD.held = false; return; }   // a second finger: that is a pinch
+  if (e.button || !e.isPrimary || e.target.closest('button,a[href]')) return; const mouse = e.pointerType === 'mouse'; if (mouse && !SP.on && !WB.on) return;   // with a mouse a drag selects text here
+  WD.id = e.pointerId; WD.x = e.clientX; WD.y = e.clientY; WD.held = false; wdOff(); WD.hold = setTimeout(() => { WD.hold = 0; if (!st.book || navStack[navStack.length - 1] !== 'reader') return; const s = wdAt(WD.x, WD.y, !mouse); if (s < 0 || !wdOpen(s)) return; WD.held = true; WD.from = WD.w; if (!mouse && navigator.vibrate) try { navigator.vibrate(8); } catch (x) { } }, WD.HOLD);
+}
+function wdMove(e) { if (e.pointerId !== WD.id) return; if (WD.held) { if (!WB.on) wdPass(wdAt(e.clientX, e.clientY, true)); } else if (Math.hypot(e.clientX - WD.x, e.clientY - WD.y) > 10) wdOff(); }
+function wdUp(e) { if (e.pointerId !== WD.id) return; wdOff(); WD.id = null; if (!WD.held) return; WD.held = false; WD.ate = performance.now(); if (e.type === 'pointerup' && $('page').contains(e.target)) e.stopPropagation(); }
+for (const el of [$('page'), flowEl, spEl, wbCv]) { el.addEventListener('pointerdown', wdDown, true); el.addEventListener('contextmenu', e => { if (e.pointerType !== 'mouse' && wdCoarse()) e.preventDefault(); }); }
+window.addEventListener('pointermove', wdMove, true); window.addEventListener('pointerup', wdUp, true); window.addEventListener('pointercancel', wdUp, true);
+window.addEventListener('click', e => { if ((WD.ate && performance.now() - WD.ate < 400 || (SP.on || WB.on) && WD.shutAt && e.timeStamp - WD.shutAt < 500) && $('reader').contains(e.target) && !wdEl.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } WD.ate = 0; }, true);   // letting go of a held word is no tap
+wbCv.addEventListener('pointermove', e => { if (WD.held) e.stopImmediatePropagation(); }, true); flowEl.addEventListener('scroll', wdOff, { passive: true });
+for (const el of [$('page'), flowEl]) el.addEventListener('dblclick', e => { if (e.target.closest('button,a')) return; const s = wdAt(e.clientX, e.clientY, false); if (s < 0 || wdCoarse()) return; if (wdOpen(s)) { const g = window.getSelection(); if (g) g.removeAllRanges(); } });
+const wdMouseWord = e => e.pointerType === 'mouse' && !wdCoarse() && wdAt(e.clientX, e.clientY, false) >= 0;   // books.js: two clicks on a word look it up, beside the words they zoom
+
+// ---------- a book of noise: which of its letters are words ----------
+const wdPageNow = () => SP.on ? SP.p : readerPage(st.book), wdViewKey = () => (WB.on ? 'w' : SP.on ? 's' + spLeft(SP.p) : RV.on ? 'f' + RV.p : 'p' + st.book.page) + WD.lang;
+function wdRuns(b, p) { const C = b.content, out = [], s0 = p * BM.PAGE; for (let i = s0; i < s0 + BM.PAGE;) { const c = C[i]; if (!(c >= 33 && c <= 58 || c >= 65 && c <= 90)) { i++; continue; } let e = i; while (e < BM.N && (C[e] >= 33 && C[e] <= 58 || C[e] >= 65 && C[e] <= 90)) e++; const before = i > 0 ? C[i - 1] : 0; if (e - i > 2 && e - i < 25 && !(i === s0 && (before >= 33 && before <= 58 || before >= 65 && before <= 90))) out.push([i, e, BM.textOf(C, i, e).toLowerCase()]); i = e; } return out; }
+async function wdWords(say) { // three letters and more, with no other letter beside them
+  const b = st.book, D = wdDict(); if (!WD.page || !b || b.fb || !D || !D.many || WB.on) return; const key = wdViewKey(); if (WD.shown === key && !say) return; WD.shown = key; const me = WD.turn = (WD.turn || 0) + 1, P = SP.on ? [spLeft(SP.p), spLeft(SP.p) + 1].filter(p => p >= 0 && p < BM.PAGES) : [wdPageNow()], R = P.flatMap(p => wdRuns(b, p));
+  const has = await D.many([...new Set(R.map(r => r[2]))], WD.lang).catch(() => ({})); if (me !== WD.turn || st.book !== b || !WD.page) return; for (const r of [$('pageText'), $('flowText'), $('spBook')]) skStrip(r, 'wr'); const hit = R.filter(r => has[r[2]]); for (const r of hit) wdMark(r[0], r[1], 'wr'); WD.found = hit.map(r => r[2]);
+  if (say) { const n = WD.lang && D.langs().find(l => l.code === WD.lang), name = n ? n.name : ''; toast(!Object.keys(has).length && !hit.length ? 'No ' + name + ' word on ' + (P.length > 1 ? 'these pages.' : 'this page.') : hit.length + (hit.length === 1 ? ' word' : ' words') + ' of ' + name + '. Hold one to look it up.', 4000); }
+}
+function wdDrawn() { if (WD.page) { WD.shown = ''; setTimeout(() => wdWords(), 30); } }   // a page was drawn (books.js, front.js)
+$('mWords').onclick = () => { goBack(); WD.page = !WD.page; WD.shown = ''; if (WD.page) { WD.lang = wdLang(st.book); wdWords(true); } else for (const r of [$('pageText'), $('flowText'), $('spBook')]) skStrip(r, 'wr'); };
+$('rMoreB').addEventListener('click', () => { const b = st.book, D = wdDict(); if (!b) return; const show = !!(D && D.many && !b.fb && !WB.on), l = show && D.langs().find(x => x.code === wdLang(b)); $('mWords').classList.toggle('hidden', !l); if (l) { $('mWordsT').textContent = WD.page ? 'Hide the words' : 'Words on this page'; $('mWordsS').textContent = WD.page ? 'Take the marks away again.' : 'Marks what is a word in ' + l.name + '. The first time it fetches a list of words.'; } });
+window.BabelWord = { WD, open: wdOpen, at: wdAt, word: wdWord, shut: wdShut, lang: wdLang, guess: wdGuess, look: wdLook, step: wdStep, words: wdWords, runs: wdRuns, rects: wdRects, span: wdSpan };
 
 // =====================================================================
 // A book as a file to take away: txt, html, epub, mobi, pdf. No DOM; Node loads it too (test/mybooks-files.js).
@@ -15008,6 +15896,94 @@ const RealBooks = (function () {
   /*@/dev*/
   return { open };
 })();
+
+// =====================================================================
+// Dictionaries in the game: the row on the page of books, the list of languages, one language with its volumes, a volume in the reader. The data and the look-up: dict.js; the pages: dict-book.js.
+//   BabelDict.list()               every language, by continent
+//   BabelDict.lang(code)           one language: open it, find a word in it, choose a volume, walk to it
+//   BabelDict.read(code, ed, k)    volume k of the common words ('c') or of all of them ('v')
+//   DICT.canOpen(code), DICT.open(code, word) -> true when the dictionary lies open at that word
+// =====================================================================
+const BabelDict = (function () {
+  'use strict';
+  const L = DICT.langs(), of = c => L.find(l => l.code === c), num = n => BM.fmtInt(n), full = () => DICT.kind === 'full' && L.some(l => l.vols), away = () => !!(window.claude && typeof window.claude.use === 'function');
+  const FIRST = ['en', 'es', 'fr', 'de', 'zh', 'ar', 'hi', 'ru', 'pt', 'ja', 'it', 'is'], mine = () => (navigator.languages || [navigator.language || '']).map(x => String(x).toLowerCase().split('-')[0]).map(x => x === 'no' ? 'nb' : x === 'fil' ? 'tl' : x).filter(c => of(c));
+  const great = () => [...new Set([...mine().slice(0, 3), ...FIRST])].map(of).filter(Boolean).slice(0, 12);
+  const title = l => l.name + (l.list ? ' Word List' : ' Dictionary');
+  const how = l => l.list ? 'A word list of ' + num(l.words) + ' words, explained in English. Free sources have no more of this language yet.'
+    : num(l.words) + ' words, explained in English' + (l.common ? '. The common ones fill ' + (l.common > 1 ? l.common + ' volumes' : 'one volume') + ', all of them ' + num(l.vols) + '.' : l.vols > 1 ? ', in ' + l.vols + ' volumes.' : ', in one volume.');
+
+  // ---------- a volume in the reader ----------
+  async function read(code, ed, k, opt) {
+    const l = of(code); if (!l) return false; ed = ed || (l.common ? 'c' : 'v'); const V = (DICT.books(code).find(x => x.ed === ed) || { vols: [] }).vols, id = V[(k || 1) - 1]; if (!id) return false;
+    await frontRead(id, 'en', opt || {}); const b = st.book; if (!b || !b.fb || b.fb.id !== id) return false; if (V.length > 1) { b.set = { vols: V, k: k ? k - 1 : 0, dict: [code, ed] }; readerHead(); } return true;
+  }
+  const was = [$('rPrevVol').onclick, $('rNextVol').onclick], turn = (d, i) => e => { const x = st.book && st.book.set; return x && x.dict ? read(x.dict[0], x.dict[1], x.k + 1 + d, { start: true }) : was[i](e); }; $('rNextVol').onclick = turn(1, 1); $('rPrevVol').onclick = turn(-1, 0);
+  DICT.canOpen = c => full() && !away() && !!of(c);
+  DICT.open = async (code, word) => {
+    if (!DICT.canOpen(code)) return false; let w; try { w = await withWork('Looking for the word\u2026', () => DICT.where(code, word), 60000); } catch (e) { if (!e.cancelled) toast('The dictionary could not be opened: ' + e.message, 4000); return false; } if (!w) return false;
+    const d = DICT.item(w.id).dict; if (!await read(code, d.ed, d.k, { page: w.page })) return false; const b = st.book; b.runs = [w.run];
+    if (RV.on) { const F = flowMake(b.fb), i = F.blocks.findIndex(x => x.a === w.i); if (i >= 0) { flowSure(secOf(F, i), i); flowTo(i, 0); const x = flowBlock(i); if (x) x.classList.add('dc-hit'); } } else showPage(w.page); return true;
+  };
+
+  // ---------- the list of languages, and one of them ----------
+  function sheet(id, label, html, small) {
+    $('finder').insertAdjacentHTML('beforebegin', `<section id="${id}" class="sheet hidden" aria-label="${label}"><div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2>${label}</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body">${html}</div></section>`);
+    $(id).querySelector('[data-back]').onclick = () => goBack(); $(id).querySelector('[data-close]').onclick = () => (small ? goBack() : closeAll());
+  }
+  sheet('dcList', 'Dictionaries', '<label class="f">Find a language<input id="dcQ" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Name or country"></label><div id="dcParts" role="group" aria-label="Part of the world"></div><div id="dcItems"></div><p class="small">Words and meanings: Wiktionary, the free dictionary, by its many contributors, CC BY-SA 4.0. Every volume names its sources on page 2.</p>');
+  const parts = DICT.parts.filter(p => L.some(l => l.part === p)); let part = '';
+  function draw() {
+    const q = DICT.key($('dcQ').value), hit = l => !q || [l.name, l.own, l.where, l.code].some(t => DICT.key(t).includes(q)); let n = 0;
+    $('dcParts').innerHTML = [''].concat(parts).map(p => `<button type="button" data-p="${esc(p)}" class="${p === part ? 'on' : ''}" aria-pressed="${p === part}">${esc(p || 'All')}</button>`).join('');
+    $('dcItems').innerHTML = parts.filter(p => q || !part || p === part).map(p => { const M = L.filter(l => l.part === p && hit(l)).sort((a, b) => !!a.list - !!b.list || a.name.localeCompare(b.name)); n += M.length; return M.length ? `<h3>${esc(p)}</h3><ul>` + M.map(l => `<li><button type="button" data-l="${l.code}"><b>${esc(l.name)}</b>${l.own !== l.name ? `<i lang="${l.code}" dir="auto">${esc(l.own)}</i>` : ''}<span>${num(l.words)} words${l.list ? ', a short list' : ''}</span></button></li>`).join('') + '</ul>' : ''; }).join('') || '<p class="small">No dictionary of that name. Free sources have too few words of many languages.</p>';
+  }
+  $('dcQ').oninput = draw; $('dcParts').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { part = b.dataset.p; $('dcQ').value = ''; draw(); $('dcList').querySelector('.sh-body').scrollTop = 0; } }; $('dcItems').onclick = e => { const b = e.target.closest('[data-l]'); if (b) lang(b.dataset.l); };
+  function list(p) { part = parts.includes(p) ? p : ''; $('dcQ').value = ''; draw(); openSheet('dcList'); $('dcList').querySelector('.sh-body').scrollTop = 0; }
+
+  sheet('dcLang', 'Dictionary', '<div id="dcOne"></div>', true); let cur = null;
+  function lang(code) {
+    const l = cur = of(code); if (!l) return; $('dcLang').querySelector('h2').textContent = title(l); const no = away() ? '<p>The dictionaries are on the public page. This app cannot reach them.</p>' : !full() ? '<p>The volumes are not in this version of the page yet.</p>' : '';
+    const vol = (ed, n) => n > 1 ? `<div class="row dc-v"><label>Volume <input type="number" min="1" max="${n}" value="1" inputmode="numeric" aria-label="Volume, 1 to ${n}"></label><span>of ${n}</span><button type="button" data-do="vol" data-ed="${ed}">Open</button></div>` : '';
+    $('dcOne').innerHTML = `<p class="dc-n">${l.own !== l.name ? `<b lang="${l.code}" dir="auto">${esc(l.own)}</b> ` : ''}<span>${esc(l.where)}</span></p><p>${esc(how(l))}</p>` + (l.latin ? '<p class="small">On its pages the words stand in Latin letters, the only ones the library has. Easy read shows them in their own.</p>' : '') + (no || `<div class="row"><button type="button" class="pri" data-do="read">${l.common ? 'Open the common words' : 'Open'}</button><button type="button" data-do="walk">Walk to it</button></div>`
+      + `<form class="dc-w"><label class="f">Find a word in it<input id="dcWord" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" lang="${l.code}" maxlength="60"></label><button type="submit">Find</button></form><p id="dcSay" class="small" role="status"></p>`
+      + (l.common ? '<h3>The common words</h3>' + vol('c', l.common) + `<h3>All ${num(l.words)} words</h3>` + vol('v', l.vols) : l.vols > 1 ? '<h3>The volumes</h3>' + vol('v', l.vols) : ''))
+      + `<p class="small">Source: Wiktionary, CC BY-SA 4.0${(l.src || []).includes(1) ? '; The Intercontinental Dictionary Series, CC BY 4.0' : ''}${(l.src || []).includes(2) ? '; World Loanword Database, CC BY 4.0' : ''}. English to ${esc(l.name)} is not in it.</p>`;
+    if (navStack[navStack.length - 1] !== 'dcLang') openSheet('dcLang'); $('dcLang').querySelector('.sh-body').scrollTop = 0;
+  }
+  $('dcOne').onclick = e => { const b = e.target.closest('[data-do]'); if (!b || !cur) return; const l = cur, ed = b.dataset.ed; if (b.dataset.do === 'read') read(l.code); else if (b.dataset.do === 'walk') walk(l.code); else if (b.dataset.do === 'vol') { const i = b.parentNode.querySelector('input'), k = Math.max(1, Math.min(+i.max, Math.round(+i.value) || 1)); i.value = k; read(l.code, ed, k); } };
+  $('dcOne').addEventListener('submit', async e => { e.preventDefault(); const w = $('dcWord').value.trim(), l = cur, say = t => { const s = $('dcSay'); if (s && cur === l) s.textContent = t; }; if (!w) return; say('Looking for it\u2026'); if (await DICT.open(l.code, w)) { say(''); return; } const a = await DICT.look(w, l.code); say(a.state === 'ok' ? 'It is in the dictionary, but it has no place in a volume.' : a.say + (a.near.length ? ' Alike: ' + a.near.slice(0, 5).join(', ') + '.' : '')); });
+  const walk = code => { const l = of(code), id = DICT.books(code)[0].vols[0]; if (typeof lobKeep === 'function' && LOB.on) lobKeep(); return frontWalk(id, 'en', title(l)); };
+
+  // ---------- the row on the page of books (the lobby's List) ----------
+  let sel = '';
+  function row() {
+    const rows = $('fpRows'); if (!rows || !L.length) return; let s = $('dcRow'); if (!s) { s = document.createElement('section'); s.className = 'fs'; s.id = 'dcRow'; } const G = great(), n = L.length; if (!sel) sel = G[0].code; const found = $('fnRow'); if (found) rows.insertBefore(s, found); else rows.appendChild(s);
+    s.innerHTML = `<h2 id="dcH">Dictionaries</h2><p>${n} languages of every continent, explained in English.</p><div class="fs-w"><div class="fs-x"><div class="fs-r" role="group" aria-labelledby="dcH">` + G.map(l => `<button type="button" class="fb${l.code === sel ? ' on' : ''}" data-id="${l.code}" aria-pressed="${l.code === sel}"><span class="pull"><span class="slip"><span>${esc(l.name)}</span></span><i class="vol"></i></span></button>`).join('') + '<button type="button" class="fb none" data-id=""><span class="pull"><span class="slip"><span>All languages</span></span><i class="vol"></i></span></button></div></div></div><div class="fc" aria-live="polite"></div>';
+    s.querySelectorAll('.slip>span').forEach(FP.fit); card();
+  }
+  function card() {
+    const l = of(sel), box = document.querySelector('#dcRow .fc'); if (!l || !box) return; const btn = (d, c, t) => `<button type="button" class="${c}" data-dc="${d}">${t}</button>`;
+    box.innerHTML = `<h3>${esc(title(l))}</h3><p class="by"><span>${esc([l.own !== l.name ? l.own : '', l.where].filter(Boolean).join(', '))}</span></p><p class="note">${esc(how(l))}</p><div class="go">${btn('read', 'rd', 'Read')}${btn('walk', 'wk', 'Walk to it')}</div><div class="more">${btn('one', 'ln', 'Volumes, find a word')}${btn('all', 'ln', 'All languages')}</div>`;
+  }
+  $('fpRows').addEventListener('click', e => {
+    const b = e.target.closest('#dcRow button'); if (!b) return; e.stopPropagation(); if (b.classList.contains('fb')) { if (!b.dataset.id) { list(); return; } sel = b.dataset.id; document.querySelectorAll('#dcRow .fb').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); card(); return; }
+    const d = b.dataset.dc; if (d === 'all') list(); else if (d === 'one') lang(sel); else if (!full() || away()) lang(sel); else if (d === 'read') read(sel); else if (d === 'walk') walk(sel);
+  });
+  FP.after = (old => () => { if (old) old(); if (FP.view === 'books') { if (!$('dcRow')) row(); document.querySelectorAll('#dcRow .slip>span').forEach(FP.fit); } })(FP.after);
+  document.head.insertAdjacentHTML('beforeend', '<style>#dcParts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}#dcParts button{flex:none;padding:0 12px;min-height:40px}#dcItems h3,#dcOne h3{margin:16px 0 4px;font:500 19px/1.25 var(--cond)}#dcItems ul{list-style:none;margin:0;padding:0}#dcItems li+li{border-top:1px solid rgba(90,80,70,.2)}'
+    + '#dcItems li button{display:grid;grid-template-columns:1fr auto;gap:0 12px;width:100%;min-height:52px;padding:6px 4px;border:0;background:none;color:inherit;text-align:left;align-items:baseline;box-shadow:none}#dcItems li b{font:500 18px/1.3 var(--cond)}#dcItems li i{grid-row:2;font:400 15px/1.3 var(--serif);opacity:.75}#dcItems li span{grid-column:2;font:400 15px/1.3 var(--cond);opacity:.8}'
+    + '#dcOne .dc-n b{font:500 24px/1.3 var(--serif);margin-right:8px}#dcOne .row button{flex:1}#dcOne .dc-w{display:flex;gap:10px;align-items:flex-end;margin:12px 0 0}#dcOne .dc-w label{flex:1;margin:0}#dcOne .dc-w button{min-height:46px;padding:0 18px}#dcOne .dc-v{align-items:center}#dcOne .dc-v input{width:86px}#dcOne .dc-v button{flex:1}#flowText .dc-hit{background:rgba(212,170,60,.28);border-radius:3px}</style>');
+  /*@dev*/
+  { const c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<b>Dictionaries</b><div class="row"><button type="button" id="dDicCase">To the case</button><button type="button" id="dDicWord">Look up "went"</button><button type="button" id="dDicHindi">Hindi</button><button type="button" id="dDicSum">Check a volume</button><button type="button" id="dDicDrop">Forget what is kept</button></div><p class="small" id="dDicSay"></p>'; $('dMirGo').closest('.card').after(c);
+    const say = t => { $('dDicSay').textContent = t; }; $('dDicCase').onclick = async () => { closeAll(); if (!LOB.on) await lobGo([-4.3, 0, Math.PI / 2]); else lobSpawn([-4.3, 0, Math.PI / 2]); };
+    $('dDicWord').onclick = async () => { const t = performance.now(), a = await DICT.look('went'); say(a.state + ' in ' + Math.round(performance.now() - t) + ' ms: ' + (a.say || a.entries.slice(0, 3).map(e => e.word + (e.base ? ' -> ' + e.base.word : ': ' + e.mean[0])).join(' | '))); }; $('dDicHindi').onclick = () => { closeAll(); read('hi'); };
+    $('dDicSum').onclick = async () => { const l = L[Math.random() * L.length | 0], X = DICT.books(l.code), x = X[Math.random() * X.length | 0], k = Math.random() * x.vols.length | 0, t = performance.now(); try { const B = await DICT.volume(x.vols[k]), v = (await DICT.index(l.code)).books[x.ed][k]; say(x.vols[k] + ': ' + (dictSumOf(B.str) === v[2] ? 'the text is the one it was made as' : 'THE TEXT IS A DIFFERENT ONE') + ', ' + Math.round(performance.now() - t) + ' ms'); } catch (e) { say(e.message); } };
+    const dictSumOf = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }; $('dDicDrop').onclick = async () => { try { await caches.delete('babel-dict'); } catch (e) { } say('Gone from this device.'); }; }
+  /*@/dev*/
+  return { list, lang, read, walk, row, great, title, how };
+})();
+window.BabelDict = BabelDict;
 
 // =====================================================================
 // book numbers. Every book has one: its address A + 1 (math.js), from 1 to 95^1,312,000, up to 2.6 million digits. It hangs on the text alone,
@@ -18007,6 +18983,10 @@ function ldSign(g, q, text) {
     [...t].forEach((c, i) => { g.fillStyle = 'rgba(255,255,255,.9)'; g.fillText(c, at + px * 0.014, yy + px * 0.03); g.fillStyle = '#2b2a29'; g.fillText(c, at, yy); at += W[i] + sp; });
   } else if (q.style === 'shade') { // the soft dark edge under a book
     const id = g.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = Math.max(0, Math.abs((i + 0.5) / w - 0.5) - 0.30) / 0.17, v = Math.max(0, Math.abs((j + 0.5) / h - 0.5) - 0.30) / 0.17, d = Math.max(0, 1 - Math.hypot(u, v)); id.data[(j * w + i) * 4 + 3] = 150 * d * d; } g.putImageData(id, x, y);
+  } else if (q.style === 'tome') { // the name on the back of a dictionary: a dark red label, ivory letters, read from below upwards
+    if (a) { const L = text.a2 ? [a, text.a2] : [a]; g.fillStyle = '#5e1f1b'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(233,203,140,.75)'; g.lineWidth = 1; g.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); g.translate(cx, y + h / 2); g.rotate(-Math.PI / 2); g.fillStyle = '#fbf3df'; L.forEach((t, i) => { const px = ldFit(g, t, h - 12, L.length > 1 ? w * 0.42 : w * 0.62, '500 $px Oswald, "Arial Narrow", sans-serif'); g.fillText(t, 0, (L.length > 1 ? (i - 0.5) * w * 0.42 : 0) + px * 0.36); }); }
+  } else if (q.style === 'edge') { // the edge of a shelf: names of continents, each where its languages begin
+    for (const [u, t] of text.names || []) { const px = ldFit(g, t.toUpperCase(), w, h * 0.92, '600 $px Oswald, "Arial Narrow", sans-serif'); g.textAlign = 'left'; g.fillStyle = '#2b2a29'; g.fillText(t.toUpperCase(), x + u * w + 3, y + h * 0.5 + px * 0.36); }
   } else if (q.style === 'key') { g.fillStyle = '#1b1a19'; ldFit(g, a, w * 0.8, h * 0.78, '500 $px Oswald, sans-serif'); g.fillText(a, cx, y + h * 0.78); }
   else if (q.style === 'drawing') { // a page of letters that make a picture
     g.fillStyle = '#fffcf4'; g.fillRect(x, y, w, h); const R = text.rows || [], n = R.length || 1, cw = (w - 16) / 80, ch = (h - 16) / n; g.fillStyle = '#231b13'; g.font = Math.round(ch * 1.02) + 'px "Xanh Mono", monospace'; g.textAlign = 'center';
@@ -18906,9 +19886,18 @@ let lobFace = null;
 function lobDrawing() { // the page on the easel: rings, drawn with letters
   if (lobFace) return lobFace; const S = ' .:-=+*#%@'; return lobFace = Array.from({ length: 40 }, (_, y) => Array.from({ length: 80 }, (_, x) => { const u = (x - 39.5) / 40, v = (y - 19.5) / 20, r = Math.hypot(u, v), a = Math.atan2(v, u); if (r > 0.97) return ' '; const k = 0.5 + 0.5 * Math.sin(r * 15 - a * 3); return S[Math.max(0, Math.min(9, Math.round(k * k * (1.1 - 0.5 * r) * 9)))]; }).join(''));
 }
-function lobText(q) { const k = q.key, t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
+// ---------- the dictionaries: which language stands in which place of their case. Every continent begins on a shelf of its own where there is room for that, its name on the shelf's edge ----------
+const LOBDICT = { at: null, edges: null };
+function lobDicts() { // place -> language
+  if (LOBDICT.at) return LOBDICT.at; const { ROWS, PER } = LOBBY.DICTS, N = ROWS * PER, L = DICT.langs(), of = p => L.filter(l => l.part === p).sort((a, b) => a.name.localeCompare(b.name)), G = [['Europe', 'North America'], ['Asia', 'South America'], ['Africa', 'Oceania', 'Old languages']], at = new Array(N).fill(null), begins = [], rows = G.reduce((n, g) => n + Math.ceil(g.reduce((m, p) => m + of(p).length, 0) / PER), 0) <= ROWS; let i = 0;
+  for (const g of G) { if (rows) i = Math.ceil(i / PER) * PER; for (const p of g) { const M = of(p); if (!M.length) continue; if (i < N) begins.push([i, p]); for (const l of M) { if (i < N) at[i] = l; i++; } } } if (i > N) at[N - 1] = { more: true, name: 'All languages' };
+  LOBDICT.edges = Array.from({ length: ROWS }, (_, k) => { const E = begins.filter(b => b[0] >= k * PER && b[0] < (k + 1) * PER).map(b => [b[0] - k * PER, b[1]]), before = begins.filter(b => b[0] < k * PER).pop(); if (before && at[k * PER] && (!E.length || E[0][0] > 3)) E.unshift([0, before[1]]); return E; }); return LOBDICT.at = at;
+}
+function lobDictName(n) { const l = lobDicts()[n]; if (!l) return {}; const m = /^(.+?) \((.+)\)$/.exec(l.name) || (l.name.length > 11 && /^(\S+) (\S+)$/.exec(l.name)); return m ? { a: m[1], a2: m[2] } : { a: l.name }; }
+function lobDictEdge(k) { lobDicts(); const i = +k[2], half = k[3] === 'b' ? 1 : 0, P = LOBBY.DICTS.PER / 2; return { names: LOBDICT.edges[i].filter(e => (e[0] >= P) === !!half).map(e => [(e[0] - half * P) / P, e[1]]) }; }
+function lobText(q) { const k = q.key; if (/^dn\d+$/.test(k)) return lobDictName(+k.slice(2)); if (/^de\d[ab]$/.test(k)) return lobDictEdge(k); const t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
 function lobSigns(all) { // draws again what has changed
-  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
+  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows, x.a2, x.names]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
 function lobClock(force) { // the wall clock and the day under it, once a minute of the library's time
   const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
@@ -18995,6 +19984,8 @@ function lobHit(nx, ny) { // the box a line of sight meets first. nx, ny: a poin
 function lobWhat(r) { // { title, acts, x }
   if (!r) return null; const p = r.p, t = LOB.B.things.find(q => q.id === p.id);
   if (p.what === 'book') { const x = LOB.put.get(p.slot.no); return x && { title: x.slip, x, acts: lobBook(x), near: 3.0, d: p.slot.lie ? 0.95 : 0.95 }; }
+  if (p.what === 'dict') { const l = lobDicts()[p.n], D = BabelDict; if (!l) return { title: t.name, acts: [], near: 0, d: 1.5, walk: true }; if (l.more) return { title: 'All languages', acts: [['See them', () => D.list()]], near: 2.4, d: 1.1 };
+    return { title: D.title(l), sub: BM.fmtInt(l.words) + ' words', acts: [['Open', () => DICT.canOpen(l.code) ? D.read(l.code) : D.lang(l.code)], ['Find a word, volumes', () => D.lang(l.code)], ['Go there', () => D.walk(l.code)], ['All languages', () => D.list(l.part)]], near: 2.4, d: 1.1 }; }
   if (p.what === 'door') { const k = p.key, name = k === 'next' ? wallNext() : t ? t.name : k; return { title: name, sub: lobSub(k), acts: k === 'last' && !START.been || k === 'next' && !wallMore() ? [] : [[k === 'marks' ? 'Show them' : 'Go through', () => lobDoor(k)]], door: k }; }
   if (p.what === 'edge') { return { title: p.text, sub: START.done ? '' : 'Getting ready', acts: [['Go there', () => { lobKeep(); if (p.book) quickBook(p.book, 0); else quickGo(p.row, p.col, 0); }]], near: 4.2, d: 2.6 }; }
   if (p.what === 'desk') return { title: t.name, acts: [['Use', () => { if (p.key === 'find') openSheet('finder'); else lobType(); }]] };
@@ -20883,7 +21874,7 @@ function bookPaint(g, P) {
   pgT(g, P, 'SHELF ' + (b.shelf + 1) + ' \u00b7 BOOK ' + BM.fmtInt(b.vol + 1), 150, y + 212, 17, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });
   const n = bookNumNow(b); pgT(g, P, 'No. ' + (n ? n.text : '\u2026'), 150, y + 240, 14, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });
   BK.minPx = P.min;
-  const tip = IMM.touchDev ? ['swipe left to read it,', 'down to put it back, up to keep it'] : ['Enter reads it, S puts it back,', 'W keeps it'];
+  const tip = IMM.touchDev ? ['swipe left to read it,', 'down to put it back, up to keep it'] : ['Enter reads it, Ctrl+F searches it,', 'S puts it back, W keeps it'];
   tip.forEach((l, i) => pgT(g, P, l, 165, P.h - 40 + i * 17, 13, { a: 'center', c: LDI.soft, max: 200 }));
 }
 
