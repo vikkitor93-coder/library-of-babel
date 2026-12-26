@@ -13032,7 +13032,7 @@ const BabelLetters = (() => {
     }
     return { name, big, small, raw, dens };
   }
-  function strip(size, colour) { printOf(STD); const c = document.createElement('canvas'); c.width = size * 95; c.height = size * 2; const g = c.getContext('2d'); pen(g, size, STD); g.fillStyle = g.strokeStyle = colour; for (let i = 1; i < 95; i++) letterAt(g, i, i * size, size, STD); return c; }   // the letters side by side, as they are printed here
+  function strip(size, colour, name) { printOf(STD); const c = document.createElement('canvas'); c.width = size * 95; c.height = size * 2; const g = c.getContext('2d'); pen(g, size, name); g.fillStyle = g.strokeStyle = colour; for (let i = 1; i < 95; i++) letterAt(g, i, i * size, size, name); return c; }   // the letters side by side, as they are printed here
   function printOf(name) { const f = face(); if (f !== family) { family = f; prints.clear(); } return prints.get(name); }
   function print(name) { let p = printOf(name); if (p) return p; const it = printing(name); let r; do r = it.next(); while (!r.done); prints.set(name, r.value); return r.value; }
   async function printSoon(name, pause) { for (;;) { const p = printOf(name); if (p) return p; const f = family, it = printing(name); let r; while (!(r = it.next()).done) await pause(); if (f !== face()) continue; if (!prints.has(name)) prints.set(name, r.value); } }
@@ -18234,7 +18234,7 @@ function wallInk() { // how dark each letter is, and the letters themselves as a
   if (WALLINK.d) return WALLINK; const c = document.createElement('canvas'), W = 24, H = 48; c.width = W * 95; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#1d1712'; g.font = '40px "Xanh Mono", ui-monospace, monospace'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; for (let i = 0; i < 95; i++) { g.save(); g.beginPath(); g.rect(i * W, 0, W, H); g.clip(); g.fillText(String.fromCharCode(32 + i), (i + 0.5) * W, 36); g.restore(); }
   const p = g.getImageData(0, 0, c.width, H).data, d = new Float32Array(95); for (let y = 0; y < H; y++) for (let x = 0; x < c.width; x++) d[x / W | 0] += p[(y * c.width + x) * 4 + 3] / 255; const top = Math.max(...d); for (let i = 0; i < 95; i++) d[i] = Math.min(1, d[i] / top * 1.12); return Object.assign(WALLINK, { d, a: c });
 }
-const wallHeavy = () => WALLINK.b || (WALLINK.b = BabelLetters.strip(24, '#231b13'));   // the same strip as the player prints it
+const wallSlim = () => WALLINK.b || (WALLINK.b = BabelLetters.strip(24, '#231b13', 'Thin')), wallRest = c => c * 0.5 / (1 - 0.5 * c);   // the same strip in the size the player prints them; and the grey that has to lie round such slim letters so that they are as dark as in the player (as in lobby-sharp.js)
 // letters -> grey dots, 0 white .. 1 black. at(x, y): the letter (0..94) at a column and line of the whole picture
 function wallShade(at, cols, lines, W, H) { const d = wallInk().d, o = new Float32Array(W * H), n = new Float32Array(W * H); if (W >= cols && H >= lines) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) o[y * W + x] = d[at(Math.min(cols - 1, x * cols / W | 0), Math.min(lines - 1, y * lines / H | 0))]; return o; } for (let l = 0; l < lines; l++) { const y0 = l * H / lines, ya = Math.floor(y0), yb = Math.max(ya, Math.ceil((l + 1) * H / lines) - 1); for (let c = 0; c < cols; c++) { const v = d[at(c, l)], xa = Math.floor(c * W / cols), xb = Math.max(xa, Math.ceil((c + 1) * W / cols) - 1); for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { o[y * W + x] += v; n[y * W + x]++; } } } for (let i = 0; i < o.length; i++) if (n[i]) o[i] /= n[i]; return o; }
 function wallPreview(at, nx, ny, style) { // the small picture that is kept, 4 bits a dot: at most 320 dots a side and 40,960 bytes in all (the store's limits). style: how it hangs, in the last half byte (wallStyle)
@@ -18262,8 +18262,8 @@ function wallSame(w, at) {
   const st2 = v => { const m = v.reduce((s, q) => s + q, 0) / v.length; return [m, Math.sqrt(v.reduce((s, q) => s + (q - m) * (q - m), 0) / v.length)]; }, [ma, sa] = st2(a), [mb, sb] = st2(b); if (sa < 0.012 && sb < 0.012) return Math.abs(ma - mb) < 0.35; if (sa < 0.006 || sb < 0.006) return false; let r = 0; for (let i = 0; i < a.length; i++) r += (a[i] - ma) * (b[i] - mb); return r / (a.length * sa * sb) > 0.4;
 }
 function* wallDraw(cv, at, nx, ny, real) { // the whole picture in letters, as fine as the canvas allows. real: as dark as the player prints them
-  const cols = nx * 80, lines = ny * 40, W = cv.width, H = cv.height, g = cv.getContext('2d'), cw = W / cols, ch = H / lines, k = wallInk(), S = wallShade(at, cols, lines, Math.min(W, cols), Math.min(H, lines)), w = Math.min(W, cols), h = Math.min(H, lines), t = document.createElement('canvas'); t.width = w; t.height = h; yield; const q = t.getContext('2d'), id = q.createImageData(w, h), full = cw < 4 ? 1 : real ? 0.4 : 0.55;
-  for (let i = 0; i < S.length; i++) { const v = 1 - (real ? wallInked(S[i]) : S[i]) * full; id.data[i * 4] = 29 + 226 * v; id.data[i * 4 + 1] = 23 + 229 * v; id.data[i * 4 + 2] = 18 + 226 * v; id.data[i * 4 + 3] = 255; } q.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, W, H); if (cw < 4) return; yield; const strip = real ? wallHeavy() : k.a; if (real) g.globalAlpha = 0.6;   /* as in lobby-sharp.js */
+  const cols = nx * 80, lines = ny * 40, W = cv.width, H = cv.height, g = cv.getContext('2d'), cw = W / cols, ch = H / lines, k = wallInk(), S = wallShade(at, cols, lines, Math.min(W, cols), Math.min(H, lines)), w = Math.min(W, cols), h = Math.min(H, lines), t = document.createElement('canvas'); t.width = w; t.height = h; yield; const q = t.getContext('2d'), id = q.createImageData(w, h), full = cw < 4 || real ? 1 : 0.55;
+  for (let i = 0; i < S.length; i++) { const c = real ? wallInked(S[i]) : S[i], v = 1 - (real && cw >= 4 ? wallRest(c) : c) * full; id.data[i * 4] = 29 + 226 * v; id.data[i * 4 + 1] = 23 + 229 * v; id.data[i * 4 + 2] = 18 + 226 * v; id.data[i * 4 + 3] = 255; } q.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, W, H); if (cw < 4) return; yield; const strip = real ? wallSlim() : k.a;
   for (let l = 0; l < lines; l++) { for (let c = 0; c < cols; c++) { const v = at(c, l); if (v) g.drawImage(strip, v * 24, 0, 24, 48, c * cw, l * ch, cw, ch); } if (l % 8 === 7) yield; }
 }
 async function wallSlow(gen) { let t = performance.now(), r; do { r = gen.next(); if (performance.now() - t > 8) { await startPause(); t = performance.now(); } } while (!r.done); }
@@ -18458,23 +18458,34 @@ async function sharpLetters(w) { // -> { data, n, d, same }. The book is read as
 }
 
 // ---------- the chip: letters into a picture ----------
+const SHARPSLIM = 0.09;   // how far the strokes of the heavy print stand out over the book's own, in widths of a letter
 const SHARP_FS = `
+#define SLIM ${SHARPSLIM}
 precision highp int; precision highp sampler2D; precision highp sampler2DArray;
 uniform sampler2D uT; uniform sampler2DArray uA; uniform vec4 uO; uniform ivec4 uG; uniform vec3 uPaper, uInk; uniform float uSoft;   // uO: letters and lines in a dot, height, which size of the prints; uG: pages across, down, looks each way in a dot
 int letter(ivec2 c) { return c.x < 0 || c.y < 0 || c.x >= uG.x * 80 || c.y >= uG.y * 40 ? 0 : int(texelFetch(uT, ivec2((c.y % 40) * 80 + c.x % 80, (c.y / 40) * uG.x + c.x / 80), 0).r * 255.0 + 0.5); }
-float dark(ivec2 c) { int n = letter(c); return n > 0 ? textureLod(uA, vec3(0.5, 0.5, float(n)), 7.0).r : 0.0; }   // how dark a letter is as a whole
+float slim(vec2 q, float n) { return min(min(textureLod(uA, vec3(q + vec2(SLIM, 0.0), n), uO.w).r, textureLod(uA, vec3(q - vec2(SLIM, 0.0), n), uO.w).r), min(textureLod(uA, vec3(q + vec2(0.0, SLIM * 0.5), n), uO.w).r, textureLod(uA, vec3(q - vec2(0.0, SLIM * 0.5), n), uO.w).r)); }   // the letter without what the heavy print adds to its strokes
+float rest(ivec2 c) { int n = letter(c); return n > 0 ? texelFetch(uA, ivec3(n % 64, n / 64, 0), 0).r : 0.0; }   // the grey that has to lie round a slim letter so that it is as dark as the heavy one (sharpRest, in the place of the space, which has no ink)
 void main() { // the player's own rule (letterpic.js): a dot gets the share of ink that the letters under it have
-  vec2 at = vec2(gl_FragCoord.x, uO.z - gl_FragCoord.y); float sum = 0.0; int N = uG.z;
+  vec2 at = vec2(gl_FragCoord.x, uO.z - gl_FragCoord.y); float sum = 0.0, thin = 0.0; int N = uG.z;
   for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) {
-    vec2 q = (at - 0.5 + (vec2(float(i), float(j)) + 0.5) / float(N)) * uO.xy, f = floor(q); int n = letter(ivec2(f)); if (n > 0) sum += textureLod(uA, vec3(q - f, float(n)), uO.w).r;
+    vec2 q = (at - 0.5 + (vec2(float(i), float(j)) + 0.5) / float(N)) * uO.xy, f = floor(q); int n = letter(ivec2(f)); if (n > 0) { sum += textureLod(uA, vec3(q - f, float(n)), uO.w).r; if (uSoft > 0.0) thin += slim(q - f, float(n)); }
   }
-  sum /= float(N * N); if (uSoft > 0.0) { // large letters: part of their ink lies between them as an even grey. The picture is as dark as before, and what it shows is seen from close by, too
-    vec2 q = at * uO.xy - 0.5, f = fract(q); ivec2 c = ivec2(floor(q)); sum = mix(sum, mix(mix(dark(c), dark(c + ivec2(1, 0)), f.x), mix(dark(c + ivec2(0, 1)), dark(c + ivec2(1, 1)), f.x), f.y), uSoft); }
+  sum /= float(N * N); if (uSoft > 0.0) { // large letters: slim, as the book prints them, and what the heavy print has more of ink lies between them as an even grey. So it is as dark as in the player, and a face stays a face from close by
+    vec2 q = at * uO.xy - 0.5, f = fract(q); ivec2 c = ivec2(floor(q)); float d = mix(mix(rest(c), rest(c + ivec2(1, 0)), f.x), mix(rest(c + ivec2(0, 1)), rest(c + ivec2(1, 1)), f.x), f.y); thin /= float(N * N); sum = mix(sum, thin + (1.0 - thin) * d, uSoft); }
   gl_FragColor = vec4(mix(uPaper, uInk, sum), 1.0);
 }`;
+async function sharpRest(p) { // -> the prints, and in the place of the space for each letter the grey round its slim form
+  const all = p.big.slice(), W = 16, H = 32, g = new Float32Array(W * H), at = (x, y) => { x = Math.max(0, Math.min(W - 1, x)); y = Math.max(0, Math.min(H - 1, y)); const a = x | 0, b = y | 0, c = Math.min(W - 1, a + 1), d = Math.min(H - 1, b + 1), u = x - a, v = y - b; return (g[b * W + a] * (1 - u) + g[b * W + c] * u) * (1 - v) + (g[d * W + a] * (1 - u) + g[d * W + c] * u) * v; }, e = SHARPSLIM * W;
+  for (let i = 1; i < 95; i++) {
+    g.fill(0); for (let y = 0; y < 64; y++) for (let x = 0; x < 32; x++) g[(y >> 1) * W + (x >> 1)] += p.small[(i * 64 + y) * 32 + x] / 1020; let t = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) t += Math.min(at(x + e, y), at(x - e, y), at(x, y + e), at(x, y - e)) / (W * H);
+    all[i] = Math.round(255 * Math.max(0, (p.dens[i] - t) / (1 - t))); if (i % 16 === 0) await startPause();
+  }
+  return all;
+}
 const sharpProgram = () => (renderer.info.programs || []).find(p => p.name === 'BabelLetters');   // (safe.js leaves this one out when it looks for faulty shaders: a fault here is dealt with here)
-function sharpMake(p) { // what the chip needs, still without asking the driver for anything
-  const paper = BabelLetters.PAPER.map(v => v / 255), ink = BabelLetters.INKC.map(v => v / 255), t = SHARP.text = new THREE.DataTexture(new Uint8Array(BM.PAGE), BM.PAGE, 1, THREE.LuminanceFormat), a = SHARP.prints = new THREE.DataTexture2DArray(p.big, 64, 128, 95);
+function sharpMake(big) { // what the chip needs, still without asking the driver for anything
+  const paper = BabelLetters.PAPER.map(v => v / 255), ink = BabelLetters.INKC.map(v => v / 255), t = SHARP.text = new THREE.DataTexture(new Uint8Array(BM.PAGE), BM.PAGE, 1, THREE.LuminanceFormat), a = SHARP.prints = new THREE.DataTexture2DArray(big, 64, 128, 95);
   Object.assign(t, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false, unpackAlignment: 1 }); Object.assign(a, { format: THREE.RedFormat, type: THREE.UnsignedByteType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, unpackAlignment: 1 }); a.needsUpdate = true;
   const m = SHARP.mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: t }, uA: { value: a }, uO: { value: new THREE.Vector4() }, uG: { value: [1, 1, 1, 0] }, uPaper: { value: new THREE.Vector3(...paper) }, uInk: { value: new THREE.Vector3(...ink) }, uSoft: { value: 0 } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SHARP_FS, depthTest: false, depthWrite: false }); m.type = 'BabelLetters';
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; SHARP.scn = new THREE.Scene(); SHARP.scn.add(mesh); SHARP.cam = new THREE.Camera(); return mesh;
@@ -18482,12 +18493,12 @@ function sharpMake(p) { // what the chip needs, still without asking the driver 
 function sharpRT(W, H) { const t = new THREE.WebGLRenderTarget(W, H, { format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }); return t; }
 function sharpPut(rt, data, nx, ny) { // these letters into that picture
   const m = SHARP.mat, U = m.uniforms, cw = rt.width / (nx * 80), n = cw > 12 ? 1 : cw > 2 ? 2 : cw > 1 ? 3 : 4, t = SHARP.text; t.image = { data, width: BM.PAGE, height: nx * ny }; t.needsUpdate = true;
-  U.uO.value.set(nx * 80 / rt.width, ny * 40 / rt.height, rt.height, Math.max(0, Math.log2(64 / cw / n) - (n > 1 ? 0.35 : 0.5))); U.uG.value = [nx, ny, n, 0]; U.uSoft.value = 0.4 * Math.max(0, Math.min(1, (cw - 3) / 5)); const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(rt); try { renderer.render(SHARP.scn, SHARP.cam); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; }
+  U.uO.value.set(nx * 80 / rt.width, ny * 40 / rt.height, rt.height, Math.max(0, Math.log2(64 / cw / n) - (n > 1 ? 0.35 : 0.5))); U.uG.value = [nx, ny, n, 0]; U.uSoft.value = Math.max(0, Math.min(1, (cw - 3) / 5)); const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(rt); try { renderer.render(SHARP.scn, SHARP.cam); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; }
 }
 async function sharpChip() { // 'ready' or 'off'. The prints in small pieces, the shader without waiting for the driver, and one small picture to see whether it draws truly
   if (SHARP.chip !== 'none') return SHARP.chip; const gl = renderer.getContext(), lost = SAFE.lost, gone = () => lost !== SAFE.lost || gl.isContextLost(); if (SAFE.on) return 'off'; if (!renderer.capabilities.isWebGL2 || gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) < 95) return SHARP.chip = 'off'; SHARP.chip = 'making';
   try {
-    const p = await BabelLetters.printSoon(BabelLetters.STD, startPause), mesh = sharpMake(p); await startPause(); const ok = await shadersFirst([mesh], null, 30000); if (gone()) { SHARP.chip = 'none'; return 'none'; }
+    const p = await BabelLetters.printSoon(BabelLetters.STD, startPause), mesh = sharpMake(await sharpRest(p)); await startPause(); const ok = await shadersFirst([mesh], null, 30000); if (gone()) { SHARP.chip = 'none'; return 'none'; }
     const q = sharpProgram(); if (!ok || !q || gl.getProgramParameter(q.program, gl.LINK_STATUS) === false) throw new Error('the shader cannot be had here: ' + (q ? gl.getProgramInfoLog(q.program) : 'none')); renderer.initTexture(SHARP.prints); await startPause(); if (gone()) { SHARP.chip = 'none'; return 'none'; }
     // left half empty, right half the letter with the most ink
     let top = 1; for (let i = 1; i < 95; i++) if (p.dens[i] > p.dens[top]) top = i; const data = new Uint8Array(BM.PAGE); for (let i = 0; i < BM.PAGE; i++) if (i % 80 >= 40) data[i] = top; const rt = sharpRT(32, 32); sharpPut(rt, data, 1, 1); await chipDone(5000); if (gone()) { SHARP.chip = 'none'; return 'none'; }

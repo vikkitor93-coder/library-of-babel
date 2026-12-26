@@ -166,7 +166,7 @@ const BabelLetters = (() => {
     }
     return { name, big, small, raw, dens };
   }
-  function strip(size, colour) { printOf(STD); const c = document.createElement('canvas'); c.width = size * 95; c.height = size * 2; const g = c.getContext('2d'); pen(g, size, STD); g.fillStyle = g.strokeStyle = colour; for (let i = 1; i < 95; i++) letterAt(g, i, i * size, size, STD); return c; }   // the letters side by side, as they are printed here
+  function strip(size, colour, name) { printOf(STD); const c = document.createElement('canvas'); c.width = size * 95; c.height = size * 2; const g = c.getContext('2d'); pen(g, size, name); g.fillStyle = g.strokeStyle = colour; for (let i = 1; i < 95; i++) letterAt(g, i, i * size, size, name); return c; }   // the letters side by side, as they are printed here
   function printOf(name) { const f = face(); if (f !== family) { family = f; prints.clear(); } return prints.get(name); }
   function print(name) { let p = printOf(name); if (p) return p; const it = printing(name); let r; do r = it.next(); while (!r.done); prints.set(name, r.value); return r.value; }
   async function printSoon(name, pause) { for (;;) { const p = printOf(name); if (p) return p; const f = family, it = printing(name); let r; while (!(r = it.next()).done) await pause(); if (f !== face()) continue; if (!prints.has(name)) prints.set(name, r.value); } }
