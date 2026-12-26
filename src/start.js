@@ -261,7 +261,7 @@ const farAcross = () => { const z = camera.position.z; return Math.abs(z) < rail
 // after every picture of the game loop (play.js). How fast it goes, and what follows from that: good.js
 function startWatch() {
   if (START.left > 0 && --START.left === 0) { LS.set('starting', null); START.tries = 0; if (START.note) { toast(START.note, 7000); START.note = ''; } }
-  if (START.up && LK.quality !== 'Auto') { const u = START.up, now = performance.now(); if (!u.t) u.t = now; if (LK.stats && LK.stats.kind === 'full') u.n++; if (!sheetOpen() && START.left <= 0 && (u.n >= 30 || now - u.t > 3000)) { START.up = null; goodTrying('qual', LK.quality); lkApplyQ(LKQ[LK.quality] || LK.q); } } else START.up = null;
+  if (START.up && LK.quality !== 'Auto') { if (START.left > 0) return; const u = START.up, now = performance.now(); if (!u.t) u.t = now; if (LK.stats && LK.stats.kind === 'full') u.n++; if (!sheetOpen() && (u.n >= 30 || now - u.t > 3000)) { START.up = null; goodTrying('qual', LK.quality); lkApplyQ(LKQ[LK.quality] || LK.q); } } else START.up = null;
   goodTick();
 }
 window.BabelStart = START;

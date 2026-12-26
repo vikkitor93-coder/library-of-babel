@@ -8354,7 +8354,7 @@ const farAcross = () => { const z = camera.position.z; return Math.abs(z) < rail
 // after every picture of the game loop (play.js). How fast it goes, and what follows from that: good.js
 function startWatch() {
   if (START.left > 0 && --START.left === 0) { LS.set('starting', null); START.tries = 0; if (START.note) { toast(START.note, 7000); START.note = ''; } }
-  if (START.up && LK.quality !== 'Auto') { const u = START.up, now = performance.now(); if (!u.t) u.t = now; if (LK.stats && LK.stats.kind === 'full') u.n++; if (!sheetOpen() && START.left <= 0 && (u.n >= 30 || now - u.t > 3000)) { START.up = null; goodTrying('qual', LK.quality); lkApplyQ(LKQ[LK.quality] || LK.q); } } else START.up = null;
+  if (START.up && LK.quality !== 'Auto') { if (START.left > 0) return; const u = START.up, now = performance.now(); if (!u.t) u.t = now; if (LK.stats && LK.stats.kind === 'full') u.n++; if (!sheetOpen() && (u.n >= 30 || now - u.t > 3000)) { START.up = null; goodTrying('qual', LK.quality); lkApplyQ(LKQ[LK.quality] || LK.q); } } else START.up = null;
   goodTick();
 }
 window.BabelStart = START;
@@ -8397,7 +8397,8 @@ function goodTick() {
   const G = GOOD, now = performance.now(), dt = now - G.t, S = LK.stats, over = sheetOpen(); G.t = now; if (G.mark && !over && !document.hidden && --G.mark === 0) goodTried(); if (START.ask && !G.box && START.done && START.left <= 0 && !over && !document.hidden) goodAsk();
   if (G.slow || over || document.hidden || !START.done || START.left > 0 || START.up || START.prep || START.hold3D || ed.on || FF.on || FF.k > 0 || pl.dead || SPEED.run || SAFE.on || window.__noRender || window.__forcePR || window.__farMax) { goodReset(now); return; }
   const key = [LK.quality, LK.auto.i, FAR.level, LK.full, POST.w, POST.h].join(); if (key !== G.key) { G.key = key; goodReset(now); return; }
-  if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++;      // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
+  // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop
+  if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++; if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
   const run = G.prev ? 1 : 0; G.prev = true;      // the first after a rest may look quick, because the chip has it still before it: enough to see that something is slow, not that it is good
   if (dt > 8000) { goodReset(now); return; } if (now - G.from < G.SETTLE || ++G.n < 3) return;
   G.ring.push([dt, FAR.level && farAcross() ? 1 : 0, run]); G.sum += dt; while (G.ring.length > 2 && G.sum - G.ring[0][0] >= 2500) G.sum -= G.ring.shift()[0]; if (G.sum < 2000 || now - G.look < 250) return; G.look = now;
