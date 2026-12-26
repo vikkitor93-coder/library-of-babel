@@ -71,9 +71,9 @@ START.farQuick = window.__farMax || 700;   // the slowest of the ordinary shader
 START.farVer = (window.BABEL_BUILD && window.BABEL_BUILD.farVer) || '';
 const farPick = () => { const p = LS.get('farPick', 'auto'); return p === 'full' || p === 'simple' ? p : 'auto'; };
 const farNo = () => { const r = LS.get('farNo', null); return r && typeof r === 'object' ? r : null; };
-function farNote(to, hung, ms, v) {
+function farNote(to, hung, ms, v, part) {      // part: ms is what the far view alone takes (farCost), not a whole picture
   v = v === undefined ? START.farVer : v; const r = farNo(), same = r && r.v === v, n = { v, at: Date.now(), top: to - 1, n1: same && r.n1 || 0, n2: same && r.n2 || 0 };
-  if (hung) n['n' + to]++; else { n.slow = (same && r.slow || 0) + 1; n.ms = Math.round(ms || 0); } LS.set('farNo', n);
+  if (hung) n['n' + to]++; else { n.slow = (same && r.slow || 0) + 1; n.ms = Math.round(ms || 0); if (part) n.part = 1; } LS.set('farNo', n);
 }
 const FARWAIT = [15 * 6e4, 864e5, 3 * 864e5, 7 * 864e5];      // after the first, second, third time it was too slow, and after every later one
 const farWait = r => r['n' + (r.top + 1)] > 0 ? 30 * 864e5 : FARWAIT[Math.min(r.slow || 1, 4) - 1];
@@ -117,15 +117,15 @@ function farSimple() {
 }
 // Far view under Picture quality. What is tapped last counts: anything else that is under way ends by itself
 function farChoose(p) {
-  LS.set('farPick', p); hold('far', null); START.ask = null; START.farWhy = ''; goodTouched('far'); if (p === 'simple') { farSimple(); return; }
+  LS.set('farPick', p); hold('far', null); START.farWhy = ''; goodTouched('far'); if (p === 'simple') { farSimple(); return; }
   if (SAFE.on && LK.quality !== 'Safe') leaveSafe();      // Safe because of a fault: he wants to try again
-  if (p === 'auto') { const ms = Math.max(START.farMs > START.farMax ? START.farMs : 0, START.farSeen > 33 ? START.farSeen : 0); if (FAR.level && ms) { farBack(ms, true); return; } }
+  if (p === 'auto') { const seen = START.farSeen > 33 ? START.farSeen : 0, ms = seen || (START.farMs > START.farMax ? START.farMs : 0); if (FAR.level && ms) { farBack(ms, true, !seen); return; } }
   const top = p === 'full' ? 2 : Math.max(FAR.level || 0, farAllowed()); START.farTop = top; START.farOff = top === 0; START.farQuick = p === 'full' ? 1e9 : window.__farMax || 700; START.farRetry = farRetrying(top); START.farN = 0; if (p === 'auto' && top < 2) START.farWhy = farReason();
   if (p === 'full' && START.done && FAR.level < 2 && !SAFE.on && FAR.made[2] == null) { START.farTold = true; toast('Preparing the full view. It appears by itself; a slow device may stall for a while.', 6000); }
   farFull();
 }
 // Auto goes back to the simple view, and remembers for how long (farNo). It is tried again by itself: while he plays (farAgain), or at a later start
-function farBack(ms, quiet) { farNote(1, false, ms); farSimple(); START.farWhy = 'slow'; LS.set('farView', null); safeLog('the real far view was too slow here (' + Math.round(ms) + ' ms a picture): the simple one again'); if (!quiet) toast('Auto went back to the simple far view: the full one was too slow here.', 5000); }
+function farBack(ms, quiet, part) { farNote(1, false, ms, undefined, part); farSimple(); START.farWhy = 'slow'; LS.set('farView', null); safeLog('the real far view was too slow here (' + Math.round(ms) + ' ms a picture): the simple one again'); if (!quiet) toast('Auto went back to the simple far view: the full one was too slow here.', 5000); }
 function farAgain() { if (!START.done || FAR.asked || SAFE.on || SPEED.run || LOB.on || farPick() !== 'auto' || START.farWhy !== 'slow' || farAllowed() <= Math.max(FAR.level, START.farTop)) return; START.farTop = farAllowed(); START.farRetry = true; START.farWhy = ''; farFull(); }
 setInterval(farAgain, 30000);
 // what the menu says under the buttons: what is chosen, what is drawn now, and why
@@ -135,7 +135,7 @@ function farSays() {
   if (SAFE.on) return now + (LK.quality === 'Safe' ? 'Safe draws no other: choose another picture quality above for that.' : 'This device could not run the full look. Tap a picture quality, or Full, to try it again.');
   if (farBusy()) { const s = START.prep ? Math.round((performance.now() - START.prep.at) / 1000) : 0; return now + 'Preparing the full view\u2026' + (s > 3 ? ' ' + s + ' s so far.' : ''); }
   if (lv > 1 || p === 'simple') return now + fps + (p === 'auto' ? 'Auto chose it.' : ''); const H = HELD.far, w = START.farWhy, n = H && H.fps != null ? H.fps : r && r.ms ? 1000 / r.ms : 0;
-  const why = { hung: 'The last time, the game stopped with the full view. ', lost: 'The graphics chip dropped the picture with the full view. ', broken: 'The graphics driver of this device could not build the full view. ', late: 'The full view was not ready after five minutes. ', slow: 'The full view ran at ' + (n ? 'about ' + goodSay(n) : 'too few pictures a second') + ' here. ', driver: 'This device needs long to prepare pictures, so Auto leaves the full view out. ', start: 'The last start did not finish, so this one leaves the full view out. ' }[w] || '';
+  const why = { hung: 'The last time, the game stopped with the full view. ', lost: 'The graphics chip dropped the picture with the full view. ', broken: 'The graphics driver of this device could not build the full view. ', late: 'The full view was not ready after five minutes. ', slow: r && r.part && !(H && H.fps != null) ? 'Looking across, the full view alone takes ' + r.ms + ' ms of every picture here. ' : 'The full view ran at ' + (n ? 'about ' + goodSay(n) : 'too few pictures a second') + ' here. ', driver: 'This device needs long to prepare pictures, so Auto leaves the full view out. ', start: 'The last start did not finish, so this one leaves the full view out. ' }[w] || '';
   if (p === 'full') return now + (why ? why + 'Tap Full to try again.' : fps);
   return now + (why ? why + (w === 'slow' ? 'Auto tries it again later. ' : '') + 'Tap Full to use it now.' : lv ? fps + 'Auto chose it.' : START.farRetry ? 'The full view is tried again when you stand still for a moment.' : 'The full view follows soon.');
 }
@@ -195,7 +195,7 @@ async function farStep(to) {
   const off = () => gone() || SAFE.on || SPEED.run || !FAR.mesh || START.farTop < to, stop = () => { if (!gone() && FARTRY.to) farUnmark(was); return false; }, r = await farMake(to, off, START.farRetry); if (r.stop || off()) return stop();
   if (r.why) { if (mine) { hold('far', { why: r.why, v: START.farVer }); toast(r.why === 'broken' ? 'The graphics driver of this device could not build the full view. The simple one stays.' : 'The full view was not ready after five minutes. The simple one stays.', 7000); } return no(r.why, r.why); }
   const need = START.farMs = Math.round(r.cost * farRays(LK.quality === 'Auto' ? 0 : -1) * 10) / 10;
-  if (!mine && need > START.farMax) { farNote(to, false, need); farUnmark(FAR.level ? 'ok 1' : null); return no('looking across it would cost ' + Math.round(need) + ' ms a picture', 'slow'); }      // his own choice is never refused for being slow
+  if (!mine && need > START.farMax) { farNote(to, false, need, undefined, true); farUnmark(FAR.level ? 'ok 1' : null); return no('looking across it would cost ' + Math.round(need) + ' ms a picture', 'slow'); }      // his own choice is never refused for being slow
   LK.farCap = farCapOf(r.cost); if (LK.quality === 'Auto') { LK.auto.i = Math.min(LK.auto.i, LK.farCap); Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 1.5 }); lkApplyQ(LKA[LK.auto.i]); }      // the size of the picture first, then the new view
   if (was !== 'ok 2' && !FARTRY.to) farMark(to); farPut(to); START.farOff = to < 2; START.farSeen = 0; START.prep = null; const t = performance.now(), n0 = GOOD.drawn;
   while (START.farN <= (window.__farMax ? -1 : 30) && FAR.level === to && !SAFE.on && !gone() && was !== 'ok 2') {      // thirty pictures with it before the next step. His own choice waits for a few only

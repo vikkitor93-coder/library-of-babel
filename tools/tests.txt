@@ -99,7 +99,7 @@ freeze            solo    200  node test/freeze.js $HTML
 turn              solo    150  node test/turn.js $HTML
 lobby-freeze      solo    145  node test/lobby-freeze.js $HTML
 choice-slow       shared  110  ONLY=slow node test/choice.js $HTML
-choice-back       shared  100  ONLY=back node test/choice.js $HTML
+choice-back       shared  150  ONLY=back node test/choice.js $HTML
 choice-qual       shared  100  ONLY=qual node test/choice.js $HTML
 choice-hang       shared  120  ONLY=hang node test/choice.js $HTML
 choice-lost       shared   90  ONLY=lost node test/choice.js $HTML

@@ -91,7 +91,7 @@ function goodRests(now) { // true: no picture this time
   if (R.sync) { if (!g.isContextLost() && g.getSyncParameter(R.sync, g.SYNC_STATUS) !== g.SIGNALED && now - R.at < 8000) return true; g.deleteSync(R.sync); R.sync = null; R.cost = now - R.at; R.end = now; }
   return now - R.end < Math.min(4000, R.cost);
 }
-function goodDrawn(now) { if (!GOOD.slow) return; const g = renderer && renderer.getContext(); GOOD.r.at = now; if (g && g.fenceSync && !g.isContextLost()) { GOOD.r.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush(); } else GOOD.r.end = now; }
+function goodDrawn(now) { /*@dev*/ if (GOOD.fake && goodWeight(goodNow()) > GOOD.fake) { const t = performance.now(); while (performance.now() - t < 900); } /*@/dev*/ if (!GOOD.slow) return; const g = renderer && renderer.getContext(); GOOD.r.at = now; if (g && g.fenceSync && !g.isContextLost()) { GOOD.r.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush(); } else GOOD.r.end = now; }
 // ---------- what the menu says about the picture quality ----------
 function qualSays() {
   const c = qualChosen(), u = LK.quality, H = HELD.qual, now = LK.now(), again = ' Tap ' + (c === 'Auto' ? 'a quality' : c) + (H ? ' to try it again.' : ' to use it now.'); if (!now) return START.as && c !== START.as ? 'Chosen: ' + c + '. ' + START.as + ' is used for now.' : '';
@@ -101,3 +101,12 @@ function qualSays() {
   return now;
 }
 window.BabelGood = GOOD;
+/*@dev*/
+(function goodTools() { // dev: the slow device played on a quick one, to try the box and the question by hand
+  if (typeof document === 'undefined') return; const ref = document.getElementById('dNpcFreeze'); if (!ref) return; const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = '<button type="button" id="dSlow">Heavier settings: 1 picture a second</button><button type="button" id="dHung">Full hung last time (starts again)</button><button type="button" id="dGood">Forget the good settings</button>'; ref.parentNode.parentNode.appendChild(row);
+  $('dSlow').onclick = () => { GOOD.fake = GOOD.fake ? 0 : goodWeight(goodNow()) * 1.05; if (GOOD.fake) goodPut(goodNow(), 60); $('dSlow').classList.toggle('on', !!GOOD.fake); toast(GOOD.fake ? 'The settings of now count as good. Anything heavier (Full, a finer picture) takes a second a picture.' : 'Off', 5000); };
+  $('dHung').onclick = () => { LS.set('farPick', 'full'); LS.set('farView', 'trying 1 ' + START.farVer); location.reload(); };
+  $('dGood').onclick = () => { GOOD.sets = []; GOOD.best = 0; GOOD.told.clear(); GOOD.kept = []; LS.set('kept', null); goodKeep(); toast('No good settings are remembered now.'); };
+})();
+/*@/dev*/
