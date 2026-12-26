@@ -7393,15 +7393,16 @@ const FTAB_FS = `uniform sampler2D t; void main() {
 // Over the galleries of the topmost floor the same mesh is their ceiling: elsewhere that is the underside of the floor above, and there is none. It shows what the far view paints there, the picture of the
 // ceiling at its true height (a hand's breadth lower), but as a real thing, so the stairs and walls behind the gallery, which reach a little higher, are not seen over its edge
 const END_FS = `varying vec3 vWp, vN; uniform vec4 uEdge, uBnd;
+float glowC;      // how much the strip of light on it feeds the bloom
 ${LK.GLSL}${FAR_LIB}${FAR_END}vec3 endCeil(vec3 p) {
   float R = uG.z, tn = p.z > 0.0 ? -1.0 : 1.0, yc = uBnd.w - 0.06; vec3 o = cameraPosition, d = p - o, q = o.y < yc ? o + d * ((yc - o.y) / d.y) : p, gx = dFdx(q), gy = dFdy(q), P = vec3(mod(q.x, uG.x), uG.y - 0.36, q.z * tn), two = vec3(0.0, 1.0, 1.0); if (tn < 0.0) P.x = uG.x - P.x;
   vec2 s = vec2(uPCeil.y, uPCeil.w); vec3 c = ceilPic(vec2((P.x - uPCeil.x) * s.x, clamp(-P.z - R, 0.02, uShelf.x - R - 0.3) * s.y), vec2(tn * gx.x, -tn * gx.z) * s, vec2(tn * gy.x, -tn * gy.z) * s) * lkDim(length(q - o));
-  float f = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4, z = -P.z, k = clamp((min(z + f, uStrip.x + uStrip.z) - max(z - f, uStrip.x - uStrip.z)) / (2.0 * f), 0.0, 1.0); lpH = 0.5 * length(vec2(gx.x, gy.x)); shx = slt = 0.0;
+  float f = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4, z = -P.z, k = clamp((min(z + f, uStrip.x + uStrip.z) - max(z - f, uStrip.x - uStrip.z)) / (2.0 * f), 0.0, 1.0); lpH = 0.5 * length(vec2(gx.x, gy.x)); shx = slt = 0.0; glowC = k * uGS.w;
   if (abs(o.z) > R && o.z * p.z > 0.0) { c *= OWNCEIL; two = ownBeams(P.x, 2.0 * lpH); } else slant(vec3(tn * d.x, d.yz));      // as in the far view: our own ceiling, or one seen from over the chasm
   return tone2(c * relight(vec3(1.0), P, vec3(0.0, -1.0, 0.0)), uDay * 0.7 * k / (1.02 - k), two);
 }
 void main() {
-  if (vN.y < -0.5) gl_FragColor = vec4(lkSrgb(endCeil(vWp)), 1.0);
+  if (vN.y < -0.5) { vec3 c = endCeil(vWp); gl_FragColor = vec4(lkSrgb(c), 1.0 - glowC * step(0.07, glowC)); }
   else gl_FragColor = lkOut(endWall(vWp, dFdx(vWp), dFdy(vWp), vN.x > 0.0 ? 1.0 : -1.0) * lkDim(length(cameraPosition - vWp)), 0.0);
 }`;
 function farEndMat() { return new THREE.ShaderMaterial({ uniforms: Object.assign({}, LK.U, { uEdge: FAR.U.uEdge, uBnd: FAR.U.uBnd }), vertexShader: 'varying vec3 vWp, vN; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: farSource(END_FS, {}), extensions: { derivatives: true, shaderTextureLOD: true } }); }
