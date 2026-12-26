@@ -2,7 +2,7 @@
 // opening by link, the box for codes and the ledger, "My names", the profile file, and a store that is away or does not know names.
 //     WORKER=<servers/share/worker.js> tools/locked.sh node test/names.js      SIZE=phone or pc   PICS=<folder>: pictures names-*.png
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process');
-const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'build', 'names-site'), PLAIN = path.join(ROOT, 'build', 'names-app.html'), WEB = 'https://vikkitor93-coder.github.io', SITE = WEB + '/library-of-babel/', STORE = 'https://store.test', PICS = process.env.PICS || '';
+const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'build', 'names-site'), PLAIN = path.join(ROOT, 'build', 'names-app.html'), WEB = 'https://vikkitor93-coder.github.io', SITE = WEB + '/library-of-babel/', STORE = 'https://store.test', KEY = 'made-up-key-0123456789', PICS = process.env.PICS || '';
 const WORKER = process.env.WORKER || require('./places.js').worker;
 if (!fs.existsSync(WORKER) || !fs.readFileSync(WORKER, 'utf8').includes('"/owner/nact"')) { console.log('SKIP the store code here does not have names yet (set WORKER=<path to worker.js>)'); process.exit(0); }
 cp.execFileSync('python3', [path.join(ROOT, 'build.py'), '--site', OUT, '--store', STORE, '--live', ''], { stdio: 'ignore' }); cp.execFileSync('python3', [path.join(ROOT, 'build.py'), PLAIN], { stdio: 'ignore' });
@@ -18,7 +18,7 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
       const p = new URL(u).pathname; asked.push(q.method() + ' ' + p);
       if (mode === 'down') return r.abort();
       if (mode === 'old' && p.startsWith('/n')) return r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"error":"not_found"}' });
-      const h = await q.allHeaders(), headers = { 'cf-connecting-ip': '10.1.' + (visitor >> 8) + '.' + (visitor++ & 255) }; for (const k of ['origin', 'content-type']) if (h[k]) headers[k] = h[k];
+      const h = await q.allHeaders(), headers = { 'cf-connecting-ip': '10.1.' + (visitor >> 8) + '.' + (visitor++ & 255) }; for (const k of ['origin', 'content-type', 'authorization']) if (h[k]) headers[k] = h[k];
       const a = await worker.fetch(new Request(u, { method: q.method(), headers, body: q.postDataBuffer() || undefined }), env), body = Buffer.from(await a.arrayBuffer());
       return r.fulfill({ status: a.status, headers: Object.assign({ 'access-control-allow-origin': '*' }, Object.fromEntries(a.headers)), body });
     }
@@ -29,10 +29,10 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     if (u.startsWith('blob:') || u.startsWith('data:')) return r.continue(); return r.abort();
   };
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', proxy: { server: 'http://127.0.0.1:9' }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
-  const fresh = async (size, url = SITE + 'hall.html?front=books') => {
+  const fresh = async (size, url = SITE + 'hall.html?front=books', render = false) => {
     const ctx = await browser.newContext({ viewport: { width: size[1], height: size[2] }, hasTouch: size[3], isMobile: size[3], permissions: ['clipboard-read', 'clipboard-write'] }), page = await ctx.newPage(); page.setDefaultTimeout(150000);
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); }); page.on('pageerror', e => errors.push('pageerror ' + e.message)); await page.route('**/*', route);
-    await page.addInitScript(() => { window.__forcePR = 0.5; window.__noRender = true; });
+    await page.addInitScript(render => { window.__forcePR = 0.5; window.__noRender = !render; }, render);
     await page.goto(url); await page.waitForFunction(() => window.FP && FP.ready); return page;
   };
   const E = (p, f, a) => p.evaluate(f, a), until = (p, f, a) => p.waitForFunction(f, a), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -77,7 +77,7 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     ok(n + 'a damaged code is still called that', /not a share code/.test(await text(q, '#gMsg')), await text(q, '#gMsg'));
     await q.context().close();
     // ---------- the ledger's page of doors ----------
-    const d = await fresh(size, SITE + 'hall.html?front=library'); await until(d, () => !FP.on && !!window.BabelLedger && !document.querySelector('.sheet:not(.hidden)'));
+    const d = await fresh(size, SITE + 'hall.html?front=library', true);   // (the ledger's pages are only laid out where the library is drawn) await until(d, () => !FP.on && !!window.BabelLedger && !document.querySelector('.sheet:not(.hidden)'));
     await until(d, () => !!BabelLedger.openIt(3)); await until(d, () => BabelLedger.open > 0.98 && !!BabelLedger.screenOf(3, 129, 423)); await wait(600);
     const at = await E(d, () => BabelLedger.screenOf(3, 129, 423)); if (size[3]) await d.touchscreen.tap(at[0], at[1]); else await d.mouse.click(at[0], at[1]);
     await until(d, () => { const i = document.getElementById('ldInput'); return i && i.style.display === 'block'; }); await d.fill('#ldInput', 'my-novel'); await d.press('#ldInput', 'Enter'); await reading(d);
@@ -128,6 +128,14 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     await p.reload(); await until(p, () => window.FP && FP.ready); await E(p, () => document.getElementById('bProfile').onclick()); await p.click('#bNames'); await until(p, () => /not yours/.test(document.querySelector('.nm-one[data-name="short-lived"] span').textContent));
     ok(n + 'a name somebody else has now is said to be lost', await E(p, () => document.querySelectorAll('.nm-one[data-name="short-lived"] button').length === 1)); await shot(p, 'lost', size);
 
+    // ---------- the owner's desk, as the menu opens it (its root is closed to the page: it is opened here instead) ----------
+    env.OWNER_KEY = KEY; const o = await fresh(size, SITE + 'hall.html?front=library'); await until(o, () => !FP.on);
+    await E(o, async ([to, w]) => { const real = Element.prototype.attachShadow; Element.prototype.attachShadow = function () { return window.__root = real.call(this, { mode: 'open' }); }; const j = await (await fetch(to, { method: 'POST', body: JSON.stringify({ w }) })).json(); const m = document.getElementById('menu'); m.classList.remove('hidden'); m.style.zIndex = 90; new Function('o', j.c)({ sheet: m, at: to, token: j.t, lasts: j.u }); }, [STORE + '/q', KEY]);
+    await until(o, () => window.__root && window.__root.querySelector('[data-names="shown"] .card'));
+    await E(o, () => window.__root.querySelector('[data-names="waiting"]').previousElementSibling.parentNode.previousElementSibling.scrollIntoView()); await shot(o, 'desk', size);
+    await E(o, () => { const c = window.__root.querySelector('[data-names="shown"] [data-name="somebody-elses"]'); const b = [...c.querySelectorAll('button')].find(b => b.textContent === 'Block'); b.click(); b.click(); });
+    await until(o, () => !!window.__root.querySelector('[data-names="blocked"] [data-name="somebody-elses"]')); ok(n + 'the owner blocks a name at the desk', (await get('somebody-elses')).held);
+    await o.context().close();
     // ---------- the store away, or one that does not know names ----------
     for (const how of ['down', 'old']) {
       mode = how; await openBook(p, 2, 40, 4); await nameIt(p); await p.fill('#nmIn', 'while-away'); s = await state(p, 'Names cannot be reached now. The code still works.'); ok(n + how + ': the box says so, Take is off', s === true && await E(p, () => document.getElementById('nmTake').disabled), s);
