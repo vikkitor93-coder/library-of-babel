@@ -169,10 +169,11 @@ function wallTick() {
 }
 // ---------- one picture for itself ----------
 function wallWhat(p) {
-  const w = WALL.list[p.n]; if (!w) return { title: 'An empty frame', acts: [['Hang your own', () => BabelGal.choose()]], near: 4, d: 2.0 };
-  if (w.anim && !w.bad) return { title: w.title || 'Without a title', sub: (w.painter ? 'by ' + w.painter + ', ' : w.mine ? 'by you, ' : '') + 'a GIF of ' + w.anim.frames + ' frames', acts: [['Play', () => wallPlay(w)]], near: 3.6, d: 2.0 };
-  return { title: w.title || 'Without a title', sub: w.bad ? 'It is not what stands in its book' : (w.painter ? 'by ' + w.painter + ', ' : w.mine ? 'by you, ' : '') + (w.across * w.down === 1 ? 'one page' : w.across + ' x ' + w.down + ' pages'), acts: w.bad ? [] : [['See it whole', () => wallOpen(w)]], near: 3.6, d: 2.0 };
+  const w = WALL.list[p.n]; if (!w) return { title: 'An empty frame', acts: [['Hang your own', () => BabelGal.choose()]], near: 4, d: 2.0, plate: true };
+  if (w.anim && !w.bad) return { title: w.title || 'Without a title', sub: (w.painter ? 'by ' + w.painter + ', ' : w.mine ? 'by you, ' : '') + 'a GIF of ' + w.anim.frames + ' frames', acts: [['Play', () => wallPlay(w)]], near: 3.6, d: 2.0, plate: true };
+  return { title: w.title || 'Without a title', sub: w.bad ? 'It is not what stands in its book' : (w.painter ? 'by ' + w.painter + ', ' : w.mine ? 'by you, ' : '') + (w.across * w.down === 1 ? 'one page' : w.across + ' x ' + w.down + ' pages'), acts: w.bad ? [] : [['See it whole', () => wallOpen(w)]], near: 3.6, d: 2.0, plate: true };
 }
+const wallBox = p => [0, p.y, p.hx, p.hy, 0.05];   // the frame and its plate, in the frame's own directions: middle, half sizes
 async function wallOpen(w) {
   WALL.open = w; const s = $('lobPic'); s.querySelector('h2').textContent = w.title || 'Without a title'; $('lpSub').textContent = wallPlateLine(w); $('lpMsg').textContent = 'Opening its pages\u2026'; $('lpBox').innerHTML = ''; $('lpBox').classList.remove('big'); $('lpBox').classList.remove('hidden'); for (const i of ['lpRead', 'lpWalk']) $(i).disabled = true; $('lpPlay').classList.toggle('hidden', !w.anim); $('lpReport').classList.toggle('hidden', !w.id || w.mine); $('lpDown').classList.toggle('hidden', !w.mine); openSheet('lobPic');
   const small = document.createElement('canvas'); if (w.p) { small.width = w.w; small.height = w.h; const g = small.getContext('2d'), id = g.createImageData(w.w, w.h); for (let i = 0; i < w.w * w.h; i++) { const v = 20 + 235 * wallGrey(w.p, i); id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); $('lpBox').appendChild(small); small.style.aspectRatio = w.across + '/' + w.down; }
