@@ -1,0 +1,1520 @@
+{
+ "langs": [
+  {
+   "code": "en",
+   "name": "English",
+   "own": "English",
+   "part": "Europe",
+   "where": "Britain, Ireland, North America, Australia",
+   "words": 782698,
+   "forms": 686507,
+   "files": 576,
+   "kb": 34352,
+   "src": []
+  },
+  {
+   "code": "de",
+   "name": "German",
+   "own": "Deutsch",
+   "part": "Europe",
+   "where": "Germany, Austria, Switzerland",
+   "words": 141508,
+   "forms": 394657,
+   "files": 131,
+   "kb": 6196,
+   "src": []
+  },
+  {
+   "code": "fr",
+   "name": "French",
+   "own": "français",
+   "part": "Europe",
+   "where": "France, Belgium, Switzerland, Canada, West Africa",
+   "words": 122431,
+   "forms": 353484,
+   "files": 126,
+   "kb": 5199,
+   "src": []
+  },
+  {
+   "code": "es",
+   "name": "Spanish",
+   "own": "español",
+   "part": "Europe",
+   "where": "Spain, Latin America",
+   "words": 135403,
+   "forms": 922519,
+   "files": 256,
+   "kb": 7727,
+   "src": []
+  },
+  {
+   "code": "it",
+   "name": "Italian",
+   "own": "italiano",
+   "part": "Europe",
+   "where": "Italy, Switzerland",
+   "words": 168132,
+   "forms": 686287,
+   "files": 200,
+   "kb": 6707,
+   "src": []
+  },
+  {
+   "code": "pt",
+   "name": "Portuguese",
+   "own": "português",
+   "part": "Europe",
+   "where": "Portugal, Brazil, Angola, Mozambique",
+   "words": 89102,
+   "forms": 380434,
+   "files": 137,
+   "kb": 5100,
+   "src": []
+  },
+  {
+   "code": "nl",
+   "name": "Dutch",
+   "own": "Nederlands",
+   "part": "Europe",
+   "where": "Netherlands, Belgium",
+   "words": 88642,
+   "forms": 145723,
+   "files": 55,
+   "kb": 3479,
+   "src": []
+  },
+  {
+   "code": "ru",
+   "name": "Russian",
+   "own": "русский",
+   "part": "Europe",
+   "where": "Russia",
+   "words": 135295,
+   "forms": 614161,
+   "files": 294,
+   "kb": 9979,
+   "src": []
+  },
+  {
+   "code": "uk",
+   "name": "Ukrainian",
+   "own": "українська",
+   "part": "Europe",
+   "where": "Ukraine",
+   "words": 65775,
+   "forms": 266847,
+   "files": 110,
+   "kb": 4639,
+   "src": []
+  },
+  {
+   "code": "be",
+   "name": "Belarusian",
+   "own": "беларуская",
+   "part": "Europe",
+   "where": "Belarus",
+   "words": 31357,
+   "forms": 72348,
+   "files": 36,
+   "kb": 1830,
+   "src": []
+  },
+  {
+   "code": "pl",
+   "name": "Polish",
+   "own": "polski",
+   "part": "Europe",
+   "where": "Poland",
+   "words": 129133,
+   "forms": 328195,
+   "files": 114,
+   "kb": 6133,
+   "src": []
+  },
+  {
+   "code": "cs",
+   "name": "Czech",
+   "own": "čeština",
+   "part": "Europe",
+   "where": "Czechia",
+   "words": 62190,
+   "forms": 269969,
+   "files": 52,
+   "kb": 2923,
+   "src": []
+  },
+  {
+   "code": "sk",
+   "name": "Slovak",
+   "own": "slovenčina",
+   "part": "Europe",
+   "where": "Slovakia",
+   "words": 25030,
+   "forms": 103900,
+   "files": 20,
+   "kb": 1296,
+   "src": []
+  },
+  {
+   "code": "hu",
+   "name": "Hungarian",
+   "own": "magyar",
+   "part": "Europe",
+   "where": "Hungary",
+   "words": 68246,
+   "forms": 267682,
+   "files": 66,
+   "kb": 3601,
+   "src": []
+  },
+  {
+   "code": "ro",
+   "name": "Romanian",
+   "own": "română",
+   "part": "Europe",
+   "where": "Romania, Moldova",
+   "words": 106611,
+   "forms": 275454,
+   "files": 60,
+   "kb": 3016,
+   "src": []
+  },
+  {
+   "code": "bg",
+   "name": "Bulgarian",
+   "own": "български",
+   "part": "Europe",
+   "where": "Bulgaria",
+   "words": 60230,
+   "forms": 251055,
+   "files": 97,
+   "kb": 4191,
+   "src": []
+  },
+  {
+   "code": "sh",
+   "name": "Serbo-Croatian",
+   "own": "srpskohrvatski",
+   "part": "Europe",
+   "where": "Serbia, Croatia, Bosnia, Montenegro",
+   "words": 94935,
+   "forms": 253366,
+   "files": 70,
+   "kb": 3389,
+   "src": []
+  },
+  {
+   "code": "sl",
+   "name": "Slovene",
+   "own": "slovenščina",
+   "part": "Europe",
+   "where": "Slovenia",
+   "words": 16811,
+   "forms": 46232,
+   "files": 10,
+   "kb": 673,
+   "src": []
+  },
+  {
+   "code": "mk",
+   "name": "Macedonian",
+   "own": "македонски",
+   "part": "Europe",
+   "where": "North Macedonia",
+   "words": 57100,
+   "forms": 269585,
+   "files": 85,
+   "kb": 3324,
+   "src": []
+  },
+  {
+   "code": "sq",
+   "name": "Albanian",
+   "own": "shqip",
+   "part": "Europe",
+   "where": "Albania, Kosovo",
+   "words": 19097,
+   "forms": 80992,
+   "files": 16,
+   "kb": 895,
+   "src": []
+  },
+  {
+   "code": "el",
+   "name": "Greek",
+   "own": "ελληνικά",
+   "part": "Europe",
+   "where": "Greece, Cyprus",
+   "words": 47386,
+   "forms": 222872,
+   "files": 79,
+   "kb": 3335,
+   "src": []
+  },
+  {
+   "code": "sv",
+   "name": "Swedish",
+   "own": "svenska",
+   "part": "Europe",
+   "where": "Sweden, Finland",
+   "words": 78158,
+   "forms": 306260,
+   "files": 93,
+   "kb": 3853,
+   "src": []
+  },
+  {
+   "code": "da",
+   "name": "Danish",
+   "own": "dansk",
+   "part": "Europe",
+   "where": "Denmark",
+   "words": 39626,
+   "forms": 106526,
+   "files": 28,
+   "kb": 1680,
+   "src": []
+  },
+  {
+   "code": "nb",
+   "name": "Norwegian (Bokmål)",
+   "own": "norsk bokmål",
+   "part": "Europe",
+   "where": "Norway",
+   "words": 31310,
+   "forms": 64074,
+   "files": 23,
+   "kb": 1367,
+   "src": []
+  },
+  {
+   "code": "nn",
+   "name": "Norwegian (Nynorsk)",
+   "own": "norsk nynorsk",
+   "part": "Europe",
+   "where": "Norway",
+   "words": 26695,
+   "forms": 58271,
+   "files": 18,
+   "kb": 1040,
+   "src": []
+  },
+  {
+   "code": "is",
+   "name": "Icelandic",
+   "own": "íslenska",
+   "part": "Europe",
+   "where": "Iceland",
+   "words": 28536,
+   "forms": 177840,
+   "files": 31,
+   "kb": 1775,
+   "src": []
+  },
+  {
+   "code": "fo",
+   "name": "Faroese",
+   "own": "føroyskt",
+   "part": "Europe",
+   "where": "Faroe Islands",
+   "words": 11636,
+   "forms": 49934,
+   "files": 9,
+   "kb": 541,
+   "src": []
+  },
+  {
+   "code": "fi",
+   "name": "Finnish",
+   "own": "suomi",
+   "part": "Europe",
+   "where": "Finland",
+   "words": 203847,
+   "forms": 323502,
+   "files": 131,
+   "kb": 7340,
+   "src": []
+  },
+  {
+   "code": "et",
+   "name": "Estonian",
+   "own": "eesti",
+   "part": "Europe",
+   "where": "Estonia",
+   "words": 19614,
+   "forms": 187536,
+   "files": 27,
+   "kb": 1423,
+   "src": []
+  },
+  {
+   "code": "lv",
+   "name": "Latvian",
+   "own": "latviešu",
+   "part": "Europe",
+   "where": "Latvia",
+   "words": 23968,
+   "forms": 143833,
+   "files": 45,
+   "kb": 1622,
+   "src": []
+  },
+  {
+   "code": "lt",
+   "name": "Lithuanian",
+   "own": "lietuvių",
+   "part": "Europe",
+   "where": "Lithuania",
+   "words": 18234,
+   "forms": 141262,
+   "files": 28,
+   "kb": 1337,
+   "src": []
+  },
+  {
+   "code": "ga",
+   "name": "Irish",
+   "own": "Gaeilge",
+   "part": "Europe",
+   "where": "Ireland",
+   "words": 31748,
+   "forms": 107798,
+   "files": 24,
+   "kb": 1489,
+   "src": []
+  },
+  {
+   "code": "gd",
+   "name": "Scottish Gaelic",
+   "own": "Gàidhlig",
+   "part": "Europe",
+   "where": "Scotland",
+   "words": 11847,
+   "forms": 19346,
+   "files": 7,
+   "kb": 432,
+   "src": []
+  },
+  {
+   "code": "cy",
+   "name": "Welsh",
+   "own": "Cymraeg",
+   "part": "Europe",
+   "where": "Wales",
+   "words": 25208,
+   "forms": 75448,
+   "files": 17,
+   "kb": 1081,
+   "src": []
+  },
+  {
+   "code": "eu",
+   "name": "Basque",
+   "own": "euskara",
+   "part": "Europe",
+   "where": "Basque Country",
+   "words": 9653,
+   "forms": 179949,
+   "files": 25,
+   "kb": 1067,
+   "src": []
+  },
+  {
+   "code": "ca",
+   "name": "Catalan",
+   "own": "català",
+   "part": "Europe",
+   "where": "Catalonia, Andorra",
+   "words": 46907,
+   "forms": 191759,
+   "files": 63,
+   "kb": 2564,
+   "src": []
+  },
+  {
+   "code": "gl",
+   "name": "Galician",
+   "own": "galego",
+   "part": "Europe",
+   "where": "Galicia",
+   "words": 32602,
+   "forms": 210496,
+   "files": 69,
+   "kb": 2138,
+   "src": []
+  },
+  {
+   "code": "mt",
+   "name": "Maltese",
+   "own": "Malti",
+   "part": "Europe",
+   "where": "Malta",
+   "words": 12023,
+   "forms": 68257,
+   "files": 11,
+   "kb": 676,
+   "src": []
+  },
+  {
+   "code": "lb",
+   "name": "Luxembourgish",
+   "own": "Lëtzebuergesch",
+   "part": "Europe",
+   "where": "Luxembourg",
+   "words": 8296,
+   "forms": 10928,
+   "files": 4,
+   "kb": 251,
+   "src": []
+  },
+  {
+   "code": "zh",
+   "name": "Chinese",
+   "own": "中文",
+   "part": "Asia",
+   "where": "China, Taiwan, Singapore",
+   "words": 177626,
+   "forms": 133321,
+   "files": 153,
+   "kb": 10216,
+   "src": []
+  },
+  {
+   "code": "ja",
+   "name": "Japanese",
+   "own": "日本語",
+   "part": "Asia",
+   "where": "Japan",
+   "words": 111353,
+   "forms": 318856,
+   "files": 125,
+   "kb": 7192,
+   "src": []
+  },
+  {
+   "code": "ko",
+   "name": "Korean",
+   "own": "한국어",
+   "part": "Asia",
+   "where": "Korea",
+   "words": 52452,
+   "forms": 244537,
+   "files": 69,
+   "kb": 3704,
+   "src": []
+  },
+  {
+   "code": "hi",
+   "name": "Hindi",
+   "own": "हिन्दी",
+   "part": "Asia",
+   "where": "India",
+   "words": 33150,
+   "forms": 74567,
+   "files": 42,
+   "kb": 2075,
+   "src": []
+  },
+  {
+   "code": "ur",
+   "name": "Urdu",
+   "own": "اردو",
+   "part": "Asia",
+   "where": "Pakistan, India",
+   "words": 16677,
+   "forms": 16442,
+   "files": 13,
+   "kb": 856,
+   "src": []
+  },
+  {
+   "code": "bn",
+   "name": "Bengali",
+   "own": "বাংলা",
+   "part": "Asia",
+   "where": "Bangladesh, India",
+   "words": 14185,
+   "forms": 34033,
+   "files": 18,
+   "kb": 911,
+   "src": []
+  },
+  {
+   "code": "pa",
+   "name": "Punjabi",
+   "own": "ਪੰਜਾਬੀ",
+   "part": "Asia",
+   "where": "India, Pakistan",
+   "words": 9149,
+   "forms": 27335,
+   "files": 11,
+   "kb": 582,
+   "src": []
+  },
+  {
+   "code": "mr",
+   "name": "Marathi",
+   "own": "मराठी",
+   "part": "Asia",
+   "where": "India",
+   "words": 12463,
+   "forms": 7286,
+   "files": 10,
+   "kb": 577,
+   "src": []
+  },
+  {
+   "code": "gu",
+   "name": "Gujarati",
+   "own": "ગુજરાતી",
+   "part": "Asia",
+   "where": "India",
+   "words": 8322,
+   "forms": 7329,
+   "files": 7,
+   "kb": 391,
+   "src": []
+  },
+  {
+   "code": "te",
+   "name": "Telugu",
+   "own": "తెలుగు",
+   "part": "Asia",
+   "where": "India",
+   "words": 18283,
+   "forms": 10881,
+   "files": 16,
+   "kb": 855,
+   "src": []
+  },
+  {
+   "code": "ta",
+   "name": "Tamil",
+   "own": "தமிழ்",
+   "part": "Asia",
+   "where": "India, Sri Lanka",
+   "words": 14244,
+   "forms": 163471,
+   "files": 62,
+   "kb": 1889,
+   "src": []
+  },
+  {
+   "code": "kn",
+   "name": "Kannada",
+   "own": "ಕನ್ನಡ",
+   "part": "Asia",
+   "where": "India",
+   "words": 4434,
+   "forms": 19848,
+   "files": 8,
+   "kb": 307,
+   "src": []
+  },
+  {
+   "code": "ml",
+   "name": "Malayalam",
+   "own": "മലയാളം",
+   "part": "Asia",
+   "where": "India",
+   "words": 12998,
+   "forms": 6906,
+   "files": 11,
+   "kb": 608,
+   "src": []
+  },
+  {
+   "code": "ne",
+   "name": "Nepali",
+   "own": "नेपाली",
+   "part": "Asia",
+   "where": "Nepal",
+   "words": 3481,
+   "forms": 36954,
+   "files": 11,
+   "kb": 338,
+   "src": []
+  },
+  {
+   "code": "si",
+   "name": "Sinhala",
+   "own": "සිංහල",
+   "part": "Asia",
+   "where": "Sri Lanka",
+   "words": 2888,
+   "forms": 89,
+   "files": 2,
+   "kb": 116,
+   "src": []
+  },
+  {
+   "code": "th",
+   "name": "Thai",
+   "own": "ไทย",
+   "part": "Asia",
+   "where": "Thailand",
+   "words": 23347,
+   "forms": 5075,
+   "files": 21,
+   "kb": 1280,
+   "src": []
+  },
+  {
+   "code": "lo",
+   "name": "Lao",
+   "own": "ລາວ",
+   "part": "Asia",
+   "where": "Laos",
+   "words": 6856,
+   "forms": 504,
+   "files": 5,
+   "kb": 281,
+   "src": []
+  },
+  {
+   "code": "km",
+   "name": "Khmer",
+   "own": "ខ្មែរ",
+   "part": "Asia",
+   "where": "Cambodia",
+   "words": 12215,
+   "forms": 2916,
+   "files": 10,
+   "kb": 578,
+   "src": []
+  },
+  {
+   "code": "my",
+   "name": "Burmese",
+   "own": "မြန်မာ",
+   "part": "Asia",
+   "where": "Myanmar",
+   "words": 10366,
+   "forms": 154,
+   "files": 9,
+   "kb": 501,
+   "src": []
+  },
+  {
+   "code": "vi",
+   "name": "Vietnamese",
+   "own": "Tiếng Việt",
+   "part": "Asia",
+   "where": "Vietnam",
+   "words": 47198,
+   "forms": 9378,
+   "files": 22,
+   "kb": 1488,
+   "src": []
+  },
+  {
+   "code": "id",
+   "name": "Indonesian",
+   "own": "bahasa Indonesia",
+   "part": "Asia",
+   "where": "Indonesia",
+   "words": 39397,
+   "forms": 18738,
+   "files": 21,
+   "kb": 1643,
+   "src": []
+  },
+  {
+   "code": "ms",
+   "name": "Malay",
+   "own": "bahasa Melayu",
+   "part": "Asia",
+   "where": "Malaysia, Brunei, Singapore",
+   "words": 19829,
+   "forms": 12794,
+   "files": 10,
+   "kb": 724,
+   "src": []
+  },
+  {
+   "code": "jv",
+   "name": "Javanese",
+   "own": "basa Jawa",
+   "part": "Asia",
+   "where": "Java",
+   "words": 4302,
+   "forms": 2370,
+   "files": 3,
+   "kb": 142,
+   "src": []
+  },
+  {
+   "code": "tl",
+   "name": "Tagalog",
+   "own": "Tagalog",
+   "part": "Asia",
+   "where": "Philippines",
+   "words": 35281,
+   "forms": 61900,
+   "files": 26,
+   "kb": 1660,
+   "src": []
+  },
+  {
+   "code": "ceb",
+   "name": "Cebuano",
+   "own": "Sinugboanon",
+   "part": "Asia",
+   "where": "Philippines",
+   "words": 15703,
+   "forms": 1665,
+   "files": 7,
+   "kb": 485,
+   "src": []
+  },
+  {
+   "code": "ar",
+   "name": "Arabic",
+   "own": "العربية",
+   "part": "Asia",
+   "where": "Middle East, North Africa",
+   "words": 50796,
+   "forms": 228939,
+   "files": 75,
+   "kb": 3639,
+   "src": []
+  },
+  {
+   "code": "he",
+   "name": "Hebrew",
+   "own": "עברית",
+   "part": "Asia",
+   "where": "Israel",
+   "words": 29335,
+   "forms": 138411,
+   "files": 41,
+   "kb": 2287,
+   "src": []
+  },
+  {
+   "code": "fa",
+   "name": "Persian",
+   "own": "فارسی",
+   "part": "Asia",
+   "where": "Iran, Afghanistan",
+   "words": 26959,
+   "forms": 25884,
+   "files": 21,
+   "kb": 1357,
+   "src": []
+  },
+  {
+   "code": "ps",
+   "name": "Pashto",
+   "own": "پښتو",
+   "part": "Asia",
+   "where": "Afghanistan, Pakistan",
+   "words": 5080,
+   "forms": 2392,
+   "files": 3,
+   "kb": 206,
+   "src": []
+  },
+  {
+   "code": "kmr",
+   "name": "Kurdish (Northern)",
+   "own": "Kurmancî",
+   "part": "Asia",
+   "where": "Turkey, Syria, Iraq",
+   "words": 8710,
+   "forms": 9644,
+   "files": 5,
+   "kb": 257,
+   "src": []
+  },
+  {
+   "code": "ckb",
+   "name": "Kurdish (Central)",
+   "own": "سۆرانی",
+   "part": "Asia",
+   "where": "Iraq, Iran",
+   "words": 4270,
+   "forms": 222,
+   "files": 3,
+   "kb": 156,
+   "src": []
+  },
+  {
+   "code": "tr",
+   "name": "Turkish",
+   "own": "Türkçe",
+   "part": "Asia",
+   "where": "Turkey, Cyprus",
+   "words": 45297,
+   "forms": 261820,
+   "files": 49,
+   "kb": 2524,
+   "src": []
+  },
+  {
+   "code": "az",
+   "name": "Azerbaijani",
+   "own": "azərbaycanca",
+   "part": "Asia",
+   "where": "Azerbaijan, Iran",
+   "words": 20268,
+   "forms": 249838,
+   "files": 39,
+   "kb": 1688,
+   "src": []
+  },
+  {
+   "code": "hy",
+   "name": "Armenian",
+   "own": "հայերեն",
+   "part": "Asia",
+   "where": "Armenia",
+   "words": 26969,
+   "forms": 239092,
+   "files": 63,
+   "kb": 2401,
+   "src": []
+  },
+  {
+   "code": "ka",
+   "name": "Georgian",
+   "own": "ქართული",
+   "part": "Asia",
+   "where": "Georgia",
+   "words": 33854,
+   "forms": 251637,
+   "files": 101,
+   "kb": 2793,
+   "src": []
+  },
+  {
+   "code": "kk",
+   "name": "Kazakh",
+   "own": "қазақша",
+   "part": "Asia",
+   "where": "Kazakhstan",
+   "words": 18311,
+   "forms": 70488,
+   "files": 24,
+   "kb": 1096,
+   "src": []
+  },
+  {
+   "code": "uz",
+   "name": "Uzbek",
+   "own": "oʻzbekcha",
+   "part": "Asia",
+   "where": "Uzbekistan",
+   "words": 10666,
+   "forms": 136461,
+   "files": 20,
+   "kb": 893,
+   "src": []
+  },
+  {
+   "code": "ky",
+   "name": "Kyrgyz",
+   "own": "кыргызча",
+   "part": "Asia",
+   "where": "Kyrgyzstan",
+   "words": 8569,
+   "forms": 51885,
+   "files": 15,
+   "kb": 603,
+   "src": []
+  },
+  {
+   "code": "tk",
+   "name": "Turkmen",
+   "own": "türkmençe",
+   "part": "Asia",
+   "where": "Turkmenistan",
+   "words": 5503,
+   "forms": 16175,
+   "files": 4,
+   "kb": 218,
+   "src": []
+  },
+  {
+   "code": "tg",
+   "name": "Tajik",
+   "own": "тоҷикӣ",
+   "part": "Asia",
+   "where": "Tajikistan",
+   "words": 10487,
+   "forms": 5122,
+   "files": 7,
+   "kb": 403,
+   "src": []
+  },
+  {
+   "code": "mn",
+   "name": "Mongolian",
+   "own": "монгол",
+   "part": "Asia",
+   "where": "Mongolia",
+   "words": 11108,
+   "forms": 15771,
+   "files": 10,
+   "kb": 552,
+   "src": []
+  },
+  {
+   "code": "bo",
+   "name": "Tibetan",
+   "own": "བོད་སྐད",
+   "part": "Asia",
+   "where": "Tibet",
+   "words": 5205,
+   "forms": 543,
+   "files": 4,
+   "kb": 209,
+   "src": []
+  },
+  {
+   "code": "sw",
+   "name": "Swahili",
+   "own": "Kiswahili",
+   "part": "Africa",
+   "where": "Tanzania, Kenya, Uganda, Congo",
+   "words": 12672,
+   "forms": 51666,
+   "files": 9,
+   "kb": 606,
+   "src": []
+  },
+  {
+   "code": "ha",
+   "name": "Hausa",
+   "own": "Hausa",
+   "part": "Africa",
+   "where": "Nigeria, Niger",
+   "words": 4989,
+   "forms": 2171,
+   "files": 2,
+   "kb": 107,
+   "src": [
+    1,
+    2
+   ]
+  },
+  {
+   "code": "yo",
+   "name": "Yoruba",
+   "own": "Yorùbá",
+   "part": "Africa",
+   "where": "Nigeria, Benin",
+   "words": 6059,
+   "forms": 313,
+   "files": 3,
+   "kb": 207,
+   "src": []
+  },
+  {
+   "code": "am",
+   "name": "Amharic",
+   "own": "አማርኛ",
+   "part": "Africa",
+   "where": "Ethiopia",
+   "words": 3675,
+   "forms": 3081,
+   "files": 3,
+   "kb": 158,
+   "src": []
+  },
+  {
+   "code": "arz",
+   "name": "Egyptian Arabic",
+   "own": "مصرى",
+   "part": "Africa",
+   "where": "Egypt",
+   "words": 3511,
+   "forms": 6660,
+   "files": 3,
+   "kb": 184,
+   "src": []
+  },
+  {
+   "code": "ary",
+   "name": "Moroccan Arabic",
+   "own": "الدارجة",
+   "part": "Africa",
+   "where": "Morocco",
+   "words": 2514,
+   "forms": 6087,
+   "files": 2,
+   "kb": 133,
+   "src": []
+  },
+  {
+   "code": "zu",
+   "name": "Zulu",
+   "own": "isiZulu",
+   "part": "Africa",
+   "where": "South Africa",
+   "words": 3363,
+   "forms": 27035,
+   "files": 4,
+   "kb": 250,
+   "src": []
+  },
+  {
+   "code": "xh",
+   "name": "Xhosa",
+   "own": "isiXhosa",
+   "part": "Africa",
+   "where": "South Africa",
+   "words": 3341,
+   "forms": 1611,
+   "files": 1,
+   "kb": 61,
+   "src": []
+  },
+  {
+   "code": "af",
+   "name": "Afrikaans",
+   "own": "Afrikaans",
+   "part": "Africa",
+   "where": "South Africa, Namibia",
+   "words": 10945,
+   "forms": 7112,
+   "files": 5,
+   "kb": 308,
+   "src": []
+  },
+  {
+   "code": "mg",
+   "name": "Malagasy",
+   "own": "Malagasy",
+   "part": "Africa",
+   "where": "Madagascar",
+   "words": 5748,
+   "forms": 58,
+   "files": 1,
+   "kb": 81,
+   "src": [
+    2
+   ]
+  },
+  {
+   "code": "ak",
+   "name": "Akan (Twi)",
+   "own": "Akan",
+   "part": "Africa",
+   "where": "Ghana",
+   "words": 2025,
+   "forms": 194,
+   "files": 1,
+   "kb": 30,
+   "src": []
+  },
+  {
+   "code": "ff",
+   "name": "Fula",
+   "own": "Fulfulde",
+   "part": "Africa",
+   "where": "West Africa",
+   "words": 2075,
+   "forms": 172,
+   "files": 1,
+   "kb": 38,
+   "src": []
+  },
+  {
+   "code": "nv",
+   "name": "Navajo",
+   "own": "Diné bizaad",
+   "part": "North America",
+   "where": "United States",
+   "words": 9935,
+   "forms": 23879,
+   "files": 10,
+   "kb": 452,
+   "src": []
+  },
+  {
+   "code": "nci",
+   "name": "Nahuatl (Classical)",
+   "own": "Nāhuatlahtōlli",
+   "part": "North America",
+   "where": "Mexico",
+   "words": 3025,
+   "forms": 3697,
+   "files": 2,
+   "kb": 102,
+   "src": []
+  },
+  {
+   "code": "ht",
+   "name": "Haitian Creole",
+   "own": "kreyòl ayisyen",
+   "part": "North America",
+   "where": "Haiti",
+   "words": 2736,
+   "forms": 53,
+   "files": 1,
+   "kb": 53,
+   "src": []
+  },
+  {
+   "code": "jam",
+   "name": "Jamaican Creole",
+   "own": "Patwa",
+   "part": "North America",
+   "where": "Jamaica",
+   "words": 2570,
+   "forms": 119,
+   "files": 1,
+   "kb": 39,
+   "src": [
+    1
+   ]
+  },
+  {
+   "code": "chr",
+   "name": "Cherokee",
+   "own": "ᏣᎳᎩ",
+   "part": "North America",
+   "where": "United States",
+   "words": 3297,
+   "forms": 235,
+   "files": 2,
+   "kb": 109,
+   "src": []
+  },
+  {
+   "code": "oj",
+   "name": "Ojibwe",
+   "own": "Anishinaabemowin",
+   "part": "North America",
+   "where": "Canada, United States",
+   "words": 2036,
+   "forms": 6441,
+   "files": 2,
+   "kb": 81,
+   "src": []
+  },
+  {
+   "code": "kl",
+   "name": "Greenlandic",
+   "own": "kalaallisut",
+   "part": "North America",
+   "where": "Greenland",
+   "words": 3042,
+   "forms": 8609,
+   "files": 2,
+   "kb": 108,
+   "src": []
+  },
+  {
+   "code": "qu",
+   "name": "Quechua",
+   "own": "Runasimi",
+   "part": "South America",
+   "where": "Peru, Bolivia, Ecuador",
+   "words": 2844,
+   "forms": 247411,
+   "files": 31,
+   "kb": 1038,
+   "src": []
+  },
+  {
+   "code": "gug",
+   "name": "Guarani",
+   "own": "avañeʼẽ",
+   "part": "South America",
+   "where": "Paraguay, Bolivia",
+   "words": 2515,
+   "forms": 1669,
+   "files": 1,
+   "kb": 44,
+   "src": [
+    1
+   ]
+  },
+  {
+   "code": "arn",
+   "name": "Mapudungun",
+   "own": "Mapudungun",
+   "part": "South America",
+   "where": "Chile, Argentina",
+   "words": 3104,
+   "forms": 2994,
+   "files": 1,
+   "kb": 50,
+   "src": [
+    1,
+    2
+   ]
+  },
+  {
+   "code": "mi",
+   "name": "Māori",
+   "own": "te reo Māori",
+   "part": "Oceania",
+   "where": "New Zealand",
+   "words": 18227,
+   "forms": 501,
+   "files": 8,
+   "kb": 585,
+   "src": []
+  },
+  {
+   "code": "haw",
+   "name": "Hawaiian",
+   "own": "ʻōlelo Hawaiʻi",
+   "part": "Oceania",
+   "where": "Hawaii",
+   "words": 3916,
+   "forms": 134,
+   "files": 2,
+   "kb": 115,
+   "src": []
+  },
+  {
+   "code": "to",
+   "name": "Tongan",
+   "own": "lea fakatonga",
+   "part": "Oceania",
+   "where": "Tonga",
+   "words": 2098,
+   "forms": 18,
+   "files": 1,
+   "kb": 30,
+   "src": [
+    1
+   ]
+  },
+  {
+   "code": "la",
+   "name": "Latin",
+   "own": "lingua Latina",
+   "part": "Old languages",
+   "where": "Rome",
+   "words": 60559,
+   "forms": 1042838,
+   "files": 304,
+   "kb": 7145,
+   "src": []
+  },
+  {
+   "code": "grc",
+   "name": "Ancient Greek",
+   "own": "Ἑλληνική",
+   "part": "Old languages",
+   "where": "Greece",
+   "words": 24715,
+   "forms": 289397,
+   "files": 80,
+   "kb": 3084,
+   "src": []
+  }
+ ],
+ "short": [
+  {
+   "code": "ig",
+   "name": "Igbo",
+   "part": "Africa",
+   "words": 577
+  },
+  {
+   "code": "om",
+   "name": "Oromo",
+   "part": "Africa",
+   "words": 1444
+  },
+  {
+   "code": "so",
+   "name": "Somali",
+   "part": "Africa",
+   "words": 1712
+  },
+  {
+   "code": "ti",
+   "name": "Tigrinya",
+   "part": "Africa",
+   "words": 1517
+  },
+  {
+   "code": "st",
+   "name": "Sotho",
+   "part": "Africa",
+   "words": 1031
+  },
+  {
+   "code": "tn",
+   "name": "Tswana",
+   "part": "Africa",
+   "words": 451
+  },
+  {
+   "code": "sn",
+   "name": "Shona",
+   "part": "Africa",
+   "words": 664
+  },
+  {
+   "code": "ny",
+   "name": "Chichewa",
+   "part": "Africa",
+   "words": 1801
+  },
+  {
+   "code": "rw",
+   "name": "Kinyarwanda",
+   "part": "Africa",
+   "words": 759
+  },
+  {
+   "code": "lg",
+   "name": "Luganda",
+   "part": "Africa",
+   "words": 387
+  },
+  {
+   "code": "ln",
+   "name": "Lingala",
+   "part": "Africa",
+   "words": 1680
+  },
+  {
+   "code": "wo",
+   "name": "Wolof",
+   "part": "Africa",
+   "words": 1049
+  },
+  {
+   "code": "ee",
+   "name": "Ewe",
+   "part": "Africa",
+   "words": 630
+  },
+  {
+   "code": "bm",
+   "name": "Bambara",
+   "part": "Africa",
+   "words": 805
+  },
+  {
+   "code": "kab",
+   "name": "Kabyle",
+   "part": "Africa",
+   "words": 483
+  },
+  {
+   "code": "yua",
+   "name": "Maya (Yucatec)",
+   "part": "North America",
+   "words": 658
+  },
+  {
+   "code": "quc",
+   "name": "Kʼicheʼ",
+   "part": "North America",
+   "words": 465
+  },
+  {
+   "code": "crk",
+   "name": "Plains Cree",
+   "part": "North America",
+   "words": 451
+  },
+  {
+   "code": "iu",
+   "name": "Inuktitut",
+   "part": "North America",
+   "words": 783
+  },
+  {
+   "code": "lkt",
+   "name": "Lakota",
+   "part": "North America",
+   "words": 1056
+  },
+  {
+   "code": "ay",
+   "name": "Aymara",
+   "part": "South America",
+   "words": 1223
+  },
+  {
+   "code": "srn",
+   "name": "Sranan Tongo",
+   "part": "South America",
+   "words": 1620
+  },
+  {
+   "code": "pap",
+   "name": "Papiamentu",
+   "part": "South America",
+   "words": 1213
+  },
+  {
+   "code": "tpw",
+   "name": "Old Tupi",
+   "part": "South America",
+   "words": 1279
+  },
+  {
+   "code": "sm",
+   "name": "Samoan",
+   "part": "Oceania",
+   "words": 1006
+  },
+  {
+   "code": "fj",
+   "name": "Fijian",
+   "part": "Oceania",
+   "words": 738
+  },
+  {
+   "code": "ty",
+   "name": "Tahitian",
+   "part": "Oceania",
+   "words": 620
+  },
+  {
+   "code": "rap",
+   "name": "Rapa Nui",
+   "part": "Oceania",
+   "words": 1461
+  },
+  {
+   "code": "tpi",
+   "name": "Tok Pisin",
+   "part": "Oceania",
+   "words": 1999
+  },
+  {
+   "code": "ho",
+   "name": "Hiri Motu",
+   "part": "Oceania",
+   "words": 51
+  },
+  {
+   "code": "mh",
+   "name": "Marshallese",
+   "part": "Oceania",
+   "words": 989
+  },
+  {
+   "code": "ch",
+   "name": "Chamorro",
+   "part": "Oceania",
+   "words": 326
+  },
+  {
+   "code": "bi",
+   "name": "Bislama",
+   "part": "Oceania",
+   "words": 306
+  },
+  {
+   "code": "pjt",
+   "name": "Pitjantjatjara",
+   "part": "Oceania",
+   "words": 385
+  }
+ ]
+}
