@@ -104,7 +104,8 @@ lamps-phone       shared  180  node test/lamps.js $HTML phone
 lamps-pc          shared  240  node test/lamps.js $HTML pc
 fallfast-ways     shared  150  node test/fallfast.js stop,near,pc
 
-shade-cost        solo     90  node test/shade-cost.js $HTML
+shade-cost        solo     90  LIMIT=0.5 node test/shade-cost.js $HTML
+shade-cost-full   solo     90  LIMIT=0.5 FAR=full node test/shade-cost.js $HTML empty,three,across,day
 fallfast-timed    solo    200  node test/fallfast.js phone,top,chip
 freeze            solo    200  node test/freeze.js $HTML
 turn              solo    150  node test/turn.js $HTML
