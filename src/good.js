@@ -36,7 +36,8 @@ function goodTick() {
   const G = GOOD, now = performance.now(), dt = now - G.t, S = LK.stats, over = sheetOpen(); G.t = now; if (G.mark && !over && !document.hidden && --G.mark === 0) goodTried(); if (START.ask && !G.box && START.done && START.left <= 0 && !over && !document.hidden) goodAsk();
   if (G.slow || over || document.hidden || !START.done || START.left > 0 || START.up || START.prep || START.hold3D || ed.on || FF.on || FF.k > 0 || pl.dead || SPEED.run || SAFE.on || window.__noRender || window.__forcePR || window.__farMax) { goodReset(now); return; }
   const key = [LK.quality, LK.auto.i, FAR.level, LK.full, POST.w, POST.h].join(); if (key !== G.key) { G.key = key; goodReset(now); return; }
-  if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++;      // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
+  // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop
+  if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++; if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
   const run = G.prev ? 1 : 0; G.prev = true;      // the first after a rest may look quick, because the chip has it still before it: enough to see that something is slow, not that it is good
   if (dt > 8000) { goodReset(now); return; } if (now - G.from < G.SETTLE || ++G.n < 3) return;
   G.ring.push([dt, FAR.level && farAcross() ? 1 : 0, run]); G.sum += dt; while (G.ring.length > 2 && G.sum - G.ring[0][0] >= 2500) G.sum -= G.ring.shift()[0]; if (G.sum < 2000 || now - G.look < 250) return; G.look = now;
@@ -71,11 +72,11 @@ function goodBack(g, from, fps) {
 // ---------- the box ----------
 // Plain HTML over the picture. It answers when the finger comes down, not when it is lifted: at one picture a second that is the difference. Afterwards it stays a moment with the result, so that the rest of the tap ends in it
 function goodBox(text, acts, ms) {
-  let b = $('slowBox'); clearTimeout(GOOD.box); clearInterval(GOOD.count); GOOD.box = 0; GOOD.slow = GOOD.slow && !!acts; if (GOOD.r.sync && !GOOD.slow) { try { renderer.getContext().deleteSync(GOOD.r.sync); } catch (e) { } GOOD.r.sync = null; } if (text == null) { if (b) b.remove(); return; }
+  let b = $('slowBox'); clearTimeout(GOOD.box); clearInterval(GOOD.count); GOOD.box = 0; GOOD.slow = GOOD.slow && !!acts; if (GOOD.r.sync && !GOOD.slow) { try { renderer.getContext().deleteSync(GOOD.r.sync); } catch (e) { } GOOD.r.sync = null; } if (text == null) { if (b) { b.remove(); if (window.notesLay) window.notesLay(); } return; }
   if (!b) { b = document.createElement('div'); b.id = 'slowBox'; b.className = 'enamel'; b.setAttribute('role', 'alert'); document.body.appendChild(b); }
   const key = input.mouseLook; b.innerHTML = '<p>' + esc(text) + '</p>' + (acts ? '<div>' + acts.map((a, i) => '<button type="button" data-i="' + i + '"' + (a[2] ? ' class="main"' : '') + '>' + esc(a[0]) + (key ? ' <kbd>' + (i ? 'Esc' : 'Enter') + '</kbd>' : '') + '</button>').join('') + '</div>' : ''); GOOD.box = 1;
   let done = false; const act = i => { if (done || !acts || !acts[i]) return; done = true; GOOD.keys = null; const at = GOOD.box; acts[i][1](); if (GOOD.box === at) goodBox(null); }, on = e => { const q = e.target.closest('button'); e.stopPropagation(); if (q && !(e.button > 0)) { e.preventDefault(); act(+q.dataset.i); } };
-  b.onpointerdown = on; b.onclick = on; GOOD.keys = acts && key ? act : null; if (ms) GOOD.box = setTimeout(() => goodBox(null), ms); return b;
+  b.onpointerdown = on; b.onclick = on; GOOD.keys = acts && key ? act : null; if (ms) GOOD.box = setTimeout(() => goodBox(null), ms); if (window.notesLay) window.notesLay(); return b;
 }
 window.addEventListener('keydown', e => { if (!GOOD.keys || sheetOpen() || e.repeat) return; if (e.key === 'Enter') { e.preventDefault(); GOOD.keys(0); } else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); GOOD.keys(1); } }, true);      // with the mouse caught by the view there is no pointer to press a button with
 // the last time it hung, or hardly moved: he decides. Without an answer the safe one is taken after ten seconds

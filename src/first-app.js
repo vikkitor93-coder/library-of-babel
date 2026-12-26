@@ -18,7 +18,7 @@ function shotSharpen(k) {
 }
 const shotPlace = () => LOB.on ? 'lobby ' + Math.round(LOB.me.x) + ' ' + Math.round(LOB.me.z) + ' ' + Math.round(LOB.me.yaw * 2) : [st.recipe && JSON.stringify(st.recipe).length < 400 ? JSON.stringify(st.recipe) : '', Math.round(st.x), Math.round(st.z), Math.round(st.yaw * 2)].join(' ');
 function shotGrab(now) { // now: written at once, not a moment later (the page is being put away)
-  const q = renderer && renderer.domElement; if (!q || q.width < 40 || q.height < 40 || SHOT.busy) return false; const t0 = performance.now(), wide = q.width > q.height, asp = wide ? 1.5 : 1.36, sw0 = Math.min(q.width, q.height * asp), back = sw0 < 640 ? shotSharpen(640 / sw0) : null, sw = Math.min(q.width, q.height * asp), sh = sw / asp, w = Math.min(640, Math.round(sw)), h = Math.round(w / asp), lob = LOB.on, line = lastLine(lob);
+  const q = renderer && renderer.domElement; if (!q || q.width < 40 || q.height < 40 || SHOT.busy) return false; const t0 = performance.now(), wide = q.width > q.height, asp = wide ? 1.5 : 1.36, sw0 = Math.min(q.width, q.height * asp), back = sw0 < 640 && !now ? shotSharpen(640 / sw0) : null, sw = Math.min(q.width, q.height * asp), sh = sw / asp, w = Math.min(640, Math.round(sw)), h = Math.round(w / asp), lob = LOB.on, line = lastLine(lob);
   const c = SHOT.c || (SHOT.c = document.createElement('canvas')); c.width = w; c.height = h; try { c.getContext('2d').drawImage(q, (q.width - sw) / 2, (q.height - sh) * (wide ? 0.5 : 0.46), sw, sh, 0, 0, w, h); } catch (e) { if (back) back(); return false; }
   if (back) { back(); if (performance.now() - t0 > 150 && !window.__shotSharp) { SHOT.small = true; LS.set('shotSmall', 1); } }
   SHOT.busy = true; SHOT.key = shotPlace(); const done = () => { SHOT.busy = false; };
@@ -38,6 +38,7 @@ function shotTick(now) { // after every picture of the game loop (play.js)
   shotGrab(); SHOT.next = now + SHOT.every;
 }
 function placeShot(away) { // he leaves for the first screen, or (away) puts the page away: the view as it is now
+  if (SPEED.run || SPEED.keep) { if (away) placeNone(); return; }      // the speed test stands somewhere else
   if (FP.on || document.hidden && !away || window.__noRender || SAFE.on && !scene3 || pl.falling && !LOB.on) { if (away && !FP.on) placeNone(); return; }
   try { if (LOB.on) { LOB.bust++; lobDraw(performance.now()); } else { if (!scene3 || !START.been || START.hold3D) return; STILL.dyn = ''; LK.holdLight = true; try { render(); } finally { LK.holdLight = false; } } shotGrab(away); placeTake(); } catch (e) { safeLog('the picture of the last place: ' + e.message); }
 }
@@ -48,7 +49,7 @@ const placeURL = (c, q, max) => { for (; q > 0.3; q -= 0.15) { let u = c.toDataU
 const placeNone = () => { if (LS.get('lastFull', null)) LS.set('lastFull', null); };
 function placeTake() {
   const lob = LOB.on, at = lob ? lobHere() : [st.x, st.z, st.yaw, st.pitch, st.y].map(v => +v.toFixed(3)), t0 = performance.now();
-  if (!at || ed.on || SPEED.run || SPEED.keep || Math.abs(LENS.k - 1) > 0.01 || !lob && (pl.falling || pl.dead || FF.on || st.fly || !START.done) || renderer.getContext().isContextLost()) { placeNone(); return; }
+  if (!at || ed.on || Math.abs(LENS.k - 1) > 0.01 || !lob && (pl.falling || pl.dead || FF.on || st.fly || !START.done) || renderer.getContext().isContextLost()) { placeNone(); return; }
   const q = renderer.domElement, k = Math.min(1, 1000 / Math.max(q.width, q.height)), c = SHOT.f || (SHOT.f = document.createElement('canvas')); c.width = Math.round(q.width * k); c.height = Math.round(q.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(q, 0, 0, c.width, c.height);
   const pic = placeURL(c, 0.64, 190000); LS.set('lastFull', pic ? { pic, w: innerWidth, h: innerHeight, lob, at, key: lob ? '' : FP.placeKey(st.recipe), day: Math.round((lob ? LD.day : LK.day) * 100) / 100, world: lob && BabelTime.mode === 'world' && BabelTime.real } : null); SHOT.full = Math.round(performance.now() - t0);
 }
@@ -106,6 +107,8 @@ const firstDev = {
   slow() { closeAll(); frontShow(); FP.ready = false; FP.msg = 'Opening the library\u2026'; $('loading').classList.remove('still'); FP.home(); FP.say(FP.msg); setTimeout(() => { FP.ready = true; $('loading').classList.add('still'); frontGoal(FP.goal === 'lobby'); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else if (w) frontAct(w[0], w[1]); }, 7000); },
   open() { const v = $('dFirstWith').value; FP.openWith(v); FP.withDraw(); saveNow(); location.reload(); },
   shot() { SHOT.next = 1; SHOT.key = ''; closeAll(); toast('A picture of this place is taken as soon as something is drawn.'); },
+  place() { // the picture of now laid over the living view for four seconds: does it lie exactly over it?
+    closeAll(); placeShot(true); const l = $('loading'); l.classList.remove('gone', 'hidden', 'front', 'still'); if (!FP.placeUp(LOB.on, snapshotState())) { l.classList.add('hidden', 'gone'); toast('No picture here: falling, zoomed in, on a table, or not in the library.'); return; } setTimeout(() => { l.classList.add('hidden'); setTimeout(() => l.classList.add('gone'), 900); }, 4000); },
   reset() { for (const k of ['open', 'last', 'lastFull']) try { localStorage.removeItem(BabelKeys.ls(k)); } catch (e) { } FP.last = null; FP.withDraw(); if (FP.on) FP.home(); toast('"Open with" and the picture of the last place are cleared.'); }
 };
 document.querySelectorAll('[data-first]').forEach(b => { b.onclick = () => firstDev[b.dataset.first](); });

@@ -34,13 +34,13 @@
     const far = m => Math.abs(fp.dayLevel(m) - P.day) > 0.35; if (typeof S.time === 'number' && far(S.time) || P.world && far(now / 60000)) return null;   // the shared lobby keeps real time (UTC)
     const k = P.w / P.h / (W / H); if (!(k >= 0.5 && k <= 3) || k > 1 && P.h < H * 0.45) return null; return { cover: k > 0.87 && k < 1, soft: k <= 0.87 };   // the height of the view is the same on every screen, so a picture as high as the screen lies exactly over the living view
   };
-  fp.placeDown = () => { const i = $('placePic'); if (i) i.remove(); root.classList.remove('place'); };
+  fp.placeDown = () => { const i = $('placePic'); if (i) i.remove(); if (root.classList.contains('place')) root.classList.remove('place'); };
   fp.placeUp = (lob, state) => {
     fp.placeDown(); const P = fp.get('lastFull', null), S = state || fp.get('state', null), how = fp.placeFits(P, S, lob, innerWidth, innerHeight, Date.now()); if (!how) return false;
     const i = document.createElement('img'); i.id = 'placePic'; i.alt = ''; i.className = how.cover ? 'cover' : how.soft ? 'soft' : ''; i.onerror = fp.placeDown; i.onpointerdown = () => { const s = $('placeSay'); s.classList.remove('nudge'); void s.offsetWidth; s.classList.add('nudge'); };
     i.src = P.pic; root.insertBefore(i, root.firstChild); root.classList.add('place'); return true;
   };
-  new MutationObserver(() => { if (root.classList.contains('gone')) fp.placeDown(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { if (root.classList.contains('gone') && root.classList.contains('place')) fp.placeDown(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
   // ---------- one page at a time, and the phone's back button ----------
   fp.page = (v, o) => {
     o = o || {}; const was = fp.view; fp.view = v; root.classList.toggle('books', v === 'books'); for (const k in PAGES) $(PAGES[k]).classList.toggle('hidden', !fp.on || k !== v); if (!fp.on) return;
@@ -50,6 +50,9 @@
   };
   fp.goHome = () => { if (history.state && history.state.fp) history.back(); else fp.page('home', { focus: true }); };
   window.addEventListener('popstate', () => { if (fp.on && fp.view !== 'home' && !document.querySelector('.sheet:not(.hidden)')) fp.page('home', { still: true, focus: true }); }, true);
+  // the keyboard: it lies over the page, so the page is made as high as what is left above it (nothing has to be scrolled to the writing line)
+  const vv = window.visualViewport, keys = () => { const up = !!vv && document.activeElement === $('fhText') && window.innerHeight - vv.height > 90; root.style.top = up ? vv.offsetTop + 'px' : ''; root.style.bottom = up ? 'auto' : ''; root.style.height = up ? vv.height + 'px' : ''; };
+  if (vv) { vv.addEventListener('resize', keys); vv.addEventListener('scroll', keys); $('fhText').addEventListener('blur', keys); }
   // ---------- what the buttons do ----------
   const later = (id, what) => { $(id).addEventListener('click', () => { if (!fp.ready) { const s = $(id).querySelector('small'); if (s) s.textContent = 'One moment\u2026'; } fp.do(what); }); };
   later('fpLobby', 'lobby'); later('fhGal', 'gallery'); later('fhStart', 'first'); $('fpBooks').onclick = () => fp.page('books', { focus: true }); $('fpHome').onclick = () => fp.goHome();

@@ -44,7 +44,7 @@ function worldGo(quiet) {
     if (LK.quality === 'Safe' || /[?&]safe=1/.test(location.search)) goSafe('asked for', true); await bootWorld(); tm.world = Math.round(performance.now());
     setPlace(st.floor, st.seg, st.recipe); ensureSafe(); syncHeld(); booksChanged(); await LK.warm(startSay); await bootDone(); tm.in = Math.round(performance.now()); redrawAllTex();
     START.done = true; START.busy = false; if (START.want) worldShow();
-  })().catch(e => { logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
+  })().catch(e => { logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; FP.placeDown(); if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
 }
 function worldShow() { startWay(null); if (FP.on || !START.want) return; if (LOB.on) { lobOut(); return; } START.been = true; $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); if (scene3) startGoing(); startLoop(); }
 // the two buttons under the picture while he waits: back to the front page, and the simplest picture
@@ -261,7 +261,7 @@ const farAcross = () => { const z = camera.position.z; return Math.abs(z) < rail
 // after every picture of the game loop (play.js). How fast it goes, and what follows from that: good.js
 function startWatch() {
   if (START.left > 0 && --START.left === 0) { LS.set('starting', null); START.tries = 0; if (START.note) { toast(START.note, 7000); START.note = ''; } }
-  if (START.up && LK.quality !== 'Auto') { const u = START.up, now = performance.now(); if (!u.t) u.t = now; if (LK.stats && LK.stats.kind === 'full') u.n++; if (!sheetOpen() && START.left <= 0 && (u.n >= 30 || now - u.t > 3000)) { START.up = null; goodTrying('qual', LK.quality); lkApplyQ(LKQ[LK.quality] || LK.q); } } else START.up = null;
+  if (START.up && LK.quality !== 'Auto') { if (START.left > 0) return; const u = START.up, now = performance.now(); if (!u.t) u.t = now; if (LK.stats && LK.stats.kind === 'full') u.n++; if (!sheetOpen() && (u.n >= 30 || now - u.t > 3000)) { START.up = null; goodTrying('qual', LK.quality); lkApplyQ(LKQ[LK.quality] || LK.q); } } else START.up = null;
   goodTick();
 }
 window.BabelStart = START;

@@ -8,7 +8,8 @@
   // Not taken along: passwords, files, and fields that are only shown
   const fields = root => [...root.querySelectorAll('input[id],textarea[id]')].filter(e => (e.tagName === 'TEXTAREA' || /^(text|search|url|number|tel|)$/.test(e.getAttribute('type') || '')) && !e.readOnly && !/password|one-time/.test(e.autocomplete || ''));
   function swap() {
-    if (typeof ed !== 'undefined' && ed.on) return; const texts = {}; for (const e of fields(document)) if (e.value && e.value !== e.defaultValue) texts[e.id] = e.value;
+    if (ed.on) return; if (!FP.on && !LOB.on && (pl.falling || FF.on)) { toast('You are falling. The new version can be loaded once you stand, or it comes by itself the next time.', 5500); return; }
+    const texts = {}; for (const e of fields(document)) if (e.value && e.value !== e.defaultValue) texts[e.id] = e.value;
     if (!FP.on) placeShot(true); saveNow(); saveBooks(); const o = { v: 1, at: Date.now(), state: snapshotState(), texts }; 
     if (!K.carry(o) && Object.keys(texts).length) { toast('The text you wrote is too long to take along. Copy it first, then load the new version.', 6000); return; }
     going = true; say('Loading the new version\u2026'); location.reload();
@@ -21,12 +22,13 @@
   function say(text, acts) {
     if (!box) { box = document.createElement('div'); box.id = 'keepBox'; box.className = 'enamel'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
     box.innerHTML = '<p>' + esc(text) + '</p>'; for (const [t, f, main] of acts || []) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (main) b.className = 'main'; b.onclick = f; box.appendChild(b); }
+    if (window.notesLay) notesLay();      // its place among all the short words on the screen (notes.js)
   }
-  const away = () => { if (box) box.remove(); box = null; };
+  const away = () => { if (box) box.remove(); box = null; if (window.notesLay) notesLay(); };
   // a quiet moment: nothing open over the view, not falling, no other box or message
-  const calm = () => !document.hidden && !sheetOpen() && !document.body.classList.contains('photo') && !document.body.classList.contains('said') && !SPEED.run && !ed.on && (FP.on ? FP.ready && FP.view === 'home' : (LOB.on ? !LOB.going : START.done && START.left <= 0 && !pl.falling && !pl.dead && !FF.on) && !GOOD.box);
+  const calm = () => !document.hidden && !sheetOpen() && !document.body.classList.contains('photo') && !document.body.classList.contains('atpic') && !document.body.classList.contains('said') && !SPEED.run && !ed.on && (FP.on ? FP.ready && FP.view === 'home' : (LOB.on ? !LOB.going : START.done && START.left <= 0 && !pl.falling && !pl.dead && !FF.on) && !GOOD.box);
   setInterval(() => {
-    if (going) return; if (box && (sheetOpen() || performance.now() > until && !FP.on || FP.on && FP.view !== 'home')) { away(); return; }
+    if (going) return; if (box && (sheetOpen() || GOOD.box || performance.now() > until && !FP.on || FP.on && FP.view !== 'home')) { away(); return; }
     if (!K.next || shown === K.next || !calm()) return; shown = K.next; until = performance.now() + 20000;
     if (input.mouseLook) say('A new version is ready. You find it in the Menu.'); else say('A new version is ready.', [['Load it', swap, true], ['Later', away]]);
   }, 700);

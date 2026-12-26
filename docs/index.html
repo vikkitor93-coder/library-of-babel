@@ -295,9 +295,10 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 #slowBox{position:fixed;left:50%;top:calc(var(--st) + 84px);transform:translateX(-50%);z-index:15;width:min(94vw,430px);padding:13px 14px 14px;text-align:center;font-size:17px;line-height:1.35;letter-spacing:.015em;touch-action:none}
 #slowBox p{margin:0;text-wrap:balance}#slowBox div{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}#slowBox button{flex:1 1 130px;min-height:58px;font-size:17px;color:var(--ivory);background:rgba(255,255,255,.07);border-color:rgba(201,160,99,.6)}#slowBox button.main{flex-grow:1.5;background:var(--ox);border-color:var(--brass2);font-weight:500}#slowBox button small{margin-left:8px;opacity:.75;font-size:14px}
 body:has(#slowBox) #toast{top:calc(var(--st) + 236px)}
+body:has(#speedShade) :is(#toast,#aim,#sayLines,#sayOwn,#slowBox,#keepBox){visibility:hidden}
 #speedShade{position:fixed;inset:0;z-index:61;display:flex;align-items:center;justify-content:center;padding:calc(var(--st) + 6px) 6px calc(var(--sb) + 6px);touch-action:none}
 #speedOut{box-sizing:border-box;width:100%;max-width:540px;max-height:100%;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;background:#15120e;color:#f4eedf;border:1px solid var(--brass);border-radius:8px;padding:12px 12px 13px;font:15px/1.4 var(--cond);box-shadow:0 8px 34px rgba(10,7,3,.5)}#speedOut.run{align-self:flex-start;margin-top:4px;max-width:430px}
-#speedOut h3{margin:0 0 4px;font:500 18px/1.3 var(--cond);letter-spacing:.02em}#speedOut p{margin:0 0 8px}#speedOut .low{font-size:12.5px;line-height:1.35;color:#c9bfa9;overflow-wrap:anywhere}#speedOut progress{margin:2px 0 8px;background:#3a332b}
+#speedOut h3{margin:0 0 4px;font:500 18px/1.3 var(--cond);letter-spacing:.02em}#speedOut p{margin:0 0 8px}#speedOut .low{text-wrap:pretty;font-size:12.5px;line-height:1.35;color:#c9bfa9;overflow-wrap:anywhere}#speedOut progress{margin:2px 0 8px;background:#3a332b}
 #speedOut .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#speedOut .acts button{flex:1 1 90px;color:#f4eedf;background:#2b2620;border-color:rgba(201,160,99,.6)}#speedOut .acts button.pri{flex-basis:130px;background:var(--ox);min-height:52px}#speedOut .acts small{display:block;font-size:12.5px;font-weight:400;opacity:.85;margin-top:2px}#speedOut textarea{color:#1c1712;font-size:11px;min-height:120px}
 #speedOut table{width:100%;border-collapse:collapse;text-align:right;font-size:13.5px;line-height:1.2;font-variant-numeric:tabular-nums;margin-bottom:5px}#speedOut th,#speedOut td{padding:1px 0 1px 4px;font-weight:400}#speedOut td:first-child,#speedOut tr.q th{text-align:left;padding-left:0;white-space:nowrap}#speedOut thead th{color:#c9bfa9;font-size:12px}#speedOut tr.q th{padding-top:3px;color:var(--brass2);font-weight:500;border-top:1px solid rgba(201,160,99,.35)}#speedOut tr:has(+tr.q) td{padding-bottom:4px}#speedOut tr.q small{color:#c9bfa9;font-weight:400;margin-left:4px}#speedOut td.bad{color:#ffb08f;font-weight:500}#speedOut td.why{text-align:left;color:#ffb08f;font-size:12.5px;line-height:1.2}#speedBest{font-size:16px;font-weight:500}
 body.hinting:has(.sheet:not(.hidden)) #toast{visibility:hidden}
@@ -496,57 +497,61 @@ a.save{display:flex;align-items:center;justify-content:center;min-height:52px;ma
 .fc .sv .svb{margin:2px 0 0}.fc .sv .svb button{min-height:44px}
 /* The first screen (first.js, first-app.js): the view, the way in, two cards, a line to write in. Three pages lie in #loading, one at a time: this one (#fh), the books (#fp) and what
    "Write anything" found (#fw). The colours mean what they mean everywhere: painted red = walk, paper = read, black = the lobby's signs. --hero: how far down the view reaches, --ch: height of a card */
-#loading{--hero:41vh;--ch:clamp(132px,20.2vh,188px);--gold:linear-gradient(168deg,#f0d8a8,#a27d47 30%,#d0a869 62%,#6e5230) border-box;--paint:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.26) 13%,rgba(255,255,255,.06) 30%,rgba(0,0,0,0) 56%,rgba(0,0,0,.34)),var(--rail);--sign:linear-gradient(180deg,#2b2722,#141210 38%,#0e0d0c)}
+#loading{--hero:41vh;--gold:linear-gradient(168deg,#f0d8a8,#a27d47 30%,#d0a869 62%,#6e5230) border-box;--paint:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.26) 13%,rgba(255,255,255,.06) 30%,rgba(0,0,0,0) 56%,rgba(0,0,0,.34)),var(--rail);--sign:linear-gradient(180deg,#2b2722,#141210 38%,#0e0d0c)}
 #loading.front:not(.books){--v:calc(var(--hero) * .52)}
 #loading.front #pic{transition:transform 1.1s cubic-bezier(.35,0,.12,1),opacity .5s}
+/* The first screen never scrolls. The sizes below are asked of #loading (not of the window), in em: so larger letters (Android's text size) count like a smaller screen */
+#loading{container:first/size;overflow:clip;overscroll-behavior:none}
 /* the view: one picture of the game, drifting along the hall. Only the graphics chip moves it, so it goes on while the page works, and costs the page nothing */
 #fhPic{position:absolute;left:0;top:0;width:100%;height:calc(var(--hero) + 16vh);object-fit:cover;object-position:47% 50%;transform-origin:24% 46%;opacity:0;transition:opacity 1.2s ease-out,scale .8s ease-in;will-change:transform;animation:fhdrift 46s ease-in-out infinite alternate;pointer-events:none}
 @keyframes fhdrift{from{transform:scale(1)}to{transform:scale(1.13)}}
 #loading.still.pics:not(.books) #fhPic{opacity:1}#loading.still.pics:not(.books) #pic{opacity:0;transition:transform 1.1s cubic-bezier(.35,0,.12,1),opacity .5s 1.1s}
 #loading.books #fhPic{animation-play-state:paused}#loading.hidden #fhPic{scale:1.25}
-#fh,#fw{position:absolute;inset:0;z-index:2;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}#fh::-webkit-scrollbar,#fw::-webkit-scrollbar{display:none}
-#fh{--s:max(16px,calc((100vw - 680px) / 2));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:12px;padding:0 calc(var(--sr) + var(--s)) calc(var(--sb) + 8px) calc(var(--sl) + var(--s));
+#fh,#fw{position:absolute;inset:0;z-index:2;overscroll-behavior:contain;scrollbar-width:none}#fh::-webkit-scrollbar,#fw::-webkit-scrollbar{display:none}#fw{overflow:hidden auto}
+/* rows: the view with the title, the way in, the cards, the rest. Each has its least and its most; what does not fit is taken from the empty view first, then from the pictures */
+#fh{--s:max(16px,calc(50% - 340px));--tap:48px;--g:12px;--tp:clamp(16px,3.6vh,36px);--inh:clamp(58px,7.5vh,72px);--ch:clamp(132px,20.2vh,188px);overflow:clip;touch-action:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(min-content,calc(var(--hero) - 46px)) minmax(min-content,var(--inh)) minmax(min-content,var(--ch)) min-content;align-content:start;gap:var(--g);padding:0 calc(var(--sr) + var(--s)) calc(var(--sb) + 8px) calc(var(--sl) + var(--s));
 background:linear-gradient(180deg,rgba(12,14,21,.8),rgba(12,14,21,.5) 90px,rgba(12,14,21,0) 150px,rgba(12,14,21,0) calc(var(--hero) - 110px),rgba(12,14,21,.78) var(--hero),var(--night) calc(var(--hero) + 90px)) 0 0/100% 100% no-repeat local}
-#fhTop{grid-column:1/-1;height:calc(var(--hero) - 46px);padding-top:calc(var(--st) + clamp(16px,3.6vh,36px));text-align:center}
-#fhTop h1{margin-bottom:5px!important;font-size:clamp(28px,8.35vw,54px)!important;white-space:nowrap;text-shadow:0 0 26px rgba(12,14,21,.9),0 1px 10px rgba(12,14,21,.8)}#fhTop p{margin:0;font:italic 400 clamp(14.5px,3.9vw,20px)/1.4 var(--serif);color:#ded3bb;text-shadow:0 0 12px rgba(12,14,21,.95),0 0 4px rgba(12,14,21,.8)}
+#fhTop{grid-column:1/-1;min-width:0;padding-top:calc(var(--st) + var(--tp));text-align:center}
+#fhTop h1{margin-bottom:5px!important;font-size:clamp(18px,min(8.35vw,7.5vh),54px)!important;text-wrap:balance;text-shadow:0 0 26px rgba(12,14,21,.9),0 1px 10px rgba(12,14,21,.8)}#fhTop p{margin:0;font:italic 400 clamp(14.5px,3.9vw,20px)/1.4 var(--serif);color:#ded3bb;text-shadow:0 0 12px rgba(12,14,21,.95),0 0 4px rgba(12,14,21,.8)}
 /* the buttons of the game lie under this page: not for the keyboard or a screen reader meanwhile */
 body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox,#joy,#hint){visibility:hidden}
 /* the way in: a painted button, or, for somebody who comes back, the picture of the place where he stopped with a painted sign under it. While the library is made ready the paint fills up */
-#loading #fpIn{position:relative;grid-column:1/-1;display:block;width:100%;height:clamp(58px,7.5vh,72px);min-height:0;padding:0;overflow:hidden;border:0;border-radius:36px;background:#2a2024;color:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 6px 18px rgba(0,0,0,.45)}
-#fhShot{display:none}#fhSign{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 16px;overflow:hidden}#fhSign .i{display:none}
+#loading #fpIn{position:relative;grid-column:1/-1;display:flex;flex-direction:column;width:100%;min-height:var(--tap);padding:0;overflow:hidden;border:0;border-radius:36px;background:#2a2024;color:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 6px 18px rgba(0,0,0,.45)}
+#fhShot{display:none}#fhSign{position:relative;flex:1 0 auto;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 16px;overflow:hidden}#fhSign .i{display:none}
 #fpFill{position:absolute;inset:0;transform-origin:0 50%;background:var(--paint)}#loading:not(.still) #fpFill{animation:load 9s cubic-bezier(.1,.6,.2,1) both}
 #fpInT,#fpInS{position:relative;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fpInT{font:500 24px/1.2 var(--cond);letter-spacing:.03em}#loading:not(.still) #fpInT{font-size:19px;letter-spacing:.02em}#fpInS{font:400 15px/1.25 var(--cond);letter-spacing:.02em;color:#ffe9e2}#fpInS:empty{display:none}#fpInS sup{font-size:.76em;line-height:0}
 #loading #fpIn:active #fpFill{filter:brightness(.84)}
 #loading:not(.still) #fhSign::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,rgba(255,240,224,0) 32%,rgba(255,240,224,.17) 50%,rgba(255,240,224,0) 68%);transform:translateX(-100%);animation:fpsheen 2.8s ease-in-out infinite}
 @keyframes fpsheen{to{transform:translateX(100%)}}
-#loading.back #fhTop{height:auto;padding-bottom:6px}#loading.back{--hero:36vh}
-#loading.back #fpIn{display:flex;flex-direction:column;height:clamp(196px,38.4vh,352px);border:1.5px solid transparent;border-radius:4px;background:linear-gradient(#2a2024,#2a2024) padding-box,var(--gold);text-align:left}
-#loading.back #fhShot{position:relative;display:block;flex:1 1 0;min-height:0;overflow:hidden;background:var(--night)}#loading.back #fhSign{position:relative;inset:auto;flex:none;align-items:flex-start;gap:2px;padding:9px 48px 11px 14px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:clamp(21px,6vw,26px);letter-spacing:.015em}#loading.back #fpInS{font-size:16px}
+#loading.back{--hero:36vh}#loading.back #fh{--inh:clamp(196px,38.4vh,352px);grid-template-rows:min-content minmax(min-content,var(--inh)) minmax(min-content,var(--ch)) min-content}#loading.back #fhTop{padding-bottom:6px}
+#loading.back #fpIn{border:1.5px solid transparent;border-radius:4px;background:linear-gradient(#2a2024,#2a2024) padding-box,var(--gold);text-align:left}
+#loading.back #fhShot{position:relative;display:block;flex:1 1 0;min-height:0;overflow:hidden;background:var(--night)}#loading.back #fhSign{flex:none;align-items:flex-start;gap:2px;padding:9px 48px 11px 14px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:clamp(21px,6vw,26px);letter-spacing:.015em}#loading.back #fpInS{font-size:16px}
 #loading.back #fhSign .i{display:block;position:absolute;right:13px;top:50%;margin-top:-13px;width:26px;height:26px}
 #fhShot img,.fpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#fhShot img:not([src]),.fpic img:not([src]){visibility:hidden}
 /* the cards: a picture in a brass frame and one of the lobby's signs under it */
-#loading .fcard{display:flex;flex-direction:column;min-width:0;height:var(--ch);padding:0;overflow:hidden;border:1.5px solid transparent;border-radius:4px;background:linear-gradient(var(--night),var(--night)) padding-box,var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:left}
-.fpic{position:relative;display:block;flex:1 1 0;min-height:0;overflow:hidden}
-.fsign{flex:none;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:clamp(58px,9.4vh,86px);padding:7px 13px 9px;background:var(--sign);color:var(--ivory)}.fsign b{font:500 clamp(18px,4.85vw,24px)/1.18 var(--cond);letter-spacing:.015em;text-wrap:balance}.fsign small{font:400 clamp(14px,3.65vw,17px)/1.28 var(--cond);letter-spacing:.02em;color:var(--brass2);text-wrap:balance}
+#loading .fcard{display:flex;flex-direction:column;min-width:0;min-height:var(--tap);padding:0;overflow:hidden;border:1.5px solid transparent;border-radius:4px;background:linear-gradient(var(--night),var(--night)) padding-box,var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:left}
+.fpic{position:relative;display:block;flex:1 1 0;min-height:0;overflow:hidden;container-type:size}@container (max-height:72px){.fmini{display:none}}
+.fsign{flex:1 0 auto;max-height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:clamp(58px,9.4vh,86px);padding:7px 13px 9px;background:var(--sign);color:var(--ivory)}.fsign b{font:500 clamp(18px,4.85vw,24px)/1.18 var(--cond);overflow-wrap:anywhere;letter-spacing:.015em;text-wrap:balance}.fsign small{font:400 clamp(14px,3.65vw,17px)/1.28 var(--cond);letter-spacing:.02em;color:var(--brass2);text-wrap:balance}
 .read .fsign{background:linear-gradient(180deg,#fdf8ec,#efe6d1);color:#1d1a16}.read .fsign small{color:#5b4c38}
 #fpLobby img{object-position:40% 50%}
 /* the first books of the shelf with their slips, as they stand on their page (front.css) */
 #fhSlips{--w:clamp(24px,7.1vw,34px);--bh:190px;--p:calc(var(--w) * 3);background:linear-gradient(180deg,#15161d,#0d0f16)}
 #fhSlips::before{content:"";position:absolute;left:0;right:0;top:52px;height:calc(var(--bh) + var(--t))}.fmini{position:absolute;left:0;top:7px;display:flex}
 .fmini>span{flex:none;width:var(--p);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:66px;color:var(--pen);text-align:center}.fmini .slip{min-height:0;font-size:calc(var(--w) * .57)}.fmini>span:nth-child(even){--r:1.1deg}.fmini>span:nth-child(odd){--r:-.8deg}
-#fhSide{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;min-width:0}
+#fhSide{grid-column:1/-1;display:flex;flex-direction:column;gap:var(--g);min-width:0;min-height:0}
 /* the line to write in: paper with its gilt edge */
-#fhWrite{margin:0}#fhWrite label span{display:inline-block}#fhWrite label{display:block;margin:0 0 7px;font:400 clamp(14px,3.85vw,18px)/1.35 var(--serif);color:var(--ivory2)}#fhWrite>div{display:flex;height:clamp(50px,6.2vh,62px);border-radius:3px;overflow:hidden;background:#fbfaf6;box-shadow:0 4px 14px rgba(0,0,0,.45)}#fhWrite i{flex:none;width:5px;background:linear-gradient(90deg,#a77c2f,#f3dd9c 45%,#c99b45)}
-#fhText{flex:1;min-width:0;height:100%;padding:0 8px 0 15px;border:0;border-radius:0;background:none;color:#1c1b1a;font:400 17px/1 var(--mono)}#fhText::placeholder{color:#6b6557;opacity:1}#fhText:focus-visible{outline:2px solid var(--ox);outline-offset:-4px;box-shadow:none}
-#loading #fhGo{flex:none;min-width:84px;height:100%;padding:0 18px;border:0;border-radius:0;background:var(--sign);color:var(--ivory);font:500 18px/1 var(--cond);letter-spacing:.03em}
+#fhWrite{margin:0}#fhWrite label span{display:inline-block}#fhWrite label{display:block;margin:0 0 7px;font:400 clamp(14px,3.85vw,18px)/1.35 var(--serif);color:var(--ivory2)}#fhWrite>div{display:flex;min-height:max(var(--tap),min(6.2vh,62px));border-radius:3px;overflow:hidden;background:#fbfaf6;box-shadow:0 4px 14px rgba(0,0,0,.45)}#fhWrite i{flex:none;width:5px;background:linear-gradient(90deg,#a77c2f,#f3dd9c 45%,#c99b45)}
+#fhText{flex:1;min-width:0;min-height:0;width:100%;align-self:stretch;padding:0 8px 0 15px;border:0;border-radius:0;background:none;color:#1c1b1a;font:400 17px/1 var(--mono)}#fhText::placeholder{color:#6b6557;opacity:1}#fhText:focus-visible{outline:2px solid var(--ox);outline-offset:-4px;box-shadow:none}
+#loading #fhGo{flex:none;min-height:0;min-width:min(84px,24vw);align-self:stretch;padding:0 min(18px,3.5vw);border:0;border-radius:0;background:var(--sign);color:var(--ivory);font:500 18px/1 var(--cond);letter-spacing:.03em}
 /* books that players sent in: one quiet row, only when there are any */
-#loading #fhFound{display:flex;align-items:center;gap:14px;width:100%;height:62px;min-height:0;padding:0 13px 0 0;overflow:hidden;border:1px solid rgba(201,160,99,.5);border-radius:4px;background:rgba(20,18,16,.86);color:var(--ivory);text-align:left}#loading #fhFound.hidden{display:none}#fhFound .fpic{align-self:stretch;flex:none;width:98px;background:linear-gradient(180deg,#d9d3c6,#f3efe6)}#fhFound .slip{position:absolute;left:7px;top:9px;width:84px;min-height:52px;color:var(--pen);font-size:15px}
-.ftxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ftxt b{font:500 18px/1.2 var(--cond);letter-spacing:.015em}.ftxt small{font:400 15px/1.3 var(--cond);letter-spacing:.02em;color:var(--brass2)}#fhFound .i{color:var(--ivory2)}
-#fhNav{display:flex;gap:4px}#loading #fhNav button{flex:1 1 0;min-width:0;min-height:58px;padding:0;border:0;border-radius:4px;background:none;color:#e6dcc6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:400 15px/1 var(--cond);letter-spacing:.02em;white-space:nowrap}#loading #fhNav button.hidden{display:none}#fhNav .i{width:26px;height:26px}
-#fhOpen{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 6px;min-height:48px;margin-top:-4px;font:400 15px/1.3 var(--cond);letter-spacing:.02em;color:var(--dim)}#fhWith{width:auto;field-sizing:content;min-height:48px;padding:0 22px 0 2px;border:0;border-radius:0;background:none;color:#e6dcc6;font:inherit;text-decoration:underline;text-decoration-color:rgba(203,193,171,.6);text-underline-offset:4px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23cbc1ab' stroke-width='1.5'/%3E%3C/svg%3E") right 4px center no-repeat}#fhWith option{background:#1a1814;color:var(--ivory)}
+#loading #fhFound{display:flex;align-items:center;gap:14px;width:100%;min-height:max(var(--tap),62px);padding:0 13px 0 0;overflow:hidden;border:1px solid rgba(201,160,99,.5);border-radius:4px;background:rgba(20,18,16,.86);color:var(--ivory);text-align:left}#loading #fhFound.hidden{display:none}#fhFound .fpic{align-self:stretch;flex:none;width:98px;background:linear-gradient(180deg,#d9d3c6,#f3efe6)}#fhFound .slip{position:absolute;left:7px;top:9px;width:84px;min-height:52px;color:var(--pen);font-size:15px}
+#fhFound .i{flex:none}.ftxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ftxt b,.ftxt small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ftxt b{font:500 18px/1.2 var(--cond);letter-spacing:.015em}.ftxt small{font:400 15px/1.3 var(--cond);letter-spacing:.02em;color:var(--brass2)}#fhFound .i{color:var(--ivory2)}
+#fhNav{display:flex;flex-wrap:wrap;gap:4px}#loading #fhNav button{flex:1 1 0;min-width:var(--tap);min-height:max(var(--tap),58px);padding:0;border:0;border-radius:4px;background:none;color:#e6dcc6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:400 15px/1.1 var(--cond);letter-spacing:.02em;text-align:center;overflow-wrap:anywhere}#loading #fhNav button.hidden{display:none}#fhNav .i{width:26px;height:26px}
+#fhOpen{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 6px;min-height:var(--tap);margin-top:-4px;font:400 15px/1.3 var(--cond);letter-spacing:.02em;color:var(--dim)}#fhWith{width:auto;max-width:100%;field-sizing:content;min-height:var(--tap);text-overflow:ellipsis;padding:0 22px 0 2px;border:0;border-radius:0;background:none;color:#e6dcc6;font:inherit;text-decoration:underline;text-decoration-color:rgba(203,193,171,.6);text-underline-offset:4px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23cbc1ab' stroke-width='1.5'/%3E%3C/svg%3E") right 4px center no-repeat}#fhWith option{background:#1a1814;color:var(--ivory)}
 #loading :is(#fh,#fw,#fpTop) :is(button,select):focus-visible{outline:3px solid #f0c6bb;outline-offset:2px;box-shadow:none}
 @media (hover:hover) and (pointer:fine){#loading :is(.fcard,#fhFound,#fpIn,#fhNav button,#fhGo):hover{filter:brightness(1.1)}}
 /* going straight somewhere else ("Open with"): the picture of the start, and one button back */
+#loading #shNote{max-height:calc(100% - var(--st) - var(--sb) - 20px);overflow:hidden auto;overscroll-behavior:contain}
 #loading #plFirst{margin-top:20px;min-height:48px;padding:0 22px;border:1.5px solid #8d867a;background:rgba(12,14,21,.72);color:#f4ecd8;font:400 16px/1 var(--cond)}#loading #plFirst.hidden{display:none}
 /* the note about a new version (keep-app.js), and its line in the menu */
 #keepBox{position:fixed;left:50%;top:calc(var(--st) + 84px);transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 16px);padding:6px 6px 6px 14px;font:400 16px/1.25 var(--cond);letter-spacing:.015em;animation:sheet .3s ease-out}
@@ -554,9 +559,9 @@ body.infront #keepBox{z-index:52;top:auto;bottom:calc(var(--sb) + 10px)}#keepBox
 #keepLine{align-items:center;flex-wrap:nowrap}#keepLine.hidden{display:none}#keepLine p{flex:1;margin:0}#keepLine button{flex:none}
 /* the last picture of his place while it is made ready (first.js, placeUp): the picture, and a low sign that says so. An open book lies over it */
 #placePic{position:absolute;z-index:1;top:0;left:50%;height:100%;width:auto;max-width:none;transform:translateX(-50%);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#placePic.cover{left:0;width:100%;transform:none;object-fit:cover}
+#placePic:not(.soft){min-width:100%;object-fit:cover}#placePic.cover{left:0;width:100%;transform:none}
 #placePic.soft{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
-#placeSay{display:none}#loading.place #placeSay{display:block;margin:12px 0 0;font:500 17px/1.3 var(--cond);letter-spacing:.015em;color:var(--ivory)}
+#placeSay{display:none}#loading.place #placeSay{display:block;margin:12px 0 0;font:500 17px/1.3 var(--cond);letter-spacing:.015em;color:var(--ivory);text-wrap:balance}
 #loading.place :is(#pic,#fhPic,#plain h1,#plain .every){display:none}
 #loading.place #plain{padding-top:64px;padding-bottom:calc(var(--sb) + 20px);background:linear-gradient(180deg,rgba(10,11,16,0),rgba(10,11,16,.72) 70px,rgba(10,11,16,.86))}#loading.place #plain p:not(#placeSay){margin-top:3px;font-size:15px}
 #loading.place:has(#wayBox) #plain{padding-bottom:calc(var(--sb) + 72px)}
@@ -572,23 +577,55 @@ body:not(.infront):has(.sheet:not(.hidden)) #loading:not(.hidden){z-index:19}
 #fw dl{margin:14px 0;padding:11px 16px 13px;border:1px solid transparent;border-radius:4px;background:var(--sign) padding-box,var(--gold);display:grid;grid-template-columns:max-content 1fr;gap:0 18px;font:400 18px/1.55 var(--cond);letter-spacing:.02em}#fw dt{color:var(--brass2);font-size:16.5px;line-height:28px}#fw dd{margin:0;color:var(--ivory)}#fw dd sup{font-size:.75em;line-height:0}
 #fw .go{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#loading #fw .go button{min-height:54px;font:500 18px/1.1 var(--cond)}#loading #fw .walk{grid-column:1/-1;min-height:66px!important;border:0;border-radius:34px;background:var(--paint);color:#fff;font-size:24px!important;letter-spacing:.03em;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 6px 18px rgba(0,0,0,.45)}
 #fw .busy{margin:12vh 0;text-align:center;font:400 18px/1.5 var(--serif);color:var(--ivory2)}
-/* a low phone (the Claude app leaves 360 x 644): the second lines of the cards go, so that the line to write in is there without a scroll */
-@media (max-height:720px) and (max-width:559px){#fh{gap:10px}#fhSide{gap:10px}#loading{--ch:clamp(120px,20.2vh,144px)}.fsign small{display:none}.fsign{min-height:52px}#fpInS{font-size:14.5px}#loading.back #fpInS{font-size:15px}}
+/* ---------- less room: empty space goes first, then pictures, then second lines; never a card, its name, or "Always open with" ---------- */
+/* a low phone: the second lines of the cards go */
+@container first (max-height:45em){#fh{--g:10px;--ch:clamp(120px,20.2vh,144px)}.fsign small{display:none}.fsign{min-height:52px;padding:6px 11px 8px}#fpInS{font-size:14.5px}#loading.back #fpInS{font-size:15px}}
+/* lower: the line under the title and the words over the writing line go (still read out), the row for visitors' books is words only */
+@container first (max-height:37em){#fh{--g:8px;--tp:8px}#fhTop p{display:none}#fhTop h1{margin-bottom:0!important}#fhWrite label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#loading #fhNav button{min-height:var(--tap);gap:2px;font-size:14px}#fhNav .i{width:21px;height:21px}#loading #fhFound{min-height:var(--tap);gap:10px;padding:2px 10px}#fhFound .fpic,#fhFound .ftxt small{display:none}.fsign{min-height:44px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:19px}#loading.back #fhSign{padding-top:5px;padding-bottom:6px}}
+/* very low: the small signs over the words go */
+@container first (max-height:27em){#fh{--g:5px;--tp:4px;--tap:44px;padding-bottom:calc(var(--sb) + 5px)}#fhNav .i{display:none}.fsign{padding:3px 8px 4px}.fsign b,#loading.back .fsign b{font-size:16px}#fhOpen{margin-top:0}#fpInT,#loading:not(.still) #fpInT{font-size:18px}}
+/* hardly any room (or very large letters on a small screen) */
+@container first (max-height:23em){#fh{--g:4px;--tp:2px;--tap:36px;--s:8px;--inh:44px}#fhTop h1,#fpTop h1{font-size:17px!important;letter-spacing:.03em}.fsign{min-height:0}.fsign b,#loading.back .fsign b{font-size:14px}#fpInT,#loading:not(.still) #fpInT,#loading.back #fpInT{font-size:16px}#fpInS,#loading.back #fpInS{display:none}
+#fhText{font-size:13px}#loading #fhGo{font-size:14px}#fhOpen,#loading #fhNav button{font-size:13px}.ftxt b{font-size:14px}#loading.back #fhSign{padding-top:3px;padding-bottom:3px}#loading.back #fpIn{min-height:var(--tap)}}
+/* lying down and very low (the keyboard up): the visitors' row and "Always open with" stand side by side */
+@container first (max-height:17em) and (min-aspect-ratio:5/4){#fhSide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#fhWrite,#fhNav,#fhFound.hidden~#fhOpen{grid-column:1/-1}#fhNav{order:2}}
+/* narrow */
+@container first (max-width:21em){#fh{--s:8px}.fsign{padding-left:7px;padding-right:7px}.fsign b{font-size:16px}#loading #fhNav button{font-size:13px}#fhNav{gap:2px}#fhOpen{font-size:14px}#fhText{padding-left:9px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:19px}}
 /* a tablet standing up */
-@media (min-width:600px) and (min-height:900px){#loading{--hero:46vh;--ch:clamp(188px,21vh,280px)}#fh,#fhSide{gap:18px}#fpInT{font-size:28px}.fleaf p{font-size:19px;line-height:30px}#loading.back #fpIn{height:clamp(352px,42vh,620px)}}
+@container first (min-width:37.5em) and (min-height:56.25em){#loading.front:not(.books) #fh,#fh{--g:18px;--ch:clamp(188px,21vh,280px)}#fpInT{font-size:28px}.fleaf p{font-size:19px;line-height:30px}#loading.back #fh{--inh:clamp(352px,42vh,620px)}}
+@media (min-width:600px) and (min-height:900px){#loading{--hero:46vh}#loading.back{--hero:36vh}}
 /* lying down: title and way in at the left, everything else at the right */
-@media (max-height:520px) and (min-width:560px){#loading{--hero:100vh;--ch:clamp(120px,40vh,170px)}#loading.back{--hero:100vh}#loading.front:not(.books){--v:50vh}#loading.front:not(.books).up #pic{transform:translateY(calc(var(--v) - var(--vy)))}#fhPic{height:100%}
-#fh{--s:16px;grid-template-columns:minmax(0,1.12fr) minmax(0,.7fr) minmax(0,.7fr);grid-template-rows:auto 1fr;padding-top:calc(var(--st) + 14px);background:linear-gradient(90deg,rgba(12,14,21,.62),rgba(12,14,21,.2) 34%,rgba(12,14,21,.86) 48%,rgba(12,14,21,.93))}
-#fhTop,#loading.back #fhTop{grid-column:1;grid-row:1;height:auto;padding:0;text-align:left;align-self:start}#fhTop h1{font-size:clamp(20px,3.5vw,34px)!important}#fhTop p{font-size:14px}#loading #fpIn{position:sticky;top:calc(100vh - var(--sb) - 76px);grid-column:1;grid-row:2;align-self:start;height:60px}#loading.back #fpIn{position:relative;top:0;grid-row:1/span 2;margin-top:70px;height:min(300px,calc(100vh - var(--st) - var(--sb) - 100px))}#fpLobby,#fpBooks{grid-row:1}#fhSide{grid-column:2/-1;grid-row:2}.fsign{min-height:46px}.fsign b{font-size:17px}.fsign small{display:none}
-#fpTop h1{font-size:clamp(16px,2.5vw,27px)!important}#fw .top{margin-bottom:14px}}
+@media (max-height:520px) and (min-aspect-ratio:5/4){#loading,#loading.back{--hero:100vh}#loading.front:not(.books){--v:50vh}#loading.front:not(.books).up #pic{transform:translateY(calc(var(--v) - var(--vy)))}#fhPic{height:100%}#fpTop h1{font-size:clamp(16px,2.5vw,27px)!important}#fw .top{margin-bottom:14px}}
+@container first (max-height:32.5em) and (min-aspect-ratio:5/4){
+#fh,#loading.back #fh{--s:max(10px,calc(50% - 480px));grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr);grid-template-rows:min-content minmax(0,1fr) min-content;gap:var(--g);padding-top:calc(var(--st) + 8px);background:linear-gradient(90deg,rgba(12,14,21,.62),rgba(12,14,21,.2) 34%,rgba(12,14,21,.86) 48%,rgba(12,14,21,.93))}
+#fhTop,#loading.back #fhTop{grid-column:1;grid-row:1;padding:0;text-align:left}#fhTop h1{font-size:clamp(17px,min(3.5vw,8vh),34px)!important}#fhTop p{font-size:14px}
+#loading #fpIn{grid-column:1;grid-row:3;align-self:end;border-radius:36px}#loading.back #fpIn{grid-row:2/4;align-self:stretch;border-radius:4px;max-height:320px}#fpLobby,#fpBooks{grid-row:1/3}#loading .fcard{height:min(100%,260px);align-self:end}#fhSide{grid-column:2/-1;grid-row:3;align-self:end}.fsign small{display:none}.fsign{min-height:44px}.fsign b,#loading.back .fsign b{font-size:clamp(14px,4.6vh,18px)}}
+@container first (max-height:27em) and (min-aspect-ratio:5/4){.fsign{padding-top:1px;padding-bottom:2px}.fsign b,#loading.back .fsign b{line-height:1.12}}
+@container first (max-height:23em) and (min-aspect-ratio:5/4){.fsign b,#loading.back .fsign b{font-size:14px}}
 /* a PC, or a tablet lying down: the view fills the window, the title and the cards stand at its foot */
-@media (min-width:900px) and (min-height:521px){#loading,#loading.back{--hero:58vh;--ch:clamp(200px,29vh,300px)}#fhPic{height:100vh;top:-14vh;transform-origin:34% 46%;object-position:50% 50%}
-#fh{--s:max(40px,calc((100vw - 1560px) / 2));grid-template-columns:minmax(0,404fr) minmax(0,404fr) minmax(0,484fr);grid-template-rows:1fr auto;gap:26px 18px;padding-top:30vh;padding-bottom:calc(var(--sb) + 22px);background:linear-gradient(180deg,rgba(12,14,21,0) 36vh,rgba(12,14,21,.6) 50vh,rgba(12,14,21,.92) 63vh,var(--night) 74vh) 0 0/100% 100% no-repeat local}
-#fhTop,#loading.back #fhTop{grid-column:1/3;height:auto;padding:0;align-self:end;text-align:left}#fhTop h1{font-size:clamp(40px,4vw,64px)!important;margin-bottom:8px!important}#fhTop p{font-size:clamp(18px,1.55vw,24px)}#loading #fpIn{grid-column:3;align-self:end;justify-self:end;width:min(100%,380px);height:78px;border-radius:39px}#fpInT{font-size:30px}#loading:not(.still) #fpInT{font-size:22px}#fpInS{font-size:17px}
-#loading .fcard{height:auto;min-height:var(--ch)}#fhSide{grid-column:3;justify-content:space-between}.fsign{min-height:84px;padding:9px 16px 12px}
-#loading.back #fh{grid-template-columns:minmax(0,474fr) minmax(0,216fr) minmax(0,216fr) minmax(0,368fr)}#loading.back #fhTop{grid-column:1/-1}#loading.back{--ch:clamp(250px,36vh,360px)}#loading.back #fpIn{grid-column:1;grid-row:2;align-self:stretch;justify-self:stretch;width:auto;height:auto;min-height:var(--ch);border-radius:4px}#loading.back #fhSign{padding:12px 54px 15px 20px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:30px}#loading.back #fpInS{font-size:19px}#loading.back #fpLobby{grid-column:2}#loading.back #fpBooks{grid-column:3}#loading.back #fhSide{grid-column:4}#loading.back .fsign b{font-size:20px}#loading.back .fsign small{font-size:15px}
+@container first (min-width:56.25em) and (min-height:32.5625em){#fhPic{height:100vh;top:-14vh;transform-origin:34% 46%;object-position:50% 50%}
+#fh{--s:max(40px,calc(50% - 780px));--ch:clamp(200px,29vh,300px);grid-template-columns:minmax(0,404fr) minmax(0,404fr) minmax(0,484fr);grid-template-rows:minmax(min-content,1fr) minmax(min-content,max-content);gap:26px 18px;padding-top:calc(var(--st) + 16px);padding-bottom:calc(var(--sb) + 22px);background:linear-gradient(180deg,rgba(12,14,21,0) 36%,rgba(12,14,21,.6) 50%,rgba(12,14,21,.92) 63%,var(--night) 74%)}
+#fhTop,#loading.back #fhTop{grid-column:1/3;grid-row:1;padding:0;align-self:end;text-align:left}#fhTop h1{font-size:clamp(34px,min(4vw,7.5vh),64px)!important;margin-bottom:8px!important}#fhTop p{font-size:clamp(18px,1.55vw,24px)}#loading #fpIn{grid-column:3;grid-row:1;align-self:end;justify-self:end;width:min(100%,380px);min-height:78px;border-radius:39px}#fpInT{font-size:30px}#loading:not(.still) #fpInT{font-size:22px}#fpInS{font-size:17px}
+#loading .fcard{grid-row:2;min-height:var(--ch)}#fhSide{grid-column:3;grid-row:2;justify-content:space-between;gap:12px}.fsign{flex:none;min-height:84px;padding:9px 16px 12px}
+#loading.back #fh{--ch:clamp(250px,36vh,360px);grid-template-columns:minmax(0,474fr) minmax(0,216fr) minmax(0,216fr) minmax(0,368fr);grid-template-rows:minmax(min-content,1fr) minmax(min-content,max-content)}#loading.back #fhTop{grid-column:1/-1}#loading.back #fpIn{grid-column:1;grid-row:2;align-self:stretch;justify-self:stretch;width:auto;min-height:var(--ch);border-radius:4px}#loading.back #fhSign{padding:12px 54px 15px 20px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:30px}#loading.back #fpInS{font-size:19px}#loading.back #fpLobby{grid-column:2}#loading.back #fpBooks{grid-column:3}#loading.back #fhSide{grid-column:4}#loading.back .fsign b{font-size:20px}#loading.back .fsign small{font-size:15px}
 #fhSlips{--w:30px}#fw .top{margin-bottom:4vh}.fleaf p{font-size:19px;line-height:30px}}
-@media (min-width:900px) and (min-height:521px) and (max-width:1099px){#loading.back .fsign b,.fsign b{font-size:18px}.fsign small{font-size:14px}#loading #fhNav button{font-size:14px}}
+/* a low window of that kind */
+@container first (min-width:56.25em) and (min-height:32.5625em) and (max-height:42em){#fh,#loading.back #fh{--ch:clamp(150px,29vh,220px);--tap:44px;padding-bottom:calc(var(--sb) + 12px)}.fsign{min-height:60px}.fsign small,#loading.back .fsign small{display:none}#fhWrite label{margin-bottom:3px}#loading #fhNav button{min-height:48px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:24px}}
+@container first (min-width:56.25em) and (min-height:32.5625em) and (max-width:68.7em){#loading.back .fsign b,.fsign b{font-size:18px}.fsign small{font-size:14px}#loading #fhNav button{font-size:14px}}
+/* a name is never cut: the way back takes two lines where it is narrow */
+@container first (max-width:21em){#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:16px;white-space:normal;line-height:1.15}#loading.back #fhSign{padding-left:8px;padding-right:8px}#loading.back #fhSign .i{display:none}}
+@container first (max-height:32.5em) and (max-width:37.5em) and (min-aspect-ratio:5/4){#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:16px;white-space:normal;line-height:1.15}#loading.back #fhSign{padding-right:12px}#loading.back #fhSign .i{display:none}}
+#fhFoundT{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@container first (min-width:56.25em) and (min-height:32.5625em){.ftxt b,.ftxt small{white-space:normal}}
+@container first (min-width:56.25em) and (min-height:32.5625em) and (max-width:80em){#loading #fhFound{gap:8px;padding:4px 8px 4px 10px}#fhFound .fpic{display:none}}
+/* large screens: all of it grows together */
+@container first (min-width:1800px) and (min-height:1000px){#fh{zoom:1.35;--s:max(40px,calc(50% - 625px))}}
+@container first (min-width:2400px) and (min-height:1300px){#fh{zoom:1.75;--ch:230px}#loading.back #fh{--ch:276px}}
+@container first (min-width:3000px) and (min-height:1650px){#fh{zoom:2.2}}
+@container first (min-width:3600px) and (min-height:2000px){#fh{zoom:2.75}}
+/* a tall screen standing up: the row under the writing line and "Always open with" grow with it */
+@container first (min-height:52em) and (max-aspect-ratio:1/1){#loading #fhNav button{min-height:clamp(68px,8vh,100px);font-size:clamp(17px,1.95vh,23px);gap:7px}#fhNav .i{width:clamp(28px,3.4vh,38px);height:clamp(28px,3.4vh,38px)}#fhOpen{min-height:clamp(56px,6.6vh,76px);margin-top:0;font-size:clamp(17px,1.95vh,22px)}#fhWith{min-height:clamp(52px,6vh,64px)}}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .fleaf p span{display:block}
 #loading #fw .ln{display:block;margin:6px auto 0}
@@ -677,15 +714,16 @@ body.inlobby #backBox,body.inlobby #fallBox,body.inlobby #poseBox,body.inlobby #
 #lpBox.big{overflow:auto;cursor:zoom-out;display:block}#lpBox.big canvas{max-width:none;max-height:none;width:300%}
 #lobPic .row{margin-top:8px}#lpReport,#lpDown{flex:1 1 0;min-height:48px}
 #cross.glass{visibility:hidden}/* (it would lie on one's own face) */
-#aim.low{top:auto!important;bottom:calc(var(--sb) + 224px)}
-@media (hover:hover) and (pointer:fine){#aim.low{bottom:84px}}
-/* the mirror's label leaves the figure in it free: in the corner beside the round buttons */
-@media (hover:none),(pointer:coarse){#cross.glass~#aim{left:calc(var(--sl) + 12px);transform:none;bottom:calc(var(--sb) + 14px)}}
-#mpB{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 66px);z-index:6;display:none;min-height:44px;padding:0 16px;font:500 15px/1 var(--cond);color:var(--ivory);white-space:nowrap}body.inlobby:not(.photo):not(.lobediting) #mpB{display:block}
+/* the count of who is here: in the sign at the top left */
+#where{position:relative}#where #mpB{position:absolute;right:0;top:0;bottom:0;width:46px;min-height:0;padding:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;border-left:1px solid rgba(201,160,99,.28);border-radius:0 3px 3px 0;box-shadow:none;color:var(--ivory);font:400 11px/1.2 var(--cond);letter-spacing:.03em;white-space:nowrap}#mpB .i{width:22px;height:22px;color:var(--brass2)}#where #mpB:active{background:rgba(201,160,99,.3)}
+body.inlobby:not(.lobediting) #where #mpB{display:flex}body.inlobby #where{padding-right:52px}
+/* before a picture: what is not needed for looking steps back while one stands still; it stays usable */
+#ctrl button,#sayB,#bHang{transition:opacity .45s,transform .08s,background-color .12s,box-shadow .18s}body.looking #ctrl button:not(#bUse),body.looking #sayB{opacity:.42}body.looking #ctrl #bUse{opacity:.8}body.looking #cross{opacity:.2}
+#aim.tight{animation:aimgone .7s 2.6s forwards}@keyframes aimgone{to{opacity:0}}
 #mpTags{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2;display:none}body.inlobby:not(.photo) #mpTags{display:block}
 .mpTag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;padding:2px 7px;border-radius:9px;background:rgba(16,15,14,.78);color:#f4ecd8;font:400 13px/1.3 var(--cond);white-space:nowrap}.mpTag i{width:9px;height:9px;border-radius:50%}
-/* one message at a time: the lobby says its own first-visit words, and the button steps aside while something is said */
-body.inlobby #hint{display:none}body.said #mpB{visibility:hidden}
+/* the lobby says its own first-visit words */
+body.inlobby #hint{display:none}
 #mpState{margin-top:0}#mpLink{overflow-wrap:anywhere}#mpSheet .row button{flex:1 1 0;min-height:48px}#mpNameRow{align-items:center;gap:8px}#mpNameIn{flex:1 1 auto;min-width:0;min-height:44px}
 /* saying something (lobby-say.js) */
 #sayB{position:fixed;right:calc(var(--sr) + 78px);bottom:calc(var(--sb) + 160px);z-index:5;width:54px;height:54px;min-width:0;min-height:0;padding:0;border-radius:50%;display:none;place-items:center;color:var(--ivory);border:1px solid rgba(216,180,120,.85);background:radial-gradient(circle at 34% 22%,rgba(104,96,84,.78),rgba(30,27,24,.78) 48%,rgba(14,13,12,.84));box-shadow:0 0 0 1px rgba(14,13,12,.45),0 1px 0 rgba(255,255,255,.22) inset,0 3px 10px rgba(12,9,5,.32);touch-action:manipulation;user-select:none;-webkit-user-select:none}
@@ -697,7 +735,8 @@ body.inlobby:not(.photo):not(.lobediting):not(.imm) #sayB:not(.hidden){display:g
 #saySheet [data-say]{position:relative;min-height:48px;padding:6px 10px;font:500 17px/1.2 var(--cond);transition:opacity .15s}#saySheet .sayG [data-say]{display:grid;justify-items:center;gap:2px;min-height:66px}#saySheet .i{width:28px;height:28px;color:var(--ox)}#saySheet.cool [data-say]{opacity:.45}#saySheet kbd{display:none}
 @media (hover:hover) and (pointer:fine){#saySheet kbd{display:block;position:absolute;right:7px;top:5px;color:#6d5227;border:0;background:none;font-size:12px}}
 .saybub{position:absolute;left:0;top:0;max-width:min(240px,70vw);padding:6px 11px 7px;border-radius:11px;background:#fbf6ea;color:#231b13;font:500 16px/1.2 var(--cond);white-space:nowrap;box-shadow:0 1px 6px rgba(12,9,5,.35)}.saybub::after{content:"";position:absolute;left:calc(50% + var(--tip,0px) - 6px);bottom:-6px;border:6px solid transparent;border-top-color:#fbf6ea;border-bottom:0}
-#sayLines{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 118px);z-index:6;width:max-content;max-width:86vw;display:none;pointer-events:none;text-align:center}body.inlobby:not(.photo):not(.imm) #sayLines{display:block}#sayLines div{margin-bottom:4px;padding:3px 11px;border-radius:9px;background:rgba(16,15,14,.78);color:#f4ecd8;font:400 15px/1.3 var(--cond);transition:opacity .4s}#sayLines .out{opacity:0}
+#sayLines,#sayOwn{position:fixed;z-index:6;width:max-content;display:none;pointer-events:none}body.ingal #toast{max-width:min(calc(100vw - 92px),440px)}#sayLines{left:50%;transform:translateX(-50%);top:calc(var(--st) + 86px);max-width:min(86vw,440px);text-align:center}#sayOwn{left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 10px);max-width:min(300px,calc(100vw - 222px))}/* where they stand: notes.js */
+body.inlobby:not(.photo):not(.imm) :is(#sayLines,#sayOwn){display:block}#sayLines div,#sayOwn div{width:max-content;max-width:100%;padding:3px 11px;border-radius:9px;background:rgba(16,15,14,.78);color:#f4ecd8;font:400 15px/1.3 var(--cond);transition:opacity .4s}#sayLines div{margin:0 auto}body.atpic #sayLines{max-width:min(300px,calc(100vw - 222px));text-align:left}body.atpic #sayLines div{margin-left:0;margin-right:0}#sayOwn div,body.atpic #sayLines div{font-size:13px;padding:2px 9px}body.atpic #toast{font-size:13px;line-height:1.3;padding:5px 12px 6px}:is(#sayLines,#sayOwn) div+div{margin-top:4px}:is(#sayLines,#sayOwn) .out{opacity:0}
 #mpList{max-height:210px;overflow:auto}.mpRow{display:flex;align-items:center;gap:9px;min-height:48px;border-top:1px solid var(--line)}.mpRow i{width:12px;height:12px;border-radius:50%;flex:none}.mpRow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font:500 17px/1.2 var(--cond)}#mpSheet .mpRow button{flex:none;min-height:44px;padding:0 12px;font-size:15px}
 /* the mirror's panel (lobby-mirror.js): under the picture on a phone, beside it on a wide screen; the picture stays bright and free */
 #mirSheet{max-height:54%;padding-bottom:calc(var(--sb) + 4px);z-index:21}#mirSheet>.sh-head{min-height:46px;padding:3px calc(var(--sr) + 4px) 3px calc(var(--sl) + 8px);gap:6px}#mirSheet .sh-head h2{display:none}
@@ -710,7 +749,7 @@ body.inlobby:not(.photo):not(.lobediting):not(.imm) #sayB:not(.hidden){display:g
 .mirSlide>div{flex-wrap:nowrap}.mirSlide input{flex:1 1 0;width:0;min-width:0;min-height:42px}.mirSlide output{flex:0 0 52px;text-align:right;font:500 16px/1 var(--cond)}
 #mirFoot{margin:2px calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px);gap:6px;flex:none}#mirFoot button{flex:1 1 0;min-width:0;min-height:46px;padding:0 4px;font:500 16px/1 var(--cond);white-space:nowrap}#mirFoot button:disabled{opacity:.45}
 #mirMoves{position:absolute;right:calc(var(--sr) + 8px);bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:5px;margin:0!important}#mirMoves button{min-height:40px;padding:0 11px;font:500 14px/1 var(--cond);color:var(--ivory);background:rgba(22,20,18,.86);border:1px solid var(--brassd);border-radius:20px;box-shadow:none}
-body:has(#mirSheet:not(.hidden)) :is(#mpB,#aim,#cross,#ctrl,#sayB){visibility:hidden}
+body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){visibility:hidden}
 @media (min-width:900px) and (min-height:521px){#mirSheet.half{left:auto;right:18px;top:74px;bottom:auto;width:376px;margin:0;max-height:calc(100% - 82px);border-radius:6px;box-shadow:0 0 0 1px #0b0a09,0 10px 34px rgba(8,6,3,.5)}#mirSheet>.sh-head{padding:5px 6px 5px 16px}#mirSheet .sh-head h2{display:block;flex:1 1 auto}#mirMoves{right:calc(100% + 12px);bottom:4px}#mirSheet>.sh-body{padding:9px 16px 2px}#mirSheet .mirRow{margin-bottom:5px}#mirSheet .mirRow button{min-height:38px}#mirSheet .mirTwo button.mirDot{min-height:38px}#mirSheet .mirSlide input{min-height:36px}#mirSheet .mirPage+.mirPage{margin-top:5px;padding-top:8px;border-top:1px solid rgba(120,95,50,.28)}#mirFoot{margin:3px 16px 5px}#mirSheet #mirFoot button{min-height:42px}}
 @media (min-width:900px) and (min-height:660px){#mirTabs{display:none}#mirSheet .mirPage{display:block}}
 @media (max-height:520px) and (min-width:600px){#mirSheet.half{left:auto;right:0;top:0;bottom:0;width:min(330px,46%);max-height:none;border-radius:0}#mirMoves{right:calc(100% + 8px);bottom:8px}}
@@ -735,7 +774,7 @@ body:has(#mirSheet:not(.hidden)) :is(#mpB,#aim,#cross,#ctrl,#sayB){visibility:hi
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "c74f49a4c1", "ver": "fabb27ca54"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "8e7039bf84", "ver": "5f14998723"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -813,7 +852,7 @@ window.BabelKeep = (function () {
   K.load = (first, art) => {
     let there; K.art = new Promise(r => { there = r; });
     Promise.allSettled(first.map(part)).then(async l => {
-      const lost = l.find(x => x.reason); if (!window.BabelStart || lost && !box('sessionStorage', AGAIN)) { if (await mend(lost ? lost.reason : 'the game did not start') || !window.BabelStart) return; }      // without the engine alone the game still has its map, its books and the search
+      const lost = l.find(x => x.reason) || !window.THREE && { reason: 'the engine did not start' }; if (!window.BabelStart || lost && !box('sessionStorage', AGAIN)) { if (await mend(lost ? lost.reason : 'the game did not start') || !window.BabelStart) return; }      // without the engine alone the game still has its map, its books and the search
       if (!lost) box('sessionStorage', AGAIN, null); K.up = true; again(art).then(ok => { K.here = true; there(ok); if (!controlled()) setTimeout(check, 4000); }); if (controlled()) setTimeout(check, 400); });      // the first time only when everything is here: he does not wait for the store
   };
   const controlled = () => !!(sw && sw.controller);
@@ -821,7 +860,7 @@ window.BabelKeep = (function () {
   async function mend(err) {
     K.why = String(err && err.message || err); const n = +box('sessionStorage', AGAIN) || 0, j = await ask();
     if (j !== false && n < 2 && box('sessionStorage', AGAIN, String(n + 1))) { await drop(); location.reload(); return true; } if (window.BabelStart) return false;
-    say('Part of the game did not come. Check the connection.'); const b = document.createElement('button'); b.type = 'button'; b.id = 'keepAgain'; b.textContent = 'Try again'; b.onclick = () => { box('sessionStorage', AGAIN, null); location.reload(); };
+    if (window.FP && FP.placeDown) FP.placeDown(); say('Part of the game did not come. Check the connection.'); const b = document.createElement('button'); b.type = 'button'; b.id = 'keepAgain'; b.textContent = 'Try again'; b.onclick = () => { box('sessionStorage', AGAIN, null); location.reload(); };
     b.style.cssText = 'position:fixed;z-index:70;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);min-height:52px;padding:0 26px;font-size:18px'; document.body.appendChild(b);
   }
 
@@ -2782,13 +2821,13 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
     const far = m => Math.abs(fp.dayLevel(m) - P.day) > 0.35; if (typeof S.time === 'number' && far(S.time) || P.world && far(now / 60000)) return null;   // the shared lobby keeps real time (UTC)
     const k = P.w / P.h / (W / H); if (!(k >= 0.5 && k <= 3) || k > 1 && P.h < H * 0.45) return null; return { cover: k > 0.87 && k < 1, soft: k <= 0.87 };   // the height of the view is the same on every screen, so a picture as high as the screen lies exactly over the living view
   };
-  fp.placeDown = () => { const i = $('placePic'); if (i) i.remove(); root.classList.remove('place'); };
+  fp.placeDown = () => { const i = $('placePic'); if (i) i.remove(); if (root.classList.contains('place')) root.classList.remove('place'); };
   fp.placeUp = (lob, state) => {
     fp.placeDown(); const P = fp.get('lastFull', null), S = state || fp.get('state', null), how = fp.placeFits(P, S, lob, innerWidth, innerHeight, Date.now()); if (!how) return false;
     const i = document.createElement('img'); i.id = 'placePic'; i.alt = ''; i.className = how.cover ? 'cover' : how.soft ? 'soft' : ''; i.onerror = fp.placeDown; i.onpointerdown = () => { const s = $('placeSay'); s.classList.remove('nudge'); void s.offsetWidth; s.classList.add('nudge'); };
     i.src = P.pic; root.insertBefore(i, root.firstChild); root.classList.add('place'); return true;
   };
-  new MutationObserver(() => { if (root.classList.contains('gone')) fp.placeDown(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { if (root.classList.contains('gone') && root.classList.contains('place')) fp.placeDown(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
   // ---------- one page at a time, and the phone's back button ----------
   fp.page = (v, o) => {
     o = o || {}; const was = fp.view; fp.view = v; root.classList.toggle('books', v === 'books'); for (const k in PAGES) $(PAGES[k]).classList.toggle('hidden', !fp.on || k !== v); if (!fp.on) return;
@@ -2798,6 +2837,9 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
   };
   fp.goHome = () => { if (history.state && history.state.fp) history.back(); else fp.page('home', { focus: true }); };
   window.addEventListener('popstate', () => { if (fp.on && fp.view !== 'home' && !document.querySelector('.sheet:not(.hidden)')) fp.page('home', { still: true, focus: true }); }, true);
+  // the keyboard: it lies over the page, so the page is made as high as what is left above it (nothing has to be scrolled to the writing line)
+  const vv = window.visualViewport, keys = () => { const up = !!vv && document.activeElement === $('fhText') && window.innerHeight - vv.height > 90; root.style.top = up ? vv.offsetTop + 'px' : ''; root.style.bottom = up ? 'auto' : ''; root.style.height = up ? vv.height + 'px' : ''; };
+  if (vv) { vv.addEventListener('resize', keys); vv.addEventListener('scroll', keys); $('fhText').addEventListener('blur', keys); }
   // ---------- what the buttons do ----------
   const later = (id, what) => { $(id).addEventListener('click', () => { if (!fp.ready) { const s = $(id).querySelector('small'); if (s) s.textContent = 'One moment\u2026'; } fp.do(what); }); };
   later('fpLobby', 'lobby'); later('fhGal', 'gallery'); later('fhStart', 'first'); $('fpBooks').onclick = () => fp.page('books', { focus: true }); $('fpHome').onclick = () => fp.goHome();
@@ -3830,6 +3872,6 @@ self.onmessage = function (e) {
 })();
 </script>
 
-<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.9e3aed0931.js"], "a/art.fd6caaee84.js");</script>
+<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.d31a698b5e.js"], "a/art.fd6caaee84.js");</script>
 </body>
 </html>

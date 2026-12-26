@@ -22,7 +22,7 @@ window.BabelKeep = (function () {
   K.load = (first, art) => {
     let there; K.art = new Promise(r => { there = r; });
     Promise.allSettled(first.map(part)).then(async l => {
-      const lost = l.find(x => x.reason); if (!window.BabelStart || lost && !box('sessionStorage', AGAIN)) { if (await mend(lost ? lost.reason : 'the game did not start') || !window.BabelStart) return; }      // without the engine alone the game still has its map, its books and the search
+      const lost = l.find(x => x.reason) || !window.THREE && { reason: 'the engine did not start' }; if (!window.BabelStart || lost && !box('sessionStorage', AGAIN)) { if (await mend(lost ? lost.reason : 'the game did not start') || !window.BabelStart) return; }      // without the engine alone the game still has its map, its books and the search
       if (!lost) box('sessionStorage', AGAIN, null); K.up = true; again(art).then(ok => { K.here = true; there(ok); if (!controlled()) setTimeout(check, 4000); }); if (controlled()) setTimeout(check, 400); });      // the first time only when everything is here: he does not wait for the store
   };
   const controlled = () => !!(sw && sw.controller);
@@ -30,7 +30,7 @@ window.BabelKeep = (function () {
   async function mend(err) {
     K.why = String(err && err.message || err); const n = +box('sessionStorage', AGAIN) || 0, j = await ask();
     if (j !== false && n < 2 && box('sessionStorage', AGAIN, String(n + 1))) { await drop(); location.reload(); return true; } if (window.BabelStart) return false;
-    say('Part of the game did not come. Check the connection.'); const b = document.createElement('button'); b.type = 'button'; b.id = 'keepAgain'; b.textContent = 'Try again'; b.onclick = () => { box('sessionStorage', AGAIN, null); location.reload(); };
+    if (window.FP && FP.placeDown) FP.placeDown(); say('Part of the game did not come. Check the connection.'); const b = document.createElement('button'); b.type = 'button'; b.id = 'keepAgain'; b.textContent = 'Try again'; b.onclick = () => { box('sessionStorage', AGAIN, null); location.reload(); };
     b.style.cssText = 'position:fixed;z-index:70;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);min-height:52px;padding:0 26px;font-size:18px'; document.body.appendChild(b);
   }
 
