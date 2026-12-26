@@ -86,7 +86,8 @@ paint-share       shared   55  node test/paint-share.js
 gif-gallery       shared   60  node test/gif-gallery.js
 immersive         shared  225  node test/immersive.js $HTML
 immersive-fall    shared   53  node test/immersive-fall.js $SITE
-railjump          shared   22  node test/railjump.js
+railjump          shared   30  node test/railjump.js
+jumpcurve         shared   25  node test/jumpcurve.js
 time              shared   35  node test/time.js $HTML
 time-lobby        shared  150  ONLY=lobby,old node test/time-speed.js $HTML
 time-speed        shared   90  ONLY=speed node test/time-speed.js $HTML
@@ -131,6 +132,9 @@ paint-import      solo     90  node test/paint-import.js
 paint-big         solo    100  node test/paint-big.js
 wholebook         solo     28  node test/wholebook.js
 lens              solo     60  node test/lens.js
+pinch-phone       shared  100  SIZE=phone node test/pinch.js
+pinch-wide        shared  100  SIZE=wide node test/pinch.js
+pinch-tablet      shared  120  SIZE=tablet node test/pinch.js
 sound             solo     36  node test/sound.js
 
 # only in the quick check: the freeze test on one size (the full list has all three)
