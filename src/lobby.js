@@ -66,7 +66,7 @@ async function lobOut() { // called when the library is ready, too (worldShow, s
   $('loading').classList.add('gone', 'hidden'); LK.snapTime(); updateHud(true); startGoing(); if (typeof NEAR !== 'undefined') NEAR.first = false; lastT = performance.now(); acc = 0; startLoop(); render(); saveSoon(); requestAnimationFrame(() => requestAnimationFrame(() => lobFade(0))); recEvent('lobby', 'out');   // the people near the door get their detailed bodies one a frame, not all in the first picture
 }
 function lobClose() { // the room is put away (its shapes and pictures stay in memory; the large picture it is drawn into does not)
-  lobStill(); LOB.on = false; BabelTime.here(false); LOB.going = null; LOB.glide = null; mirReset(); document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
+  lobStill(); LOB.on = false; BabelTime.here(false); LOB.going = null; LOB.glide = null; mirReset(); document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('low'); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot', 'glass'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
 }
 
 // ---------- the picture ----------
@@ -246,7 +246,7 @@ function lobLabel(r, free) { // HTML
 }
 function lobAim() {
   const el = $('aim'), hov = HOVER.on && !input.mouseLook ? lobHit(HOVER.x / innerWidth * 2 - 1, 1 - HOVER.y / innerHeight * 2) : null, h = hov ? lobLabel(hov, true).replace(/\n$/, '') : ''; const r = h ? null : lobHit(), html = h || (HOVER.on && !input.mouseLook ? '' : lobLabel(r)); LOB.aim = r;
-  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && r.p.what === 'picture'); $('cross').classList.toggle('hot', !h && !!html); $('gl').style.cursor = '';
+  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!h); el.classList.toggle('low', !h && !!r && /^(picture|mirror)$/.test(r.p.what)); $('cross').classList.toggle('hot', !h && !!html); $('cross').classList.toggle('glass', !h && !!r && r.p.what === 'mirror' && !!html); $('gl').style.cursor = '';
   if (h) { const w = el.offsetWidth, g = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + g > innerHeight - 4 ? HOVER.y - g - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; } else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';
 }
 { // a short tap is aimed where the finger is. With the mouse, as in the library: a click begins looking about (play.js); while looking, a click uses what is under the dot, if it is close. It never moves one
