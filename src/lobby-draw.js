@@ -25,12 +25,17 @@ void main() {
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
-uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4]; uniform float uMode;   // uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
+uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4], uArt; uniform float uMode;   // uArt: a picture on the wall (1), its opacity, which size of it is read, greys to be shown as ink on paper (1). uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
   if (uMode > 1.5) { float r = length(vN.xy); r = max(0.0, 1.0 - r); gl_FragColor = vec4(vC * uGlow.z * r * r * r, 1.0); return; }
-  vec4 t = texture2D(tA, vU.xy); vec3 alb = lin(t.rgb) * vC; vec2 e = texture2D(tL, vU.zw).ra * vE; e *= e * ${LD.S.toFixed(1)}; e *= 0.62 + 0.50 * smoothstep(vec2(0.08), vec2(1.10), e);     // shade a little deeper, open light as it is
+  vec4 t = texture2D(tA, vU.xy, uArt.z);
+  #if __VERSION__ >= 300
+  if (uArt.z < 0.0) { vec2 a = dFdx(vU.xy), b = dFdy(vU.xy), p = 0.1 * a + 0.3 * b, q = 0.3 * a - 0.1 * b; t = 0.25 * (texture2D(tA, vU.xy + p, uArt.z) + texture2D(tA, vU.xy - p, uArt.z) + texture2D(tA, vU.xy + q, uArt.z) + texture2D(tA, vU.xy - q, uArt.z)); }   // drawn from its letters (lobby-sharp.js): looked at in four places of a dot, so that fine lines keep an even strength
+  #endif
+  if (uArt.w > 0.5) t.rgb = mix(vec3(0.137, 0.106, 0.075), vec3(1.0, 0.988, 0.957), (t.r - 0.11) / 0.878); vec3 alb = mix(lin(t.rgb), vec3(1.0), uArt.x) * vC;   // a picture: the room lights white paper, and the ink takes its share of that at the end. So the greys stand to the paper as they do in the player, by day and at night
+  vec2 e = texture2D(tL, vU.zw).ra * vE; e *= e * ${LD.S.toFixed(1)}; e *= 0.62 + 0.50 * smoothstep(vec2(0.08), vec2(1.10), e);     // shade a little deeper, open light as it is
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float nv = clamp(dot(N, V), 0.0, 1.0), rough = vM.y, metal = vM.z;
   vec3 E = e.x * uDay + e.y * uLamp + uNight * (0.30 + 0.70 * min(1.3, e.x)), col = alb * (1.0 - metal) * E;
   if (vM.x > 0.02 && uX.y > 0.0) {   // polished: the picture of the room, seen where the mirrored ray meets the walls
@@ -41,13 +46,13 @@ void main() {
     col = col * (1.0 - 0.75 * F * (1.0 - metal)) + m * F * vM.x * uX.y * (0.35 + 0.65 * open);
   }
   if (vM.w > 0.1) col = vM.w > 0.75 ? uLamp * (uX.z > 0.5 && uX.z < 1.5 ? 0.8 : uGlow.y * (0.62 + 0.38 * nv)) : vM.w > 0.4 ? vec3(uGlow.x) : uWay;
-  if (uX.z > 0.5) { gl_FragColor = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), uMode > 0.5 && uX.z > 1.5 ? t.a : 1.0); return; }
+  if (uX.z > 0.5) { col *= mix(vec3(1.0), lin(t.rgb), uArt.x); gl_FragColor = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), uMode > 0.5 && uX.z > 1.5 ? t.a : 1.0); return; }
   #ifdef INSIDE
   if (!gl_FrontFacing) col *= 0.32;
   #endif
   col *= uX.x; col = clamp(col * (2.51 * col + 0.03) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);     // the library's own curve (lkTone)
-  col = mix(1.055 * pow(max(col, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, col * 12.92, step(col, vec3(0.0031308)));
-  gl_FragColor = vec4(col + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, uMode > 0.5 ? t.a * uX.w : 1.0);
+  col = mix(1.055 * pow(max(col, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, col * 12.92, step(col, vec3(0.0031308))) * mix(vec3(1.0), t.rgb, uArt.x);
+  gl_FragColor = vec4(col + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, uMode > 0.5 ? t.a * uX.w : uArt.y);
 }`;
 
 // ---------- the light: taken out of its packed form ----------
@@ -101,14 +106,22 @@ function ldPiece(p, V, white) { // one part as plain numbers for the shader
   const n = p.n, F = LOBBY.FIN[p.fin], a = p.g.attributes, col = new Uint8Array(n * 4), mat = new Uint8Array(n * 4), c = parseInt(F.c.slice(1), 16), nor = new Int8Array(n * 4), N = a.normal.array, li = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) { col[i * 4] = c >> 16; col[i * 4 + 1] = c >> 8 & 255; col[i * 4 + 2] = c & 255; mat[i * 4] = F.g * 255; mat[i * 4 + 1] = F.r * 255; mat[i * 4 + 2] = F.m * 255; mat[i * 4 + 3] = (F.e || 0) * 255; for (let k = 0; k < 3; k++) nor[i * 4 + k] = Math.round(N[i * 3 + k] * 127); li[i * 4] = V[(p.at + i) * 2]; li[i * 4 + 1] = V[(p.at + i) * 2 + 1]; }
   let luv = a.luv && a.luv.array; if (!luv) { luv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { luv[i * 2] = white[0]; luv[i * 2 + 1] = white[1]; } }
-  return { n, position: a.position.array, uv: a.uv.array, normal: nor, luv, col, mat, li };
+  if (p.art != null && !p.label) ldPicLight(p, li); return { n, position: a.position.array, uv: a.uv.array, normal: nor, luv, col, mat, li };
+}
+// The light of a picture is known at 7 x 7 points only, and the outer ones lie in the shade of the moulding: between them and the next that shade would reach 20 cm into the picture.
+// So the rim takes the light of the points beside it, a breath darker. The lamp above and the night stay in it
+function ldPicLight(p, li) {
+  const U = p.g.attributes.uv.array, A = LOBBY.ART.pic(p.art), M = 6, at = j => [(U[j * 2] * LOBBY.ART.W - A[0] - 0.5) / (A[2] - 1) * M, ((1 - U[j * 2 + 1]) * LOBBY.ART.H - A[1] - 0.5) / (A[3] - 1) * M].map(v => Math.max(0, Math.min(M, Math.round(v)))), G = new Uint8Array((M + 1) * (M + 1) * 2);
+  for (let j = 0; j < p.n; j++) { const [x, y] = at(j), o = (y * (M + 1) + x) * 2; G[o] = li[j * 4]; G[o + 1] = li[j * 4 + 1]; }
+  for (let j = 0; j < p.n; j++) { const [x, y] = at(j), a = Math.max(1, Math.min(M - 1, x)), b = Math.max(1, Math.min(M - 1, y)); if (a === x && b === y) continue; for (let c = 0; c < 2; c++) li[j * 4 + c] = G[(b * (M + 1) + a) * 2 + c] * 0.95; }
 }
 function ldGeometry(list) { // pieces -> one shape
   let n = 0; for (const q of list) n += q.n; const g = new THREE.BufferGeometry(); for (const [k, sz, T, norm] of [['position', 3, Float32Array], ['uv', 2, Float32Array], ['luv', 2, Float32Array], ['normal', 4, Int8Array, true], ['col', 4, Uint8Array, true], ['mat', 4, Uint8Array, true], ['li', 4, Uint8Array, true]]) { const d = new T(n * sz); let at = 0; for (const q of list) { d.set(q[k], at); at += q.n * sz; } g.setAttribute(k, new THREE.BufferAttribute(d, sz, !!norm)); }
   g.computeBoundingBox(); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
 }
+const LDPLAIN = { value: new THREE.Vector4(0, 1, 0, 0) }, ldPicture = (bias, alpha, dye) => ({ value: new THREE.Vector4(1, alpha == null ? 1 : alpha, bias || 0, dye ? 1 : 0) });
 function ldMaterial(tex, room, o) {
-  const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uOff: { value: new THREE.Vector2() }, uWay: U.uWay }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
+  const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uOff: { value: new THREE.Vector2() }, uWay: U.uWay, uArt: LDPLAIN }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
   const m = new THREE.ShaderMaterial(Object.assign({ uniforms: u, vertexShader: LD_VS, fragmentShader: low ? LD_FS.replace('textureCubeLodEXT(tE, vP + R * d - uBC, rough < 0.12 ? 2.3 : rough * 7.0)', 'textureCube(tE, vP + R * d - uBC)') : LD_FS, extensions: { shaderTextureLOD: true } }, o && o.m)); return m;
 }
 // ---------- building, in steps ----------
@@ -123,7 +136,7 @@ function* ldSteps(B, light) {
   for (const p of B.parts) {
     const t = LOBBY.FIN[p.fin].t; if (p.slot) LD.slotParts[p.slot.no].push(Object.assign(ldPiece(p, light.V, white), { tex: t, free: p.free })); else if (p.leaf) put('leaf|' + p.leaf.key + p.leaf.side, p, { tex: t, room: p.room, leaf: p.leaf }); else if (p.fan) put('fan|' + p.fan, p, { tex: t, room: p.room, fan: p.fan }); else put(p.room + '|' + t, p, { tex: t, room: p.room }); if (++i % 40 === 0) yield;
   }
-  LD.mats = {}; const matOf = (t, room) => LD.mats[t + room] || (LD.mats[t + room] = ldMaterial(LD.tex[t], room, t === 'signs' ? { u: { uMode: { value: 1 } }, m: { transparent: true, depthWrite: false } } : null)); LD.matOf = matOf;
+  LD.mats = {}; const matOf = (t, room) => LD.mats[t + room] || (LD.mats[t + room] = ldMaterial(LD.tex[t], room, t === 'signs' ? { u: { uMode: { value: 1 } }, m: { transparent: true, depthWrite: false } } : t === 'art' ? { u: { uArt: ldPicture() } } : null)); LD.matOf = matOf;
   for (const [k, g] of groups) {
     const geo = ldGeometry(g.list.concat(g.late)), mt = g.fan ? ldMaterial(LD.tex.paper, g.room, { u: { uWay: { value: new THREE.Vector3(0.1, 0.1, 0.1) } } }) : matOf(g.tex, g.room), m = new THREE.Mesh(geo, mt); m.userData = { k, room: g.room }; ldFree(m, g.list, g.late); m.renderOrder = g.tex === 'signs' ? 3 : g.tex === 'marble' ? 1 : 0;
     if (g.leaf) { const l = g.leaf; geo.translate(-l.hinge.x, 0, -l.hinge.z); m.position.set(l.hinge.x, 0, l.hinge.z); LD.leaves.push({ key: l.key, side: l.side, m, a: 0 }); } if (g.fan) LD.fans[g.fan] = mt.uniforms.uWay.value;

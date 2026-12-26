@@ -6,7 +6,7 @@
 //   SCRIPTS.read(mark)       '{c~kniga}' -> { t: 'книга', s: 'c' }, or null: then it is no mark                               SCRIPTS.text(text)  a text with its marks turned back
 //   SCRIPTS.line(line)       the marks in one line of a page: [{ a, b, t, rtl, s }], letters a to b of it. Neighbours that belong together are one
 //   SCRIPTS.groups(line)     for drawing: what follows a word moves up to it, as far as the next gap of two blanks, so that columns stay where they are
-//   SCRIPTS.html(text)       for the reading view       SCRIPTS.canvas(g, line, x, y, cw)   one line on a canvas       SCRIPTS.show(true | false)   own letters, or the page as it is in the library
+//   SCRIPTS.html(text)       for the reading view       SCRIPTS.canvas(g, line, x, y, cw)   one line on a canvas       SCRIPTS.head(text)  a beginning cut short       SCRIPTS.show(true | false)   own letters, or the page as it is in the library
 //   SCRIPTS.can(s, t)        has this device letters for that script? If not, the page's own spelling is shown, never empty boxes
 // The letter before the ~ :
 //   c Cyrillic (after GOST 7.79 B)   g Greek (Beta Code)   l Latin with accents   h Hebrew (Michigan-Claremont)   a Arabic (Buckwalter)   G Georgian   A Armenian   E Ethiopic (SERA)   C Cherokee
@@ -116,6 +116,7 @@ const SCRIPTS = (function () {
 
   // ---------- writing ----------
   const MOST = 34;   // a mark is never longer than this: a long word becomes two or three side by side
+  const NOBEGIN = /[\u3001\u3002\u3005\u3009\u300b\u300d\u300f\u3011\u3015\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7\u30ee\u30fb\u30fc\uff01\uff09\uff0c\uff0e\uff0f\uff1a\uff1b\uff1f\u2019\u201d\u2026]/;
   function one(w, s) { // one word of one script -> its mark
     const t = S[s].write(w); return t && !/[{} ]/.test(t) ? '{' + s + '~' + t + '}' : one(w, 'u');
   }
@@ -123,7 +124,10 @@ const SCRIPTS = (function () {
     w = String(w).normalize('NFC'); if (/^[ -~]*$/.test(w)) return w; if (/\s/.test(w)) return w.split(/(\s+)/).map(x => /^\s*$/.test(x) ? x && ' ' : write(x)).join('');
     const E = /^([!-\/:-@[-`{-~]*)([^]*?)([!-\/:-@[-`{-~]*)$/.exec(w); if (E[1] || E[3]) return E[1] + write(E[2]) + E[3];      // signs around it stay outside
     const s = scriptOf(w) || 'u'; let m = one(w, s); if (s === 'J') { const u = one(w, 'u'); if (u && u.length < m.length) m = u; } if (m.length <= MOST) return m;
-    const C = [...w], VIR = /[\u094d\u09cd\u0a4d\u0acd\u0bcd\u0c4d\u0ccd\u0d4d\u0dca\u17d2\u1039]/, tied = k => /[\p{M}\u200c\u200d\u0e33\u0eb3\u3083\u3085\u3087]/u.test(C[k]) || VIR.test(C[k - 1] || '') || /[\u200c\u200d]/.test(C[k - 1] || ''); let k = C.length >> 1; while (k < C.length && tied(k)) k++; if (k >= C.length) { k = C.length >> 1; while (k > 0 && tied(k)) k--; } return k > 0 && k < C.length ? write(C.slice(0, k).join('')) + write(C.slice(k).join('')) : m;
+    // in the middle, but after a slash if there is one; never inside a syllable, and as print does it: no piece begins with a comma or a closing sign, none ends with an opening one
+    const C = [...w], VIR = /[\u094d\u09cd\u0a4d\u0acd\u0bcd\u0c4d\u0ccd\u0d4d\u0dca\u17d2\u1039]/, tied = k => /[\p{M}\u200c\u200d\u0e33\u0eb3]/u.test(C[k]) || NOBEGIN.test(C[k]) || VIR.test(C[k - 1] || '') || /[\u200c\u200d\uff08\u3008\u300a\u300c\u300e\u3010\u3014\u2018\u201c]/.test(C[k - 1] || '');
+    const mid = C.length >> 1; let k = mid, far = 1e9; C.forEach((c, i) => { if (c === '\uff0f' && i + 1 < C.length && i && Math.abs(i + 1 - mid) < far) { far = Math.abs(i + 1 - mid); k = i + 1; } });
+    while (k < C.length && tied(k)) k++; if (k >= C.length) { k = mid; while (k > 0 && tied(k)) k--; } return k > 0 && k < C.length ? write(C.slice(0, k).join('')) + write(C.slice(k).join('')) : m;
   }
   // every word of a text that has letters the library lacks; what stands around it stays
   const pack = t => String(t).normalize('NFC').replace(/[^\s!-\/:-@[-`{-~]*[^\s -~\u2000-\u206f][^\s!-\/:-@[-`{-~]*/g, write);
@@ -157,12 +161,15 @@ const SCRIPTS = (function () {
   const word = (p, w) => { const z = w ? size(p, w) : 1; return `<span class="ow${/[cgl]/.test(p.s) ? ' ol' : ''}"${p.rtl ? ' dir="rtl"' : ''}${z !== 1 ? ` style="font-size:${z.toFixed(2)}em"` : ''}>${esc(p.t)}</span>`; };
   // a text for the reading view: letters -> HTML, marks turned back. put: what is done to the rest
   function html(t, put) { const f = put || esc; if (!on || !t.includes('~')) return f(t); let o = '', at = 0; for (const p of line(t)) { if (!can(p.s, p.t)) continue; if (p.a > at) o += f(t.slice(at, p.a)); o += word(p); at = p.b; } return o + (at < t.length || !at ? f(t.slice(at)) : ''); }
-  // one line of a page on a canvas, y = its foot line, cw = how wide a letter is; the font of the page is set already
-  function canvas(g, l, x, y, cw, back) {
-    const G = on ? groups(l) : []; if (!G.length) { if (!back) g.fillText(l, x, y); return false; } const f = g.font, m = /(\d+(?:\.\d+)?)px/.exec(f), px = m ? +m[1] : 10; let at = 0;
-    for (const q of G) { if (!back && q.a > at) g.fillText(l.slice(at, q.a), x + at * cw, y); if (back) back(q); let u = x + q.a * cw; for (const p of q.L) { if (p.own) { g.font = f.replace(/\d+(?:\.\d+)?px.*$/, (px * size(p, cw / px)).toFixed(2) + 'px ' + (/[cgl]/.test(p.s) ? f.slice(f.indexOf('px') + 2) + ',' : '') + FACE); const d = g.direction; g.direction = p.rtl ? 'rtl' : 'ltr'; const al = g.textAlign; g.textAlign = 'left'; g.fillText(p.t, u, y); u += g.measureText(p.t).width; g.direction = d; g.textAlign = al; g.font = f; } else { g.fillText(p.t, u, y); u += p.t.length * cw; } } at = q.b; }
-    if (!back && at < l.length) g.fillText(l.slice(at), x + at * cw, y); return true;
+  // one line of a page on a canvas, y = its foot line, cw = how wide a letter is; the font of the page is set already. back: only the words in other letters and what moves with them (the rest is there already);
+  // it is told of each place first. thick: how much wider a stroke is printed, in em
+  function canvas(g, l, x, y, cw, back, thick) {
+    const G = on ? groups(l) : [], f = g.font, m = /(\d+(?:\.\d+)?)px/.exec(f), px = m ? +m[1] : 10, put = (t, u) => { g.fillText(t, u, y); if (thick) { g.lineWidth = thick * px; g.lineJoin = 'round'; g.strokeStyle = g.fillStyle; g.strokeText(t, u, y); } }; if (!G.length) { if (!back) put(l, x); return false; } let at = 0;
+    for (const q of G) { if (!back && q.a > at) put(l.slice(at, q.a), x + at * cw); if (back) back(q); let u = x + q.a * cw; for (const p of q.L) { if (p.own) { g.font = f.replace(/\d+(?:\.\d+)?px.*$/, (px * size(p, cw / px)).toFixed(2) + 'px ' + (/[cgl]/.test(p.s) ? f.slice(f.indexOf('px') + 2) + ',' : '') + FACE); const d = g.direction; g.direction = p.rtl ? 'rtl' : 'ltr'; const al = g.textAlign; g.textAlign = 'left'; put(p.t, u); u += g.measureText(p.t).width; g.direction = d; g.textAlign = al; g.font = f; } else { put(p.t, u); u += p.t.length * cw; } } at = q.b; }
+    if (!back && at < l.length) put(l.slice(at), x + at * cw); return true;
   }
-  return { write, pack, read, line, text, has, groups, word, html, canvas, show, can, scriptOf, S, FIND, FACE };
+  // how a book begins, cut after so many letters: without half a mark at its end
+  const head = t => on ? text(String(t).replace(/\{[a-zA-Z]?(~[!-z|~]*)?$/, '')) : t;
+  return { write, pack, read, line, text, has, groups, word, html, canvas, head, show, can, scriptOf, S, FIND, FACE };
 })();
 if (typeof module !== 'undefined') module.exports = SCRIPTS; else window.SCRIPTS = SCRIPTS;

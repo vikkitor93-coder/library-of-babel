@@ -44,7 +44,7 @@ function bookFrom(b) { // where it stands, in the camera's frame (to fly from th
   return { p: p.multiplyScalar(LEDG.K), q };
 }
 function bookShow(b, from, fresh) {
-  if (LEDG.want) ledClose(true); bookBuild(); watchHide(); BK.c = b; BK.from = from; BK.fresh = fresh; BK.want = 1; BK.open = 0; BK.back = false; BK.head = null; BK.text = null; bookRedraw();
+  if (LEDG.want) ledClose(true); ledFar(); bookBuild(); watchHide(); BK.c = b; BK.from = from; BK.fresh = fresh; BK.want = 1; BK.open = 0; BK.back = false; BK.head = null; BK.text = null; bookRedraw();
   immInputOff(); lensTo(1, true); if (input.mouseLook) { if (document.pointerLockElement) IMM.unlock = true; stopMouseLook(); } $('ledTouch').classList.add('on'); immHintGone();
   const key = keyOf(b.floor, b.seg, b.side) + '|' + b.shelf + '|' + b.vol + '|' + layoutSig(); BK.key = key; BK.head = b.head != null ? b.head : null;
   if (!bookNumNow(b)) bookNum(b).then(() => bookRedraw()).catch(() => { });
@@ -71,7 +71,7 @@ function bookFrame(dt) {
   const seen = IMM.on && (BK.open > 0) && !sheetCovers() && !FP.on; r.root.visible = seen; if (!seen) { ledInkFrame(r, false); if (!BK.want && BK.open === 0) r.pool.forEach(ledFree); if (!BK.want && BK.open === 0) { BK.back = false; if (BK.putBack) { putBookBack(BK.putBack); BK.putBack = null; } } return; }
   ledLamp(r); const f = ledFit(), W = r.o.W, G = r.o.G, ox = LEDG.two ? 0 : (G + W) / 2, u = ledSmooth(BK.open), k = BK.open;
   if (BK.from && (BK.want || BK.back)) { // between the shelf and your hands
-    _lq.a.setFromEuler(_lq.e.set(-LEDG.TILT, 0, 0)); const pO = _lq.v.set(ox, f.y, -f.d).multiplyScalar(LEDG.K);
+    _lq.a.setFromEuler(_lq.e.set(-LEDG.TILT, 0, 0)); const pO = _lq.v.set(ox + LEDZ.x, f.y + LEDZ.y, -f.d / LEDZ.z).multiplyScalar(LEDG.K);
     r.root.position.copy(BK.from.p).lerp(pO, u); r.root.quaternion.copy(BK.from.q).slerp(_lq.a, u); r.root.scale.setScalar(LEDG.K); ledFold(r, 1 - ledSmooth(Math.max(0, Math.min(1, (k - 0.35) / 0.65)))); r.root.updateMatrix();
   } else ledPlace(r, k, ox, 1 - ledSmooth(Math.max(0, Math.min(1, (k - 0.3) / 0.7))));
   if (BK.head == null && BK.key) { const h = HEADS.get(BK.key); if (h != null) { BK.head = h; bookRedraw(); } }
@@ -86,7 +86,7 @@ function bookPaint(g, P) {
   }
   const w = 214, h = 262, x = (300 - w) / 2, y = (P.h - h) / 2 - 8; g.strokeStyle = '#2b2522'; g.lineWidth = 2.2; g.strokeRect(x + 7, y + 7, w - 14, h - 14); g.lineWidth = 0.8; g.strokeRect(x + 12, y + 12, w - 24, h - 24);
   pgT(g, P, 'THIS BOOK BEGINS', 150, y + 40, 13.5, { f: 'cap', w: 600, a: 'center', c: '#2b2522' });
-  const head = BK.head == null ? '\u2026' : (SCRIPTS.show() ? SCRIPTS.text(BK.head) : BK.head) || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
+  const head = BK.head == null ? '\u2026' : SCRIPTS.head(BK.head) || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
   lines.slice(0, 4).forEach((l, i) => pgT(g, P, l, x + 26, y + 74 + i * 25, 17, { f: 'print', c: '#2b2522' }));
   g.fillStyle = '#2b2522'; g.fillRect(x + 24, y + 182, w - 48, 0.9);
   pgT(g, P, 'SHELF ' + (b.shelf + 1) + ' \u00b7 BOOK ' + BM.fmtInt(b.vol + 1), 150, y + 212, 17, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });

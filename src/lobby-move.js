@@ -2,8 +2,9 @@
 // One's own way through the lobby: walking, jumping onto things and off them, the bench. (The library has its own: physics.js.) LOB.me: the feet and the look.
 // Things: every low box of the room (LOB.B.solids with a top) is a floor of its own as well as a wall. From above one lands on it, walks on it as on any floor, and steps off
 // when one's middle passes its edge: no pull towards it, no push. Beside it one is a circle that it keeps out. Something lower than a hand's breadth is walked up by itself.
+// In the air the stick steers as in the library (airSteer).
 // =====================================================================
-const LOBM = { R: 0.26, STEP: 0.25, EDGE: 1.7, SPEED: [1.9, 4.6, 0.9], LAMP: 0.14, EYE: PH.EYE_S, LOW: PH.EYE_C, DOWN: 0.95, OFF: 0.6, room: null };   // EDGE: how fast one comes clear of a thing just stepped off (m/s), so that nothing jumps; SPEED: walking, running, crouching
+const LOBM = { R: 0.26, STEP: 0.25, SPEED: [1.9, 4.6, 0.9], LAMP: 0.14, EYE: PH.EYE_S, LOW: PH.EYE_C, DOWN: 0.95, OFF: 0.6, room: null };   // SPEED: walking, running, crouching
 const lobLow = b => !b.no && !b.door && b.top < 1.5, lobFree = b => b.door && LOB.at[b.door] > 0.5;
 // ---------- what one can stand on ----------
 function lobTopOf(b, u, v) { // the height of a low thing at a place in its own frame, or -1 beside it
@@ -26,13 +27,13 @@ function lobRoof(x, z) { // the lowest thing over one's head: the ceiling, a lam
   for (const l of LOB.B.lamps) if (!l.strip && !l.spot && Math.hypot(x - l.x, z - l.z) < l.r + LOBM.LAMP) y = Math.min(y, l.y - l.r);
   for (const d of LOB.B.doors) { const dx = x - d.x, dz = z - d.z, v = dx * d.s + dz * d.c; if (v > 0.04 || v < -1) continue; u = Math.abs(dx * d.c - dz * d.s); if (u < D.w / 2) y = Math.min(y, D.spring + Math.sqrt(Math.max(0, D.w * D.w / 4 - u * u))); } return y;
 }
-function lobPush(m, dt) { // out of everything solid: a circle against boxes that may be turned. A low thing that is under one's feet is no wall; one just stepped off lets go of one bit by bit
+function lobPush(m, dt) { // out of everything solid: a circle against boxes that may be turned. A low thing that is under one's feet is no wall; one just stepped off, or missed in a jump, lets one go but no nearer, and does not push (soft: how near one is)
   const R = LOBM.R, y = m.y || 0, soft = LOB.soft || (LOB.soft = new Map()); let hit = false;
   for (let k = 0; k < 3; k++) for (const b of LOB.B.solids) {
     if (lobFree(b)) continue; const low = lobLow(b), dx = m.x - b.x, dz = m.z - b.z; if (Math.abs(dx) > b.hx + b.hz + 1 && Math.abs(dz) > b.hx + b.hz + 1) { if (low) soft.delete(b); continue; }
     let u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c; const cu = Math.max(-b.hx, Math.min(b.hx, u)), cv = Math.max(-b.hz, Math.min(b.hz, v)), du = u - cu, dv = v - cv, d = Math.hypot(du, dv); if (d >= R) { if (low) soft.delete(b); continue; }
     if (low && (y >= b.top - 0.02 || !LOB.air && b.top - y <= LOBM.STEP)) { if (!k) soft.set(b, d); continue; }
-    let r = R; if (low && soft.has(b)) { r = Math.min(R, soft.get(b) + (k ? 0 : LOBM.EDGE * (dt || 0))); if (!k) { if (r >= R) soft.delete(b); else soft.set(b, Math.max(r, d)); } if (d >= r) continue; }
+    let r = R; if (low && soft.has(b)) { r = Math.min(R, soft.get(b)); if (!k) { if (r >= R) soft.delete(b); else soft.set(b, Math.max(r, d)); } if (d >= r) continue; }
     hit = true; if (d > 1e-6) { u = cu + du / d * r; v = cv + dv / d * r; } else { const pu = b.hx - Math.abs(u), pv = b.hz - Math.abs(v); if (pu < pv) u = (u < 0 ? -1 : 1) * (b.hx + r); else v = (v < 0 ? -1 : 1) * (b.hz + r); } m.x = b.x + u * b.c + v * b.s; m.z = b.z - u * b.s + v * b.c;
   } return hit;
 }
@@ -49,7 +50,8 @@ function lobWalk(dt, quiet) { // quiet: a panel is open. A jump still comes down
     const g = LOB.glide; if (g && mag > 0.3) LOB.glide = null; if (pl.jumpQ) { pl.jumpQ = false; if (!LOB.air && !pl.crouch && !LOB.glide) { LOB.vy = PH.JUMP; LOB.air = true; LOB.movedAt = performance.now(); recEvent('lobby', 'jump'); } }
     const sp = mag && !LOB.glide ? (pl.crouch ? LOBM.SPEED[2] : pl.sprint ? LOBM.SPEED[1] : LOBM.SPEED[0]) * T.speed / 1.5 : 0, s = Math.sin(m.yaw), c = Math.cos(m.yaw), n = Math.max(1, Math.min(60, Math.ceil(Math.max(sp * dt / 0.10, dt / 0.0167)))), h = dt / n;
     if (LOB.glide) { const g = LOB.glide; g.t = Math.min(1, g.t + dt / g.d); const u = g.t * g.t * (3 - 2 * g.t); m.x = g.a.x + (g.b.x - g.a.x) * u; m.z = g.a.z + (g.b.z - g.a.z) * u; m.yaw = g.a.yaw + g.turn * u; m.pitch = g.a.pitch + (g.b.pitch - g.a.pitch) * u; if (LOB.soft) LOB.soft.clear(); lobFall(m, dt); if (g.t >= 1) { LOB.glide = null; lobPush(m, 0); } }
-    else for (let i = 0; i < n && dt > 0; i++) { const ox = m.x, oz = m.z; m.x += (s * my + c * mx) * sp * h; m.z += (c * my - s * mx) * sp * h; lobPeoplePush(m, h); lobPush(m, h); if (m.y + (pl.crouch ? PH.HC : PH.HS) > lobRoof(m.x, m.z) && m.y > 0.02) { m.x = ox; m.z = oz; } lobFall(m, h); if (!lobInside(m.x, m.z)) { const q = LOB.good || LOBBY.SPAWN[0]; m.x = q[0]; m.z = q[1]; } else LOB.good = [m.x, m.z]; }
+    else for (let i = 0; i < n && dt > 0; i++) { const ox = m.x, oz = m.z, V = LOB.v, ux = V.vx, uz = V.vz, wx = (s * my + c * mx) * sp, wz = (c * my - s * mx) * sp; if (LOB.air) airSteer(V, wx, wz, h); else { V.vx = wx; V.vz = wz; } m.x += (LOB.air ? (ux + V.vx) / 2 : wx) * h; m.z += (LOB.air ? (uz + V.vz) / 2 : wz) * h; lobPeoplePush(m, h); let hit = lobPush(m, h); if (m.y + (pl.crouch ? PH.HC : PH.HS) > lobRoof(m.x, m.z) && m.y > 0.02) { m.x = ox; m.z = oz; hit = true; }
+      if (hit) { const l = Math.hypot(m.x - ox, m.z - oz) / h, k = Math.min(1, Math.hypot(V.vx, V.vz) / Math.max(l, 1e-6)); V.vx = (m.x - ox) / h * k; V.vz = (m.z - oz) / h * k; } /* a wall takes the speed that went into it */ lobFall(m, h); if (!lobInside(m.x, m.z)) { const q = LOB.good || LOBBY.SPAWN[0]; m.x = q[0]; m.z = q[1]; } else LOB.good = [m.x, m.z]; }
     if (mag) LOB.movedAt = performance.now();
   }
   const e = (LOB.sit ? LOB.sit.eye : null) || (pl.crouch && !LOB.air ? LOBM.LOW : LOBM.EYE); LOB.eye = LOB.sit ? e : LOB.eye + (e - LOB.eye) * (1 - Math.exp(-dt * 11)); if (Math.abs(e - LOB.eye) < 1e-3) LOB.eye = e;
@@ -80,8 +82,9 @@ function lobSitting(dt) {
   } else { S.t = Math.min(1, S.t + dt / LOBM.OFF); const u = ss((S.t - 0.10) / 0.80), l = Math.sin(Math.PI * S.t) * 0.12; m.x = S.a.x + (S.b.x - S.a.x) * u + fx * l; m.z = S.a.z + (S.b.z - S.a.z) * u + fz * l; S.eye = S.eye0 + (E - S.eye0) * ss((S.t - 0.15) / 0.8); if (S.t >= 1) { LOB.eye = E; LOB.sit = null; } }
 }
 const lobSeated = () => !!LOB.sit && (LOB.sit.phase === 'down' || LOB.sit.phase === 'on');
-function lobStill() { LOB.sit = null; LOB.air = false; LOB.vy = 0; LOB.good = null; if (LOB.soft) LOB.soft.clear(); }   // arriving somewhere: nothing goes on from before
+function lobStill() { LOB.sit = null; LOB.air = false; LOB.vy = LOB.v.vx = LOB.v.vz = 0; LOB.good = null; if (LOB.soft) LOB.soft.clear(); }   // arriving somewhere: nothing goes on from before
 // ---------- what one's own body does now, for whoever draws it (a mirror) and for the others (lobby-mp.js) ----------
+LOB.v = { vx: 0, vz: 0 };      // the speed over the floor
 LOB.q = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, air: false, crouch: false, sprint: false, sit: null, gesture: null };
 function lobMe() { const m = LOB.me, q = LOB.q, g = LOB.ges, t = g ? (performance.now() - g.at) / 1000 : 0; q.x = m.x; q.y = m.y; q.z = m.z; q.yaw = m.yaw; q.pitch = m.pitch; q.vy = LOB.air ? LOB.vy : 0; q.air = !!LOB.air; q.crouch = !!pl.crouch; q.sprint = !!pl.sprint; q.sit = lobSeated() ? LOB.sit.s : null; q.gesture = g && t < LBODY.GLEN[g.n] ? { n: g.n, t } : null; return q; }
 /*@dev*/

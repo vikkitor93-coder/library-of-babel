@@ -112,8 +112,10 @@ function skShown(t, shown) { const M = new Uint32Array(t.length + 1), D = skDraw
 const skText = el => { let t = ''; const W = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = W.nextNode(); n; n = W.nextNode()) if (!n.parentNode.classList.contains('pm')) t += n.data; return t; };
 // from which to which of its letters letters s .. e of the book are (in a dictionary their places do not always rise)
 function skSpan(S, s, e) { const n = S.P.length; if (S.up === undefined) S.up = S.P.every((p, i) => !i || p > S.P[i - 1]); if (S.up) return [skFind(n, m => S.P[m] < s), skFind(n, m => S.P[m] < e) - 1]; let a = S.P.findIndex(p => p >= s && p < e), z = a; if (a < 0) return [0, -1]; while (z + 1 < n && S.P[z + 1] >= s && S.P[z + 1] < e) z++; return [a, z]; }
+// the end of letter k of a text, with the signs that stand on it (vowels of the Indian scripts, accents)
+const skTail = (t, k) => { let q = k + 1; while (q < t.length && /\p{M}/u.test(t[q])) q++; return q; };
 // a stretch of the book inside block i: where it stands in the text on the screen, or null
-function skInBlock(b, i, s, e, M) { const S = skSpots(b, i); if (!S) return null; const [a, z] = skSpan(S, s, e); return z < a ? null : [M[S.T[a]], M[S.T[z] + 1] > M[S.T[z]] ? M[S.T[z] + 1] : M[S.T[z]] + 1]; }
+function skInBlock(b, i, s, e, M) { const S = skSpots(b, i); if (!S) return null; const [a, z] = skSpan(S, s, e); if (z < a) return null; const q = skTail(skFlowOf(b).blocks[i].t, S.T[z]); return [M[S.T[a]], M[q] > M[S.T[z]] ? M[q] : M[S.T[z]] + 1]; }
 function skPart(sec) { // one part of the reading view (the browser lays out only those near the screen, and only those get marks)
   if (sec._sk === SK.ver) return; sec._sk = SK.ver; const H = skHits(), b = st.book, n = H.length / 2;
   if (skDict(b)) { // which places lie in which article is worked out once for what was found
@@ -176,7 +178,7 @@ const skAt = i => { for (const p of SK.parts) { const n = p.hits.length / 2; if 
 // the words around a place: with the real letters where the text is known, else as they stand on the page
 function skSnip(h) {
   if (h.part.k !== SK.k) return h.part.snip && h.part.snip[h.i] && h.part.snip[h.i].map(skNice) || (skFar(h), ['', '', '\u2026']); const b = st.book, C = b.content, i = skTrue(b) ? skBlock(b, h.s) : -1, x = i >= 0 && skFlowOf(b).blocks[i], S = x && !x.toc && skSpots(b, i), tidy = s => s.replace(/\s+/g, ' ');
-  const span = S && skSpan(S, h.s, h.e); if (S && span[1] >= span[0]) { const a = S.T[span[0]], z = S.T[span[1]] + 1; return [tidy(x.t.slice(Math.max(0, a - 60), a)), tidy(x.t.slice(a, Math.min(z, a + 160))), tidy(x.t.slice(z, z + 120))]; }
+  const span = S && skSpan(S, h.s, h.e); if (S && span[1] >= span[0]) { const a = S.T[span[0]], z = skTail(x.t, S.T[span[1]]); return [tidy(x.t.slice(Math.max(0, a - 60), a)), tidy(x.t.slice(a, Math.min(z, a + 160))), tidy(x.t.slice(z, z + 120))]; }
   return [tidy(skNice(BM.textOf(C, Math.max(0, h.s - 60), h.s))), tidy(skNice(BM.textOf(C, h.s, Math.min(h.e, h.s + 160)))), tidy(skNice(BM.textOf(C, h.e, Math.min(BM.N, h.e + 120))))];
 }
 // the words around a place in another volume come from the worker, for the rows that are on the screen

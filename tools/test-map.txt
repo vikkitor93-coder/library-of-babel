@@ -8,10 +8,11 @@
 ^src/(app|front|front-page|mybooks|store|found|lobby-mp)\.js$ : profile
 ^src/notes\.js$                         : notes titles lobbyclick body-say mp-first lens ui hover
 ^src/lobby\.js$                        : lobby lobbyclick notes
-^src/lobby-(geo|gi|draw)\.js$          : lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
+^src/lobby-(geo|gi|draw)\.js$          : sharp-own lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
 ^src/lobby-(bake|edit)\.js$            : lobby-phone-gep lobby-pc-gep lobby-mirror
-^src/hang\.js$                          : hang gif-gallery paint-share paint-import
-^src/lobby-wall\.js$                   : lobby-phone-gep lobby-pc-gep gif-gallery paint-share hang
+^src/hang\.js$                          : sharp-own hang gif-gallery paint-share paint-import
+^src/(lobby-sharp|letterpic|flipbook|gal)\.js$ : sharp
+^src/lobby-wall\.js$                   : sharp lobby-phone-gep lobby-pc-gep gif-gallery paint-share hang
 ^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp body-cost body-proto lobby-mirror
 ^src/lobby-mp\.js$                     : mp body-proto body-say notes
 ^src/lobby-body\.js$                   : body lobby-mirror-pack mp-first lobby-phone-gep
@@ -30,14 +31,14 @@
 ^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc r3 lod lobby-mirror-pack
 ^src/npc-far\.js$                      : lod
 ^src/edges\.js$                        : edges ends bottom endwall endcap
-^src/physics\.js$                      : fall railjump bottom-near edges-walls run
+^src/physics\.js$                      : fall railjump jumpcurve bottom-near edges-walls run
 ^src/fall-fast\.js$                    : fallfast bottom-near immersive-fall
 ^src/safe\.js$                         : bottom-far moire endwall-phone
 ^src/interact\.js$                     : run books-clear lens carry titles notes
 ^src/carry\.js$                        : carry
-^src/play\.js$                         : ui run lens
+^src/play\.js$                         : ui run lens pinch jumpcurve
 ^src/sound\.js$                        : sound
-^src/(books|voice)\.js$                : ui easyread titles
+^src/(books|voice)\.js$                : ui easyread titles pinch
 ^src/(search|word)\.(js|css)$           : seek search word easyread ui
 ^src/(books|front|front-type)\.js$      : search word
 ^src/play\.js$                          : search-pc word-phone
@@ -49,6 +50,7 @@
 ^src/series                            : rows front-read
 ^src/(mybooks|export)\.js$             : mybooks titles
 ^src/realbooks\.js$                      : realbooks-phone realbooks-pc
+^src/pinch\.js$                        : pinch
 ^src/numbers\.js$                      : numbers titles
 ^src/share(-app|-model)?\.js$          : share paint-share found
 ^src/store\.js$                        : site paint-share gif-gallery
@@ -64,7 +66,7 @@
 ^src/(math|worker|rows-math)\.js$      : address numbers rows share
 ^src/(coll|coll-app|babelfile)\.js$           : coll profile share
 ^src/(profile|keys|front-page|mybooks|share|share-app|publish)\.js$ : coll
-^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
+^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall pinch-phone
 ^src/(start|safe)\.js$                 : start freeze first far-marks choice speedtest-stop lost safe-look
 ^src/good\.js$                         : lost choice far-marks speedtest-quick speedtest-stop turn first notes
 ^src/speed\.js$                        : speed speedtest choice-taps start freeze notes

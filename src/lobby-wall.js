@@ -6,7 +6,7 @@
 // How a picture hangs (its frame square or in its own shape, the narrow edge round it white, black or none) goes with the small picture: wallStyle. What was cut off
 // was cut before the letters were made, so the book holds what hangs (hang.js).
 // =====================================================================
-const WALL = { page: 1, pages: 1, total: 0, list: new Array(12).fill(null), state: 'new', tex: null, d: null, near: -1, nearT: 0, sharp: null, turning: false, open: null, gone: new Set() };   // gone: one's own that were taken down or replaced in this visit; the store's list may show them for a minute more
+const WALL = { page: 1, pages: 1, total: 0, list: new Array(12).fill(null), state: 'new', tex: null, d: null, turning: false, open: null, gone: new Set() };   // gone: one's own that were taken down or replaced in this visit; the store's list may show them for a minute more
 const WALLORD = [4, 5, 3, 6, 2, 7, 1, 0, 10, 9, 11, 8];      // the frame opposite the arch gets the first picture
 const wallStore = () => String(BUILD.store || '').replace(/\/+$/, '');
 const wallHung = () => LS.get('hung', []).filter(x => x && x.title != null && x.preview), wallNope = () => LS.get('reported', []);
@@ -17,6 +17,10 @@ const wallKeptGif = async id => wallMemory.get(id) || await IDB.get('gal-' + id)
 
 // ---------- small grey pictures ----------
 const wallBytes = s => { if (typeof s !== 'string') return new Uint8Array(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); return u; };
+// Its dots say how dark the letters are (wallInk), from none (white) to the darkest letters (black). But those are no more than seven tenths ink: in the player they are a dark grey, and so they are on
+// the wall. wallInked: the share of ink of letters that are so dark (measured in the player's own prints, letterpic.js); wallPrint: the grey (0..255) of such a share there; wallTone: of a dot (0..1)
+const WALLBLACK = 0.718, wallInked = o => o * (1.016 - 0.359 * o) + 0.05 * Math.pow(o, 8), wallPrint = c => 252 - 224 * c, wallTone = g => wallPrint(wallInked(1 - g));
+const wallDye = v => { const k = (v - 28) / 224; return [35 + 220 * k, 27 + 225 * k, 19 + 225 * k, 255]; };   // such a grey as ink on paper (the player's own colours): red, green, blue, all of it to be seen
 const wallGrey = (p, i) => (i & 1 ? p[i >> 1] & 15 : p[i >> 1] >> 4) / 15;      // two dots in a byte, the first in the high half; 0 black, 1 white
 // The style of a picture stands in the half byte that is left over at the end of its small picture when that has an odd number of dots: 1 + frame + 2 * edge. Older small
 // pictures have a 0 there, or no such half byte, and hang as they always did: { shape: false, edge: 'white' }. The store has the same less one as a field of its own (hang), and that goes first
@@ -27,20 +31,20 @@ function wallStyle(w) { const n = w && w.hang ? w.hang : w && w.p && w.w * w.h %
 function wallFit(across, down, s) {
   const r = across / down, P = LOBBY.PIC, long = Math.max(across, down), e = s.edge === 'none' ? 0 : 0.0225; let fw = P, fh = P, bx, by;
   if (s.shape) { if (r >= 1) { fw = Math.min(1.5, P * Math.sqrt(r)); fh = fw / r; } else { fh = Math.min(1.42, P / Math.sqrt(r)); fw = fh * r; } bx = 1 - 2 * e / fw; by = 1 - 2 * e / fh; } else { const k = 1 - 2 * e / P; bx = k * across / long; by = k * down / long; }
-  return { fw, fh, box: [(1 - bx) / 2, (1 - by) / 2, (1 + bx) / 2, (1 + by) / 2], mat: s.edge === 'black' ? 18 : 250, line: s.edge === 'white' };
+  return { fw, fh, box: [(1 - bx) / 2, (1 - by) / 2, (1 + bx) / 2, (1 + by) / 2], mat: s.edge === 'black' ? Math.round(wallPrint(WALLBLACK)) : 250, line: s.edge === 'white' };
 }
 function wallPut(i, w) { // one frame: the picture, and its plate. w: an entry of the list, or null
   if (HV.wall && i === HV.i) w = HV.draft;   // the final view stands before this frame (hang.js)
   const A = LOBBY.ART, D = WALL.d, [x0, y0, S] = A.pic(i), row = y => (A.H - 1 - y) * A.W, fit = w && !w.bad ? wallFit(w.across, w.down, wallStyle(w)) : wallFit(1, 1, WALLPLAIN); if (w && w.fit) Object.assign(fit, w.fit); wallFrame(i, fit.fw, fit.fh); for (let y = 0; y < S; y++) D.fill(fit.mat, row(y0 + y) + x0, row(y0 + y) + x0 + S);
   if (w && w.p && !w.bad) {
     const bw = Math.max(6, Math.round(S * (fit.box[2] - fit.box[0]))), bh = Math.max(6, Math.round(S * (fit.box[3] - fit.box[1]))), o = fit.line ? 1 : 0, x1 = x0 + (S - bw >> 1), y1 = y0 + (S - bh >> 1), W = w.w, H = w.h, g = (x, y) => wallGrey(w.p, y * W + x);
-    for (let y = -o; y < bh + o; y++) for (let x = -o; x < bw + o; x++) { let v; if (x < 0 || y < 0 || x === bw || y === bh) v = 196; else { const u = Math.max(0, Math.min(W - 1, (x + 0.5) * W / bw - 0.5)), t = Math.max(0, Math.min(H - 1, (y + 0.5) * H / bh - 0.5)), a = Math.floor(u), b = Math.floor(t), a1 = Math.min(W - 1, a + 1), b1 = Math.min(H - 1, b + 1), f = u - a, e = t - b; v = 18 + 232 * ((g(a, b) * (1 - f) + g(a1, b) * f) * (1 - e) + (g(a, b1) * (1 - f) + g(a1, b1) * f) * e); } D[row(y1 + y) + x1 + x] = v; }
+    for (let y = -o; y < bh + o; y++) for (let x = -o; x < bw + o; x++) { let v; if (x < 0 || y < 0 || x === bw || y === bh) v = 196; else { const u = Math.max(0, Math.min(W - 1, (x + 0.5) * W / bw - 0.5)), t = Math.max(0, Math.min(H - 1, (y + 0.5) * H / bh - 0.5)), a = Math.floor(u), b = Math.floor(t), a1 = Math.min(W - 1, a + 1), b1 = Math.min(H - 1, b + 1), f = u - a, e = t - b; v = wallTone((g(a, b) * (1 - f) + g(a1, b) * f) * (1 - e) + (g(a, b1) * (1 - f) + g(a1, b1) * f) * e); } D[row(y1 + y) + x1 + x] = v; }
   }
   const [lx, ly, lw, lh] = A.label(i), c = WALL.lc || (WALL.lc = document.createElement('canvas')); c.width = lw; c.height = lh; const q = c.getContext('2d', { willReadFrequently: true }); q.fillStyle = '#fbfbf9'; q.fillRect(0, 0, lw, lh); q.fillStyle = '#1b1a19'; q.textAlign = 'center'; const [a, b] = wallPlate(w), F = '500 $px Oswald, "Arial Narrow", sans-serif';
   const px = ldFit(q, a, lw - 14, b ? 44 : 50, F); q.fillText(a, lw / 2, b ? 28 + px * 0.36 : lh / 2 + px * 0.36); if (b) { q.fillStyle = '#4b463d'; ldFit(q, b, lw - 14, 29, F.replace('500', '400')); q.fillText(b, lw / 2, 79); } const id = q.getImageData(0, 0, lw, lh).data; for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) D[row(ly + y) + lx + x] = id[(y * lw + x) * 4];
 }
 function wallPlate(w) { if (!w) return WALL.state === 'loading' ? ['', ''] : WALL.state === 'error' ? ['The gallery does not answer', 'Come back later'] : ['Hang your own', WALL.total || wallHung().length ? '' : 'Be the first']; if (w.bad) return ['Taken down', 'It is not what stands in its book']; return [w.title || 'Without a title', w.painter ? 'by ' + w.painter : w.mine ? 'by you' : '']; }
-function wallShow() { for (let i = 0; i < 12; i++) wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; LOB.bust++; if (WALL.sharp) wallDull(); }
+function wallShow() { for (let i = 0; i < 12; i++) wallPut(i, WALL.list[i]); LD.tex.art.needsUpdate = true; LOB.bust++; wallDull(); }
 function wallHangAll(list) { WALL.list.fill(null); list.slice(0, 12).forEach((w, k) => { WALL.list[WALLORD[k]] = w; }); wallShow(); }
 
 // ---------- the list ----------
@@ -69,11 +73,12 @@ function wallHang(o) {
 }
 
 // ---------- the real pages ----------
-const WALLINK = { d: null, a: null };
+const WALLINK = { d: null, a: null, b: null };
 function wallInk() { // how dark each letter is, and the letters themselves as a strip (24 x 48 dots each)
   if (WALLINK.d) return WALLINK; const c = document.createElement('canvas'), W = 24, H = 48; c.width = W * 95; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#1d1712'; g.font = '40px "Xanh Mono", ui-monospace, monospace'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; for (let i = 0; i < 95; i++) { g.save(); g.beginPath(); g.rect(i * W, 0, W, H); g.clip(); g.fillText(String.fromCharCode(32 + i), (i + 0.5) * W, 36); g.restore(); }
   const p = g.getImageData(0, 0, c.width, H).data, d = new Float32Array(95); for (let y = 0; y < H; y++) for (let x = 0; x < c.width; x++) d[x / W | 0] += p[(y * c.width + x) * 4 + 3] / 255; const top = Math.max(...d); for (let i = 0; i < 95; i++) d[i] = Math.min(1, d[i] / top * 1.12); return Object.assign(WALLINK, { d, a: c });
 }
+const wallSlim = () => WALLINK.b || (WALLINK.b = BabelLetters.strip(24, '#231b13', 'Thin')), wallRest = c => c * 0.5 / (1 - 0.5 * c);   // the same strip in the size the player prints them; and the grey that has to lie round such slim letters so that they are as dark as in the player (as in lobby-sharp.js)
 // letters -> grey dots, 0 white .. 1 black. at(x, y): the letter (0..94) at a column and line of the whole picture
 function wallShade(at, cols, lines, W, H) { const d = wallInk().d, o = new Float32Array(W * H), n = new Float32Array(W * H); if (W >= cols && H >= lines) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) o[y * W + x] = d[at(Math.min(cols - 1, x * cols / W | 0), Math.min(lines - 1, y * lines / H | 0))]; return o; } for (let l = 0; l < lines; l++) { const y0 = l * H / lines, ya = Math.floor(y0), yb = Math.max(ya, Math.ceil((l + 1) * H / lines) - 1); for (let c = 0; c < cols; c++) { const v = d[at(c, l)], xa = Math.floor(c * W / cols), xb = Math.max(xa, Math.ceil((c + 1) * W / cols) - 1); for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { o[y * W + x] += v; n[y * W + x]++; } } } for (let i = 0; i < o.length; i++) if (n[i]) o[i] /= n[i]; return o; }
 function wallPreview(at, nx, ny, style) { // the small picture that is kept, 4 bits a dot: at most 320 dots a side and 40,960 bytes in all (the store's limits). style: how it hangs, in the last half byte (wallStyle)
@@ -92,7 +97,7 @@ function wallPages(w) { // the letters of a painting out of its book: { at(x, y)
     if (ref.head) { const o = await shareOwn(ref); c = o.c; content = o.b.content; } else { [c, runs] = await sharePlace(ref); content = (await call('open', { c: { side: c.side, shelf: c.shelf, vol: c.vol, floor: plain(c.floor), seg: plain(c.seg) } })).content; }
     let page = ref.page || 0, n = w.across * w.down; if (n > 1) { const q = wallCover(content, page); if (q && q[0] === w.across && q[1] === w.down) page++; } if (page + n > BM.PAGES) page = Math.max(0, BM.PAGES - n);
     const flip = w.anim && !ref.head && BabelFlip.found({ c, content });
-    return { at: (x, y) => content[(page + (y / 40 | 0) * w.across + (x / 80 | 0)) * BM.PAGE + (y % 40) * 80 + x % 80], page: ref.page || 0, c, runs, ref, content, meta: flip ? flip.meta : null, vols: flip ? flip.vols.map((v, i) => Object.assign(v, i === flip.k ? { content } : null)) : null, find: async () => c };
+    return { at: (x, y) => content[(page + (y / 40 | 0) * w.across + (x / 80 | 0)) * BM.PAGE + (y % 40) * 80 + x % 80], page: ref.page || 0, first: page, c, runs, ref, content, meta: flip ? flip.meta : null, vols: flip ? flip.vols.map((v, i) => Object.assign(v, i === flip.k ? { content } : null)) : null, find: async () => c };
   })(); wallKept.set(w, p); p.catch(() => wallKept.delete(w)); while (wallKept.size > 3) wallKept.delete(wallKept.keys().next().value); return p;
 }
 // does the small picture show what stands in the book? Both as 40 x 40 dots: they have to rise and fall together
@@ -100,19 +105,19 @@ function wallSame(w, at) {
   const N = 40, b = wallShade(at, w.across * 80, w.down * 40, N, N), a = new Float32Array(N * N), n = new Float32Array(N * N); const sw = Math.max(N, w.w), sh = Math.max(N, w.h); for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { const i = (y * N / sh | 0) * N + (x * N / sw | 0); a[i] += 1 - wallGrey(w.p, (y * w.h / sh | 0) * w.w + (x * w.w / sw | 0)); n[i]++; } for (let i = 0; i < a.length; i++) a[i] = n[i] ? a[i] / n[i] : 0;
   const st2 = v => { const m = v.reduce((s, q) => s + q, 0) / v.length; return [m, Math.sqrt(v.reduce((s, q) => s + (q - m) * (q - m), 0) / v.length)]; }, [ma, sa] = st2(a), [mb, sb] = st2(b); if (sa < 0.012 && sb < 0.012) return Math.abs(ma - mb) < 0.35; if (sa < 0.006 || sb < 0.006) return false; let r = 0; for (let i = 0; i < a.length; i++) r += (a[i] - ma) * (b[i] - mb); return r / (a.length * sa * sb) > 0.4;
 }
-function* wallDraw(cv, at, nx, ny) { // the whole picture in letters, as fine as the canvas allows
-  const cols = nx * 80, lines = ny * 40, W = cv.width, H = cv.height, g = cv.getContext('2d'), cw = W / cols, ch = H / lines, k = wallInk(), S = wallShade(at, cols, lines, Math.min(W, cols), Math.min(H, lines)), w = Math.min(W, cols), h = Math.min(H, lines), t = document.createElement('canvas'); t.width = w; t.height = h; yield; const q = t.getContext('2d'), id = q.createImageData(w, h), full = cw < 4 ? 1 : 0.55;
-  for (let i = 0; i < S.length; i++) { const v = 1 - S[i] * full; id.data[i * 4] = 29 + 226 * v; id.data[i * 4 + 1] = 23 + 229 * v; id.data[i * 4 + 2] = 18 + 226 * v; id.data[i * 4 + 3] = 255; } q.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, W, H); if (cw < 4) return; yield;
-  for (let l = 0; l < lines; l++) { for (let c = 0; c < cols; c++) { const v = at(c, l); if (v) g.drawImage(k.a, v * 24, 0, 24, 48, c * cw, l * ch, cw, ch); } if (l % 8 === 7) yield; }
+function* wallDraw(cv, at, nx, ny, real) { // the whole picture in letters, as fine as the canvas allows. real: as dark as the player prints them
+  const cols = nx * 80, lines = ny * 40, W = cv.width, H = cv.height, g = cv.getContext('2d'), cw = W / cols, ch = H / lines, k = wallInk(), S = wallShade(at, cols, lines, Math.min(W, cols), Math.min(H, lines)), w = Math.min(W, cols), h = Math.min(H, lines), t = document.createElement('canvas'); t.width = w; t.height = h; yield; const q = t.getContext('2d'), id = q.createImageData(w, h), full = cw < 4 || real ? 1 : 0.55;
+  for (let i = 0; i < S.length; i++) { const c = real ? wallInked(S[i]) : S[i], v = 1 - (real && cw >= 4 ? wallRest(c) : c) * full; id.data[i * 4] = 29 + 226 * v; id.data[i * 4 + 1] = 23 + 229 * v; id.data[i * 4 + 2] = 18 + 226 * v; id.data[i * 4 + 3] = 255; } q.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, W, H); if (cw < 4) return; yield; const strip = real ? wallSlim() : k.a;
+  for (let l = 0; l < lines; l++) { for (let c = 0; c < cols; c++) { const v = at(c, l); if (v) g.drawImage(strip, v * 24, 0, 24, 48, c * cw, l * ch, cw, ch); } if (l % 8 === 7) yield; }
 }
 async function wallSlow(gen) { let t = performance.now(), r; do { r = gen.next(); if (performance.now() - t > 8) { await startPause(); t = performance.now(); } } while (!r.done); }
 
 // the picture part of frame i alone, as a sheet just before the wall's. uvOf(u, v): where in its texture a point of the picture (0..1, v from below) lies
-function wallFace(i, w, t, uvOf) { const f = wallFit(w.across, w.down, wallStyle(w)); return wallPlane(i, (f.box[2] - f.box[0]) * f.fw, (f.box[3] - f.box[1]) * f.fh, t, uvOf, 0.0015); }
+function wallFace(i, w, t, uvOf, out) { const f = wallFit(w.across, w.down, wallStyle(w)); return wallPlane(i, (f.box[2] - f.box[0]) * f.fw, (f.box[3] - f.box[1]) * f.fh, t, uvOf, out || 0.0015); }
 function wallPlane(i, w, h, t, uvOf, out) { // a sheet of w x h metres in the middle of frame i, a little before it, lit as the frame's picture is
   const p = LOB.B.parts.find(q => q.art === i && !q.label), B = LOB.B, white = [(B.LM.W - 1.5) / B.LM.W, (B.LM.H - 1.5) / B.LM.H], q = ldPiece(p, LOB.light.V, white), A = LOBBY.ART.pic(i), uv = new Float32Array(q.uv), fx = w / LOBBY.PIC, fy = h / LOBBY.PIC;
   for (let j = 0; j < uv.length; j += 2) { const u = (uv[j] * LOBBY.ART.W - A[0] - 0.5) / (A[2] - 1), v = 1 - ((1 - uv[j + 1]) * LOBBY.ART.H - A[1] - 0.5) / (A[3] - 1), o = uvOf(u, v); uv[j] = o[0]; uv[j + 1] = o[1]; } q.uv = uv; const pos = new Float32Array(q.position), n = p.g.attributes.normal.array, U = LOB.B.picks.find(x => x.what === 'picture' && x.n === i), cx = U.x, cz = U.z, cy = LOBBY.PICY; for (let j = 0; j < pos.length; j += 3) { const dx = pos[j] - cx, dz = pos[j + 2] - cz, a = dx * U.c - dz * U.s, b = dx * U.s + dz * U.c; pos[j] = cx + a * fx * U.c + b * U.s + n[j] * out; pos[j + 2] = cz - a * fx * U.s + b * U.c + n[j + 2] * out; pos[j + 1] = cy + (pos[j + 1] - cy) * fy; } q.position = pos;
-  const mesh = new THREE.Mesh(ldGeometry([q]), ldMaterial(t, 'gal')); mesh.renderOrder = 1; return mesh;
+  const mesh = new THREE.Mesh(ldGeometry([q]), ldMaterial(t, 'gal', { u: { uArt: ldPicture() } })); mesh.renderOrder = 1; return mesh;
 }
 // A frame in the shape of its picture: the twelve are part of the room's large shapes, so the corners of this one are moved there. The rail keeps its width, the plate stays as far
 // under it and the lamp as far over it as they were
@@ -153,13 +158,13 @@ async function filmBytes(w) {
 }
 async function filmMake(i, w, f) {
   const film = BabelGal.filmRead(await filmBytes(w)); if (!film || film.shots !== w.anim.shots || f.dead) return;
-  const { fw, fh, shots, bytes, dots } = film, cols = Math.ceil(Math.sqrt(shots)), rows = Math.ceil(shots / cols), W = cols * fw, H = rows * fh, D = new Uint8Array(W * H).fill(250); let t = performance.now(), a = t;
+  const { fw, fh, shots, bytes, dots } = film, rim = 4, cw = fw + 2 * rim, ch = fh + 2 * rim, cols = Math.ceil(Math.sqrt(shots)), rows = Math.ceil(shots / cols), W = cols * cw, H = rows * ch, D = new Uint8Array(W * H).fill(250), tone = Uint8Array.from({ length: 16 }, (_, i) => Math.round(wallTone(i / 15))); w.anim.dots = Math.max(fw, fh); let t = performance.now(), a = t;
   for (let k = 0; k < shots; k++) {
-    const x0 = (k % cols) * fw, y0 = (k / cols | 0) * fh; for (let y = 0; y < fh; y++) { const row = (H - 1 - y0 - y) * W + x0; for (let x = 0; x < fw; x++) { const o = y * fw + x, v = dots[k * bytes + (o >> 1)]; D[row + x] = 18 + 232 * (o & 1 ? v & 15 : v >> 4) / 15; } }
+    const x0 = (k % cols) * cw, y0 = (k / cols | 0) * ch; for (let y = 0; y < ch; y++) { const row = (H - 1 - y0 - y) * W + x0, at = Math.max(0, Math.min(fh - 1, y - rim)) * fw; for (let x = 0; x < cw; x++) { const o = at + Math.max(0, Math.min(fw - 1, x - rim)), v = dots[k * bytes + (o >> 1)]; D[row + x] = tone[o & 1 ? v & 15 : v >> 4]; } }
     const now = performance.now(); if (now - t > 4) { filmStats.worst = Math.max(filmStats.worst, now - a); filmStats.slices++; await startPause(); if (f.dead) return; t = a = performance.now(); }
   }
-  const tex = new THREE.DataTexture(D, W, H, THREE.LuminanceFormat); Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false, unpackAlignment: 1 }); tex.needsUpdate = true; for (let n = 0; n < 80 && !w.p && !f.dead; n++) await new Promise(r => setTimeout(r, 60));   /* how it hangs comes with the small picture */ await startPause(); if (f.dead || !LOB.on) { tex.dispose(); return; }
-  a = performance.now(); renderer.initTexture(tex); const mesh = wallFace(i, w, tex, (u, v) => [(0.5 + Math.max(0, Math.min(1, u)) * (fw - 1)) / W, (H - fh + 0.5 + Math.max(0, Math.min(1, v)) * (fh - 1)) / H]); mesh.visible = false; LD.scene.add(mesh); Object.assign(f, { film, tex, mesh, cols, W, H, shot: -1, state: 'ok' }); filmStats.built++; filmStats.worst = Math.max(filmStats.worst, performance.now() - a);
+  const tex = new THREE.DataTexture(D, W, H, THREE.LuminanceFormat); { const mip = renderer.capabilities.isWebGL2; Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: mip, anisotropy: 4, unpackAlignment: 1 }); } tex.needsUpdate = true; for (let n = 0; n < 80 && !w.p && !f.dead; n++) await new Promise(r => setTimeout(r, 60));   /* how it hangs comes with the small picture */ await startPause(); if (f.dead || !LOB.on) { tex.dispose(); return; }
+  a = performance.now(); renderer.initTexture(tex); const mesh = wallFace(i, w, tex, (u, v) => [(rim + Math.max(0, Math.min(1, u)) * fw) / W, (H - ch + rim + Math.max(0, Math.min(1, v)) * fh) / H]); mesh.material.uniforms.uArt = ldPicture(0, 1, true); mesh.visible = false; LD.scene.add(mesh); Object.assign(f, { film, tex, mesh, cols, W, H, cw, ch, shot: -1, state: 'ok' }); filmStats.built++; filmStats.worst = Math.max(filmStats.worst, performance.now() - a);
 }
 function wallFilms() {
   const m = LOB.me, here = lobRoom(m) === 'gal', now = performance.now(); let making = 0; for (const [w, f] of FILM) { if (!here || w.bad || !WALL.list.includes(w)) wallFilmDrop(w); else if (f.state === 'making') making++; } if (!here) return;
@@ -170,7 +175,7 @@ function wallFilms() {
     if (!f) { if (d < 8 && front && making < 2 && !(w.retry > now)) { FILM.set(w, f = { state: 'making' }); making++; filmMake(p.n, w, f).then(() => { if (!f.mesh) f.state = 'none'; }, () => { if (FILM.get(w) === f) FILM.delete(w); w.retry = performance.now() + 20000; }); } continue; }
     if (f.state !== 'ok') continue; const see = front && d < 7 && (d < 1.6 || (dx * fx + dz * fz) / d > 0.3);
     if (see !== f.mesh.visible) { f.mesh.visible = see; LOB.bust++; }
-    if (!see) continue; const k = BabelGal.shotAt(f.film, now); if (k !== f.shot) { f.shot = k; f.mesh.material.uniforms.uOff.value.set((k % f.cols) * f.film.fw / f.W, -(k / f.cols | 0) * f.film.fh / f.H); filmStats.steps++; LOB.bust++; }
+    if (!see) continue; const k = BabelGal.shotAt(f.film, now); if (k !== f.shot) { f.shot = k; f.mesh.material.uniforms.uOff.value.set((k % f.cols) * f.cw / f.W, -(k / f.cols | 0) * f.ch / f.H); filmStats.steps++; LOB.bust++; }
   }
 }
 // do the small frames show what stands in the books? A few of them are looked at
@@ -183,6 +188,7 @@ async function wallFilmSame(w, P) {
 }
 // tap or E on a GIF: the flipbook player, on its books
 async function wallPlay(w) {
+  w.tapped = true;   /* its book is wanted now: with data saving on it may be drawn finely, too (lobby-sharp.js) */
   try {
     const got = await withWork('Opening its book\u2026', async () => { const P = await wallPages(w); if (!P.meta || !P.vols) throw new Error('its frames are not written down'); return { P, same: wallSame(w, P.at) && await wallFilmSame(w, P) }; }, 60000);
     if (!got.same) { wallBad(w); toast('The picture on the wall is not what stands in its book, so it is not shown.', 4500); return; }
@@ -190,21 +196,10 @@ async function wallPlay(w) {
   } catch (e) { if (!e.cancelled) toast('Its book cannot be opened: ' + e.message, 4500); }
 }
 
-// ---------- closer is sharper: the picture one stands before, from the pages themselves ----------
-function wallDull() { const s = WALL.sharp; WALL.sharp = null; if (!s) return; LD.scene.remove(s.m); s.m.geometry.dispose(); s.t.dispose(); LOB.bust++; }
-async function wallSharpen(i) {
-  const w = WALL.list[i], me = WALL.job = {}; if (!w || !w.p || w.bad) return; try {
-    const P = await wallPages(w); if (WALL.job !== me) return; if (!wallSame(w, P.at)) { wallBad(w); return; } if (w.anim) { if (!await wallFilmSame(w, P)) wallBad(w); return; }   /* a GIF is not replaced by a still: it goes on moving */ const m = Math.max(w.across, w.down), S = renderer.capabilities.maxTextureSize >= 4096 ? 1024 : 512, cv = document.createElement('canvas'); cv.width = Math.round(S * w.across / m); cv.height = Math.round(S * w.down / m); await wallSlow(wallDraw(cv, P.at, w.across, w.down)); if (WALL.job !== me || !LOB.on || WALL.list[i] !== w) return;
-    const t = ldTexture(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: renderer.capabilities.isWebGL2, minFilter: renderer.capabilities.isWebGL2 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter });
-    wallDull(); const mesh = wallFace(i, w, t, (u, v) => [u, v]); LD.scene.add(mesh); WALL.sharp = { i, m: mesh, t }; LOB.bust++;
-  } catch (e) { if (WALL.job === me) WALL.dead = i; }
-}
 function wallBad(w) { w.bad = true; wallFilmDrop(w); const i = WALL.list.indexOf(w); if (i >= 0) { wallPut(i, w); LD.tex.art.needsUpdate = true; LOB.bust++; } }
 function wallTick() {
-  wallFilms(); document.body.classList.toggle('ingal', lobRoom(LOB.me) === 'gal' && !LOB.leaving); if (HV.wall) { WALL.near = -1; return; }   // the final view (hang.js)
-  const m = LOB.me, close = m.x > 2.4 && Math.abs(m.z) < 4.5 || lobRoom(m) === 'gal'; if (close && (WALL.state === 'new' || WALL.state === 'error' && performance.now() > WALL.retry)) wallLoad(1).then(() => lobSigns());
-  let best = -1, bd = 2.9; if (lobRoom(m) === 'gal') for (const p of LOB.B.picks) if (p.what === 'picture' && WALL.list[p.n]) { const d = Math.hypot(p.x - m.x, p.z - m.z), v = (m.x - p.x) * p.s + (m.z - p.z) * p.c; if (v > 0.3 && d < bd) { bd = d; best = p.n; } }
-  if (best !== WALL.near) { WALL.near = best; WALL.nearT = performance.now(); WALL.job = null; if (WALL.sharp && WALL.sharp.i !== best && best >= 0) wallDull(); } else if (best >= 0 && WALL.nearT && performance.now() - WALL.nearT > 500 && !(WALL.sharp && WALL.sharp.i === best)) { WALL.nearT = 0; wallSharpen(best); }
+  const now = performance.now(), m = LOB.me, close = m.x > 2.4 && Math.abs(m.z) < 4.5 || lobRoom(m) === 'gal'; wallFilms(); document.body.classList.toggle('ingal', lobRoom(m) === 'gal' && !LOB.leaving);
+  if (!HV.wall && close && (WALL.state === 'new' || WALL.state === 'error' && now > WALL.retry)) wallLoad(1).then(() => lobSigns()); sharpTick(now);   // (HV.wall: the final view, hang.js)
 }
 // ---------- one picture for itself ----------
 function wallWhat(p) {
@@ -215,7 +210,7 @@ function wallWhat(p) {
 const wallStep = i => Math.max(2.0, Math.min(3.4, ((WALL.size && WALL.size[i] || [LOBBY.PIC])[0] + 0.16) * innerHeight / (2 * Math.tan(T.fov * Math.PI / 360) * innerWidth)));   // how far from it one stands to see all of its frame
 const wallBox = p => [0, p.y, p.hx, p.hy, 0.05];   // the frame and its plate, in the frame's own directions: middle, half sizes
 async function wallOpen(w) {
-  WALL.open = w; const s = $('lobPic'); s.querySelector('h2').textContent = w.title || 'Without a title'; $('lpSub').textContent = wallPlateLine(w); $('lpMsg').textContent = 'Opening its pages\u2026'; $('lpBox').innerHTML = ''; $('lpBox').classList.remove('big'); $('lpBox').classList.remove('hidden'); for (const i of ['lpRead', 'lpWalk']) $(i).disabled = true; $('lpPlay').classList.toggle('hidden', !w.anim); { const own = hangMine(w); $('lpReport').classList.toggle('hidden', !w.id || own || w.mine); $('lpDown').classList.toggle('hidden', !own && !w.mine); $('lpChange').classList.toggle('hidden', !own); } openSheet('lobPic');
+  WALL.open = w; w.tapped = true; const s = $('lobPic'); s.querySelector('h2').textContent = w.title || 'Without a title'; $('lpSub').textContent = wallPlateLine(w); $('lpMsg').textContent = 'Opening its pages\u2026'; $('lpBox').innerHTML = ''; $('lpBox').classList.remove('big'); $('lpBox').classList.remove('hidden'); for (const i of ['lpRead', 'lpWalk']) $(i).disabled = true; $('lpPlay').classList.toggle('hidden', !w.anim); { const own = hangMine(w); $('lpReport').classList.toggle('hidden', !w.id || own || w.mine); $('lpDown').classList.toggle('hidden', !own && !w.mine); $('lpChange').classList.toggle('hidden', !own); } openSheet('lobPic');
   const small = document.createElement('canvas'); if (w.p) { small.width = w.w; small.height = w.h; const g = small.getContext('2d'), id = g.createImageData(w.w, w.h); for (let i = 0; i < w.w * w.h; i++) { const v = 20 + 235 * wallGrey(w.p, i); id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); $('lpBox').appendChild(small); small.style.aspectRatio = w.across + '/' + w.down; }
   try {
     const P = await wallPages(w); if (WALL.open !== w) return; if (w.p && !wallSame(w, P.at)) { wallBad(w); $('lpBox').innerHTML = ''; $('lpBox').classList.add('hidden'); $('lpMsg').textContent = 'The small picture on the wall is not what stands in this book, so it is not shown.'; return; }
@@ -228,7 +223,7 @@ async function wallBook(fn) { const w = WALL.open; if (!w) return; try { const [
   const s = document.createElement('section'); s.id = 'lobPic'; s.className = 'sheet hidden'; s.setAttribute('aria-label', 'A picture of the gallery');
   s.innerHTML = '<div class="sh-head"><h2></h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="lpSub"></p><div id="lpBox"></div><p class="small" id="lpMsg" role="status"></p><button type="button" class="pri wide hidden" id="lpPlay">Play</button><div class="row two"><button type="button" class="pri" id="lpRead">Read</button><button type="button" id="lpWalk">Walk to the real book</button></div><div class="row"><button type="button" id="lpHang">Hang your own</button><button type="button" id="lpReport">Report this picture</button><button type="button" id="lpDown">Take it down</button></div><button type="button" class="wide" id="lpChange">Change how it hangs</button></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => goBack();
-  $('lpBox').onclick = e => { const b = $('lpBox'), c = b.querySelector('canvas'); if (!c) return; const r = c.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height; b.classList.toggle('big'); const q = c.getBoundingClientRect(), a = b.getBoundingClientRect(); b.scrollLeft = u * q.width - a.width / 2; b.scrollTop = v * q.height - a.height / 2; };
+  $('lpBox').onclick = e => { const b = $('lpBox'), c = b.querySelector('canvas'); if (!c || PINCH.busy) return; c.style.width = ''; const r = c.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height; b.classList.toggle('big'); const q = c.getBoundingClientRect(), a = b.getBoundingClientRect(); b.scrollLeft = u * q.width - a.width / 2; b.scrollTop = v * q.height - a.height / 2; };
   $('lpRead').onclick = () => wallBook(async (P, c, w) => { await openBookAt(c, { page: P.page, recipe: P.ref && P.ref.w ? null : c.r, runs: P.runs, start: true }); if (st.book && w.title) { st.book.name = w.title; readerHead(); } });
   $('lpWalk').onclick = () => wallBook(async (P, c, w) => { lobKeep(); standBefore(c, w.title); });
   $('lpPlay').onclick = () => WALL.open && wallPlay(WALL.open);
@@ -254,5 +249,5 @@ async function wallSample() {
   for (const [title, painter, nx, ny, f] of F) { const cols = nx * 80, lines = ny * 40, m = Math.max(nx, ny), rows = []; for (let l = 0; l < lines; l++) { let s = ''; for (let k = 0; k < cols; k++) s += S[Math.max(0, Math.min(16, Math.round(f((k + 0.5) / 80 / m, (l + 0.5) / 40 / m) * 16)))]; rows.push(s); if (l % 40 === 39) await startPause(); } const at = (x, y) => rows[y].charCodeAt(x) - 32, q = wallPreview(at, nx, ny); R.push(Object.assign(wallEntry({ id: 'sample' + R.length, title, painter, across: nx, down: ny, width: q.width, height: q.height, rows }), { p: q.preview })); }
   WALL.turn = {}; WALL.state = 'ok'; WALL.total = 12; WALL.pages = 1; wallHangAll(R); lobSigns(); return R.length;
 }
-window.BabelWall = { WALL, wallLoad, wallHang, wallPreview, wallPages, wallSame, wallOpen, wallSample, wallSharpen, wallTurn, wallPlay, FILM, filmStats, wallFilms };
+window.BabelWall = { WALL, wallLoad, wallHang, wallPreview, wallPages, wallSame, wallOpen, wallSample, wallTone, wallDraw, wallInk, wallTurn, wallPlay, FILM, filmStats, wallFilms };
 /*@/dev*/

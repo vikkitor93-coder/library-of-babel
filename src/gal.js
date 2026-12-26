@@ -37,7 +37,7 @@ const BabelGal = (function () {
     const c = document.createElement('canvas'); c.width = f.fw; c.height = f.fh; c.className = 'gal-film'; c.style.width = f.fw >= f.fh ? '240px' : Math.round(240 * f.fw / f.fh) + 'px'; const g = c.getContext('2d'), id = g.createImageData(f.fw, f.fh); let shown = -1, born = false;
     const draw = now => {
       if (born && !c.isConnected) return; born = born || c.isConnected; const k = shotAt(f, now);
-      if (k !== shown) { shown = k; c.dataset.shot = k; for (let i = 0; i < f.fw * f.fh; i++) { const b = f.dots[k * f.bytes + (i >> 1)], v = 20 + 235 * (i & 1 ? b & 15 : b >> 4) / 15; id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); }
+      if (k !== shown) { shown = k; c.dataset.shot = k; for (let i = 0; i < f.fw * f.fh; i++) { const b = f.dots[k * f.bytes + (i >> 1)], v = wallTone((i & 1 ? b & 15 : b >> 4) / 15); id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); }
       requestAnimationFrame(draw);
     };
     draw(performance.now()); return c;

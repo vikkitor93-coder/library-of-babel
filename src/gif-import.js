@@ -268,12 +268,12 @@
 
   /*@dev*/
   // a GIF made here, 16 frames in 16 greys: a head that turns, softly lit, with dark and light parts (paint-import.js draws it). Uncompressed LZW (a clear code before the table grows), which every reader takes
-  function testGif(n = 16, w = 180, h = 180) {
+  function testGif(n = 16, w = 180, h = 180, draw) { // draw(canvas, 0..1): another scene than the head
     const out = [...'GIF89a'].map(c => c.charCodeAt(0)), two = v => out.push(v & 255, v >> 8), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
     two(w); two(h); out.push(0xf3, 0, 0); for (let i = 0; i < 16; i++) out.push(i * 17, i * 17, i * 17);
     out.push(0x21, 0xff, 11, ...[...'NETSCAPE2.0'].map(c => c.charCodeAt(0)), 3, 1, 0, 0, 0);
     for (let f = 0; f < n; f++) {
-      P.testScene(c, f / n); const px = g.getImageData(0, 0, w, h).data;
+      (draw || P.testScene)(c, f / n); const px = g.getImageData(0, 0, w, h).data;
       out.push(0x21, 0xf9, 4, 4, 10, 0, 0, 0, 0x2c); two(0); two(0); two(w); two(h); out.push(0, 4);
       const data = []; let acc = 0, have = 0, run = 0; const code = c => { acc |= c << have; have += 5; while (have >= 8) { data.push(acc & 255); acc >>= 8; have -= 8; } };
       code(16); for (let i = 0; i < w * h; i++) { code(Math.max(0, Math.min(15, Math.round(px[i * 4] / 17 + ((i % w + (i / w | 0)) % 2 - 0.5) * 0.5)))); if (++run === 14) { code(16); run = 0; } } code(17); if (have) data.push(acc & 255);
