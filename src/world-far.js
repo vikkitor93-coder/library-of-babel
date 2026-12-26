@@ -278,7 +278,7 @@ float unhid(float ray, float mid, float r, float h) { return clamp(0.5 + 0.5 * m
 vec4 farGlobe(vec3 o, float side, float y0, float ta, float te, bool chasm, float hp) {
   vec2 u = vec2(y0 + uLampP[0].y - o.y, -side * uLampP[0].z - o.z), v = gD.yz; float v2 = dot(v, v), g2 = v2 + gD.x * gD.x, t = dot(u, v) / v2, px = max(t * length(gDX), 1e-4); if (t < ta || t > te || uLampP[0].w <= 0.0) return vec4(0.0);
   vec3 q = o + gD * t; float x = mod(q.x, uG.x), r = max(1.13 * clamp(0.05 + 2.0 * px, 0.092, 0.15), 0.85 * px), tn = side > 0.0 ? -1.0 : 1.0; if (side > 0.0) x = uG.x - x;
-  x += place.x * (uG.w - abs(q.z)) + place.y * (uLampP[0].x - 0.5 * uShelf.z) - uLampP[0].x; x -= uG.x * floor(x / uG.x + 0.5); x *= sqrt(v2 / g2);
+  x += place.x * (uG.w + uLampP[0].z) + place.y * (uLampP[0].x - 0.5 * uShelf.z) - uLampP[0].x; x -= uG.x * floor(x / uG.x + 0.5); x *= sqrt(v2 / g2);
   float y = (u.y * v.x - u.x * v.y) / sqrt(v2) * sign(v.y), d = length(vec2(x, y)), R = r + 0.85 * px; if (d > max(R, 0.3)) return vec4(0.0);      // nearly every pixel ends here
   float c = smoothstep(R, r - 0.85 * px, d) * (1.0 - 0.115 * px * px / (r * r)) / sqrt(1.0 + px * px * px * px * 82.0), rod = 0.0;
   if (px < 0.03 && d < 0.3) { // its collar, the rod and the rose at the ceiling, seen from any side
