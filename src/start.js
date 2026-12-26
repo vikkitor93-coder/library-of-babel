@@ -71,12 +71,12 @@ START.farQuick = window.__farMax || 700;   // the slowest of the ordinary shader
 START.farVer = (window.BABEL_BUILD && window.BABEL_BUILD.farVer) || '';
 const farPick = () => { const p = LS.get('farPick', 'auto'); return p === 'full' || p === 'simple' ? p : 'auto'; };
 const farNo = () => { const r = LS.get('farNo', null); return r && typeof r === 'object' ? r : null; };
-function farNote(to, hung, ms, v, part) {      // part: ms is what the far view alone takes (farCost), not a whole picture
+function farNote(to, hung, ms, v, part) {      // hung: true, or 'lost' (the chip dropped the picture). part: ms is what the far view alone takes (farCost), not a whole picture
   v = v === undefined ? START.farVer : v; const r = farNo(), same = r && r.v === v, n = { v, at: Date.now(), top: to - 1, n1: same && r.n1 || 0, n2: same && r.n2 || 0 };
-  if (hung) n['n' + to]++; else { n.slow = (same && r.slow || 0) + 1; n.ms = Math.round(ms || 0); if (part) n.part = 1; } LS.set('farNo', n);
+  if (hung === 'lost') { n.slow = (same && r.slow || 0) + 1; n.why = 'lost'; n.top = 0; } else if (hung) n['n' + to]++; else { n.slow = (same && r.slow || 0) + 1; n.ms = Math.round(ms || 0); if (part) n.part = 1; } LS.set('farNo', n);
 }
 const FARWAIT = [15 * 6e4, 864e5, 3 * 864e5, 7 * 864e5];      // after the first, second, third time it was too slow, and after every later one
-const farWait = r => r['n' + (r.top + 1)] > 0 ? 30 * 864e5 : FARWAIT[Math.min(r.slow || 1, 4) - 1];
+const farWait = r => r.why === 'lost' ? FARWAIT[Math.min(r.slow + 1, 4) - 1] : r['n' + (r.top + 1)] > 0 ? 30 * 864e5 : FARWAIT[Math.min(r.slow || 1, 4) - 1];      // a lost picture: a day at least
 function farAllowed() {      // the highest step Auto takes
   const r = farNo(); if (!r) return 2; const same = r.v === START.farVer; if (same && r.n1 >= 2) return 0;
   if (same && Date.now() - r.at < farWait(r)) return r.top; return same && r.n2 >= 2 ? 1 : 2;
@@ -90,7 +90,7 @@ const farRetrying = top => { const r = farNo(); return farPick() === 'auto' && !
 }
 if (HELD.far && farPick() !== 'full') { if (HELD.far.why === 'slow') farNote(1, false, 1000 / Math.max(0.2, HELD.far.fps || 1)); hold('far', null); }      // Auto has rules of its own
 if (HELD.far && HELD.far.v !== START.farVer) hold('far', null);      // other shaders: his choice is tried again
-const farReason = () => { const r = farNo(); return r && r['n' + (r.top + 1)] > 0 ? 'hung' : 'slow'; };
+const farReason = () => { const r = farNo(); return r && r.why === 'lost' ? 'lost' : r && r['n' + (r.top + 1)] > 0 ? 'hung' : 'slow'; };
 const farLimit = window.__farView ? 2 : farPick() === 'simple' ? 0 : HELD.far ? 0 : farPick() === 'full' ? (START.tries > 1 ? 0 : 2) : START.tries > 0 ? 0 : farAllowed();
 START.farTop = farLimit; START.farOff = farLimit === 0; START.farRetry = farRetrying(farLimit); if (farPick() === 'full') START.farQuick = 1e9;
 START.farWhy = HELD.far ? HELD.far.why : farLimit < 2 && farPick() === 'auto' ? (START.tries > 0 ? 'start' : farReason()) : '';      // why less is drawn than chosen (farSays)
@@ -103,21 +103,24 @@ const farAway = () => FAR.level > 1 || FARTRY.was === 'ok 1' ? 'ok 1' : null;   
 function farHidden() { if (!FARTRY.to) return; if (FARTRY.iv) farBeat(); clearInterval(FARTRY.iv); FARTRY.iv = 0; if (!FARTRY.stall) LS.set('farView', farAway()); }
 window.addEventListener('pagehide', farHidden);
 document.addEventListener('visibilitychange', () => { if (document.hidden) farHidden(); else if (FARTRY.to) { const s = FARTRY.stall; farMark(FARTRY.to); FARTRY.stall = s; } });
-// The picture was lost (safe.js). While a step was tried that counts like a hang; the second time in front of him with the real view up, too: it is left out from then on, and he is told
+// The picture was lost (safe.js). While a step was tried, or within a minute of the real view being put in place, that view is to blame (later: only the second time): it is left out from then on, he gets
+// exactly what he had before it (farBefore), and he is told
 function farLost(seen) {
-  const to = FARTRY.to || (seen && FAR.level && ++START.farLosses > 1 ? FAR.level : 0); FARTRY.gen++; FAR.made = {}; START.prep = null; if (!to || document.hidden) return; farNote(to, true); if (FARTRY.to) farUnmark(to > 1 ? 'ok 1' : null); START.farTop = farPick() === 'full' ? 0 : to - 1; START.farOff = true; START.farWhy = 'lost';
-  if (farPick() === 'full') hold('far', { why: 'lost', v: START.farVer }); setTimeout(() => toast('The graphics chip dropped the picture with the full far view, so the simple one is drawn. Menu, Picture quality, Full tries it again.', 8000), 1500);
+  const to = FARTRY.to || (seen && FAR.level && (performance.now() - START.putAt < 60000 || ++START.farLosses > 1) ? FAR.level : 0); FARTRY.gen++; FAR.made = {}; START.prep = null; if (!to || document.hidden) return; farNote(to, 'lost'); if (FARTRY.to) farUnmark(to > 1 ? 'ok 1' : null); START.farTop = 0; START.farOff = true; START.farWhy = 'lost';
+  if (farPick() === 'full') hold('far', { why: 'lost', v: START.farVer }); START.lostSay = 'The graphics chip dropped the picture with the full view, so you have the view from before it again.';
 }
 START.farLosses = 0; FAR.made = {};      // made: what each step that is ready costs, in ms for a million rays. One that is ready is put in place at once
-function farPut(to) { FAR.level = to; FAR.full = to > 1; LK.fit = true; FAR.mesh.material = to > 1 ? FAR.mat : to ? FAR.lite : FAR.easy; START.farN = 0; }
+function farPut(to) { if (to !== FAR.level) { START.putAt = performance.now(); viewNote('far view: ' + ['simple', 'full without fine detail', 'full'][to]); } FAR.level = to; FAR.full = to > 1; LK.fit = true; FAR.mesh.material = to > 1 ? FAR.mat : to ? FAR.lite : FAR.easy; START.farN = 0; }
 function farDrop() { FARTRY.gen++; START.prep = null; if (FARTRY.to) farUnmark(FARTRY.was); }      // whatever is being prepared or tried lets go at its next breath
 const farBusy = () => !SAFE.on && (FAR.level || 0) < START.farTop && (!!START.prep || FAR.asked && farPick() === 'full');
 function farSimple() {
-  START.farTop = 0; START.farOff = true; farDrop(); if (!FAR.mesh || !FAR.level) return; farPut(0); LK.farCap = START.easyCap;
+  START.farTop = 0; START.farOff = true; farDrop(); if (!FAR.mesh || !FAR.level) return; farPut(0); LK.farCap = START.easyCap; farBefore();
 }
+// Auto had to draw coarser for the real far view: without it, at once as fine as before
+function farBefore() { const b = START.before, A = LK.auto; START.before = null; if (b == null || LK.quality !== 'Auto') return false; Object.assign(A, { i: Math.max(A.i, b), cap: LKA.length - 1, capT: 0, fail: false, n: 0, sum: 0, good: 0, wait: 1.5 }); lkApplyQ(LKA[A.i]); return true; }
 // Far view under Picture quality. What is tapped last counts: anything else that is under way ends by itself
 function farChoose(p) {
-  LS.set('farPick', p); hold('far', null); START.farWhy = ''; goodTouched('far'); if (p === 'simple') { farSimple(); return; }
+  viewNote('tapped: far view ' + p); LS.set('farPick', p); hold('far', null); START.farWhy = ''; goodTouched('far'); if (p === 'simple') { farSimple(); return; }
   if (SAFE.on && LK.quality !== 'Safe') leaveSafe();      // Safe because of a fault: he wants to try again
   if (p === 'auto') { const seen = START.farSeen > 33 ? START.farSeen : 0, ms = seen || (START.farMs > START.farMax ? START.farMs : 0); if (FAR.level && ms) { farBack(ms, true, !seen); return; } }
   const top = p === 'full' ? 2 : Math.max(FAR.level || 0, farAllowed()); START.farTop = top; START.farOff = top === 0; START.farQuick = p === 'full' ? 1e9 : window.__farMax || 700; START.farRetry = farRetrying(top); START.farN = 0; if (p === 'auto' && top < 2) START.farWhy = farReason();
@@ -166,7 +169,7 @@ async function farCost(M) {
   const w = Math.max(64, Math.round(LK.vw() * LK.prFor(LKA[0].pr))), h = Math.max(64, Math.round(LK.vh() * LK.prFor(LKA[0].pr))), rt = renderer.capabilities.isWebGL2 ? new THREE.WebGLMultisampleRenderTarget(w, h, { stencilBuffer: true }) : new THREE.WebGLRenderTarget(w, h); if (rt.samples) rt.samples = 4;
   const cam = new THREE.PerspectiveCamera(T.fov, w / h, 0.05, 900); cam.rotation.order = 'YXZ'; const s = st.z > 0 ? 1 : -1; cam.position.set(12, 1.62, s * (railZ() + 0.4)); cam.rotation.set(0.1, s > 0 ? 0.35 : Math.PI + 0.35, 0);
   START.testing = true; await useOnce(M, rt, cam); let best = 1e9, n = 4; const run = async () => { const t = performance.now(); for (let k = 0; k < n; k++) drawOnce(M, rt, cam); await chipDone(60000); return (performance.now() - t) / n; };
-  if (LOB.on) { n = 1; const one = await run(); if (one < 25) n = 4; else best = one; }      // he walks about in the lobby meanwhile: four at once only where that is quick
+  n = 1; const one = await run(); if (one < 25) n = 4; else best = one;      // four at once only where one is quick: a chip has a time limit for one job, and drops the picture when it is over
   for (let i = n > 1 ? 0 : 1; i < 3; i++) { best = Math.min(best, await run()); if (best > 400) break; if (LOB.on) await new Promise(r => setTimeout(r, 60)); } rt.dispose(); START.testing = false; return best / (w * h / 1e6);
 }
 const farRays = i => { const q = i < 0 ? LK.q : LKA[i], p = LK.prFor(q.pr); return LK.vw() * LK.vh() * p * p / 1e6 * (q.ns || 1); };      // rays of a full picture at a step of Auto, in millions
@@ -196,7 +199,7 @@ async function farStep(to) {
   if (r.why) { if (mine) { hold('far', { why: r.why, v: START.farVer }); toast(r.why === 'broken' ? 'The graphics driver of this device could not build the full view. The simple one stays.' : 'The full view was not ready after five minutes. The simple one stays.', 7000); } return no(r.why, r.why); }
   const need = START.farMs = Math.round(r.cost * farRays(LK.quality === 'Auto' ? 0 : -1) * 10) / 10;
   if (!mine && need > START.farMax) { farNote(to, false, need, undefined, true); farUnmark(FAR.level ? 'ok 1' : null); return no('looking across it would cost ' + Math.round(need) + ' ms a picture', 'slow'); }      // his own choice is never refused for being slow
-  LK.farCap = farCapOf(r.cost); if (LK.quality === 'Auto') { LK.auto.i = Math.min(LK.auto.i, LK.farCap); Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 1.5 }); lkApplyQ(LKA[LK.auto.i]); }      // the size of the picture first, then the new view
+  if (!FAR.level && LK.quality === 'Auto') START.before = LK.auto.i; LK.farCap = farCapOf(r.cost); if (LK.quality === 'Auto') { LK.auto.i = Math.min(LK.auto.i, LK.farCap); Object.assign(LK.auto, { n: 0, sum: 0, good: 0, wait: 1.5 }); lkApplyQ(LKA[LK.auto.i]); }      // the size of the picture first, then the new view
   if (was !== 'ok 2' && !FARTRY.to) farMark(to); farPut(to); START.farOff = to < 2; START.farSeen = 0; START.prep = null; const t = performance.now(), n0 = GOOD.drawn;
   while (START.farN <= (window.__farMax ? -1 : 30) && FAR.level === to && !SAFE.on && !gone() && was !== 'ok 2') {      // thirty pictures with it before the next step. His own choice waits for a few only
     const s = performance.now() - t; if (mine && to === 1 && (s > 3000 || GOOD.drawn - n0 > 6) || START.farN > 8 && s > 10000) break; await new Promise(q => setTimeout(q, 200)); }
@@ -248,7 +251,7 @@ async function drawEach() {
 }
 // ---------- when the library is ready, and when he goes in ----------
 async function bootDone() {
-  lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
+  viewNote('start, version ' + RELEASE + (START.tries ? ', the last start did not finish' : ''));   lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
   // how long does one small picture take here?
   let ms = 0; if (!SAFE.on) { const pr = T.pr, q = LK.q; T.pr = Math.min(pr, 0.5); LK.outPlain = true; resize(); const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; T.pr = pr; LK.outPlain = false; resize(); }
   if (!SAFE.on) { START.easyCost = await farCost(new THREE.Mesh(FAR.mesh.geometry, FAR.easy)); LK.farCap = START.easyCap = farCapOf(START.easyCost); setTimeout(farFull, 1500); }

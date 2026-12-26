@@ -265,10 +265,12 @@ function cullOut() { const l = CULL.list; for (let i = 0; i < l.length; i += 4) 
 // three.js r128 describes the vertex data of every instanced mesh anew in each picture, because the list of places could be another one: about 15 calls to the
 // driver per mesh, the largest single part of our own work. We know which list was used last (it is noted when the mesh has really been drawn). If it is the
 // same, the mesh says 'yes' in a way three.js reads as instanced but not as changed: 1 instead of true.
-function leanNote(r, sc, cam, geo, mat) { geo.userData.last = { m: this.instanceMatrix, c: this.instanceColor, mat, v: mat.version }; }
+// The note holds only for the memory it was made in: after a lost picture three.js starts with new books (renderer.properties), and what is still to be built must be asked for as 'true',
+// or its shader is built for a single thing, not for many
+function leanNote(r, sc, cam, geo, mat) { geo.userData.last = { m: this.instanceMatrix, c: this.instanceColor, mat, v: mat.version, p: r.properties }; }
 function leanIn(m) {
   if (!Object.prototype.hasOwnProperty.call(m, 'onAfterRender')) { m.onAfterRender = leanNote; return; } const k = m.geometry.userData.last, t = m.material;
-  if (!k || CULL.plain || Array.isArray(t) || t.transparent || k.m !== m.instanceMatrix || k.c !== m.instanceColor || k.mat !== t || k.v !== t.version || CULL.twice.has(m.geometry) || renderer.properties.get(t).instancing !== true) return; m.isInstancedMesh = 1; CULL.lean.push(m);
+  if (!k || k.p !== renderer.properties || CULL.plain || Array.isArray(t) || t.transparent || k.m !== m.instanceMatrix || k.c !== m.instanceColor || k.mat !== t || k.v !== t.version || CULL.twice.has(m.geometry) || renderer.properties.get(t).instancing !== true) return; m.isInstancedMesh = 1; CULL.lean.push(m);
 }
 function leanShared() { const seen = new Set(); CULL.twice = new Set(); scene.traverse(m => { if (!m.isInstancedMesh || NPC.parts && NPC.parts.includes(m)) return; if (seen.has(m.geometry)) CULL.twice.add(m.geometry); seen.add(m.geometry); }); }   // one shape in two meshes: always described anew
 function init3D() {
