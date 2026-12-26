@@ -15,9 +15,9 @@
 ^src/lobby-show\.js$                   : body-stand body-cost
 ^src/lobby-(mirror|look)\.js$          : lobby-mirror mp lobby lobbyclick lobby-freeze
 ^src/lobby\.css$                       : lobby-phone lobbyclick
-^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire endwall endcap
-^src/look\.js$                         : world speed turn lod start moire
-^src/far-check\.js$|^test/moirekit\.js$ : moire
+^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire endwall endcap lamps
+^src/look\.js$                         : world speed turn lod start moire lamps
+^src/far-check\.js$|^test/moirekit\.js$ : moire lamps
 ^src/(faces|foot)\.js$                 : world ends
 ^src/foot\.js$                          : door
 ^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
