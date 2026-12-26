@@ -40,7 +40,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only sharp-wall,letterpic,paint-import,paint,wholebook,ui,lobby-phone-a,lobby-pc-a,lobby-phone-gep,lobby-pc-gep,hang-gif,hang-touch,hang-pc,hang-own,gif-gallery,paint-share,lost-simple,lost-full,lost-fault,safe-look,site,smoke,comments,lens --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only sharp-own,sharp-wall,sharp-lost,hang-sum,hang-touch,hang-pc,hang-photo,hang-gif,hang-own,gif-gallery,paint-share,paint-import,letterpic,wholebook,lobby-phone-a,lobby-pc-a,lobby-phone-gep,lobby-pc-gep,lost-simple,lost-fault,safe-look,site,smoke,comments --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash

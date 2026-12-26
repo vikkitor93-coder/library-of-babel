@@ -715,12 +715,13 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
       const hang = Object.assign({ title: name, painter }, src.hang());
       if (!up) {
         if (!(id = await src.local(hang))) throw new Error('it could not be kept on this device');
-        msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
+        msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true; recEvent('use', 'hung');
       } else {
         const code = await src.code(); if (code == null) { msg('Not sent.'); return; }
         if (!galCode(code)) { msg(galField('code')); return; }
         msg('Sending\u2026'); const old = first.old, { status, j } = await hangSend(Object.assign({ code }, hang, src.extra()), wallStyleNo(src.style), old).catch(e => { throw Object.assign(e, { quiet: true }); });
         if (status !== 200) { msg(j.error === 'bad_field' ? galField(j.field) : old && j.error === 'slow_down' ? 'That is enough for today: ten changes a day. Try again tomorrow.' : HANGSAYS[j.error] || GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
+        if (!old && (j.status === 'shown' || j.status === 'waiting')) recEvent('use', 'hung');   // a change of one that hangs is not one more
         if (j.status === 'shown' || old) wallFresh(old && WALL.page); if (j.id && hangKeys.find(j.id) && j.mine) id = j.id;
         msg(j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : j.mine === false && j.status === 'shown' ? hangKeys.find(j.id) ? 'This picture of yours hangs here already. Tap it to change how it hangs.' : 'Somebody hung this same picture before. It hangs once.' : old ? j.status === 'shown' ? 'It hangs like this now. Others see it within a minute.' : 'Sent. It is off the wall until the owner has looked at it. Then it hangs in its place again.' : j.status === 'shown' ? 'It hangs in the lobby now.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
