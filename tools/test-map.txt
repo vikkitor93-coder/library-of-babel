@@ -1,6 +1,8 @@
 # Which tests a changed file needs in the quick check:   pattern (regular expression on the path) : tests
 # A test name stands for itself and its parts (lobby = every lobby-phone-*, lobby-pc-*). "full" = everything. "-" = none beyond the usual.
 # A file that no line matches gets everything. Every line that matches counts. Made from what each test loads and uses; keep it up to date.
+^src/(profile|keys)\.js$                  : profile found front-read site
+^src/(app|front|front-page|mybooks|store|found|lobby-mp)\.js$ : profile
 ^src/lobby\.js$                        : lobby lobbyclick
 ^src/lobby-(geo|gi|draw)\.js$          : lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze
 ^src/lobby-(bake|edit)\.js$            : lobby-phone-gep lobby-pc-gep lobby-mirror
@@ -12,6 +14,7 @@
 ^src/look\.js$                         : world speed turn lod start moire
 ^src/far-check\.js$|^test/moirekit\.js$ : moire
 ^src/(faces|foot)\.js$                 : world ends
+^src/foot\.js$                          : door
 ^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
 ^test/popkit\.js$                       : pop
 ^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc r3 lod
@@ -44,13 +47,13 @@
 ^src/map\.js$                          : mapfix edges-map
 ^src/(math|worker|rows-math)\.js$      : address numbers rows share
 ^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
-^src/(start|safe)\.js$                 : start freeze first
-^src/speed\.js$                        : speed turn
-^src/time\.js$                         : time mp-first
+^src/(start|safe)\.js$                 : start freeze first far-marks
+^src/speed\.js$                        : speed turn start freeze
+^src/time\.js$                           : time mp-first npc lobby-phone-a
 ^src/(app\.js|shell\.html)$            : ui run front-read first site lens
 ^src/(editor|publish)\.js$             : site door
 ^src/art-(gi|img)\.js$                 : world lod lobby-phone-a
-^build\.py$                            : site door
+^build\.py$                            : site door start
 ^servers/                              : door-worker books-worker found-worker store-runtime door found
 ^vendor/                               : full
 ^test/slow\.js$                        : freeze turn lobby-freeze

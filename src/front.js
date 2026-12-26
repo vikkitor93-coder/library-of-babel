@@ -256,7 +256,7 @@ new MutationObserver(() => { if ($('askSheet').classList.contains('hidden') && a
 const OWN = new Map();
 async function ownPut(id, src) { OWN.set(id, src); if (await IDB.put('own:' + id, src) && await IDB.get('own:' + id) === src) return true; return LS.set('own.' + id, src); }
 FP.ownText = async id => { let s = OWN.get(id); if (s == null) s = await IDB.get('own:' + id); if (s == null) s = LS.get('own.' + id, null); if (s == null) throw new Error('the text is no longer on this phone'); OWN.set(id, s); return s; };
-function ownDrop(id) { OWN.delete(id); IDB.del('own:' + id); try { localStorage.removeItem('babel.look2.own.' + id); } catch (e) { } }
+function ownDrop(id) { OWN.delete(id); IDB.del('own:' + id); try { if (!BabelKeys.frozen) localStorage.removeItem(BabelKeys.ls('own.' + id)); } catch (e) { } }
 FP.editText = (id, lang) => FP.ownText(id + ':' + lang);   // a book of the page whose text he changed
 
 // ---------- Your Life ----------
