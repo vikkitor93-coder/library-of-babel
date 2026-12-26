@@ -2340,7 +2340,8 @@ canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#00
       $("login").hidden = true;
       $("panel").hidden = false;
       if (first) limits();
-    }).then(names);
+      names();
+    });
   }
 
   var resetAt = 0, skew = 0, reading = false;
@@ -2825,7 +2826,7 @@ function load() {
     mark.textContent = "Mark all " + fresh + " NEW as seen";
     rebuild.hidden = !data.wrong;
     say.textContent = data.wrong ? "The wall does not match the saved paintings (" + data.wrong + "). Rebuild it." : "";
-  }).then(fload).then(nload);
+  }).then(function () { nload(); return fload(); });
 }
 
 var resetAt = 0, skew = 0, reading = false;

@@ -62,7 +62,7 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     let mine = await stored(p); ok(n + 'taken, and kept with its secret', (await text(p, '#nmNow')) === 'my-novel leads to this book.' && mine.length === 1 && mine[0].name === 'my-novel' && mine[0].st === 'ok' && /^[0-9a-f]{32}$/.test(mine[0].secret) && (await get('my-novel')).code === mine[0].code, [await text(p, '#nmNow'), mine]);
     await shot(p, 'taken', size);
     await p.click('#nmCopyName'); ok(n + 'Copy name', await clip(p) === 'my-novel', await clip(p));
-    await p.click('#nmCopyLink'); ok(n + 'Copy link', await clip(p) === SITE + '#name=my-novel', await clip(p));
+    await p.click('#nmCopyLink'); ok(n + 'Copy link', await clip(p) === SITE + 'hall.html#name=my-novel', await clip(p));
     ok(n + 'nothing is wider than the screen', await E(p, () => { const b = document.querySelector('#nameSheet .sh-body'); return b.scrollWidth <= b.clientWidth; }));
 
     // ---------- a friend: the link ----------
@@ -75,12 +75,14 @@ const SIZES = [['phone', 360, 740, true], ['pc', 1280, 800, false]].filter(s => 
     ok(n + 'a name that is not there: a plain sentence', await text(q, '#gMsg') === 'No book has the name no-such-book yet.', await text(q, '#gMsg')); await shot(q, 'unknown', size);
     await goBox(q, 'ABCD-EFGH'); await until(q, () => !/^(|Working\u2026)$/.test(document.getElementById('gMsg').textContent));
     ok(n + 'a damaged code is still called that', /not a share code/.test(await text(q, '#gMsg')), await text(q, '#gMsg'));
-    // ---------- the ledger's page of doors ----------
-    await openBook(q, 1, 3, 0); await home(q); await E(q, () => BabelTests.st && BabelLedger.openIt(3)); await until(q, () => BabelLedger.open > 0.98 && !!BabelLedger.screenOf(3, 129, 423)); await wait(400);
-    const at = await E(q, () => BabelLedger.screenOf(3, 129, 423)); if (size[3]) await q.touchscreen.tap(at[0], at[1]); else await q.mouse.click(at[0], at[1]);
-    await until(q, () => { const i = document.getElementById('ldInput'); return i && i.style.display === 'block'; }); await q.fill('#ldInput', 'my-novel'); await q.press('#ldInput', 'Enter'); await reading(q);
-    ok(n + 'the name written on the page of doors', JSON.stringify(await where(q)) === JSON.stringify(there), await where(q));
     await q.context().close();
+    // ---------- the ledger's page of doors ----------
+    const d = await fresh(size, SITE + 'hall.html?front=library'); await until(d, () => !FP.on && !!window.BabelLedger && !document.querySelector('.sheet:not(.hidden)'));
+    await until(d, () => !!BabelLedger.openIt(3)); await until(d, () => BabelLedger.open > 0.98 && !!BabelLedger.screenOf(3, 129, 423)); await wait(600);
+    const at = await E(d, () => BabelLedger.screenOf(3, 129, 423)); if (size[3]) await d.touchscreen.tap(at[0], at[1]); else await d.mouse.click(at[0], at[1]);
+    await until(d, () => { const i = document.getElementById('ldInput'); return i && i.style.display === 'block'; }); await d.fill('#ldInput', 'my-novel'); await d.press('#ldInput', 'Enter'); await reading(d);
+    ok(n + 'the name written on the page of doors', JSON.stringify(await where(d)) === JSON.stringify(there), await where(d));
+    await d.context().close();
     // the public page itself (no dev handles)
     const pub = await fresh(size, SITE + '#name=my-novel'); await until(pub, () => !!document.querySelector('#shNote button')); await pub.click('#shNote button'); await reading(pub);
     ok(n + 'the public page opens the link too', (await text(pub, '#pageText')).slice(0, 200) === there.text); await pub.context().close();

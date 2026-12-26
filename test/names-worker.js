@@ -84,7 +84,8 @@ const LONG = '~ABCDEFGH~' + S.encode({ at: true, own: true, page: 3 }, '8x1600')
   // ---------- two at the same moment ----------
   await fresh();
   let two = await Promise.all([take('same-name', place(1), secret(1)), take('same-name', place(2), secret(2))]);
-  ok('two at once in one place: the first has it, the second is told', two[0].status === 200 && two[1].status === 409 && (await get('same-name')).code === place(1), two.map(x => x.j));
+  const won = two.findIndex(x => x.status === 200);
+  ok('two at once in one place: one has it, the other is told', won >= 0 && two[1 - won].status === 409 && (await get('same-name')).code === place(1 + won), two.map(x => x.j));
   // two places of the store, neither seeing the other's writing for a while: KV shows what was there before
   await fresh(); const seen = new Map(); let lag = true;
   const view = own => ({ get: async (k, o) => (lag && seen.get(k) && !seen.get(k).has(own) ? null : kv.get(k, o)), put: async (k, v, o) => { (seen.get(k) || seen.set(k, new Set()).get(k)).add(own); return kv.put(k, v, o); }, getWithMetadata: (...a) => kv.getWithMetadata(...a), delete: k => kv.delete(k), list: o => kv.list(o) });
