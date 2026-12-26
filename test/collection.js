@@ -157,7 +157,7 @@ function opened(u) {
       ok(n + '"Just look" reads a book and keeps nothing', await nothing(D));
       // the book alone is on the screen: the collection does not lie over it
       await D.waitForTimeout(500);
-      const at = await E(D, () => { const r = document.querySelector('#reader [data-close]').getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { vis: [...document.querySelectorAll('.sheet:not(.hidden)')].map(e => e.id), nav: navStack.slice(), top: t && (t.closest('section, div[id]') || t).id, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) }; });
+      const at = await E(D, () => { const r = document.querySelector('#reader [data-close]').getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { vis: [...document.querySelectorAll('.sheet:not(.hidden)')].map(e => e.id), top: t && (t.closest('section, div[id]') || t).id, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) }; });
       ok(n + 'the open book is on top', at.vis.join() === 'reader' && at.top === 'reader', at);
       if (at.top !== 'reader') console.log('FAIL at ' + JSON.stringify(at));
       await D.locator('#reader [data-close]').first().click(); await D.waitForTimeout(400); ok(n + 'and closing the book leads back to the collection', /Family books/.test(await screen(D)));

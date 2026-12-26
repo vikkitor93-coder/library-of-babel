@@ -38,7 +38,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only coll-phone --shard ${{ matrix.part }}/1 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only coll-phone,coll-pc --shard ${{ matrix.part }}/1 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash

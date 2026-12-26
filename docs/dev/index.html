@@ -2559,7 +2559,8 @@ const BabelColl = (function () {
   const h = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const k in attrs || {}) if (k === 'onclick') e.onclick = attrs[k]; else e.setAttribute(k, attrs[k]); for (const c of kids) if (c != null && c !== false) e.append(c); return e; };
   const size = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
   const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
-  const inApp = () => !!(window.FP && FP.ready && typeof openSheet === 'function');
+  // the game's own script is closed to this one: what it can do for this screen it hands over itself (C.app, coll-app.js)
+  const inApp = () => !!(window.FP && FP.ready && C.app);
   function screen() {
     if (el) return el;
     document.head.append(h('style', null, '#collIn{z-index:58}#collIn .card{overflow-wrap:anywhere}#collIn h3{margin:0 0 4px;font:500 24px/1.25 var(--cond)}#collIn p{margin:6px 0}#collIn button.wide{display:block;width:100%;min-height:48px;margin-top:9px}#collIn ul{list-style:none;margin:0;padding:0}#collIn li{display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:34px;padding:4px 0;border-top:1px solid rgba(90,70,40,.22);font:400 16px/1.35 var(--cond)}#collIn li small{flex:none;font-size:14px;color:var(--mute)}#collIn li button{min-height:44px;min-width:64px}#collIn progress{width:100%}#collIn input{width:100%}#collIn button.pri{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 30%,rgba(0,0,0,.16)),#8f5145;border-color:#6b3930;color:#fdf6e6}'));
@@ -2568,13 +2569,12 @@ const BabelColl = (function () {
     el.querySelector('[data-close]').onclick = close; document.body.append(el); return el;
   }
   const body = () => screen().querySelector('.sh-body');
-  function open() { screen(); if (inApp()) openSheet('collIn'); else el.classList.remove('hidden'); }
+  function open() { screen(); if (inApp()) C.app.open(); else el.classList.remove('hidden'); }
   function close() {
     turn++; if (J) J.stop = true; state = null; C.wanted = null;
-    if (inApp() && navOpen().includes('collIn')) closeSheet('collIn'); else if (el) el.classList.add('hidden');
+    if (!(inApp() && C.app.shut()) && el) el.classList.add('hidden');
     if (C.app && C.app.closed) C.app.closed();
   }
-  const navOpen = () => (typeof navStack !== 'undefined' ? navStack : []);
   function show(...kids) { body().replaceChildren(h('div', { class: 'card' }, ...kids)); body().scrollTop = 0; }
   function busy(words) {
     J = F.job(); const bar = h('progress', { max: '1', value: '0' }); J.say = f => { bar.value = f; };
@@ -2582,7 +2582,7 @@ const BabelColl = (function () {
   }
   function failed(e, again) {
     const why = e.why || 'This could not be opened: ' + e.message + NOT;
-    if (!e.why && typeof logError === 'function') logError('Collection: ' + e.message);
+    if (!e.why && C.app) C.app.log('Collection: ' + e.message);
     state = { error: why }; show(h('p', { role: 'alert', id: 'clWhy' }, why), again && h('button', { type: 'button', class: 'wide pri', onclick: again }, 'Try again'), h('button', { type: 'button', class: 'wide', onclick: close }, 'Close'));
   }
   // get: () -> the file. done: called once it is shown
@@ -17283,7 +17283,7 @@ window.BabelProfile = BabelProfile;
       C.open(); showBook(b, { start: true });
     } catch (e) { if (!e.cancelled) toast('This book could not be opened: ' + (e.why || e.message), 4000); }
   }
-  C.app = { keep, look: lookAt, closed: () => { for (const k of Object.keys(FP.at)) if (k.startsWith('look|')) delete FP.at[k]; LS.set('read', FP.at); } };
+  C.app = { keep, look: lookAt, open: () => openSheet('collIn'), shut: () => { if (!navStack.includes('collIn')) return false; closeSheet('collIn'); return true; }, log: logError, closed: () => { for (const k of Object.keys(FP.at)) if (k.startsWith('look|')) delete FP.at[k]; LS.set('read', FP.at); } };
   if (C.wanted) { const [what, s, i] = C.wanted; C.wanted = null; C.app[what](s, i); }
 
   async function removeShelf(row) {

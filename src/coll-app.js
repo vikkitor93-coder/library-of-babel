@@ -212,7 +212,7 @@
       C.open(); showBook(b, { start: true });
     } catch (e) { if (!e.cancelled) toast('This book could not be opened: ' + (e.why || e.message), 4000); }
   }
-  C.app = { keep, look: lookAt, closed: () => { for (const k of Object.keys(FP.at)) if (k.startsWith('look|')) delete FP.at[k]; LS.set('read', FP.at); } };
+  C.app = { keep, look: lookAt, open: () => openSheet('collIn'), shut: () => { if (!navStack.includes('collIn')) return false; closeSheet('collIn'); return true; }, log: logError, closed: () => { for (const k of Object.keys(FP.at)) if (k.startsWith('look|')) delete FP.at[k]; LS.set('read', FP.at); } };
   if (C.wanted) { const [what, s, i] = C.wanted; C.wanted = null; C.app[what](s, i); }
 
   async function removeShelf(row) {
