@@ -21,9 +21,9 @@
 ^src/lobby-show\.js$                   : body-stand body-cost
 ^src/lobby-(mirror|look)\.js$          : lobby-mirror mp lobby lobbyclick lobby-freeze
 ^src/lobby\.css$                       : lobby-phone lobbyclick notes
-^src/(world|world-far)\.js$            : lost safe-look world ends bottom lod turn speed pop moire endwall endcap lamps
-^src/look\.js$                         : lost safe-look world speed turn lod start moire lamps
-^src/far-check\.js$|^test/moirekit\.js$ : moire lamps
+^src/(world|world-far)\.js$            : lost safe-look world ends bottom lod turn speed pop moire endwall endcap lamps nightzoom
+^src/look\.js$                         : lost safe-look world speed turn lod start moire lamps nightzoom
+^src/far-check\.js$|^test/moirekit\.js$ : moire lamps nightzoom
 ^src/(faces|foot)\.js$                 : world ends
 ^src/foot\.js$                          : door
 ^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
@@ -39,6 +39,10 @@
 ^src/play\.js$                         : ui run lens pinch jumpcurve
 ^src/sound\.js$                        : sound
 ^src/(books|voice)\.js$                : ui easyread titles pinch
+^src/(search|word)\.(js|css)$           : seek search word easyread ui
+^src/(books|front|front-type)\.js$      : search word
+^src/play\.js$                          : search-pc word-phone
+^src/worker\.js$                        : seek
 ^src/(front|front-page|front-life)\.js$|^src/front\.css$ : front-read front-codes hover first
 ^src/first(-app)?\.(js|css)$|^src/first/ : first first-fit front-read hover start freeze found
 ^src/front-(type|books)\.js$|^books/   : front-type front-tales front-read

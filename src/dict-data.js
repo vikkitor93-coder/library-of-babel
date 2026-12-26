@@ -93,9 +93,9 @@ ln|Lingala|lingála|2|Congo|1680|1|||1||7|7
 wo|Wolof||2|Senegal, Gambia|1034|1|||1||7|7
 nv|Navajo|Diné bizaad|3|United States|9938|1|||||7|7
 nci|Nahuatl (Classical)|Nāhuatlahtōlli|3|Mexico|3029|1|||||7|7
-ht|Haitian Creole|kreyòl ayisyen|3|Haiti|2747|1|||||7|5
+ht|Haitian Creole|kreyòl ayisyen|3|Haiti|2747|1|||||7|7
 chr|Cherokee|ᏣᎳᎩ|3|United States|3297|1||1|||7|7
-oj|Ojibwe|Anishinaabemowin|3|Canada, United States|1998|1|||||7|7
+oj|Ojibwe|Anishinaabemowin|3|Canada, United States|1998|1|||||7|5
 kl|Greenlandic|kalaallisut|3|Greenland|3049|1|||||7|7
 qu|Quechua|Runasimi|4|Peru, Bolivia, Ecuador|2844|1|||||7|4
 gug|Guarani|avañeʼẽ|4|Paraguay, Bolivia|2513|1||||1|1|7
