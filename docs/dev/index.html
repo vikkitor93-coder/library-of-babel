@@ -11309,7 +11309,7 @@ function npcRender() {
   LK.U.uPRef.value.set(st.x, st.y); LK.U.uPFade.value.set(x1, 1 / (x1 - x0), (FR + 1) * H - 0.1, 1 / (H - 0.2)); LK.U.uPT.value = npcClock();
   const px = st.x - ox, py = st.y - oy, pz = st.z, side = sideOf(st.z), jump = NPC.lastTime == null || Math.abs(time - NPC.lastTime) > 0.5; let bath = false; NPC.lastTime = time;
   for (const e of NPC.list) {
-    if (jump) { e.stale = true; approxPos(e, time); }      // another hour (sleep, a long look elsewhere): where everyone is now. Whoever can be seen or is close is worked out in this picture, the others in the next few, or when they come into view
+    if (jump) e.stale = true; if (jump || !e.posed && (NPC.frame + e.idx) % 32 === 0) approxPos(e, time);      // another hour (sleep, a long look elsewhere): where everyone is now
     const dx = e.wx - px, dy = e.wy - py, dz = e.wz - pz, d2 = dx * dx + dy * dy * 4 + dz * dz;
     _sph.center.set(e.wx + ox, e.wy + oy, e.wz); _sph.radius = 1.6; const vis = !camera || _frus.intersectsSphere(_sph);
     const close = d2 < 30 * 30 || (vis && e.near2); e.near = close; e.vis = vis; e.d2 = d2; e.d3 = dx * dx + dy * dy + dz * dz;
@@ -11317,7 +11317,8 @@ function npcRender() {
     // close: every frame; in view: every 3rd; out of view: every 8th (so nobody is far from where they should be when they come into view).
     // someone who keeps their place (reading, sitting, asleep) and is 10 m away or out of view: a third of that, until the moment they get up
     const q = e.state && e.state.until > e.state.m + time - e.t && (e.d3 > 100 * LENS.k * LENS.k || !vis) ? 3 : 1, turn = NPC.frame + e.idx;
-    if (e.stale && (vis || close || turn % 6 === 0) || (close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) poseEntry(e, time, close);
+    if (e.stale) { e.stale = false; if (vis || close) poseEntry(e, time, close); else if (e.posed) { hidePerson(e.idx); e.posed = false; } }      // after such a jump whoever can be seen or is close is worked out at once, the others when they come into view
+    else if ((close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) poseEntry(e, time, close);
     if (e.state && e.state.pose === 'toilet' && e.si === 0 && e.fi === 0 && e.side === side) bath = true;
   }
   npcNear(time); npcFill(); farpTick(time);
