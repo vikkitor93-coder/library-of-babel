@@ -161,7 +161,7 @@ const LDP = {
     pgHot(P, area.x, area.y, area.w, area.h, () => ledWrite(P.page, area, LEDG.findText || '', ledFind, 'Words to find'));
     const f = LEDG.found;
     if (LEDG.finding) { pgSlip(g, 34, 184, 236, 60, -1); pgT(g, P, 'Looking\u2026', 60, 222, 22, { c: LDI.soft }); return; }
-    if (!f) { if (!txt) pgWrap(g, P, 'Every book is here, so some book holds any words at all. The slip tells you where.', 28, 222, 19, 244, 25, { c: LDI.soft }); return; }
+    if (!f) { if (!txt) pgWrap(g, P, 'Every book is here, so some book holds any words at all. The slip tells you where.', 28, 222, 19, 244, 25, { c: LDI.soft }); if (window.BabelDict) { pgWrap(g, P, 'And to know what a word means:', 28, 330, 19, 244, 25, { c: LDI.soft }); pgBox(g, P, 28, 346, 150, 28, 'Dictionaries', () => { ledClose(true); BabelDict.list(); }, -1, 15); } return; }
     const v = f.vols[0], c = v.coords, pg = Math.floor(f.start / BM.PAGE) + 1, rot = -1.2; pgSlip(g, 30, 176, 246, 212, rot);
     g.save(); g.translate(30 + 123, 176 + 106); g.rotate(rot * Math.PI / 180); g.translate(-123, -106);
     pgT(g, P, 'BOOK SLIP', 14, 24, 16, { f: 'sign', w: 500 }); pgT(g, P, sideName(c.side), 232, 24, 13, { f: 'sign', w: 400, a: 'right' }); g.fillStyle = '#6f5f50'; g.fillRect(12, 34, 222, 1);

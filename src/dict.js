@@ -1,5 +1,5 @@
 // =====================================================================
-// Dictionaries: looking a word up. No DOM here. The data lies in small files on the branch "dictionaries" of the game's own repository (made by tools/dict),
+// Dictionaries: looking a word up. No DOM here. The data lies in small files in the game's own repository (refs/dictionaries/..., made by tools/dict),
 // is fetched only when somebody looks something up or opens a dictionary, and stays on the device. The word itself never leaves it: what is asked for is the
 // file with the part of the alphabet that holds the word.
 //   DICT.look(word, lang)  -> { word, lang, name, state: 'ok' | 'none' | 'away' | 'off', say, entries, near, credit, link }    never throws
