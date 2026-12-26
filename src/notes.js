@@ -67,7 +67,7 @@ function noteFixed() { // the buttons and signs that stand where they stand
   }
   const v = getComputedStyle($('hud')), px = k => parseFloat(v[k]) || 0; NOTES.edge = { left: px('paddingLeft'), right: innerWidth - px('paddingRight'), bottom: innerHeight - 8 - Math.max(0, (parseFloat(getComputedStyle($('ctrl')).bottom) || 18) - 18) }; NOTES.top = top || px('paddingTop'); return NOTES.fixed = L;
 }
-const notePut = (e, x, y) => { const s = e.style, l = Math.round(x) + 'px', t = Math.round(y) + 'px'; if (s.left !== l) s.left = l; if (s.top !== t) s.top = t; if (s.bottom !== 'auto') { s.bottom = 'auto'; s.transform = 'none'; } }, noteLet = e => { if (e.style.left) e.style.left = e.style.top = e.style.bottom = e.style.transform = ''; };
+const notePut = (e, x, y) => { const s = e.style, l = Math.round(x) + 'px', t = Math.round(y) + 'px'; if (s.left !== l) s.left = l; if (s.top !== t) s.top = t; if (s.bottom !== 'auto') { s.bottom = 'auto'; s.transform = 'none'; } }, noteLet = e => { if (e.style.left) e.style.left = e.style.top = e.style.bottom = e.style.transform = e.style.maxWidth = ''; };
 const noteOpen = e => e && e.childElementCount > 0 && e.getBoundingClientRect().height > 0;
 function notesLay() { // a few times a second (aimShow, lobAim), and when something is said
   const el = $('aim'), t = $('toast'), S = $('sayLines'), O = $('sayOwn'), B = document.body.classList, loose = B.contains('falling') || B.contains('editing') || FP.on || sheetOpen();
