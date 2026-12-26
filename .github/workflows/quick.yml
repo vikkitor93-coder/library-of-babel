@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -38,7 +38,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only visits-page --shard ${{ matrix.part }}/1 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only comments,smoke,site,door,profile-keys,profile-phone,profile-pc,ui,run,front-read,first-look,first-back,first-open,lens,coll-phone,coll-pc,share-pages,share-store,world,ends,found-worker,found-phone,found-pc,paint,paint-share,paint-import,visits-page,books-worker,door-worker,gif-gallery,store-runtime,visits-desk,visits-runtime,visits-worker --shard ${{ matrix.part }}/9 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
