@@ -77,7 +77,7 @@ titles            shared   30  node test/titles.js
 place-lib         shared  130  ONLY=rules,lib node test/place.js $HTML
 place-rest        shared  130  ONLY=read,lobby node test/place.js $HTML
 keep-sw           node      2  node test/keep-sw.js
-keep-first        shared  120  ONLY=first,links node test/keep.js build/keep-1
+keep-first        shared  120  ONLY=first,links,note node test/keep.js build/keep-1
 keep-new          shared  120  ONLY=new,tabs node test/keep.js build/keep-2
 keep-broken       shared  120  ONLY=broken,damage node test/keep.js build/keep-3
 keep-off          shared  120  ONLY=off node test/keep.js build/keep-4

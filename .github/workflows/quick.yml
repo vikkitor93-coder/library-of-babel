@@ -38,7 +38,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only keep-full,keep-sw,site,immersive-fall,profile-keys,comments,first-look,first-back,first-open,first-fit --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only keep-first,lamps-pc,lamps-phone,found-phone,profile-phone,coll-phone,body-proto,time-lobby,speedtest-pc,notes-pc,endwall-phone,lost-full,edges-walls,lobby-pc-gep,choice-qual,share-store,lobby-phone-a,mp-first,bottom-far,realbooks-pc,lobbyclick,front-read,lost-fault,speedtest-stop,gif-gallery,edges-misc,endwall-walk,speedtest-quick,fall,rows,ui,npc,railjump,store-runtime,found-worker,front-tales,notes-sum,comments --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
