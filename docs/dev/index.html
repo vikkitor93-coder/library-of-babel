@@ -685,6 +685,41 @@ body.infront #toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0p
 @media (min-width:900px) and (min-height:521px){.sheet.lp{width:min(1240px,calc(100vw - 48px));margin-left:max(-620px,calc(24px - 50vw))}}
 @media (min-width:760px) and (min-height:521px),(min-width:600px) and (max-height:520px){.lp-main{display:grid;grid-template-columns:minmax(0,1fr) 348px;grid-template-rows:minmax(0,1fr) auto;gap:6px 0}.lp-view{grid-column:1;grid-row:1/3}.lp-view.hidden~*{grid-column:1/3}.lp-side{grid-column:2;grid-row:1;overflow:auto}.lp-bar{grid-column:2;grid-row:2}.lp.typing .lp-bar{display:flex}.lp.typing .lp-keys{display:flex}}
 #rLevels .lp-ink{flex:0 0 112px;width:112px;min-height:44px;padding:2px 26px 2px 8px;font:400 15px/1.2 var(--cond);color:var(--ink)}#rLevels .ac{flex-wrap:nowrap}#rLevels .ac span{white-space:nowrap;font-size:14px}
+/* ---------- search inside a book (search.js): the line lies over the reader's head, the list hangs from it ---------- */
+#rSeek{position:absolute;z-index:6;left:0;right:0;top:0;margin:0}#reader.seek>#rTrail{display:none}
+#skBar{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:calc(var(--st) + 5px) calc(var(--sr) + 6px) 4px calc(var(--sl) + 10px);color:var(--ivory);font-family:var(--cond);background:linear-gradient(180deg,#2b2722,#161412 42%,#100f0e);box-shadow:0 1px 0 #0b0a09,0 2px 0 var(--brass),0 3px 0 var(--brassd),0 6px 12px rgba(20,12,4,.4)}
+#skBar .a{flex:1 1 230px;display:flex;align-items:center;gap:6px}#skBar .a>.i{color:var(--brass2);width:21px;height:21px}
+#skBar .b{flex:1 1 220px;display:flex;align-items:center;justify-content:flex-end;gap:2px}
+#skIn{flex:1;min-width:0;width:auto;height:44px;padding:4px 10px;font:18px/1.3 var(--mono);color:var(--ink);background:var(--field);border-color:var(--brassd)}#skBar #skIn:focus-visible{outline:2px solid var(--brass2);outline-offset:-3px;box-shadow:none}
+#skBar button{background:none;box-shadow:none;border-color:transparent;color:var(--ivory);padding:0 9px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:15px}#skBar button .i{color:var(--brass2)}#skBar button:active{background:rgba(201,160,99,.28)}
+#skBar #skL{border-color:rgba(201,160,99,.55)}#skBar #skL.on{background:var(--brass);color:#1c140a;font-weight:500}#skBar #skBack{padding:0 10px 0 2px;margin-left:-8px;color:var(--brass2)}#skBar .hidden{display:none}
+#skN{flex:1;min-width:0;padding-left:4px;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ivory)}
+#skBox{display:flex;flex-direction:column;background:var(--grain),linear-gradient(180deg,#f0e7d4,#e9dec7) #ece2cd;color:var(--ink);margin-top:3px;box-shadow:0 10px 26px rgba(10,7,3,.5);overflow:hidden}
+#skOpt{flex:none;display:flex;gap:6px;padding:8px calc(var(--sr) + 10px) 6px calc(var(--sl) + 10px)}#skOpt button{flex:0 1 auto;padding:0 11px;font-size:14px;white-space:nowrap}#rSeek.low #skOpt{display:none}
+#skOut{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;outline:0;touch-action:pan-y;border-top:1px solid var(--line)}#skRows{position:relative}
+#skRows>p{margin:0;padding:14px calc(var(--sr) + 14px) 10px calc(var(--sl) + 14px);font:400 16px/1.45 var(--cond);color:var(--mute)}#skRows>#skFinder{margin:0 14px 14px;padding:0 16px}
+#skRows>button[data-i]{position:absolute;left:0;right:0;width:100%;height:58px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;display:flex;align-items:center;gap:10px;padding:0 calc(var(--sr) + 12px) 0 calc(var(--sl) + 14px);text-align:left}#skRows>button:active{background:#e0d3b6}#skRows>button.on{background:#f8f2e4;color:var(--ink);box-shadow:inset 4px 0 0 var(--ox)}
+#skRows .t{flex:1;min-width:0;font:400 16px/1.38 var(--serif,Georgia,serif);max-height:2.76em;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#skRows .t.raw{font:14px/1.5 var(--mono);max-height:3em;white-space:pre-wrap}
+#skRows .t b{font:inherit;font-weight:600;color:#141005;background:rgba(232,184,74,.72);border-radius:2px;padding:0 1px}#skRows .p{flex:none;font:400 15px/1 var(--cond);color:var(--ox);white-space:nowrap}
+#reader mark.sk{color:inherit;background:rgba(222,170,66,.5);border-radius:2px;padding:.1em 0;box-shadow:none;-webkit-box-decoration-break:clone;box-decoration-break:clone}#reader mark.sk.on{background:#e9ab2e;color:#141005;box-shadow:0 0 0 .1em var(--ox)}#reader.dim #flowText mark.sk:not(.on){background:rgba(214,160,60,.42);color:#fff4dc}
+#flowText a.sk span{background:rgba(222,170,66,.5)}#wbHits{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+#rBar #rSeekB{padding:2px 10px}
+@media (max-width:400px){#rCtl button{padding:2px 9px}#rBar input{width:54px}#rBar .of{padding:0 2px 0 5px}}
+@media (max-height:520px){#skBar{padding-top:calc(var(--st) + 2px);padding-bottom:2px}}
+@media (min-width:900px) and (min-height:521px){#skBar{border-radius:5px 5px 0 0}}
+/* ---------- the card that says what a word means (word.js): paper with a brass edge; on a phone a sheet from below, else beside the word ---------- */
+#rWord{position:absolute;z-index:8;margin:0;display:flex;flex-direction:column;color:var(--ink);background:var(--grain),linear-gradient(180deg,#fbf6ea,#f1e8d3) #f4ecd9;border-top:2px solid var(--brass);box-shadow:0 0 0 1px var(--brassd),0 10px 30px rgba(10,7,3,.5);overflow:hidden;font-family:var(--cond);border-radius:4px}
+@media (max-width:559px){#rWord{left:0;right:0;bottom:0;border-radius:0;box-shadow:0 0 0 1px var(--brassd),0 -8px 26px rgba(10,7,3,.45);padding-bottom:var(--sb)}#rWord.top{bottom:auto;top:0;padding:var(--st) 0 0;border-top:0;border-bottom:2px solid var(--brass)}}
+#rWord .h{flex:none;display:flex;align-items:center;padding:0 2px 0 14px;min-height:44px}#wdHead{flex:1;min-width:0;display:flex;align-items:baseline;gap:9px;white-space:nowrap;overflow:hidden}#wdHead b{font:600 21px/1.3 var(--serif,Georgia,serif);overflow:hidden;text-overflow:ellipsis}#wdHead span{font:400 15px/1 var(--serif,Georgia,serif);color:var(--mute)}#wdHead i{font:italic 400 16px/1 var(--serif,Georgia,serif);color:var(--mute)}
+#rWord .h button{flex:none;min-width:40px;min-height:44px;padding:0;border:0;background:none;color:var(--ox);display:grid;place-items:center}#rWord .h .hidden{display:none}#rWord .h .i{width:22px;height:22px}#rWord button:active{background:#e6d9bd}
+#wdText{flex:1 1 auto;min-height:20px;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 14px 6px;outline:0;font:400 16px/1.42 var(--serif,Georgia,serif)}#wdText ol{margin:0 0 5px;padding:0 0 0 1.25em}#wdText ol.o{list-style:none;padding:0}#wdText li{margin:0 0 2px}#wdText li i{color:var(--ox);font-size:.94em}#wdText p{margin:0 0 5px}#wdText p b{font:inherit;font-weight:600}
+#wdText .s,#wdText .n,#wdText .v{font:400 15px/1.5 var(--cond);color:var(--mute)}#wdText .v b{font-family:var(--serif,Georgia,serif);color:var(--ink)}#wdText .e{margin-top:9px;padding-top:7px;border-top:1px solid var(--line)}#wdText .q{font-style:italic}#wdText .c{font:400 12px/1.4 var(--cond);color:var(--mute);margin:3px 0 0}#wdText .c a{color:var(--ox)}
+#wdText .w{display:inline;min-width:0;min-height:0;padding:0 1px;border:0;border-bottom:1px solid rgba(110,26,28,.5);border-radius:0;background:none;font:400 16px/1.4 var(--serif,Georgia,serif);color:var(--ox);position:relative;margin-right:5px}#wdText .w::after{content:"";position:absolute;inset:-7px -4px}
+#rWord .f{flex:none;display:flex;gap:6px;align-items:center;padding:4px 8px 5px;border-top:1px solid var(--line)}#rWord .f button{padding:0 10px;min-height:40px;font-size:14.5px;white-space:nowrap}#rWord .f .hidden{display:none}#wdLang{margin-left:auto;width:auto;flex:0 1 auto;max-width:132px;min-width:64px;min-height:40px;padding:2px 26px 2px 8px;font:400 14.5px/1.2 var(--cond);background-position:right 8px center}
+#reader mark.wd{color:#fff;background:var(--ox);border-radius:2px;padding:.08em 0;box-shadow:0 0 0 .1em var(--ox);-webkit-box-decoration-break:clone;box-decoration-break:clone}#reader.dim #flowText mark.wd{background:#e0b36a;color:#1b1c21;box-shadow:0 0 0 .1em #e0b36a}
+#reader mark.wr{color:inherit;background:rgba(201,160,99,.34);border-radius:1px;padding:0;box-shadow:0 .1em 0 #8f5145}#reader.dim #flowText mark.wr{color:#fff4dc}
+/* a held finger looks a word up; the device's own marking of text would come up at the same time */
+@media (hover:none),(pointer:coarse){#page,#flow,#spread{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 /* the lobby (lobby.js) */
 #lobFade{position:fixed;inset:0;background:#f3efe6;z-index:14;pointer-events:none;opacity:0;transition:opacity .22s}
 #bList{display:none!important}body.inlobby #bList{display:flex!important}
@@ -776,7 +811,7 @@ window.BabelKeys = (function () {
   'use strict';
   // localStorage, without the 'babel.look2.' in front. A name ending in * stands for every name that begins so
   const PROFILE = ['who', 'state', 'before-square', 'books', 'bm', 'finds', 'own', 'own.*', 'lay', 'life', 'read', 'lang', 'front', 'rbtemp', 'rbref', 'rblang', 'sent', 'recent',
-    'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'imm', 'roomTools', 'hung', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
+    'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'seek', 'wordlang', 'imm', 'roomTools', 'hung', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
     'freported', 'reported', 'seed', 'nonudge', 'open', 'timeRate',
     'giver', 'collas'];   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
@@ -1022,7 +1057,7 @@ function ftFold(s, at) {
   for (let k = 0; k < a.length; k++) { let r = ftSpell(a[k], a[k - 1], a[k + 1]); if (r === null) r = /[\p{L}\p{N}]/u.test(a[k]) ? '?' : '*'; if (at) for (let j = 0; j < r.length; j++) at.push(i); o += r; i += a[k].length; }
   return o;
 }
-const ftHard = s => s.replace(/\x01/g, ' '), frontFold = s => ftHard(ftFold(String(s).normalize('NFC')));
+const ftHard = s => s.replace(/\x01/g, ' '), frontFold = (s, at) => ftHard(ftFold(String(s).normalize('NFC'), at));
 const frontCant = s => { const bad = new Set(), a = [...String(s).normalize('NFC')]; a.forEach((c, k) => { if (ftSpell(c, a[k - 1], a[k + 1]) === null) bad.add(c); }); return [...bad]; };   // the letters that cannot be spelled out
 
 // ---------------------------------------------------------------- lines
@@ -1151,7 +1186,7 @@ function frontSet(src, meta) {
 const ftWords = t => t.split(/[\s\u2014]+|--+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
 
 // ---------------------------------------------------------------- pages -> blocks
-// blocks [{ k, t, p }]: k 'h' heading, 'p' paragraph, 'c' centred line, 'v' kept lines (t has \n; the contents also have toc: [{ t, p }]), 'b' break. pages [{ p, b, c }]: page p begins in block b at
+// blocks [{ k, t, p, s }]: s = where in the book its first letter stands, k 'h' heading, 'p' paragraph, 'c' centred line, 'v' kept lines (t has \n; the contents also have toc: [{ t, p }]), 'b' break. pages [{ p, b, c }]: page p begins in block b at
 // letter c of its t. Pages without text are left out. With the source text the blocks have the real letters, without it those of the page
 function frontFlow(str, first, last, src) {
   const blocks = [], pages = []; let cur = null, foot = 99, full = false;
@@ -1160,13 +1195,13 @@ function frontFlow(str, first, last, src) {
     for (let l = 0; l < FT.LINES; l++) {
       const at = p * FT.PAGE + l * 80, raw = str.slice(at, at + 80), line = raw.trimEnd(); if (!line) { gap++; continue; } if (ftIsNoise(raw)) break;
       const t = line.trimStart(), ind = line.length - t.length, top = l === 0, fresh = top && foot > 2, mid = ind > 9 && ind === ftMid(t); let c = 0;
-      const add = (k, x) => { blocks.push(cur = { k, t: k === 'toc' ? '' : t, p }); if (x) Object.assign(cur, x); };
+      const add = (k, x) => { blocks.push(cur = { k, t: k === 'toc' ? '' : t, p, s: at + ind }); if (x) Object.assign(cur, x); };
       const more = sep => { c = cur.t.length + sep.length; cur.t += sep + t; };
-      if (ind === 6) { const m = /^(.+?)(?: +\.)* +(\d+)$/.exec(t) || [0, t, 0], e = { t: m[1], p: m[2] - 1 }; if (!cur || !cur.toc) { blocks.push(cur = { k: 'v', t: '', p, toc: [] }); } else { c = cur.t.length + 1; cur.t += '\n'; } cur.t += e.t + ' ... ' + (e.p + 1); cur.toc.push(e); }
+      if (ind === 6) { const m = /^(.+?)(?: +\.)* +(\d+)$/.exec(t) || [0, t, 0], e = { t: m[1], p: m[2] - 1 }; if (!cur || !cur.toc) { blocks.push(cur = { k: 'v', t: '', p, s: at + ind, toc: [] }); } else { c = cur.t.length + 1; cur.t += '\n'; } cur.t += e.t + ' ... ' + (e.p + 1); cur.toc.push(e); }
       else if (ind === 0 && cur && cur.k === 'p' && !gap && !fresh) more(ftJoin(cur.t, full));
       else if (ind < 8) add('p');
       else if (mid) { if (t === '* * *') add('b'); else if (gap > 1) add('h'); else if (!gap && !top && cur.k === 'h' && was >= 0) more(ftJoin(cur.t, false)); else add('c'); }
-      else { const s = ' '.repeat(ind - 8) + t; if (cur && cur.k === 'v' && !cur.toc && gap < 2 && !fresh) { const sep = gap ? '\n\n' : '\n'; c = cur.t.length + sep.length; cur.t += sep + s; } else { blocks.push(cur = { k: 'v', t: s, p }); } }
+      else { const s = ' '.repeat(ind - 8) + t; if (cur && cur.k === 'v' && !cur.toc && gap < 2 && !fresh) { const sep = gap ? '\n\n' : '\n'; c = cur.t.length + sep.length; cur.t += sep + s; } else { blocks.push(cur = { k: 'v', t: s, p, s: at + ind }); } }
       if (seen < 0) { pages.push({ p, b: blocks.length - 1, c }); seen = l; } was = l; gap = 0; full = line.length === 80 && !t.includes(' ');
     }
     foot = was < 0 ? 99 : FT.LINES - 1 - was;
@@ -1874,7 +1909,7 @@ const FP = (function () {
   const add = document.createElement('button'); add.type = 'button'; add.id = 'fpAdd'; add.textContent = '+ Add a book'; add.onclick = () => fp.do('paste', 'new'); $('fpTop').appendChild(add);
   return fp;
 })();
-Object.assign(window, { FP, FT, FRONT_BOOKS, FRONT_CURIOS, FRONT_SERIES, LIFE, frontUnzip, frontUnpack, frontSet, frontFlow, frontFold, frontPlain });
+Object.assign(window, { FP, FT, FRONT_BOOKS, FRONT_CURIOS, FRONT_SERIES, LIFE, frontUnzip, frontUnpack, frontSet, frontFlow, frontFold, frontCant, frontPlain });
 
 // The English that the packing of passages learns from (share.js): everyday sentences, and pieces of books long out of copyright (R. L. Stevenson,
 // The Bottle Imp; Mark Twain, Captain Stormfield; H. G. Wells, A Vision of Judgment; Lewis Carroll, What the Tortoise Said to Achilles).
@@ -2876,7 +2911,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 #whole,#rLevels{display:none}#reader.whole>#whole{display:block;flex:1;min-height:0;position:relative;margin:0}#wbCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #reader.out>#rLevels{display:flex;flex:none;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:0;margin-bottom:0;padding:4px 6px;background:#1d1a17;color:var(--ivory);font:400 15px/1 var(--cond)}
 #rLevels div{display:flex;align-items:center;gap:4px}#rLevels button{min-width:44px;min-height:44px;background:none;box-shadow:none;color:var(--ivory);border-color:rgba(201,160,99,.55);padding:0 10px}#rLevels button.on{background:var(--brass);color:#1c140a;font-weight:500}#rLevels b{min-width:2em;text-align:center}#reader:not(.whole) #rLevels .ac{display:none}
-#reader.whole>#page,#reader.whole>#flow,#reader.whole>#rThin,#reader.whole>#rType,#reader.whole>#rTrail,#reader.whole>#rWhere,#reader.whole>#why,#reader.whole #rCtl>:not(#rMoreB){display:none!important}#reader.whole #rCtl{justify-content:flex-end}
+#reader.whole>#page,#reader.whole>#flow,#reader.whole>#rThin,#reader.whole>#rType,#reader.whole>#rTrail,#reader.whole>#rWhere,#reader.whole>#why,#reader.whole #rCtl>:not(#rMoreB,#rSeekB){display:none!important}#reader.whole #rCtl{justify-content:flex-end}
 #reader.out>#rWhole{display:none}
 #spread{display:none}#reader.spread>#spread{display:block;flex:1;min-height:0;position:relative;overflow:hidden;margin:0;touch-action:none;cursor:zoom-in}#spBook{position:absolute;left:50%;top:50%;display:flex;transform-origin:50% 50%}#spBook .leaf{flex:none;padding-top:1px}
 #reader.spread>#page,#reader.spread>#flow,#reader.spread>#rThin,#reader.spread>#rType,#reader.spread>#rTrail,#reader.spread>#rWhere,#reader.spread>#why,#reader.spread #rZoom,#reader.spread #rView,#reader.spread #rAa{display:none!important}#reader.spread.flow #rPrev,#reader.spread.flow #rNext{display:flex}
@@ -2909,6 +2944,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <input id="rPage" type="number" inputmode="numeric" min="1" max="410" value="1" aria-label="Page"><span class="of">of 410</span>
     <button type="button" id="rNext" aria-label="Next page"><svg class="i"><use href="#i-next"/></svg></button>
     <span class="sp"></span>
+    <button type="button" id="rSeekB" aria-label="Search in this book"><svg class="i"><use href="#i-find"/></svg></button>
     <button type="button" id="rZoom">Zoom</button>
     <button type="button" id="rView" class="hidden">Real page</button>
     <button type="button" id="rMoreB" aria-haspopup="dialog">More</button></div>
@@ -3116,7 +3152,7 @@ textarea.out{font:13px/1.35 var(--mono);height:150px}
       <div class="row"><button type="button" id="dExport">Export notes + captures</button><button type="button" id="dRecExp">Export recording</button><button type="button" id="dReplay">Replay recording</button><button type="button" id="dLog">Error log</button></div>
       <textarea class="out hidden" id="dOut" aria-label="Output"></textarea>
       <div class="row"><button type="button" id="dCopyOut" class="hidden">Copy</button><button type="button" id="dApply" class="hidden">Load this state</button></div></div>
-    <div class="card"><b>Self-tests</b><div class="row"><button type="button" id="dTest">Run self-tests</button><button type="button" id="dFront">Check the books of the front page</button><button type="button" id="dEasy">A book in easy read</button><button type="button" id="dEasyShelf">A shelf book in easy read</button><button type="button" id="dSpread">A shelf book, both pages</button><button type="button" id="dWhole">A shelf book, every page</button></div><div id="testOut" class="small"></div></div>
+    <div class="card"><b>Self-tests</b><div class="row"><button type="button" id="dTest">Run self-tests</button><button type="button" id="dFront">Check the books of the front page</button><button type="button" id="dEasy">A book in easy read</button><button type="button" id="dEasyShelf">A shelf book in easy read</button><button type="button" id="dSpread">A shelf book, both pages</button><button type="button" id="dWhole">A shelf book, every page</button><button type="button" id="dSeek">Search in a book</button><button type="button" id="dSeekSet">Search in three volumes</button></div><div id="testOut" class="small"></div></div>
   </div>
 </section>
 <div id="markLayer" class="hidden"><div id="markTip" class="enamel">Drag a box around the problem</div><div id="markBox" class="hidden"></div></div>
@@ -3711,6 +3747,39 @@ function oldPlace(m) {
   return { f: now.floor, s: now.seg, steps, plain: plainSteps };
 }
 
+// ---------- search inside a book ----------
+// The letters of the book in one long string, without its blanks, and the place of each letter. A passage is looked for in the same form, and only then are the blanks between its letters
+// compared: at the end of a line (a page, too) a word may go on or a new one begin, so both count there. So one rule serves a book of noise, a found text whose lines are cut anywhere, and a
+// text set in lines. how: 0 = small letters, 1 = the letters as they are, 2 = small letters without the second one of ae, oe, ue, aa where the text itself has a single letter (soft: the places
+// of those, in order)
+const seekBooks = new Map(); let seekIdx = [];
+function seekIndex(key, how) {
+  const id = key + '|' + how, had = seekIdx.find(x => x.id === id); if (had) return had;
+  const { C, soft } = seekBooks.get(key), L = new Uint8Array(N), P = new Uint32Array(N); let n = 0, k = 0;
+  for (let i = 0; i < N; i++) { const c = C[i]; if (c === 0) continue; if (how === 2 && soft[k] === i) { k++; continue; } P[n] = i; L[n++] = how !== 1 && c >= 33 && c <= 58 ? c + 64 : c + 32; }
+  const x = { id, n, C: how === 2 ? C : null, P: n < N / 2 ? P.slice(0, n) : P, s: new TextDecoder('latin1').decode(L.subarray(0, n)) }; seekIdx = [x].concat(seekIdx).slice(0, 3); return x;
+}
+const seekWord = c => c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122;
+// what stands between letter k and the next: 0 = nothing, 1 = blanks, 2 = the end of a line, which may be either (after a double dash also when the line stops short: such words are cut there)
+function seekGap(x, k) { const P = x.P, b = P[k + 1]; let a = P[k]; if (x.C && a + 1 < b && x.C[a + 1]) a++; const over = Math.floor(a / BM.COLS) !== Math.floor(b / BM.COLS); return b - a === 1 ? over ? 2 : 0 : over && k > 0 && x.s.charCodeAt(k) === 45 && x.s.charCodeAt(k - 1) === 45 ? 2 : 1; }
+// f: { q: the letters, gap: after which of them (numbers from 0, in order) a blank stands }
+function seekIn(x, f, words, out) {
+  const q = f.q, m = q.length, G = new Uint8Array(m); for (const g of f.gap) G[g] = 1;
+  for (let i = x.s.indexOf(q); i >= 0;) {
+    let ok = true; for (let j = 0; ok && j < m - 1; j++) { const g = seekGap(x, i + j); ok = g === 2 || g === G[j]; }
+    if (ok && words) ok = !(i > 0 && seekWord(x.s.charCodeAt(i)) && seekWord(x.s.charCodeAt(i - 1)) && seekGap(x, i - 1) === 0) && !(i + m < x.n && seekWord(x.s.charCodeAt(i + m - 1)) && seekWord(x.s.charCodeAt(i + m)) && seekGap(x, i + m - 1) === 0);
+    if (ok) { let e = x.P[i + m - 1] + 1; if (x.C && e < N && x.C[e] && !(i + m < x.n && x.P[i + m] === e)) e++; out.push(x.P[i], e); } i = x.s.indexOf(q, ok ? i + m : i + 1);
+  }
+}
+function seekAll(m) {
+  const all = [], one = []; for (const f of m.forms) { if (!f.q) continue; const o = []; seekIn(seekIndex(m.key, m.exact ? 1 : f.soft ? 2 : 0), f, m.words, o); if (o.length) one.push(o); }
+  if (one.length < 2) return Uint32Array.from(one[0] || []);
+  for (const o of one) for (let i = 0; i < o.length; i += 2) all.push([o[i], o[i + 1]]); all.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const out = []; let end = -1; for (const [s, e] of all) if (s >= end) { out.push(s, e); end = e; } return Uint32Array.from(out);
+}
+// the words around a hit: [before, itself, after]
+function seekAround(C, s, e) { const t = (a, b) => BM.textOf(C, Math.max(0, a), Math.min(N, b)).replace(/ +/g, ' '); return [t(s - 60, s), t(s, Math.min(e, s + 160)), t(e, e + 120)]; }
+
 let LAY = BM.DEF; // current library layout (shelves, books per shelf)
 function setLayout(L) { if (L && L.shelves > 0 && L.perShelf > 0) LAY = { shelves: L.shelves | 0, perShelf: L.perShelf | 0 }; }
 function coordsOk(c) { return c && Number.isInteger(c.side) && c.side >= 0 && c.side < 2 && c.shelf >= 0 && c.shelf < LAY.shelves && c.vol >= 0 && c.vol < LAY.perShelf; }
@@ -3797,6 +3866,12 @@ self.onmessage = function (e) {
       case 'pow10': post({ id, ok: true, v: p10(m.k) }); return;
       case 'occ': { // every place a passage occurs in a book
         const s = BM.textOf(m.content, 0, N), out = []; let i = s.indexOf(m.p); while (i >= 0 && out.length < 200) { out.push([i, i + m.p.length]); i = s.indexOf(m.p, i + 1); } post({ id, ok: true, runs: out }); return; }
+      case 'seek': { // search in a book: m.key names it; the first time also content (or c, its place); forms: see seekIn. Without forms: only get ready. snips: for so many hits also the words around them
+        if (m.content || m.c) { let C = m.content; if (!C) { const A = BM.coordsToAddr(m.c, LAY); if (!A) { post({ id, ok: false, beyond: true, error: 'Beyond the end of the library' }); return; } C = BM.scramble(A); } seekBooks.delete(m.key); seekBooks.set(m.key, { C, soft: m.soft || null }); while (seekBooks.size > 12) seekBooks.delete(seekBooks.keys().next().value); seekIdx = seekIdx.filter(x => x.id.split('|')[0] !== m.key); }
+        const B = seekBooks.get(m.key); if (!B) { post({ id, ok: true, need: true }); return; } if (!m.forms) { seekIndex(m.key, 0); post({ id, ok: true }); return; }
+        const t0 = performance.now(), hits = seekAll(m), snip = []; for (let i = 0; i < Math.min(m.snips || 0, hits.length / 2); i++) snip.push(seekAround(B.C, hits[2 * i], hits[2 * i + 1])); post({ id, ok: true, hits, snip, ms: performance.now() - t0 }, [hits.buffer]); return;
+      }
+      case 'seekEnd': seekBooks.clear(); seekIdx = []; post({ id, ok: true }); return;   // the search is shut: its strings go
       case 'goto': { // the exact place for a wanted floor and segment: snapped to the library's edge (snapF, snapS: +1 / -1) or, when it does not exist, moved to the nearest edge
         let f = BM.sNorm(m.f), sg = BM.sNorm(m.s), moved = '';
         const has = (a, b) => !!a && !!b && !!BM.coordsToAddr({ side: 0, shelf: 0, vol: 0, floor: a, seg: b }, LAY), huge = n => ({ neg: n < 0, d: new Uint8Array(N).fill(94) });
@@ -11853,8 +11928,9 @@ function openSheet(id) {
   if (input.mouseLook) stopMouseLook();
   updateHud(false); syncBack();
 }
-function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
+function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { wdShut(); skClose(); if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
 function goBack() {
+  if (navStack[navStack.length - 1] === 'reader' && (wdShut() || skBackKey())) return true;   // the card of a word goes first, then a search in the open book
   const id = navStack.pop(); if (!id) return false; hideSheet(id);
   const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden');
   updateHud(false); syncBack(); if (prev === 'map') requestAnimationFrame(drawMapAny); return true;
@@ -13351,7 +13427,7 @@ async function openBookAt(c, opt) {
 }
 // the panel with a book in it: b = { c (its place; null while it is looked up), content, runs, page, why, set, fb (a book of the front page: front.js) }
 function showBook(b, opt) {
-  if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b; wholeShow(false); spreadShow(false);
+  if (SK.on) skClose(); if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b; wholeShow(false); spreadShow(false);
   openSheet('reader'); $('why').classList.add('hidden'); readerHead();
   if (easyWanted(b) && !(opt && opt.real)) flowOpen(b, opt || {}); else { flowOff(); showPage(b.page); } saveSoon();
   if (typeof paintLook === 'function') paintLook(b);   // a book with a picture's cover offers the whole picture
@@ -13425,8 +13501,8 @@ function turnLeaf(from, to) {
 function bookMarked(b) { return !!b.marked || !!b.c && glow.list.some(m => m.vol === b.c.vol && m.shelf === b.c.shelf && m.side === b.c.side && BM.sEq(m.floor, b.c.floor) && BM.sEq(m.seg, b.c.seg)); }
 function showPage(p, turn) {
   const b = st.book; if (!b) return; p = Math.max(0, Math.min(BM.PAGES - 1, p | 0));
-  const go = turn && p !== b.page ? turnLeaf(b.page, p) : null; b.page = p;
-  $('pageText').innerHTML = pageHTML(b, b.page); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
+  if (WD.on) wdShut(); const go = turn && p !== b.page ? turnLeaf(b.page, p) : null; b.page = p;
+  $('pageText').innerHTML = pageHTML(b, b.page); skPage($('pageText'), b.page); wdDrawn(); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
   $('book').classList.toggle('marked', bookMarked(b)); $('rBook').classList.toggle('on', bookMarked(b));
   const left = b.page / (BM.PAGES - 1); $('book').style.setProperty('--lpx', (1.5 + left * 6.5).toFixed(1) + 'px'); $('book').style.setProperty('--rpx', (8 - left * 6.5).toFixed(1) + 'px');
   $('rPrev').disabled = b.page === 0; $('rNext').disabled = b.page === BM.PAGES - 1;
@@ -13447,16 +13523,16 @@ if (window.FONTS_READY) FONTS_READY.then(() => { faceW = 0; if (st.book) fitPage
   let sx = 0, sy = 0, on = false, tapT = 0, tapX = 0, tapY = 0; const pg = $('page');
   pg.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; on = true; });
   pg.addEventListener('pointerup', e => { if (!on || !st.book) return; on = false; const dx = e.clientX - sx, dy = e.clientY - sy, t = e.timeStamp;
-    if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
+    if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; if (!wdMouseWord(e)) zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
     if (!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) showPage(st.book.page + (dx < 0 ? 1 : -1), true); });
 })();
 // ---------- both pages: the whole opening on the screen at once, over either view. Even page numbers lie on the left (page 1 stands alone on the right); a tap goes back in at that spot ----------
 const SP = { on: false, p: 0, from: 0, swiped: false }, spEl = $('spread');
 const spLeft = p => p % 2 ? p : p - 1;
 function spreadDraw() {
-  const b = st.book, l = spLeft(SP.p), left = b.c ? $('rHeadL').textContent : '', right = $('rHeadR').textContent; if (!faceW) faceW = faceWidth();
+  if (WD.on) wdShut(); const b = st.book, l = spLeft(SP.p), left = b.c ? $('rHeadL').textContent : '', right = $('rHeadR').textContent; if (!faceW) faceW = faceWidth();
   const FS = 10, ROW = 13.2, k = FS / SET, leaf = p => { const none = p < 0 || p >= BM.PAGES; return `<div class="leaf${p % 2 ? ' verso' : ''}" data-p="${p}" style="width:${Math.ceil(FS * BM.COLS * faceW + 28)}px${none ? ';visibility:hidden' : ''}"><div class="rh"><span>${esc(left)}</span><span>${esc(right)}</span></div><div class="pb" style="width:${(FS * BM.COLS * faceW).toFixed(2)}px;height:${ROW * BM.LINES}px"><pre style="font-size:${SET}px;line-height:${(ROW / k).toFixed(3)}px;transform:scale(${k})">${none ? '' : pageHTML(b, p)}</pre></div><div class="ft"><span>${p + 1}</span></div></div>`; };
-  $('spBook').innerHTML = leaf(l) + leaf(l + 1); $('rPage').value = SP.p + 1; $('rPrev').disabled = l <= 0; $('rNext').disabled = l + 2 >= BM.PAGES; spreadFit();
+  $('spBook').innerHTML = leaf(l) + leaf(l + 1); if (SK.on) skPages(); wdDrawn(); $('rPage').value = SP.p + 1; $('rPrev').disabled = l <= 0; $('rNext').disabled = l + 2 >= BM.PAGES; spreadFit();
 }
 function spreadFit() { if (!SP.on) return; const s = $('spBook'); s.style.transform = 'none'; const w = s.offsetWidth, h = s.offsetHeight, k = Math.min((spEl.clientWidth - 12) / w, (spEl.clientHeight - 12) / h); s.style.transform = `translate(-50%,-50%) scale(${k.toFixed(5)})`; }
 function spreadShow(on) { SP.on = on; $('reader').classList.toggle('spread', on); levelShow(); $('rSpread').setAttribute('aria-pressed', on); if (!on) { $('spBook').innerHTML = ''; if (st.book && !RV.on) { $('rPrev').disabled = st.book.page === 0; $('rNext').disabled = st.book.page === BM.PAGES - 1; } } }
@@ -13479,7 +13555,7 @@ function wholeDraw() {
   if (!WB.view && c && WB.across === c.nx) { // the drawing fills the screen at first; the rest of the book is a drag or a pinch away
     const W = wbCv.clientWidth, H = wbCv.clientHeight, w = c.nx * BM.COLS, h = c.ny * BM.LINES * 2, k = Math.min((W - 8) / w, (H - 8) / h); WB.view = { x: (W - w * k) / 2, y: (H - h * k) / 2 - (c.page + 1 + lead) / c.nx * BM.LINES * 2 * k, k };
   }
-  WB.r = BabelWhole.render(st.book.content, WB.across, wbCv, Object.assign({}, WB.view, { lead })); $('wbN').textContent = WB.across; $('wbLess').disabled = WB.across <= 1; $('wbMore').disabled = WB.across >= 40;
+  WB.r = BabelWhole.render(st.book.content, WB.across, wbCv, Object.assign({}, WB.view, { lead })); $('wbN').textContent = WB.across; $('wbLess').disabled = WB.across <= 1; $('wbMore').disabled = WB.across >= 40; skWhole();
 }
 const wholeSoon = () => { if (!WB.raf) WB.raf = requestAnimationFrame(wholeDraw); };
 function levelShow() { const n = WB.on ? 2 : SP.on ? 1 : 0; $('reader').classList.toggle('out', n > 0); $('rLevels').querySelectorAll('[data-l]').forEach(b => { const on = +b.dataset.l === n; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
@@ -13784,7 +13860,7 @@ function flowDraw(sec) {
   for (let i = S.b0; i < S.b1; i++) { part += blockHTML(F, i, B); len += (Math.ceil(F.blocks[i].t.length / per) + 0.3 + (F.blocks[i].k === 'p' ? 0 : 1)) * lh; if (++n >= 16 || len > 1500) shut(); } shut();   // the browser lays out only the parts near the screen (content-visibility)
   const from = FP.item(B.id), by = [B.ed.by, B.ed.year].filter(Boolean).join(', '), left = BM.PAGES - 1 - B.last, one = F.sec.length < 2, care = B.id === 'life' && LIFE.care(FP.life || {});   // care: nothing about empty pages under the quiet page
   $('flowText').innerHTML = (sec === 0 && B.title ? `<header><h2>${esc(typo(B.title, '', B.lang))}</h2>${by ? `<p>${esc(by)}</p>` : ''}</header>` : '') + h + `<footer>${one && !care ? `<p>${B.kind === 'row' ? 'That was the end of this volume. The rest of the book is noise.' : left > 1 ? `The other ${left} pages of this book are empty.` : 'That was the last page.'}</p>` : ''}${B.ed.credit && one ? `<p>${esc(B.ed.credit)}</p>` : ''}</footer>`;
-  RV.drawn = b; $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); $('flowText').classList.toggle('raw', !!B.raw); RV.end = one;
+  RV.drawn = b; if (WD.on) wdShut(); if (SK.on) setTimeout(skFlow, 0); wdDrawn(); $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); $('flowText').classList.toggle('raw', !!B.raw); RV.end = one;
 }
 function flowLook() { flowEl.style.setProperty('--fs', RV.size + 'px'); const h = new Date().getHours(), night = RV.paper ? RV.paper === 'dark' : h >= 21 || h < 6; $('reader').classList.toggle('dim', night); $('rPaper').setAttribute('aria-label', night ? 'Light paper' : 'Dark paper'); $('rPaper').setAttribute('aria-pressed', night); const i = RV.sizes.indexOf(RV.size); $('rLess').disabled = i === 0; $('rMoreL').disabled = i === RV.sizes.length - 1; }
 function readerMode(flow) {
@@ -13853,8 +13929,11 @@ let flipT = 0; const flipStop = () => { clearInterval(flipT); flipT = 0; if (st.
 function flipBook(b) { if (flipT) { flipStop(); return; } $('rView').textContent = 'Stop'; if (b.page === BM.PAGES - 1) showPage(0); flipT = setInterval(() => { if (st.book !== b || b.page === BM.PAGES - 1 || $('reader').classList.contains('hidden')) flipStop(); else showPage(b.page + 1); }, 83); }
 // a tapped page number: go there, and remember where he came from
 function followRef(p) { const b = st.book; if (!b) return; zoomOff(); b.trail.push(RV.on ? Object.assign({ flow: 1, sec: RV.sec, p: RV.p }, flowAt(paperTop() + 4)) : { p: b.page }); if (b.trail.length > 200) b.trail.shift(); if (!RV.on) showPage(p, true); else if (!flowPage(p)) { readerMode(false); showPage(p); } trailShow(); }
-function trailShow() { const b = st.book, t = b && b.trail && b.trail[b.trail.length - 1]; $('rTrail').classList.toggle('hidden', !t); if (t) $('rTrailT').textContent = 'Back to page ' + (t.p + 1); }
-$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; zoomOff(); if (t.flow) { if (!RV.on) { RV.b = b; readerMode(true); } flowSure(t.sec, t.b); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } trailShow(); };
+function trailShow() { const b = st.book, t = b && b.trail && b.trail[b.trail.length - 1]; $('rTrail').classList.toggle('hidden', !t); if (t) $('rTrailT').textContent = t.book ? 'Back to ' + (t.book.name || t.book.fb && t.book.fb.title || 'the book').slice(0, 26) : 'Back to page ' + (t.p + 1); }
+function trailGo(t) {
+  if (t.book) { const b = t.book; showBook(b, { real: true }); b.trail = t.trail; if (t.flow) { flowOpen(b, {}); flowSure(t.sec, t.b); flowTo(t.b, t.f); } else showPage(t.p); return; }   // another book lay open before this one (word.js: the dictionary)
+  zoomOff(); if (t.flow) { if (!RV.on) { RV.b = st.book; readerMode(true); } flowSure(t.sec, t.b); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } }
+$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; trailGo(t); trailShow(); };
 // a finger is wider than a word: the nearest page number within reach counts
 function tapRef(box, e) { let best = null, d = 24; for (const a of box.querySelectorAll('a[data-p]')) for (const r of a.getClientRects()) { const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), k = Math.hypot(dx, dy); if (k < d) { d = k; best = a; } } if (best) followRef(+best.dataset.p); return !!best; }
 flowEl.addEventListener('click', e => { if (e.target.closest('button, a[href]') || String(getSelection()).length) return; tapRef(flowEl, e); }); $('page').addEventListener('click', e => { if (st.book && st.book.fb) tapRef($('page'), e); });
@@ -13996,9 +14075,423 @@ async function frontCheck(say) {
 // dev: a book opened straight into easy read. 'shelf' is a book of noise from a shelf, else one of the front page
 async function devEasy(what) { LS.set('easyread', true); closeAll(); if (what !== 'shelf') { await frontRead('bottle', 'en', { start: true }); return; } await workerUp; const q = (await call('addr', { kind: 'rand', seed: 7 })).coords; await openBookAt({ side: q.side, shelf: q.shelf, vol: q.vol, floor: BM.sNorm(q.floor), seg: BM.sNorm(q.seg) }, { page: 0 }); }
 $('dEasy').onclick = () => devEasy(); $('dSpread').onclick = () => devEasy('shelf').then(() => levelSet(1)); $('dWhole').onclick = () => devEasy('shelf').then(() => levelSet(2)); $('dEasyShelf').onclick = () => devEasy('shelf');
+$('dSeek').onclick = () => devEasy().then(() => skOpen('the bottle')); $('dSeekSet').onclick = async () => { closeAll(); $('fText').value = Array.from({ length: 42000 }, (_, i) => 'Line ' + (i + 1) + ' of a long text that needs three volumes, and in line ' + (i % 997) + ' a sea bird cries.').join(' '); $('fPage').value = 1; openSheet('finder'); await runFind(false); await goFound(); skOpen('sea bird'); SK.all = true; skRun(0); };
 $('dFront').onclick = async () => { const o = $('testOut'); const r = await frontCheck(n => { o.textContent = 'Opening ' + n + '\u2026'; }); o.innerHTML = `<b>${r.filter(x => x.pass).length}/${r.length} books are right</b><br>` + r.map(x => (x.pass ? 'PASS ' : 'FAIL ') + esc(x.name) + (x.info ? ' (' + esc(x.info) + ')' : '')).join('<br>'); };
 window.BabelFront = { FP, RV, WH, get SP() { return SP; }, get WB() { return WB; }, spreadSet, levelSet, easySet, easyBook, t: { openBookAt: (c, o) => openBookAt(c, o), call: (...a) => call(...a), flowMake, showPage, ownPut, closeAll: () => closeAll(), immApply: () => immApply(), sNorm: v => BM.sNorm(v) }, frontCoords, frontRead, frontWalk, frontKnow, frontCheck, frontShow, frontIn, frontAct, codeOf, codeOpen, codeGo, refOf, followRef, flowPage, flowAt, flowWhere, typo, pageRefs, ask, standBefore, get prevPlace() { return prevPlace; } };   // dev and tests
 /*@/dev*/
+
+// =====================================================================
+// Search inside the open book: the magnifier in the reader's bar, or Ctrl+F. One rule for every book and every view: the letters of its 410 pages are searched (worker.js, 'seek'), small and
+// capital letters, accents, line and page ends make no difference. A line to type in lies over the head of the reader, so nothing under it moves; the list hangs from it and ends where the
+// phone's keyboard begins. After a jump the list folds away, and one tap leads back to where he was reading.
+// =====================================================================
+const SK = { on: false, list: false, q: '', n: 0, parts: [], cur: -1, from: null, seq: 0, ver: 0, keys: 0, all: false, busy: false, ms: 0, out: false, exact: false, words: false, ROW: 58 };
+{
+  const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+  $('reader').insertAdjacentHTML('beforeend', `<div id="rSeek" class="hidden" role="search" aria-label="Search in this book"><div id="skBar"><div class="a">${ic('find')}<input id="skIn" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search in this book" aria-label="Search in this book"><button type="button" id="skX" aria-label="Close the search">${ic('close')}</button></div>
+<div class="b"><button type="button" id="skBack" class="hidden"></button><span id="skN" role="status"></span><button type="button" id="skL" aria-expanded="false" aria-controls="skBox">List</button><button type="button" id="skUp" aria-label="Previous place">${ic('up')}</button><button type="button" id="skDn" aria-label="Next place">${ic('down')}</button></div></div>
+<div id="skBox" class="hidden"><div id="skOpt"><button type="button" id="skExact" aria-pressed="false">Exact letters</button><button type="button" id="skWords" aria-pressed="false">Whole words</button><button type="button" id="skAll" aria-pressed="false">All volumes</button></div><div id="skOut" tabindex="-1"><div id="skRows"></div></div></div></div>`);
+  $('whole').insertAdjacentHTML('beforeend', '<canvas id="wbHits" aria-hidden="true"></canvas>');
+}
+const skEl = $('rSeek'), skCount = n => BM.fmtInt(n) + (n === 1 ? ' place' : ' places');
+
+// ---------- what is looked for ----------
+// the same text in the ways a page may spell it: spelled out as the books here do it (K\u00f6ln = Koeln), and with the bare letters (Koln)
+const skBare = s => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[\u00f8\u00d8]/g, c => c === '\u00f8' ? 'o' : 'O');
+function skForm(s, soft) { let q = '', gap = []; for (const c of s.replace(/\s+/g, ' ').trim()) if (c === ' ') gap.push(q.length - 1); else q += c; return { q, gap, soft: !!soft }; }
+function skForms(text, soft) {
+  const low = s => SK.exact ? s : s.toLowerCase(), a = low(frontFold(text)), b = low(frontFold(skBare(text))), out = [skForm(a)]; if (SK.exact) return out;
+  if (b !== a) out.push(skForm(b)); if (soft) out.push(skForm(b, true)); return out;
+}
+// Where a text of the shelf writes a single letter with two on the page (\u00f6 = oe): the places of the second ones. So \u201cschon\u201d finds \u201csch\u00f6n\u201d there, but not \u201cschoen\u201d in a book that has it so.
+// Worked out in short pieces of time, when the search is opened
+const SK_TWO = /[\u00e4\u00f6\u00fc\u00e5\u00f8\u00c4\u00d6\u00dc\u00c5\u00d8]/;
+async function skSoft(b) {
+  const B = b.fb; if (!B || !B.src || !SK_TWO.test(B.src)) return null; const F = flowMake(B), out = []; let t0 = performance.now();
+  for (let i = 0; i < F.blocks.length; i++) {
+    const x = F.blocks[i]; if (x.toc || !SK_TWO.test(x.t)) continue; const S = skSpots(b, i, true); if (S) for (let k = 1; k < S.P.length; k++) if (S.T[k] === S.T[k - 1] && SK_TWO.test(x.t[S.T[k]])) out.push(S.P[k]);
+    if (performance.now() - t0 > 7) { await new Promise(r => setTimeout(r, 0)); if (st.book !== b) return null; t0 = performance.now(); }
+  }
+  return out.length ? Uint32Array.from(out) : null;
+}
+// the letters of the book go to the worker once. b.sk: { key, soft }
+function skReady(b) { return b.sk || (b.sk = (async () => { const soft = await skSoft(b), key = 'b' + (++SK.keys); await call('seek', { key, content: b.content, soft }); return { key, soft: !!soft }; })()); }
+async function skAsk(b, text) {
+  for (let n = 0; ; n++) { const k = await skReady(b), r = await call('seek', { key: k.key, forms: skForms(text, k.soft), exact: SK.exact, words: SK.words }); if (!r.need || n) return r; b.sk = null; }   // need: the worker was started anew
+}
+// letters this library has none for (Chinese, say) stand as ? on every page. In a text of the shelf the real letters are known: there they are looked for
+function skReal(b, text) {
+  if (!b.fb || !b.fb.src) return []; const F = flowMake(b.fb), q = text.replace(/\s+/g, ' ').trim().toLowerCase(), out = [];
+  F.blocks.forEach((x, i) => { if (x.toc) return; const t = x.t.toLowerCase(); if (t.length !== x.t.length) return; for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + q.length)) { const S = skSpots(b, i); if (!S) return; const a = S.T.findIndex(v => v >= at); let z = a; while (z + 1 < S.T.length && S.T[z + 1] < at + q.length) z++; if (a >= 0) out.push(S.P[a], S.P[z] + 1); } });
+  return Uint32Array.from(out);
+}
+
+// ---------- from the pages to the reading view ----------
+const skFlowOf = b => flowMake(easyBook(b));
+const skStart = x => x.at ? x.at.length ? x.at[0] : BM.N : x.s;
+// every letter of a block that is not a blank: P = its place in the book, T = its place in the block's text. null: the block cannot be matched (the contents)
+function skSpots(b, i, once) {
+  const x = skFlowOf(b).blocks[i]; if (x.spots !== undefined) return x.spots; const P = [], T = []; let ok = !x.toc;
+  if (x.at) { for (let j = 0; j < x.t.length; j++) if (x.t[j] !== ' ') { P.push(x.at[j]); T.push(j); } ok = x.at.length > 0; }
+  else if (ok) { const at = [], f = frontFold(x.t, at), C = b.fb.str; let c = x.s; for (let j = 0; ok && j < f.length; j++) { if (f[j] === ' ' || f[j] === '\n') continue; while (C[c] === ' ') c++; if (C[c] !== f[j]) ok = false; else { P.push(c++); T.push(at[j]); } } }
+  const S = ok ? { P, T } : null; if (!once) x.spots = S; return S;
+}
+const skFind = (n, less) => { let a = 0, z = n; while (a < z) { const m = (a + z) >> 1; if (less(m)) a = m + 1; else z = m; } return a; };   // the first of n for which less() is false
+// the block with letter s of the book, or -1 (a page the reading view leaves out: the title, noise, an empty one)
+function skBlock(b, s) { const L = skFlowOf(b).blocks, i = skFind(L.length, m => skStart(L[m]) <= s) - 1; if (i < 0) return -1; if (L[i].toc) return L[i + 1] && L[i + 1].p === (s / BM.PAGE | 0) || s < L[i].s + BM.PAGE ? i : -1; const S = skSpots(b, i); return S && S.P.length && s <= S.P[S.P.length - 1] ? i : -1; }
+
+// ---------- the marks ----------
+// R: [[from, to, class, number]] in the letters of el, in order. The small page numbers of the reading view do not count
+function skWrap(el, R) {
+  if (!R.length) return; const W = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentNode.classList.contains('pm') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT }), L = []; let at = 0; for (let n = W.nextNode(); n; n = W.nextNode()) { L.push([n, at]); at += n.length; }
+  let k = L.length - 1; for (let r = R.length - 1; r >= 0; r--) { const [a, z, cls, i] = R[r]; while (k > 0 && L[k][1] >= z) k--;
+    for (let j = k; j >= 0 && L[j][1] + L[j][0].length > a; j--) { const n = L[j][0], s0 = L[j][1], x = Math.max(0, a - s0), y = Math.min(n.length, z - s0); if (y <= x) continue; if (y < n.length) n.splitText(y); const t = x ? n.splitText(x) : n, m = document.createElement('mark'); m.className = cls; if (i != null) m.dataset.h = i; t.replaceWith(m); m.appendChild(t); if (!x) L[j][0] = { length: 0 }; } }
+}
+function skStrip(root, cls) { const P = new Set(); root.querySelectorAll('mark.' + cls).forEach(m => { P.add(m.parentNode); m.replaceWith(...m.childNodes); }); P.forEach(p => p.normalize()); }
+const skHits = () => { const p = SK.parts.find(x => x.k === SK.k); return p ? p.hits : null; };
+// letters from .. to of the book, cut to page p, as places in the text of a page as it is drawn (40 lines with a line break after each), without the blanks at the ends of the lines
+function skOnPage(C, p, s, e) {
+  const s0 = p * BM.PAGE, out = []; s = Math.max(s, s0); e = Math.min(e, s0 + BM.PAGE);
+  for (let l = Math.floor((s - s0) / BM.COLS); s < e; l++) { const end = Math.min(e, s0 + (l + 1) * BM.COLS); let a = s, z = end; while (a < z && !C[a]) a++; while (z > a && !C[z - 1]) z--; if (z > a) out.push([a - s0 + l, z - s0 + l]); s = end; } return out;
+}
+function skPage(pre, p) { // a page of the book: #pageText, or one of the two of an opening
+  if (!SK.on || !SK.n) return; const H = skHits(); if (!H) return; const n = H.length / 2, s0 = p * BM.PAGE, C = st.book.content, R = []; let i = skFind(n, m => H[2 * m + 1] <= s0);
+  for (; i < n && H[2 * i] < s0 + BM.PAGE; i++) for (const [a, z] of skOnPage(C, p, H[2 * i], H[2 * i + 1])) R.push([a, z, 'sk' + (i === SK.here ? ' on' : ''), i]); skWrap(pre, R);
+}
+// the text of a block as the reading view shows it is a little shorter: two dashes are one there, three dots one sign. Places in t -> places in what is shown
+function skShown(t, shown) { const M = new Uint32Array(t.length + 1); let j = 0, i = 0; while (i < t.length) { let n = 1; if (t[i] === '-' && shown[j] === '\u2014') { n = 0; while (n < 3 && t[i + n] === '-') n++; } else if (t[i] === '.' && shown[j] === '\u2026') n = 3; for (let q = 0; q < n; q++) M[i + q] = j; i += n; j++; } M[t.length] = j; return M; }
+const skText = el => { let t = ''; const W = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = W.nextNode(); n; n = W.nextNode()) if (!n.parentNode.classList.contains('pm')) t += n.data; return t; };
+// a stretch of the book inside block i: where it stands in the text on the screen, or null
+function skInBlock(b, i, s, e, M) { const S = skSpots(b, i); if (!S) return null; const a = skFind(S.P.length, m => S.P[m] < s), z = skFind(S.P.length, m => S.P[m] < e) - 1; return z < a ? null : [M[S.T[a]], M[S.T[z] + 1] > M[S.T[z]] ? M[S.T[z] + 1] : M[S.T[z]] + 1]; }
+function skPart(sec) { // one part of the reading view (the browser lays out only those near the screen, and only those get marks)
+  if (sec._sk === SK.ver) return; sec._sk = SK.ver; const H = skHits(), b = st.book, n = H.length / 2;
+  for (const el of sec.children) { const i = +el.dataset.b, L = skFlowOf(b).blocks, x = L[i]; if (!x) continue; const s0 = skStart(x), s1 = i + 1 < L.length ? skStart(L[i + 1]) : BM.N; let h = skFind(n, m => H[2 * m + 1] <= s0); if (h >= n || H[2 * h] >= s1) continue;
+    if (x.toc) { const A = el.querySelectorAll('a'); for (; h < n && H[2 * h] < s1; h++) { const r = skTocRow(b, x, H[2 * h]); if (A[r]) A[r].classList.add('sk'); } continue; }
+    const M = skShown(x.t, skText(el)), R = []; for (; h < n && H[2 * h] < s1; h++) { const r = skInBlock(b, i, H[2 * h], H[2 * h + 1], M); if (r) R.push([r[0], r[1], 'sk' + (h === SK.here ? ' on' : ''), h]); } skWrap(el, R); }
+}
+function skTocRow(b, x, s) { let r = -1; const C = b.content; for (let l = Math.floor(x.s / BM.COLS); l * BM.COLS <= s; l++) for (let c = 0; c < BM.COLS; c++) if (C[l * BM.COLS + c]) { r++; break; } return r; }
+function skFlow() {
+  if (!SK.on || !SK.n || !RV.on || RV.drawn !== st.book || !skHits()) return; const P = flowParts(), top = paperTop(), h = flowEl.clientHeight; if (!P.length || !h) return;
+  for (let i = skFind(P.length, m => P[m].getBoundingClientRect().bottom < top - h); i < P.length && P[i].getBoundingClientRect().top < top + 2 * h; i++) skPart(P[i]);
+}
+flowEl.addEventListener('scroll', () => { if (SK.on && SK.n && !SK.tick) SK.tick = setTimeout(() => { SK.tick = 0; skFlow(); }, 90); }, { passive: true });
+function skWhole() { // the whole book as one picture: every place is a spot of brass, at least three points wide, the one he is at has a ring
+  const c = $('wbHits'), g = c.getContext('2d'), W = wbCv.clientWidth, H = wbCv.clientHeight, dpr = window.devicePixelRatio || 1, L = SK.on && WB.on && WB.r && skHits(); if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); if (!WB.on || !WB.r) return;
+  if (WD.on && WD.w) { const r = wdRects(), q = wbCv.getBoundingClientRect(); g.strokeStyle = '#6e1a1c'; g.lineWidth = 2.5; g.strokeRect(r.left - q.left - 2, r.top - q.top - 1, r.right - r.left + 4, r.bottom - r.top + 2); }
+  if (!L) return; const v = WB.r.view, lead = v.lead || 0, n = L.length / 2, k = v.k, step = Math.max(1, Math.floor(n / 30000)); let here = null; g.fillStyle = k > 3 ? 'rgba(222,160,46,.45)' : 'rgba(214,138,20,.85)';
+  const box = (s, e) => { const p = Math.floor(s / BM.PAGE), q = s % BM.PAGE, r = Math.floor((p + lead) / WB.across), c = (p + lead) % WB.across, x = v.x + (c * BM.COLS + q % BM.COLS) * k, y = v.y + (r * BM.LINES + Math.floor(q / BM.COLS)) * 2 * k, w = Math.max(3, Math.min(e - s, BM.COLS - q % BM.COLS) * k), h = Math.max(3, 2 * k); return [x, y, w, h]; };
+  for (let i = 0; i < n; i += step) { const q = box(L[2 * i], L[2 * i + 1]); if (q[0] < W && q[1] < H && q[0] + q[2] > 0 && q[1] + q[3] > 0) g.fillRect(q[0], q[1], q[2], q[3]); }
+  if (SK.here >= 0) { here = box(L[2 * SK.here], L[2 * SK.here + 1]); g.strokeStyle = '#fff'; g.lineWidth = 4; const m = 7, r = () => g.strokeRect(here[0] - m, here[1] - m, here[2] + 2 * m, here[3] + 2 * m); r(); g.strokeStyle = '#8b1f22'; g.lineWidth = 2; r(); }
+}
+// after a view was drawn (books.js, front.js): marks on what is on the screen now
+function skDraw() { if (!SK.on) return; skPages(); skFlow(); if (WB.on) skWhole(); }
+function skPages() { if (SP.on) $('spBook').querySelectorAll('.leaf').forEach(l => { const p = $('spBook') && l.querySelector('pre'); skStrip(p, 'sk'); if (+l.dataset.p >= 0 && +l.dataset.p < BM.PAGES) skPage(p, +l.dataset.p); }); if (!RV.on) { skStrip($('pageText'), 'sk'); skPage($('pageText'), st.book.page); } }
+function skClean() { SK.ver++; skStrip($('flowText'), 'sk'); $('flowText').querySelectorAll('a.sk').forEach(a => a.classList.remove('sk')); skStrip($('pageText'), 'sk'); skStrip($('spBook'), 'sk'); skWhole(); }
+function skAgain() { if (st.book) { skClean(); skDraw(); } }
+
+// ---------- the line, the list ----------
+const skVols = b => b.set && b.set.vols.length > 1 ? b.set.vols : null;
+function skOpen(text) {
+  const b = st.book; if (!b || SK.moving) return; if (navStack[navStack.length - 1] !== 'reader') { if (!navStack.includes('reader')) return; while (navStack[navStack.length - 1] !== 'reader') goBack(); }
+  wdShut(); typeBox(false); flipStop(); const fresh = !SK.on; SK.on = true; SK.k = b.set ? b.set.k : 0; if (fresh) { SK.cur = SK.here = -1; SK.from = null; SK.out = false; }
+  $('reader').classList.add('seek'); skEl.classList.remove('hidden'); $('skAll').classList.toggle('hidden', !skVols(b)); if (!skVols(b)) SK.all = false; if (text != null) $('skIn').value = text; else if (fresh && b.skQ) $('skIn').value = b.skQ;
+  skPaint(); skList(true); $('skIn').focus({ preventScroll: true }); $('skIn').select(); skReady(b).catch(() => { }); if ($('skIn').value.trim()) skRun(0); else skNone();
+}
+function skClose() { // the marks go; where he is now stays, with "Back to page ..." if he has moved
+  if (!SK.on) return; SK.on = false; SK.sig = ''; SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; SK.from = null; const b = st.book; if (b) { b.skQ = $('skIn').value; b.sk = null; } $('skIn').value = ''; if (!SK.moving) call('seekEnd', {}).catch(() => { }); if (st.book) trailShow();
+}
+function skBackKey() { if (!SK.on) return false; if (SK.list && SK.cur >= 0) skList(false); else skClose(); return true; }   // Esc, and the phone's back button (play.js, goBack): first the list, then the search
+function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; skClean(); skPaint(); skRows(); }
+function skPaint() {
+  const n = SK.n, more = SK.busy ? '\u2026' : ''; $('skN').textContent = !SK.q ? '' : SK.cur >= 0 ? BM.fmtInt(SK.cur + 1) + ' of ' + BM.fmtInt(n) + more : n ? skCount(n) + more : SK.busy ? 'Looking\u2026' : 'Not here'; $('skUp').disabled = $('skDn').disabled = !n; $('skL').disabled = false;
+  const o = SK.from; $('skBack').classList.toggle('hidden', !o); if (o) { $('skBack').innerHTML = '<svg class="i"><use href="#i-back"/></svg>Page ' + (o.p + 1); $('skBack').setAttribute('aria-label', 'Back to page ' + (o.p + 1)); }
+  for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) { $(id).classList.toggle('on', SK[k]); $(id).setAttribute('aria-pressed', SK[k]); }
+}
+function skList(on) { SK.list = on; $('skBox').classList.toggle('hidden', !on); $('skL').setAttribute('aria-expanded', on); $('skL').classList.toggle('on', on); if (on) { skFit(); skRows(); if (SK.cur >= 0) { const o = $('skOut'), y = SK.cur * SK.ROW; if (y < o.scrollTop || y + SK.ROW > o.scrollTop + o.clientHeight) { o.scrollTop = y - o.clientHeight / 2 + SK.ROW / 2; skRows(); } } } }
+function skFit() { // the list ends above the keyboard. Chrome leaves the page as high as it was and says in visualViewport what is left of it
+  if (!SK.on || !SK.list) return; const vv = window.visualViewport, foot = vv && vv.scale < 1.05 ? Math.min(innerHeight, vv.offsetTop + vv.height) : innerHeight, box = $('skBox'), r = $('reader').getBoundingClientRect(), room = Math.min(foot, r.bottom) - box.getBoundingClientRect().top;
+  skEl.classList.toggle('low', room < 190); box.style.maxHeight = Math.max(60, Math.min(room, r.width > 700 && room > 420 ? Math.max(300, room * 0.62) : room)) + 'px'; box.style.height = box.style.maxHeight; skRows();
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', skFit); visualViewport.addEventListener('scroll', skFit); } addEventListener('resize', skFit);
+const skAt = i => { for (const p of SK.parts) { const n = p.hits.length / 2; if (i < n) return { part: p, i, s: p.hits[2 * i], e: p.hits[2 * i + 1] }; i -= n; } return null; };
+// the words around a place: with the real letters where the text is known, else as they stand on the page
+function skSnip(h) {
+  if (h.part.k !== SK.k) return h.part.snip[h.i] || ['', '', 'Open that volume to read it.']; const b = st.book, C = b.content, i = b.fb && b.fb.src ? skBlock(b, h.s) : -1, x = i >= 0 && skFlowOf(b).blocks[i], S = x && !x.toc && skSpots(b, i), tidy = s => s.replace(/\s+/g, ' ');
+  if (S) { const a = S.T[skFind(S.P.length, m => S.P[m] < h.s)], z = S.T[skFind(S.P.length, m => S.P[m] < h.e) - 1] + 1; return [tidy(x.t.slice(Math.max(0, a - 60), a)), tidy(x.t.slice(a, Math.min(z, a + 160))), tidy(x.t.slice(z, z + 120))]; }
+  return [tidy(BM.textOf(C, Math.max(0, h.s - 60), h.s)), tidy(BM.textOf(C, h.s, Math.min(h.e, h.s + 160))), tidy(BM.textOf(C, h.e, Math.min(BM.N, h.e + 120)))];
+}
+function skRows() { // only the rows on the screen are there
+  const box = $('skRows'), out = $('skOut'); if (!SK.list) return;
+  if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
+  const R = SK.ROW, a = Math.max(0, Math.floor(out.scrollTop / R) - 4), z = Math.min(SK.n, Math.ceil((out.scrollTop + out.clientHeight) / R) + 4), raw = !(st.book && st.book.fb); box.style.height = SK.n * R + 'px'; let h = '';
+  for (let i = a; i < z; i++) { const q = skAt(i), [x, y, w] = skSnip(q), v = SK.all ? 'Vol. ' + (q.part.k + 1) + ', ' : ''; let before = x.length > 26 ? x.slice(-26) : x; if (before !== x) before = '\u2026' + (raw ? before : before.replace(/^\S{0,9}\s/, '')); h += `<button type="button" data-i="${i}" class="${i === SK.cur ? 'on' : ''}" style="top:${i * R}px"><span class="t${raw ? ' raw' : ''}">${esc(before)}<b>${esc(y)}</b>${esc(w)}</span><span class="p">${v}p. ${Math.floor(q.s / BM.PAGE) + 1}</span></button>`; }
+  box.innerHTML = h;
+}
+$('skOut').addEventListener('scroll', skRows, { passive: true });
+$('skRows').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'skFinder') { const q = $('skIn').value; skClose(); $('fText').value = q; openSheet('finder'); return; } $('skIn').blur(); skGo(+b.dataset.i); };
+
+// ---------- the search itself ----------
+function skRun(ms) { clearTimeout(SK.wait); SK.wait = setTimeout(skNow, ms); }
+async function skNow() {
+  const b = st.book, text = $('skIn').value, sig = [text, SK.exact, SK.words, SK.all, SK.k].join('|'); if (sig === SK.sig && SK.q) return;   // the same again: what is found stays, and the place he is at
+  const me = ++SK.seq, on = () => SK.on && me === SK.seq && st.book === b; if (!SK.on || !b) return; if (!text.trim()) { skNone(); return; }
+  SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
+  const put = () => { if (!on()) return false; SK.parts = parts; SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); SK.cur = SK.here = -1; if (SK.n) { skAgain(); } else skClean(); skPaint(); $('skOut').scrollTop = 0; skRows(); return true; };
+  try {
+    const cant = frontCant(text).filter(c => /[\p{L}\p{N}]/u.test(c)), H = cant.length ? skReal(b, text) : (await skAsk(b, text)).hits; if (!on()) return; SK.none = cant.length && !H.length ? 'This library has no letter for ' + cant.slice(0, 4).join(' ') + '. On its pages it stands as a question mark.' : '';
+    parts = [{ k: k0, hits: H, snip: null }]; SK.busy = !!vols; SK.ms = Math.round(performance.now() - t0); put(); if (vols) skRest(b, vols, k0, text, parts, on);
+  } catch (e) { skFail(e, on); }
+}
+function skFail(e, on) { if (on()) { SK.busy = false; SK.sig = ''; skPaint(); if (!e.cancelled) toast('The search stopped: ' + e.message, 3500); } }
+async function skRest(b, vols, k0, text, parts, on) { // the other volumes, one after the other, while the first places can be read already
+  try {
+    for (let k = 0; k < vols.length; k++) { if (k === k0) continue; if (!on()) return; $('skN').textContent = (SK.n ? skCount(SK.n) + ', ' : '') + 'volume ' + (k + 1) + ' of ' + vols.length + '\u2026';
+      const r = await skVolume(b, k, text); if (!on()) return; if (!r.hits.length) continue; const cur = SK.cur >= 0 ? skAt(SK.cur) : null; parts.push({ k, hits: r.hits, snip: r.snip }); parts.sort((x, y) => x.k - y.k); SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); if (cur) SK.cur = skIndex(cur.part, cur.i); skPaint(); skRows(); }
+    SK.busy = false; skPaint(); skRows();
+  } catch (e) { skFail(e, on); }
+}
+const skIndex = (part, i) => { for (const p of SK.parts) { if (p === part) return i; i += p.hits.length / 2; } return -1; };
+async function skVolume(b, k, text) { // another volume of the same set: a found text has its place, one of the shelf is made from its text
+  const v = b.set.vols[k], key = 'v' + (b.set.ser || 's') + k, m = { key, forms: skForms(text, false), exact: SK.exact, words: SK.words, snips: 400 }; b.set.keys = b.set.keys || 'k' + (++SK.keys); m.key += b.set.keys;
+  let r = await call('seek', m); if (!r.need) return r; const more = b.set.ser ? { content: strBytes((await FP.book(v.id, 'en')).str) } : { c: { side: v.coords.side, shelf: v.coords.shelf, vol: v.coords.vol, floor: plain(v.coords.floor), seg: plain(v.coords.seg) } };
+  return call('seek', Object.assign(m, more));
+}
+// the next place after the page he reads: where the arrows begin
+function skNear() { const H = skHits(), me = SK.parts.find(x => x.k === SK.k); if (!H || !H.length) return 0; const p = readerPage(st.book) * BM.PAGE, i = skFind(H.length / 2, m => H[2 * m] < p); return skIndex(me, i < H.length / 2 ? i : 0); }
+function skStep(d) { if (!SK.n) return; skGo(SK.cur >= 0 ? (SK.cur + d + SK.n) % SK.n : d > 0 ? skNear() : (skNear() - 1 + SK.n) % SK.n); }
+async function skGo(i) {
+  const h = skAt(i), b = st.book; if (!h || !b) return; if (h.part.k !== SK.k) { skMove(h, i); return; }
+  if (!SK.from) skLeave(b); SK.cur = i; SK.here = h.i; skList(false); skPaint(); skShow(h.s);
+}
+// where he was reading: kept once, before the first jump
+function skLeave(b) {
+  const p = readerPage(b), t = RV.on ? Object.assign({ flow: 1, sec: RV.sec, p }, flowAt(paperTop() + 4)) : { p: SP.on ? p : b.page }; b.trail.push(t); SK.from = { p, t, lv: WB.on ? 2 : SP.on ? 1 : 0, sp: SP.p, view: WB.on && WB.r ? Object.assign({}, WB.r.view) : null, zoom: zoomed && !RV.on ? [$('page').scrollLeft, $('page').scrollTop] : null }; trailShow();
+}
+function skReturn() { // one tap: back to the page, the view and the line
+  const o = SK.from, b = st.book; if (!o || !b) return; SK.from = null; SK.cur = SK.here = -1; const k = b.trail.indexOf(o.t); if (k >= 0) b.trail.length = k; SK.out = false;
+  if (o.lv === 0) { zoomOff(); trailGo(o.t); if (o.zoom && zoomed) $('page').scrollTo(...o.zoom); } else if (o.lv === 1) { if (!SP.on) levelSet(1); spreadGo(o.sp); } else { if (!WB.on) levelSet(2); if (o.view) WB.view = { x: o.view.x, y: o.view.y, k: o.view.k }; wholeDraw(); }
+  trailShow(); skAgain(); skPaint(); if (SK.list) skRows();
+}
+function skShow(s) {
+  const b = st.book, p = Math.floor(s / BM.PAGE);
+  if (WB.on) { const v = WB.r.view, q = s % BM.PAGE, x = v.x + ((p + (v.lead || 0)) % WB.across * BM.COLS + q % BM.COLS) * v.k, y = v.y + (Math.floor((p + (v.lead || 0)) / WB.across) * BM.LINES + Math.floor(q / BM.COLS)) * 2 * v.k, W = wbCv.clientWidth, H = wbCv.clientHeight; if (x < 20 || y < 20 || x > W - 40 || y > H - 40) wholeZoom(1, 0, 0, W / 2 - x, H / 2 - y); skWhole(); return; }
+  if (SP.on) { if (spLeft(SP.p) !== spLeft(p)) spreadGo(p); else { SP.p = p; $('rPage').value = p + 1; skDraw(); } return; }
+  if (RV.on || SK.out) { const i = skBlock(b, s); if (i >= 0) { SK.out = false; if (!RV.on) { RV.b = b; readerMode(true); flowLook(); } RV.stay = null; skClean(); flowSure(secOf(skFlowOf(b), i), i); const el = flowBlock(i), sec = el.closest('section'); skPart(sec); const m = el.querySelector('mark.sk.on') || el; flowPut(m, 0, Math.round(flowEl.clientHeight * 0.36)); setTimeout(skFlow, 120); return; } }
+  if (RV.on) { SK.out = true; readerMode(false); }   // a page the reading view leaves out: the page itself, until the next place is one of its own again
+  if (p !== b.page) showPage(p); else skDraw(); skSee();
+}
+function skSee() { const m = $('pageText').querySelector('mark.sk.on'), g = $('page'); if (!m) return; const r = m.getBoundingClientRect(), v = g.getBoundingClientRect(); if (r.top < v.top + 12 || r.bottom > v.bottom - 12) g.scrollTop += r.top - v.top - v.height * 0.4; if (r.left < v.left + 6 || r.right > v.right - 6) g.scrollLeft += r.left - v.left - Math.max(0, (v.width - r.width) / 2); }
+async function skMove(h, i) { // a place in another volume: that volume opens, and the search goes with it
+  const b = st.book, set = b.set, k = h.part.k, page = Math.floor(h.s / BM.PAGE), keep = { parts: SK.parts, n: SK.n, q: SK.q, all: SK.all, text: $('skIn').value }; SK.moving = true;
+  try { if (set.ser) await frontRead(set.vols[k].id, 'en', { page }); else await openVolume(set, k, page); } finally { SK.moving = false; }
+  const now = st.book; if (!now || now === b) return; if (now.set) now.set.keys = set.keys; SK.on = true; SK.k = k; SK.from = null; SK.out = false; Object.assign(SK, { parts: keep.parts, n: keep.n, q: keep.q, all: keep.all, cur: i, here: h.i, busy: false }); $('skIn').value = keep.text; SK.sig = [keep.text, SK.exact, SK.words, SK.all, k].join('|'); $('reader').classList.add('seek'); skEl.classList.remove('hidden'); $('skAll').classList.remove('hidden');
+  for (const p of keep.parts) if (!p.snip) { const r = await skVolume(now, p.k, keep.text).catch(() => null); if (r) p.snip = r.snip; } if (st.book !== now) return; skList(false); skAgain(); skPaint(); skShow(h.s);
+}
+
+// ---------- hands and keys ----------
+$('rSeekB').onclick = () => skOpen(); $('skX').onclick = skClose; $('skUp').onclick = () => skStep(-1); $('skDn').onclick = () => skStep(1); $('skBack').onclick = skReturn; $('skL').onclick = () => skList(!SK.list);
+$('skIn').oninput = () => { if (!SK.list) skList(true); skRun(SK.all ? 450 : 110); }; $('skIn').onfocus = () => { if (SK.on && !SK.list) skList(true); };
+for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) $(id).onclick = () => { SK[k] = !SK[k]; if (k !== 'all') LS.set('seek', { exact: SK.exact, words: SK.words }); skPaint(); skRun(0); };
+Object.assign(SK, LS.get('seek', {}));
+$('skIn').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else if (SK.q !== $('skIn').value) { clearTimeout(SK.wait); skNow().then(() => skStep(1)); } else skStep(e.shiftKey ? -1 : 1); }   // a phone: the keyboard goes, the list has the whole screen
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skBackKey(); }
+};
+// Ctrl+F belongs to the search only while a book is open (or in your hands, in immersive mode); everywhere else it is the browser's own
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(), hand = typeof BK !== 'undefined' && BK.want && !navStack.length; if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k === 'f') { if (hand) { e.preventDefault(); e.stopImmediatePropagation(); const b = BK.c; openBookAt(b, { page: 0 }).then(() => skOpen()); return; } if (!st.book || !navStack.includes('reader')) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) skOpen(); return; }
+  if (!SK.on || navStack[navStack.length - 1] !== 'reader' || e.target.matches && e.target.matches('input,textarea,select')) return;
+  if (k === 'enter' && !(e.target.matches && e.target.matches('button,a')) || k === 'f3') { e.preventDefault(); e.stopImmediatePropagation(); skStep(e.shiftKey ? -1 : 1); }
+}, true);
+window.BabelSeek = { SK, open: skOpen, close: skClose, go: skGo, step: skStep, back: skReturn, now: skNow, at: skAt, snip: skSnip, spots: skSpots, block: skBlock, forms: skForms };
+
+// =====================================================================
+// Look a word up while reading. Hold a finger on it (0.4 s), or click it twice with a mouse: it is marked, and a small card says what it means (dict.js, DICT.look). The same in every view
+// whose letters are large enough. Dragging on from the held word marks a passage, to copy or to look for. The word itself is never sent anywhere: DICT fetches a piece of the alphabet.
+// What the other gestures do stays: a swipe turns the page, two taps zoom, a tap goes into a page of an opening, one finger scrolls or moves the whole book.
+// =====================================================================
+const WD = { on: false, w: null, lang: 'en', a: null, seq: 0, all: false, hold: 0, id: null, held: false, from: null, spots: null, page: false, HOLD: 400 };
+{
+  const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+  $('reader').insertAdjacentHTML('beforeend', `<div id="rWord" class="hidden" role="dialog" aria-label="What this word means"><div class="h"><span id="wdHead"></span><button type="button" id="wdSay" class="hidden" aria-label="Say it"><svg class="i" viewBox="0 0 24 24"><path d="M4 9.6v4.8h3.4l4.6 4V5.600l-4.600 4zM15.200 9a4.300 4.300 0 0 1 0 6M17.800 6.400a8 8 0 0 1 0 11.200"/></svg></button><button type="button" id="wdPrev" aria-label="The word before">${ic('back')}</button><button type="button" id="wdNext" aria-label="The next word">${ic('next')}</button><button type="button" id="wdX" aria-label="Close">${ic('close')}</button></div>
+<div id="wdText" tabindex="-1" aria-live="polite"></div><div class="f"><button type="button" id="wdAll">More</button><button type="button" id="wdCopy">Copy</button><button type="button" id="wdSeek">Find in book</button><button type="button" id="wdBook" class="hidden">Dictionary</button><select id="wdLang" aria-label="Language"></select></div></div>`);
+  $('mText').insertAdjacentHTML('beforebegin', '<button type="button" id="mWords" class="hidden"><b id="mWordsT">Words on this page</b><span id="mWordsS"></span></button>');
+}
+const wdEl = $('rWord'), wdDict = () => WD.dict || (typeof DICT !== 'undefined' ? DICT : window.DICT || null), wdCoarse = () => matchMedia('(hover:none),(pointer:coarse)').matches;
+
+// ---------- in which language ----------
+// what he chose for this book, else the language the book has, else what its first words look like, else the one he used last
+const WD_SCRIPT = [['ja', /[\u3040-\u30ff]/g], ['ko', /[\uac00-\ud7af]/g], ['zh', /[\u4e00-\u9fff]/g], ['uk', /[\u0456\u0457\u0454\u0491]/gi], ['ru', /[\u0400-\u04ff]/g], ['el', /[\u0370-\u03ff\u1f00-\u1fff]/g], ['he', /[\u0590-\u05ff]/g], ['ar', /[\u0600-\u06ff]/g], ['hi', /[\u0900-\u097f]/g], ['th', /[\u0e00-\u0e7f]/g], ['ka', /[\u10a0-\u10ff]/g], ['hy', /[\u0530-\u058f]/g]];
+const WD_SMALL = { en: 'the and of to was is that it you he with for', de: 'der das und ist nicht ich ein eine zu mit den sich auch', is: 'og a\u00f0 ad sem ekki \u00fea\u00f0 thad vi\u00f0 vid er um \u00e9g eg var', fr: 'le la les et est dans une pas que pour qui des il', es: 'el los las es una que por con para del se y su', it: 'il che di un per non con della sono si la gli', pt: 'o que uma com para os as em n\u00e3o nao do da se',
+  nl: 'het een en van ik niet dat zijn met de op te', da: 'og det er ikke en til jeg han af p\u00e5 som at', sv: 'och det \u00e4r inte en att jag han av p\u00e5 som den', no: 'og det er ikke en til jeg han av p\u00e5 som \u00e5', la: 'et in non est cum ad ut sed quod qui ex', pl: 'i w nie na si\u0119 to \u017ce z do jest', fi: 'ja on ei se ett\u00e4 oli h\u00e4n mutta kun niin' };
+function wdGuess(t) {
+  t = String(t).slice(0, 30000); const n = (t.match(/\p{L}/gu) || []).length; if (n < 12) return ''; for (const [c, r] of WD_SCRIPT) if ((t.match(r) || []).length > n * (c === 'uk' || c === 'ja' ? 0.02 : 0.4)) return c;
+  const W = t.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean), has = new Map(); for (const w of W) has.set(w, (has.get(w) || 0) + 1); let best = '', most = Math.max(1.5, W.length * 0.08); for (const c in WD_SMALL) { let k = 0; for (const w of new Set(WD_SMALL[c].split(' '))) k += has.get(w) || 0; if (k > most) { most = k; best = c; } } return best;
+}
+function wdKnown(b) { // the language of the text itself; '' for noise
+  if (b.lang_ !== undefined) return b.lang_; const D = wdDict(); let l = b.fb ? b.fb.lang || '' : ''; if (!l || D && !D.has(l)) l = wdGuess(b.fb ? b.fb.src || b.fb.str.slice(b.fb.first * BM.PAGE, (b.fb.first + 8) * BM.PAGE) : (b.runs || []).slice(0, 3).map(r => BM.textOf(b.content, r[0], Math.min(r[1], r[0] + 20000))).join(' ')) || l; return b.lang_ = l;
+}
+const wdKept = () => Object.assign({ last: '', by: {} }, LS.get('wordlang', {}));
+function wdLang(b) { const D = wdDict(), k = wdKept(), known = wdKnown(b), ok = l => l && (!D || D.has(l)) && l; return (known || b.fb ? ok(k.by[easyBook(b).key]) || ok(known) : '') || ok(k.last) || 'en'; }
+function wdKeep(b, l) { const k = wdKept(); if (b.fb || wdKnown(b)) { const key = easyBook(b).key; delete k.by[key]; k.by[key] = l; const old = Object.keys(k.by); old.slice(0, Math.max(0, old.length - 40)).forEach(x => delete k.by[x]); } else k.last = l; LS.set('wordlang', k); }
+
+// ---------- which word ----------
+const WD_NOGAP = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u, WD_IN = /[\p{L}\p{M}\p{N}]/u;
+// the word round letter j of a text: [from, to]. An apostrophe or one hyphen belongs to it only between letters. Scripts without blanks: the browser knows where a word ends
+function wdSpan(t, j) {
+  if (!t[j] || !WD_IN.test(t[j])) return null;
+  if (WD_NOGAP.test(t[j]) && window.Intl && Intl.Segmenter) { let from = j, to = j + 1; while (from > 0 && j - from < 40 && WD_NOGAP.test(t[from - 1])) from--; while (to < t.length && to - j < 40 && WD_NOGAP.test(t[to])) to++; for (const s of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(t.slice(from, to))) if (from + s.index + s.segment.length > j) return [from + s.index, from + s.index + s.segment.length]; }
+  const link = i => /['\u2019\u2010-]/.test(t[i] || '') && WD_IN.test(t[i - 1] || '') && WD_IN.test(t[i + 1] || ''); let a = j, z = j + 1; while (a > 0 && (WD_IN.test(t[a - 1]) || link(a - 1))) a--; while (z < t.length && (WD_IN.test(t[z]) || link(z))) z++; return [a, z];
+}
+const wdAlnum = c => c >= 16 && c <= 25 || c >= 33 && c <= 58 || c >= 65 && c <= 90;   // codes of the library's letters: figures, capitals, small letters
+// the word at letter s of the book: { s, e, text, tries }. tries: what is looked up, in order, each with its place: a line may end inside a word or between two, and a page may not say which
+function wdWord(b, s) {
+  const i = b.fb && b.fb.src ? skBlock(b, s) : -1, S = i >= 0 ? skSpots(b, i) : null, out = [], put = (text, s, e) => { if (text && !out.some(x => x.text === text)) out.push({ text, s, e }); };
+  if (S) { // the real letters
+    const t = skFlowOf(b).blocks[i].t, k = skFind(S.P.length, m => S.P[m] < s), r = S.P[k] === s && wdSpan(t, S.T[k]); if (!r) return null; const place = (a, z) => [S.P[skFind(S.T.length, m => S.T[m] < a)], S.P[skFind(S.T.length, m => S.T[m] < z) - 1] + 1];
+    put(t.slice(r[0], r[1]), ...place(r[0], r[1])); wdParts(t, r, S.T[k], (a, z) => put(t.slice(a, z), ...place(a, z)));
+  } else {
+    const C = b.content, w0 = Math.max(0, s - 100), t = BM.textOf(C, w0, Math.min(BM.N, s + 100)), r = wdSpan(t, s - w0); if (!r) return null; let [a, z] = r; const row = x => Math.floor((w0 + x) / BM.COLS), edge = x => row(x) * BM.COLS + BM.COLS - w0;   // edge: where the line of letter x ends
+    // a word divided with a hyphen at the end of a line: both halves
+    const rest = (x, y) => t.slice(x, y).trim() === ''; if (t[z] === '-' && edge(z) < t.length && rest(z + 1, edge(z)) && WD_IN.test(t[edge(z)])) { const q = wdSpan(t, edge(z)); put(t.slice(a, z) + t.slice(q[0], q[1]), w0 + a, w0 + q[1]); put(t.slice(a, z) + '-' + t.slice(q[0], q[1]), w0 + a, w0 + q[1]); }
+    else if (row(a) > 0 && (w0 + a) % BM.COLS === 0) { let h = a - 1; while (h > 0 && t[h] === ' ' && row(h) === row(a) - 1) h--; if (t[h] === '-' && row(h) === row(a) - 1 && WD_IN.test(t[h - 1] || '')) { const q = wdSpan(t, h - 1); put(t.slice(q[0], q[1]) + t.slice(a, z), w0 + q[0], w0 + z); put(t.slice(q[0], q[1]) + '-' + t.slice(a, z), w0 + q[0], w0 + z); } }
+    put(t.slice(a, z), w0 + a, w0 + z); wdParts(t, r, s - w0, (x, y) => put(t.slice(x, y), w0 + x, w0 + y));
+    if (row(a) !== row(z - 1)) { const l = Math.max(a, edge(s - w0) - BM.COLS), h = Math.min(z, edge(s - w0)); put(t.slice(l, h).replace(/^[-']|[-']$/g, ''), w0 + l, w0 + h); }   // the half he touched
+  }
+  return out.length ? Object.assign({ at: s, tries: out }, out[0]) : null;
+}
+function wdParts(t, r, j, put) { const q = t.slice(r[0], r[1]); if (!/[\u2010-]/.test(q)) return; let a = j, z = j; while (a > r[0] && !/[\u2010-]/.test(t[a - 1])) a--; while (z < r[1] && !/[\u2010-]/.test(t[z])) z++; put(a, z); }   // of "well-known" the part he touched
+// the letter of the book under a point of the screen, or the nearest one within reach (a finger is wider than a letter); -1: none, or the letters are too small to choose one
+function wdGrid(r, p, x, y, reach) {
+  const cw = r.width / BM.COLS, ch = r.height / BM.LINES, C = st.book.content, s0 = p * BM.PAGE, u = (x - r.left) / cw, v = (y - r.top) / ch, real = !!(st.book.fb && st.book.fb.src); if (!(cw >= 3)) return -1; let best = -1, d = reach;
+  for (let l = Math.max(0, Math.floor(v - reach / ch)); l <= Math.min(BM.LINES - 1, v + reach / ch); l++) for (let c = Math.max(0, Math.floor(u - reach / cw)); c <= Math.min(BM.COLS - 1, u + reach / cw); c++) { const i = s0 + l * BM.COLS + c; if (!wdAlnum(C[i]) && !(real && C[i] === 31)) continue; const k = Math.hypot(Math.max(0, Math.abs(c + 0.5 - u) - 0.5) * cw, Math.max(0, Math.abs(l + 0.5 - v) - 0.5) * ch); if (k < d) { d = k; best = i; } } return best;
+}
+function wdFlow(x, y, reach) { // the reading view: the block at that height, the line in it, the letter in that
+  const P = flowParts(), sec = P[skFind(P.length, m => P[m].getBoundingClientRect().bottom <= y)]; if (!sec) return -1; const el = [...sec.children].find(q => { const r = q.getBoundingClientRect(); return y >= r.top - 4 && y <= r.bottom + 4; }); if (!el || el.dataset.b == null) return -1;
+  const b = st.book, x0 = skFlowOf(b).blocks[+el.dataset.b], S = skSpots(b, +el.dataset.b); if (!S) return -1; const L = [], W = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n = 0; for (let q = W.nextNode(); q; q = W.nextNode()) if (!q.parentNode.classList.contains('pm')) { L.push([q, n]); n += q.length; }
+  const R = document.createRange(), box = i => { let k = L.length - 1; while (k > 0 && L[k][1] > i) k--; R.setStart(L[k][0], i - L[k][1]); R.setEnd(L[k][0], i - L[k][1] + 1); return R.getBoundingClientRect(); };
+  let a = skFind(n, i => { const r = box(i); return r.height === 0 || r.bottom < y; }), best = -1, d = reach; if (a >= n) return -1; const M = skShown(x0.t, L.map(q => q[0].data).join('')); for (; a < n; a++) { const r = box(a); if (r.height && r.top > y + 2) break; if (!r.width) continue; const k = Math.max(0, r.left - x, x - r.right), t = skFind(x0.t.length, m => M[m] < a); if (k < d && WD_IN.test(x0.t[t] || '')) { d = k; best = t; } }
+  return best < 0 ? -1 : S.P[Math.min(S.P.length - 1, skFind(S.T.length, m => S.T[m] < best))];
+}
+function wdAt(x, y, touch) {
+  const b = st.book, reach = touch ? 16 : 2.5; if (!b) return -1;
+  if (WB.on) { if (!WB.r) return -1; const c = wbCv.getBoundingClientRect(), q = WB.r.at(x - c.left, y - c.top), v = WB.r.view; if (!q) return -1; const k = v.k, i = q.page + (v.lead || 0); return wdGrid({ left: c.left + v.x + i % WB.across * BM.COLS * k, top: c.top + v.y + Math.floor(i / WB.across) * BM.LINES * 2 * k, width: BM.COLS * k, height: BM.LINES * 2 * k }, q.page, x, y, reach); }
+  if (SP.on) { for (const l of $('spBook').querySelectorAll('.leaf')) { const r = l.querySelector('pre').getBoundingClientRect(); if (l.style.visibility !== 'hidden' && x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6) return wdGrid(r, +l.dataset.p, x, y, reach); } return -1; }
+  return RV.on ? wdFlow(x, y, reach) : wdGrid($('pageText').getBoundingClientRect(), b.page, x, y, reach);
+}
+
+// ---------- marks: letters s .. e of the book, in the view that is up ----------
+function wdMark(s, e, cls) {
+  const b = st.book, C = b.content; if (WB.on) { skWhole(); return; } if (SP.on) { $('spBook').querySelectorAll('.leaf').forEach(l => { const p = +l.dataset.p; if (p >= 0 && p < BM.PAGES) skWrap(l.querySelector('pre'), skOnPage(C, p, s, e).map(r => [...r, cls])); }); return; } if (!RV.on) { skWrap($('pageText'), skOnPage(C, b.page, s, e).map(r => [...r, cls])); return; }
+  const L = skFlowOf(b).blocks; let i = skFind(L.length, m => skStart(L[m]) <= s) - 1; for (i = Math.max(0, i); i < L.length && skStart(L[i]) < e; i++) { const el = flowBlock(i); if (!el || L[i].toc || !skSpots(b, i)) continue; const r = skInBlock(b, i, s, e, skShown(L[i].t, skText(el))); if (r) skWrap(el, [[r[0], r[1], cls]]); }
+}
+function wdUnmark() { for (const r of [$('pageText'), $('flowText'), $('spBook')]) skStrip(r, 'wd'); if (WB.on) skWhole(); }
+function wdRects() { // where the marked word is on the screen: one box, or null
+  if (WB.on && WD.w) { const v = WB.r.view, c = wbCv.getBoundingClientRect(), p = Math.floor(WD.w.s / BM.PAGE) + (v.lead || 0), q = WD.w.s % BM.PAGE, x = c.left + v.x + (p % WB.across * BM.COLS + q % BM.COLS) * v.k, y = c.top + v.y + (Math.floor(p / WB.across) * BM.LINES + Math.floor(q / BM.COLS)) * 2 * v.k; return { left: x, top: y, right: x + Math.min(BM.COLS, WD.w.e - WD.w.s) * v.k, bottom: y + 2 * v.k }; }
+  const R = [...$('reader').querySelectorAll('mark.wd')].flatMap(m => [...m.getClientRects()]).filter(r => r.width); return R.length ? { left: Math.min(...R.map(r => r.left)), top: Math.min(...R.map(r => r.top)), right: Math.max(...R.map(r => r.right)), bottom: Math.max(...R.map(r => r.bottom)) } : null;
+}
+
+// ---------- the card ----------
+function wdOpen(s, say) { // the word at letter s
+  const b = st.book, w = b && s >= 0 && wdWord(b, s); if (!w) return false; WD.lang = wdLang(b); WD.pass = false; wdTake(w); WD.all = false; WD.on = true; wdEl.classList.remove('hidden', 'top'); wdLook(); return true;
+}
+function wdTake(w) { wdUnmark(); WD.w = w; wdMark(w.s, w.e, 'wd'); }
+async function wdLook(word) { // word: one that does not stand here (a tap on a word in the card)
+  const me = ++WD.seq, b = st.book, on = () => WD.on && me === WD.seq && st.book === b, tries = word ? [{ text: word }] : WD.w.tries, D = wdDict(); WD.word = tries[0].text; WD.a = null; WD.also = null; $('wdCopy').classList.add('hidden'); $('wdAll').classList.add('hidden'); $('wdBook').classList.add('hidden'); wdHead(); wdLangs(); wdSayShow(); wdBody('');
+  if (!D) { WD.a = { state: 'off', say: 'There is no dictionary in this copy of the library.', entries: [], near: [] }; wdDraw(); return; }
+  const wait = setTimeout(() => { if (on() && !WD.a) wdBody('<p class="s">Looking it up\u2026</p>'); }, 300); let first = null, got = null;
+  try { for (const t of tries) { const a = await D.look(t.text, WD.lang); if (!on()) return; first = first || a; if (a.state !== 'none') { got = a; if (t !== tries[0]) { WD.word = t.text; wdTake(Object.assign({}, WD.w, t)); } break; } } } catch (e) { got = { state: 'away', say: 'The dictionary could not be read.', entries: [], near: [] }; } finally { clearTimeout(wait); }
+  if (!on()) return; WD.a = got || first; wdDraw(); if (D.also && !/off|away/.test(WD.a.state)) D.also(WD.word).then(L => { if (on() && L && L.length) { WD.also = L.filter(x => x.code !== WD.lang); wdDraw(); } }).catch(() => { });
+}
+const wdBody = h => { $('wdText').innerHTML = h; wdPlace(); };
+function wdHead() { const e = WD.a && WD.a.entries.find(x => x.word), a = e && !e.base ? e : e && WD.a.entries.find(x => x.mean.length), up = WD.a && e ? e.word : WD.word; $('wdHead').innerHTML = `<b lang="${esc(WD.lang)}">${esc(up)}</b>` + (a && a.latin ? `<i>${esc(a.latin)}</i>` : '') + (e && e.sound ? `<span>${esc(e.sound)}</span>` : ''); }
+function wdDraw() {
+  const a = WD.a; if (!a) return; wdHead(); const E = a.entries.filter(e => e.mean.length), link = w => `<button type="button" class="w" data-w="${esc(w)}">${esc(w)}</button>`; let h = '';
+  if (a.state !== 'ok' || !a.entries.length) { h = `<p class="s">${esc(a.say || 'Not in the dictionary.')}</p>`; if (a.near && a.near.length) h += `<p class="n"><span>Spelled alike:</span> ${a.near.slice(0, WD.all ? 8 : 5).map(link).join(' ')}</p>`; }
+  else { // short: three meanings, the first of each kind before the second of one. All: every entry
+    const said = new Set(), how = e => { if (!e.via) return ''; const k = e.via.word + e.via.how + e.word; if (said.has(k)) return ''; said.add(k); return `<p class="v"><b>${esc(e.via.word)}</b>, ${esc(e.via.how)} ${link(e.word)} ${esc(e.sound)}</p>`; }, group = (e, M, many) => how(e) + `<ol${many ? '' : ' class="o"'}>${M.map((m, i) => `<li>${i ? '' : `<i>${esc(e.kind)}</i> `}${esc(m)}</li>`).join('')}</ol>`;
+    if (!E.length) h = a.entries.slice(0, 4).filter(e => e.base).map(e => `<p class="v"><b>${esc(e.word)}</b>, ${esc(e.base.how)} ${link(e.base.word)}</p>`).join('');
+    else if (WD.all) { let was = ''; h = E.map(e => { const t = e.word + e.sound; const hd = t !== was && !(e === E[0]) ? `<p class="e"><b>${esc(e.word)}</b> ${esc(e.sound)}</p>` : ''; was = t; return hd + group(e, e.mean, e.mean.length > 1); }).join(''); }
+    else { const G = E.slice(0, 3).map(e => [e, 1]); let n = G.length; for (const g of G) while (n < 3 && g[0].mean.length > g[1]) { g[1]++; n++; } h = G.map(([e, k]) => group(e, e.mean.slice(0, k), k > 1)).join(''); }
+  }
+  if (WD.also && WD.also.length) h += `<p class="n"><span>Also a word in</span> ${WD.also.slice(0, WD.all ? 12 : 4).map(l => `<button type="button" class="w" data-l="${esc(l.code)}">${esc(l.name)}</button>`).join(' ')}</p>`;
+  if (E.length) h += `<p class="c">${esc(a.credit || '')}${WD.all && a.link ? `. <a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Its page there</a> (leaves the library)` : ''}</p>`;
+  const more = E.reduce((n, e) => n + e.mean.length, 0) > 3 || E.length > 3; $('wdAll').classList.toggle('hidden', !more); $('wdAll').textContent = WD.all ? 'Less' : 'More'; const D = wdDict(); $('wdBook').classList.toggle('hidden', !(D && D.open && a.state === 'ok' && (!D.canOpen || D.canOpen(WD.lang)))); wdBody(h);
+}
+function wdLangs() { // the languages there are: the one of the book first
+  const D = wdDict(), sel = $('wdLang'), L = D ? D.langs() : []; sel.classList.toggle('hidden', L.length < 2 || !!WD.pass); if (sel.dataset.n !== String(L.length)) { sel.dataset.n = L.length; sel.innerHTML = L.slice().sort((a, b) => a.name.localeCompare(b.name)).map(l => `<option value="${esc(l.code)}">${esc(l.name)}</option>`).join(''); } sel.value = WD.lang;
+}
+$('wdLang').onchange = () => { WD.lang = $('wdLang').value; wdKeep(st.book, WD.lang); wdLook(WD.w && WD.w.tries.some(t => t.text === WD.word) ? null : WD.word); };
+// where it goes: on a phone a sheet from below, a third of the height at most, or from above when the word lies down there; else beside the word. Never over the word
+function wdPlace() {
+  if (!WD.on) return; const W = innerWidth, H = innerHeight, box = $('reader').getBoundingClientRect(), s = wdEl.style; let r = wdRects(); wdEl.classList.toggle('all', WD.all); s.cssText = '';
+  if (W < 560) {
+    s.maxHeight = Math.round(H * (WD.all ? 0.78 : 1 / 3)) + 'px'; const h = wdEl.offsetHeight, top = H - h; wdEl.classList.remove('top'); if (!r || WD.all) return; if (r.bottom <= top - 6) return;
+    if (RV.on && !SP.on && !WB.on) { flowEl.scrollTop += r.bottom - top + 40; r = wdRects(); if (r && r.bottom <= top - 4) return; } wdEl.classList.add('top'); return;
+  }
+  wdEl.classList.remove('top'); const w = Math.min(380, box.width - 16), most = Math.min(H * 0.62, 460); s.width = w + 'px'; s.maxHeight = most + 'px'; if (!r) { s.left = '8px'; s.bottom = '60px'; return; }
+  const L = Math.max(4, box.left + 6), Rr = Math.min(W - 4, box.right - 6), up = r.top - 10 - 4, down = H - r.bottom - 10 - 4; let h = wdEl.offsetHeight, x = Math.max(L, Math.min(Rr - w, (r.left + r.right) / 2 - w / 2)), y;
+  if (down >= Math.min(h, 190) || down >= up) { h = Math.min(h, down); y = r.bottom + 10; } else { h = Math.min(h, up); y = r.top - 10 - h; }
+  if (Math.max(up, down) < 130) { const right = Rr - r.right - 10, left = r.left - 10 - L; h = Math.min(wdEl.scrollHeight, H - 16, most); s.width = Math.min(w, Math.max(right, left)) + 'px'; x = right >= left ? r.right + 10 : r.left - 10 - Math.min(w, left); y = Math.max(8, Math.min(H - h - 8, r.top - h / 2)); }   // a low screen: beside it
+  s.maxHeight = Math.floor(h) + 'px'; s.left = Math.round(x - box.left) + 'px'; s.top = Math.round(y - box.top) + 'px';
+}
+function wdShut() { if (!WD.on) return false; WD.on = false; WD.seq++; WD.w = null; WD.a = null; if (document.activeElement && wdEl.contains(document.activeElement)) document.activeElement.blur(); wdEl.classList.add('hidden'); wdUnmark(); return true; }
+function wdStep(d) { // the word before, the next one: a finger does not always hit
+  const b = st.book, w = WD.w; if (!w) return; const C = b.content, p = Math.floor(w.s / BM.PAGE), lo = RV.on && !SP.on && !WB.on ? 0 : p * BM.PAGE, hi = lo ? lo + BM.PAGE : RV.on && !SP.on && !WB.on ? BM.N : BM.PAGE; let i = d > 0 ? w.e : w.s - 1; for (let n = 0; n < 900 && i >= lo && i < hi; n++, i += d) if (wdAlnum(C[i]) || b.fb && b.fb.src && C[i] === 31) { const q = wdWord(b, i); if (!q || RV.on && !SP.on && !WB.on && skBlock(b, i) < 0) continue; WD.pass = false; wdTake(q); WD.all = false; const r = wdRects(); if (r && RV.on && !SP.on && !WB.on) { const t = paperTop(); if (r.top < t + 20 || r.bottom > t + flowEl.clientHeight - 20) flowEl.scrollTop += r.top - t - flowEl.clientHeight * 0.35; } wdLook(); return; }
+}
+// a passage: from the held word on to the one under the finger
+function wdPass(s) { const b = st.book, q = s >= 0 && wdWord(b, s), f = WD.from; if (!q || !f) return; const a = Math.min(f.s, q.s), z = Math.max(f.e, q.e); if (WD.w && WD.w.s === a && WD.w.e === z) return; if (a === f.s && z === f.e) { WD.pass = false; wdTake(f); wdLook(); return; } WD.seq++; WD.pass = true; wdTake({ s: a, e: z, at: a, text: wdPlain(b, a, z), tries: [] }); const n = WD.w.text.split(/\s+/).filter(x => WD_IN.test(x)).length; WD.a = null; $('wdHead').innerHTML = `<b>${BM.fmtInt(n)} words</b>`; $('wdSay').classList.add('hidden'); $('wdAll').classList.add('hidden'); $('wdBook').classList.add('hidden'); $('wdCopy').classList.remove('hidden'); wdLangs(); wdBody(`<p class="q">${esc(WD.w.text.length > 170 ? WD.w.text.slice(0, 110) + ' \u2026 ' + WD.w.text.slice(-50) : WD.w.text)}</p>`); }
+function wdPlain(b, s, e) { // letters s .. e as text: with the real letters where they are known
+  if (b.fb && b.fb.src) { const L = skFlowOf(b).blocks, out = []; for (let i = Math.max(0, skBlock(b, s)); i < L.length && skStart(L[i]) < e; i++) { const S = skSpots(b, i); if (!S) continue; const a = skFind(S.P.length, m => S.P[m] < s), z = skFind(S.P.length, m => S.P[m] < e) - 1; if (z >= a) out.push(L[i].t.slice(S.T[a], S.T[z] + 1)); } if (out.length) return out.join('\n\n'); }
+  return BM.textOf(b.content, s, e).replace(/ +/g, ' ').trim();
+}
+
+// ---------- say it: with the device's own voice, if it has one for the language ----------
+const WD_VOICE = { sh: ['hr', 'sr'], tl: ['fil', 'tl'], nb: ['nb', 'no'], nn: ['nn', 'no'], no: ['no', 'nb'], zh: ['zh', 'cmn'], he: ['he', 'iw'], id: ['id', 'in'] };
+function wdVoice() { const y = window.speechSynthesis; if (!y || !window.SpeechSynthesisUtterance) return null; const V = y.getVoices(), want = WD_VOICE[WD.lang] || [WD.lang]; for (const c of want) { const v = V.find(v => { const l = v.lang.toLowerCase().replace('_', '-'); return l === c || l.startsWith(c + '-'); }); if (v) return v; } return null; }
+function wdSayShow() { $('wdSay').classList.toggle('hidden', !!WD.pass || !wdVoice()); }
+if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { if (WD.on) wdSayShow(); });
+$('wdSay').onclick = () => { const v = wdVoice(), c = BabelVoice.control, e = WD.a && WD.a.entries[0]; if (!v) return; if (c && c.state && !c.state.paused) c.pause(); const u = new SpeechSynthesisUtterance(e && e.word || WD.word); u.voice = v; u.lang = v.lang; u.rate = 0.9; u.volume = window.BabelSound ? BabelSound.level('voice') : 1; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+
+// ---------- the buttons ----------
+$('wdX').onclick = () => wdShut(); $('wdPrev').onclick = () => wdStep(-1); $('wdNext').onclick = () => wdStep(1); $('wdAll').onclick = () => { WD.all = !WD.all; wdDraw(); $('wdText').scrollTop = 0; };
+$('wdSeek').onclick = () => { const t = WD.w && WD.pass ? WD.w.text.replace(/\s+/g, ' ') : WD.word; wdShut(); skOpen(t); }; $('wdCopy').onclick = () => { const t = WD.pass ? WD.w.text : WD.word; copyText(t, WD.pass ? 'Passage' : 'Word'); };
+$('wdText').onclick = e => { const b = e.target.closest('button.w'); if (!b) return; if (b.dataset.l) { WD.lang = b.dataset.l; wdLook(WD.word); } else wdLook(b.dataset.w); };
+$('wdBook').onclick = async () => { // the dictionary is a book of the library: it opens in place of this one, and one tap leads back
+  const b = st.book, p = readerPage(b), at = RV.on ? Object.assign({ flow: 1, sec: RV.sec }, flowAt(paperTop() + 4)) : {}, D = wdDict(), w = WD.a && WD.a.entries[0] ? WD.a.entries[0].word : WD.word, trail = (b.trail || []).slice(), lang = WD.lang; wdShut();
+  try { if (await D.open(lang, w) && st.book && st.book !== b) { st.book.trail.push(Object.assign({ book: b, trail, p }, at)); trailShow(); } } catch (e) { toast('The dictionary could not be opened: ' + e.message, 4000); }
+};
+document.addEventListener('pointerdown', e => { if (WD.on && !wdEl.contains(e.target)) { WD.shutAt = e.timeStamp; wdShut(); } }, true);   // a touch anywhere else puts it away
+window.addEventListener('resize', () => wdPlace()); flowEl.addEventListener('scroll', () => { if (WD.on && innerWidth >= 560) wdPlace(); if (WD.page) { clearTimeout(WD.soon); WD.soon = setTimeout(() => wdWords(), 350); } }, { passive: true });
+
+// ---------- hold, or click twice ----------
+const wdOff = () => { clearTimeout(WD.hold); WD.hold = 0; };
+function wdDown(e) {
+  if (WD.held || WD.id != null && WD.hold) { wdOff(); WD.id = null; WD.held = false; return; }   // a second finger: that is a pinch
+  if (e.button || !e.isPrimary || e.target.closest('button,a[href]')) return; const mouse = e.pointerType === 'mouse'; if (mouse && !SP.on && !WB.on) return;   // with a mouse a drag selects text here
+  WD.id = e.pointerId; WD.x = e.clientX; WD.y = e.clientY; WD.held = false; wdOff(); WD.hold = setTimeout(() => { WD.hold = 0; if (!st.book || navStack[navStack.length - 1] !== 'reader') return; const s = wdAt(WD.x, WD.y, !mouse); if (s < 0 || !wdOpen(s)) return; WD.held = true; WD.from = WD.w; if (!mouse && navigator.vibrate) try { navigator.vibrate(8); } catch (x) { } }, WD.HOLD);
+}
+function wdMove(e) { if (e.pointerId !== WD.id) return; if (WD.held) { if (!WB.on) wdPass(wdAt(e.clientX, e.clientY, true)); } else if (Math.hypot(e.clientX - WD.x, e.clientY - WD.y) > 10) wdOff(); }
+function wdUp(e) { if (e.pointerId !== WD.id) return; wdOff(); WD.id = null; if (!WD.held) return; WD.held = false; WD.ate = performance.now(); if (e.type === 'pointerup' && $('page').contains(e.target)) e.stopPropagation(); }
+for (const el of [$('page'), flowEl, spEl, wbCv]) { el.addEventListener('pointerdown', wdDown, true); el.addEventListener('contextmenu', e => { if (e.pointerType !== 'mouse' && wdCoarse()) e.preventDefault(); }); }
+window.addEventListener('pointermove', wdMove, true); window.addEventListener('pointerup', wdUp, true); window.addEventListener('pointercancel', wdUp, true);
+window.addEventListener('click', e => { if ((WD.ate && performance.now() - WD.ate < 400 || (SP.on || WB.on) && WD.shutAt && e.timeStamp - WD.shutAt < 500) && $('reader').contains(e.target) && !wdEl.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } WD.ate = 0; }, true);   // letting go of a held word is no tap
+wbCv.addEventListener('pointermove', e => { if (WD.held) e.stopImmediatePropagation(); }, true); flowEl.addEventListener('scroll', wdOff, { passive: true });
+for (const el of [$('page'), flowEl]) el.addEventListener('dblclick', e => { if (e.target.closest('button,a')) return; const s = wdAt(e.clientX, e.clientY, false); if (s < 0 || wdCoarse()) return; if (wdOpen(s)) { const g = window.getSelection(); if (g) g.removeAllRanges(); } });
+const wdMouseWord = e => e.pointerType === 'mouse' && !wdCoarse() && wdAt(e.clientX, e.clientY, false) >= 0;   // books.js: two clicks on a word look it up, beside the words they zoom
+
+// ---------- a book of noise: which of its letters are words ----------
+const wdPageNow = () => SP.on ? SP.p : readerPage(st.book), wdViewKey = () => (WB.on ? 'w' : SP.on ? 's' + spLeft(SP.p) : RV.on ? 'f' + RV.p : 'p' + st.book.page) + WD.lang;
+function wdRuns(b, p) { const C = b.content, out = [], s0 = p * BM.PAGE; for (let i = s0; i < s0 + BM.PAGE;) { const c = C[i]; if (!(c >= 33 && c <= 58 || c >= 65 && c <= 90)) { i++; continue; } let e = i; while (e < BM.N && (C[e] >= 33 && C[e] <= 58 || C[e] >= 65 && C[e] <= 90)) e++; const before = i > 0 ? C[i - 1] : 0; if (e - i > 2 && e - i < 25 && !(i === s0 && (before >= 33 && before <= 58 || before >= 65 && before <= 90))) out.push([i, e, BM.textOf(C, i, e).toLowerCase()]); i = e; } return out; }
+async function wdWords(say) { // three letters and more, with no other letter beside them
+  const b = st.book, D = wdDict(); if (!WD.page || !b || !D || !D.many || WB.on) return; const key = wdViewKey(); if (WD.shown === key && !say) return; WD.shown = key; const me = WD.turn = (WD.turn || 0) + 1, P = SP.on ? [spLeft(SP.p), spLeft(SP.p) + 1].filter(p => p >= 0 && p < BM.PAGES) : [wdPageNow()], R = P.flatMap(p => wdRuns(b, p));
+  const has = await D.many([...new Set(R.map(r => r[2]))], WD.lang).catch(() => ({})); if (me !== WD.turn || st.book !== b || !WD.page) return; for (const r of [$('pageText'), $('flowText'), $('spBook')]) skStrip(r, 'wr'); const hit = R.filter(r => has[r[2]]); for (const r of hit) wdMark(r[0], r[1], 'wr'); WD.found = hit.map(r => r[2]);
+  if (say) { const n = WD.lang && D.langs().find(l => l.code === WD.lang), name = n ? n.name : ''; toast(!Object.keys(has).length && !hit.length ? 'No ' + name + ' word on ' + (P.length > 1 ? 'these pages.' : 'this page.') : hit.length + (hit.length === 1 ? ' word' : ' words') + ' of ' + name + '. Hold one to look it up.', 4000); }
+}
+function wdDrawn() { if (WD.page) { WD.shown = ''; setTimeout(() => wdWords(), 30); } }   // a page was drawn (books.js, front.js)
+$('mWords').onclick = () => { goBack(); WD.page = !WD.page; WD.shown = ''; if (WD.page) { WD.lang = wdLang(st.book); wdWords(true); } else for (const r of [$('pageText'), $('flowText'), $('spBook')]) skStrip(r, 'wr'); };
+$('rMoreB').addEventListener('click', () => { const b = st.book, D = wdDict(); if (!b) return; const show = !!(D && D.many && !b.fb && !WB.on), l = show && D.langs().find(x => x.code === wdLang(b)); $('mWords').classList.toggle('hidden', !l); if (l) { $('mWordsT').textContent = WD.page ? 'Hide the words' : 'Words on this page'; $('mWordsS').textContent = WD.page ? 'Take the marks away again.' : 'Marks what is a word in ' + l.name + '. The first time it fetches a list of words.'; } });
+window.BabelWord = { WD, open: wdOpen, at: wdAt, word: wdWord, shut: wdShut, lang: wdLang, guess: wdGuess, look: wdLook, step: wdStep, words: wdWords, runs: wdRuns, rects: wdRects, span: wdSpan };
 
 // =====================================================================
 // A book as a file to take away: txt, html, epub, mobi, pdf. No DOM; Node loads it too (test/mybooks-files.js).

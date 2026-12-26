@@ -37,7 +37,7 @@ function ftFold(s, at) {
   for (let k = 0; k < a.length; k++) { let r = ftSpell(a[k], a[k - 1], a[k + 1]); if (r === null) r = /[\p{L}\p{N}]/u.test(a[k]) ? '?' : '*'; if (at) for (let j = 0; j < r.length; j++) at.push(i); o += r; i += a[k].length; }
   return o;
 }
-const ftHard = s => s.replace(/\x01/g, ' '), frontFold = s => ftHard(ftFold(String(s).normalize('NFC')));
+const ftHard = s => s.replace(/\x01/g, ' '), frontFold = (s, at) => ftHard(ftFold(String(s).normalize('NFC'), at));
 const frontCant = s => { const bad = new Set(), a = [...String(s).normalize('NFC')]; a.forEach((c, k) => { if (ftSpell(c, a[k - 1], a[k + 1]) === null) bad.add(c); }); return [...bad]; };   // the letters that cannot be spelled out
 
 // ---------------------------------------------------------------- lines
@@ -166,7 +166,7 @@ function frontSet(src, meta) {
 const ftWords = t => t.split(/[\s\u2014]+|--+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
 
 // ---------------------------------------------------------------- pages -> blocks
-// blocks [{ k, t, p }]: k 'h' heading, 'p' paragraph, 'c' centred line, 'v' kept lines (t has \n; the contents also have toc: [{ t, p }]), 'b' break. pages [{ p, b, c }]: page p begins in block b at
+// blocks [{ k, t, p, s }]: s = where in the book its first letter stands, k 'h' heading, 'p' paragraph, 'c' centred line, 'v' kept lines (t has \n; the contents also have toc: [{ t, p }]), 'b' break. pages [{ p, b, c }]: page p begins in block b at
 // letter c of its t. Pages without text are left out. With the source text the blocks have the real letters, without it those of the page
 function frontFlow(str, first, last, src) {
   const blocks = [], pages = []; let cur = null, foot = 99, full = false;
@@ -175,13 +175,13 @@ function frontFlow(str, first, last, src) {
     for (let l = 0; l < FT.LINES; l++) {
       const at = p * FT.PAGE + l * 80, raw = str.slice(at, at + 80), line = raw.trimEnd(); if (!line) { gap++; continue; } if (ftIsNoise(raw)) break;
       const t = line.trimStart(), ind = line.length - t.length, top = l === 0, fresh = top && foot > 2, mid = ind > 9 && ind === ftMid(t); let c = 0;
-      const add = (k, x) => { blocks.push(cur = { k, t: k === 'toc' ? '' : t, p }); if (x) Object.assign(cur, x); };
+      const add = (k, x) => { blocks.push(cur = { k, t: k === 'toc' ? '' : t, p, s: at + ind }); if (x) Object.assign(cur, x); };
       const more = sep => { c = cur.t.length + sep.length; cur.t += sep + t; };
-      if (ind === 6) { const m = /^(.+?)(?: +\.)* +(\d+)$/.exec(t) || [0, t, 0], e = { t: m[1], p: m[2] - 1 }; if (!cur || !cur.toc) { blocks.push(cur = { k: 'v', t: '', p, toc: [] }); } else { c = cur.t.length + 1; cur.t += '\n'; } cur.t += e.t + ' ... ' + (e.p + 1); cur.toc.push(e); }
+      if (ind === 6) { const m = /^(.+?)(?: +\.)* +(\d+)$/.exec(t) || [0, t, 0], e = { t: m[1], p: m[2] - 1 }; if (!cur || !cur.toc) { blocks.push(cur = { k: 'v', t: '', p, s: at + ind, toc: [] }); } else { c = cur.t.length + 1; cur.t += '\n'; } cur.t += e.t + ' ... ' + (e.p + 1); cur.toc.push(e); }
       else if (ind === 0 && cur && cur.k === 'p' && !gap && !fresh) more(ftJoin(cur.t, full));
       else if (ind < 8) add('p');
       else if (mid) { if (t === '* * *') add('b'); else if (gap > 1) add('h'); else if (!gap && !top && cur.k === 'h' && was >= 0) more(ftJoin(cur.t, false)); else add('c'); }
-      else { const s = ' '.repeat(ind - 8) + t; if (cur && cur.k === 'v' && !cur.toc && gap < 2 && !fresh) { const sep = gap ? '\n\n' : '\n'; c = cur.t.length + sep.length; cur.t += sep + s; } else { blocks.push(cur = { k: 'v', t: s, p }); } }
+      else { const s = ' '.repeat(ind - 8) + t; if (cur && cur.k === 'v' && !cur.toc && gap < 2 && !fresh) { const sep = gap ? '\n\n' : '\n'; c = cur.t.length + sep.length; cur.t += sep + s; } else { blocks.push(cur = { k: 'v', t: s, p, s: at + ind }); } }
       if (seen < 0) { pages.push({ p, b: blocks.length - 1, c }); seen = l; } was = l; gap = 0; full = line.length === 80 && !t.includes(' ');
     }
     foot = was < 0 ? 99 : FT.LINES - 1 - was;

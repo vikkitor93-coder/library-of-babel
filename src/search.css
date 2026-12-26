@@ -1,0 +1,22 @@
+/* ---------- search inside a book (search.js): the line lies over the reader's head, the list hangs from it ---------- */
+#rSeek{position:absolute;z-index:6;left:0;right:0;top:0;margin:0}#reader.seek>#rTrail{display:none}
+#skBar{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:calc(var(--st) + 5px) calc(var(--sr) + 6px) 4px calc(var(--sl) + 10px);color:var(--ivory);font-family:var(--cond);background:linear-gradient(180deg,#2b2722,#161412 42%,#100f0e);box-shadow:0 1px 0 #0b0a09,0 2px 0 var(--brass),0 3px 0 var(--brassd),0 6px 12px rgba(20,12,4,.4)}
+#skBar .a{flex:1 1 230px;display:flex;align-items:center;gap:6px}#skBar .a>.i{color:var(--brass2);width:21px;height:21px}
+#skBar .b{flex:1 1 220px;display:flex;align-items:center;justify-content:flex-end;gap:2px}
+#skIn{flex:1;min-width:0;width:auto;height:44px;padding:4px 10px;font:18px/1.3 var(--mono);color:var(--ink);background:var(--field);border-color:var(--brassd)}#skBar #skIn:focus-visible{outline:2px solid var(--brass2);outline-offset:-3px;box-shadow:none}
+#skBar button{background:none;box-shadow:none;border-color:transparent;color:var(--ivory);padding:0 9px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:15px}#skBar button .i{color:var(--brass2)}#skBar button:active{background:rgba(201,160,99,.28)}
+#skBar #skL{border-color:rgba(201,160,99,.55)}#skBar #skL.on{background:var(--brass);color:#1c140a;font-weight:500}#skBar #skBack{padding:0 10px 0 2px;margin-left:-8px;color:var(--brass2)}#skBar .hidden{display:none}
+#skN{flex:1;min-width:0;padding-left:4px;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ivory)}
+#skBox{display:flex;flex-direction:column;background:var(--grain),linear-gradient(180deg,#f0e7d4,#e9dec7) #ece2cd;color:var(--ink);margin-top:3px;box-shadow:0 10px 26px rgba(10,7,3,.5);overflow:hidden}
+#skOpt{flex:none;display:flex;gap:6px;padding:8px calc(var(--sr) + 10px) 6px calc(var(--sl) + 10px)}#skOpt button{flex:0 1 auto;padding:0 11px;font-size:14px;white-space:nowrap}#rSeek.low #skOpt{display:none}
+#skOut{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;outline:0;touch-action:pan-y;border-top:1px solid var(--line)}#skRows{position:relative}
+#skRows>p{margin:0;padding:14px calc(var(--sr) + 14px) 10px calc(var(--sl) + 14px);font:400 16px/1.45 var(--cond);color:var(--mute)}#skRows>#skFinder{margin:0 14px 14px;padding:0 16px}
+#skRows>button[data-i]{position:absolute;left:0;right:0;width:100%;height:58px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;display:flex;align-items:center;gap:10px;padding:0 calc(var(--sr) + 12px) 0 calc(var(--sl) + 14px);text-align:left}#skRows>button:active{background:#e0d3b6}#skRows>button.on{background:#f8f2e4;color:var(--ink);box-shadow:inset 4px 0 0 var(--ox)}
+#skRows .t{flex:1;min-width:0;font:400 16px/1.38 var(--serif,Georgia,serif);max-height:2.76em;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#skRows .t.raw{font:14px/1.5 var(--mono);max-height:3em;white-space:pre-wrap}
+#skRows .t b{font:inherit;font-weight:600;color:#141005;background:rgba(232,184,74,.72);border-radius:2px;padding:0 1px}#skRows .p{flex:none;font:400 15px/1 var(--cond);color:var(--ox);white-space:nowrap}
+#reader mark.sk{color:inherit;background:rgba(222,170,66,.5);border-radius:2px;padding:.1em 0;box-shadow:none;-webkit-box-decoration-break:clone;box-decoration-break:clone}#reader mark.sk.on{background:#e9ab2e;color:#141005;box-shadow:0 0 0 .1em var(--ox)}#reader.dim #flowText mark.sk:not(.on){background:rgba(214,160,60,.42);color:#fff4dc}
+#flowText a.sk span{background:rgba(222,170,66,.5)}#wbHits{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+#rBar #rSeekB{padding:2px 10px}
+@media (max-width:400px){#rCtl button{padding:2px 9px}#rBar input{width:54px}#rBar .of{padding:0 2px 0 5px}}
+@media (max-height:520px){#skBar{padding-top:calc(var(--st) + 2px);padding-bottom:2px}}
+@media (min-width:900px) and (min-height:521px){#skBar{border-radius:5px 5px 0 0}}

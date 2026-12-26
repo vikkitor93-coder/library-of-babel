@@ -411,8 +411,9 @@ function openSheet(id) {
   if (input.mouseLook) stopMouseLook();
   updateHud(false); syncBack();
 }
-function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
+function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { wdShut(); skClose(); if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
 function goBack() {
+  if (navStack[navStack.length - 1] === 'reader' && (wdShut() || skBackKey())) return true;   // the card of a word goes first, then a search in the open book
   const id = navStack.pop(); if (!id) return false; hideSheet(id);
   const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden');
   updateHud(false); syncBack(); if (prev === 'map') requestAnimationFrame(drawMapAny); return true;

@@ -340,7 +340,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 #whole,#rLevels{display:none}#reader.whole>#whole{display:block;flex:1;min-height:0;position:relative;margin:0}#wbCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #reader.out>#rLevels{display:flex;flex:none;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:0;margin-bottom:0;padding:4px 6px;background:#1d1a17;color:var(--ivory);font:400 15px/1 var(--cond)}
 #rLevels div{display:flex;align-items:center;gap:4px}#rLevels button{min-width:44px;min-height:44px;background:none;box-shadow:none;color:var(--ivory);border-color:rgba(201,160,99,.55);padding:0 10px}#rLevels button.on{background:var(--brass);color:#1c140a;font-weight:500}#rLevels b{min-width:2em;text-align:center}#reader:not(.whole) #rLevels .ac{display:none}
-#reader.whole>#page,#reader.whole>#flow,#reader.whole>#rThin,#reader.whole>#rType,#reader.whole>#rTrail,#reader.whole>#rWhere,#reader.whole>#why,#reader.whole #rCtl>:not(#rMoreB){display:none!important}#reader.whole #rCtl{justify-content:flex-end}
+#reader.whole>#page,#reader.whole>#flow,#reader.whole>#rThin,#reader.whole>#rType,#reader.whole>#rTrail,#reader.whole>#rWhere,#reader.whole>#why,#reader.whole #rCtl>:not(#rMoreB,#rSeekB){display:none!important}#reader.whole #rCtl{justify-content:flex-end}
 #reader.out>#rWhole{display:none}
 #spread{display:none}#reader.spread>#spread{display:block;flex:1;min-height:0;position:relative;overflow:hidden;margin:0;touch-action:none;cursor:zoom-in}#spBook{position:absolute;left:50%;top:50%;display:flex;transform-origin:50% 50%}#spBook .leaf{flex:none;padding-top:1px}
 #reader.spread>#page,#reader.spread>#flow,#reader.spread>#rThin,#reader.spread>#rType,#reader.spread>#rTrail,#reader.spread>#rWhere,#reader.spread>#why,#reader.spread #rZoom,#reader.spread #rView,#reader.spread #rAa{display:none!important}#reader.spread.flow #rPrev,#reader.spread.flow #rNext{display:flex}
@@ -373,6 +373,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <input id="rPage" type="number" inputmode="numeric" min="1" max="410" value="1" aria-label="Page"><span class="of">of 410</span>
     <button type="button" id="rNext" aria-label="Next page"><svg class="i"><use href="#i-next"/></svg></button>
     <span class="sp"></span>
+    <button type="button" id="rSeekB" aria-label="Search in this book"><svg class="i"><use href="#i-find"/></svg></button>
     <button type="button" id="rZoom">Zoom</button>
     <button type="button" id="rView" class="hidden">Real page</button>
     <button type="button" id="rMoreB" aria-haspopup="dialog">More</button></div>
@@ -580,7 +581,7 @@ textarea.out{font:13px/1.35 var(--mono);height:150px}
       <div class="row"><button type="button" id="dExport">Export notes + captures</button><button type="button" id="dRecExp">Export recording</button><button type="button" id="dReplay">Replay recording</button><button type="button" id="dLog">Error log</button></div>
       <textarea class="out hidden" id="dOut" aria-label="Output"></textarea>
       <div class="row"><button type="button" id="dCopyOut" class="hidden">Copy</button><button type="button" id="dApply" class="hidden">Load this state</button></div></div>
-    <div class="card"><b>Self-tests</b><div class="row"><button type="button" id="dTest">Run self-tests</button><button type="button" id="dFront">Check the books of the front page</button><button type="button" id="dEasy">A book in easy read</button><button type="button" id="dEasyShelf">A shelf book in easy read</button><button type="button" id="dSpread">A shelf book, both pages</button><button type="button" id="dWhole">A shelf book, every page</button></div><div id="testOut" class="small"></div></div>
+    <div class="card"><b>Self-tests</b><div class="row"><button type="button" id="dTest">Run self-tests</button><button type="button" id="dFront">Check the books of the front page</button><button type="button" id="dEasy">A book in easy read</button><button type="button" id="dEasyShelf">A shelf book in easy read</button><button type="button" id="dSpread">A shelf book, both pages</button><button type="button" id="dWhole">A shelf book, every page</button><button type="button" id="dSeek">Search in a book</button><button type="button" id="dSeekSet">Search in three volumes</button></div><div id="testOut" class="small"></div></div>
   </div>
 </section>
 <div id="markLayer" class="hidden"><div id="markTip" class="enamel">Drag a box around the problem</div><div id="markBox" class="hidden"></div></div>

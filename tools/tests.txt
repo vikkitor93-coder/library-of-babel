@@ -5,6 +5,7 @@ comments          node      1  node test/comments.js
 address           node      5  node test/address.js
 far-marks         node      2  node test/far-marks.js
 front-type        node      5  node test/front-type.js
+seek              node      4  node test/seek.js
 front-tales       node      5  node test/front-tales.js
 door-worker       node      5  node test/door-worker.js
 books-worker      node      5  node test/books-worker.js
@@ -58,6 +59,14 @@ first-back        shared   90  ONLY=b node test/first.js $HTML
 first-open        shared  110  ONLY=o,w node test/first.js $HTML
 first-fit         shared   60  node test/first-fit.js $HTML
 easyread          shared  150  node test/easyread.js
+search-phone      shared  120  SIZE=phone node test/search.js
+search-lying      shared  120  SIZE=lying node test/search.js
+search-tablet     shared  120  SIZE=tablet node test/search.js
+search-pc         shared  120  SIZE=pc node test/search.js
+word-phone        shared   90  SIZE=phone node test/word.js
+word-lying        shared   90  SIZE=lying node test/word.js
+word-tablet       shared   90  SIZE=tablet node test/word.js
+word-pc           shared   90  SIZE=pc node test/word.js
 easyread-pairs    shared  150  node test/easyread-pairs.js
 ui                shared   35  node test/ui.js
 run               shared   93  node test/run.js
