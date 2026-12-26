@@ -17,6 +17,7 @@
 #reader mark.sk{color:inherit;background:rgba(222,170,66,.5);border-radius:2px;padding:.1em 0;box-shadow:none;-webkit-box-decoration-break:clone;box-decoration-break:clone}#reader mark.sk.on{background:#e9ab2e;color:#141005;box-shadow:0 0 0 .1em var(--ox)}#reader.dim #flowText mark.sk:not(.on){background:rgba(214,160,60,.42);color:#fff4dc}
 #flowText a.sk span{background:rgba(222,170,66,.5)}#wbHits{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 #rBar #rSeekB{padding:2px 10px}
+@media (min-width:560px){#skBar{flex-wrap:nowrap}#skBar .a,#skBar .b{display:contents}#skBar #skX{order:9}#skIn{flex:1 1 200px}#skN{flex:0 1 auto;margin:0 12px 0 8px}#skBar #skBack{margin-left:2px}}
 @media (max-width:400px){#rCtl button{padding:2px 9px}#rBar input{width:54px}#rBar .of{padding:0 2px 0 5px}}
 @media (max-height:520px){#skBar{padding-top:calc(var(--st) + 2px);padding-bottom:2px}}
 @media (min-width:900px) and (min-height:521px){#skBar{border-radius:5px 5px 0 0}}

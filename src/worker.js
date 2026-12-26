@@ -259,9 +259,9 @@ self.onmessage = function (e) {
       case 'pow10': post({ id, ok: true, v: p10(m.k) }); return;
       case 'occ': { // every place a passage occurs in a book
         const s = BM.textOf(m.content, 0, N), out = []; let i = s.indexOf(m.p); while (i >= 0 && out.length < 200) { out.push([i, i + m.p.length]); i = s.indexOf(m.p, i + 1); } post({ id, ok: true, runs: out }); return; }
-      case 'seek': { // search in a book: m.key names it; the first time also content (or c, its place); forms: see seekIn. Without forms: only get ready. snips: for so many hits also the words around them
+      case 'seek': { // search in a book: m.key names it; the first time also content (or c, its place); forms: see seekIn. Without forms: only get ready. snips: for so many hits also the words around them; around: only the words around these places
         if (m.content || m.c) { let C = m.content; if (!C) { const A = BM.coordsToAddr(m.c, LAY); if (!A) { post({ id, ok: false, beyond: true, error: 'Beyond the end of the library' }); return; } C = BM.scramble(A); } seekBooks.delete(m.key); seekBooks.set(m.key, { C, soft: m.soft || null, cut: !!m.cut }); while (seekBooks.size > 12) seekBooks.delete(seekBooks.keys().next().value); seekIdx = seekIdx.filter(x => x.id.split('|')[0] !== m.key); }
-        const B = seekBooks.get(m.key); if (!B) { post({ id, ok: true, need: true }); return; } if (!m.forms) { seekIndex(m.key, 0); post({ id, ok: true }); return; }
+        const B = seekBooks.get(m.key); if (!B) { post({ id, ok: true, need: true }); return; } if (m.around) { post({ id, ok: true, snip: m.around.map(q => seekAround(B.C, q[0], q[1])) }); return; } if (!m.forms) { seekIndex(m.key, 0); post({ id, ok: true }); return; }
         const t0 = performance.now(), hits = seekAll(m), snip = []; for (let i = 0; i < Math.min(m.snips || 0, hits.length / 2); i++) snip.push(seekAround(B.C, hits[2 * i], hits[2 * i + 1])); post({ id, ok: true, hits, snip, ms: performance.now() - t0 }, [hits.buffer]); return;
       }
       case 'seekEnd': seekBooks.clear(); seekIdx = []; post({ id, ok: true }); return;   // the search is shut: its strings go

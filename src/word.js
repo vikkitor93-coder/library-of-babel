@@ -88,7 +88,7 @@ function wdRects() { // where the marked word is on the screen: one box, or null
 // ---------- the card ----------
 function wdOpen(s) { // the word at letter s
   const b = st.book, w = b && s >= 0 && wdWord(b, s); if (!w) return false; WD.lang = wdLang(b); if (skDict(b)) { const i = skBlock(b, s), S = i >= 0 && skSpots(b, i), D = wdDict(); if (S && S.T[S.P.indexOf(w.s)] < skFlowOf(b).blocks[i].h && D.has(b.fb.code)) WD.lang = b.fb.code; }   // the head of an article is a word of that language, the rest is English
-  WD.pass = false; wdTake(w); WD.all = false; WD.on = true; wdEl.classList.remove('hidden', 'top'); wdLook(); return true;
+  WD.pass = false; WD.on = true; wdTake(w); WD.all = false; wdEl.classList.remove('hidden', 'top'); wdLook(); return true;
 }
 function wdTake(w) { wdUnmark(); WD.w = w; wdMark(w.s, w.e, 'wd'); }
 async function wdLook(word) { // word: one that does not stand here (a tap on a word in the card)

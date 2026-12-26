@@ -138,7 +138,8 @@ function skHead(on) { // the head under the line is made as high as the line, so
   const h = $('reader').querySelector('.sh-head'), was = h.offsetHeight; h.style.minHeight = on ? $('skBar').offsetHeight - 3 + 'px' : ''; const d = h.offsetHeight - was; if (!d) return; if (RV.on) flowEl.scrollTop += d; else fitPage(); if (SP.on) spreadFit();
 }
 function skClose() { // the marks go; where he is now stays, with "Back to page ..." if he has moved
-  if (!SK.on) return; SK.on = false; SK.sig = ''; SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; SK.from = null; const b = st.book; if (b) { b.skQ = $('skIn').value; b.sk = null; } $('skIn').value = ''; if (!SK.moving) call('seekEnd', {}).catch(() => { }); if (st.book) trailShow();
+  if (!SK.on) return; SK.on = false; SK.sig = ''; SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; const b = st.book, o = SK.from; SK.from = null; if (o && b && readerPage(b) === o.p && b.trail[b.trail.length - 1] === o.t) b.trail.pop();   // he is on that page: nothing to go back to
+  if (b) { b.skQ = $('skIn').value; b.sk = null; } $('skIn').value = ''; if (!SK.moving) call('seekEnd', {}).catch(() => { }); if (st.book) trailShow();
 }
 function skBackKey() { if (!SK.on) return false; if (SK.list && SK.cur >= 0) skList(false); else skClose(); return true; }   // Esc, and the phone's back button (play.js, goBack): first the list, then the search
 function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; skClean(); skPaint(); skRows(); }
@@ -156,15 +157,17 @@ if (window.visualViewport) { visualViewport.addEventListener('resize', skFit); v
 const skAt = i => { for (const p of SK.parts) { const n = p.hits.length / 2; if (i < n) return { part: p, i, s: p.hits[2 * i], e: p.hits[2 * i + 1] }; i -= n; } return null; };
 // the words around a place: with the real letters where the text is known, else as they stand on the page
 function skSnip(h) {
-  if (h.part.k !== SK.k) return h.part.snip[h.i] || ['', '', 'Open that volume to read it.']; const b = st.book, C = b.content, i = skTrue(b) ? skBlock(b, h.s) : -1, x = i >= 0 && skFlowOf(b).blocks[i], S = x && !x.toc && skSpots(b, i), tidy = s => s.replace(/\s+/g, ' ');
+  if (h.part.k !== SK.k) return h.part.snip && h.part.snip[h.i] || (skFar(h), ['', '', '\u2026']); const b = st.book, C = b.content, i = skTrue(b) ? skBlock(b, h.s) : -1, x = i >= 0 && skFlowOf(b).blocks[i], S = x && !x.toc && skSpots(b, i), tidy = s => s.replace(/\s+/g, ' ');
   const span = S && skSpan(S, h.s, h.e); if (S && span[1] >= span[0]) { const a = S.T[span[0]], z = S.T[span[1]] + 1; return [tidy(x.t.slice(Math.max(0, a - 60), a)), tidy(x.t.slice(a, Math.min(z, a + 160))), tidy(x.t.slice(z, z + 120))]; }
   return [tidy(BM.textOf(C, Math.max(0, h.s - 60), h.s)), tidy(BM.textOf(C, h.s, Math.min(h.e, h.s + 160))), tidy(BM.textOf(C, h.e, Math.min(BM.N, h.e + 120)))];
 }
+// the words around a place in another volume come from the worker, for the rows that are on the screen
+function skFar(h) { const p = h.part, A = p.want || (p.want = []); if (p.snip === null || A.includes(h.i)) return; A.push(h.i); if (A.length > 1) return; setTimeout(async () => { const I = p.want.slice(), r = await call('seek', { key: p.key, around: I.map(i => [p.hits[2 * i], p.hits[2 * i + 1]]) }).catch(() => ({})); if (r.snip) I.forEach((i, n) => { p.snip[i] = r.snip[n]; }); p.want = []; if (r.snip && SK.parts.includes(p)) skRows(); }, 40); }
 function skRows() { // only the rows on the screen are there
   const box = $('skRows'), out = $('skOut'); if (!SK.list) return;
   if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
   const R = SK.ROW, a = Math.max(0, Math.floor(out.scrollTop / R) - 4), z = Math.min(SK.n, Math.ceil((out.scrollTop + out.clientHeight) / R) + 4), raw = !(st.book && st.book.fb); box.style.height = SK.n * R + 'px'; let h = '';
-  for (let i = a; i < z; i++) { const q = skAt(i), [x, y, w] = skSnip(q), v = SK.all ? 'Vol. ' + (q.part.k + 1) + ', ' : ''; let before = x.length > 26 ? x.slice(-26) : x; if (before !== x) before = '\u2026' + (raw ? before : before.replace(/^\S{0,9}\s/, '')); h += `<button type="button" data-i="${i}" class="${i === SK.cur ? 'on' : ''}" style="top:${i * R}px"><span class="t${raw ? ' raw' : ''}">${esc(before)}<b>${esc(y)}</b>${esc(w)}</span><span class="p">${v}p. ${Math.floor(q.s / BM.PAGE) + 1}</span></button>`; }
+  for (let i = a; i < z; i++) { const q = skAt(i), [x, y, w] = skSnip(q), v = SK.all ? 'Vol. ' + (q.part.k + 1) + ', ' : ''; let before = x.length > 26 ? x.slice(-26) : x; if (before !== x) before = '\u2026' + (raw ? before : before.replace(/^\S{0,9}\s/, '')); const after = w.length < 110 ? w : (raw ? w : w.replace(/\s\S*$/, '')) + '\u2026'; h += `<button type="button" data-i="${i}" class="${i === SK.cur ? 'on' : ''}" style="top:${i * R}px"><span class="t${raw ? ' raw' : ''}">${esc(before)}<b>${esc(y)}</b>${esc(after)}</span><span class="p">${v}p. ${Math.floor(q.s / BM.PAGE) + 1}</span></button>`; }
   box.innerHTML = h;
 }
 $('skOut').addEventListener('scroll', skRows, { passive: true });
@@ -186,15 +189,15 @@ function skFail(e, on) { if (on()) { SK.busy = false; SK.sig = ''; skPaint(); if
 async function skRest(b, vols, k0, text, parts, on) { // the other volumes, one after the other, while the first places can be read already
   try {
     for (let k = 0; k < vols.length; k++) { if (k === k0) continue; if (!on()) return; $('skN').textContent = (SK.n ? skCount(SK.n) + ', ' : '') + 'volume ' + (k + 1) + ' of ' + vols.length + '\u2026';
-      const r = await skVolume(b, k, text); if (!on()) return; if (!r.hits.length) continue; const cur = SK.cur >= 0 ? skAt(SK.cur) : null; parts.push({ k, hits: r.hits, snip: r.snip }); parts.sort((x, y) => x.k - y.k); SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); if (cur) SK.cur = skIndex(cur.part, cur.i); skPaint(); skRows(); }
+      const r = await skVolume(b, k, text); if (!on()) return; if (!r.hits.length) continue; const cur = SK.cur >= 0 ? skAt(SK.cur) : null; parts.push({ k, hits: r.hits, snip: r.snip, key: r.key }); parts.sort((x, y) => x.k - y.k); SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); if (cur) SK.cur = skIndex(cur.part, cur.i); skPaint(); skRows(); }
     SK.busy = false; skPaint(); skRows();
   } catch (e) { skFail(e, on); }
 }
 const skIndex = (part, i) => { for (const p of SK.parts) { if (p === part) return i; i += p.hits.length / 2; } return -1; };
 async function skVolume(b, k, text) { // another volume of the same set: a found text has its place, one of the shelf is made from its text
-  const v = b.set.vols[k], key = 'v' + (b.set.ser || 's') + k, m = { key, forms: skForms(text, false), exact: SK.exact, words: SK.words, snips: 400 }; b.set.keys = b.set.keys || 'k' + (++SK.keys); m.key += b.set.keys;
-  let r = await call('seek', m); if (!r.need) return r; const more = b.set.ser ? { content: strBytes((await FP.book(v.id, 'en')).str) } : { c: { side: v.coords.side, shelf: v.coords.shelf, vol: v.coords.vol, floor: plain(v.coords.floor), seg: plain(v.coords.seg) } };
-  return call('seek', Object.assign(m, more));
+  const v = b.set.vols[k], key = 'v' + (b.set.ser || 's') + k, m = { key, forms: skForms(text, false), exact: SK.exact, words: SK.words, snips: 60 }; b.set.keys = b.set.keys || 'k' + (++SK.keys); m.key += b.set.keys;
+  let r = await call('seek', m); if (!r.need) return Object.assign(r, { key: m.key }); const more = b.set.ser ? { content: strBytes((await FP.book(v.id, 'en')).str) } : { c: { side: v.coords.side, shelf: v.coords.shelf, vol: v.coords.vol, floor: plain(v.coords.floor), seg: plain(v.coords.seg) } };
+  return Object.assign(await call('seek', Object.assign(m, more)), { key: m.key });
 }
 // the next place after the page he reads: where the arrows begin
 function skNear() { const H = skHits(), me = SK.parts.find(x => x.k === SK.k); if (!H || !H.length) return 0; const p = readerPage(st.book) * BM.PAGE, i = skFind(H.length / 2, m => H[2 * m] < p); return skIndex(me, i < H.length / 2 ? i : 0); }
@@ -225,7 +228,7 @@ async function skMove(h, i) { // a place in another volume: that volume opens, a
   const b = st.book, set = b.set, k = h.part.k, page = Math.floor(h.s / BM.PAGE), keep = { parts: SK.parts, n: SK.n, q: SK.q, all: SK.all, text: $('skIn').value }; SK.moving = true;
   try { if (set.ser) await frontRead(set.vols[k].id, 'en', { page }); else await openVolume(set, k, page); } finally { SK.moving = false; }
   const now = st.book; if (!now || now === b) return; if (now.set) now.set.keys = set.keys; SK.on = true; SK.k = k; SK.from = null; SK.out = false; Object.assign(SK, { parts: keep.parts, n: keep.n, q: keep.q, all: keep.all, cur: i, here: h.i, busy: false }); $('skIn').value = keep.text; SK.sig = [keep.text, SK.exact, SK.words, SK.all, k].join('|'); $('reader').classList.add('seek'); skEl.classList.remove('hidden'); skHead(true); $('skAll').classList.remove('hidden');
-  for (const p of keep.parts) if (!p.snip) { const r = await skVolume(now, p.k, keep.text).catch(() => null); if (r) p.snip = r.snip; } if (st.book !== now) return; skList(false); skAgain(); skPaint(); skShow(h.s);
+  for (const p of keep.parts) if (!p.snip) { const r = await skVolume(now, p.k, keep.text).catch(() => null); if (r) { p.snip = r.snip; p.key = r.key; } } if (st.book !== now) return; skList(false); skAgain(); skPaint(); skShow(h.s);
 }
 
 // ---------- hands and keys ----------
