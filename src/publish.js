@@ -7,6 +7,13 @@ const PUB = { busy: false, TOKEN: 'babel.dev.token', REPO: 'babel.dev.repo', WHA
 function pubToken() { try { return sessionStorage.getItem(PUB.TOKEN) || localStorage.getItem(PUB.TOKEN) || ''; } catch (e) { return ''; } }
 function pubKeepToken(t, onPhone) { try { sessionStorage.removeItem(PUB.TOKEN); localStorage.removeItem(PUB.TOKEN); if (t) (onPhone ? localStorage : sessionStorage).setItem(PUB.TOKEN, t); } catch (e) { } }
 
+// books somebody gave (coll-app.js) are private: they, their finds and their shelves never go to the site
+function pubNotGiven(v) {
+  const ids = new Set((v.own || []).concat(v.finds || []).filter(x => x.from).map(x => x.id)), order = {}; for (const r in v.order || {}) order[r] = v.order[r].filter(id => !ids.has(id));
+  const gone = new Set((v.shelves || []).filter(s => s.given).map(s => s.id)); for (const r of gone) delete order[r];
+  return Object.assign({}, v, { own: (v.own || []).filter(x => !x.from), finds: (v.finds || []).filter(x => !x.from), shelves: (v.shelves || []).filter(s => !s.given), order });
+}
+
 // say(text, part of 1). Returns { saved: [names] }. Throws an Error with words for the reader.
 async function publishSite(token, repo, say) {
   const D = BabelStore.draft, names = BabelStore.NAMES, base = 'https://api.github.com/repos/' + repo;
@@ -41,7 +48,7 @@ async function publishSite(token, repo, say) {
     for (const n of names) {
       cur[n] = head ? await orNone(gh('GET', '/contents/' + n + '.json?ref=' + head, null, true)) : null;
       used[n] = await D.read(n); if (!used[n]) continue;
-      const m = BabelStore.merge(used[n].base, used[n].v, cur[n]); if (m !== undefined && m !== null && !D.eq(m, cur[n])) next[n] = m;
+      let m = BabelStore.merge(used[n].base, used[n].v, cur[n]); if (n === 'books' && m) m = pubNotGiven(m); if (m !== undefined && m !== null && !D.eq(m, cur[n])) next[n] = m;
     }
     const saved = Object.keys(next);
     if (saved.length) {
@@ -63,7 +70,7 @@ async function publishSite(token, repo, say) {
     // done: remember what is on the site now; drafts that are on it are finished with, later changes stay drafts
     for (const n of names) {
       const on = n in next ? next[n] : cur[n]; await D.saved(n, on);
-      const now = await D.read(n); if (now) await D.write(n, used[n] && !D.eq(now.v, used[n].v) ? { v: now.v, base: used[n].v, t: now.t } : null);
+      const now = await D.read(n); if (now) await D.write(n, used[n] && (!D.eq(now.v, used[n].v) || n === 'books' && !D.eq(pubNotGiven(now.v), now.v)) ? { v: now.v, base: n === 'books' ? pubNotGiven(used[n].v) : used[n].v, t: now.t } : null);
       D.emit(n);
     }
     say('Done.', 1); return { saved, hidden };
@@ -90,9 +97,9 @@ async function publishSite(token, repo, say) {
   document.body.appendChild(sheet);
   sheet.querySelector('[data-close]').onclick = () => closeAll(); sheet.querySelector('[data-back]').onclick = () => goBack();
   const bar = document.createElement('button'); bar.type = 'button'; bar.id = 'pubBar'; bar.className = 'enamel hidden';
-  bar.style.cssText = 'position:fixed;right:calc(var(--sr) + 8px);top:calc(var(--st) + 84px);z-index:52;color:#1c140a;background:radial-gradient(circle at 40% 0,#fbe9c4,#dcb676 60%,#b98d50);font-weight:500';
+  bar.style.cssText = 'position:fixed;right:calc(var(--sr) + 8px);z-index:52;color:#1c140a;background:radial-gradient(circle at 40% 0,#fbe9c4,#dcb676 60%,#b98d50);font-weight:500';
   bar.textContent = 'Save to site'; document.body.appendChild(bar);
-  const css = document.createElement('style'); css.textContent = 'body.infront #pubBar{top:auto;bottom:calc(var(--sb) + 92px)}body.editing #pubBar,body.photo #pubBar,body:has(.sheet:not(.hidden)) #pubBar{display:none}'
+  const css = document.createElement('style'); css.textContent = '#pubBar{top:calc(var(--st) + 84px)}body.infront #pubBar{top:auto;bottom:calc(var(--sb) + 92px)}body.editing #pubBar,body.photo #pubBar,body:has(.sheet:not(.hidden)) #pubBar{display:none}'
     + '#edTop>button{padding:0 5px;min-width:0}#edTop #eApply{padding:0 9px}'; document.head.appendChild(css);   // the editor's top row has one button more
   const say = (text, part) => { $('pubMsg').textContent = text; const p = $('pubProg'); p.classList.toggle('hidden', part == null || part >= 1); if (part != null) p.value = part; };
 

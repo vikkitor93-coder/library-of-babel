@@ -24,10 +24,18 @@ lobby-pc-a        shared   70  SIZE=pc ONLY=a node test/lobby.js
 lobby-pc-bt       shared   80  SIZE=pc ONLY=b,t node test/lobby.js
 lobby-pc-gep      shared  100  SIZE=pc ONLY=g,e,p node test/lobby.js
 lobbyclick        shared   82  node test/lobbyclick.js
-lobby-mirror      shared   10  node test/lobby-mirror.js
+lobby-mirror-stone shared  10  ONLY=stone node test/lobby-mirror.js
+lobby-mirror-pack node       12  ONLY=pack node test/lobby-mirror.js
+lobby-mirror-phone shared 120  ONLY=glass SIZE=phone node test/lobby-mirror.js
+lobby-mirror-pc   shared  120  ONLY=glass SIZE=pc node test/lobby-mirror.js
 mp-first          shared   90  ONLY=first,two node test/mp.js
 mp-server         shared  100  ONLY=server,old node test/mp.js
 mp-dev            solo     60  ONLY=dev node test/mp.js
+body-poses        node      6  ONLY=poses node test/lobby-body.js
+body-stand        shared   60  ONLY=stand,wild,seat node test/lobby-body.js
+body-say          shared   90  ONLY=say node test/lobby-body.js
+body-proto        shared  150  ONLY=proto node test/lobby-body.js
+body-cost         shared  110  ONLY=cost node test/lobby-body.js
 
 edges-quick       shared  100  ONLY=quick,books node test/edges.js
 edges-walls       shared  110  ONLY=jag,walls,stairs node test/edges.js
@@ -36,6 +44,8 @@ edges-misc        shared   60  ONLY=misc,shots node test/edges.js
 mapfix-sweep      shared  180  ONLY=sweep,left,view node test/mapfix.js
 mapfix-right      shared  160  ONLY=right,3d node test/mapfix.js
 
+coll-phone        shared  150  SIZE=phone node test/collection.js
+coll-pc           shared  150  SIZE=pc node test/collection.js
 share-pages       shared  150  ONLY=coder,kinds,paste node test/share.js
 share-store       shared  100  ONLY=site,store node test/share.js
 front-read        shared   80  ONLY=read,lang,walk,own node test/front.js
@@ -51,6 +61,11 @@ r3                shared   34  node test/r3.js
 carry             shared   72  node test/carry.js
 fall              shared   43  node test/fall.js
 ends              shared   52  node test/ends.js $HTML
+endwall-phone     shared  120  node test/endwall.js $HTML phone closed,alike,roof
+endcap-phone      shared   60  node test/endwall.js $HTML phone cap
+endwall-pc        shared  120  node test/endwall.js $HTML pc closed,alike,roof
+endcap-pc         shared   60  node test/endwall.js $HTML pc cap
+endwall-walk      shared   60  node test/endwall.js $HTML phone walk,dev
 bottom-near       shared   60  node test/bottom.js $HTML fall,eta,walk,people,rail,dev
 bottom-far        shared   90  node test/bottom.js $HTML far
 books-clear       shared   20  node test/books-clear.js
