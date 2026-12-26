@@ -167,7 +167,7 @@ async function bookBack(k) { try { const q = k.r ? await resolveRecipe(k.r) : { 
 
 // ---------- recorder ----------
 /*@dev*/ const rec = { on: false, t0: 0, frames: [], events: [] }; /*@/dev*/
-function recEvent(type, data) { /*@dev*/ if (rec.on) rec.events.push({ t: Math.round(performance.now() - rec.t0), type, data }); /*@/dev*/ }
+function recEvent(type, data) { if (window.BabelVisits) window.BabelVisits.ev(type, data); /*@dev*/ if (rec.on) rec.events.push({ t: Math.round(performance.now() - rec.t0), type, data }); /*@/dev*/ }
 
 /*@WORLD*/
 

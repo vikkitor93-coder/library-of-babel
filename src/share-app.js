@@ -106,6 +106,14 @@ async function shareRead(got, loading) {   // what BabelShare.find made of a lin
   const h = data.head; return Object.assign({ r: { b: { k: 'f', t: data.text, st: h.st | 0, md: h.md, fl: h.fl, sd: h.sd >>> 0, v: x.v || 0, flip: h.flip }, df: x.df || 0, ds: x.ds || 0 }, page: x.page, ls: x.ls, mv: 2 }, slot);
 }
 function shareStand(c) { FP.pend = null; closeAll(); glow.find = { side: c.side, shelf: c.shelf, vol: c.vol, floor: c.floor, seg: c.seg, kind: 'find' }; teleport(c.floor, c.seg, c.side, c.r, c.vol, true); lookAtBook(c); }
+// a name that somebody has given a book -> what BabelShare.find makes of the code it stands for
+const NAMES_AWAY = 'Names cannot be reached now. A share code still works.';
+async function shareName(got) {
+  const S = BabelShare; if (!S.store) throw Object.assign(new Error(NAMES_AWAY), { store: 'none' });
+  let r; try { r = await S.store.name(got.name); } catch (e) { const k = e.store === 'offline' || e.store === 'slow_down' ? e.store : 'busy'; throw Object.assign(new Error(k === 'slow_down' ? 'Too many tries at the names from here. A share code still works.' : NAMES_AWAY), { store: k }); }
+  const found = r.code && S.find('#' + r.code); if (!found) throw Object.assign(new Error('No book has the name ' + got.name + ' yet.'), { noName: true });
+  return found;
+}
 async function shareGo(ref) {   // goes there and opens the book at its page
   await workerUp; if (location.hash) try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { }
   if (ref.ls && ref.ls !== layoutSig()) toast('This code was made with other shelves. The book here is a different one.', 4000);
@@ -137,7 +145,14 @@ async function shareOwn(ref) {   // set as a book exactly as on the sender's dev
 async function shareTyped() {   // Map, Type numbers: a shared link or code in the box for codes. false: it is something else
   const v = $('gCode').value.trim(); if (!v || /babel:/.test(v)) return false;
   const coll = BabelColl.findLink(v); if (coll) { $('gCode').value = ''; BabelColl.showLink(coll); return true; }
-  let ref; try { const got = BabelShare.find(v); if (!got) throw 0; ref = await shareRead(got); }
+  const S = BabelShare;
+  let ref, got = S.find(v);
+  // not a link or a whole code: it may be the name of a book
+  const name = !(got && (got.id != null || got.name || got.old || got.code && S.valid(got.code))) && !/[#\/:~]/.test(v) && !S.nameProblem(S.nameFold(v)) ? S.nameFold(v) : '';
+  const codeLike = /^[2-9A-HJKMNP-Z]+$/i.test(v.replace(/[\s\-_.]/g, ''));   // then a code that is not whole was more likely meant than a name
+  if (name) try { got = await shareName({ name }); } catch (e) { if (!codeLike) throw new Error(e.noName ? e.message : e.message + ' (the name)'); }
+  else if (got && got.name) got = await shareName(got);
+  try { if (!got) throw 0; ref = await shareRead(got); }
   catch (e) { if (e && e.store) throw new Error(e.message + ' (place code)'); throw new Error(e && e.message === 'unknown book' ? 'The book of this place code is not here.' : 'That is not a share code or a place code. It has to be copied whole.'); }
   await shareGo(ref); $('gCode').value = ''; return true;
 }
@@ -147,9 +162,9 @@ async function shareTyped() {   // Map, Type numbers: a shared link or code in t
     const got = BabelShare.pending; if (!got || busy) return; busy = true; BabelShare.wanted = false; BabelShare.note.busy();
     try {
       while (!FP.ready) await new Promise(r => setTimeout(r, 150));
-      let ref; try { ref = await shareRead(got, got.id != null ? BabelShare.loading : null); }
-      catch (e) { if (BabelShare.pending === got) { if (e.store) BabelShare.note.failed(got, e); else BabelShare.note.fail(e.message === 'unknown book' ? 'The book in this link is not here any more.' : ''); } return; }
-      BabelShare.note.gone(); BabelShare.pending = null; await shareGo(ref); lobShared(got, lobName({ ref, c: null }));
+      let ref, at = got; try { if (got.name) at = await shareName(got); ref = await shareRead(at, at === got && got.id != null ? BabelShare.loading : null); }
+      catch (e) { if (BabelShare.pending === got) { if (e.store) BabelShare.note.failed(got, e); else BabelShare.note.fail(e.noName ? e.message : e.message === 'unknown book' ? 'The book in this link is not here any more.' : ''); } return; }
+      BabelShare.note.gone(); BabelShare.pending = null; await shareGo(ref); lobShared(at, lobName({ ref, c: null }));
     } catch (e) {
       BabelShare.pending = got; BabelShare.note.offer(); BabelShare.note.load(got); if (!e.cancelled) { logError('A shared book could not be opened: ' + e.message); toast('The shared book could not be opened.', 4000); }
     } finally { busy = false; }

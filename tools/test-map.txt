@@ -51,6 +51,8 @@
 ^src/gal\.js$                          : lobby-phone-gep gif-gallery
 ^src/wholebook\.js$                    : wholebook
 ^src/map\.js$                          : mapfix edges-map
+^src/(share|share-app|names-app)\.js$ : names
+^src/names-app\.js$                     : share profile coll
 ^src/(math|worker|rows-math)\.js$      : address numbers rows share
 ^src/(coll|coll-app|babelfile)\.js$           : coll profile share
 ^src/(profile|keys|front-page|mybooks|share|share-app|publish)\.js$ : coll
@@ -63,11 +65,13 @@
 ^src/(editor|publish)\.js$             : site door
 ^src/art-(gi|img)\.js$                 : world lod lobby-phone-a
 ^build\.py$                            : site door start
-^servers/                              : door-worker books-worker found-worker store-runtime door found
+^servers/                              : door-worker books-worker found-worker names-worker pictures-worker line-runtime store-runtime door found names visits-worker visits-runtime visits-desk
+^src/visits\.js$                        : visits-page
+^test/(worker-src|wrangler-config)\.js$ : door-worker books-worker found-worker names-worker pictures-worker line-runtime store-runtime door found visits-worker visits-runtime gif-gallery paint-share share-store
 ^vendor/                               : full
 ^test/slow\.js$                        : freeze turn lobby-freeze choice speedtest
 ^test/fbloop\.js$                      : lobby-phone-a mp-first
-^test/door-kv\.js$                     : door-worker books-worker found-worker door
+^test/door-kv\.js$                     : door-worker books-worker found-worker names-worker door names
 ^test/front-care\.js$                  : front-tales
 ^test/places\.js$                       : door gif-gallery paint-share mp
 ^test/.*\.(txt|json)$|^test/node_modules$ : -

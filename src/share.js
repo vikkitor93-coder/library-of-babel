@@ -170,9 +170,20 @@ const BabelShare = (function () {
   }
   // in groups, to be read and typed
   const show = c => c.match(new RegExp('.{1,' + (c.length > 24 ? 8 : 4) + '}', 'g')).join('-');
-  // what a pasted line or the part of an address after # holds: { code } | { old: 'babel:...' } | { id } (kept in a store) | null
+  // ---------- names that people give their books. The store keeps the code a name stands for; the server has the same rules (servers/share) ----------
+  const NAME_MIN = 3, NAME_MAX = 40, FOLD = { '\u00fe': 'th', '\u00e6': 'ae', '\u00f0': 'd', '\u00f8': 'o', '\u00df': 'ss', '\u0153': 'oe', '\u0111': 'd', '\u0142': 'l', '\u0127': 'h', '\u0131': 'i' };
+  const RESERVED = ['admin', 'owner', 'help', 'lobby', 'library', 'babel', 'library-of-babel', 'librarian', 'official', 'moderator', 'support', 'name', 'names', 'share', 'home', 'menu', 'map', 'settings', 'desk', 'found', 'test', 'null', 'undefined'];
+  // what is typed, brought into the form of a name: small letters a to z, digits, single hyphens inside
+  const nameFold = s => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f'\u2019]/g, '').replace(/[^\x00-\x7f]/g, c => FOLD[c] || ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  // does it read as a share code: do its two check characters fit?
+  const readsAsCode = n => { const d = Array.from(clean(n), c => ABC.indexOf(c)); if (d.length < 3 || d.indexOf(-1) >= 0) return false; const [a, b] = sums(d); return !a && !b; };
+  // '' when a name can be had, else why not. A name has a letter, so it is never a floor or a book number
+  const nameProblem = n => (n.length < NAME_MIN ? 'short' : n.length > NAME_MAX ? 'long' : !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(n) ? 'shape' : !/[a-z]/.test(n) ? 'digits' : readsAsCode(n) ? 'code' : RESERVED.includes(n) ? 'reserved' : '');
+
+  // what a pasted line or the part of an address after # holds: { code } | { old: 'babel:...' } | { id } (kept in a store) | { name } (after "name=") | null
   function find(s) {
     let t = String(s || '').trim(); const h = t.lastIndexOf('#'); if (h >= 0) t = t.slice(h + 1).split(/\s/)[0]; try { t = decodeURIComponent(t); } catch (e) { }
+    if (/^name=/i.test(t)) { const name = nameFold(t.slice(5)); return nameProblem(name) ? null : { name }; }
     const old = /babel:[A-Za-z0-9_-]{4,}/.exec(t.replace(/\s+/g, '')); if (old) return { old: old[0] };
     if (t[0] === '~') { const [id, extra, more] = t.slice(1).split('~'), up = String(id).toUpperCase(); return more == null && /^[2-9A-HJKMNP-Z]{7,32}$/.test(up) ? { id: up, extra: extra ? clean(extra) : '' } : null; }
     return /^[A-Za-z0-9\s\-\u2010-\u2015]{6,}$/.test(t) ? { code: clean(t) } : null;
@@ -188,7 +199,7 @@ const BabelShare = (function () {
     origin: 'The online store takes nothing from this page.', bad: 'What the online store sent could not be read.', none: 'This link needs the online store, which this page does not have.', other: 'The online store did not take the request. Try again later.'
   };
   const storeErr = k => Object.assign(new Error(WHY[k]), { store: k });
-  const errKind = (status, what) => status === 404 ? 'unknown' : what === 'too_big' ? 'size' : /^(full|slow_down|busy|origin)$/.test(what) ? what : 'other';
+  const errKind = (status, what) => status === 404 ? 'unknown' : what === 'too_big' ? 'size' : /^(full|slow_down|busy|origin|taken|not_yours)$/.test(what) ? what : 'other';
   function httpStore(address) {
     const at = address.replace(/\/+$/, '');
     async function ask(path, opt, take) {
@@ -199,7 +210,10 @@ const BabelShare = (function () {
     }
     return {
       async put(bytes) { if (bytes.length > MAXBYTES) throw storeErr('size'); const j = await ask('/s', { method: 'POST', body: bytes }, r => r.json()); if (!j || !/^[2-9A-HJKMNP-Z]{7,32}$/.test(j.id)) throw storeErr('other'); return j.id; },
-      async get(id) { return new Uint8Array(await ask('/s/' + id, {}, r => r.arrayBuffer())); }
+      async get(id) { return new Uint8Array(await ask('/s/' + id, {}, r => r.arrayBuffer())); },
+      // names: { code } | { free: true } | { held: true }; a change: POST /n (take) or /n/<name>
+      async name(name) { const j = await ask('/n/' + name, {}, r => r.json()); if (!j || !(typeof j.code === 'string' || j.free || j.held)) throw storeErr('other'); return j; },
+      async nameSend(name, body) { return ask(name ? '/n/' + name : '/n', { method: 'POST', body: JSON.stringify(body) }, r => r.json()); }
     };
   }
   // what is kept there: 'B' 'L', version 1, the type, then
@@ -232,7 +246,7 @@ const BabelShare = (function () {
 
   // SHORT: with a store, a longer code is kept there. MAX: without one (or when it cannot be reached), the longest code still handed on
   const address = typeof window !== 'undefined' && window.BABEL_BUILD && window.BABEL_BUILD.store;
-  return { ABC, SHORT: 100, MAX: 130, FOUND, PLACE, OWN, WHY, store: address ? httpStore(address) : null, encode, decode, show, clean, find, valid, hash, packText, unpackText, packEntry, packPlace, unpackEntry };
+  return { ABC, NAME_MAX, nameFold, nameProblem, SHORT: 100, MAX: 130, FOUND, PLACE, OWN, WHY, store: address ? httpStore(address) : null, encode, decode, show, clean, find, valid, hash, packText, unpackText, packEntry, packPlace, unpackEntry };
 })();
 if (typeof window !== 'undefined') window.BabelShare = BabelShare;
 
@@ -247,7 +261,7 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
     box.innerHTML = '<div style="font:500 19px/1.3 Oswald,sans-serif;letter-spacing:.02em"></div><p style="margin:6px 0 10px;font:14px/1.4 Oswald,sans-serif;color:#cbc1ab"></p><button type="button" style="width:100%;max-width:280px;min-height:48px;font:500 17px/1.2 Oswald,sans-serif;border-radius:6px;background:#e8cb93;color:#1c140a;border:1px solid #fff0cf"></button>';
     box.children[0].textContent = head; box.children[1].textContent = text; box.children[2].textContent = label; box.children[2].onclick = act; if (!text) box.children[1].style.display = 'none';
   }
-  const offer = () => card('A book was shared with you', '', 'Open it', () => { if (S.open) S.open(); else { S.wanted = true; S.note.busy(); } });
+  const offer = () => card('A book was shared with you', S.pending && S.pending.name ? 'Its name is ' + S.pending.name + '.' : '', 'Open it', () => { if (S.open) S.open(); else { S.wanted = true; S.note.busy(); } });
   const load = got => { if (got.id == null || !S.store) return; S.loading = S.store.get(got.id); S.loading.catch(e => { if (S.pending === got) S.note.failed(got, e); }); };
   S.note = {
     offer, gone, load,
@@ -260,8 +274,10 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
   };
   function arrive(url) {
     const at = String(url).indexOf('#'), h = at < 0 ? '' : String(url).slice(at + 1); if (!h) return false;
-    if (!/^[\w~%:.\-]+$/.test(h) || /^coll~/.test(h)) return false;   // coll~: a collection (coll.js)
+    const named = /^name=/i.test(h);
+    if (!named && (!/^[\w~%:.\-]+$/.test(h) || /^coll~/.test(h))) return false;   // coll~: a collection (coll.js)
     const got = S.find('#' + h);
+    if (named) { if (!got) S.note.fail('There is no book with such a name.'); else if (!S.store) S.note.fail('Names cannot be reached from this copy of the page.'); else { S.pending = got; offer(); } return true; }
     if (!got || got.code && !S.valid(got.code) || got.extra && !S.valid(got.extra)) S.note.fail(); else if (got.id != null && !S.store) S.note.fail(S.WHY.none); else { S.pending = got; offer(); load(got); }
     return true;
   }
