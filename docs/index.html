@@ -735,7 +735,7 @@ body:has(#mirSheet:not(.hidden)) :is(#mpB,#aim,#cross,#ctrl,#sayB){visibility:hi
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "c74f49a4c1", "ver": "0599d1621c"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "c74f49a4c1", "ver": "fabb27ca54"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -798,7 +798,7 @@ window.BabelKeys = (function () {
 // =====================================================================
 window.BabelKeep = (function () {
   'use strict';
-  const B = window.BABEL_BUILD || {}, NAME = 'babel-keep-', CARRY = 'babel.carry', AGAIN = 'babel.again', OFF = 'babel.look2.keepOff', BAD = 'babel.look2.keepBad', MARK = './kept.json', HOUR = 36e5;
+  const B = window.BABEL_BUILD || {}, NAME = 'babel-keep-', CARRY = 'babel.carry', AGAIN = 'babel.again', OFF = BabelKeys.ls('keepOff'), BAD = BabelKeys.ls('keepBad'), MARK = './kept.json', HOUR = 36e5;
   const box = (s, k, v) => { try { const b = window[s]; if (v === undefined) return b.getItem(k); if (v === null) b.removeItem(k); else b.setItem(k, v); return true; } catch (e) { return null; } };
   let sw = null; try { sw = B.kind === 'site' && window.isSecureContext && window.top === window && window.caches && navigator.serviceWorker || null; } catch (e) { }
   const subs = [], K = { ver: B.ver || '', able: !!sw, here: false, art: null, next: null, why: '', state: '', bytes: 0, on: f => { subs.push(f); }, get off() { return !!box('localStorage', OFF); } };
@@ -812,13 +812,15 @@ window.BabelKeep = (function () {
   async function again(src) { for (const ms of [0, 1500, 5000, 15000]) { if (ms) await wait(ms); try { await part(src); return true; } catch (e) { } } return false; }
   K.load = (first, art) => {
     let there; K.art = new Promise(r => { there = r; });
-    Promise.all(first.map(part)).then(() => { if (!window.BabelStart) throw new Error('the game did not start'); box('sessionStorage', AGAIN, null); K.up = true; again(art).then(ok => { K.here = true; there(ok); if (!controlled()) setTimeout(check, 4000); }); if (controlled()) setTimeout(check, 400); }).catch(mend);      // the first time only when everything is here: he does not wait for the store
+    Promise.allSettled(first.map(part)).then(async l => {
+      const lost = l.find(x => x.reason); if (!window.BabelStart || lost && !box('sessionStorage', AGAIN)) { if (await mend(lost ? lost.reason : 'the game did not start') || !window.BabelStart) return; }      // without the engine alone the game still has its map, its books and the search
+      if (!lost) box('sessionStorage', AGAIN, null); K.up = true; again(art).then(ok => { K.here = true; there(ok); if (!controlled()) setTimeout(check, 4000); }); if (controlled()) setTimeout(check, 400); });      // the first time only when everything is here: he does not wait for the store
   };
   const controlled = () => !!(sw && sw.controller);
-  // a part did not come, or came broken: once more from the net, without the store. Without a net: the first screen stays, and says so
+  // a part did not come, or came broken: once more from the net, without the store (true: the page loads again). If that does not help or there is no net, the first screen stays, and says so
   async function mend(err) {
     K.why = String(err && err.message || err); const n = +box('sessionStorage', AGAIN) || 0, j = await ask();
-    if (j !== false && n < 2 && box('sessionStorage', AGAIN, String(n + 1))) { await drop(); location.reload(); return; }
+    if (j !== false && n < 2 && box('sessionStorage', AGAIN, String(n + 1))) { await drop(); location.reload(); return true; } if (window.BabelStart) return false;
     say('Part of the game did not come. Check the connection.'); const b = document.createElement('button'); b.type = 'button'; b.id = 'keepAgain'; b.textContent = 'Try again'; b.onclick = () => { box('sessionStorage', AGAIN, null); location.reload(); };
     b.style.cssText = 'position:fixed;z-index:70;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);min-height:52px;padding:0 26px;font-size:18px'; document.body.appendChild(b);
   }
@@ -849,7 +851,7 @@ window.BabelKeep = (function () {
   }
   function newer(v) { if (K.next === v) return; K.next = v; tell(); }
   K.set = async on => { box('localStorage', OFF, on ? null : 'true'); if (on) await check(); else await drop(); tell(); };
-  Object.assign(K, { check, drop, kept, controlled, CARRY });
+  Object.assign(K, { check, drop, kept, controlled, carry: o => !!box('sessionStorage', CARRY, JSON.stringify(o)) });
   if (sw) { document.addEventListener('visibilitychange', () => { if (!document.hidden && K.up && Date.now() - (K.at || 0) > HOUR / 2) check(); }); setInterval(() => { if (!document.hidden && K.up) check(); }, 2 * HOUR); if (/[?&]fresh\b/.test(location.search)) drop(); }
   return K;
 })();
@@ -3828,6 +3830,6 @@ self.onmessage = function (e) {
 })();
 </script>
 
-<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.7110215717.js"], "a/art.fd6caaee84.js");</script>
+<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.9e3aed0931.js"], "a/art.fd6caaee84.js");</script>
 </body>
 </html>

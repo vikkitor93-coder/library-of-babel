@@ -9,8 +9,8 @@
   const fields = root => [...root.querySelectorAll('input[id],textarea[id]')].filter(e => (e.tagName === 'TEXTAREA' || /^(text|search|url|number|tel|)$/.test(e.getAttribute('type') || '')) && !e.readOnly && !/password|one-time/.test(e.autocomplete || ''));
   function swap() {
     if (typeof ed !== 'undefined' && ed.on) return; const texts = {}; for (const e of fields(document)) if (e.value && e.value !== e.defaultValue) texts[e.id] = e.value;
-    if (!FP.on) placeShot(true); saveNow(); saveBooks(); const o = { v: 1, at: Date.now(), state: snapshotState(), texts }; let ok = false; try { sessionStorage.setItem(K.CARRY, JSON.stringify(o)); ok = true; } catch (e) { }
-    if (!ok && Object.keys(texts).length) { toast('The text you wrote is too long to take along. Copy it first, then load the new version.', 6000); return; }
+    if (!FP.on) placeShot(true); saveNow(); saveBooks(); const o = { v: 1, at: Date.now(), state: snapshotState(), texts }; 
+    if (!K.carry(o) && Object.keys(texts).length) { toast('The text you wrote is too long to take along. Copy it first, then load the new version.', 6000); return; }
     going = true; say('Loading the new version\u2026'); location.reload();
   }
   if (K.carried) { // back again
