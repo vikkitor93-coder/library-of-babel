@@ -1,0 +1,210 @@
+id: universal
+lang: en
+slip: The Universal Library
+title: The Universal Library
+by: Kurd Lasswitz
+year: 1904
+note: Over a glass of beer, a professor works out how many books it takes to hold everything that can ever be written. This story came first; the Library of Babel grew out of it.
+fact: Written out, the number of books in the professor’s library has two million zeros. The library you are standing in has more: its number has 2,594,774 digits.
+credit: Translated from the German for this library
+fill: blank
+seed: 1
+% rights: Kurd Lasswitz died on 17 October 1910; printed in 1904. The translation is new, made in 2026 straight from the German text in universal.de.txt.
+% numbers: German Trillion = quintillion (1 with 18 zeros), Billion = trillion, Milliarde = billion.
+% source: own arithmetic: 410 pages x 40 lines x 80 letters = 1,312,000 places, 95 letters: 95^1,312,000 = 2.34 x 10^2,594,773, a number of 2,594,774 digits; the professor: 100^1,000,000 = 10^2,000,000
+% source: the note: en.wikipedia.org/wiki/The_Library_of_Babel (Borges himself names Lasswitz as the first to work the idea out, in his essay of 1939)
+
+“Do come and sit down at last, Max,” said Professor Wallhausen. “There really is nothing for your magazine among my papers. What can I pour you, wine or beer?”
+
+Max Burkel came over to the table and thoughtfully raised his eyebrows. Then he lowered his sturdy frame into the armchair, made himself comfortable, and spoke:
+
+“Strictly speaking, I’ve become a teetotaller. But when one is travelling—I see you have a splendid Kulmbach beer there—ah, thank you very much, my dear young lady—not so full! Well, your health, old boy, and yours, dear lady! Cheers, Miss Briggen! It’s wonderfully cosy to be sitting at your table again. But there’s no way out of it: you’ll have to write something for me.”
+
+“I really can’t think of anything just now. Such a dreadful amount of superfluous stuff gets written as it is, and printed too, I’m sorry to say—”
+
+“You don’t have to tell that to a long-suffering editor. The only question is which part of it is superfluous. On that point the public and the author hold very different views. And we editors always manage to pick the very thing that the critics find superfluous. Ha! What a joy”—and he rubbed his hands with glee—“that my deputy has to sweat in my place for another three weeks.”
+
+“What surprises me,” Mrs. Wallhausen began, “is that you still find anything new to print at all. I should have thought that by now you’d have tried pretty well everything that can be put together out of your handful of letters.”
+
+“True enough, dear lady, one would think so. But the human mind is inexhaustible—”
+
+“In repeating itself, you mean.”
+
+“Thank heaven, yes!” laughed Burkel. “But in new things, too.”
+
+“And yet,” remarked the professor, “everything that can ever be given to mankind can be set down in letters: all the history it lives through, all that science finds out, all the power of poetry, all the teachings of the wise. At least, as far as it can be put into words. After all, it is our books that pass on what mankind knows, and that keep the treasure heaped up by the labour of thinking. But the number of possible combinations of a given set of letters is limited. So all the literature that is possible at all must fit into a finite number of volumes.”
+
+“Now, old friend, there you go again, talking more like a mathematician than a philosopher. How can the inexhaustible be finite?”
+
+“Allow me, and I’ll work out for you on the spot how many volumes the Universal Library will have.”
+
+“Uncle, is this going to be very learned?” asked Susanne Briggen.
+
+“Why, Suse, surely nothing is too learned for a young lady fresh from boarding school?”
+
+“Thank you very much, Uncle, but I was really only asking so that I’d know whether to fetch my needlework. Because—I can think better with it, you know.”
+
+“Aha, you clever little thing, what you really wanted to know was whether I’m about to make a very long speech. I wouldn’t dream of it. But you might pass me that sheet of paper from the desk over there, and the pencil.”
+
+“And bring the table of logarithms while you’re about it,” Burkel remarked drily.
+
+“Heaven forbid!” cried Mrs. Wallhausen.
+
+“No, no, there’s no need for that,” called the professor. “And you needn’t show off with your needlework, Suse.”
+
+“Here’s some easier work for your hands,” said Mrs. Wallhausen, and pushed the bowl of apples and nuts across to her.
+
+“Thank you,” answered Susanne, and took up the nutcracker. “Now I’m ready for the hardest nuts you’ve got.”
+
+“First it’s our friend’s turn to talk,” the professor began. “My question is this. Suppose we keep things plain, and do without the special beauties of different kinds of type. And suppose we count on a reader who doesn’t ask for too much comfort and who cares only about the sense—”
+
+“But there’s no such reader.”
+
+“Well, let’s suppose there is. How many characters would we need for the whole of literature, the great and the merely entertaining?”
+
+“Well,” said Burkel, “let’s stick to the capital and small letters of the Latin alphabet, the usual punctuation marks, the figures and, not to be forgotten, the spatium—”
+
+Susanne looked up from her nuts with a question in her eyes.
+
+“That’s the piece of type for the gap. The compositor uses it to keep the words apart and to fill the places that stay empty. So that wouldn’t be too many. But scientific books! What heaps of symbols you mathematicians have!”
+
+“We get by with indices, little numbers that we put at the top or the bottom of the letters of the alphabet, like a₀, a₁, a₂ and so on. For that we only need a second and a third set of the figures from 0 to 9. In fact, as long as everybody agreed on the rules, we could even use them to write down any sound of any foreign language.”
+
+“Have it your way. I’ll credit your ideal reader with that as well. In that case I reckon we really need no more than about a hundred different characters to put down in writing everything that can be thought.”
+
+“Well, fancy that. And how thick shall we make a volume?”
+
+“I’d say you can treat a subject pretty exhaustively if you fill a volume of five hundred pages with it. Let’s imagine a page of some 40 lines with 50 letters each (always counting the spaces, the punctuation and so on, of course). Then we get 40 × 50 × 500 letters for one such volume, and that makes—well, you’d better work that out.”
+
+“A million,” said the professor. “So if you take our 100 characters, repeat them as often as you like, and set them side by side in any order until they fill a volume of a million letters, you will get some piece of writing or other. And if you imagine all the arrangements that can possibly be made in this way, purely mechanically, then you have precisely all the works that have ever been written, or that ever can be written in the future.”
+
+Burkel gave his friend a hearty slap on the shoulder.
+
+“I say, put me down for a subscription to the Universal Library! Then I’ll have all the future volumes of my magazine ready for the printer. I’ll never have to worry about contributions again. It’s glorious for the publisher: the author cut out of the business altogether! The writer replaced by the combining machine! A triumph of technology!”
+
+“What?” cried Mrs. Wallhausen. “Everything is in this library? All of Goethe, too? The Bible? The complete works of every philosopher who ever lived?”
+
+“And even with all the variant readings that nobody has thought of yet. You’ll also find all the lost writings of Plato and Tacitus there, with translations. And everything that the two of us are still going to write, all the speeches in parliament that have been forgotten and all those still to be made, the treaty of universal peace, the history of the wars that come after it—”
+
+“And the railway timetable, Uncle!” cried Susanne. “That’s your favourite book, after all.”
+
+“Certainly, and all the German essays you ever wrote for Miss Grazelau.”
+
+“Oh, if only I’d had that book at school! But I thought it always had to be a whole volume—”
+
+“If I may, Miss Briggen,” Burkel put in, “don’t forget the spaces. The tiniest little verse can have a volume all to itself, and the rest of it is simply blank. And we can have the longest works in there, too. If they don’t fit into one volume, we just look for the rest in another.”
+
+“As for the looking, no, thank you,” said Mrs. Wallhausen.
+
+“And there’s a catch in that as well,” the professor began with a smile, leaning back in his chair and contentedly following the smoke of his cigar with his eyes. “You might suppose that the looking would be made easier by the fact that the library must also contain its own catalogue—”
+
+“Well, there you are—”
+
+“Yes, but how are you going to find that? And even if you had found a volume of it, you’d be no further on, because the library holds not only the right titles and shelf marks, but every possible wrong one as well.”
+
+“The devil, that’s true!”
+
+“Hm! There are a few little difficulties. Let’s take down the first volume of our library, for example. The first page is blank, so is the second, and so on, all 500 pages. You see, this is the volume in which the space is repeated a million times—”
+
+“Then at least there can’t be any nonsense in it,” Mrs. Wallhausen put in.
+
+“That’s a comfort! Now the second volume: blank as well, everything blank, until on the last page, right at the bottom, in the millionth place, there stands a shy little a. In the third volume it’s the same again, except that the a has moved up one place, and in the last place there is a space once more. And so the a edges forward by one place in every volume, through a million volumes, until in the first volume of the second million it has happily arrived at the very first place. There is nothing else in that interesting volume. And so it goes on through the first hundred million of our volumes, until all hundred characters have made their lonely way from the back to the front. Then the same thing starts over with aa, or with any two other characters, in every possible position. One volume has nothing but full stops in it, one nothing but question marks.”
+
+“Well,” said Burkel, “you’d soon recognise those empty volumes and weed them out—”
+
+“Hm, yes. But the worst is still to come: when you’ve found a volume that seems to make sense. Say you want to look something up in ‘Faust’, and you really do hit on the volume with the right beginning. And when you’ve read a little way, all at once it goes on: ‘Hickory, dickory, nothing is here!’, or simply ‘aaaaa’ ... Or a table of logarithms begins, but there again you can’t tell whether it’s right. For our library contains not only everything that is right, but also everything that is wrong. And you mustn’t be taken in by the headings. A volume may begin: ‘History of the Thirty Years’ War’, and then go on: ‘When Prince Blücher had married the Queen of Dahomey at Thermopylae ...’”
+
+“Oh, Uncle, that’s just the thing for me!” cried Susanne in delight. “I could write those volumes, because when it comes to muddling things up I show great talent. I’m sure the opening of ‘Iphigenia’ is in there too, the way I once recited it:
+
+| ‘Into your shade I come, you restless treetops,
+| Obeying need, and not my own desire,
+| And on this bench of stone I shall sit down.’
+
+If that stood there in print, I’d be in the right after all! And I’m sure I’d find the long letter I wrote to you both, the one that had suddenly vanished when I wanted to post it. Mika had put her schoolbooks on top of it, you see. Oh dear!” She broke off, embarrassed, and pushed her unruly brown hair from her forehead. “And Miss Grazelau expressly told me to take care not to start chattering!”
+
+“Here you are entirely in the right,” her uncle consoled her. “For our library contains not only all your letters, but also every speech you have ever made or ever will make—”
+
+“Oh! Then you’d better not publish the library after all!”
+
+“Don’t worry. They are signed not only with your name but also with Goethe’s, and indeed with every possible name in the world. Our friend here, for example, will find articles in it that break every press law anyone can think of, with his own signature under them as the editor responsible, so that his whole life wouldn’t be long enough to sit out the prison terms. There is a book by him in which every sentence is followed by a note that it is false, and another volume in which exactly the same sentences are followed by an oath that they are true—”
+
+“All right, that will do!” cried Burkel, laughing. “I knew from the start that you were pulling our legs. So I won’t be subscribing to the Universal Library after all, because it’s impossible to pick out the sense from the nonsense, and the right from the wrong. Suppose I find millions and millions of volumes that all claim to contain the true history of the German Empire in the twentieth century, and that all flatly contradict one another. Then I might just as well go straight to the works of the historians. I’ll pass.”
+
+“That’s very wise of you. You’d have taken on quite a load. And by the way, I’m not fibbing. I never claimed that you could pick out the useful things. I only said that one can state exactly how many volumes our Universal Library contains, and that among all the nonsense in them there must also be all the sensible literature that is possible at all.”
+
+“Then do go ahead and work out how many volumes there are,” said Mrs. Wallhausen. “That white sheet of paper won’t leave you in peace until you do.”
+
+“It’s quite simple, I can do it in my head. We only have to think how we would make our library. First we put down each of our hundred characters once. Then to each of them we add each of the hundred characters again, and that gives us a hundred times a hundred groups of two characters. When we add every character a third time, we get 100 × 100 × 100 groups of three characters, and so on. And since we have a million places to fill in each volume, the number of volumes is what you get when you write down 100 as a factor a million times over. As 100 is ten times ten, it comes to the same thing if you write down ten as a factor two million times. So it is simply a one with two million zeros. Here it is, ten to the power of two million: 10²⁰⁰⁰⁰⁰⁰.”
+
+The professor held up the sheet of paper.
+
+“Yes,” cried his wife, “you make it easy for yourselves. Just try writing it out in full.”
+
+“I’ll take good care not to. I’d be at it for two weeks at least, writing day and night without a break. In print, the number would be about four kilometres long.”
+
+“Phew!” cried Susanne. “And how do you say it?”
+
+“We have no name for it. In fact, there is no way at all to picture it even roughly, so colossal is this quantity, although it is finite and can be stated. Whatever other gigantic figures you care to mention, they vanish beside this monster of a number.”
+
+“How would it be,” asked Burkel, “if we gave it in quintillions?”
+
+“A quintillion is a very pretty number: a billion billions, a one with 18 zeros. If you divided the number of our volumes by it, you would strike just 18 off the two million zeros. So you’d get a number with 1,999,982 zeros, and you can picture that no better than the other. But wait—just a moment”—and the professor jotted a few figures down on the paper.
+
+“I knew it,” said his wife. “Now there’s going to be arithmetic after all!”
+
+“I’ve finished already. Do you know what this number means for our library? Let’s suppose that each of our volumes is only two centimetres thick, and that we have set them all up in a single row. How long do you think that row would be?”
+
+He looked round in triumph when nobody spoke.
+
+Then all at once Susanne said, “I know! May I say it?”
+
+“Out with it, Suse!”
+
+“Twice as many centimetres as the library has volumes.”
+
+“Bravo, bravo!” they all cried. “That will do perfectly.”
+
+“So it will,” said the professor, “but let’s look at it a little more closely all the same. You know that light travels 300,000 kilometres in a second, which makes about ten trillion kilometres in a year, and that is a quintillion centimetres. So if our librarian were to race along the row of volumes at the speed of light, he would still need two years to get past a single quintillion of them. And to travel along the whole library would take twice as many years as there are quintillions in the number of volumes, and that, as I said before, makes a one with 1,999,982 zeros. All I wanted to show you is this: the number of years that light needs to run along the library is just as impossible to imagine as the number of volumes itself. And that is probably the clearest proof that it’s a waste of effort to try to picture this number, finite though it is.”
+
+The professor was about to put the paper away when Burkel said, “If the ladies will bear with us a moment longer, I’d like to ask just one more question. I have a suspicion that you’ve worked out a library for which there isn’t room in the whole universe.”
+
+“We’ll soon see about that,” remarked the professor, and began to calculate again. Then he said:
+
+“If we packed the whole library together, 1000 volumes to the cubic metre, then to hold it you would have to take the whole of space, out to the furthest nebulae that we can see, so many times over that even the number of these universes, all packed full, would have only some 60 zeros fewer than the 1 with the two million zeros that gives the number of our volumes. So that’s how it stands. There is no way for us to get any closer to this giant of a number.”
+
+“You see,” said Burkel, “I was right after all. It is inexhaustible.”
+
+“But it isn’t. Just subtract it from itself, and you have zero. It is finite; as an idea it is firmly defined. The only surprising thing is this. With a few figures we write down the number of the volumes in which all possible literature is recorded, this seeming infinity. But as soon as we try to make all that a part of our experience, to imagine it piece by piece, to really pick out one such volume from our Universal Library, for example, this clear creation of our own mind stands before us as something infinite that we cannot grasp.”
+
+Burkel nodded gravely and said, “Our understanding is infinitely greater than anything we understand.”
+
+“And what is that riddle supposed to mean?” asked Mrs. Wallhausen.
+
+“I only mean that we can think infinitely more, and think it correctly, than we can ever really get to know by experience. Logic is infinitely mightier than the senses.”
+
+“That is just what lifts the heart,” remarked Wallhausen. “What belongs to the senses passes away with time. What belongs to logic does not depend on any time, it is valid for all. And since this logic means nothing else than the thinking of mankind itself, we have in this timeless possession a share in the unchanging laws of the divine, in what the infinite power of creation has ordained. That is where mathematics gets its authority.”
+
+“Very well,” said Burkel, “the laws let us put our trust in the truth. But we can only make use of them when we have filled their form with living content, with experience. In other words, when we have found the volume that we need from the library.”
+
+Wallhausen agreed, and his wife said softly:
+
+| “For with the gods
+| Let no mortal ever
+| Measure himself.
+| If he rises upwards
+| And touches
+| The stars with his head,
+| Nowhere then
+| Do his faltering feet find hold,
+| And clouds and winds
+| Make him their plaything.”
+
+“The great master puts it perfectly,” said the professor. “And yet, without the laws of logic there would be nothing sure to lift us to the stars and beyond the stars. Only we must not leave the firm ground of experience. We must not go searching in the Universal Library. The volume that we need we must make for ourselves, by steady, serious, honest work.”
+
+“Chance plays, reason creates!” cried Burkel. “And that is why tomorrow you will write down what you’ve been playing at today, and I shall take my article home with me after all.”
+
+“That’s a favour I can do you,” laughed Wallhausen. “But I warn you now, your readers will think it comes out of one of the superfluous volumes.—What is it, Suse?”
+
+“I am going to create something reasonable,” she said with great dignity. “I shall fill the form with content.”
+
+And she filled the glasses again.

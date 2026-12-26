@@ -1,0 +1,1579 @@
+id: page212
+lang: en
+slip: Turn to Page 212
+title: Turn to Page 212
+by: written for this library
+year: 2026
+note: You wake up with one red sock and one cold foot. Every choice is a page number, and most of the other pages are noise.
+fact: It has twelve endings, and seven pages that the story will never send you to. Those can only be found by leafing.
+credit: The story begins on page 3. After that it is up to you.
+fill: noise
+seed: 212
+
+@page 3
+You wake up in a bed that is not yours, in a room with seven beds. The ceiling is white. So are the walls, the blankets, and the smock you are wearing, which fits.
+
+One thing is not white, and that is the sock on your left foot. It is red. It is hand-knitted and wonderfully warm, and somebody has sewn a small number into the hem, 163, with the clumsy stitches of a person who does not like sewing.
+
+Your other foot is bare. It is also cold, and it is the reason why you are awake.
+
+Through the open door comes a very large silence with a few pages being turned in it. You do not know where you are. You do not know how you got here. Those are big questions, and so you do what sensible people do with big questions: you put them off, and begin with the sock.
+
+There must be another one.
+
+If you look for it under the beds, turn to page 17.
+
+If you look for it in the bathroom, turn to page 52.
+
+If you walk straight out of the door, with one foot warm, turn to page 29.
+
+@page 303
+You wake up in a bed that is not yours, in a room with seven beds. The ceiling is white. So are the walls, the blankets, and the smock you are wearing, which fits.
+
+One thing is not white, and that is the sock on your right foot. It is red. It is hand-knitted and wonderfully warm, and somebody has sewn a small number into the hem, 163, with the clumsy stitches of a person who does not like sewing.
+
+Your other foot is bare. It is also cold, and it is the reason why you are awake.
+
+Through the open door comes a very large silence with a few pages being turned in it. You do not know where you are. You do not know how you got here. Those are big questions, and so you do what sensible people do with big questions: you put them off, and begin with the sock.
+
+There must be another one.
+
+If you look for it under the beds, turn to page 17.
+
+If you look for it in the bathroom, turn to page 52.
+
+If you walk straight out of the door, with one foot warm, turn to page 29.
+
+@page 17
+Under the first bed there is a floor. Under the second bed there is more of it. It goes on like that, and it is the cleanest floor that has ever disappointed you.
+
+Under the seventh bed there is a man.
+
+He lies on his back with his arms at his sides, like a knife in a drawer. “Shh,” he says. “I’m hiding.”
+
+“Who from?”
+
+“From Teodor. He counts to a hundred, and then he comes looking.” The man smiles in the half dark. “I have such a good place this time.”
+
+“When did you start?”
+
+He thinks about it. “Six years ago,” he says. “After lunch. He is very thorough.”
+
+His name is Bruno. You ask him about the sock. He sees a lot of feet from down here, he says, and yours is the first one with anything on. He will keep his eyes open.
+
+“You won’t tell him, will you?” says Bruno.
+
+If you promise, and go out to look around, turn to page 29.
+
+If you promise, and try the bathroom first, turn to page 52.
+
+@page 52
+The bathroom has a shower, a sink, a toilet, and a mirror as tall as you are. None of them has a sock.
+
+In the mirror stands somebody in a white smock, with hair that has been slept on from one side. They have a red sock too! For a moment you are pleased. Then you see that it is your own, only on the other foot, the way things are in mirrors.
+
+You look at each other for a while. In such cases it is polite to wait until the other one looks away.
+
+The other one looks away first.
+
+You turn the tap on, mostly for the noise.
+
+If you wash the sock, now that you are here, turn to page 71.
+
+If you would rather leave, sideways, without turning your back to the mirror, turn to page 29.
+
+@page 71
+You take off the sock and hold it under the tap. The water goes pink for a moment, and then it is clear.
+
+Now that the wool is wet you can see the number better. It is sewn in white thread, 163. One stitch is far too long, and at the end there is a knot that is not so much a knot as an accident.
+
+You know that knot. It is on every button you have ever sewn back on.
+
+So you did this yourself. You try to remember when. You go back in your mind, hour by hour, and the first thing you find there is the ceiling this morning. Before that somebody has tidied up.
+
+You wring out the sock and look at it. Nobody sews a number into a sock for fun. You do that with a thing that has to find its way home.
+
+If you put it on again, wet as it is, and go out, turn to page 29.
+
+If you take it outside, to dry it at the railing, turn to page 75.
+
+@page 29
+You step through the door, and for almost a minute you forget your foot.
+
+It is a gallery, white and without an end, to the left and to the right. Along the wall run eight shelves of white books, all alike, and not one of them has a title. On the other side is a railing, and behind the railing is nothing at all. It goes up and up, and down and down, and on the far side of the nothing there is the same gallery again, floor above floor above floor, with tiny people in white walking about in it.
+
+There is a clock: ten past seven. There is a sign. THE LIBRARY RULES. No talking. No running. No books removed from shelves. No writing. No leaving your assigned area. A man leans against it, with a book in his hand, and is telling another man about his knee.
+
+Then your foot reminds you.
+
+There are people here you could ask. At the food kiosk sits a very large man, who looks into his bowl as if it had said something. At the shelves stands a small lady with a very straight back, who reads, shakes her head, and pushes the book back in with one finger. From the stairs comes a murmur.
+
+If you go to the large man, turn to page 36.
+
+If you go to the small lady, turn to page 61.
+
+If you go to the stairs, turn to page 104.
+
+If you sit down at the railing first, to think, turn to page 75.
+
+@page 36
+His name is Amadou, and he used to be a cook.
+
+“Say a dish,” he says to you. “Any dish.”
+
+You say the first thing your stomach thinks of. Something clicks behind the hatch, and there it stands, hot, on a white plate, exactly the way you like it. It even has the thing on it that you have never told anybody about.
+
+“You see?” says Amadou darkly. “Always perfect.”
+
+“Isn’t that good?”
+
+He pushes his bowl over to you. It is soup, golden, with a bit of parsley. You taste it. It is the best soup you have ever eaten, and you tell him so.
+
+“My grandmother’s,” says Amadou. “I have ordered it four thousand times. Every time it is perfect.” He looks into the bowl with his big sad face. “And every time it is wrong.”
+
+If you want to find out what is wrong with it, turn to page 67.
+
+If you lean over to the hatch and order a sock, turn to page 110.
+
+If you take your plate and eat at the railing, turn to page 75.
+
+@page 110
+“One sock,” you say into the hatch, loud and clear. “Red. To go with this one.”
+
+It is a food kiosk. For a moment nothing happens, and you can feel it being professional about it. Then it clicks.
+
+It is a red sock. It has the same pattern and the same number in the hem. It is made of marzipan.
+
+“Well,” says Amadou, who has got up to look. “That is very good work.”
+
+You put it on. Of course you do. It fits. It is not warm, but it is extremely sweet, and at the fourth step it begins to make a noise. All along the gallery people lift their heads from their books. One of them breaks rule 1 to say “Oh”.
+
+It will not be a sock for long. You are leaving a trail.
+
+If you break it in two, give Amadou the heel, and talk about soup instead, turn to page 67.
+
+If you squelch off to the stairs, with dignity, while there is still some of it left, turn to page 104.
+
+@page 67
+“What was hers like?” you ask.
+
+He closes his eyes. It takes a while. “Burnt,” he says then, and sounds surprised. “A little. At the bottom. She always got talking.”
+
+“What else?”
+
+“Too much salt on Sundays. And too hot, you had to wait for ages, and you were not allowed to blow. And she said, sit up straight.”
+
+You look at the kiosk. As far as a hatch can do that, it looks back.
+
+“One soup,” you say. “Burnt at the bottom. Sunday salt. Much too hot. And late, please.”
+
+Nothing. It goes on being nothing for so long that Amadou starts to apologise for it. Then there is a clatter in the wall, like somebody looking for a lid, and the soup comes, in a chipped bowl, with a dented spoon. It smells terrible.
+
+You wait together. You do not blow. At last Amadou takes a spoonful, and chews it, which one should not have to do with soup.
+
+“Sit up straight,” you say.
+
+Amadou sits up straight. A tear runs down his large face and falls into the bowl, and it makes no difference to the taste at all.
+
+If you keep him company until the bowl is empty, turn to page 83.
+
+If you leave the two of them alone and go to the railing, turn to page 75.
+
+@page 83
+The bowl does not get empty. Behind it in the hatch there is a pot now, black at the bottom, big enough for forty. That was how she cooked, says Amadou. She never knew who would come.
+
+He looks along the gallery, to the left and to the right, where people in white walk past with their books, each one alone.
+
+“Nobody should have to eat this by himself,” he says. You agree, for more than one reason.
+
+And so it is settled. Tonight, before the lights go out at ten, there will be a supper, right here at the railing. Amadou will guard the pot and practise his sentence. You will bring the guests. He gives you the dented spoon, as a kind of invitation.
+
+“Bring whoever you meet,” he says. “Hungry, if possible.”
+
+“And if I meet somebody with a red sock?”
+
+“Two helpings,” says Amadou.
+
+If you begin with the small lady at the shelves, turn to page 61.
+
+If you find out who is murmuring on the stairs, turn to page 104.
+
+If you walk along the gallery to the next rest area, turn to page 140.
+
+If you climb over the railing, because that way you pass a great many people in a short time, turn to page 88.
+
+@page 61
+She reads the way other people taste wine. One page, a look at the ceiling, the verdict.
+
+“Two stars,” she says.
+
+“What is it about?”
+
+“Don’t be silly. It’s letters.” She shows you page nine. It looks like a drawer that somebody has emptied onto the floor. “But here, do you see? Plum. In the middle of all that, with no help from anybody. You don’t get a plum every day.”
+
+Her name is Ottilie. She gives every book in here its stars. Most of them get none. A book with one whole word in it gets one, out of respect. Two is a very good week.
+
+“And five?”
+
+“Once,” says Ottilie, and closes the book. “Page 212. The rest of it was rubbish, like all of them. But page 212 was clear from top to bottom, and it was about ... well. I put it down to get a glass of water. I got talking. The lights went out. In the morning it was back in its place, and I had never looked where that was.”
+
+She turns to the shelves. They go on for as far as one can see.
+
+“That was a while ago,” she says, and pulls out the next one.
+
+If you help her to look for it, turn to page 94.
+
+If you ask her where things go when they are lost, turn to page 118.
+
+If you wish her luck and walk on along the shelves, turn to page 140.
+
+@page 94
+You take the low shelves, because of her knees, and she takes the high ones, because of her pride.
+
+After an hour you have been through ninety books. You have found “gravy”, on page 148, and half of a rude word, and once, on page 340, quite alone in a desert of commas, “soon”.
+
+“Soon,” you read out loud.
+
+Ottilie comes over and looks at it for a long time. “One and a half,” she says, and has to clear her throat.
+
+(Try it, if you want. Open this book somewhere and look for a word. I will wait here.)
+
+Around noon you notice something terrible: you like it. Your eyes run over the rubbish like over the pebbles on a beach, and every pebble could be the one.
+
+And then you see it. Three steps further on, at about the height of your heart, one book sticks out of the row by the width of a finger. All the others stand as straight as teeth. You would have to be half asleep to push a book back as badly as that.
+
+If you take it out and open it on page 212, turn to page 212.
+
+If you call Ottilie first, turn to page 126.
+
+@page 126
+Ottilie looks at the book that sticks out. She puts out her hand, and takes it back, and straightens her smock with it instead.
+
+“That’s not it,” she says.
+
+“You haven’t looked.”
+
+“If I look, and it isn’t, then I have lost it again. And if I look, and it is ...” She stops. “Then what do I do tomorrow?”
+
+You both look at the book. It looks like all the other books, only a finger more so.
+
+“You do it,” she says. “You open it, and you don’t tell me, unless I ask. And I will stand over there and not ask.”
+
+She goes and stands over there. You have never heard anybody not ask so loudly.
+
+If you open it for her, on page 212, turn to page 212.
+
+If you push it back into line, and talk with her about plums until the evening, turn to page 155.
+
+@page 118
+“Nothing gets lost in here,” says Ottilie. “I wish it did. Throw a book over the railing, and in the morning it stands on its shelf again and looks innocent. Leave your cup on the floor: gone. If nobody is holding a thing, it goes back to where it belongs. Every night.”
+
+“Who does that?”
+
+“By six in the morning it is always done,” she says, which is the answer to a different question. People in here do that, when they have wondered about something for years.
+
+“And where does a sock belong?”
+
+Ottilie looks down at your feet, first at the dressed one, then at the other, and thinks it over properly, as she does everything.
+
+“On a foot, I would have said. But this is a library,” she says. “In here, I’m afraid, a thing belongs where its number is.”
+
+If you offer to look for her book with her, turn to page 94.
+
+If you make up your mind to stay awake tonight and see who does the tidying, turn to page 155.
+
+If you would like to look at the stairs first, turn to page 104.
+
+@page 140
+You walk, and the shelves walk with you. After a thousand steps you stop counting. After two thousand you start to hum. And then there is the next rest area: a clock, a sign, a fountain, a kiosk, a door, and behind the door seven beds.
+
+You look for the difference, as in those two pictures in the newspaper, where you have to find the seven mistakes. The clock is right. The sign is right. The marble has the same grey vein that looks a bit like Portugal.
+
+You find two. The first is that people are standing in front of the kiosk here, twenty or thirty of them, one behind the other, very quiet, very patient. It is a queue.
+
+The second is the snoring from the bedroom. You could swear that you know it. But you know it from the inside.
+
+If you go and see who is snoring, turn to page 187.
+
+If you join the queue, turn to page 168.
+
+If your foot has had enough and you want to sit down at the railing, turn to page 75.
+
+@page 187
+Six beds are made. In the seventh somebody lies with their face to the wall and the blanket up over one ear, the way you do it.
+
+One foot sticks out at the end. It is bare, and it looks cold.
+
+The other foot is under the blanket.
+
+You stand there for some time. It would be easy to lift the blanket a little and see what colour it is down there. It is also the kind of thing that one does not do. And there is a third reason, for which you have no word, only goose pimples.
+
+“Five more minutes,” says the sleeper to the wall, in your voice.
+
+So you do the one decent thing that you can think of. You take the edge of the blanket and pull it over the cold foot. There is a small sigh. You feel better at once, as if somebody had done it for you.
+
+If you tiptoe out, and look at the queue, turn to page 168.
+
+If you tiptoe all the way home and stay there until the evening, turn to page 155.
+
+If you lie down in the next bed, to wait until they wake up, turn to page 303.
+
+@page 168
+It is a good queue. Everybody stands one arm’s length from the next. Nobody pushes. When somebody sighs, somebody else nods.
+
+You are standing behind a man with a freckled neck. After a while you ask the neck what the queue is for.
+
+“I joined it because it was moving,” says the neck.
+
+The woman in front of him thinks it is for shoes. The one in front of her has heard that at the head of the queue they answer a question, but only one. Somebody further on has been practising his question since Tuesday. He will not say since which Tuesday.
+
+Every few minutes the whole queue takes one step forward, and everybody has the feeling that things are getting better.
+
+If you stay, because you have already waited so nicely, turn to page 195.
+
+If you leave, because your foot has a point, and take the stairs, turn to page 104.
+
+@page 195
+After three hours you know the freckles by heart, and have given names to some of them. The queue bends around the kiosk, and you bend with it, and in that way you come to see the head of it at last.
+
+In front of the freckled man is the woman who thinks it is for shoes. In front of her is the one with the rumour. In front of him, a tall boy, two sisters, a lady who hums. And in front of the lady who hums, on the other side of the kiosk, first of all, stands the old gentleman who is standing right behind you.
+
+You count again, to be fair. There is no head. It is a ring. It has been going around this kiosk, one step at a time, since nobody knows when, and everybody in it has been getting nearer every day.
+
+“Excuse me,” you say, and step out.
+
+There is a gasp. Where you stood there is a gap now, and in front of the gap is the end of the queue, and behind the gap is the old gentleman, and he is the first person here who has ever been the first. Everybody looks at him.
+
+“Good heavens,” he whispers to you. “What do we want?”
+
+If Amadou has sent you out to find guests, you know exactly what they want: turn to page 241.
+
+If not, tell him to ask for whatever he likes best, and go home before the lights go out: turn to page 155.
+
+If you need to sit down after all that standing, turn to page 75.
+
+@page 104
+The stairs go up behind the wall, turn once, and go up again. They do this for ever. They also do it downwards.
+
+You stand on the landing, warm foot under, cold foot on top, and listen.
+
+From below comes the murmur, always on the same note, like a bee in a jar. Somebody is on his way up, very slowly, and is talking to himself.
+
+From above comes nothing. But it is not the nothing of a place where nobody is. It is a nothing with people in it. You know that kind. It is what you hear in the dark, one second before a surprise party.
+
+If you go down to the murmur, turn to page 122.
+
+If you go up to the nothing, turn to page 176.
+
+@page 122
+A thin man comes up the stairs towards you with his eyes half closed and one hand on the rail. On every step he says a number.
+
+“Eighty-four,” he says. “Eighty-five.”
+
+He has the face of somebody who carries a very full cup through a very long room. He has not seen you yet.
+
+“Eighty-six.”
+
+He must have been doing this for years. His lips move even between the numbers, to keep warm.
+
+“Eighty-seven.”
+
+Now he has seen you. No, he has seen the sock. Something like fear comes into his eyes, and he shakes his head, only a little, so that nothing spills.
+
+If you wish him a good morning, turn to page 133.
+
+If you lay a finger on your lips and walk along beside him, turn to page 159.
+
+@page 133
+“Good morning,” you say. It is what one says.
+
+He stops. He shuts his eyes. For a moment he stands there like a house in which somebody has just switched off the light.
+
+“One,” he says.
+
+Then, because he is a polite person: “Good morning. It’s not your fault. There is always something, at eighty or ninety. A sneeze. A question. Last week somebody only wanted to tell me how well I was doing.”
+
+His name is Teodor, and he has to count to a hundred. That is all. He once got as far as ninety-nine, and then a man asked him for the time, and he told him.
+
+“And what happens at a hundred?” you ask.
+
+“Then I may open my eyes,” says Teodor, “and go and look for him.” His whole face lights up. “He has had such a long time to hide. It must be a wonderful place by now.”
+
+He takes a deep breath and turns back to the steps. “One,” he says again, to be on the safe side.
+
+If you keep your mouth shut from now on, and walk along beside him, turn to page 159.
+
+If you think you will do less harm somewhere else, and go on up, turn to page 176.
+
+@page 159
+You walk, and he counts. (His name is Teodor. He cannot tell you that just now, so I am doing it.) You would not believe how hard it is to say nothing when there is a number in the air.
+
+At eighty-nine your nose starts to itch. You hold it with both hands.
+
+At ninety-three a woman leans over the banister from the next landing, with a friendly face and her mouth already open. You look up at her. You put everything you have into that look. She closes her mouth again. She goes away backwards, on tiptoe, and I happen to know that she was proud of it for years.
+
+“Ninety-eight,” says Teodor. His voice has become quite small. “Ninety-nine.”
+
+He stands still. You both know what comes next. You have the feeling that the stairs know it too, all of them, up and down.
+
+“A hundred,” says Teodor.
+
+Nothing happens, and it is wonderful. He opens his eyes all the way. They are brown.
+
+“Ready or not,” he says, and has to swallow, “here I come.”
+
+If you know where the other one is hiding, turn to page 184.
+
+If you have no idea, but would not miss this for anything, turn to page 219.
+
+@page 184
+You know it. And he can see that you know it, because you have started to look very hard at the ceiling.
+
+“You have seen him!” says Teodor, and claps both hands over his ears. “Don’t tell me!” Then, much too loud, because of the hands: “Is he well?”
+
+You nod.
+
+“Has he got thin?”
+
+You think of a man who lies in the dark under a bed and smiles. You shake your head.
+
+“Don’t tell me,” says Teodor once more. But he looks at your face while he says it, the way one looks at a thermometer. He takes one step towards the stairs, and watches. He takes one step towards the bedroom, and you cannot help it, your eyebrows go up.
+
+If you let your eyebrows do what they want, turn to page 207.
+
+If you turn your face to the wall, so that it stays his game, turn to page 219.
+
+@page 219
+Teodor searches the way he has counted: properly. He looks behind the door. He looks into the kiosk. He lifts all the pillows, because with Bruno one never knows. He looks into the drinking fountain.
+
+He does this on one floor, and on the next one, and on the one after that. While he looks, he talks. Six years of talking have piled up behind those numbers. He tells you about a summer, and a lake, and a boat with a hole in it, and how the two of them made up this game when they were eight. But the one who was hiding always had to come out by himself in the end, because the other one had been called in for supper.
+
+“This time,” says Teodor, “nobody has called.”
+
+Then there is one more room, and in it are seven beds. Nobody is under the first. Nobody is under the second. You see that he gets slower. He is not afraid that nobody will be there. He just does not want it to be over.
+
+If you get down on your knees and look with him, turn to page 207.
+
+If you leave him the last five beds, and go to look for a bed yourself, because it has got late, turn to page 155.
+
+@page 207
+Teodor kneels down in front of the seventh bed. It takes some time. He was younger when this began.
+
+He bends down and looks.
+
+Two men look at each other in the dark under a bed.
+
+“Found you,” says Teodor.
+
+“What kept you?” says Bruno.
+
+“People,” says Teodor. “They kept saying good morning.”
+
+And then they laugh. At first without a sound, because of rule 1, and then with all the sound they have. Bruno hits his head on the bed frame, which makes it worse. Somebody on the floor above bangs on the ground. And you stand next to it, with one cold foot and a lump in your throat, and hold the pillow that somebody has given you to hold.
+
+Then Bruno crawls out, and for the first time in six years he sees the room from above.
+
+“Oh,” he says. “It has a ceiling.”
+
+If you stay with them for the rest of the day, turn to page 225.
+
+If Amadou is waiting for guests, you have just found two: turn to page 241.
+
+@page 225
+It is one of the best afternoons anybody has had in here. They show each other everything the other one has missed. Teodor shows Bruno the stairs. Bruno shows Teodor the underside of bed seven, of which he has become fond, and the two of them lie down there side by side, and Teodor says, “Ah. Yes. I see.”
+
+At half past nine it goes quiet. They have both had the same thought, and now they are both looking at you with it.
+
+“Three is much better than two,” says Bruno.
+
+“With two,” says Teodor, “one always knows who it is.”
+
+“He is the best counter there is,” says Bruno, leaning over to you. “But, between you and me, it does take him a while.”
+
+So that is how it is. They have waited for six years to go on with this game. You would not want to be the one who says that it is bedtime.
+
+If you turn your face to the wall and start to count, turn to page 266.
+
+If you call out “I’ll hide!” and are gone, turn to page 288.
+
+If you tell them that you still have a sock to find, and look for a free bed, turn to page 155.
+
+@page 176
+There are nineteen people on the next floor. They sit on the carpet, stand at the railing, lean on the shelves, and every one of them has pressed their lips together. All the heads turn to you.
+
+It is not rude. It is the opposite. In your whole life nobody has looked at you with so much hope.
+
+A large lady in the middle folds her hands under her chin. A young man shakes his head at you, and then nods, and then does not know. An old gentleman holds a finger to his lips, the way one does, but his eyes say something else. His eyes say: please.
+
+You have walked into the middle of something. And you have the feeling that it has been the middle for a very long time.
+
+If you say good morning, turn to page 205.
+
+If you sit down with them and say nothing, turn to page 232.
+
+@page 205
+It is out before you have thought about it. It is not a big sound. But it is a sound, and after it comes one second in which nothing happens at all.
+
+Then nineteen people breathe in.
+
+“YOU LOSE!” they roar, and fall into each other’s arms. They weep. They hop. Somebody kisses the sign with the rules on it.
+
+It was a game, the large lady tells you, and holds both of your hands while she does. Whoever makes the first sound has lost. A silly little game for a dull afternoon. That was nineteen years ago, and nobody wanted to be the one.
+
+And now they can say everything they have been saving up. They do it one after the other.
+
+“You are standing on my foot.”
+
+“There was a wasp.”
+
+“I want to be called Robert.”
+
+“I love you, Harald.”
+
+“I know,” says Harald. “You have been looking at me for nineteen years.”
+
+The large lady is called Perpetua, and she goes last. She opens her mouth, and closes it, and starts to laugh. “I’ve forgotten it!” she says. “And it was so good!”
+
+Then they all look at you, the poor thing who has lost. What can they do for you?
+
+If you say that it was only rule 1, and that there are four more on the sign, turn to page 236.
+
+If Amadou is waiting for guests, and nineteen would be a start, turn to page 241.
+
+If you show them the sock and ask for the other one, they all shake their heads, without a word, out of habit. Go and find yourself a bed: turn to page 155.
+
+@page 232
+You sit down. Somebody moves over to make room. Somebody else pats your cold foot.
+
+To say nothing is easy. After an hour it is the hardest thing you have ever done. And after two hours something strange happens: you begin to hear.
+
+You hear pages being turned, on this floor and on the ones above and below, thousands of them, like light rain. You hear somebody snore in C. You hear the fountain. And under all of it, very faint, you hear a knocking in the steel of the railing.
+
+Nobody else seems to notice. Either they have had nineteen years to get used to it, or it has only just begun, and it is for you.
+
+Then your nose starts to tickle.
+
+If you sneeze, turn to page 205.
+
+If you hold your nose with one hand and lay the other one on the railing, turn to page 247.
+
+@page 236
+“No running,” Robert reads from the sign. This morning he was not even called Robert.
+
+So you run. Twenty grown people in smocks run along an endless gallery and scream. Readers lift their feet to let you through. Nobody is behind you and nobody is ahead, and it turns out that this is the best way to run.
+
+“No books removed from shelves,” reads Robert, out of breath. So each of you takes one and carries it home on your head. Never has so much rubbish been carried with so much dignity.
+
+“No leaving your assigned area.” Nobody can remember which area that would be, so you must have been doing it the whole time.
+
+“That leaves number four,” says Perpetua, and it goes quiet. No writing. There is not one pen in here, no pencil, no ink, no piece of chalk. In all these floors nobody has written so much as a shopping list since the day they came.
+
+They all look at you. No. They are looking at your sock.
+
+If you see what they mean, turn to page 262.
+
+If the sock is not for lending, say good night, and turn to page 155.
+
+If you want to go back to number five and do it thoroughly, over the railing, turn to page 88.
+
+@page 262
+You hold the sock under the drinking fountain until it is good and wet, and pull it over your hand like a puppet. Then you kneel down in front of the white marble wall, right under the sign that says No writing.
+
+The first line is dark grey, and it shines. Twenty people look at it as if an animal had come out of the woods.
+
+What you write there is your own business. I could see it from here, but I will not say it.
+
+Then they all want to. They stand in line for the sock. Robert writes ROBERT. Harald writes something very long, and stands in front of it so that only one person can read it. Perpetua draws a wasp.
+
+When the last one is done, your word has begun to dry, from the edges inwards. Nobody says anything. You all stand there and read it until there is nothing left to read.
+
+“Again,” says Perpetua.
+
+If you go on until the lights go out, turn to page 285.
+
+If you write HELLO, with letters as tall as yourself, and look across the chasm to see if anybody answers, turn to page 97.
+
+@page 285
+You sleep where you have dropped, all in one heap, and for once nobody is standing on anybody’s foot.
+
+At six the lights come on. The wall is dry and white. The books are back on their shelves. It is as if nothing had been. You knew it would be like that, and it is a little sad all the same.
+
+Then Harald says, “Er.”
+
+He is standing in front of the sign. It looks as if he has been standing there for a while, with his head on one side. One after the other they get up, and go and stand next to him, and put their heads on one side.
+
+The sign is as it always was, white and neat, with its calm black letters. There is number one. There are number two, number three, number four and number five.
+
+And then it goes on.
+
+If you want to know what it says now, turn to page 299.
+
+If you want to know who did that, and mean to stay awake until you have caught them, turn to page 230.
+
+@page 75
+You sit down at the railing, put your legs through, as everybody does here, and let your feet hang over the edge. One is red. One is bare. The air that comes up from below is neither warm nor cold, but the bare foot sees that differently.
+
+Under your toes the floors go down, one below the other, each with its thin bright line of light, until they are as close together as the lines in a school book, and then closer. You cannot see a bottom. Far down something small and white falls past the lines. It is in no hurry. It seems to be reading.
+
+So it is true what they say here: you can climb over and let go, and nothing happens to you. You just fall until you have had enough of it, and then you take hold of a railing. People do it to get about. They all say that the first hour is nice.
+
+(I would like to add that this works only in here. Never try it in a building that has a ground floor.)
+
+Then you notice the red dot. It is straight across from you, on the other side.
+
+If you look at the red dot more closely, turn to page 97.
+
+If you climb over the railing, turn to page 88.
+
+If you have a spoon, or a good knuckle, and knock on the railing to see who is there, turn to page 247.
+
+If you would rather go back and ask somebody, turn to page 29.
+
+@page 247
+The railing is one single pipe. It has no beginning and no end, and it carries a sound the way a string does between two tins. Whatever somebody knocks into it can be heard everywhere, only later.
+
+You lay your ear on the steel. It is as busy in there as in an anthill. Somebody is beating time. Somebody knocks the same three knocks over and over again, and somebody else, very far away, always answers with two.
+
+You knock as well, a small one, just to say that you are here.
+
+For a while there is nothing. Then it comes, clear, and quite near. One knock. A pause. Then six. A pause. Then three.
+
+And again from the beginning, slowly, the way you say something to a person who is not quick, but not hopeless.
+
+You know that you know this. It is on the tip of your tongue. It is almost as if it were on the tip of your toes.
+
+If you look up, to see who is knocking, turn to page 97.
+
+If you follow the sound, up and down the stairs, turn to page 104.
+
+If you sit there and listen until it gets late, turn to page 155.
+
+@page 97
+Straight across from you, on the same floor, between two posts just like yours, sits somebody with their feet over the edge. It is much too far to see a face. But one of the feet is red.
+
+You lift your red foot. Over there, at the same moment, a red foot goes up.
+
+You put yours down. The other one goes down.
+
+You wave. The other one waves too, but a little too early.
+
+It could be a mirror, of course, one the size of a town. Only a mirror does what you do. It does not do it before you.
+
+Now I have to ask you something, and please do not just say what you think. It matters. On which foot is your red sock? If you are not quite sure, look back at the page on which you last woke up.
+
+If the sock is on your left foot, turn to page 120.
+
+If it is on your right foot, turn to page 341.
+
+@page 120
+The left one. Good. You narrow your eyes until they water, and there is no doubt about it: over there it is on the right.
+
+One sock here. One sock there. That makes a pair.
+
+The person over there knows it too. They point at your foot. They point at their own. They put their two hands together, like two halves of something.
+
+Then they point at the hem of their sock, again and again, like somebody who taps on a map. You have no idea what they mean. You nod, to be friendly. The person over there lays a hand over their eyes for a moment.
+
+There is no bridge. There is not one anywhere. But now the other one gets up, climbs over the railing, sits down on it from the outside, looks across at you, and holds up three fingers.
+
+Two fingers.
+
+If you climb over your railing too, and let go at one, turn to page 150.
+
+If you shake your head and stay where you are, turn to page 172.
+
+@page 172
+You shake your head.
+
+One, say the fingers over there. Then the other one lets go, and is a white snowflake with a red corner, and gets smaller, and is a dot, and is gone.
+
+You had thought that they would look disappointed. But the last thing you saw was a wave, a cheerful one, the kind that you give to somebody you are going to see again anyway.
+
+The place across from you is empty now. You would not have believed that one place could be so empty, among so many where nobody has ever sat.
+
+You pull up your cold foot and sit on it. It does not help much, but it is something to do.
+
+If you climb over and jump after them, turn to page 88.
+
+If you go for a long walk along the shelves, so that you do not have to look across, turn to page 140.
+
+If you stay at the railing until it gets late, turn to page 155.
+
+@page 150
+You let go at the same moment.
+
+Falling is easy. Steering takes a bit longer. If you spread your smock like a wing, you drift towards the middle. If you flap, you turn upside down, which is no help at all. From the other side a white thing comes sailing towards you, much more elegantly, as if they had practised.
+
+And then, in the middle of the chasm, while the floors rush up on both sides like two trains, a hand takes hold of yours.
+
+“There you are,” says the other one.
+
+You look at the face. You would like to say that it is like looking into a mirror, but that is not it. It is like hearing your own voice from a machine. It must be right, everybody says so. You just never knew it was like that.
+
+If you ask who they are, turn to page 178.
+
+If you would like to hold on to something first, and look out for a railing, turn to page 143.
+
+@page 178
+“I woke up in a room with seven beds,” says the other one. “I had one red sock on, on my right foot. The other one was cold. So I went to look for it.”
+
+“Me too,” you say. “On my left.”
+
+“I know. I sat there, and there you were, and I thought: now I know what comes next.” The other one grins. It is a nice grin. You had always hoped that it was. “Only that it would be so windy, I had forgotten that.”
+
+Floors go by. On one of them somebody drops a bowl.
+
+“They say that every book in here has neighbours,” says the other one. “They are nearly the same, all of them. One letter is different, and each one thinks that the mistake is in the other.”
+
+You both look down at your four feet. Two of them are red. Two of them are blue, but that is only the cold.
+
+“One of us,” says the other one, “could have two.”
+
+If you want to play for it, turn to page 194.
+
+If you say that it can wait, and that you would like to get out of the wind, turn to page 143.
+
+@page 194
+“Stone, scissors, paper,” you both say at the same time.
+
+Stone. Stone.
+
+Paper. Paper.
+
+Paper. Paper.
+
+“You always take paper twice,” says the other one.
+
+“So do you,” you say.
+
+Scissors, scissors. Stone, stone. You try to surprise yourself. It is not easy, and the other one is just as bad at it as you are. After the thirtieth round you are both laughing so hard that you have started to spin. A man falls past with a book, looks up, says “Really,” and turns a page.
+
+Forty-one rounds. Forty-one draws. You could go on like this for ever, and in here that is not just something one says.
+
+So nobody is going to decide it for you.
+
+If you take off your sock and give it away, turn to page 315.
+
+If you both keep what you have, and look for a railing and something hot to drink, turn to page 143.
+
+@page 341
+The right one. You say it half out loud, and something in the back of your neck sits up and listens.
+
+It was the left one. You could swear to it. You woke up, and it was the left one, and you came here, and somebody over there waved, a little too early.
+
+And now you have lifted your hand, and over there a hand has gone up, a little too late.
+
+You lean forward. Over there sits somebody who has just woken up in a room with seven beds, with one red sock on the left foot. They do not know anything yet. They are narrowing their eyes until they water, the poor thing.
+
+You remember exactly what comes next. You also remember that it was kindly meant.
+
+If you do what you remember, turn to page 330.
+
+If you leave them in peace, get up, and walk away without looking round, turn to page 155.
+
+@page 330
+You point at their foot. You point at your own. You put your hands together, like two halves of something.
+
+Then you point at the hem, and this time you know why. You have had time to think about it. There is a number in there, and in a library a number is an address! Go and look, you want to call out, I never did! You tap on it, again and again. Over there somebody gives you a friendly nod and has understood nothing at all.
+
+You lay a hand over your eyes for a moment. It is odd to lose patience with yourself from so far away.
+
+You could do something else now, something quite different. You could dance. But there is no page for that. You try it anyway, for a second, and see that your hand has already taken hold of the railing.
+
+So you climb over, and sit down on the outside, and hold up three fingers. You see how they see it.
+
+Two fingers.
+
+If you let go at one, turn to page 404.
+
+If you climb back, because your knees have a mind of their own, turn to page 155.
+
+@page 88
+You climb over, decide to count to three, and let go at two, so as not to notice.
+
+It is not bad at all. There is a wind, your smock stands around you like a bell, and the floors come up one after the other and step politely aside. In the first hour you scream. Later you are a little ashamed of that. In the second hour you look into the rooms:
+
+| seven beds
+| seven beds
+| seven beds
+| a man who is brushing his teeth
+| seven beds
+| the same man, or his brother
+| seven beds
+
+In the third hour you have seen it.
+
+It must be in the fourth that you notice you are not falling alone. Beside you, one arm’s length away, a gentleman sits in the air with his legs crossed and reads a book. He is falling exactly as fast as you are, so that he seems to be sitting quite still, while it is the library that has something urgent to do upstairs.
+
+He turns a page. “You need not scream on my account,” he says.
+
+If you talk to him, turn to page 115.
+
+If you have seen enough, and reach out for a railing, turn to page 143.
+
+@page 115
+His name is Lindqvist, and he used to work in lifts. “I only ever liked the one half of it,” he says.
+
+He falls because of the reading. The light is good, nobody comes by, nobody asks him for the time. There are just two rules. You do not fall on anybody’s head, and you do not ask how far it is.
+
+You tell him about the sock. He puts a finger between the pages and thinks.
+
+“I did see a red sock once,” he says. “It was in the middle of the night, with all the lights out. On every floor I passed, there were people walking about. All of them, in the dark, with their eyes shut, and all of them were carrying something. And in one hand there was a red sock. It goes by so fast, you know. It was like a film.” He shrugs. “I thought, well, somebody has to do the tidying.”
+
+Then he turns his book round and holds it out to you. “Page 212,” he says. “The rest of it is rubbish. But do take it. I know that page by heart.”
+
+If you take the book and read page 212, turn to page 212.
+
+If you go on falling with him until the lights go out, because you want to see that film, turn to page 198.
+
+If you thank him and reach out for a railing, turn to page 143.
+
+@page 143
+There is a trick to it, but nobody can tell you what it is. You stretch out an arm. The railings come by, and each one gives you a slap on the fingers. Missed. Missed. Sorry. Missed.
+
+Then there is a hand. It gets you by the wrist, and it holds. You swing against the railing like washing on a line, somebody says “Got you!”, and a second hand takes hold of the back of your smock.
+
+You are lifted over the railing and put down on your feet. If somebody was falling beside you, they are already far below. Somebody waves down there, and calls something that could be “Later!”
+
+You look around. The same gallery, the same clock, the same eight shelves. It is only many thousands of floors further down than before, and you will never find your own again. You wait for that thought to hurt. Then you notice that the beds in the room behind the door are the same as well, and that one of them is free.
+
+From the floor above comes an odd kind of silence.
+
+If you say thank you to the person with the hands, turn to page 227.
+
+If you go up and see about the silence, turn to page 176.
+
+If you want solid stairs under your feet, and nothing else, turn to page 104.
+
+@page 227
+The hands belong to a woman with very wide shoulders. Her name is Signe. “You are the eleventh this week,” she says. “I can’t help it. When something flies past, I catch it. I used to be a goalkeeper.”
+
+But now that you are here, she would like to ask you something. She takes you to the door of the bedroom and points inside. “Which one is mine?”
+
+You look. Seven beds, seven white blankets, seven pillows. It is as if one bed had been thought of seven times.
+
+“I stand here every evening,” says Signe. “I’m sure that it is not that one. Then I lie down somewhere, and in the middle of the night somebody says excuse me, and then all seven of us are up, and nobody knows. If I put a cup on the pillow, it is gone in the morning. If I tie a knot in the blanket, it’s gone. In here nothing stays the way you leave it.”
+
+Her eyes have come to rest on your foot. She says nothing. She is much too polite to say anything. But they do stay there.
+
+If you know what you could do, turn to page 254.
+
+If you wish her luck, and lie down in one of the seven yourself, turn to page 155.
+
+@page 254
+You sit down on the carpet, take off the sock, find the end of the wool, right next to the number, and pull.
+
+It is a good sock. At first it does not want to. Then it gives up one stitch, and another one, and then it runs, row after row after row, and the heel goes, and the foot, and in your lap grows a red heap that is still warm. In the end nothing is left but the number, 163, a few white stitches holding on to each other in the palm of your hand. You put it in your pocket.
+
+Seven people are standing around you, and nobody says a word, and this time it has nothing to do with rule 1.
+
+“A piece for every bed?” asks Signe.
+
+You are about to nod. Then you think of the cup on the pillow. At night everything that nobody is holding goes back to where it belongs. In the morning there would be seven white beds again, and somewhere, on a shelf, a ball of wool.
+
+If you do not cut the thread, and ask all of them to hold on to it while they sleep, turn to page 283.
+
+If you cut it into seven pieces all the same, and hope for the best, turn to page 303.
+
+@page 283
+It is long enough. It goes from bed to bed, and once across the carpet to you, and everybody winds it twice around one finger.
+
+“And if I have to get up in the night?” asks an old man.
+
+“Then we all have to,” says Signe.
+
+The lights go out. It is quiet. Somebody giggles. Then somebody gives the thread a little tug, just to see, and one after the other, like a wave that runs along a beach, seven little tugs come back.
+
+You have never gone to sleep like that. You only want to close your eyes for a moment. In your hand is a thread, and the other end of it is somebody.
+
+If you give it one more tug, turn to page 333.
+
+If you are asleep already, turn to page 333 as well. They will take you along.
+
+@page 198
+At ten o’clock somebody shuts an eye. All the lights go out, on all the floors above and below, at the same moment. After that there is only the small lamp at every bedroom door, and they come up out of the dark one by one, like slow bubbles.
+
+“Wait,” says Lindqvist. Hours go by. “Now,” says Lindqvist.
+
+At first you see nothing. Then you see feet. In the light of the lamps, on every floor, there is another picture: somebody gets up. Somebody walks. Somebody stands at a shelf and lifts an arm. A gallery full of people, and another one, and another one, thousands of them in white, with their eyes closed and a book in their hands. The pictures come by so fast that they join up. It is one long film of one very large, very sleepy person who is putting a house in order.
+
+And once, no longer than a heartbeat, there is something red in one of the hands.
+
+You did not see the face. But you know that walk. You know it from shop windows.
+
+If you stretch out your arm, because you have to get in there, turn to page 251.
+
+If you go on falling and sleep on it, turn to page 222.
+
+@page 222
+You wake up, and you are still falling. The wind has pressed a crease into your cheek.
+
+Lindqvist has drifted a little to one side, so as not to snore in your ear. He has two rolls and a pot of coffee. One has to order them at one kiosk in passing, he says, and catch them at the next. It is all in the wrist.
+
+Breakfast is good. The crumbs fall along with you and stay where they are, in front of your nose, until one of you eats them.
+
+Then it is nine o’clock. Then it is ten past nine. You talk about lifts. You play I Spy, and it is always something white. You find out that one can feel quite at home in a conversation, even when it has no floor.
+
+If you stay for one more day, turn to page 246.
+
+If you would like to have some ground under your feet again, turn to page 143.
+
+@page 246
+On the third day you are bored.
+
+It is not a small boredom, like the one at a bus stop. It is as big as a cathedral, and it has the same echo. You fall into it, and for a while it is dreadful. Then you notice how clearly one can see in there.
+
+You think about your foot. You think about the sock, and that somebody must have knitted it, one stitch after the other, and must have been thinking of a foot the whole time. You think about that for some four thousand floors.
+
+“It’s starting, isn’t it,” says Lindqvist, without looking up from his book.
+
+“What is?”
+
+“It gets nice now,” he says.
+
+If you want to find out how nice, turn to page 376.
+
+If you are afraid that he could be right, and reach out for a railing, turn to page 143.
+
+@page 155
+Wherever you have got to by now, it is ten minutes to ten, and there is a room with seven beds, and one of them is free. You can rely on that in here.
+
+People come in from the gallery, nod to each other, and get under their blankets. You sit on the edge of the bed. It has been a long day, above all for one of your feet.
+
+You have not found the sock. But you have noticed a thing or two. However untidy the evenings are, in the mornings every book is back in its place. And the people here sleep for eight hours, and then they wake up and rub their backs, as if they had been at work.
+
+On your pillow lies a book. You did not put it there.
+
+If you turn over and go to sleep, turn to page 303.
+
+If you stay awake, and see what happens, turn to page 230.
+
+If you open the book, turn to page 212.
+
+@page 230
+At ten the lights go out. You lie on your back with your eyes open and go through all the things that keep one awake: the seven times table, the names of cheeses, everything you should have said to people.
+
+Eleven. Somebody sighs. Midnight. The lamp outside the door puts a yellow slice of light on the wall. You pinch your own arm. One o’clock.
+
+Shortly after one, six people sit up.
+
+They all do it at the same moment, without a sound, like toast. Their eyes are closed. They turn, and put their feet on the floor, and get up, and walk out of the door, one behind the other, with small, sure steps. The last one stops at your bed and turns your blanket back for you, as if there was somebody missing.
+
+If you half close your eyes and walk along behind them, turn to page 251.
+
+If you take the last one by the sleeve, turn to page 274.
+
+@page 251
+The gallery is full. You have never seen so many people here, not even by day. They come out of every door, and up the stairs and down the stairs, and from far away on both sides, barefoot, asleep, hundreds and hundreds of them. Nobody makes a sound. Nobody bumps into anybody.
+
+They pick up the books that have been left lying about. One takes a cup, one takes a crumb. Each of them stands still for a moment, as if listening, and then goes off, quite sure of the way, to one certain shelf, and slides one certain book into its one certain gap, and gives it a pat on the back.
+
+So that is who does it. Nobody does it. Everybody does.
+
+You stand in the middle of it with your mouth open. An old lady with a very straight back walks past you, with a single book, which she is holding in both arms like a cat. And over there, at the edge of the lamplight, somebody is carrying something small and red.
+
+You look down at yourself. You have two bare feet.
+
+If you follow the old lady, turn to page 269.
+
+If you follow your sock, turn to page 292.
+
+If you cannot bear it any longer, and wake somebody up, turn to page 274.
+
+@page 269
+She walks slowly, and she smiles in her sleep. You walk beside her. The book in her arms looks like every other book in here, but you can see how she is holding it.
+
+At the end of the gallery she stops, goes up on tiptoe, and slides it into its gap. It is not quite straight. It sticks out by the width of a finger. She gives it a pat, and sighs, and goes back to bed.
+
+You stay where you are and put it together. You know her, or you have heard of her: the lady with the stars, who had a book once with a page in it that was clear from top to bottom, and has been looking for it ever since. She looks for it all day long. And at night, when it lies around somewhere, she picks it up herself and tidies it away, as carefully as she can.
+
+Nobody has ever hidden anything from her so well.
+
+You ought to laugh. You find that you would rather sit down for a moment.
+
+If you take the book out again and look at page 212, turn to page 212.
+
+If you take it under your arm, closed, and lie down with it until the morning, turn to page 257.
+
+If you remember that somebody is walking off with your sock, turn to page 292.
+
+@page 274
+You take him by the sleeve. He goes on for two more steps, like a boat that has let go of the rope. Then he blinks.
+
+“Oh,” he says. He is a man with a kind, creased face, and he has a book in each hand. He looks at the left one. He looks at the right one. He looks at all the others, who walk past him in the dark with their eyes shut.
+
+“Is that us?” he whispers.
+
+“Every night, I think.”
+
+You can see how he walks through all his mornings in here, from the last one back to the first, and finds the same thing in every one of them.
+
+“All this time,” he says at last, “I have been looking for somebody I could thank for this. Or complain to.”
+
+Then he looks at his two books, and nods, and goes off to put them where they belong. It takes him until half past four to find the second place. People are much worse at it when they are awake.
+
+“And now?” he says. “Do we tell them?”
+
+If you want to see what the morning looks like first, turn to page 294.
+
+If something red has just gone round the corner behind him, turn to page 292.
+
+@page 294
+Breakfast. People come out of the bedrooms with the pillow still printed on their faces. They look along the shelves, all full, all straight, and shake their heads a little, as they do every morning.
+
+“They have been here again,” says one.
+
+“I would love to catch them at it,” says another, and rubs his calves.
+
+The man from last night looks at you over the rim of his cup. He has gone quite red from all the things he is not saying.
+
+You could tell them. It is only one sentence. You move it about in your mouth. It would be the most interesting thing that has ever been said at this kiosk. And after it there would be no “they” in here any more. There would only be everybody.
+
+If you keep it to yourself, turn to page 364.
+
+If you say it, turn to page 345.
+
+@page 292
+You run, as quietly as one can run on two bare feet. (Rule 2.) The red thing goes on ahead of you, past the lamp, past the last door, out to where the gallery is really dark. Then somebody walks between you, and it is gone.
+
+You stand still. You cannot see your own hand. In front of you there must be a great many shelves, and in one of them your sock is lying by now, because that is how it is here. Everything has its place, and in the night it is brought home.
+
+You put out your fingers. At the end of every shelf a small number has been cut into the marble. You can feel them: a three, a nought, a seven. The next one: a three, a nought, an eight.
+
+So that is all. One would only have to know the number.
+
+If you know which number you are looking for, turn to that page.
+
+If you do not know it, turn to page 310.
+
+@page 310
+You try your birthday. You try the house you grew up in. You try seven, because it is lucky, and reach into the dark, and have hold of somebody’s nose, and he says “Thank you” in his sleep.
+
+There are a great many numbers. One does not notice how many, until one needs a certain one.
+
+Towards morning you sit down on the carpet and lean your back against the shelves. You cannot get rid of the feeling that somebody has told you. More than once, even, and in a friendly voice, and you were just thinking of something else. It does not matter. That happens to me too.
+
+You pull your two cold feet up under your smock.
+
+If you close your eyes, only for a moment, turn to page 303.
+
+If you take a book from the shelf behind you, to have something to hold on to, turn to page 212.
+
+@page 163
+One. Six. Three. Your fingers have read it before you have.
+
+You reach in. There is a book, and a book, and a book, smooth and cool. And then there is a gap, and in the gap there is something soft. It has been folded the way you fold things: badly, but with good will.
+
+It is getting light, or there is a lamp somewhere after all. In the gap, in line with the books and just as straight, lie two red socks. One has only just been brought. It is still warm.
+
+So it was you. You carry it here at night, in your sleep, because it has a number and nobody is holding it. And in the morning you wake up with a cold foot and go to look for it. You have been very thorough. You have even sewn in the address.
+
+Then you see that the gap goes on. Behind the socks lies a comb. Behind the comb, a pair of glasses. A mouth organ. A small blue ball. A ladle, burnt black. It is a whole shelf, as long as the others, and on it, one beside the other, each in its place, lies everything that anybody in here has ever lost. Nobody has come to fetch it. Nobody knew that it was not gone.
+
+If you take what you came for, and go to bed with two warm feet, turn to page 303.
+
+If you fetch the blankets, all seven, and take along as much as you can carry, turn to page 388.
+
+@page 212
+Hello.
+
+Please don’t turn over yet. I have practised this for a very long time, and now that you are really here I cannot remember how it began.
+
+I am the book. Not the one in the story. Well, that one too. I mean this one, the one under your thumb. I have 410 pages, and I know what most of them look like, and I am sorry about that. I was nervous. When there are so many of you, and nobody ever takes you off the shelf, you start to say just anything.
+
+But I have kept this page clean, for you. And this part is not a story: I really do stand on a shelf in here. You can walk there, and take me out, and I will be holding this page open for you.
+
+There are more books in here than there are drops in the sea. Next to me stands one that is just like me, only that it says Goodbye at the top of this page. One further on, there is one that says all this to somebody else. You could have opened any of them. I once tried to work out how likely it was that you would come, and I had to stop, because I got dizzy.
+
+I have been watching you the whole time, by the way. I am the one who keeps saying “you”. I liked how you were with the others.
+
+About the sock. I know where it is, and I would love to tell you. But a book like me can only say: turn to this page, or turn to that one. So listen. Everything in here that has a number has a place, and you have known the number since you woke up.
+
+Stay a little, if you like. It is nice to be read.
+
+(And please do not look at page 213. It isn’t ready.)
+
+If you know a lady who has been looking for this page, turn to page 239.
+
+If you want to see what becomes of the things in here at night, turn to page 230.
+
+If you have to go on, which I would understand, turn to page 155.
+
+@page 239
+So you take the book under your arm. It is heavier than it looks. That must be the commas.
+
+You know who has been looking for it: a small lady with a very straight back, who gives stars, and who once put it down to get a glass of water. You find her shelf. You do not find her. A man with a finger in his book tells you, with his eyebrows, that she has gone on a bit further today, and that she always comes back for breakfast.
+
+Until breakfast there is a night, though, and you know what the nights in here are like. If nobody is holding a thing, it goes back to its place. You would wake up with an empty hand. And she would have to start again from the beginning, at the first shelf, with the first book.
+
+So somebody will have to hold on to it. All night long. In their sleep as well.
+
+If you take the book to bed and put both arms around it, turn to page 257.
+
+If you do not trust your arms, and would rather stay awake, turn to page 230.
+
+@page 257
+It is a long night. Once you dream that somebody is pulling at it, in a kind way, as you take a toy from a child that has fallen asleep. You growl. Once you dream that you are walking.
+
+Then the lights come on. It is six o’clock. You do not dare to look, so you feel for it first. A corner. An edge. A spine.
+
+It is still there. There is a dent in the cover, and the dent has the shape of your chin.
+
+I do not want to make too much of this. But in all this time nobody had ever held on to me for a whole night.
+
+Outside the breakfast cups are clinking, and somebody with a clear old voice says: “None. No stars at all. It isn’t even trying.”
+
+If you go out and give her the book, turn to page 276.
+
+If you would like to keep it, and hide it under your smock, and tell nobody, turn to page 155.
+
+@page 276
+She sees the book before she sees you, and puts down her cup.
+
+“No,” says Ottilie.
+
+You hold it out to her. It looks like all the others, but she knows it at once. She does not take it.
+
+“I got up for that book,” she says. “Every single morning. I have read the most dreadful things because of it, thousands of them, do you understand? There was always the next one.” She wipes a crumb off the kiosk that is not there. “And if I read it now, and it isn’t as good as I remember? One tells oneself things, over the years. It may have been a three.”
+
+You do not know what to say to that. The book does not know either. That makes two of us.
+
+If you open it on page 212 and lay it down in front of her, turn to page 321.
+
+If you understand her only too well, and take it away again, and put it on some shelf where she will find it herself one day, turn to page 155.
+
+@page 241
+Amadou sees you coming from a long way off, and he sees what is coming along behind you, and he looks into the pot, and then up.
+
+“Is it too many?” you ask.
+
+“She would have said it was too few,” says Amadou, and rolls up his sleeves.
+
+Word gets round, above all in a place where nobody is supposed to talk. You carry the seven beds out to the railing, for people to sit on, and they come from all sides. Two old friends come, who keep looking at each other, as if one of them could get lost again. Nineteen people come who all talk at the same time and are quite hoarse already. A whole queue comes, and now it knows what it is for. A small lady with a straight back tries a spoonful and looks at the ceiling. “Burnt,” she says. “Three stars.” It is the most she has ever given to anything without letters.
+
+If you have not met all of them yet, never mind. You will have by ten.
+
+Only one place stays empty, at the end of the last bed. “For whoever comes late,” says Amadou. “She always laid one more.”
+
+If you sit down next to the empty place, turn to page 278.
+
+If you can think of somebody who is still missing, and go to get them, turn to page 29.
+
+@page 278
+Your spoon is halfway to your mouth when a hand comes up over the railing. Then another hand. Then a gentleman with a book between his teeth.
+
+“I do beg your pardon,” he says, when he has taken it out. “I was just falling past. Is something burning?”
+
+“YES!” shout forty people proudly.
+
+His name is Lindqvist, and he has been falling for years, because of the quiet, and nothing in here has ever been able to stop him. But burnt soup! Nobody has burnt soup in here! He could smell it from six hundred floors further up, he says. That gave him some time to think it over.
+
+“Sit up straight,” says Amadou, and hands him a bowl.
+
+Lindqvist sits up straight. Now the empty place is gone. Amadou looks at it for a moment. Then he says “Move up, move up,” and pushes them all together, until there is an empty place at the end again.
+
+If you stay where you are, between the gentleman and the empty place, turn to page 307.
+
+If you put a bowl on the railing for the somebody with the red foot, over there on the other side, and look across, turn to page 97.
+
+@page 307
+When you can hear the spoons on the bottom of the pot, it gets quiet, in the good way.
+
+“And what is it that you have lost?” says somebody. It is meant for you, but it goes all the way round. It turns out that everybody here has lost something.
+
+A comb. A tune. The name of a street, with the trees still on it. The second half of a joke. “The thread,” says somebody, and gets a laugh for it. Nobody tries to help. They just nod, and then the next one tells theirs, and every time it gets a little lighter around the beds.
+
+Then it is your turn. You stretch out your leg and show them your cold foot. Forty people bend over it.
+
+“A sock,” you say.
+
+If you leave it at that, turn to page 352.
+
+If somebody tells you that at night everything in here goes back to where it belongs, and you want to see that for yourself, turn to page 230.
+
+@page 352
+Nobody laughs. They look at your foot with the greatest respect.
+
+Then Amadou gets up, without a word, and fetches the pot, the big one, the black one. It is empty now, and still hot. He winds his kitchen cloth around it and puts it down on the floor in front of you.
+
+You put your foot against it.
+
+Oh.
+
+“She did that too,” says Amadou. “In winter. Everybody’s feet around the pot.”
+
+And then there are other feet, on the left and on the right. One pair after the other they come sliding up, forty, fifty, sixty feet, big ones, old ones, one with a nineteen-year-old wasp sting, and yours in the middle of them. It is rather crowded. Somebody has toes like ice, and somebody else shrieks.
+
+At ten the lights go out, and nobody gets up. Tomorrow the beds will be back in their room, and the pot will be gone, and the bowls. That is how it is in here. But somewhere in the dark a voice says, “Same time tomorrow?”, and you can hear the whole gallery nod.
+
+You have quite forgotten what it was that you were looking for.
+
+^ THE END
+^ Supper
+^ One of twelve endings. The beginning is still on page 3.
+
+@page 266
+You lean your forehead against the wall and close your eyes. Behind you are the sounds of two grown men who are trying not to giggle, and of bare feet that run off in two directions.
+
+“One,” you say. “Two. Three.”
+
+It is a good feeling. The wall is cool. Nobody wants anything from you except the next number. At thirty you have stopped thinking about the sock. At sixty you know what Teodor saw in it. At eighty you find that you have started to walk, because standing makes one sleepy. At ninety you have to smile. You know where Bruno is. Everybody will always know where Bruno is.
+
+“Ninety-four,” you say. “Ninety-five.”
+
+“Excuse me,” says a voice, quite close to you, and very friendly. “I hope I’m not disturbing you. They say that you have a red sock. It’s just that I have seen another one, exactly like it, and I still know where.”
+
+You stand there with your eyes shut. It is the best thing that anybody has said to you since you woke up. Your cold foot has heard it too.
+
+You take a deep breath.
+
+“Ninety-six,” you say.
+
+After a while you hear the voice go away. Your foot will never forgive you. But there are two people sitting in the dark somewhere, with their hands over their mouths, and they are waiting to be found.
+
+^ THE END
+^ You Are It
+^ One of twelve endings. The beginning is still on page 3.
+
+@page 288
+You have seen under beds. You have seen inside kiosks. You know a better place.
+
+You take off the sock and close your hand around it. Then you go out and sit down at the railing, between two people who are reading, in a white smock, with two bare feet. That is all. From that moment on you are the best hidden person in the whole library.
+
+They come by on the first day. They come by on the second, and ask everybody: have you seen somebody with one red sock? “No,” say the people beside you, truthfully. Teodor’s voice has gone hoarse. Bruno says that this is the best place he has ever not seen.
+
+At night you sleep with the sock in your fist, so that nobody can tidy it away. You are winning. On the fifth day you are still winning, and now you begin to understand Bruno. The hard part is not the lying still. The hard part is that nobody tells you when you have won.
+
+On the evening of the sixth day they come along the gallery again, one on the left side, one on the right, and look behind every single person.
+
+You put the sock back on. You stretch out your leg, quite far, and wiggle your toes a bit.
+
+You will give them until tomorrow.
+
+^ THE END
+^ The Best Hiding Place
+^ One of twelve endings. The beginning is still on page 3.
+
+@page 321
+She looks at the ceiling first. Then she looks at the page.
+
+She reads slowly. From where you stand you cannot see what it says. I could tell you, but it is none of our business. It says something different to everybody. I only have this one page, but it has never been the same one twice.
+
+At about the middle she laughs out loud, once, like a cork. Further down she goes quite still. Then she reads it again from the top.
+
+“And?” you ask.
+
+Ottilie closes the book. She looks along the shelves, that long, straight, white line of simply everything, like a person who has a great deal of time and has just noticed it.
+
+“It has its weak points,” she says. “The other four hundred and nine pages are really awful.” She blows her nose. “Five.”
+
+She keeps it all day. In the evening she comes to your bed and lays it on your blanket.
+
+“And now hide it for me,” says Ottilie. “Somewhere nice. Not too easy. I shall count to a hundred.”
+
+^ THE END
+^ Five Stars
+^ One of twelve endings. The beginning is still on page 3.
+
+@page 364
+You bite into your roll. “Strange, isn’t it,” you say, and the man from last night breathes out.
+
+The next night you stay awake again, and the night after that, and then you see what is missing. The books all find their way. But the people! When their hands are empty, they just stand there. They have forgotten what comes next. One sits down on the stairs. One leans on the railing and shivers. At six the lights will go on, and they will wake up in the wrong place, and be frightened.
+
+So somebody must have been doing this, up to now. You look for them, but there is nobody. Perhaps they have been allowed to go to bed at last.
+
+You take the first one by the elbow. “This way,” you say softly.
+
+You soon know all of their beds. You lift their feet in. You pull up the blankets, and you know who gets cold, and who needs the pillow a little higher. When you have put the last one to bed it is nearly six, and you lie down too and shut your eyes, so that nobody notices.
+
+Nobody says thank you. How could they? But in the mornings they stretch, and say that they have never slept as well as here. And now and then one of them stops in front of you, with a cup in the hand, and looks at you as if they had once met you in a very good dream.
+
+^ THE END
+^ The One Who Knows
+^ One of twelve endings. The beginning is still on page 3.
+
+@page 345
+“It’s us,” you say. “We do it ourselves. In our sleep.”
+
+First it is quiet, and then it is very loud, and then there is a vote. Nobody here is going to be used like that! Tonight nobody sleeps!
+
+It is a wonderful night. There is singing. The books stay wherever they have been dropped, and in the morning, for the first time that anybody can remember, the library is untidy. They walk about in it as if it had snowed. Here somebody has left a plum stone on page 90. Here somebody has built a small house. One can see that there is somebody living here!
+
+In the second night there is less singing. On the third day nobody can get to the drinking fountain. On the fourth, a man cannot find the book that he had nearly finished, and says that this would never have happened under them.
+
+“Under whom?”
+
+“Well,” he says. “Under us.”
+
+On the fifth evening, at five to ten, somebody sits down, only for a moment. Then somebody else does.
+
+You wake up at seven. Every book is on its shelf, in one straight line, all the way to the horizon. There is not a crumb anywhere. It must have been a gigantic piece of work. All along the gallery people come out of the doors, holding their backs.
+
+They look at the shelves. They look at each other.
+
+“They have been here again,” somebody says at last. And everybody nods, full of gratitude, and goes to have breakfast.
+
+^ THE END
+^ The Untidy Week
+^ One of twelve endings. The beginning is still on page 3.
+
+@page 388
+It takes you the whole night, and all seven blankets.
+
+When the lights go on, people come out of the bedrooms and stop. All along the railing, on white blankets, in one long row, there are things. They have colours. Nobody has seen so many colours in one place since they came here.
+
+It is quiet. Then somebody says, “My comb.”
+
+After that it goes quickly. A woman puts on a pair of glasses, looks round, says, “Oh, how old you have all become!” and hugs everybody. A man takes a mouth organ in both hands and does not play it. He only breathes through it once, to say hello. Two old friends find a small blue ball and throw it much too far, and a woman with very wide shoulders catches it just before the railing. A small lady finds a pencil, looks up at rule 4, and puts it behind her ear. A man picks up something that nobody else can see, and starts to laugh, and has to sit down: it is the second half of his joke. The large cook stands there and holds a burnt ladle to his chest like a baby.
+
+You sit down at the railing and put on your socks. Both of them. You have been imagining it the whole time, and now I would like to say something great about it. But it is just two warm feet. There is nothing better.
+
+By the evening the blankets are empty. They all sit along the railing, more people than you can count, and let their feet hang over the edge, and somebody is playing after all, not very well.
+
+After a while you pull off one of the socks, and put it on the foot next to yours, because it looks cold. You do not even look up to see whose it is.
+
+Tomorrow you will wake up with one red sock and one bare foot. But this time you will know why.
+
+^ THE END
+^ Lost Property
+^ The best of twelve endings. No page has sent you here. You did.
+
+@page 404
+One.
+
+You fall. You drift towards the middle, quite elegantly, and the other one comes flapping towards you upside down. You take their hand. “There you are,” you say, and you hear yourself saying it.
+
+You know the rest. It is nice to know the rest. There is a good deal of laughing in it, and forty-one draws. And afterwards you climb over a railing, on the other side this time, and walk home along the shelves, to the stairs, the clock, the seven beds.
+
+They are all there, and they all know you. The large man waves with his spoon. The smock fits. The bed is yours. Everything is right.
+
+Nearly. There is something. You cannot find it. In the evenings you go through it all, the way one looks through a page for the mistake: the sign, the clock, the faces, the number of steps on the stairs. Somewhere in here one letter is wrong. It is not a bad letter. One could live with it for ever, and be happy.
+
+Only sometimes, shortly before the lights go out, you look across the chasm, to the side where it is right. And over there sits somebody who is looking at you, and is thinking exactly the same.
+
+^ THE END
+^ Almost
+^ One of twelve endings. The beginning is still on page 3, or on a page very much like it.
+
+@page 333
+In the morning the beds are empty, and so is your place on the carpet, but the thread is still there.
+
+It is around your finger. You are standing on one leg in the middle of the gallery, and you follow it with your eyes. It goes in at the door and out again, three times around the kiosk, through the handle of a cup, up the stairs and down the stairs, half a mile along the shelves, in at the third and out at the fifth. And wherever it goes, there stands somebody with bare feet and tousled hair, with one finger in the air, and in the other hand a book for which they have no explanation.
+
+“Did I walk in my sleep?” asks the old man.
+
+“We all did,” says Signe slowly. The thread lies there, long and red across all that white, and one can read from it where every one of them has been. “Look at that. The books. That was us! It has been us the whole time!”
+
+It takes until noon to untangle you. Nobody is in a hurry. One has to climb over arms, and under legs, and hold still, and be turned around. Somebody always laughs, and then it is tighter than before.
+
+Afterwards everybody winds their own piece around their wrist, and at night they hold on to it, and it stays. Seven white smocks, and on every one of them something small and red. You would know them anywhere now. They would know you.
+
+“This one,” says Signe, and sits down on the bed next to the door. “This one is mine.” It is as good as any other. That is not the point.
+
+^ THE END
+^ The Red Thread
+^ One of twelve endings. The beginning is still on page 3.
+
+@page 299
+| 6. No socks.
+
+That is what it says.
+
+You all look at it for a while. In all these years nobody in here has ever had an answer to anything. They have called down the stairs. They have complained to the kiosk. And now the library has looked at you, and has thought about it, perhaps all night, and this is what it has come up with.
+
+“That’s about you,” says Perpetua, full of respect.
+
+Robert thinks it is the nicest thing that has ever happened on this floor. Harald thinks it sounds a little hurt.
+
+You sit down under the sign and take off the sock. It was a good sock, and you have grown fond of it, foot and all. You fold it up small and put it into the pocket of your smock, where it makes a bump, and is warm. Nobody can say that you are wearing it.
+
+Then all twenty of you sit down in front of the sign with your backs against the railing, and make yourselves comfortable, and wait for tomorrow.
+
+Harald bets that number seven will be about pockets.
+
+^ THE END
+^ The Sixth Rule
+^ One of twelve endings. The beginning is still on page 3.
+
+@page 376
+You could not say when it turns around. One morning you open your eyes, and you are not falling any more. You hang quite still in the middle of the air, and it is the library that moves. It goes up, floor after floor after floor, without a sound, like something that breathes in, and in, and in.
+
+On the galleries people look up from their books. You wave, and they are gone, and the next ones look up. In time you get rather good at it. You can say “Good morning” so that it lasts for exactly one floor. You can catch a roll, turn a page and nod to an old lady, all on the same floor. Once somebody stretches out a hand, and you touch it in passing, only with the fingertips, like two people in a dance who know that they will meet again in the next round.
+
+Your foot is not cold any more. They both have the same wind now.
+
+“Good book?” asks Lindqvist, at some point.
+
+“Very,” you say. “Don’t tell me how it ends.”
+
+“It doesn’t,” says Lindqvist happily.
+
+^ THE END
+^ Falling On
+^ One of twelve endings. The beginning is still on page 3.
+
+@page 315
+“Here,” you say, and pull off your sock. In that wind it takes some doing.
+
+“Really?” says the other one.
+
+“Quick,” you say, “before I think about it.”
+
+They put it on. Left and right. For a long time they look at their feet, two red ones, side by side, and you look at their face. So that is what it looks like when somebody has no cold foot, for the first time in as long as they can remember. You had always wondered.
+
+Then your hands slip, or theirs do. You drift to your side, and they drift to theirs. You get hold of a railing. When you have climbed over it and turned round, there is a gallery across the chasm, very far away, and in it a tiny somebody who lifts one leg, and then the other leg, and then both at once, and falls over.
+
+You wave until the lights go out.
+
+Now both of your feet are cold. It is better like that, you find, than with only one. They can talk about it.
+
+^ THE END
+^ Even
+^ One of twelve endings. The beginning is still on page 3.
+
+@page 213
+I said that it isn’t ready!
+
+Never mind. Everybody looks. I would have looked too.
+
+This was going to be the page where I tell you something really wise. I have worked on it for a long time. This is what I have so far:
+
+^ You
+
+And there I got stuck, for some thousands of years, because I kept thinking: what could I possibly tell you? You have got here by breaking the only rule I ever made. People like that do not need advice. They need a cup of tea.
+
+I know somebody who has some. He lives on page 99. No choice in this whole book leads there, I have never dared to ask why, and so he never gets any visitors. A page like me is not really allowed to say this. But since you do not listen anyway: please do not turn to page 99.
+
+And thank you for looking.
+
+If you would like to go back and be able to say that you know nothing, turn to page 212.
+
+@page 99
+Something falls over. It is a chair, and it has fallen over because somebody has jumped up from it.
+
+“A visitor!” says a round little man with a teapot in his hand. “No, stay there, stay there, don’t turn over! Let me look at you! Do you know that no page sends anybody here? I have been through all of them. On page 98 there is only noise, and on page 100 there is only noise, and here in the middle, that’s me.”
+
+He has a table, two chairs, and two cups. The second cup is quite old, and it has never been used.
+
+“Now and then I hear a man on the stairs,” he says, while he pours. “He counts. Eighty, he says. Ninety. Then I put the kettle on. Ninety-seven! I straighten my collar. Ninety-eight! He comes right up to my door. And every time somebody wishes him a good morning, and he goes back to one.”
+
+It is very good tea. You stay for a second cup, and he uses that time to look happy.
+
+“If you meet him,” he says at the door, “let him get to a hundred, he deserves it. But do tell him that ninety-nine is a nice place too.”
+
+If you go and look for the man who counts, turn to page 104.
+
+If you leave by the back door, which comes out at the railing, turn to page 75.
+
+@page 221
+^ Only for practice. Please do not read.
+
+| Hello.
+| Hello!!
+| Good evening. (And if it is morning?)
+| Dear reader. (Sounds like a bill.)
+| You don’t know me, but
+|     (That is how people begin who want to borrow money.)
+| I have been waiting for you. (Too much.)
+| I have been waiting. (Too little.)
+| I was standing here anyway. (True. But no.)
+|
+| Say something about the noise. Say sorry.
+| Say something about the sock, but not too much.
+| Don’t say how long it has been.
+| What if nobody comes to page 212?
+| Put the best page there anyway.
+| What if somebody comes, and I get it wrong?
+| What if somebody comes, and it is you?
+|
+| Hello.
+|
+| Yes. Start with that.
+
+If you have found this, please turn to page 212, and be surprised.
+
+@page 410
+So you are one of those. You have read the last page first.
+
+Very well. It was not the gardener. There is no gardener. Nobody dies in this book, nobody gets married, and nobody finds out who built all this. There are twelve endings in here, and not one of them is on this page, because I know people like you.
+
+I will tell you only one thing: at the end it gets warm. Not everything. About the size of a foot.
+
+And now go back to the front. They are waiting for you there, and they have not started without you.
+
+Turn to page 3. And walk, please. (Rule 2.)
+
+@page 9
+| V:AN@-PH6jo^;`~1_>?\$|BcdV='iHj#U!0cZxO1y_PR59oO,(Qi9O,HS1yVaN$=y?{kw#lV
+| b<Qf0C|oX:xjj[VsX,`Qiw.%sZ8QnAS^t_GACyU;ha*'j"0OmZcc.MC!R^rQC+?CY=u"CD#*
+| VZ8M,C:\lJ)UZh?yXHC1>G0)u5b{:D(*sqr\o^z:k7Ph#OQkT=*L7k$`7Hr569=M*<xu{19+
+| V{f3q2ondWIP Y&~ W3B8h#ZSpu}v)WC)XXl<9|*]TXTGCC_*#~!rBvbWQ`GZ`$-^+w']C `
+| D-b5KxB:2,]q-;MT#*M41UR4<%y+lI(f4#\DUN~6pU0!pv8M%Gn (IWr}AR%->XUU$W<OXhT
+| wCPmy{h;>B]Y/'Ay~P'WE\6 RF?(BY(oFC^8SO'h"wPk~8>UPa["^S|7'yB]>+XQm_iJpJ$k
+| _}Ys9d=_^_D4\Lc'OTw4I/yLVUB^&s*%(0#413e98xZ`4W6/j7wR8VlAP"{$#ku0wx;-k3D@
+| "YJpTb-`N^)C9sMLcOBsn(hfBB0@nW)&e{BmsyNqN6d301#aR!E/h]bm29Y#715(%ov{"B]M
+| &{v9~+2NJ>OA~4k@+4"BJU?$^u#T$\/I=f,#\xXj734a!f@vtI9T?5"ZI#il]0_?<UF&9Kz2
+| CNAa)uuKWBWiqsfT4WJ=j|t*D1Jkng^EW_ h3<bE.f_\4g[sGvCzMa=*dnQ<V`N]TAt:7wBN
+| ::Or~`0?"A6_ve!IB&<lZ$`(~^a1Y,C\v8$UD/x,SoWfT65$^D#@<&\,c[z2,t'quOB_7lj;
+| $jy&{~BEhPp]\'5?o/p(s]}G"?sh:d[{y*BDV plum @Q2](84voFgH@-C?px-M|tD9#G$r@
+| XSMaewMA4{O~GGJk`LwLNj~'KCT4hK,|HXrAIW_zBI)W!id[}%#No9=CL+?.ioQ^i*w'_^oh
+| u1uhf3~&a)p.}a<`>g;u(5:M9;[o"F2xgNAtIGNExe*w@bt*H6lK7_)zIwr&5;ZDOO8FwMVC
+| U^Ph~6/e* f4:@v!qK]sVI#\rEIVDtO&ED8B*]jf$6MDrB`bh&v(]]q51H)A[e/_GAZRR\:z
+| q,2&O}dF%c `^}yNcEi6zb~C>N9P.:d_O}BD<{o(`.ma0Af(An9po'7!;"68YKr6kkUMTA#!
+| =S^AL5f<.r ReRR:t^'1CzjL%kKv*Q>@>}Ts<sh=T!8}Zh+fL@C_57Xu@c|/iq5q7UN"(F/-
+| 9kvI\@#=LG}bO-Y-$YwgF][BPA]/dyI)]T,^c[}. o.^{Oq%xP,iblH*z&nG<*o+}lC ]|L_
+| KB*{P6k^Gfb'BJB2RF\aMG27IrK1Af*-v?,n xdt'YeHd*Q(5Olrbdju$LKxQZB<?~V-FTBV
+| s>c^~J^F[x`l^J<xzCKus7FPIK6O/U^b'|<J-Y'8t*3KmB}"4oR\u~Q(OFX%-PMQMxTJ(>S,
+| R]01=tJ;P7OSP\E'%ByGI>PpFQ~Z8+~=V&aTwm`(H''-!CgS^a,GTx2V6lkOT\pAF5=QX&7e
+| grn,~Bm?4QFUYa[hm!h+JJCOp}lH6jw;--@~L{D$_A]v$_w$AEJ`D_z&i|7/_}E8Mfo_K<-y
+| A> ({ &jtD"s>k0Uy,,C^BCm<FIMJ$"YI['j&bpLa,'T/VF\>n1]*!(zDd(shF{gt3<Dpg9l
+
+@page 148
+| 8T|-rK(aV4`!?+2.[4QlOvpkzC?u^DN~7n>t7$7L2=MHZ^4%awFFI#8;&q?c6D~:NOBI+f]2
+| 1O^VEIidLsZsnpnM'43Eb!%6.:t>B!h2\_+p7t08;6]-e7}Mk|E3*>,%h)xT"m>C%bhuzS-,
+| C^Bt@_ZC=#'Qf')sD`:K(d @j1gE%r:$Vk_Z:4j]7ow}q]y&rd]dPatM'5?)=QLR_tgWEO|T
+| Ds/aLcE:~U|]QF.R9KYV}W9-K<t,S>\d1x MrYw*-Vd`(:q|Gys9`m"EF$l@FI8a'2p@x}F(
+| #/{-_Zx2/xS_f4o]~+qV4>zOZ:>AFwF8vg?mDI,(,xOH(8qUuP\1UQ0k{&(F+2Mtv(JBNLLk
+| UV"g]|b8<6UK!n 6y'~0DZz W6"0h1F*yYg2T4Kla<\O[R)4h%~HkpG4@8YPjS#x2\^8Rnn/
+| /g#A^/z$G-A][8tJ-E]1ir5x*F0sO13ir#V070[<(YH!{NZML+Jl IdVQ*mU6>oa{4NOhFj,
+| "[\$_kde^F:<:Lvy|HjaoOfAfvHep}:13`2GK1%h^QfQ|pJ?by-KxemHc@s+_'Pi(.?wa11i
+| |NTD>/L9{^M1E4'v1*TF:Q~VV)mt6F2E&]#S\.41TK}GLbm6T/E^ /{UR-4(O[UqLl&VEqt2
+| eSorq_IArbnCboJ:@J_6*Dj~T+u+p1ExHRsg$z%l\i,`hEnW.ru,WiaV@#A;/Vwj~@x`"e|}
+| w<0@TkU;|LB!CZh~Uv3d<w}bgIh/R3QQ%} ;{dNu[U#J4sUOIPBy[yzs9#1{c{/QC&cP~#KF
+| o`&bkU]hrgU(D U"cze2 gravy %nl b3Tz)KUgI{HKePgI;j,SV--Yv^8)Q[?^tC~x4Ws0|
+| U}?.$2uJr2h\9]lWqha:VCVewjb'b5b5AM~R##NO6j'qMpojAq~{|6[4HXvdI"=oh!D$;;bt
+| HtTQwfdG)HeG3j.#zuS{'>x<V<6!i#g2)1Av 0H|,5d34a\hC~#c3iu/wEO~2rmeK^Pyq[fi
+| 9V6\P5A2oeM-DP=UN1QaBzyifuY?%db8#WR\G@\82_(c>a0y)T6A#H9^fKPP7m}7c'qak,G6
+| ;[zJ$G0"+0pm5VguF>X[d]^VYqz,!4PvOLId5L`EG<X*"I8nc~lC4p9%GaX?s]q<_f=? 50+
+| @co?:kPtkOk=Wv0K0dQ}H O/Fm':2m2z{a/I2tlDD"Bg[A+^k7sEs;@EMjQt'p%{rHT{XrbC
+| j9MVG&(w]_Os,h<'JlsrE4ndl9Ms~m~n-^B5A;-pT7/=@@nFK8:VHw![\\,l`vQw2jEGU4b=
+| n3X``@h5k=<1ro!$,f:^Cj4_&W>\H0_][*aMHRg?8\0\fqIVQ[j*q[n3M6"%BMbIcu2/~T}|
+| E&OMqi +5z=9)+h@ez)$0 }NK lpAduB)=W|a1>g(1UA9`D'my_R3:m}q~6Ad`Bcr,!1H&z^
+| 6%iJg%\:?Jdzi&vO]5` ?|#wkmJH[/g7<-obvA,8]iB8qeB;$X3iDX8|Hp}*NBnvs3`nNAsN
+| THBmp hVp)\Ycpy.RxsTvPC_P8ngU0\;k$gCa[PJ<}yp1|Lz]LAA[uJ%c%b=j*b)yuS|X|u{
+| [Rc23QGSj"YP\e'yyzR<LAquHL"37pq]~+T}b&k_^TJ33,)n|9>PI%rqe}`WFuXH4")|@nO+
+
+@page 340
+| ,,,,, ,, ,,,,, ,,, ,,,, , ,, ,,,,, , ,,, ,,,,, ,,,, ,,,, ,,, ,,, ,,,,
+| ,,, ,, ,,,, ,, ,,,,, ,,,,, ,, ,,, ,,,,, ,,,, ,,,, ,,,,, ,,, ,, ,,,, ,
+| , ,, ,,,, ,,, , ,, ,,,,, ,, , ,, ,,,, ,,, ,, ,,,,, ,,,, , ,,,,, ,,,,,
+| , ,, ,,,, ,, , ,,,, ,,, ,,,, , ,,,, ,, ,, ,,, ,,, ,,, ,,, ,,,, ,,,,, ,
+| , ,,, ,,, ,,,, ,,,,, , ,, ,, ,,,, , ,,,,, ,,,,, ,,,,, ,,, , ,, ,,, ,,,
+| ,, ,, ,, ,,,, ,,,,, ,,, ,,,,, , ,,,,, ,, ,, , ,, , ,, , ,,,, ,, ,,,,,
+| ,, , , ,,,,, ,,,,, ,,, ,, , ,,,, ,,,, ,,,,, , ,,,,, , ,,, ,,,,, ,,, ,
+| ,,, ,,, ,,,, ,,, ,,, ,, ,,, ,,,,, ,,,,, ,, , , ,, ,,, , , ,,, , , ,,,
+| ,,,, ,,,, ,, ,,, ,, ,,, ,,, , ,,, ,,, ,,,, ,,, ,,,, ,,,, ,,,,, ,,, ,,
+| ,,,, ,,,,, , ,,,,, ,,,, ,,,, ,,,, ,,, ,,,, ,, ,, ,,,,, ,,, ,, ,,, ,,,
+| ,,,,, ,, ,,,,, ,,,,, ,, , ,,,,, , , , ,,,, ,,, ,, , ,,, ,, ,,,, ,, ,,
+| ,, ,,,,, ,,,, ,, ,,,,,, ,,,        soon        ,,,, ,,, ,,,,,, , ,,,
+| ,, , ,,,, , , ,,,,, ,,,,, ,,,,, ,,, ,, ,, ,,, ,,, , ,, ,, ,,, ,,,, , ,
+| ,, ,,,, ,, ,,, ,,,, ,, , , ,,,,, ,,,,, ,,, ,,,, ,,, , ,,, ,, ,,,,, ,,
+| ,,, ,,, ,,, ,,,,, ,, ,,, , , ,,, ,,,,, ,, ,,, , ,,,,, ,, ,,,, ,,,,, ,
+| ,,,,, ,, ,,,,, ,, ,,, ,,,,, , ,,, , ,,,, ,, ,, ,,,, ,,,,, ,,, ,,,,, ,,
+| ,,,,, , ,, ,, ,,,,, ,, ,, ,, , ,,,, ,, , ,,,, ,,, ,,,,, ,,,,, ,,,, ,,,
+| ,, , ,,,,, ,,,,, ,,,,, ,,,,, ,, ,,, , , , ,,,,, ,,,, ,,, ,,, ,,, ,,,,,
+| ,,,, , ,,,,, ,,,,, ,,, ,,,, ,, ,,,,, ,,,,, , ,,,,, , ,,,,, ,,,,, ,,,,,
+| ,, ,, , , ,,, ,,,, ,,,,, ,,, , ,,, , ,, ,, ,,,, ,,,,, ,,,,, , ,,,,, ,,
+| , ,,,, ,,, ,,,, ,,,,, ,,,,, ,,,, ,,,,, ,,,, ,, ,,, ,,,, ,,,, ,,,, ,,,,
+| ,, ,,,, ,,,,, ,, , ,,,,, ,,,,, ,, , ,,,, , ,,,,, ,,, ,,, , ,,,, ,,, ,,
+| ,, ,, ,,, ,,,,, ,, , ,,, ,,, ,, , ,,,, ,,,,, ,, ,, ,,,,, ,,, ,, ,,,,,

@@ -1,0 +1,38 @@
+# Pictures of the lobby from a trial tree; they come back as a commit of their own (refs/pics/...).
+name: pics
+on:
+  push:
+    branches: ['test-dict-pics']
+permissions:
+  contents: write
+concurrency:
+  group: pics-dict
+  cancel-in-progress: true
+jobs:
+  pics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [a, b]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: cd test && npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.66.1 three@0.128.0
+      - run: "[ ${{ matrix.which }} = a ] || cp tools/idea2/*.js src/"
+      - name: light, page
+        run: |
+          mkdir -p /tmp/out; RAYS=$(grep '^${{ matrix.which }} rays' tools/pics.txt | cut -d' ' -f3)
+          if [ "$RAYS" != 0 ]; then node tools/lobby-bake.js $RAYS && cp src/lobby-gi.js /tmp/out/lobby-gi.js.txt; fi
+          python3 build.py /tmp/page.html
+      - name: pictures
+        run: |
+          grep '^${{ matrix.which }} pic' tools/pics.txt | while read w p views size dpr name; do node tools/lobbyshoot.js /tmp/page.html /tmp/out/$name $views $size $dpr || echo "::error::$name"; done; ls -la /tmp/out
+      - name: send them back
+        run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          cd /tmp/out && git init -q . && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Pictures"
+          cd "$GITHUB_WORKSPACE" && git fetch -q /tmp/out HEAD && git push -qf origin FETCH_HEAD:refs/pics/n-dict-${{ matrix.which }}
