@@ -6663,7 +6663,7 @@ LK.setQuality = (name, quiet) => {
 // settles on is remembered for the next visit.
 function lkAutoTick() {
   const A = LK.auto, now = performance.now(), dt = (now - (A.last || now)) / 1000; A.last = now;
-  if (LK.quality !== 'Auto' || SAFE.on || document.hidden || dt > 1.2 || dt <= 0 || ed.on || sheetOpen()) { A.n = A.sum = 0; return; }   // with a panel open the view draws less often, so frame times say nothing about the phone
+  if (LK.quality !== 'Auto' || SAFE.on || document.hidden || dt > 1.2 || dt <= 0 || ed.on || sheetOpen() || START.hold3D) { A.n = A.sum = 0; return; }   // (hold3D: the last picture stands while shaders are made, nothing is drawn) with a panel open the view draws less often, so frame times say nothing about the phone
   if (LK.stats && LK.stats.kind && LK.stats.kind !== 'full') return;       // a kept picture costs next to nothing: only pictures in motion say how fast the phone is
   if (A.wait > 0) { A.wait -= dt; return; }                                // the first frames after a change do not count
   if (A.n === 0) A.m1 = A.m2 = 0; A.n++; A.sum += dt; A.capT -= dt; if (dt > A.m1) { A.m2 = A.m1; A.m1 = dt; } else if (dt > A.m2) A.m2 = dt;
@@ -8178,7 +8178,8 @@ async function farStep(to) {
   return true;
 }
 // all shaders have to be made again while he plays (the graphics memory was lost, or he leaves Safe): the last picture stands until they are ready, the page goes on
-async function shadersAgain(then) { const k = START.holdN = (START.holdN || 0) + 1; START.hold3D = true; try { await shadersFirst(warmList(), null, 60000); if (then && k === START.holdN) then(); } catch (e) { safeLog('shaders again: ' + e.message); } if (k !== START.holdN) return; START.hold3D = false; if (STILL) STILL.kept = false; }      // another change meanwhile: the last one lets go
+async function shadersAgain(then) { const k = START.holdN = (START.holdN || 0) + 1; START.hold3D = true; try { await shadersFirst(warmList(), null, 60000); if (then && k === START.holdN) then(); } catch (e) { safeLog('shaders again: ' + e.message); } if (k !== START.holdN) return; START.hold3D = false; LK.auto.wait = Math.max(LK.auto.wait, 1.5);      // as after the start: the first pictures with new shaders say nothing about the device
+  if (STILL) STILL.kept = false; }      // another change meanwhile: the last one lets go
 // ---------- shaders without waiting ----------
 const matList = () => { const g = new THREE.PlaneGeometry(1, 1), l = []; MATC.forEach(m => l.push(new THREE.Mesh(g, m))); return l.concat(lib.children); };      // the pictures of the far view draw single pieces, the library many at once: two programs each
 // the edge shader ('unseen') is in it too: first needed at the edge of the library, where a jump must not wait for it
