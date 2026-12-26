@@ -2,6 +2,7 @@
 # A test name stands for itself and its parts (lobby = every lobby-phone-*, lobby-pc-*). "full" = everything. "-" = none beyond the usual.
 # A file that no line matches gets everything. Every line that matches counts. Made from what each test loads and uses; keep it up to date.
 ^src/dict.*\.js$                      : dict front-type profile
+^src/ownletters\.js$                   : ownletters dict front-read immersive smoke
 ^tools/dict/                           : dict
 ^src/(profile|keys)\.js$                  : profile found front-read site
 ^src/(app|front|front-page|mybooks|store|found|lobby-mp)\.js$ : profile

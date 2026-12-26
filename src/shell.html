@@ -331,7 +331,8 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 .leaf .rh,.leaf .ft{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:12px/1 var(--mono);color:#454547;white-space:nowrap}
 .leaf .rh{padding:11px 0 6px;margin-bottom:9px;border-bottom:1px solid rgba(60,60,62,.38)}.leaf .rh span{overflow:hidden;text-overflow:ellipsis}.leaf .rh span:first-child{font-style:italic}
 .leaf .ft{justify-content:center;padding:9px 0 12px;font-size:14px}
-.leaf .pb{position:relative}
+.leaf .pb{position:relative}.og{display:inline-block;white-space:pre}.ow{line-height:0;font-family:var(--mono),system-ui,"Noto Sans","Noto Serif",sans-serif;font-style:normal}.ow:not(.ol){font-family:system-ui,"Noto Sans","Noto Serif",sans-serif}#flowText .ow{font-family:inherit;line-height:inherit}
+.leaf .ft{position:relative}#rOwn{position:absolute;right:-8px;top:-6px;min-height:40px;padding:0 8px;border:0;background:none;box-shadow:none;color:#7a2d25;font:500 13px/1 var(--cond);text-decoration:underline;text-underline-offset:3px}
 .leaf pre{position:absolute;left:0;top:0;transform-origin:0 0;-webkit-text-size-adjust:none;text-size-adjust:none;font-family:var(--mono);white-space:pre;margin:0;line-height:1.32;color:#121213;-webkit-text-stroke:.012em rgba(18,18,19,.75);letter-spacing:0}
 .leaf mark{color:#141005;padding:.16em 0;border-radius:.7em .3em .6em .25em;background:linear-gradient(94deg,rgba(247,200,30,.35),rgba(250,211,58,.96) 2%,rgba(250,214,70,.82) 50%,rgba(249,206,44,.95) 98%,rgba(247,200,30,.4));-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #ribbon{position:absolute;top:-8px;right:30px;width:14px;height:86px;z-index:3;background:linear-gradient(90deg,#6b3930,#a5665a 42%,#8f5145 70%,#6b3930);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 8px),0 100%);transform-origin:50% 0;animation:ribbon .32s cubic-bezier(.2,.8,.3,1.15);pointer-events:none}#book.verso #ribbon{right:auto;left:30px}#book:not(.marked) #ribbon{display:none}@keyframes ribbon{from{transform:scaleY(.1)}to{transform:none}}
@@ -357,7 +358,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 <section id="reader" class="sheet hidden" aria-label="Book">
   <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2 id="rTitle">Book</h2><button type="button" id="rEasy" aria-pressed="false">Easy read</button><button type="button" id="rSpread" aria-pressed="false">Both pages</button><button type="button" id="rBook" aria-label="Bookmark this book"><svg class="i"><use href="#i-mark"/></svg><span>Bookmark</span></button><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
   <div id="rWhere"></div>
-  <div id="page"><div id="book"><i id="cover"></i><article id="leaf" class="leaf"><div class="rh"><span id="rHeadL"></span><span id="rHeadR"></span></div><div class="pb" id="pageBox"><pre id="pageText"></pre></div><div class="ft"><span id="rFoot"></span></div></article><i id="ribbon"></i></div></div>
+  <div id="page"><div id="book"><i id="cover"></i><article id="leaf" class="leaf"><div class="rh"><span id="rHeadL"></span><span id="rHeadR"></span></div><div class="pb" id="pageBox"><pre id="pageText"></pre></div><div class="ft"><span id="rFoot"></span><button type="button" id="rOwn" class="hidden"></button></div></article><i id="ribbon"></i></div></div>
   <div id="flow" class="hidden" tabindex="-1"><div id="fHead"></div><article id="flowText"></article></div>
   <div id="spread"><div id="spBook"></div></div>
   <div id="whole"><canvas id="wbCanvas" aria-label="Every page of the book at once"></canvas></div>

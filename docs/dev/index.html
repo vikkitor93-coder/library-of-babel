@@ -785,7 +785,7 @@ window.BabelKeys = (function () {
   'use strict';
   // localStorage, without the 'babel.look2.' in front. A name ending in * stands for every name that begins so
   const PROFILE = ['who', 'state', 'before-square', 'books', 'bm', 'finds', 'own', 'own.*', 'lay', 'life', 'read', 'lang', 'front', 'rbtemp', 'rbref', 'rblang', 'sent', 'recent',
-    'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'imm', 'roomTools', 'hung', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
+    'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'ownLetters', 'imm', 'roomTools', 'hung', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
     'freported', 'reported', 'seed', 'nonudge', 'open', 'timeRate',
     'giver', 'collas'];   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
@@ -1717,6 +1717,175 @@ const FRONT_CURIOS = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = { LIFE, FRONT_CURIOS };
 
+// =====================================================================
+// Words in their own letters. The library has 95 characters, so a word in another alphabet stands in a book as a mark that says which alphabet, and a spelling that can be turned back
+// letter by letter:  {c~kniga} = книга.  Wherever a page is drawn, the word is drawn in its own letters; the page itself, and so the book's place, stay as they are. This holds for every
+// book of the library that has such a mark in it, whoever wrote it. No net, no table of books: the rule is all there is.
+//   OWN.write(word)      a word of any language -> the mark, or the word itself where the library has its letters        OWN.pack(text)  the same for every word of a text
+//   OWN.read(mark)       '{c~kniga}' -> { t: 'книга', s: 'c' }, or null: then it is no mark                               OWN.text(text)  a text with its marks turned back
+//   OWN.line(line)       the marks in one line of a page: [{ a, b, t, rtl, s }], letters a to b of it. Neighbours that belong together are one
+//   OWN.groups(line)     for drawing: what follows a word moves up to it, as far as the next gap of two blanks, so that columns stay where they are
+//   OWN.html(text)       for the reading view       OWN.canvas(g, line, x, y, cw)   one line on a canvas       OWN.show(true | false)   own letters, or the page as it is in the library
+//   OWN.can(s, t)        has this device letters for that script? If not, the page's own spelling is shown, never empty boxes
+// The letter before the ~ :
+//   c Cyrillic (after GOST 7.79 B)   g Greek (Beta Code)   l Latin with accents   h Hebrew (Michigan-Claremont)   a Arabic (Buckwalter)   G Georgian   A Armenian   E Ethiopic (SERA)   C Cherokee
+//   d Devanagari  b Bengali  p Gurmukhi  j Gujarati  t Tamil  e Telugu  n Kannada  m Malayalam  s Sinhala (Harvard-Kyoto)   T Thai  L Lao  K Khmer  M Burmese  B Tibetan   J kana   H Hangul
+//   u Unicode numbers, four figures a letter: {u~732B} = 猫, for Chinese characters, which no spelling can give back
+// In every spelling: # and four figures = the letter with this Unicode number; _ keeps two letters apart that would be read as one ({c~det_skij}); other signs and figures stand for themselves.
+// =====================================================================
+const OWN = (function () {
+  'use strict';
+  // a run of letters from `from` on, and how each is spelled ("." = no spelling of its own)
+  const run = (from, list) => list.split(' ').map((t, i) => [String.fromCodePoint(from + i), t]).filter(x => x[1] !== '.'), pairs = list => list.split(' ').map(x => { const c = [...x]; return [c[0], c.slice(1).join('')]; });
+  const up = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const cased = L => L.concat(L.filter(x => x[0].toUpperCase() !== x[0] && [...x[0].toUpperCase()].length === 1 && /^[a-z]/.test(x[1])).map(x => [x[0].toUpperCase(), up(x[1])]));
+
+  // ---------- one letter, one spelling ----------
+  const CYR = cased(pairs('аa бb вv гg дd еe ёyo жzh зz иi йj кk лl мm нn оo пp рr сs тt уu фf хx цc чch шsh щshh ъ`` ыy\' ь` эe` юyu яya іi` їyi єye ґg` ўu` јj^ љl^ њn^ ѓg^ ќk^ ѕz^ џd^ ђd~ ћc^ әa^ ғgh қq ңn^^ өo^ ұu~ үu^ һh ӣi^ ӯu^^ ҳh^ ҷj~ ѣe^ ѳf^ ѵi~ ӓa~ ӱu~~ ҙz~ ҫs^ ҡk~ ӑa~~ ӗe~ ӳu"'));
+  const GRK = cased(pairs('αa βb γg δd εe ζz ηh θq ιi κk λl μm νn ξc οo πp ρr σs τt υu φf χx ψy ωw')).concat([['\u0313', ')'], ['\u0314', '('], ['\u0301', '/'], ['\u0300', '\\'], ['\u0342', '='], ['\u0345', '|'], ['\u0308', '+'], ['\u0304', '&'], ['\u0306', '\'']]);   // the end of a word: ς (below)
+  const LAT = [['\u0301', '\''], ['\u0300', '`'], ['\u0302', '^'], ['\u0308', '"'], ['\u0303', '~'], ['\u030a', '*'], ['\u0327', ','], ['\u0328', ';'], ['\u030c', '<'], ['\u0306', '('], ['\u0304', '='], ['\u0307', ':'], ['\u030b', '%'], ['\u0309', '?'], ['\u0323', '!'], ['\u031b', '+'], ['\u0331', '&'], ['\u0325', '$'], ['\u030f', '``'], ['\u0311', '((']]
+    .concat(cased(pairs('ðd/ þt/ æa/ øo/ łl/ đd| ħh| ŧt| œo| ıi/ ŋn/ ßs/ əe/ ɓb/ ɗd@ ƙk/ ƴy/ ɛe@ ɔo@ ɣg@ ʃs@ ʒz@ ƒf@ ĳi@ ŀl@')), [['\u0326', ',,'], ['\u02bb', '\\`'], ['\u02bc', '\\,'], ['\u2018', '\\<'], ['\u2019', '\\>'], ['\u00b7', '\\.'], ['\'', '\\\''], ['\ua78c', '\\:'], ['_', '\\_'], ['\u0294', '?/'], ['\u02b7', '\\w'], ['\u02b0', '\\h'], ['\u02b8', '\\y'], ['\u0138', 'k@'], ['\u0268', 'i@'], ['\u0289', 'u@']]);
+  const HEB = run(0x5d0, ') b g d h w z x + y k1 k l m1 m n1 n s ( p1 p c1 c q r $ t').concat(run(0x5b0, ': E: A: F: I " E A F O . U .'), [['\u05c1', '>'], ['\u05c2', '<'], ['\u05bf', ','], ['\u05f3', '\''], ['\u05f4', '\'\''], ['\u05be', '-']]);   // finals by their place (below)
+  const ARB = pairs('ء\' آ| أ> ؤ& إ< ئI اA بb ةp تt ثv جj حH خx د\u0064 ذ* رr زz سs ش$ صS ضD طT ظZ عE غg فf قq كk لl مm نn هh وw ىY يy پP چJ ژR گG ڤV کK یe ۀh^ ہh: ھh% ةp ےy% ۓy^ ٹt: ڈd: ڑr: ںn: ټt% ډd% ړr% ږz% ښs% ګg% ڼn% ېy@ ۍy: ځj% څc% ێY^ ۆo^ ڵl^ ڕr^ ەe^ ۇu^ ۋw^ ڭn^ ٱL').concat(run(0x64b, 'F N C a u i ~ o'), [['\u0670', '`'], ['\u0640', '='], ['\u200c', '-'], ['\u06f0', '0']]);
+  const GEO = run(0x10d0, "a b g d e v z t i k' l m n o p' zh r s t' u p k gh q' sh ch ts dz ts' ch' kh j h e^ y^ w^ q^ o^ f^");
+  const ARM = cased(pairs('աa բb գg դd եe զz էe\' ըy\' թt\' ժzh իi լl խx ծc կk հh ձj ղgh ճch մm յy նn շsh ոo չch\' պp ջj\' ռr\' սs վv տt րr ցc\' ւw փp\' քk\' օo\' ֆf')).concat([['և', 'ew'], ['՚', '^']]);
+  const CHE = run(0x13a0, 'a e i o u v ga ka ge gi go gu gv ha he hi ho hu hv la le li lo lu lv ma me mi mo mu na hna nah ne ni no nu nv qua que qui quo quu quv sa s se si so su sv da ta de te di ti do du dv dla tla tle tli tlo tlu tlv tsa tse tsi tso tsu tsv wa we wi wo wu wv ya ye yi yo yu yv');
+  const ETH = (() => { const V = ['e', 'u', 'i', 'a', 'E', '', 'o', 'Wa'], K = 'h l H m s` r s x q qW Q QW b v t c h` h`W n N \' k kW K KW w ` z Z y d D j g gW G T C P S S` f p'.split(' '), o = []; K.forEach((k, r) => V.forEach((v, i) => o.push([String.fromCharCode(0x1200 + r * 8 + i), k + (i === 7 && (K.includes(k + 'W') || /W$/.test(k)) ? 'oa' : v)]))); return o; })();
+  const THAI = 'k kh kh^ g g^ gh G c ch j z jh J D. T. Th. D: Dh. N d t th dh% dh n b p ph f b% f% bh m y r R l L v S. S s h l. \' H'.split(' ');
+  const THA = THAI.map((t, i) => [String.fromCharCode(0xe01 + i), t]).concat(run(0xe2f, '... a: a/ A am i I u: U: u U'), run(0xe40, 'e E o ai ay A^ + & ` ~ ^ * , M'), [['\u0e33', 'am']]).filter((x, i, L) => L.findIndex(y => y[0] === x[0]) === i);
+  const LAO = run(0xe81, 'k kh . g . . G c . j . . J').concat([['\u0e94', 'd'], ['\u0e95', 't'], ['\u0e96', 'th'], ['\u0e97', 'dh'], ['\u0e99', 'n'], ['\u0e9a', 'b'], ['\u0e9b', 'p'], ['\u0e9c', 'ph'], ['\u0e9d', 'f'], ['\u0e9e', 'bh'], ['\u0e9f', 'f%'], ['\u0ea1', 'm'], ['\u0ea2', 'y'], ['\u0ea3', 'r'], ['\u0ea5', 'l'], ['\u0ea7', 'v'], ['\u0eaa', 's'], ['\u0eab', 'h'], ['\u0ead', '\''], ['\u0eae', 'H']], run(0xeaf, '... a: a/ A am i I u: U: u U . o/ y/ Y/'), run(0xec0, 'e E o ai ay . + . ` ~ ^ * , M'), [['\u0edc', 'hn'], ['\u0edd', 'hm']]);
+  const KHM = run(0x1780, "k kh g gh G c ch j jh J D Th D: Dh N t th d dh n p ph b bh m y r l v z S s h L '").concat(run(0x17a5, "i/ I/ u/ uk/ U/ uv/ R/ RR/ l/ L/ e/ ai/ o/ o: au/"), run(0x17b6, 'A i I w W u U ua wa ia e E ai o au M H :'), run(0x17c9, '" ; ` ~ @ % . ^'), [['\u17d2', '+'], ['\u17d7', '..'], ['\u200b', '|']]);   // + : the letter after it stands below
+  const BUR = run(0x1000, "k kh g gh G c ch j jh J JJ T Th D Dh N t th d dh n p ph b bh m y r l v s h L '").concat(run(0x1023, 'i/ I/ u/ U/ e/ . o/ O/ A: A i I u U e E'), run(0x1036, "M . : + ; Y R W H s^"), [['\u1037', '.'], ['\u103f', 'ss'], ['\u104c', 'nk/'], ['\u104d', 'rw/'], ['\u104e', 'l/'], ['\u104f', 'E/'], ['\u200b', '|']]);
+  const TIB = run(0xf40, "k kh g gh ng c ch j . ny T Th D Dh N t th d dh n p ph b bh m ts tsh dz dzh w zh z ' y r l sh S s h a").concat(run(0xf71, 'A i . u . . . . . e E o O M H'), [['\u0f0b', '-'], ['\u0f0c', '--'], ['\u0f0d', '/'], ['\u0f80', 'I'], ['\u0f84', '?']], run(0xf90, "k kh g gh ng c ch j . ny T Th D Dh N t th d dh n p ph b bh m ts tsh dz dzh w zh z ' y r l sh S s h a").map(x => [x[0], '+' + x[1]]));   // + : it stands below
+  // kana: ^ goes over to katakana and back
+  const KANA = [['ん', 'N'], ['っ', 'Q'], ['ー', '-'], ['・', '.'], ['ゝ', '&'], ['ゞ', '&&'], ['ゔ', 'vu']]; { const rows = { '': 'あいうえお', k: 'かきくけこ', g: 'がぎぐげご', s: 'さしすせそ', z: 'ざじずぜぞ', t: 'たちつてと', d: 'だぢづでど', n: 'なにぬねの', h: 'はひふへほ', b: 'ばびぶべぼ', p: 'ぱぴぷぺぽ', m: 'まみむめも', y: 'や ゆ よ', r: 'らりるれろ', w: 'わゐ ゑを', x: 'ぁぃぅぇぉ' }, odd = { si: 'shi', zi: 'ji', ti: 'chi', tu: 'tsu', hu: 'fu', di: 'dji', du: 'dzu' };
+    for (const k in rows) [...rows[k]].forEach((c, i) => { if (c !== ' ') KANA.push([c, odd[k + 'aiueo'[i]] || k + 'aiueo'[i]]); }); for (const [c, t] of KANA.filter(x => /^(ki|gi|shi|ji|chi|ni|hi|bi|pi|mi|ri)$/.test(x[1]))) [['ゃ', 'a'], ['ゅ', 'u'], ['ょ', 'o']].forEach(([y, v]) => KANA.push([c + y, (/^(shi|ji|chi)$/.test(t) ? t.slice(0, -1) : t[0] + 'y') + v])); KANA.push(['ゃ', 'xya'], ['ゅ', 'xyu'], ['ょ', 'xyo'], ['ゕ', 'xka'], ['ゖ', 'xke'], ['ゎ', 'xwa']); }
+
+  // a table: spelling -> letters (longest first), letters -> spelling
+  function table(L) { const to = new Map(), from = new Map(); let most = 0, wide = 1; for (const [c, t] of L) { if (!to.has(c)) to.set(c, t); if (!from.has(t)) from.set(t, c); if (t.length > most) most = t.length; if (c.length > wide) wide = c.length; } return { to, from, most, wide }; }
+  const lazy = L => { let T = null; return () => T || (T = table(L())); };
+  const HEX = /^[0-9A-F]{4}/, hex = c => c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'), plainSign = c => c > ' ' && c < '\x7f' && !/[A-Za-z{}#_~]/.test(c);
+
+  // letters -> pieces of spelling
+  function spell(T, w) { const o = []; for (let i = 0; i < w.length;) { let n = Math.min(T.wide, w.length - i), t; for (; n > 0; n--) if ((t = T.to.get(w.substr(i, n)))) break; if (n) { o.push(t); i += n; continue; } const c = w[i++]; o.push(plainSign(c) && !T.from.has(c) ? c : '#' + hex(c)); } return o; }
+  // spelling -> letters, or null
+  function unspell(T, s) {
+    let o = ''; for (let i = 0; i < s.length;) {
+      const c = s[i]; if (c === '_') { i++; continue; } if (c === '#') { i++; if (!HEX.test(s.slice(i))) return null; while (HEX.test(s.slice(i))) { o += String.fromCharCode(parseInt(s.substr(i, 4), 16)); i += 4; } continue; }
+      let n = Math.min(T.most, s.length - i), t; for (; n > 0; n--) if ((t = T.from.get(s.substr(i, n)))) break; if (n) { o += t; i += n; } else if (plainSign(c)) { o += c; i++; } else return null;
+    } return o;
+  }
+  // pieces -> one spelling: apart only where they would be read as something else
+  const same = (T, a, b, read) => { let r; try { r = read(a + b); } catch (e) { return false; } return r != null && r === read(a) + read(b); };
+  function joined(T, P, read, want) {
+    let s = P.join('').replace(/#([0-9A-F]{4})#(?=[0-9A-F]{4})/g, '#$1'); while (/#((?:[0-9A-F]{4})+)#(?=[0-9A-F]{4})/.test(s)) s = s.replace(/#((?:[0-9A-F]{4})+)#(?=[0-9A-F]{4})/g, '#$1'); if (read(s) === want) return s;
+    let o = ''; P.forEach((p, i) => { o += (i && !same(T, P[i - 1], p, read) ? '_' : '') + p; }); if (read(o) === want) return o; o = P.join('_'); return read(o) === want ? o : null;
+  }
+
+  // ---------- the scripts of India: a letter has an a in it unless something else follows ----------
+  function indic(base, more, longs) {
+    const I = 'a A i I u U R lR e^ e e ai o^ o o au'.split(' '), ind = new Map(), sign = new Map(), cons = new Map(), rest = new Map(), at = n => String.fromCharCode(base + n); if (longs) { I[10] = 'E'; I[14] = 'O'; I[9] = 'e'; I[13] = 'o'; } else { I[9] = 'e:'; I[13] = 'o:'; }
+    I.forEach((t, i) => { ind.set(at(5 + i), t); if (i) sign.set(at(0x3e + i - 1 + (i > 6 ? (i === 7 ? 99 : 0) : 0)), t); });
+    // the signs do not follow the letters everywhere: 3e A 3f i 40 I 41 u 42 U 43 R 44 RR 45 e^ 46 e 47 E 48 ai 49 o^ 4a o 4b O 4c au
+    sign.clear(); ['A', 'i', 'I', 'u', 'U', 'R', 'RR', 'e^', I[9], I[10], 'ai', 'o^', I[13], I[14], 'au'].forEach((t, i) => sign.set(at(0x3e + i), t)); ind.set(at(0x60), 'RR');
+    'k kh g gh G c ch j jh J T Th D Dh N t th d dh n n^ p ph b bh m y r r^ l L L^ v z S s h'.split(' ').forEach((t, i) => cons.set(at(0x15 + i), t));
+    [[1, '~'], [2, 'M'], [3, 'H'], [0x3d, '\''], [0x50, 'OM'], [0x64, '|'], [0x65, '||']].forEach(([n, t]) => rest.set(at(n), t)); for (const [c, t, k] of more || []) (k === 'c' ? cons : k === 's' ? sign : k === 'i' ? ind : rest).set(c, t); return abugida(ind, sign, cons, rest, at(0x4d), at(0x3c));
+  }
+  function abugida(ind, sign, cons, rest, virama, nukta) {
+    const inv = m => { const o = new Map(); for (const [c, t] of m) if (!o.has(t)) o.set(t, c); return o; }, iS = inv(sign), iI = inv(ind), iC = inv(cons), iR = inv(rest), ZW = { '\u200d': '%', '\u200c': '&' };
+    const read = s => { let o = '', open = false; const word = (m, i, most) => { for (let n = Math.min(most, s.length - i); n > 0; n--) if (m.has(s.substr(i, n))) return n; return 0; };
+      for (let i = 0; i < s.length;) {
+        const c = s[i]; if (c === '_') { if (open) o += virama; open = false; i++; continue; } if (c === '`' && open) { o += nukta; i++; continue; }
+        if (open) { if (c === '%' || c === '&') { o += virama + (c === '%' ? '\u200d' : '\u200c'); open = false; i++; continue; } const n = word(iS, i, 3), a = c === 'a' && !(n > 1); if (n && !a) { o += iS.get(s.substr(i, n)); i += n; open = false; continue; } if (a) { i++; open = false; continue; } }
+        if (c === '#') { i++; if (!HEX.test(s.slice(i))) return null; if (open) { o += virama; open = false; } while (HEX.test(s.slice(i))) { o += String.fromCharCode(parseInt(s.substr(i, 4), 16)); i += 4; } continue; }
+        const nc = word(iC, i, 3), ni = word(iI, i, 3), nr = word(iR, i, 3), n = Math.max(nc, ni, nr); if (n) { const t = s.substr(i, n); if (open) o += virama; open = false; if (nc === n) { o += iC.get(t); open = true; } else o += ni === n ? iI.get(t) : iR.get(t); i += n; continue; }
+        if (c === '%' || c === '&') { o += c === '%' ? '\u200d' : '\u200c'; i++; continue; } if (!plainSign(c)) return null; if (open) { o += virama; open = false; } o += c; i++;
+      } return o + (open ? virama : ''); };
+    const pieces = w => { const P = []; for (let i = 0; i < w.length;) { const c = w[i++]; if (cons.has(c)) { let t = cons.get(c); if (w[i] === nukta) { t += '`'; i++; } if (w[i] === virama) { i++; if (ZW[w[i]]) t += ZW[w[i++]]; } else if (sign.has(w[i])) t += sign.get(w[i++]); else t += 'a'; P.push(t); } else P.push(ind.get(c) || rest.get(c) || (plainSign(c) && !iR.has(c) && !/[%&`]/.test(c) ? c : '#' + hex(c))); } return P; };
+    return { read, write: w => joined(null, pieces(w), read, w) };
+  }
+  const SIN = () => { const s = n => String.fromCharCode(0xd80 + n), M = (L) => new Map(L.map(([n, t]) => [s(n), t])); return abugida(M([[5, 'a'], [6, 'A'], [7, 'q'], [8, 'Q'], [9, 'i'], [10, 'I'], [11, 'u'], [12, 'U'], [13, 'R'], [14, 'RR'], [17, 'e'], [18, 'E'], [19, 'ai'], [20, 'o'], [21, 'O'], [22, 'au']]), M([[0x4f, 'A'], [0x50, 'q'], [0x51, 'Q'], [0x52, 'i'], [0x53, 'I'], [0x54, 'u'], [0x56, 'U'], [0x58, 'R'], [0x59, 'e'], [0x5a, 'E'], [0x5b, 'ai'], [0x5c, 'o'], [0x5d, 'O'], [0x5e, 'au'], [0x72, 'RR']]),
+    M('k kh g gh G G^ c ch j jh J J^ j^ T Th D Dh N D^ t th d dh n'.split(' ').map((t, i) => [0x1a + i, t]).concat([[0x33, 'd^'], [0x34, 'p'], [0x35, 'ph'], [0x36, 'b'], [0x37, 'bh'], [0x38, 'm'], [0x39, 'b^'], [0x3a, 'y'], [0x3b, 'r'], [0x3d, 'l'], [0x40, 'v'], [0x41, 'z'], [0x42, 'S'], [0x43, 's'], [0x44, 'h'], [0x45, 'L'], [0x46, 'f']])), M([[2, 'M'], [3, 'H']]), s(0x4a), '\u0000'); };
+
+  // ---------- Hangul: the letters of a syllable, syllables apart by - ----------
+  const HA = 'g kk n d tt r m b pp s ss . j jj ch k t p h'.split(' '), HV = 'a ae ya yae eo e yeo ye o wa wae oe yo u wo we wi yu eu ui i'.split(' '), HE = ' g kk gs n nj nh d l lg lm lb ls lt lp lh m b bs s ss ng j ch k t p h'.split(' ');
+  const HAN = { write: w => { const P = [...w].map(c => { const n = c.charCodeAt(0) - 0xac00; return n >= 0 && n < 11172 ? [HA[n / 588 | 0].replace('.', '') + HV[(n % 588) / 28 | 0] + HE[n % 28], 1] : plainSign(c) && c !== '-' ? [c, 0] : ['#' + hex(c), 0]; }); return P.map((p, i) => (i && p[1] && P[i - 1][1] ? '-' : i && (p[1] || P[i - 1][1]) ? '_' : '') + p[0]).join(''); },
+    read: s => { let o = ''; for (const q of s.split(/[-_]/)) { if (!q) return null; const m = /^(kk|tt|pp|ss|jj|ch|[gndrmbsjktph])?(yae|yeo|wae|ae|ya|eo|ye|wa|oe|yo|wo|we|wi|yu|eu|ui|[aeoui])(kk|gs|nj|nh|lg|lm|lb|ls|lt|lp|lh|bs|ss|ng|ch|[gndlmbsjktph])?$/.exec(q); if (m) { o += String.fromCharCode(0xac00 + HA.indexOf(m[1] || '.') * 588 + HV.indexOf(m[2]) * 28 + HE.indexOf(m[3] || '')); continue; } const r = unspell(NONE, q); if (r == null) return null; o += r; } return o; } };
+  const NONE = table([]);
+
+  // ---------- the scripts ----------
+  const by = (L, o) => { const T = lazy(L), r = o && o.read || (s => unspell(T(), s)); return { write: w => { const x = o && o.pre ? o.pre(w) : w; const s = joined(T(), spell(T(), x), r, w); return s; }, read: r }; };
+  const nfc = f => s => { const r = f(s); return r == null ? null : r.normalize('NFC'); };
+  const S = {
+    c: by(() => CYR), G: by(() => GEO), A: by(() => ARM), C: by(() => CHE), E: by(() => ETH), T: by(() => THA), L: by(() => LAO), K: by(() => KHM), M: by(() => BUR), B: by(() => TIB), a: by(() => ARB),
+    g: (() => { const T = lazy(() => GRK), r = nfc(s => { const x = unspell(T(), s.replace(/s1/g, '\u03c3#')); return x; }), read = s => { let q = s.replace(/s1/g, '#03C3').replace(/s2/g, '#03C2'), x = unspell(T(), q); if (x == null) return null; const fix = s.replace(/s[12]/g, '..'); if (/s(?![A-Za-z)(/\\=|+&'_#])/.test(fix)) { x = ''; const L = s.split(/(s[12])/); let o = ''; for (let i = 0; i < L.length; i++) { if (L[i] === 's1') { o += '\u03c3'; continue; } if (L[i] === 's2') { o += '\u03c2'; continue; } if (!L[i]) continue; let y = unspell(T(), L[i]); if (y == null) return null; const next = i + 1 < L.length ? L.slice(i + 1).join('') : ''; y = y.replace(/\u03c3(?![\p{L}\p{M}])/gu, (m, k) => k === y.length - 1 && /^[A-Za-z)(/\\=|+&']/.test(next) ? m : '\u03c2'); o += y; } x = o; } return x.normalize('NFC'); }; void r;
+      return { read, write: w => { const P = []; for (const p of spell(T(), w.normalize('NFD'))) P.push(p === '#03C2' ? 's' : p); const a = joined(T(), P, read, w); if (a) return a; const Q = [...w.normalize('NFD')].map(c => c === '\u03c3' ? 's1' : c === '\u03c2' ? 's2' : spell(T(), c)[0]); return joined(T(), Q, read, w); } }; })(),
+    h: (() => { const F = { '\u05db': '\u05da', '\u05de': '\u05dd', '\u05e0': '\u05df', '\u05e4': '\u05e3', '\u05e6': '\u05e5' }, B = {}; for (const k in F) B[F[k]] = k; const T = lazy(() => HEB.concat(Object.keys(F).map(k => [k, HEB.find(x => x[0] === k)[1] + '2'])).filter(x => true)), T0 = lazy(() => HEB);
+      const read = s => { let o = '', q = s.replace(/([kmnpc])2/g, (m, c) => '#' + hex(T0().from.get(c))); const x = unspell(T0(), q); if (x == null) return null; const keep = new Set(); { let i = 0; for (const p of s.match(/[kmnpc]2|[^]/g) || []) void p; void i; void keep; } if (!/2/.test(s)) o = x.replace(/[\u05db\u05de\u05e0\u05e4\u05e6](?=\p{M}*(?![\p{L}\p{M}]))/gu, c => F[c]); else o = x; return o.normalize('NFC'); }; void T;
+      return { read, write: w => { const x = w.replace(/[\u05da\u05dd\u05df\u05e3\u05e5](?=\p{M}*(?![\p{L}\p{M}]))/gu, c => B[c]), P = spell(T0(), x), a = joined(T0(), P, read, w); if (a) return a; const Q = [...w].map(c => F[c] ? T0().to.get(c) + '2' : spell(T0(), c)[0]); return joined(T0(), Q, read, w); } }; })(),
+    l: (() => { const T = lazy(() => LAT.concat([...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c => [c, c]))), read = nfc(s => unspell(T(), s)); return { read, write: w => joined(T(), spell(T(), w.normalize('NFD')), read, w) }; })(),
+    J: (() => { const T = lazy(() => KANA), kata = s => s.replace(/[\u3041-\u3096\u309d\u309e]/g, c => String.fromCharCode(c.charCodeAt(0) + 96)), hira = s => s.replace(/[\u30a1-\u30f6\u30fd\u30fe]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)), read = s => { let o = '', k = false; for (const q of s.split('^')) { if (q) { const x = unspell(T(), q); if (x == null) return null; o += k ? kata(x) : x; } k = !k; } return o; };
+      return { read, write: w => { let o = ''; for (const q of w.match(/[\u30a1-\u30f6\u30fd\u30fe\u30fc\u30fb]*[\u30a1-\u30f6\u30fd\u30fe][\u30a1-\u30f6\u30fd\u30fe\u30fc\u30fb]*|[^\u30a1-\u30f6\u30fd\u30fe]+/g) || []) { const K = /[\u30a1-\u30f6\u30fd\u30fe]/.test(q), x = hira(q), s = joined(T(), spell(T(), x), y => unspell(T(), y), x); if (s == null) return null; o += K ? '^' + s + '^' : s; } if (o.endsWith('^')) o = o.slice(0, -1); return read(o) === w ? o : null; } }; })(),
+    H: HAN, u: { read: s => /^(?:[0-9A-F]{4})+$/.test(s) ? s.replace(/.{4}/g, x => String.fromCharCode(parseInt(x, 16))) : null, write: w => { let o = ''; for (let i = 0; i < w.length; i++) o += hex(w[i]); return o; } },
+    d: indic(0x900, [], false), b: indic(0x980, [['\u09ce', 't^'], ['\u09f0', 'r%%', 'c'], ['\u09f1', 'v', 'c']], false), p: indic(0xa00, [['\u0a70', 'M^'], ['\u0a71', '^'], ['\u0a01', '~'], ['\u0a5c', 'R^', 'c'], ['\u0a72', 'i^'], ['\u0a73', 'u^'], ['\u0a74', 'EK']], false), j: indic(0xa80, [], false), t: indic(0xb80, [], true), e: indic(0xc00, [], true), n: indic(0xc80, [], true), m: indic(0xd00, [['\u0d7a', 'N^'], ['\u0d7b', 'n~'], ['\u0d7c', 'r~'], ['\u0d7d', 'l~'], ['\u0d7e', 'L~'], ['\u0d7f', 'k~'], ['\u0d57', '^']], true), s: null
+  }; S.s = SIN();
+  const RANGE = [['c', /[\u0400-\u052f\u1c80-\u1c8f]/], ['g', /[\u0370-\u03ff\u1f00-\u1fff]/], ['A', /[\u0530-\u058f]/], ['h', /[\u0590-\u05ff]/], ['a', /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/], ['d', /[\u0900-\u097f]/], ['b', /[\u0980-\u09ff]/], ['p', /[\u0a00-\u0a7f]/], ['j', /[\u0a80-\u0aff]/], ['t', /[\u0b80-\u0bff]/], ['e', /[\u0c00-\u0c7f]/], ['n', /[\u0c80-\u0cff]/], ['m', /[\u0d00-\u0d7f]/], ['s', /[\u0d80-\u0dff]/],
+    ['T', /[\u0e00-\u0e7f]/], ['L', /[\u0e80-\u0eff]/], ['B', /[\u0f00-\u0fff]/], ['M', /[\u1000-\u109f]/], ['G', /[\u10a0-\u10ff]/], ['E', /[\u1200-\u137f]/], ['C', /[\u13a0-\u13ff]/], ['K', /[\u1780-\u17ff]/], ['J', /[\u3040-\u30ff]/], ['H', /[\uac00-\ud7a3]/], ['u', /[\u2e80-\u303f\u3100-\ua4cf\uf900-\ufaff\ud800-\udfff]/], ['l', /[a-z\u00c0-\u02af\u1e00-\u1eff]/i]];
+  const RTL = /[ah]/, scriptOf = w => { for (const [s, r] of RANGE) if (r.test(w)) return s; return ''; };
+
+  // ---------- writing ----------
+  const MOST = 34;   // a mark is never longer than this: a long word becomes two or three side by side
+  function one(w, s) { // one word of one script -> its mark
+    const t = S[s].write(w); return t && !/[{} ]/.test(t) ? '{' + s + '~' + t + '}' : one(w, 'u');
+  }
+  function write(w) { // a word, or several -> as the library can hold it
+    w = String(w).normalize('NFC'); if (/^[ -~]*$/.test(w)) return w; if (/\s/.test(w)) return w.split(/(\s+)/).map(x => /^\s*$/.test(x) ? x && ' ' : write(x)).join('');
+    const E = /^([!-\/:-@[-`{-~]*)([^]*?)([!-\/:-@[-`{-~]*)$/.exec(w); if (E[1] || E[3]) return E[1] + write(E[2]) + E[3];      // signs around it stay outside
+    const s = scriptOf(w) || 'u'; let m = one(w, s); if (s === 'J') { const u = one(w, 'u'); if (u && u.length < m.length) m = u; } if (m.length <= MOST) return m;
+    const C = [...w], VIR = /[\u094d\u09cd\u0a4d\u0acd\u0bcd\u0c4d\u0ccd\u0d4d\u0dca\u17d2\u1039]/, tied = k => /[\p{M}\u200c\u200d\u0e33\u0eb3\u3083\u3085\u3087]/u.test(C[k]) || VIR.test(C[k - 1] || '') || /[\u200c\u200d]/.test(C[k - 1] || ''); let k = C.length >> 1; while (k < C.length && tied(k)) k++; if (k >= C.length) { k = C.length >> 1; while (k > 0 && tied(k)) k--; } return k > 0 && k < C.length ? write(C.slice(0, k).join('')) + write(C.slice(k).join('')) : m;
+  }
+  // every word of a text that has letters the library lacks; what stands around it stays
+  const pack = t => String(t).normalize('NFC').replace(/[^\s!-\/:-@[-`{-~]*[^\s -~\u2000-\u206f][^\s!-\/:-@[-`{-~]*/g, write);
+
+  // ---------- reading ----------
+  const seen = new Map(); function read(m) { let r = seen.get(m); if (r !== undefined) return r; const x = /^\{([a-zA-Z])~([!-z|~]+)\}$/.exec(m), t = x && S[x[1]] ? S[x[1]].read(x[2]) : null; r = t ? { t, s: x[1] } : null; if (seen.size > 4000) seen.clear(); seen.set(m, r); return r; }
+  const FIND = /\{[a-zA-Z]~[!-z|~]+?\}/g, has = t => t.includes('~') && t.search(FIND) >= 0;
+  function line(l) { const o = []; if (!l.includes('~')) return o; let m; FIND.lastIndex = 0; while ((m = FIND.exec(l))) { const r = read(m[0]); if (!r) { FIND.lastIndex = m.index + 1; continue; } const p = o[o.length - 1], a = m.index, b = a + m[0].length, rtl = RTL.test(r.s); if (p && p.b === a) { p.t += r.t; p.b = b; p.rtl = p.rtl || rtl; if (p.s !== r.s) p.s += r.s; } else if (p && rtl && p.rtl && p.b === a - 1 && l[a - 1] === ' ') { p.t += ' ' + r.t; p.b = b; } else o.push({ a, b, t: r.t, rtl, s: r.s }); } return o; }
+  const text = t => t.includes('~') ? String(t).replace(FIND, m => (read(m) || { t: m }).t) : t;
+  // ---------- drawing ----------
+  // the parts of a line that move together: from a word in its own letters to the next gap of two blanks. -> [{ a, b, L: [{ a, b, t, own, rtl, s }] }]
+  function groups(l) {
+    const P = line(l).filter(p => can(p.s, p.t)); if (!P.length) return []; const G = [], end = l.length; let g = null;
+    for (const p of P) { if (g && p.a >= g.z) g = null; if (!g) { let z = l.slice(p.b).search(/ {2}/); z = z < 0 ? l.trimEnd().length : p.b + z; let b = Math.max(z, p.b); while (b < end && l[b] === ' ') b++; G.push(g = { a: p.a, b, z: Math.max(z, p.b), L: [], at: p.a }); } if (p.a > g.at) g.L.push({ a: g.at, b: p.a, t: l.slice(g.at, p.a) }); g.L.push(Object.assign({ own: true }, p)); g.at = p.b; }
+    for (const q of G) if (q.at < q.z) q.L.push({ a: q.at, b: q.z, t: l.slice(q.at, q.z) }); return G;
+  }
+  // has this device letters for the script? A letter it lacks looks like one that does not exist
+  const known = new Map(); let pen = null;
+  function can(s, t) {
+    if (typeof document === 'undefined') return true; const k = s[0]; if ('cgl'.includes(k)) return true; if (known.has(k)) return known.get(k);
+    const look = c => { pen.clearRect(0, 0, 40, 40); pen.fillText(c, 4, 30); const d = pen.getImageData(0, 0, 40, 40).data; let h = 7, n = 0; for (let i = 3; i < d.length; i += 4) { h = Math.imul(h ^ d[i], 16777619); if (d[i]) n++; } return n ? h : 0; };
+    try { if (!pen) { const c = document.createElement('canvas'); c.width = c.height = 40; pen = c.getContext('2d', { willReadFrequently: true }); pen.font = '26px ' + FACE; } const c = [...t].find(x => /[\p{L}]/u.test(x)) || t[0], a = look(c); known.set(k, a !== 0 && a !== look('\u0378') && a !== look('\u{2ffff}')); } catch (e) { known.set(k, true); } return known.get(k);
+  }
+  const FACE = 'system-ui,"Noto Sans","Noto Serif",sans-serif';
+  let on = true; const show = v => { if (v !== undefined) on = !!v; return on; };
+  // how large, so that it stays in the room its mark takes (cols letters, each w wide where the page's letters are px high)
+  const SIZE = { u: 1, J: 1, H: 1, c: 1, g: 1, l: 1, G: 1, A: 1, C: 0.95 }, sizes = new Map();
+  function size(p, w) { const k = p.t + '|' + (p.b - p.a) + '|' + w.toFixed(3); let v = sizes.get(k); if (v) return v; v = SIZE[p.s[0]] || 1.12; if (typeof document !== 'undefined' && pen !== null || can(p.s, p.t)) { if (pen) { pen.font = '26px ' + FACE; const m = pen.measureText(p.t).width / 26, room = (p.b - p.a) * w; if (m * v > room) v = Math.max(0.4, room / m); } } if (sizes.size > 3000) sizes.clear(); sizes.set(k, v); return v; }
+  const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // one word as HTML. w: how wide a letter of the page is, in its height (em)
+  const word = (p, w) => { const z = w ? size(p, w) : 1; return `<span class="ow${/[cgl]/.test(p.s) ? ' ol' : ''}"${p.rtl ? ' dir="rtl"' : ''}${z !== 1 ? ` style="font-size:${z.toFixed(2)}em"` : ''}>${esc(p.t)}</span>`; };
+  // a text for the reading view: letters -> HTML, marks turned back. put: what is done to the rest
+  function html(t, put) { const f = put || esc; if (!on || !t.includes('~')) return f(t); let o = '', at = 0; for (const p of line(t)) { if (!can(p.s, p.t)) continue; if (p.a > at) o += f(t.slice(at, p.a)); o += word(p); at = p.b; } return o + (at < t.length || !at ? f(t.slice(at)) : ''); }
+  // one line of a page on a canvas, y = its foot line, cw = how wide a letter is; the font of the page is set already
+  function canvas(g, l, x, y, cw, back) {
+    const G = on ? groups(l) : []; if (!G.length) { if (!back) g.fillText(l, x, y); return false; } const f = g.font, m = /(\d+(?:\.\d+)?)px/.exec(f), px = m ? +m[1] : 10; let at = 0;
+    for (const q of G) { if (!back && q.a > at) g.fillText(l.slice(at, q.a), x + at * cw, y); if (back) back(q); let u = x + q.a * cw; for (const p of q.L) { if (p.own) { g.font = f.replace(/\d+(?:\.\d+)?px.*$/, (px * size(p, cw / px)).toFixed(2) + 'px ' + (/[cgl]/.test(p.s) ? f.slice(f.indexOf('px') + 2) + ',' : '') + FACE); const d = g.direction; g.direction = p.rtl ? 'rtl' : 'ltr'; const al = g.textAlign; g.textAlign = 'left'; g.fillText(p.t, u, y); u += g.measureText(p.t).width; g.direction = d; g.textAlign = al; g.font = f; } else { g.fillText(p.t, u, y); u += p.t.length * cw; } } at = q.b; }
+    if (!back && at < l.length) g.fillText(l.slice(at), x + at * cw, y); return true;
+  }
+  return { write, pack, read, line, text, has, groups, word, html, canvas, show, can, scriptOf, S, FIND, FACE };
+})();
+if (typeof module !== 'undefined') module.exports = OWN; else window.OWN = OWN;
+
 // GENERATED by tools/dict/use.sh: version test of the dictionaries (refs/dictionaries/test-<part>). A line of langs: code, name, its own name, continent, where, words, volumes, volumes of common words,
 // written in Latin letters on the pages, a short word list, other sources, the part with its words, the part with its volumes
 const DICT_DATA = { name: "test", also: 2, langs: `en|English||0|Britain, Ireland, North America, Australia|779441|87|4||||0|1
@@ -1839,22 +2008,29 @@ grc|Ancient Greek|Ἑλληνική|6|Greece|24744|3|1||||4|6`.split('\n').map(l
 // =====================================================================
 const DB = { W: 38, GAP: 4, TOP: 2, FIRST: 2, ROWS: 38 };   // FIRST: the page index of the first page with words (0 = title, 1 = how to read it)
 const DB_KIND = { n: 'n.', v: 'v.', a: 'adj.', r: 'adv.', pn: 'pron.', pp: 'prep.', po: 'postp.', c: 'conj.', i: 'interj.', nu: 'num.', N: 'prop.', ph: 'phr.', pr: 'proverb', 'x-': 'prefix', '-x': 'suffix', '-x-': 'affix', 'x-x': 'affix', d: 'det.', ar: 'article', pt: 'particle', ct: 'contr.', ab: 'abbr.', ch: 'char.', sy: 'sign', l: 'letter', rt: 'root', cl: 'counter' };
+const DBO = typeof module !== 'undefined' && typeof OWN === 'undefined' ? require('./ownletters.js') : { get write() { return OWN.write; }, get scriptOf() { return OWN.scriptOf; } };
 const DBT = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? require('./front-type.js') : { get frontFold() { return frontFold; }, get frontCant() { return frontCant; }, get ftTitle() { return ftTitle; } };
 // letters of the languages of the world that the library's spelling (front-type.js) does not know, and what comes nearest
 const DB_ROUGH = (() => { const m = {}; '\u0253b \u0257d \u0199k \u01b4y \u0294\' \u02c0\' \u0241\' \u0242\' \u0268i \u026ai \u0269i \u0289u \u028au \u028bv \u0272ny \u0273n \u0263gh \u0283sh \u0292zh \u028ely \u027er \u027br \u027dr \u0279r \u0280r \u0282sh \u0290zh \u0288t \u0256d \u0250a \u0251a \u0252o \u0264o \u026fu \u0265w \u026d1l \u026bl \u026clh \u026eldh \u0278f \u03b2b \u03c7kh \u028cu \u0275o \u0261g \u0260g \u029bg \u0262g \u0127h \u0295\' \u01c0| \u01c1|| \u01c2| \u01c3! \u02d0 \u02b0h \u02b7w \u02b2y \u207fn \u02e0 \u02c8 \u02cc \u0237j \u025ce \u025ae \u029dy \u0255sh \u0291zh \u00f8o \u0111d \ua78c\' \u02bb\' \u1d7bi \u0180b \u019ap \u01a5p \u01adt \u0276oe \u0258e \u0271m \u0274n'.split(' ').forEach(x => { const c = [...x][0], t = x.slice(c.length).replace('1l', 'l'); m[c] = t; const C = c.toUpperCase(); if (C !== c && C.length === 1) m[C] = t.charAt(0).toUpperCase() + t.slice(1); }); return m; })();
 const dbRough = s => /[\u0180-\u02e0\u03b2\u03c7\u1d7b\u207f\ua78b\ua78c]/.test(s) ? [...s].map(c => c in DB_ROUGH && DBT.frontCant(c).length ? DB_ROUGH[c] : c).join('') : s;
-// the library's spelling of a text; letters it has none for are left out
-function dbFold(s) { const f = DBT.frontFold; if (/^[ -~]*$/.test(s)) return s; s = dbRough(s); const bad = DBT.frontCant(s); if (bad.length) { const b = new Set(bad); s = [...s.normalize('NFC')].filter(c => !b.has(c)).join('').replace(/\(\s*[,;]?\s*\)|\[\s*\]|"\s*"/g, '').replace(/\s+([,;.)])/g, '$1'); } return f(s).replace(/\s+/g, ' ').trim(); }
+// a text on the page: words of other alphabets as marks (ownletters.js), Latin letters as the library spells them
+const DB_OTHER = /[^\s!-~]*[^\s!-~\u0080-\u024f\u1e00-\u1eff\u02b0-\u02ff\u0300-\u036f\u2000-\u206f]+[^\s!-~]*/g;
+function dbFold(s) { const f = DBT.frontFold; if (/^[ -~]*$/.test(s)) return s; s = dbRough(s.normalize('NFC')).replace(DB_OTHER, w => { const c = DBO.scriptOf(w); return c && c !== 'l' ? DBO.write(w) : w; }); if (DBT.frontCant(s).length) { const b = new Set(DBT.frontCant(s)); s = [...s].filter(c => !b.has(c)).join('').replace(/\(\s*[,;]?\s*\)|\[\s*\]|"\s*"/g, ''); } return f(s).replace(/\s+/g, ' ').trim(); }
 const dbHead = (word, latin) => (word = dbRough(word), DBT.frontCant(word).length ? latin ? dbFold(latin) : '' : DBT.frontFold(word).replace(/\s+/g, ' ').trim());   // how the word stands on the page; '' = it cannot
+// what stands for a word on the page: its own letters, and after a word of another alphabet how it is read
+const dbWord = (word, head) => { if (/^[ -~]*$/.test(word)) return word.replace(/\s+/g, ' ').trim(); const m = DBO.write(word), c = [...word].map(x => DBO.scriptOf(x)).find(Boolean) || 'u'; return c === 'l' || !head ? m : m + ' ' + head; };
 const dbKey = head => head.toLowerCase().replace(/[^a-z0-9]+/g, '') || head;
 function dictArts(text) {
-  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1]); out.push(a = { word: f[0], latin: f[1], head, key: dbKey(head), kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
+  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1]); out.push(a = { word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
 }
 const dbKinds = (a, fold) => a.kinds.map(([k, m]) => { const n = m.map(fold).filter(Boolean), q = DB_KIND[k]; return (q ? q + ' ' : '') + (n.length > 1 ? n.map((x, i) => (i + 1) + '. ' + x.replace(/[.;]$/, '')).join('; ') : (n[0] || '').replace(/[.;]$/, '')); }).join('. -- ') + '.';
 const dbLetter = k => /^[a-z]/.test(k) ? k[0].toUpperCase() : '0-9';
+function dbCut(t, w) { // where a word that is too long for a line may be cut: never inside a mark
+  if (!t.includes('~')) return w; let k = 0, at = 0, m; const re = /\{[a-zA-Z]~[!-z|~]+?\}/g; while ((m = re.exec(t)) && m.index <= w) { if (m.index > at) k = m.index; at = m.index + m[0].length; if (at > w) return k || w; k = at; } return w;
+}
 function dbLines(a) { // an article in lines of one column
   const out = []; let cur = '', w = DB.W; const cut = () => { out.push(out.length ? '  ' + cur : cur); cur = ''; w = DB.W - 2; };
-  for (let t of (a.head + ', ' + dbKinds(a, dbFold)).split(' ')) { if (cur && cur.length + 1 + t.length <= w) { cur += ' ' + t; continue; } if (cur) cut(); while (t.length > w) { cur = t.slice(0, w); t = t.slice(w); cut(); } cur = t; } if (cur) cut(); return out;
+  for (let t of (a.show + ', ' + dbKinds(a, dbFold)).split(' ')) { if (cur && cur.length + 1 + t.length <= w) { cur += ' ' + t; continue; } if (cur) cut(); while (t.length > w) { const k = dbCut(t, w); cur = t.slice(0, k); t = t.slice(k); cut(); } cur = t; } if (cur) cut(); return out;
 }
 // articles into columns and pages, from article `from` on. put(page, column, row, text) and at(article, page, column, row) are told where everything goes; -> the first article that has no room
 function dbLay(arts, from, pages, put, at) {
@@ -1877,17 +2053,17 @@ function dictSet(arts, meta) {
     const a = arts[i], h = a.word + (a.latin && a.latin !== a.word ? ' (' + a.latin + ')' : ''); spots.push([p, (y + DB.TOP) * 80 + c * (DB.W + DB.GAP)]); blocks.push({ k: 'p', t: h + ', ' + dbKinds(a, x => x), p, h: a.word.length, a: i }); if (!pages.length || pages[pages.length - 1].p !== p) pages.push({ p, b: blocks.length - 1, c: 0 });
   }); if (end < arts.length) throw new Error('too many words for one volume');
   // the words at the head of each page
-  const on = new Map(); spots.forEach((s, i) => { const q = on.get(s[0]); if (q) q[1] = i; else on.set(s[0], [i, i]); }); let shown = 0; const out = [], line = s => { if (s.length > 80) throw new Error('a line is too long: ' + s); return s.padEnd(80); }, short = s => s.length > 30 ? s.slice(0, 27) + '...' : s;
+  const on = new Map(); spots.forEach((s, i) => { const q = on.get(s[0]); if (q) q[1] = i; else on.set(s[0], [i, i]); }); let shown = 0; const out = [], line = s => { if (s.length > 80) throw new Error('a line is too long: ' + s); return s.padEnd(80); }, short = a => { const m = DBO.write(a.word); return m.length <= 32 ? m : a.head.length > 30 ? a.head.slice(0, 27) + '...' : a.head || m.slice(0, dbCut(m, 32)); };
   const T = DBT.ftTitle(meta), H = dbHow(meta);
   for (let p = 0; p < P; p++) { const r = page[p]; if (!r) { for (let y = 0; y < 40; y++) out.push(p === 0 ? line(T[y] || '') : p === 1 ? line(H[y] || '') : blank); continue; }
-    const q = on.get(p) || [shown, shown], a = short(arts[q[0]].head), b = short(arts[q[1]].head), n = String(p + 1); shown = q[1]; let top = a.padEnd((80 - n.length) >> 1) + n; top = top.padEnd(80 - b.length) + b; r.forEach((x, y) => out.push(y === 0 ? line(top) : y === 1 ? '-'.repeat(80) : line(x[0].padEnd(DB.W + DB.GAP) + x[1]))); }
+    const q = on.get(p) || [shown, shown], a = short(arts[q[0]]), b = short(arts[q[1]]), n = String(p + 1); shown = q[1]; let top = a.padEnd((80 - n.length) >> 1) + n; top = top.padEnd(80 - b.length) + b; r.forEach((x, y) => out.push(y === 0 ? line(top) : y === 1 ? '-'.repeat(80) : line(x[0].padEnd(DB.W + DB.GAP) + x[1]))); }
   const str = out.join(''); if (str.length !== 1312000) throw new Error('the volume has ' + str.length + ' letters');
   return { str, toc: toc.length > 1 ? toc : [], first: DB.FIRST, last, words: arts.length, flow: { blocks, pages }, spots };
 }
 function dbHow(meta) { // page 2
   const mid = t => ' '.repeat(Math.max(0, (80 - t.length) >> 1)) + t, o = ['', '', '', '', mid('HOW TO READ THIS BOOK'), ''], par = t => { let c = ''; for (const w of dbFold(t).split(' ')) { if (c.length + w.length + 1 > 60) { o.push(' '.repeat(10) + c); c = ''; } c += (c ? ' ' : '') + w; } o.push(' '.repeat(10) + c, ''); };
   par('The words stand in the order of the alphabet, as they are spelled here: spaces, hyphens and accents do not count. At the head of each page stand its first and its last word.');
-  par('This library has only the letters of the Latin alphabet, without accents. ' + (meta.latin ? 'The words of this language are written in letters of its own; here they stand as they are spelled in Latin ones. ' : '') + 'The view Easy read shows every word as it is really written.');
+  par('This library has only the letters of the Latin alphabet, without accents. ' + (meta.latin ? 'The words of this language stand here in letters of their own, spelled in a way that can be turned back letter by letter, and after them how they are read. ' : 'A word with other letters is spelled in a way that can be turned back. ') + 'Such a word stands between braces, a letter for its alphabet before it. Whoever knows the rule sees it in its own letters.');
   par('n. noun, v. verb, adj. adjective, adv. adverb, pron. pronoun, prep. preposition, conj. conjunction, interj. interjection, num. number, det. determiner, phr. phrase, abbr. abbreviation, prop. a proper name.');
   if (meta.about) par(meta.about); for (const c of meta.credits || []) par(c); return o;
 }
@@ -1900,7 +2076,7 @@ function dictMeta(l, ed, k, n, words) {
       .concat((l.src || []).includes(1) ? ['Also: The Intercontinental Dictionary Series, edited by Mary Ritchie Key and Bernard Comrie, 2023 (ids.clld.org), CC BY 4.0.'] : [], (l.src || []).includes(2) ? ['Also: World Loanword Database, edited by Martin Haspelmath and Uri Tadmor, 2009 (wold.clld.org), CC BY 4.0.'] : []) };
 }
 const dictSum = str => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
-if (typeof module !== 'undefined') module.exports = { dbRough, dictMeta, dictSum, dictArts, dictSet, dictFit, dbHead, dbKey, dbFold, DB_KIND };
+if (typeof module !== 'undefined') module.exports = { dbRough, dbWord, dictMeta, dictSum, dictArts, dictSet, dictFit, dbHead, dbKey, dbFold, DB_KIND };
 
 // =====================================================================
 // Dictionaries: looking a word up. No DOM here. The data lies in small files in the game's own repository (refs/dictionaries/..., made by tools/dict),
@@ -2040,8 +2216,8 @@ const DICT = (function () {
   }
   // where a word stands: { id, page, run: [from, to] }, or null. In the common words first
   async function where(code, word) {
-    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const h = [a.word, dbKey(dbHead(a.word, a.latin))];
-    const I = await index(code); for (const ed of ['c', 'v']) { const V = I.books[ed]; if (!V) continue; const k = Math.max(0, under(V.map(v => v[0]), h[1])) + 1; for (const j of [k, k - 1]) { if (j < 1) continue; const id = bookId(code, ed, j), B = await FP.book(id, 'en'), i = B.arts.findIndex(a => a.word === h[0]); if (i >= 0) { const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].head.length)] }; } } }
+    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const hd = dbHead(a.word, a.latin), h = [a.word, hd ? dbKey(hd) : a.word];
+    const I = await index(code); for (const ed of ['c', 'v']) { const V = I.books[ed]; if (!V) continue; const k = Math.max(0, under(V.map(v => v[0]), h[1])) + 1; for (const j of [k, k - 1]) { if (j < 1) continue; const id = bookId(code, ed, j), B = await FP.book(id, 'en'), i = B.arts.findIndex(a => a.word === h[0]); if (i >= 0) { const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] }; } } }
     return null;
   }
   // a volume that was taken from its shelf in the library: known by its title page
@@ -3211,7 +3387,8 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 .leaf .rh,.leaf .ft{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:12px/1 var(--mono);color:#454547;white-space:nowrap}
 .leaf .rh{padding:11px 0 6px;margin-bottom:9px;border-bottom:1px solid rgba(60,60,62,.38)}.leaf .rh span{overflow:hidden;text-overflow:ellipsis}.leaf .rh span:first-child{font-style:italic}
 .leaf .ft{justify-content:center;padding:9px 0 12px;font-size:14px}
-.leaf .pb{position:relative}
+.leaf .pb{position:relative}.og{display:inline-block;white-space:pre}.ow{line-height:0;font-family:var(--mono),system-ui,"Noto Sans","Noto Serif",sans-serif;font-style:normal}.ow:not(.ol){font-family:system-ui,"Noto Sans","Noto Serif",sans-serif}#flowText .ow{font-family:inherit;line-height:inherit}
+.leaf .ft{position:relative}#rOwn{position:absolute;right:-8px;top:-6px;min-height:40px;padding:0 8px;border:0;background:none;box-shadow:none;color:#7a2d25;font:500 13px/1 var(--cond);text-decoration:underline;text-underline-offset:3px}
 .leaf pre{position:absolute;left:0;top:0;transform-origin:0 0;-webkit-text-size-adjust:none;text-size-adjust:none;font-family:var(--mono);white-space:pre;margin:0;line-height:1.32;color:#121213;-webkit-text-stroke:.012em rgba(18,18,19,.75);letter-spacing:0}
 .leaf mark{color:#141005;padding:.16em 0;border-radius:.7em .3em .6em .25em;background:linear-gradient(94deg,rgba(247,200,30,.35),rgba(250,211,58,.96) 2%,rgba(250,214,70,.82) 50%,rgba(249,206,44,.95) 98%,rgba(247,200,30,.4));-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #ribbon{position:absolute;top:-8px;right:30px;width:14px;height:86px;z-index:3;background:linear-gradient(90deg,#6b3930,#a5665a 42%,#8f5145 70%,#6b3930);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 8px),0 100%);transform-origin:50% 0;animation:ribbon .32s cubic-bezier(.2,.8,.3,1.15);pointer-events:none}#book.verso #ribbon{right:auto;left:30px}#book:not(.marked) #ribbon{display:none}@keyframes ribbon{from{transform:scaleY(.1)}to{transform:none}}
@@ -3237,7 +3414,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 <section id="reader" class="sheet hidden" aria-label="Book">
   <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2 id="rTitle">Book</h2><button type="button" id="rEasy" aria-pressed="false">Easy read</button><button type="button" id="rSpread" aria-pressed="false">Both pages</button><button type="button" id="rBook" aria-label="Bookmark this book"><svg class="i"><use href="#i-mark"/></svg><span>Bookmark</span></button><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
   <div id="rWhere"></div>
-  <div id="page"><div id="book"><i id="cover"></i><article id="leaf" class="leaf"><div class="rh"><span id="rHeadL"></span><span id="rHeadR"></span></div><div class="pb" id="pageBox"><pre id="pageText"></pre></div><div class="ft"><span id="rFoot"></span></div></article><i id="ribbon"></i></div></div>
+  <div id="page"><div id="book"><i id="cover"></i><article id="leaf" class="leaf"><div class="rh"><span id="rHeadL"></span><span id="rHeadR"></span></div><div class="pb" id="pageBox"><pre id="pageText"></pre></div><div class="ft"><span id="rFoot"></span><button type="button" id="rOwn" class="hidden"></button></div></article><i id="ribbon"></i></div></div>
   <div id="flow" class="hidden" tabindex="-1"><div id="fHead"></div><article id="flowText"></article></div>
   <div id="spread"><div id="spBook"></div></div>
   <div id="whole"><canvas id="wbCanvas" aria-label="Every page of the book at once"></canvas></div>
@@ -5819,7 +5996,7 @@ var LOBBY = (function () {
         const { W, D, ROWS, PER, Y0, STEP, TOP, H: HH } = DICTS, sd = 0.11, iw = W - 2 * sd, zb = 0.03, G = [], y = i => Y0 + (ROWS - 1 - i) * STEP;
         for (const k of [-1, 1]) G.push(cbox(sd, TOP - 0.02, D, 0.005, k * (W / 2 - sd / 2), TOP / 2, D / 2, 'bk')); G.push(cbox(W + 0.06, 0.13, D + 0.03, 0.006, 0, 0.065, D / 2 + 0.015, 'bk'));
         for (let i = 0; i < ROWS; i++) G.push(cbox(iw, 0.045, D - 0.025, 0.004, 0, y(i) - 0.0225, D / 2 - 0.008, 'klr')); G.push(cbox(W, 0.29, D, 0.005, 0, TOP + 0.145, D / 2, 'k'), cbox(W + 0.05, 0.03, D + 0.025, 0.008, 0, TOP + 0.013, D / 2 + 0.012, 'k'), cbox(W + 0.06, 0.03, D + 0.03, 0.008, 0, TOP + 0.3, D / 2 + 0.015, 'k'), cbox(W + 0.13, 0.04, D + 0.065, 0.012, 0, TOP + 0.332, D / 2 + 0.032, 'k'), cbox(W + 0.18, 0.03, D + 0.09, 0.006, 0, HH - 0.015, D / 2 + 0.045, 'k')); add(G, 'marble', { cut: 0.55 });
-        add(flat([-iw / 2, 0.13, zb], [iw, 0, 0], [0, TOP - 0.13, 0], 8, 10), 'marble'); sign(t.id, 'stone', 2.5, 0.2, 0, TOP + 0.158, D + 0.002, 190);
+        add(flat([-iw / 2, 0.13, zb], [iw, 0, 0], [0, TOP - 0.13, 0], 8, 10), 'marble'); add(flat([-W / 2 + 0.01, TOP + 0.03, D + 0.0012], [W - 0.02, 0, 0], [0, 0.255, 0], 20, 2), 'marble'); sign(t.id, 'stone', 2.5, 0.2, 0, TOP + 0.158, D + 0.003, 190);
         const q = iw / PER, hw = 0.052, h = BK.H, zf = D - 0.055, arc = [[-hw, -0.02], [-hw * 0.72, -0.0065], [0, 0], [hw * 0.72, -0.0065], [hw, -0.02]], nn = [[-0.9, 0.43], [-0.36, 0.93], [0, 1], [0.36, 0.93], [0.9, 0.43]], [rx, ry, rw, rh] = PAPER.spine, S = PAPER.S;
         for (let i = 0; i < ROWS; i++) {
           for (const k of [-1, 1]) sign('de' + i + (k < 0 ? 'a' : 'b'), 'edge', iw / 2, 0.036, k * iw / 4, y(i) - 0.0225, D - 0.0195, 490);
@@ -13643,6 +13820,11 @@ const BabelWhole = (() => {
     let { x, y, k } = view || {}; if (!(k > 0)) { k = Math.min((W - 8) / S.w, (H - 8) / S.h); x = (W - S.w * k) / 2; y = (H - S.h * k) / 2; }
     const V = { x, y, k, lead }, cw = k * dpr, ox = x * dpr, oy = y * dpr, what = { data, base: 0, first: 0, count: PAGES, nx: across, ny: S.rows, lead, cw, ox, oy, ver: 0 }, g = canvas.getContext('2d');
     layer.draw(what, canvas.width, canvas.height); g.clearRect(0, 0, canvas.width, canvas.height);
+    if (OWN.show() && k >= 2.4) { // words in their own letters, over the page's: where letters are large enough to be read
+      g.textBaseline = 'alphabetic'; const f = Math.round(k * 1.66 * dpr * 100) / 100, c0 = Math.max(0, Math.floor(-ox / (COLS * cw))), c1 = Math.min(across - 1, Math.floor((canvas.width - ox) / (COLS * cw))), l0 = Math.max(0, Math.floor(-oy / (2 * cw))), l1 = Math.min(S.rows * LINES - 1, Math.floor((canvas.height - oy) / (2 * cw)));
+      for (let r = l0; r <= l1; r++) for (let c = c0; c <= c1; c++) { const p = (r / LINES | 0) * across + c - lead; if (p < 0 || p >= PAGES) continue; const a = p * PAGE + (r % LINES) * COLS; let n = a; while (n < a + COLS && data[n] !== 91) n++; if (n === a + COLS) continue; let l = ''; for (let i = a; i < a + COLS; i++) l += String.fromCharCode(data[i] + 32);
+        const x = ox + c * COLS * cw, y = oy + r * 2 * cw; g.font = f + 'px ' + getComputedStyle(document.getElementById('pageText')).fontFamily; g.fillStyle = '#231b13'; OWN.canvas(g, l, x, y + cw * 1.5, cw, q => { g.fillStyle = 'rgb(255,252,244)'; g.fillRect(x + q.a * cw, y, (q.b - q.a) * cw, 2 * cw); g.fillStyle = '#231b13'; }); }
+    }
     if (COLS * cw > 24) { g.fillStyle = 'rgba(143,81,69,.45)'; for (let c = 0; c <= across; c++) g.fillRect(Math.round(ox + c * COLS * cw), oy, 1, S.h * cw); for (let r = 0; r <= S.rows; r++) g.fillRect(ox, Math.round(oy + r * LINES * 2 * cw), S.w * cw, 1); }
     /*@dev*/ if (window.BabelStage) { g.save(); g.scale(dpr, dpr); BabelStage.readout(g, { letters: cw }); g.restore(); } /*@/dev*/
     function at(cx, cy) { const u = (cx - V.x) / (V.k * COLS), v = (cy - V.y) / (V.k * LINES * 2), c = Math.floor(u), r = Math.floor(v), p = r * across + c - lead; return u < 0 || c >= across || v < 0 || p < 0 || p >= PAGES ? null : { page: p, u: u - c, v: v - r }; }
@@ -13734,18 +13916,23 @@ function allOccurrences(content, p, runs) {
   const out = []; let i = s.indexOf(p); while (i >= 0 && out.length < 200) { out.push([i, i + p.length]); i = s.indexOf(p, i + 1); }
   return out.length ? out : runs;
 }
+const lineOwn = (C, a) => { if (!OWN.show()) return []; let n = a, e = a + BM.COLS; while (n < e && C[n] !== 91) n++; return n < e ? OWN.groups(BM.textOf(C, a, e)) : []; };   // 91: the brace a mark begins with
 function pageHTML(b, p) {
   const s0 = p * BM.PAGE, out = [], C = b.content, marks = b.runs.filter(r => r[1] > s0 && r[0] < s0 + BM.PAGE), refs = b.fb ? pageRefs(BM.textOf(C, s0, s0 + BM.PAGE), b.fb, true) : [];
   const isMarked = i => { for (const r of marks) if (i >= r[0] && i < r[1]) return true; return false; }, refAt = i => { for (const r of refs) if (i - s0 >= r.s && i - s0 < r.e) return r; return null; };
   for (let l = 0; l < BM.LINES; l++) {
     const a = s0 + l * BM.COLS; let line = '', inM = false, inR = null, end = a + BM.COLS; if (refs.length) while (end > a && !C[end - 1]) end--;
+    // words in their own letters (ownletters.js): each stands where its mark stands, what follows moves up to it, and the next column begins where it always did
+    const G = lineOwn(C, a), shut = () => { if (inM) line += '</mark>'; if (inR) line += '</a>'; inM = false; inR = null; }; let g = null, k = 0;
     for (let i = a; i < a + BM.COLS; i++) {
-      const m = marks.length ? isMarked(i) : false, q = refs.length && i < end ? refAt(i) : null;
+      if (g && i === a + g.b) { shut(); line += '</span>'; g = null; k++; } if (!g && G[k] && i === a + G[k].a) { g = G[k]; shut(); line += `<span class="og" style="width:${((g.b - g.a) * (faceW || 0.6)).toFixed(3)}em">`; }
+      const p = g && g.L.find(x => x.own && a + x.a === i), m = marks.length ? isMarked(i) : false, q = refs.length && i < end ? refAt(i) : null;
       if (q !== inR) { if (inR) line += '</a>'; if (q) line += `<a data-p="${q.p}" role="link">`; inR = q; }
       if (m !== inM) { line += m ? '<mark>' : '</mark>'; inM = m; }
+      if (p) { line += OWN.word(p, faceW || 0.6); i = a + p.b - 1; if (p.b === g.b && i + 1 === a + BM.COLS) break; continue; }
       const ch = String.fromCharCode(C[i] + 32); line += ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '&' ? '&amp;' : ch;
     }
-    if (inM) line += '</mark>'; if (inR) line += '</a>'; out.push(line);
+    shut(); if (g) line += '</span>'; out.push(line);
   }
   return out.join('\n');
 }
@@ -13791,7 +13978,7 @@ function bookMarked(b) { return !!b.marked || !!b.c && glow.list.some(m => m.vol
 function showPage(p, turn) {
   const b = st.book; if (!b) return; p = Math.max(0, Math.min(BM.PAGES - 1, p | 0));
   const go = turn && p !== b.page ? turnLeaf(b.page, p) : null; b.page = p;
-  $('pageText').innerHTML = pageHTML(b, b.page); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
+  if (!faceW) faceW = faceWidth(); $('pageText').innerHTML = pageHTML(b, b.page); ownSwitch(); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
   $('book').classList.toggle('marked', bookMarked(b)); $('rBook').classList.toggle('on', bookMarked(b));
   const left = b.page / (BM.PAGES - 1); $('book').style.setProperty('--lpx', (1.5 + left * 6.5).toFixed(1) + 'px'); $('book').style.setProperty('--rpx', (8 - left * 6.5).toFixed(1) + 'px');
   $('rPrev').disabled = b.page === 0; $('rNext').disabled = b.page === BM.PAGES - 1;
@@ -13801,6 +13988,12 @@ function showPage(p, turn) {
 $('rPrev').onclick = () => SP.on ? spreadGo(spLeft(SP.p) - 1) : showPage(st.book.page - 1, true); $('rNext').onclick = () => SP.on ? spreadGo(spLeft(SP.p) + 2) : showPage(st.book.page + 1, true);
 $('rPage').onchange = () => { const p = Math.max(0, Math.min(BM.PAGES - 1, (+$('rPage').value || 1) - 1)); $('rPage').blur(); if (SP.on) spreadGo(p); else if (RV.on) followRef(p); else showPage(p, true); };
 $('rZoom').onclick = () => zoomAtPoint(!zoomed);
+// the switch under the page: own letters, or the page as it stands in the library. It is there when the page has such words
+OWN.show(LS.get('ownLetters', true) !== false);
+function ownHas(b, p) { const C = b.content, e = (p + 1) * BM.PAGE; for (let i = p * BM.PAGE; i < e; i++) if (C[i] === 91 && C[i + 2] === 94 && OWN.line(BM.textOf(C, i, Math.min(e, i + 80))).length) return true; return false; }
+function ownSwitch() { const b = st.book, has = !!b && ownHas(b, b.page), t = $('rOwn'); t.classList.toggle('hidden', !has); t.textContent = OWN.show() ? 'As in the library' : 'Own letters'; t.setAttribute('aria-label', OWN.show() ? 'Show this page as it stands in the library' : 'Show the words in their own letters'); }
+function ownSet(on) { OWN.show(on); LS.set('ownLetters', on); const b = st.book; if (!b) return; if (SP.on) spreadDraw(); else if (RV.on) { const p = RV.p; flowDraw(RV.sec); easyAt(p); } else showPage(b.page); if (WB.on) wholeSoon(); }
+$('rOwn').onclick = () => ownSet(!OWN.show());
 $('rBook').onclick = async () => { const b = st.book; if (!b) return; if (!b.c) { try { await b.where; } catch (e) { } if (!b.c) { toast('Its place is not known, so it cannot be bookmarked.'); return; } }
   const p = readerPage(b); addBookmark((b.fb || b.name ? (b.name || b.fb.title) + ', p. ' : 'Book ' + (b.c.vol + 1) + ', p. ') + (p + 1), Object.assign(bookRef(b.c), { page: p }), b.c, b.recipe); b.marked = true; $('book').classList.add('marked'); $('rBook').classList.add('on'); };
 BabelVoice.control = BabelVoice.attach($('rBar'), BabelVoice.bookText, BabelVoice.bookOpts);   // Listen (voice.js)
@@ -14122,7 +14315,7 @@ function plainFlow(B) {
 }
 function plainHTML(b, m, runs) { // the letters exactly as they are, with the page mark and the marked passage
   let o = m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join(''), from = 0, was = false;
-  const put = to => { const s = esc(b.t.slice(from, to)); o += was ? '<mark>' + s + '</mark>' : s; from = to; };
+  const put = to => { const s = OWN.html(b.t.slice(from, to), esc); o += was ? '<mark>' + s + '</mark>' : s; from = to; };
   if (runs.length) for (let i = 0; i < b.at.length; i++) { const on = runs.some(r => b.at[i] >= r[0] && b.at[i] < r[1]); if (on !== was) { put(i); was = on; } }
   put(b.t.length); return o;
 }
@@ -14134,7 +14327,7 @@ function flowMake(B) { // blocks, the pages that begin in each, running lengths;
 const secOf = (F, b) => Math.max(0, F.sec.findIndex(s => b >= s.b0 && b < s.b1));
 function rich(t, marks, B) { // letters -> html, with page marks and tappable page numbers
   const refs = pageRefs(t, B), cuts = [0, t.length]; marks.forEach(q => cuts.push(q.c)); refs.forEach(r => cuts.push(r.s, r.e)); const C = [...new Set(cuts)].filter(c => c >= 0 && c <= t.length).sort((a, b) => a - b); let o = '', open = false;
-  C.forEach((c, i) => { if (open && refs.some(r => r.e === c)) { o += '</a>'; open = false; } for (const q of marks) if (q.c === c) o += `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`; const r = refs.find(x => x.s === c); if (r) { o += `<a data-p="${r.p}" role="link" tabindex="0">`; open = true; } if (i + 1 < C.length) o += esc(typo(t.slice(c, C[i + 1]), t[c - 1], B.lang)); });
+  C.forEach((c, i) => { if (open && refs.some(r => r.e === c)) { o += '</a>'; open = false; } for (const q of marks) if (q.c === c) o += `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`; const r = refs.find(x => x.s === c); if (r) { o += `<a data-p="${r.p}" role="link" tabindex="0">`; open = true; } if (i + 1 < C.length) o += OWN.html(t.slice(c, C[i + 1]), s => esc(typo(s, t[c - 1], B.lang))); });
   return o + (open ? '</a>' : '');
 }
 function blockHTML(F, i, B) {
@@ -14294,7 +14487,7 @@ $('mCopy').onclick = async () => { const b = st.book; try { if (!b.c && !b.fb) a
 $('mPut').onclick = async () => { const b = st.book; let ref; try { if (!b.c) await b.where; ref = refOf(b); } catch (e) { } if (!ref) { toast('Its place is not known yet.'); return; } const first = b.name || b.fb && b.fb.title || (b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40)).replace(/\s+/g, ' ').trim() : '') || 'Book ' + BM.fmtInt(b.c.vol + 1);
   goBack(); const name = await ask({ head: 'Put with the books worth reading', text: 'It gets a slip among the curiosities, on this device. What should the slip say?', value: first.slice(0, 40), yes: 'Put it there' }); if (!name) return; const f = { id: 'find' + Date.now().toString(36), name, ref, note: (b.runs.length || b.fb || b.name ? '' : 'You put it here. ') + 'It opens at page ' + (ref.page + 1) + '.', at: Date.now() }; MyB.addFind(f); };
 $('mWalk').onclick = () => { const b = st.book; if (!b) return; const n = b.name || (b.fb ? b.fb.title : ''); Promise.all([b.c ? b.c : withWork('Finding its place\u2026', () => b.where, 20000), b.fb ? otherVolumes(b.fb.id) : b.set ? b.set.vols.filter((_, i) => i !== b.set.k).map(v => v.coords) : []]).then(([c, more]) => standBefore(Object.assign({}, c, { r: b.recipe || c.r }), n, more)).catch(e => { if (!e.cancelled) toast('Its place could not be found.'); }); };
-$('mText').onclick = () => { const b = st.book, p = readerPage(b); goBack(); copyText(BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE).match(/.{80}/g).join('\n'), 'Page ' + (p + 1)); };
+$('mText').onclick = () => { const b = st.book, p = readerPage(b); goBack(); copyText(BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE).match(/.{80}/g).map(l => OWN.show() ? OWN.text(l) : l).join('\n'), 'Page ' + (p + 1)); };
 $('mToc').onclick = () => { const b = st.book; $('tocList').innerHTML = b.fb.toc.map(e => `<button type="button" data-p="${e.p}"><span>${esc(typo(e.t, '', b.fb.lang))}</span><b>${e.p + 1}</b></button>`).join(''); goBack(); openSheet('rToc'); };
 $('tocList').onclick = e => { const t = e.target.closest('[data-p]'); if (!t) return; goBack(); followRef(+t.dataset.p); };
 
@@ -21341,12 +21534,12 @@ function bookFrame(dt) {
 function bookPaint(g, P) {
   const b = BK.c; if (!b) return; ledPaper(g, Object.assign({}, P, { plain: true }));
   if (P.page === 1) { // page 1, in the library's own small print
-    if (!BK.text) return; g.font = '400 5.85px ' + LDF.print; g.fillStyle = '#26201a'; g.textAlign = 'left'; for (let i = 0; i < 40; i++) g.fillText(BK.text.slice(i * 80, i * 80 + 80), 12, 22 + i * 10.2);
+    if (!BK.text) return; g.font = '400 5.85px ' + LDF.print; g.fillStyle = '#26201a'; g.textAlign = 'left'; { const cw = g.measureText('0').width; for (let i = 0; i < 40; i++) OWN.canvas(g, BK.text.slice(i * 80, i * 80 + 80), 12, 22 + i * 10.2, cw); }
     pgT(g, P, '1', 150, P.h - 12, 12, { f: 'print', a: 'center', c: LDI.soft }); return;
   }
   const w = 214, h = 262, x = (300 - w) / 2, y = (P.h - h) / 2 - 8; g.strokeStyle = '#2b2522'; g.lineWidth = 2.2; g.strokeRect(x + 7, y + 7, w - 14, h - 14); g.lineWidth = 0.8; g.strokeRect(x + 12, y + 12, w - 24, h - 24);
   pgT(g, P, 'THIS BOOK BEGINS', 150, y + 40, 13.5, { f: 'cap', w: 600, a: 'center', c: '#2b2522' });
-  const head = BK.head == null ? '\u2026' : BK.head || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
+  const head = BK.head == null ? '\u2026' : (OWN.show() ? OWN.text(BK.head) : BK.head) || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
   lines.slice(0, 4).forEach((l, i) => pgT(g, P, l, x + 26, y + 74 + i * 25, 17, { f: 'print', c: '#2b2522' }));
   g.fillStyle = '#2b2522'; g.fillRect(x + 24, y + 182, w - 48, 0.9);
   pgT(g, P, 'SHELF ' + (b.shelf + 1) + ' \u00b7 BOOK ' + BM.fmtInt(b.vol + 1), 150, y + 212, 17, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });
