@@ -640,7 +640,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   }
   // ---------- the gallery: only the letters and where their book stands are sent. A photo or GIF they were made from never does ----------
   const GAL_MAX = 400, HANG_MAX = 100;   // pages: the store's limit, and what the device's small storage can keep
-  sheet('paintGal', 'Put in the gallery', head('Put in the gallery') + '<div class="sh-body"><div id="pgPic"></div><p id="pgWhat"></p><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (may be left empty)<input id="pgName" maxlength="16" autocomplete="off"></label><button type="button" class="pri wide" id="pgSend"></button><p id="pgMsg" role="status"></p><button type="button" class="pri wide hidden" id="pgFix"></button></div>', '', true);
+  sheet('paintGal', 'How it hangs', head('How it hangs') + '<div class="sh-body"><div id="pgPic"></div><div id="hvBox" class="hidden"></div><div id="pgFields"><label class="f">Title<input id="pgTitle" maxlength="40" autocomplete="off"></label><label class="f">Your name (or nothing)<input id="pgName" maxlength="16" autocomplete="off"></label></div><p id="pgMsg" role="status"></p><button type="button" class="pri wide hidden" id="pgFix"></button><button type="button" class="wide hidden" id="hvGo">See it on the wall</button><div class="pgGo"><button type="button" id="pgBack">Back</button><button type="button" class="pri" id="pgSend"></button></div><p id="pgWhat"></p></div>', '', true);
   const galUp = () => !!wallStore() && shareStoreUp();
   // what goes to the gallery: the drawing without the empty pages on its right and at its bottom
   function galCut() {
@@ -656,30 +656,41 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     : f === 'across' || f === 'down' ? 'The drawing has too many pages: the gallery takes at most ' + GAL_MAX + '.'
     : 'Something went wrong with the small picture (' + String(f || 'unknown').slice(0, 20) + ').';
   const GAL_SAYS = { origin: 'The gallery takes pictures only from the public web page.', slow_down: 'That is enough for today: five pictures a day. Try again tomorrow.', full: 'The gallery is full for today. Try again tomorrow.', busy: 'The gallery is busy. Try again in a moment.', setup: 'The gallery is not set up yet.' };
-  // what the sheet sends: { title, el (its picture), what, across, down, limit: null | { msg, label, fix() }, hang() -> the frame's fields and small picture,
+  // what the sheet sends: { title, el() (its picture, where nothing can be set), pic, build (hang.js), max (pages), what, across, down, limit: null | { msg, label, fix() }, hang() -> the frame's fields and small picture,
   // local(hang) -> kept on this device, code() -> the book's line, or null when it was not found; extra() -> further fields (a GIF's moving picture) }
   let gal = null, galTurn = 0;
   function galOpen(src) {
-    gal = src; galTurn++; const up = galUp() && !src.here; $('pgPic').innerHTML = ''; $('pgPic').appendChild(src.el);
-    $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = LS.get('painter', ''); $('pgWhat').textContent = src.what;
-    $('pgSend').textContent = up ? 'Send to the gallery' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit;
-    $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && (async () => { $('pgFix').disabled = true; $('pgMsg').textContent = 'Changing it\u2026'; try { await src.limit.fix(); } catch (e) { $('pgMsg').textContent = 'That did not work: ' + e.message + '.'; } $('pgFix').disabled = false; }));
-    if (navStack[navStack.length - 1] !== 'paintGal') openSheet('paintGal'); $('paintGal').querySelector('.sh-body').scrollTop = 0;
+    gal = src; galTurn++; const up = galUp() && !src.here; $('pgPic').innerHTML = '';
+    $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = src.painter != null ? src.painter : LS.get('painter', ''); $('pgWhat').textContent = (src.change === 'shared' ? 'It takes the place of the old one, on everybody\u2019s wall. ' : '') + src.what;
+    $('pgSend').textContent = src.change ? 'Hang it like this' : up ? 'Hang it' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit; $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && src.limit.fix);
+    if (navStack[navStack.length - 1] !== 'paintGal') openSheet('paintGal'); $('paintGal').querySelector('.sh-body').scrollTop = 0; hangOpen(src);
   }
-  function galFix(label, act) { const b = $('pgFix'); b.classList.toggle('hidden', !label); b.textContent = label || ''; b.onclick = act || null; }
-  // a picture that stands still: the surface s. book() -> what the sharing wants of the book that holds it, or null
-  function still(s, name, book) {
-    const up = galUp(), size = s.nx * s.ny, rows = () => rowsOf(s); let q = null;
+  function galFix(label, act, quiet) { // quiet: no word that something is being changed
+    const b = $('pgFix'); b.classList.toggle('hidden', !label); b.textContent = label || ''; b.onclick = act ? async () => { b.disabled = true; if (!quiet) $('pgMsg').textContent = 'Changing it\u2026'; try { await act(); } catch (e) { $('pgMsg').textContent = 'That did not work: ' + e.message + '.'; } b.disabled = false; } : null; }
+  // a picture that stands still: the surface s. book() -> what the sharing wants of the book that holds it, or null. o: { here (this device only), id (in the place of this one) }
+  const surfaceOf = (chars, nx, ny) => { const s = surface(nx, ny); for (let i = 0; i < nx * ny; i++) { const t = newTile(), c = chars.subarray(i * PN, i * PN + PN); if (c.some(v => v !== 32)) { t.chars.set(c); s.tiles.set(pkey(i % nx, i / nx | 0), t); } } return s; };
+  const bookOf = (s, name) => async () => { // the book with just these pages (a cover before them if there are several), blank after them
+    const n = s.nx * s.ny, parts = n > 1 ? [cover(s.nx, s.ny, name)] : []; for (let py = 0; py < s.ny; py++) for (let px = 0; px < s.nx; px++) parts.push(pageText(s, px, py)); const t = parts.join(''); await workerUp;
+    const r = await withWork(n > 1 ? 'Finding your picture\u2026' : 'Finding your page\u2026', prog => call('find', { text: t, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 }, m => prog(m.progress)), 120000), v = r.vols[0], c = v.coords; c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg);
+    const content = new Uint8Array(BM.N); for (let i = 0; i < t.length; i++) content[i] = t.charCodeAt(i) - 32; let recipe = { b: { k: 'f', t, st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 }, df: 0, ds: 0 }; c.r = t.length > MAXSTORE ? placeRecipe(c.floor, c.seg) : recipe;
+    if (t.length > MAXSTORE) { recipe = { b: { k: 'f', t: '', big: true, st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 }, df: 0, ds: 0 }; if (typeof longText !== 'undefined') longText = { sd: 0, t }; } return { c, page: 0, runs: [], content, recipe };
+  };
+  function galWords(o) { const up = galUp() && !(o && o.here); return { up, max: up ? GAL_MAX : HANG_MAX, what: up ? 'It hangs in the lobby where everyone can see it. Sent are its letters and where their book stands; a photo you used stays here.' : galUp() ? 'It hangs in your own lobby, on this device: only you see it.' : 'This copy of the page cannot send to the shared gallery. It hangs in your own lobby, on this device: only you see it.' }; }
+  function still(s, name, book, o) {
+    o = o || {}; const { up, max, what } = galWords(o), size = s.nx * s.ny, rows = () => rowsOf(s), again = (chars, nx, ny) => { const q = surfaceOf(chars, nx, ny); return still(q, name, bookOf(q, name), o); };
     return {
-      title: name, el: pictureCanvas(s).c, across: s.nx, down: s.ny,
-      what: up ? 'What gets sent: the letters of this picture and where its book stands. A photo you used stays on your device. It hangs in the lobby where everyone can see it.' : 'This copy of the page cannot send to the shared gallery (only the public web page can). It can hang in your own lobby, on this device, where only you see it.',
-      limit: size > (up ? GAL_MAX : HANG_MAX) ? { msg: up ? 'The gallery takes at most ' + GAL_MAX + ' pages; this one has ' + size + '.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall; this one has ' + size + '.', label: 'Shrink it to one page', fix: async () => { const cols = s.nx * PC, lines = s.ny * PL, chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = charOf(s, x, y); const r = PT.shrink({ w: cols, h: lines, chars, changed: 0 }), one = surface(1, 1), t = newTile(); t.chars.set(r.chars); one.tiles.set(pkey(0, 0), t); galOpen(still(one, name, async () => { const text = String.fromCharCode.apply(null, r.chars); await workerUp; const v = (await call('find', { text, start: 0, mode: 'unbroken', surround: 'blank', seed: 0 })).vols[0], c = v.coords; c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg); const content = new Uint8Array(BM.N); for (let i = 0; i < text.length; i++) content[i] = text.charCodeAt(i) - 32; c.r = { b: { k: 'f', t: text, st: 0, md: 'unbroken', fl: 'blank', sd: 0, v: 0 }, df: 0, ds: 0 }; return { c, page: 0, runs: [], content, recipe: c.r }; })); } } : null,
-      hang: () => { q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny); return { across: s.nx, down: s.ny, width: q.width, height: q.height, preview: q.preview }; },
-      local: hang => wallHang(Object.assign({ rows: rows() }, hang)),
+      title: name, here: o.here, el: () => pictureCanvas(s).c, across: s.nx, down: s.ny, what, max,
+      pic: { kind: 'letters', n: 1, nx: s.nx, ny: s.ny, at: (k, x, y) => charOf(s, x, y) - 32 }, build: async c => again(c.frames[0], c.gx, c.gy),
+      limit: size > max ? { msg: up ? 'The gallery takes at most ' + GAL_MAX + ' pages; this one has ' + size + '.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall; this one has ' + size + '.', label: 'Shrink it to one page', fix: async () => { const cols = s.nx * PC, lines = s.ny * PL, chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = charOf(s, x, y); const r = PT.shrink({ w: cols, h: lines, chars, changed: 0 }); galOpen(again(r.chars, 1, 1)); } } : null,
+      hang() { const q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny, this.style); return { across: s.nx, down: s.ny, width: q.width, height: q.height, preview: q.preview }; },
+      local: async hang => { const id = o.id || 'me' + Date.now().toString(36); return wallHang(Object.assign({ rows: rows(), id }, hang)) && id; },
       code: async () => { const b = await book(); if (!b) return null; const p = await sharePlan(b); if (p.code) return p.code; try { return await shareStore(p); } catch (e) { if (!p.spare) throw e; return p.spare; } },
       extra: () => ({})
     };
   }
+  // a photo, not letters yet: the letters come with the final cut (hang.js)
+  function galSource(pic, name, o) { const { max, what } = galWords(o); return { title: name, here: o && o.here, pic, max, what, limit: null, build: async c => { const q = surfaceOf(c.frames[0], c.gx, c.gy); return still(q, name, bookOf(q, name), o); } }; }
+  function galLetters(at, nx, ny, name, o) { const c = new Uint8Array(nx * ny * PN); for (let y = 0; y < ny * PL; y++) for (let x = 0; x < nx * PC; x++) c[((y / PL | 0) * nx + (x / PC | 0)) * PN + (y % PL) * PC + x % PC] = at(x, y) + 32; const s = surfaceOf(c, nx, ny); return still(s, name, bookOf(s, name), o); }   // out of a book that hangs
   const coverBook = async (b, c) => { if (!b.c && b.where) await b.where; return { c: b.c, page: c.page, runs: [], content: b.content, recipe: b.recipe }; };
   // a book that was kept: its whole picture where it has one, else the page it was kept at
   function galBook(got, name) {
@@ -688,31 +699,33 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     galOpen(still(s, (cover && cover.title) || name, book));
   }
   $('ptGal').onclick = () => {
-    unplace(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
+    commit(); if (stroke) end(); match(); if (isBlank(D)) { say('Draw something first.'); return; }
     const s = galCut(); galOpen(still(s, title, async () => await locate([s.nx, s.ny]) ? asBook() : null));
   };
   $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook)); };
+  const galName = id => { if ($('paintGal').classList.contains('hv')) hvTab('plate'); $(id).focus({ preventScroll: true }); };   // what is wrong stands under this tab
   $('pgSend').onclick = async () => {
-    const btn = $('pgSend'), src = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !src) return;
-    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !src.here; if (!name) { msg('Give it a title first.'); return; }
-    if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); return; } if (t === null || galText(painter, 16) === null) { msg(galField(t === null ? 'title' : 'painter')); return; } }
-    btn.disabled = true; msg('Getting it ready\u2026'); LS.set('painter', painter); let done = false;
+    const btn = $('pgSend'), first = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !first) return;
+    const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !first.here; if (!name) { msg('Give it a title first.'); galName('pgTitle'); return; }
+    if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); galName('pgTitle'); return; } if (t === null || galText(painter, 16) === null) { galName(t === null ? 'pgTitle' : 'pgName'); msg(galField(t === null ? 'title' : 'painter')); return; } }
+    btn.disabled = true; hangBusy(true); galFix(null); msg('Getting it ready\u2026'); if (!first.change) LS.set('painter', painter); let done = false, id = '';
     try {
+      const src = await hangFinal(first, msg), was = LOB.on ? WALL.list[HV.i] : null; if (turn !== galTurn) return; if (src.limit) { msg(src.limit.msg); galFix(src.limit.label, src.limit.fix); return; }
       const hang = Object.assign({ title: name, painter }, src.hang());
       if (!up) {
-        if (!await src.local(hang)) throw new Error('it could not be kept on this device');
+        if (!(id = await src.local(hang))) throw new Error('it could not be kept on this device');
         msg('It hangs in your lobby\u2019s gallery now, on this device only.'); done = true;
       } else {
         const code = await src.code(); if (code == null) { msg('Not sent.'); return; }
-        let bytes = ''; for (const v of hang.preview) bytes += String.fromCharCode(v);
         if (!galCode(code)) { msg(galField('code')); return; }
-        msg('Sending\u2026'); const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000); let r, j = {};
-        try { r = await fetch(wallStore() + '/g', { method: 'POST', credentials: 'omit', signal: stop.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, hang, { preview: btoa(bytes) }, src.extra())) }); try { j = await r.json(); } catch (e) { } } finally { clearTimeout(timer); }
-        if (!r.ok) { msg(j.error === 'bad_field' ? galField(j.field) : GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
-        if (j.status === 'shown') wallFresh(); msg(j.status === 'shown' ? 'It hangs in the lobby now.' : j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : 'Sent. It will hang in the lobby later.'); done = true;
+        msg('Sending\u2026'); const old = first.old, { status, j } = await hangSend(Object.assign({ code }, hang, src.extra()), wallStyleNo(src.style), old).catch(e => { throw Object.assign(e, { quiet: true }); });
+        if (status !== 200) { msg(j.error === 'bad_field' ? galField(j.field) : old && j.error === 'slow_down' ? 'That is enough for today: ten changes a day. Try again tomorrow.' : HANGSAYS[j.error] || GAL_SAYS[j.error] || 'The gallery did not take it. Try again later.'); return; }
+        if (j.status === 'shown' || old) wallFresh(old && WALL.page); if (j.id && hangKeys.find(j.id) && j.mine) id = j.id;
+        msg(j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : j.mine === false && j.status === 'shown' ? hangKeys.find(j.id) ? 'This picture of yours hangs here already. Tap it to change how it hangs.' : 'Somebody hung this same picture before. It hangs once.' : old ? j.status === 'shown' ? 'It hangs like this now. Others see it within a minute.' : 'Sent. It is off the wall until the owner has looked at it. Then it hangs in its place again.' : j.status === 'shown' ? 'It hangs in the lobby now.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
-    } catch (e) { msg('Not sent: ' + (e.name === 'AbortError' ? 'the gallery does not answer' : e.message || 'something went wrong') + '.'); }
-    finally { if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', () => closeAll()); } } }
+      if (id) await hangKeep(id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent; hvEnd({ was, stay: !!first.old }); closeAll(); toast(t, 3500); }   // he stands before it
+    } catch (e) { msg(e.quiet ? 'Not sent: the gallery does not answer. Try again; it will not hang twice.' : 'Not sent: ' + (e.message || 'something went wrong') + '.'); }
+    finally { hangBusy(false); if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', async () => closeAll(), true); } } }
   };
   // the drawing as a PNG: letters as large as a phone's memory allows (4,000 pixels a side at most)
   function pictureCanvas(s) {
@@ -744,7 +757,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   $('bFront').after(door('mPaint', '<b>Paint a page</b><span>Draw, and find the book that holds your drawing.</span>'));
 
   Object.assign(PT, {
-    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view, galShow: galOpen, galBook, galUp
+    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view, galShow: galOpen, galBook, galUp, galFix, galSource, galLetters
   });
   Object.defineProperties(PT, Object.getOwnPropertyDescriptors({   // looked up each time (Object.assign would copy what they are now: the sheet from before the kept drawing was read)
     get D() { return D; }, get title() { return title; }, set title(v) { title = String(v); touched = true; later(); }, get raw() { glyphs(); return raw; }, get dens() { return dens; }, get place() { return place; }, get found() { return found; }

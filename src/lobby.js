@@ -156,7 +156,7 @@ function lobContents() { lobShelves(); lobSigns(); }
 // ---------- what you carry is in your hands here, too: the book in the right one, the pile on the left arm (as heldPlace does it in the library) ----------
 const LOBHAND = { key: '', m: null };
 function lobHand() {
-  const L = CARRY.list, n = LENS.k < 1.9 ? L.length : 0, inHand = n && held && held.kind === 'book' ? 1 : 0, c = LD.cam, key = [n, inHand, c.aspect.toFixed(3), T.fov].join(); if (key === LOBHAND.key) return; LOBHAND.key = key; LOB.bust++;
+  const L = CARRY.list, n = LENS.k < 1.9 && !HV.wall ? L.length : 0, inHand = n && held && held.kind === 'book' ? 1 : 0, c = LD.cam, key = [n, inHand, c.aspect.toFixed(3), T.fov].join(); if (key === LOBHAND.key) return; LOBHAND.key = key; LOB.bust++;
   if (LOBHAND.m) { c.remove(LOBHAND.m); LOBHAND.m.geometry.dispose(); LOBHAND.m = null; } if (!n) return; if (!c.parent) LD.scene.add(c);
   const t = Math.tan(T.fov * Math.PI / 360), H = HOLD.book, th = t * H[2], tw = Math.min(th * c.aspect, th * 0.9), at = []; if (inHand) at.push([H[0] * tw, H[1] * th, -H[2], H[3], H[4], H[5]]);
   const m = Math.min(12, n - inHand), D = 1.05, ph = t * D, land = Math.min(1, Math.max(0, c.aspect - 0.6)), px = -ph * c.aspect * (0.7 - 0.175 * land), py = -ph * (0.80 + 0.036 * m); for (let i = 0; i < m; i++) { const w = hash01(i + 1, 77), v = hash01(i + 1, 78); at.push([px + (w - 0.5) * 0.02, py + (i + 0.5) * (BH * 2 + 0.001), -D + (v - 0.5) * 0.02 - i * 0.008, 0.2, 0.42 + (w - 0.5) * 0.24, 0]); }

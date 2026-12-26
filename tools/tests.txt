@@ -84,6 +84,12 @@ door              shared  200  node test/door.js
 paint             shared   60  node test/paint.js
 paint-share       shared   55  node test/paint-share.js
 gif-gallery       shared   60  node test/gif-gallery.js
+hang-sum          node      1  ONLY=sum node test/hang.js
+hang-touch        shared  150  ONLY=view SIZES=360x740t,360x644t,740x360t,820x1180t node test/hang.js
+hang-pc           shared   50  ONLY=view SIZES=1366x768 node test/hang.js
+hang-photo        shared  120  ONLY=photo,change node test/hang.js
+hang-gif          shared  100  ONLY=gif,change,letters node test/hang.js
+hang-own          shared  110  node test/hang-own.js
 immersive         shared  225  node test/immersive.js $HTML
 immersive-fall    shared   53  node test/immersive-fall.js $SITE
 railjump          shared   22  node test/railjump.js
