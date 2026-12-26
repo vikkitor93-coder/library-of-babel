@@ -144,18 +144,20 @@ const SCRIPTS = (function () {
     for (const p of P) { if (g && p.a >= g.z) g = null; if (!g) { let z = l.slice(p.b).search(/ {2}/); z = z < 0 ? l.trimEnd().length : p.b + z; let b = Math.max(z, p.b); while (b < end && l[b] === ' ') b++; G.push(g = { a: p.a, b, z: Math.max(z, p.b), L: [], at: p.a }); } if (p.a > g.at) g.L.push({ a: g.at, b: p.a, t: l.slice(g.at, p.a) }); g.L.push(Object.assign({ own: true }, p)); g.at = p.b; }
     for (const q of G) if (q.at < q.z) q.L.push({ a: q.at, b: q.z, t: l.slice(q.at, q.z) }); return G;
   }
-  // has this device letters for the script? A letter it lacks looks like one that does not exist
-  const known = new Map(); let pen = null;
+  // has this device these letters? One it lacks looks like one that does not exist: then the word is shown as it stands in the page. Each letter is tried once; of Chinese, kana and Hangul one stands for all of the
+  // common block, and Latin, Greek and Cyrillic are everywhere
+  const known = new Map(), BLOCK = [[/[\u3041-\u30ff]/, '\u304b'], [/[\u4e00-\u9fff]/, '\u4e2d'], [/[\uac00-\ud7a3]/, '\ud55c'], [/[\0-\u052f\u1e00-\u206f\u3000-\u3040\uff01-\uff5e]/, '']]; let pen = null, none = null;
+  const look = c => { pen.clearRect(0, 0, 40, 40); pen.fillText(c, 4, 30); const d = pen.getImageData(0, 0, 40, 40).data; let h = 7, n = 0; for (let i = 3; i < d.length; i += 4) { h = Math.imul(h ^ d[i], 16777619); if (d[i]) n++; } return n ? h : 0; };
+  function letter(c) { const b = BLOCK.find(x => x[0].test(c)); if (b) { c = b[1]; if (!c) return true; } let v = known.get(c); if (v === undefined) { const a = look(c); if (!none) none = [look('\u0378'), look('\u{2ffff}')]; known.set(c, v = a ? !none.includes(a) : /[\p{M}\p{Cf}]/u.test(c)); } return v; }
   function can(s, t) {
-    if (typeof document === 'undefined') return true; const k = s[0]; if ('cgl'.includes(k)) return true; if (known.has(k)) return known.get(k);
-    const look = c => { pen.clearRect(0, 0, 40, 40); pen.fillText(c, 4, 30); const d = pen.getImageData(0, 0, 40, 40).data; let h = 7, n = 0; for (let i = 3; i < d.length; i += 4) { h = Math.imul(h ^ d[i], 16777619); if (d[i]) n++; } return n ? h : 0; };
-    try { if (!pen) { const c = document.createElement('canvas'); c.width = c.height = 40; pen = c.getContext('2d', { willReadFrequently: true }); pen.font = '26px ' + FACE; } const c = [...t].find(x => /[\p{L}]/u.test(x)) || t[0], a = look(c); known.set(k, a !== 0 && a !== look('\u0378') && a !== look('\u{2ffff}')); } catch (e) { known.set(k, true); } return known.get(k);
+    if (typeof document === 'undefined') return true;
+    try { if (!pen) { const c = document.createElement('canvas'); c.width = c.height = 40; pen = c.getContext('2d', { willReadFrequently: true }); pen.font = '26px ' + FACE; } if (/^[cgl]+$/.test(s)) return true; for (const c of t) if (!letter(c)) return false; } catch (e) { } return true;
   }
   const FACE = 'system-ui,"Noto Sans","Noto Serif",sans-serif';
   let on = true; const show = v => { if (v !== undefined) on = !!v; return on; };
   // how large, so that it stays in the room its mark takes (cols letters, each w wide where the page's letters are px high)
   const SIZE = { u: 1, J: 1, H: 1, c: 1, g: 1, l: 1, G: 1, A: 1, C: 0.95 }, sizes = new Map();
-  function size(p, w) { const k = p.t + '|' + (p.b - p.a) + '|' + w.toFixed(3); let v = sizes.get(k); if (v) return v; v = SIZE[p.s[0]] || 1.12; if (typeof document !== 'undefined' && pen !== null || can(p.s, p.t)) { if (pen) { pen.font = '26px ' + FACE; const m = pen.measureText(p.t).width / 26, room = (p.b - p.a) * w; if (m * v > room) v = Math.max(0.4, room / m); } } if (sizes.size > 3000) sizes.clear(); sizes.set(k, v); return v; }
+  function size(p, w) { const k = p.t + '|' + (p.b - p.a) + '|' + w.toFixed(3); let v = sizes.get(k); if (v) return v; v = SIZE[p.s[0]] || 1.12; { if (pen) { pen.font = '26px ' + FACE; const m = pen.measureText(p.t).width / 26, room = (p.b - p.a) * w; if (m * v > room) v = Math.max(0.4, room / m); } } if (sizes.size > 3000) sizes.clear(); sizes.set(k, v); return v; }
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // one word as HTML. w: how wide a letter of the page is, in its height (em)
   const word = (p, w) => { const z = w ? size(p, w) : 1; return `<span class="ow${/[cgl]/.test(p.s) ? ' ol' : ''}"${p.rtl ? ' dir="rtl"' : ''}${z !== 1 ? ` style="font-size:${z.toFixed(2)}em"` : ''}>${esc(p.t)}</span>`; };
