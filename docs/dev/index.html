@@ -18016,7 +18016,11 @@ vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
   if (uMode > 1.5) { float r = length(vN.xy); r = max(0.0, 1.0 - r); gl_FragColor = vec4(vC * uGlow.z * r * r * r, 1.0); return; }
-  vec4 t = texture2D(tA, vU.xy, uArt.z); if (uArt.w > 0.5) t.rgb = mix(vec3(0.137, 0.106, 0.075), vec3(1.0, 0.988, 0.957), (t.r - 0.11) / 0.878); vec3 alb = mix(lin(t.rgb), vec3(1.0), uArt.x) * vC;   // a picture: the room lights white paper, and the ink takes its share of that at the end. So the greys stand to the paper as they do in the player, by day and at night
+  vec4 t = texture2D(tA, vU.xy, uArt.z);
+  #if __VERSION__ >= 300
+  if (uArt.z < 0.0) { vec2 a = dFdx(vU.xy), b = dFdy(vU.xy), p = 0.1 * a + 0.3 * b, q = 0.3 * a - 0.1 * b; t = 0.25 * (texture2D(tA, vU.xy + p, uArt.z) + texture2D(tA, vU.xy - p, uArt.z) + texture2D(tA, vU.xy + q, uArt.z) + texture2D(tA, vU.xy - q, uArt.z)); }   // drawn from its letters (lobby-sharp.js): looked at in four places of a dot, so that fine lines keep an even strength
+  #endif
+  if (uArt.w > 0.5) t.rgb = mix(vec3(0.137, 0.106, 0.075), vec3(1.0, 0.988, 0.957), (t.r - 0.11) / 0.878); vec3 alb = mix(lin(t.rgb), vec3(1.0), uArt.x) * vC;   // a picture: the room lights white paper, and the ink takes its share of that at the end. So the greys stand to the paper as they do in the player, by day and at night
   vec2 e = texture2D(tL, vU.zw).ra * vE; e *= e * ${LD.S.toFixed(1)}; e *= 0.62 + 0.50 * smoothstep(vec2(0.08), vec2(1.10), e);     // shade a little deeper, open light as it is
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float nv = clamp(dot(N, V), 0.0, 1.0), rough = vM.y, metal = vM.z;
   vec3 E = e.x * uDay + e.y * uLamp + uNight * (0.30 + 0.70 * min(1.3, e.x)), col = alb * (1.0 - metal) * E;
@@ -18443,6 +18447,7 @@ function sharpAsk(o) { // in the worker; without one, here (a stop, but only whe
 }
 const sharpThrift = () => { const c = navigator.connection; return !!c && (!!c.saveData || /2g|3g/.test(c.effectiveType || '')); };
 async function sharpLetters(w) { // -> { data, n, d, same }. The book is read as the player reads it
+  if (!WALLINK.d) { await startPause(); wallInk(); await startPause(); }   // a piece of work of its own
   const o = { across: w.across, down: w.down, small: [{ of: 0, w: w.w, h: w.h, p: w.p.slice() }], max: SHARPMAX.letters }; let film = null;
   if (w.anim) { film = BabelGal.filmRead(await filmBytes(w)); if (!film || film.shots !== w.anim.shots) return { same: false }; o.frames = w.anim.frames; for (const s of [0, film.shots >> 1, film.shots - 1]) o.small.push({ of: s / film.shots + 1e-9, w: film.fw, h: film.fh, p: film.dots.slice(s * film.bytes, (s + 1) * film.bytes) }); }
   if (w.local) { const k = await wallKeptGif(w.local); if (!k) throw new Error('it is no longer on this device'); return sharpAsk(Object.assign(o, { packed: k.text.slice() })); }
@@ -18491,7 +18496,7 @@ function sharpBare() { for (const k of ['text', 'prints', 'mat']) if (SHARP[k]) 
 
 // ---------- one picture ----------
 // how large: a line of letters gets a whole number of dots or a half or a quarter of one, so that all are printed alike; the first such size that has as many dots as the screen shows
-function sharpSize(w, px) { const long = Math.max(w.across, w.down), top = Math.min(SHARP.cap, renderer.capabilities.maxTextureSize); let best = 0; for (let h = 0.25; h <= 52; h += h < 2 ? 0.25 : h < 4 ? 0.5 : h < 16 ? 1 : 2) { const S = Math.round(long * 40 * h); if (S > top && best) break; best = Math.min(S, top); if (S >= px * 1.25) break; }   /* a little finer than the screen, or its dots and the screen's take the edge off each other */ return [Math.max(8, Math.round(best * w.across / long)), Math.max(8, Math.round(best * w.down / long))]; }
+function sharpSize(w, px) { const long = Math.max(w.across, w.down), top = Math.min(SHARP.cap, renderer.capabilities.maxTextureSize); let best = 0; for (let h = 0.25; h <= 52; h += h < 2 ? 0.25 : h < 4 ? 0.5 : h < 16 ? 1 : 2) { const S = Math.round(long * 40 * h); if (S > top && best) break; best = Math.min(S, top); if (S >= px * 1.4) break; }   /* somewhat finer than the screen, or its dots and the screen's take the edge off each other */ return [Math.max(8, Math.round(best * w.across / long)), Math.max(8, Math.round(best * w.down / long))]; }
 const sharpBytes = (W, H) => W * H * 4 * 4 / 3, sharpUsed = but => { let n = 0; for (const s of SHARP.list.values()) if (s !== but && s.rt) n += sharpBytes(s.rt.width, s.rt.height); return n; };
 function sharpFree(s, all) { // all: its letters, too
   if (s.mesh) { LD.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh.material.dispose(); s.mesh = null; LOB.bust++; } if (s.rt) { s.rt.dispose(); s.rt = null; } if (s.hand) { s.hand.dispose(); s.hand = null; } s.k = -1; s.alpha = 0; if (all) { s.dead = true; s.data = null; SHARP.list.delete(s.w); }
@@ -18499,7 +18504,7 @@ function sharpFree(s, all) { // all: its letters, too
 function wallDull() { for (const s of [...SHARP.list.values()]) sharpFree(s, true); }
 function sharpFrame(s, now) { let t = now % s.total, k = 0; while (k < s.n - 1 && t >= s.d[k]) t -= s.d[k++]; return k; }
 function sharpDraw(s, k) { const t0 = performance.now(), per = s.w.across * s.w.down * BM.PAGE; sharpPut(s.rt, s.data.subarray(k * per, (k + 1) * per), s.w.across, s.w.down); s.k = k; s.seen++; if (s.n > 1 && s.slow && s.slow.length < 4) sharpTime(s); SHARP.stats.drawn++; SHARP.stats.worst = Math.max(SHARP.stats.worst, performance.now() - t0); LOB.bust++; }
-function sharpHang(s, tex, out) { const old = s.mesh; s.mesh = wallFace(s.i, s.w, tex, (u, v) => [u, v], 0.003); s.mesh.material.uniforms.uArt = ldPicture(-0.35, s.alpha); s.mesh.material.transparent = s.alpha < 1; s.mesh.renderOrder = 2; LD.scene.add(s.mesh); if (old) { LD.scene.remove(old); old.geometry.dispose(); old.material.dispose(); } LOB.bust++; void out; }
+function sharpHang(s, tex, out) { const old = s.mesh; s.mesh = wallFace(s.i, s.w, tex, (u, v) => [u, v], 0.003); s.mesh.material.uniforms.uArt = ldPicture(-1, s.alpha); s.mesh.material.transparent = s.alpha < 1; s.mesh.renderOrder = 2; LD.scene.add(s.mesh); if (old) { LD.scene.remove(old); old.geometry.dispose(); old.material.dispose(); } LOB.bust++; void out; }
 function sharpFit(s, now) { // a picture of the right size for it: made when it is first seen, and anew when he has come much closer or gone much farther
   let [W, H] = sharpSize(s.w, s.px); const room = SHARPMAX.mem - 3e6 - sharpUsed(s); while (sharpBytes(W, H) > room && W > 64 && H > 64) { W = Math.round(W * 0.8); H = Math.round(H * 0.8); } if (s.rt && (W === s.rt.width && H === s.rt.height || W < s.rt.width && W > s.rt.width * 0.6)) return; if (s.rt && now - s.sizeT < 350) return; s.sizeT = now;
   const old = s.rt, rt = sharpRT(W, H); s.rt = rt; sharpDraw(s, s.n > 1 ? sharpFrame(s, now) : 0); if (s.mesh) s.mesh.material.uniforms.tA.value = rt.texture; else sharpHang(s, rt.texture); if (old) old.dispose(); SHARP.stats.made++; SHARP.stats.bytes = sharpUsed();

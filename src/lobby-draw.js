@@ -30,7 +30,11 @@ vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
   if (uMode > 1.5) { float r = length(vN.xy); r = max(0.0, 1.0 - r); gl_FragColor = vec4(vC * uGlow.z * r * r * r, 1.0); return; }
-  vec4 t = texture2D(tA, vU.xy, uArt.z); if (uArt.w > 0.5) t.rgb = mix(vec3(0.137, 0.106, 0.075), vec3(1.0, 0.988, 0.957), (t.r - 0.11) / 0.878); vec3 alb = mix(lin(t.rgb), vec3(1.0), uArt.x) * vC;   // a picture: the room lights white paper, and the ink takes its share of that at the end. So the greys stand to the paper as they do in the player, by day and at night
+  vec4 t = texture2D(tA, vU.xy, uArt.z);
+  #if __VERSION__ >= 300
+  if (uArt.z < 0.0) { vec2 a = dFdx(vU.xy), b = dFdy(vU.xy), p = 0.1 * a + 0.3 * b, q = 0.3 * a - 0.1 * b; t = 0.25 * (texture2D(tA, vU.xy + p, uArt.z) + texture2D(tA, vU.xy - p, uArt.z) + texture2D(tA, vU.xy + q, uArt.z) + texture2D(tA, vU.xy - q, uArt.z)); }   // drawn from its letters (lobby-sharp.js): looked at in four places of a dot, so that fine lines keep an even strength
+  #endif
+  if (uArt.w > 0.5) t.rgb = mix(vec3(0.137, 0.106, 0.075), vec3(1.0, 0.988, 0.957), (t.r - 0.11) / 0.878); vec3 alb = mix(lin(t.rgb), vec3(1.0), uArt.x) * vC;   // a picture: the room lights white paper, and the ink takes its share of that at the end. So the greys stand to the paper as they do in the player, by day and at night
   vec2 e = texture2D(tL, vU.zw).ra * vE; e *= e * ${LD.S.toFixed(1)}; e *= 0.62 + 0.50 * smoothstep(vec2(0.08), vec2(1.10), e);     // shade a little deeper, open light as it is
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float nv = clamp(dot(N, V), 0.0, 1.0), rough = vM.y, metal = vM.z;
   vec3 E = e.x * uDay + e.y * uLamp + uNight * (0.30 + 0.70 * min(1.3, e.x)), col = alb * (1.0 - metal) * E;
