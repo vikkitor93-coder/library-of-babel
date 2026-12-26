@@ -774,7 +774,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "8e7039bf84", "ver": "0e0b485cab"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "8e7039bf84", "ver": "fda3f939b6"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -894,7 +894,7 @@ window.BabelKeep = (function () {
     if (m) { box('localStorage', BAD, null); K.bytes = m.bytes; if (j.v !== K.ver && !(K.no > m.no)) newer(j.v); return; } K.bytes = mine ? mine.bytes : 0;
     // it could not be kept. A device that cannot take the new version in for a day must not stay on the old one: then the store goes, and the page comes from the net again
     b = b && (b.v === j.v || !mine && Date.now() - b.at < 72 * HOUR) ? b : { v: j.v, at: Date.now(), n: 0 }; b.n++; box('localStorage', BAD, JSON.stringify(b)); K.why = 'could not be kept'; if (!mine && K.no != null && j.no > K.no) { newer(j.v); return; }      // there was too little room and the old one had to go: the next opening comes from the net
-    if (mine && mine.no < j.no && b.n > 2 && Date.now() - b.at > 24 * HOUR) { await drop(); newer(j.v); }
+    if (mine && b.n > 2 && Date.now() - b.at > 24 * HOUR) { await drop(); newer(j.v); }      // whatever its number says: what has been out there for a day is what counts
   }
   function newer(v) { if (K.next === v) return; K.next = v; tell(); }
   K.set = async on => { box('localStorage', OFF, on ? null : 'true'); box('localStorage', BAD, null); if (busy) await busy; if (on) await check(); else await drop(); tell(); };      // a check that is just going on ends first, or it would bring back what he takes away
