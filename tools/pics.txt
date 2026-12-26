@@ -1,4 +1,4 @@
-a rays 48
+a rays 0
 b rays 48
 a pic dictsroom,dicts,dictsnear,galbench 1280x800 1 pc
 a pic dicts,dictsnear,arrive 360x640 2 phone
