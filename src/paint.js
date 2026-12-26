@@ -658,15 +658,16 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   const GAL_SAYS = { origin: 'The gallery takes pictures only from the public web page.', slow_down: 'That is enough for today: five pictures a day. Try again tomorrow.', full: 'The gallery is full for today. Try again tomorrow.', busy: 'The gallery is busy. Try again in a moment.', setup: 'The gallery is not set up yet.' };
   // what the sheet sends: { title, el() (its picture, where nothing can be set), pic, build (hang.js), max (pages), what, across, down, limit: null | { msg, label, fix() }, hang() -> the frame's fields and small picture,
   // local(hang) -> kept on this device, code() -> the book's line, or null when it was not found; extra() -> further fields (a GIF's moving picture) }
-  let gal = null, galTurn = 0;
+  let gal = null, galTurn = 0, galFrom = null;
   function galOpen(src) {
+    if (galFrom && galFrom.change && !src.change) for (const k of ['change', 'old', 'painter', 'at']) src[k] = galFrom[k];   // made smaller while it was being changed: it still takes the old one's place
     gal = src; galTurn++; const up = galUp() && !src.here; $('pgPic').innerHTML = '';
     $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = src.painter != null ? src.painter : LS.get('painter', ''); $('pgWhat').textContent = (src.change === 'shared' ? 'It takes the place of the old one, on everybody\u2019s wall. ' : '') + src.what;
     $('pgSend').textContent = src.change ? 'Hang it like this' : up ? 'Hang it' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit; $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && src.limit.fix);
     if (navStack[navStack.length - 1] !== 'paintGal') openSheet('paintGal'); $('paintGal').querySelector('.sh-body').scrollTop = 0; hangOpen(src);
   }
   function galFix(label, act, quiet) { // quiet: no word that something is being changed
-    const b = $('pgFix'); b.classList.toggle('hidden', !label); b.textContent = label || ''; b.onclick = act ? async () => { b.disabled = true; if (!quiet) $('pgMsg').textContent = 'Changing it\u2026'; try { await act(); } catch (e) { $('pgMsg').textContent = 'That did not work: ' + e.message + '.'; } b.disabled = false; } : null; }
+    const b = $('pgFix'); b.classList.toggle('hidden', !label); b.textContent = label || ''; b.onclick = act ? async () => { b.disabled = true; if (!quiet) $('pgMsg').textContent = 'Changing it\u2026'; galFrom = gal; try { await act(); } catch (e) { $('pgMsg').textContent = 'That did not work: ' + e.message + '.'; } galFrom = null; b.disabled = false; } : null; }
   // a picture that stands still: the surface s. book() -> what the sharing wants of the book that holds it, or null. o: { here (this device only), id (in the place of this one) }
   const surfaceOf = (chars, nx, ny) => { const s = surface(nx, ny); for (let i = 0; i < nx * ny; i++) { const t = newTile(), c = chars.subarray(i * PN, i * PN + PN); if (c.some(v => v !== 32)) { t.chars.set(c); s.tiles.set(pkey(i % nx, i / nx | 0), t); } } return s; };
   const bookOf = (s, name) => async () => { // the book with just these pages (a cover before them if there are several), blank after them
@@ -723,7 +724,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
         if (j.status === 'shown' || old) wallFresh(old && WALL.page); if (j.id && hangKeys.find(j.id) && j.mine) id = j.id;
         msg(j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : j.mine === false && j.status === 'shown' ? hangKeys.find(j.id) ? 'This picture of yours hangs here already. Tap it to change how it hangs.' : 'Somebody hung this same picture before. It hangs once.' : old ? j.status === 'shown' ? 'It hangs like this now. Others see it within a minute.' : 'Sent. It is off the wall until the owner has looked at it. Then it hangs in its place again.' : j.status === 'shown' ? 'It hangs in the lobby now.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
-      if (id) await hangKeep(id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent; hvEnd({ was, stay: !!first.old }); closeAll(); toast(t, 3500); }   // he stands before it
+      if (id) await hangKeep(id); if (id && first.old && first.old.id !== id) IDB.del('gal-src-' + first.old.id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent; hvEnd({ was, stay: !!first.old }); closeAll(); toast(t, 3500); }   // he stands before it
     } catch (e) { msg(e.quiet ? 'Not sent: the gallery does not answer. Try again; it will not hang twice.' : 'Not sent: ' + (e.message || 'something went wrong') + '.'); }
     finally { hangBusy(false); if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', async () => closeAll(), true); } } }
   };
