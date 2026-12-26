@@ -28,7 +28,8 @@ function dbRead(latin, code) {
   if (DB_INDIC.test(code)) s = s.replace(/cch?|ch?/gi, x => { const y = { cch: 'cch', cc: 'cch', ch: 'chh', c: 'ch' }[x.toLowerCase()]; return x[0] === 'C' ? 'C' + y.slice(1) : y; }).replace(/(^|[\s-]|(?![aeiouāīūēōæ])\p{L})ṛ(?=(?![aeiouāīūēōæh])\p{L})/giu, '$1ri').replace(/ṅ(?![gkGK])/g, 'ng');
   if (code === 'zh') s = s.replace(/([ln])[üǖǘǚǜ]/gi, '$1yu').replace(/[\u2070-\u209c\u00b9\u00b2\u00b3]+/g, x => x.includes('\u207f') ? 'n' : '');   // the figures of the tones go, as the accents do
   const A = DB_READ[''], B = DB_READ[code] || A;
-  return s.replace(/\p{L}\p{M}*|[ʹʺⁿᵐʷʸʻ]/gu, x => { const l = x.toLowerCase(), y = B.has(l) ? B.get(l) : A.has(l) ? A.get(l) : null; return y == null ? x : x === l || !y ? y : y[0].toUpperCase() + y.slice(1); });
+  const up = c => !!c && c !== c.toLowerCase();
+  return s.replace(/\p{L}\p{M}*|[ʹʺⁿᵐʷʸʻ]/gu, (x, at) => { const l = x.toLowerCase(), y = B.has(l) ? B.get(l) : A.has(l) ? A.get(l) : null, n = s[at + x.length]; return y == null ? x : x === l || !y ? y : up(n) || up(s[at - 1]) && !/\p{L}/u.test(n || '') ? y.toUpperCase() : y[0].toUpperCase() + y.slice(1); });
 }
 // a text on the page: words of other alphabets as marks (ownletters.js), Latin letters as the library spells them
 const DB_OTHER = /[^\s!-~]*[^\s!-~\u0080-\u024f\u1e00-\u1eff\u02b0-\u02ff\u0300-\u036f\u2000-\u206f]+[^\s!-~]*/g;
@@ -37,8 +38,10 @@ const dbHead = (word, latin, code) => (word = dbRough(word), DBT.frontCant(word)
 // what stands for a word on the page: its own letters, and after a word of another alphabet how it is read
 const dbWord = (word, head) => { if (/^[ -~]*$/.test(word)) return word.replace(/\s+/g, ' ').trim(); const m = DBO.write(word), c = [...word].map(x => DBO.scriptOf(x)).find(Boolean) || 'u'; return c === 'l' || !head ? m : m + ' ' + head; };
 const dbKey = head => head.toLowerCase().replace(/[^a-z0-9]+/g, '') || head;
+// the same for the words in brackets after a word of another alphabet, inside a meaning
+const dbSay = (t, code) => /^[ -~]*$/.test(t) ? t : t.normalize('NFC').replace(/([^\0-\u024f\u1e00-\u1eff\u2000-\u206f]) \(([^()",;]+)/g, (m, a, b) => a + ' (' + dbRead(b, code));
 function dictArts(text, code) {
-  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1], code); out.push(a = { word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
+  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1], code); out.push(a = { code, word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
 }
 const dbKinds = (a, fold) => a.kinds.map(([k, m]) => { const n = m.map(fold).filter(Boolean), q = DB_KIND[k]; return (q ? q + ' ' : '') + (n.length > 1 ? n.map((x, i) => (i + 1) + '. ' + x.replace(/[.;]$/, '')).join('; ') : (n[0] || '').replace(/[.;]$/, '')); }).join('. -- ') + '.';
 const dbLetter = k => /^[a-z]/.test(k) ? k[0].toUpperCase() : '0-9';
@@ -48,7 +51,7 @@ function dbCut(t, w) { // where a word that is too long for a line may be cut: n
 }
 function dbLines(a) { // an article in lines of one column
   const out = []; let cur = '', w = DB.W; const cut = () => { out.push(out.length ? '  ' + cur : cur); cur = ''; w = DB.W - 2; };
-  for (let t of (a.show + ', ' + dbKinds(a, dbFold)).split(' ')) { if (cur && cur.length + 1 + t.length <= w) { cur += ' ' + t; continue; } if (cur) cut(); while (t.length > w) { const k = dbCut(t, w); cur = t.slice(0, k); t = t.slice(k); cut(); } cur = t; } if (cur) cut(); return out;
+  for (let t of (a.show + ', ' + dbKinds(a, x => dbFold(dbSay(x, a.code)))).split(' ')) { if (cur && cur.length + 1 + t.length <= w) { cur += ' ' + t; continue; } if (cur) cut(); while (t.length > w) { const k = dbCut(t, w); cur = t.slice(0, k); t = t.slice(k); cut(); } cur = t; } if (cur) cut(); return out;
 }
 // articles into columns and pages, from article `from` on. put(page, column, row, text) and at(article, page, column, row) are told where everything goes; -> the first article that has no room
 function dbLay(arts, from, pages, put, at) {

@@ -1853,18 +1853,20 @@ const SCRIPTS = (function () {
     for (const p of P) { if (g && p.a >= g.z) g = null; if (!g) { let z = l.slice(p.b).search(/ {2}/); z = z < 0 ? l.trimEnd().length : p.b + z; let b = Math.max(z, p.b); while (b < end && l[b] === ' ') b++; G.push(g = { a: p.a, b, z: Math.max(z, p.b), L: [], at: p.a }); } if (p.a > g.at) g.L.push({ a: g.at, b: p.a, t: l.slice(g.at, p.a) }); g.L.push(Object.assign({ own: true }, p)); g.at = p.b; }
     for (const q of G) if (q.at < q.z) q.L.push({ a: q.at, b: q.z, t: l.slice(q.at, q.z) }); return G;
   }
-  // has this device letters for the script? A letter it lacks looks like one that does not exist
-  const known = new Map(); let pen = null;
+  // has this device these letters? One it lacks looks like one that does not exist: then the word is shown as it stands in the page. Each letter is tried once; of Chinese, kana and Hangul one stands for all of the
+  // common block, and Latin, Greek and Cyrillic are everywhere
+  const known = new Map(), BLOCK = [[/[\u3041-\u30ff]/, '\u304b'], [/[\u4e00-\u9fff]/, '\u4e2d'], [/[\uac00-\ud7a3]/, '\ud55c'], [/[\0-\u052f\u1e00-\u206f\u3000-\u3040\uff01-\uff5e]/, '']]; let pen = null, none = null;
+  const look = c => { pen.clearRect(0, 0, 40, 40); pen.fillText(c, 4, 30); const d = pen.getImageData(0, 0, 40, 40).data; let h = 7, n = 0; for (let i = 3; i < d.length; i += 4) { h = Math.imul(h ^ d[i], 16777619); if (d[i]) n++; } return n ? h : 0; };
+  function letter(c) { const b = BLOCK.find(x => x[0].test(c)); if (b) { c = b[1]; if (!c) return true; } let v = known.get(c); if (v === undefined) { const a = look(c); if (!none) none = [look('\u0378'), look('\u{2ffff}')]; known.set(c, v = a ? !none.includes(a) : /[\p{M}\p{Cf}]/u.test(c)); } return v; }
   function can(s, t) {
-    if (typeof document === 'undefined') return true; const k = s[0]; if ('cgl'.includes(k)) return true; if (known.has(k)) return known.get(k);
-    const look = c => { pen.clearRect(0, 0, 40, 40); pen.fillText(c, 4, 30); const d = pen.getImageData(0, 0, 40, 40).data; let h = 7, n = 0; for (let i = 3; i < d.length; i += 4) { h = Math.imul(h ^ d[i], 16777619); if (d[i]) n++; } return n ? h : 0; };
-    try { if (!pen) { const c = document.createElement('canvas'); c.width = c.height = 40; pen = c.getContext('2d', { willReadFrequently: true }); pen.font = '26px ' + FACE; } const c = [...t].find(x => /[\p{L}]/u.test(x)) || t[0], a = look(c); known.set(k, a !== 0 && a !== look('\u0378') && a !== look('\u{2ffff}')); } catch (e) { known.set(k, true); } return known.get(k);
+    if (typeof document === 'undefined') return true;
+    try { if (!pen) { const c = document.createElement('canvas'); c.width = c.height = 40; pen = c.getContext('2d', { willReadFrequently: true }); pen.font = '26px ' + FACE; } if (/^[cgl]+$/.test(s)) return true; for (const c of t) if (!letter(c)) return false; } catch (e) { } return true;
   }
   const FACE = 'system-ui,"Noto Sans","Noto Serif",sans-serif';
   let on = true; const show = v => { if (v !== undefined) on = !!v; return on; };
   // how large, so that it stays in the room its mark takes (cols letters, each w wide where the page's letters are px high)
   const SIZE = { u: 1, J: 1, H: 1, c: 1, g: 1, l: 1, G: 1, A: 1, C: 0.95 }, sizes = new Map();
-  function size(p, w) { const k = p.t + '|' + (p.b - p.a) + '|' + w.toFixed(3); let v = sizes.get(k); if (v) return v; v = SIZE[p.s[0]] || 1.12; if (typeof document !== 'undefined' && pen !== null || can(p.s, p.t)) { if (pen) { pen.font = '26px ' + FACE; const m = pen.measureText(p.t).width / 26, room = (p.b - p.a) * w; if (m * v > room) v = Math.max(0.4, room / m); } } if (sizes.size > 3000) sizes.clear(); sizes.set(k, v); return v; }
+  function size(p, w) { const k = p.t + '|' + (p.b - p.a) + '|' + w.toFixed(3); let v = sizes.get(k); if (v) return v; v = SIZE[p.s[0]] || 1.12; { if (pen) { pen.font = '26px ' + FACE; const m = pen.measureText(p.t).width / 26, room = (p.b - p.a) * w; if (m * v > room) v = Math.max(0.4, room / m); } } if (sizes.size > 3000) sizes.clear(); sizes.set(k, v); return v; }
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // one word as HTML. w: how wide a letter of the page is, in its height (em)
   const word = (p, w) => { const z = w ? size(p, w) : 1; return `<span class="ow${/[cgl]/.test(p.s) ? ' ol' : ''}"${p.rtl ? ' dir="rtl"' : ''}${z !== 1 ? ` style="font-size:${z.toFixed(2)}em"` : ''}>${esc(p.t)}</span>`; };
@@ -2024,7 +2026,8 @@ function dbRead(latin, code) {
   if (DB_INDIC.test(code)) s = s.replace(/cch?|ch?/gi, x => { const y = { cch: 'cch', cc: 'cch', ch: 'chh', c: 'ch' }[x.toLowerCase()]; return x[0] === 'C' ? 'C' + y.slice(1) : y; }).replace(/(^|[\s-]|(?![aeiouāīūēōæ])\p{L})ṛ(?=(?![aeiouāīūēōæh])\p{L})/giu, '$1ri').replace(/ṅ(?![gkGK])/g, 'ng');
   if (code === 'zh') s = s.replace(/([ln])[üǖǘǚǜ]/gi, '$1yu').replace(/[\u2070-\u209c\u00b9\u00b2\u00b3]+/g, x => x.includes('\u207f') ? 'n' : '');   // the figures of the tones go, as the accents do
   const A = DB_READ[''], B = DB_READ[code] || A;
-  return s.replace(/\p{L}\p{M}*|[ʹʺⁿᵐʷʸʻ]/gu, x => { const l = x.toLowerCase(), y = B.has(l) ? B.get(l) : A.has(l) ? A.get(l) : null; return y == null ? x : x === l || !y ? y : y[0].toUpperCase() + y.slice(1); });
+  const up = c => !!c && c !== c.toLowerCase();
+  return s.replace(/\p{L}\p{M}*|[ʹʺⁿᵐʷʸʻ]/gu, (x, at) => { const l = x.toLowerCase(), y = B.has(l) ? B.get(l) : A.has(l) ? A.get(l) : null, n = s[at + x.length]; return y == null ? x : x === l || !y ? y : up(n) || up(s[at - 1]) && !/\p{L}/u.test(n || '') ? y.toUpperCase() : y[0].toUpperCase() + y.slice(1); });
 }
 // a text on the page: words of other alphabets as marks (ownletters.js), Latin letters as the library spells them
 const DB_OTHER = /[^\s!-~]*[^\s!-~\u0080-\u024f\u1e00-\u1eff\u02b0-\u02ff\u0300-\u036f\u2000-\u206f]+[^\s!-~]*/g;
@@ -2033,8 +2036,10 @@ const dbHead = (word, latin, code) => (word = dbRough(word), DBT.frontCant(word)
 // what stands for a word on the page: its own letters, and after a word of another alphabet how it is read
 const dbWord = (word, head) => { if (/^[ -~]*$/.test(word)) return word.replace(/\s+/g, ' ').trim(); const m = DBO.write(word), c = [...word].map(x => DBO.scriptOf(x)).find(Boolean) || 'u'; return c === 'l' || !head ? m : m + ' ' + head; };
 const dbKey = head => head.toLowerCase().replace(/[^a-z0-9]+/g, '') || head;
+// the same for the words in brackets after a word of another alphabet, inside a meaning
+const dbSay = (t, code) => /^[ -~]*$/.test(t) ? t : t.normalize('NFC').replace(/([^\0-\u024f\u1e00-\u1eff\u2000-\u206f]) \(([^()",;]+)/g, (m, a, b) => a + ' (' + dbRead(b, code));
 function dictArts(text, code) {
-  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1], code); out.push(a = { word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
+  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1], code); out.push(a = { code, word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
 }
 const dbKinds = (a, fold) => a.kinds.map(([k, m]) => { const n = m.map(fold).filter(Boolean), q = DB_KIND[k]; return (q ? q + ' ' : '') + (n.length > 1 ? n.map((x, i) => (i + 1) + '. ' + x.replace(/[.;]$/, '')).join('; ') : (n[0] || '').replace(/[.;]$/, '')); }).join('. -- ') + '.';
 const dbLetter = k => /^[a-z]/.test(k) ? k[0].toUpperCase() : '0-9';
@@ -2044,7 +2049,7 @@ function dbCut(t, w) { // where a word that is too long for a line may be cut: n
 }
 function dbLines(a) { // an article in lines of one column
   const out = []; let cur = '', w = DB.W; const cut = () => { out.push(out.length ? '  ' + cur : cur); cur = ''; w = DB.W - 2; };
-  for (let t of (a.show + ', ' + dbKinds(a, dbFold)).split(' ')) { if (cur && cur.length + 1 + t.length <= w) { cur += ' ' + t; continue; } if (cur) cut(); while (t.length > w) { const k = dbCut(t, w); cur = t.slice(0, k); t = t.slice(k); cut(); } cur = t; } if (cur) cut(); return out;
+  for (let t of (a.show + ', ' + dbKinds(a, x => dbFold(dbSay(x, a.code)))).split(' ')) { if (cur && cur.length + 1 + t.length <= w) { cur += ' ' + t; continue; } if (cur) cut(); while (t.length > w) { const k = dbCut(t, w); cur = t.slice(0, k); t = t.slice(k); cut(); } cur = t; } if (cur) cut(); return out;
 }
 // articles into columns and pages, from article `from` on. put(page, column, row, text) and at(article, page, column, row) are told where everything goes; -> the first article that has no room
 function dbLay(arts, from, pages, put, at) {
