@@ -7941,7 +7941,7 @@ function safeLook(all) {
 }
 // before the first step: build all shaders behind the loading picture, draw once, check, and fall back if need be
 LK.warm = async say => {
-  if (!scene3) return; const gl = renderer.getContext(), wait = () => new Promise(r => setTimeout(r, 30)), t0 = performance.now();
+  if (!scene3) return; const gl = renderer.getContext(), wait = () => new Promise(r => setTimeout(r, 30)), t0 = performance.now(); while (gl.isContextLost() && performance.now() - t0 < 20000) await wait();   // the chip has just dropped everything: it knows no limits now
   SAFE.lim = { tex: gl.getParameter(gl.MAX_TEXTURE_SIZE), units: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), vary: gl.getParameter(gl.MAX_VARYING_VECTORS), samples: renderer.capabilities.isWebGL2 ? gl.getParameter(gl.MAX_SAMPLES) : 0 };
   if (/[?&]safe=1/.test(location.search) || LK.quality === 'Safe') goSafe('asked for', true); else if (!renderer.capabilities.isWebGL2) goSafe('no WebGL 2'); else if (SAFE.lim.units < 16 || SAFE.lim.tex < 4096) goSafe('small limits: ' + JSON.stringify(SAFE.lim));
   const pr = T.pr; T.pr = 0.3; resize();                                   // small pictures: this is about the shaders, not the pixels
@@ -17357,12 +17357,12 @@ void main() {
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
-uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4], uArt; uniform float uMode;   // uArt: a picture on the wall (1), its opacity, which size of it is read. uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
+uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4], uArt; uniform float uMode;   // uArt: a picture on the wall (1), its opacity, which size of it is read, greys to be shown as ink on paper (1). uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
   if (uMode > 1.5) { float r = length(vN.xy); r = max(0.0, 1.0 - r); gl_FragColor = vec4(vC * uGlow.z * r * r * r, 1.0); return; }
-  vec4 t = texture2D(tA, vU.xy, uArt.z); vec3 alb = mix(lin(t.rgb), vec3(1.0), uArt.x) * vC;   // a picture: the room lights white paper, and the ink takes its share of that at the end. So the greys stand to the paper as they do in the player, by day and at night
+  vec4 t = texture2D(tA, vU.xy, uArt.z); if (uArt.w > 0.5) t.rgb = mix(vec3(0.137, 0.106, 0.075), vec3(1.0, 0.988, 0.957), (t.r - 0.11) / 0.878); vec3 alb = mix(lin(t.rgb), vec3(1.0), uArt.x) * vC;   // a picture: the room lights white paper, and the ink takes its share of that at the end. So the greys stand to the paper as they do in the player, by day and at night
   vec2 e = texture2D(tL, vU.zw).ra * vE; e *= e * ${LD.S.toFixed(1)}; e *= 0.62 + 0.50 * smoothstep(vec2(0.08), vec2(1.10), e);     // shade a little deeper, open light as it is
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float nv = clamp(dot(N, V), 0.0, 1.0), rough = vM.y, metal = vM.z;
   vec3 E = e.x * uDay + e.y * uLamp + uNight * (0.30 + 0.70 * min(1.3, e.x)), col = alb * (1.0 - metal) * E;
@@ -17443,7 +17443,7 @@ function ldGeometry(list) { // pieces -> one shape
   let n = 0; for (const q of list) n += q.n; const g = new THREE.BufferGeometry(); for (const [k, sz, T, norm] of [['position', 3, Float32Array], ['uv', 2, Float32Array], ['luv', 2, Float32Array], ['normal', 4, Int8Array, true], ['col', 4, Uint8Array, true], ['mat', 4, Uint8Array, true], ['li', 4, Uint8Array, true]]) { const d = new T(n * sz); let at = 0; for (const q of list) { d.set(q[k], at); at += q.n * sz; } g.setAttribute(k, new THREE.BufferAttribute(d, sz, !!norm)); }
   g.computeBoundingBox(); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
 }
-const LDPLAIN = { value: new THREE.Vector4(0, 1, 0, 0) }, ldPicture = (bias, alpha) => ({ value: new THREE.Vector4(1, alpha == null ? 1 : alpha, bias || 0, 0) });
+const LDPLAIN = { value: new THREE.Vector4(0, 1, 0, 0) }, ldPicture = (bias, alpha, dye) => ({ value: new THREE.Vector4(1, alpha == null ? 1 : alpha, bias || 0, dye ? 1 : 0) });
 function ldMaterial(tex, room, o) {
   const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uOff: { value: new THREE.Vector2() }, uWay: U.uWay, uArt: LDPLAIN }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
   const m = new THREE.ShaderMaterial(Object.assign({ uniforms: u, vertexShader: LD_VS, fragmentShader: low ? LD_FS.replace('textureCubeLodEXT(tE, vP + R * d - uBC, rough < 0.12 ? 2.3 : rough * 7.0)', 'textureCube(tE, vP + R * d - uBC)') : LD_FS, extensions: { shaderTextureLOD: true } }, o && o.m)); return m;
@@ -17518,6 +17518,7 @@ const wallBytes = s => { if (typeof s !== 'string') return new Uint8Array(s); co
 // Its dots say how dark the letters are (wallInk), from none (white) to the darkest letters (black). But those are no more than seven tenths ink: in the player they are a dark grey, and so they are on
 // the wall. wallInked: the share of ink of letters that are so dark (measured in the player's own prints, letterpic.js); wallPrint: the grey (0..255) of such a share there; wallTone: of a dot (0..1)
 const WALLBLACK = 0.718, wallInked = o => o * (1.016 - 0.359 * o) + 0.05 * Math.pow(o, 8), wallPrint = c => 252 - 224 * c, wallTone = g => wallPrint(wallInked(1 - g));
+const wallDye = v => { const k = (v - 28) / 224; return [35 + 220 * k, 27 + 225 * k, 19 + 225 * k, 255]; };   // such a grey as ink on paper (the player's own colours): red, green, blue, all of it to be seen
 const wallGrey = (p, i) => (i & 1 ? p[i >> 1] & 15 : p[i >> 1] >> 4) / 15;      // two dots in a byte, the first in the high half; 0 black, 1 white
 // The style of a picture stands in the half byte that is left over at the end of its small picture when that has an odd number of dots: 1 + frame + 2 * edge. Older small
 // pictures have a 0 there, or no such half byte, and hang as they always did: { shape: false, edge: 'white' }. The store has the same less one as a field of its own (hang), and that goes first
@@ -17661,7 +17662,7 @@ async function filmMake(i, w, f) {
     const now = performance.now(); if (now - t > 4) { filmStats.worst = Math.max(filmStats.worst, now - a); filmStats.slices++; await startPause(); if (f.dead) return; t = a = performance.now(); }
   }
   const tex = new THREE.DataTexture(D, W, H, THREE.LuminanceFormat); { const mip = renderer.capabilities.isWebGL2; Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: mip, anisotropy: 4, unpackAlignment: 1 }); } tex.needsUpdate = true; for (let n = 0; n < 80 && !w.p && !f.dead; n++) await new Promise(r => setTimeout(r, 60));   /* how it hangs comes with the small picture */ await startPause(); if (f.dead || !LOB.on) { tex.dispose(); return; }
-  a = performance.now(); renderer.initTexture(tex); const mesh = wallFace(i, w, tex, (u, v) => [(rim + Math.max(0, Math.min(1, u)) * fw) / W, (H - ch + rim + Math.max(0, Math.min(1, v)) * fh) / H]); mesh.visible = false; LD.scene.add(mesh); Object.assign(f, { film, tex, mesh, cols, W, H, cw, ch, shot: -1, state: 'ok' }); filmStats.built++; filmStats.worst = Math.max(filmStats.worst, performance.now() - a);
+  a = performance.now(); renderer.initTexture(tex); const mesh = wallFace(i, w, tex, (u, v) => [(rim + Math.max(0, Math.min(1, u)) * fw) / W, (H - ch + rim + Math.max(0, Math.min(1, v)) * fh) / H]); mesh.material.uniforms.uArt = ldPicture(0, 1, true); mesh.visible = false; LD.scene.add(mesh); Object.assign(f, { film, tex, mesh, cols, W, H, cw, ch, shot: -1, state: 'ok' }); filmStats.built++; filmStats.worst = Math.max(filmStats.worst, performance.now() - a);
 }
 function wallFilms() {
   const m = LOB.me, here = lobRoom(m) === 'gal', now = performance.now(); let making = 0; for (const [w, f] of FILM) { if (!here || w.bad || !WALL.list.includes(w)) wallFilmDrop(w); else if (f.state === 'making') making++; } if (!here) return;
@@ -17808,7 +17809,7 @@ function sharpPut(rt, data, nx, ny) { // these letters into that picture
   U.uO.value.set(nx * 80 / rt.width, ny * 40 / rt.height, rt.height, Math.max(0, Math.log2(64 / cw / n) - (n > 1 ? 0.35 : 0.5))); U.uG.value = [nx, ny, n, 0]; const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(rt); try { renderer.render(SHARP.scn, SHARP.cam); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; }
 }
 async function sharpChip() { // 'ready' or 'off'. The prints in small pieces, the shader without waiting for the driver, and one small picture to see whether it draws truly
-  if (SHARP.chip !== 'none') return SHARP.chip; const gl = renderer.getContext(), lost = SAFE.lost, gone = () => lost !== SAFE.lost || gl.isContextLost(); if (!renderer.capabilities.isWebGL2 || SAFE.on || gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) < 95) return SHARP.chip = 'off'; SHARP.chip = 'making';
+  if (SHARP.chip !== 'none') return SHARP.chip; const gl = renderer.getContext(), lost = SAFE.lost, gone = () => lost !== SAFE.lost || gl.isContextLost(); if (SAFE.on) return 'off'; if (!renderer.capabilities.isWebGL2 || gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) < 95) return SHARP.chip = 'off'; SHARP.chip = 'making';
   try {
     const p = await BabelLetters.printSoon(BabelLetters.STD, startPause), mesh = sharpMake(p); await startPause(); const ok = await shadersFirst([mesh], null, 30000); if (gone()) { SHARP.chip = 'none'; return 'none'; }
     const q = sharpProgram(); if (!ok || !q || gl.getProgramParameter(q.program, gl.LINK_STATUS) === false) throw new Error('the shader cannot be had here: ' + (q ? gl.getProgramInfoLog(q.program) : 'none')); renderer.initTexture(SHARP.prints); await startPause(); if (gone()) { SHARP.chip = 'none'; return 'none'; }
@@ -17822,7 +17823,7 @@ function sharpBare() { for (const k of ['text', 'prints', 'mat']) if (SHARP[k]) 
 
 // ---------- one picture ----------
 // how large: a line of letters gets a whole number of dots or a half or a quarter of one, so that all are printed alike; the first such size that has as many dots as the screen shows
-function sharpSize(w, px) { const long = Math.max(w.across, w.down), top = Math.min(SHARP.cap, renderer.capabilities.maxTextureSize); let best = 0; for (let h = 0.25; h <= 52; h += h < 2 ? 0.25 : h < 4 ? 0.5 : h < 16 ? 1 : 2) { const S = Math.round(long * 40 * h); if (S > top && best) break; best = Math.min(S, top); if (S >= px) break; } return [Math.max(8, Math.round(best * w.across / long)), Math.max(8, Math.round(best * w.down / long))]; }
+function sharpSize(w, px) { const long = Math.max(w.across, w.down), top = Math.min(SHARP.cap, renderer.capabilities.maxTextureSize); let best = 0; for (let h = 0.25; h <= 52; h += h < 2 ? 0.25 : h < 4 ? 0.5 : h < 16 ? 1 : 2) { const S = Math.round(long * 40 * h); if (S > top && best) break; best = Math.min(S, top); if (S >= px * 1.25) break; }   /* a little finer than the screen, or its dots and the screen's take the edge off each other */ return [Math.max(8, Math.round(best * w.across / long)), Math.max(8, Math.round(best * w.down / long))]; }
 const sharpBytes = (W, H) => W * H * 4 * 4 / 3, sharpUsed = but => { let n = 0; for (const s of SHARP.list.values()) if (s !== but && s.rt) n += sharpBytes(s.rt.width, s.rt.height); return n; };
 function sharpFree(s, all) { // all: its letters, too
   if (s.mesh) { LD.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh.material.dispose(); s.mesh = null; LOB.bust++; } if (s.rt) { s.rt.dispose(); s.rt = null; } if (s.hand) { s.hand.dispose(); s.hand = null; } s.k = -1; s.alpha = 0; if (all) { s.dead = true; s.data = null; SHARP.list.delete(s.w); }
@@ -17839,7 +17840,7 @@ function sharpFit(s, now) { // a picture of the right size for it: made when it 
 // a chip that needs long for a frame of a GIF gets smaller ones from now on. The quickest of four counts: the others may have waited for the room itself
 function sharpTime(s) { const rt = s.rt, L = s.slow, t = performance.now(); if (!SHARP.free) chipDone(4000).then(() => { L.push(performance.now() - t); if (L.length !== 4) return; const ms = SHARP.stats.ms = Math.min(...L), long = Math.max(rt.width, rt.height); if (ms > 45 && !s.dead && s.rt === rt && long > 400) SHARP.cap = Math.max(384, Math.round(long * 0.7)); }); }
 async function sharpByHand(s) { // no shader: a drawing is drawn letter by letter as before, a GIF stays as it is
-  if (s.n > 1 || s.hand) return; const w = s.w, m = Math.max(w.across, w.down), S = renderer.capabilities.maxTextureSize >= 4096 ? 1024 : 512, cv = document.createElement('canvas'), per = w.across; cv.width = Math.round(S * w.across / m); cv.height = Math.round(S * w.down / m); s.hand = { dispose() { } }; const D = s.data;
+  if (s.hand) return; const w = s.w, m = Math.max(w.across, w.down), S = renderer.capabilities.maxTextureSize >= 4096 ? 1024 : 512, cv = document.createElement('canvas'), per = w.across; cv.width = Math.round(S * w.across / m); cv.height = Math.round(S * w.down / m); s.hand = { dispose() { } }; const D = s.data;
   await wallSlow(wallDraw(cv, (x, y) => D[((y / 40 | 0) * per + (x / 80 | 0)) * BM.PAGE + (y % 40) * 80 + x % 80], w.across, w.down, true)); if (s.dead || !LOB.on) return; const mip = renderer.capabilities.isWebGL2; s.hand = ldTexture(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter }); s.seen = 1; sharpHang(s, s.hand);
 }
 
@@ -17855,19 +17856,19 @@ function sharpWish() { // the pictures that fill enough of the screen, the large
   return L.sort((a, b) => b.area - a.area).slice(0, 2);
 }
 async function sharpRead(s) { // his book, once he has looked for half a second
-  SHARP.busy = true; s.state = 'reading'; const t0 = performance.now(); try { const r = await sharpLetters(s.w); if (r.err) throw new Error(r.err); if (r.same === false || r.no) { if (!s.dead || WALL.list.includes(s.w)) wallBad(s.w); sharpFree(s, true); return; } s.w.checked = true; if (s.dead) return; Object.assign(s, { data: r.data, n: r.n, d: r.d, of: r.of, total: r.d.reduce((a, b) => a + b, 0), state: 'read', took: performance.now() - t0 }); }
+  SHARP.busy = true; s.state = 'reading'; for (const q of [...SHARP.list.values()]) if (q !== s && q.away) { if (q.mesh) q.leave = true; else sharpFree(q, true); }   /* room for its letters */ const t0 = performance.now(); try { const r = await sharpLetters(s.w); if (r.err) throw new Error(r.err); if (r.same === false || r.no) { if (!s.dead || WALL.list.includes(s.w)) wallBad(s.w); sharpFree(s, true); return; } s.w.checked = true; if (s.dead) return; Object.assign(s, { data: r.data, n: r.n, d: r.d, of: r.of, total: r.d.reduce((a, b) => a + b, 0), state: 'read', took: performance.now() - t0 }); }
   catch (e) { s.w.dull = performance.now() + 20000; sharpFree(s, true); } finally { SHARP.busy = false; }
 }
 function sharpTick(now) { const t = performance.now(); try { sharpLook(now); } finally { SHARP.stats.tick = Math.max(SHARP.stats.tick, performance.now() - t); } }   // every picture of the lobby
 function sharpLook(now) {
-  const gl = renderer.getContext(); if (SHARP.lost !== SAFE.lost) { SHARP.lost = SAFE.lost; for (const s of SHARP.list.values()) { sharpFree(s); if (s.state === 'ok') s.state = 'read'; } sharpBare(); if (SHARP.chip !== 'making') SHARP.chip = 'none'; } if (gl.isContextLost() || !LD.scene) return;   // the chip dropped everything: the small pictures stand in, and this is made again
+  const gl = renderer.getContext(); if (SHARP.lost !== SAFE.lost) { SHARP.lost = SAFE.lost; for (const s of [...SHARP.list.values()]) { sharpFree(s, s.state === 'ok' && !s.data); if (s.state === 'ok') s.state = 'read'; } sharpBare(); if (SHARP.chip !== 'making') SHARP.chip = 'none'; } if (gl.isContextLost() || !LD.scene) return;   // the chip dropped everything: the small pictures stand in, and this is made again
   if (now - SHARP.t > 90) { SHARP.t = now; const L = sharpWish(), set = new Set(L.map(q => q.w)); for (const s of [...SHARP.list.values()]) if (!set.has(s.w)) { if (!s.away) s.away = now; if (s.bad || s.w.bad || !WALL.list.includes(s.w) || now - s.away > (s.rt ? 2500 : 8000)) { if (s.rt || s.hand && !s.w.bad) s.leave = true; else if (now - s.away > 8000 || s.w.bad || !s.data) sharpFree(s, true); } }
     for (const q of L) { let s = SHARP.list.get(q.w); if (s) { s.px = q.px; s.fine = q.fine; s.away = 0; s.leave = false; continue; } if (!q.w.dull || now > q.w.dull) SHARP.list.set(q.w, { w: q.w, i: q.i, px: q.px, fine: q.fine, state: 'seen', t: now, k: -1, n: 1, seen: 0, alpha: 0, away: 0, sizeT: 0 }); } }
   if (sheetCovers()) return;   // nobody sees the wall
   for (const s of SHARP.list.values()) {
     if (s.away && s.state === 'seen') { sharpFree(s, true); continue; }
     if (s.state === 'seen') { if (now - s.t > 450 && !SHARP.busy && (s.w.local || s.w.rows || s.w.tapped || wallKept.has(s.w) || !sharpThrift())) sharpRead(s); continue; }
-    if (s.state === 'read') { if (s.away || !s.fine) continue; if (SHARP.chip === 'none') sharpChip(); if (SHARP.chip === 'off') { s.state = 'ok'; sharpByHand(s); } else if (SHARP.chip === 'ready') s.state = 'ok'; continue; }
+    if (s.state === 'read') { if (s.away || !s.fine) continue; if (SHARP.chip === 'none' && !SAFE.on) sharpChip(); if (SHARP.chip === 'off' || SAFE.on) { s.state = 'ok'; if (s.n > 1) s.data = null; else sharpByHand(s); } else if (SHARP.chip === 'ready') s.state = 'ok'; continue; }
     if (s.state !== 'ok') continue;
     if (SHARP.chip === 'ready' && !s.leave && !s.away) try { sharpFit(s, now); if (s.n > 1) { const k = sharpFrame(s, now); if (k !== s.k) sharpDraw(s, k); } } catch (e) { SHARPLOG(e.message); SHARP.chip = 'off'; for (const q of SHARP.list.values()) sharpFree(q); sharpBare(); return; }
     if (s.mesh) { const to = s.leave ? 0 : 1, dt = Math.min(0.1, (now - (s.fadeT || now)) / 1000); s.fadeT = now; if (s.alpha !== to) { s.alpha = to ? Math.min(1, s.alpha + dt * 3.6) : Math.max(0, s.alpha - dt * 3.6); s.mesh.material.uniforms.uArt.value.y = s.alpha * s.alpha * (3 - 2 * s.alpha); s.mesh.material.transparent = s.alpha < 1; LOB.bust++; } else if (s.leave) { sharpFree(s); s.state = 'read'; s.leave = false; } }
@@ -19203,11 +19204,11 @@ const hvMeta = P => ({ w: P.gx, h: P.gy, n: HV.pic.n, d: HV.pic.times || 100 });
 // ---------- the picture in the frame, drawn on a canvas ----------
 function hvToned(k) { // the source of a frame in the greys its letters will have
   let c = HV.toned.get(k); if (c) return c; const p = HV.pic, W0 = p.kind === 'letters' ? p.nx : p.base.w, H0 = p.kind === 'letters' ? p.ny : p.base.h, m = (p.n > 1 ? 320 : 720) / Math.max(W0, H0), W = Math.max(8, Math.round(W0 * m)), H = Math.max(8, Math.round(H0 * m)); c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
-  if (p.kind === 'letters') { const o = wallShade((x, y) => p.at(k, x, y), p.nx * 80, p.ny * 40, W, H), id = g.createImageData(W, H); for (let i = 0; i < o.length; i++) { const v = wallTone(1 - o[i]); id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); }
+  if (p.kind === 'letters') { const o = wallShade((x, y) => p.at(k, x, y), p.nx * 80, p.ny * 40, W, H), id = g.createImageData(W, H); for (let i = 0; i < o.length; i++) id.data.set(wallDye(wallTone(1 - o[i])), i * 4); g.putImageData(id, 0, 0); }
   else {
     const s = p.canvas(k), M = p.base.M; g.imageSmoothingQuality = 'high'; if (!M) g.drawImage(s, 0, 0, W, H); else { const d = M[0] * M[3] - M[1] * M[2], a = M[3] / d, b = -M[1] / d, c2 = -M[2] / d, e = M[0] / d; g.setTransform(a * m, c2 * m, b * m, e * m, -(a * M[4] + b * M[5]) * m, -(c2 * M[4] + e * M[5]) * m); g.drawImage(s, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); }
     const Q = p.Q, span = Math.max(0.02, Q.white - Q.black), T2 = new Uint8Array(256); for (let i = 0; i < 256; i++) { let x = Math.max(0, Math.min(1, (i / 254 - Q.black) / span)); if (Q.gamma !== 1) x = Math.pow(x, 1 / Q.gamma); x = Math.max(0, Math.min(1, (x - 0.5) * Q.contrast + 0.5 + Q.bright)); T2[i] = Math.round(wallPrint(WALLBLACK * (Q.invert ? x : 1 - x))); }   // as in letterpic.js
-    const id = g.getImageData(0, 0, W, H), D = id.data; for (let i = 0; i < D.length; i += 4) { const v = D[i + 3] < 128 ? 250 : T2[(D[i] * 77 + D[i + 1] * 150 + D[i + 2] * 29) >> 8]; D[i] = D[i + 1] = D[i + 2] = v; D[i + 3] = 255; } g.putImageData(id, 0, 0);
+    const id = g.getImageData(0, 0, W, H), D = id.data; for (let i = 0; i < D.length; i += 4) { const v = D[i + 3] < 128 ? 1 : (T2[(D[i] * 77 + D[i + 1] * 150 + D[i + 2] * 29) >> 8] - 28) / 224; D[i] = 35 + 220 * v; D[i + 1] = 27 + 225 * v; D[i + 2] = 19 + 225 * v; D[i + 3] = 255; } g.putImageData(id, 0, 0);
   }
   HV.toned.set(k, c); return c;
 }
@@ -19215,7 +19216,7 @@ function hvPaint(c, P, C, letters) { // the whole inside of the frame: mat, edge
   const f = wallFit(P.gx, P.gy, P.style), m = Math.max(f.fw, f.fh), W = Math.round(C * f.fw / m), H = Math.round(C * f.fh / m), g = c.getContext('2d'); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = Math.round(f.box[0] * W), y = Math.round(f.box[1] * H), w = W - 2 * x, h = H - 2 * y, grey = v => `rgb(${v},${v},${v})`;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = grey(f.mat); g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = true; if (f.line) { const q = C / 320; g.fillStyle = grey(196); g.fillRect(x - q, y - q, w + 2 * q, h + 2 * q); }
   if (letters) { g.imageSmoothingQuality = letters.width > w ? 'high' : 'low'; g.drawImage(letters, x, y, w, h); return f; }
-  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = grey(HV.S.mat === 'black' ? Math.round(wallPrint(WALLBLACK)) : 250); g.fillRect(x, y, w, h); const t = hvToned(hvFrameOf(HV.shot)), R = P.R, kx = w / (P.gx * 80), ky = h / (P.gy * 40); g.imageSmoothingQuality = 'low';
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = `rgb(${wallDye(HV.S.mat === 'black' ? wallPrint(WALLBLACK) : 252).slice(0, 3).map(Math.round)})`; g.fillRect(x, y, w, h); const t = hvToned(hvFrameOf(HV.shot)), R = P.R, kx = w / (P.gx * 80), ky = h / (P.gy * 40); g.imageSmoothingQuality = 'low';
   if (P.to) { const T2 = P.to, B = HV.pic.base, sx = w / (P.gx * 640), sy = h / (P.gy * 640); g.transform(T2[0] * sx, T2[1] * sy, T2[2] * sx, T2[3] * sy, x + T2[4] * sx, y + T2[5] * sy); g.drawImage(t, 0, 0, B.w, B.h); } else g.drawImage(t, x + R[0] * kx, y + R[1] * ky, (R[2] - R[0]) * kx, (R[3] - R[1]) * ky); g.restore(); return f;
 }
 const hvShots = P => HV.pic.n > 1 ? BabelGal.filmPlan(hvMeta(P || HV.P)).shots : 1, hvFrameOf = s => HV.pic.n > 1 ? Math.floor(s * HV.pic.n / hvShots()) : 0;
@@ -19229,7 +19230,7 @@ const hvMake = { job: 0 }; async function hvMakeAll() {
       const gen = wallDraw(cv, hvAt(chars, P.gx), P.gx, P.gy, true); let t = performance.now(), r; do { r = gen.next(); if (performance.now() - t > 8) { await startPause(); if (stop()) return; t = performance.now(); } } while (!r.done); HV.still = { ver, cv }; HV.t.sharp = performance.now() - t0; HV.dirty = true; return;
     }
     const F = BabelGal.filmPlan(hvMeta(P)), z = Math.max(1, Math.min(4, P.gx * 80 / F.fw, Math.sqrt(5e6 / (F.fw * F.fh * F.shots)))), fw = Math.round(F.fw * z), fh = Math.round(F.fh * z)   /* finer than what is sent, as it will be seen from close by (lobby-sharp.js) */, L = Array.from({ length: F.shots }, (_, s) => (s + HV.shot) % F.shots);
-    for (let at = 0; at < L.length; at += 2) for (const [s, k, chars] of await Promise.all(L.slice(at, at + 2).map(async (s, h) => { const k = Math.floor(s * HV.pic.n / F.shots); return [s, k, await hvLetters(k, P, h, stop)]; }))) { if (!chars || stop()) return; HV.made.set(k, chars); const o = wallShade(hvAt(chars, P.gx), P.gx * 80, P.gy * 40, fw, fh), c = document.createElement('canvas'); c.width = fw; c.height = fh; const g = c.getContext('2d'), id = g.createImageData(fw, fh); for (let i = 0; i < o.length; i++) { const v = wallTone(1 - o[i]); id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); HV.shots[s] = { ver, cv: c }; HV.dirty = true; await hvRest(); } HV.t.sharp = performance.now() - t0;
+    for (let at = 0; at < L.length; at += 2) for (const [s, k, chars] of await Promise.all(L.slice(at, at + 2).map(async (s, h) => { const k = Math.floor(s * HV.pic.n / F.shots); return [s, k, await hvLetters(k, P, h, stop)]; }))) { if (!chars || stop()) return; HV.made.set(k, chars); const o = wallShade(hvAt(chars, P.gx), P.gx * 80, P.gy * 40, fw, fh), c = document.createElement('canvas'); c.width = fw; c.height = fh; const g = c.getContext('2d'), id = g.createImageData(fw, fh); for (let i = 0; i < o.length; i++) id.data.set(wallDye(wallTone(1 - o[i])), i * 4); g.putImageData(id, 0, 0); HV.shots[s] = { ver, cv: c }; HV.dirty = true; await hvRest(); } HV.t.sharp = performance.now() - t0;
   } catch (e) { if (!stop()) { logError('How it hangs: ' + e.message); hvTell('The picture could not be turned into letters.'); } }
 }
 const hvReady = () => HV.pic && HV.made && HV.made.ver === HV.ver && (HV.pic.n === 1 ? !!HV.still && HV.still.ver === HV.ver : HV.made.size >= Math.min(HV.pic.n, hvShots()));

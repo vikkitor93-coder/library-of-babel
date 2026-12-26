@@ -129,7 +129,7 @@ function safeLook(all) {
 }
 // before the first step: build all shaders behind the loading picture, draw once, check, and fall back if need be
 LK.warm = async say => {
-  if (!scene3) return; const gl = renderer.getContext(), wait = () => new Promise(r => setTimeout(r, 30)), t0 = performance.now();
+  if (!scene3) return; const gl = renderer.getContext(), wait = () => new Promise(r => setTimeout(r, 30)), t0 = performance.now(); while (gl.isContextLost() && performance.now() - t0 < 20000) await wait();   // the chip has just dropped everything: it knows no limits now
   SAFE.lim = { tex: gl.getParameter(gl.MAX_TEXTURE_SIZE), units: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), vary: gl.getParameter(gl.MAX_VARYING_VECTORS), samples: renderer.capabilities.isWebGL2 ? gl.getParameter(gl.MAX_SAMPLES) : 0 };
   if (/[?&]safe=1/.test(location.search) || LK.quality === 'Safe') goSafe('asked for', true); else if (!renderer.capabilities.isWebGL2) goSafe('no WebGL 2'); else if (SAFE.lim.units < 16 || SAFE.lim.tex < 4096) goSafe('small limits: ' + JSON.stringify(SAFE.lim));
   const pr = T.pr; T.pr = 0.3; resize();                                   // small pictures: this is about the shaders, not the pixels

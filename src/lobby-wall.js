@@ -20,6 +20,7 @@ const wallBytes = s => { if (typeof s !== 'string') return new Uint8Array(s); co
 // Its dots say how dark the letters are (wallInk), from none (white) to the darkest letters (black). But those are no more than seven tenths ink: in the player they are a dark grey, and so they are on
 // the wall. wallInked: the share of ink of letters that are so dark (measured in the player's own prints, letterpic.js); wallPrint: the grey (0..255) of such a share there; wallTone: of a dot (0..1)
 const WALLBLACK = 0.718, wallInked = o => o * (1.016 - 0.359 * o) + 0.05 * Math.pow(o, 8), wallPrint = c => 252 - 224 * c, wallTone = g => wallPrint(wallInked(1 - g));
+const wallDye = v => { const k = (v - 28) / 224; return [35 + 220 * k, 27 + 225 * k, 19 + 225 * k, 255]; };   // such a grey as ink on paper (the player's own colours): red, green, blue, all of it to be seen
 const wallGrey = (p, i) => (i & 1 ? p[i >> 1] & 15 : p[i >> 1] >> 4) / 15;      // two dots in a byte, the first in the high half; 0 black, 1 white
 // The style of a picture stands in the half byte that is left over at the end of its small picture when that has an odd number of dots: 1 + frame + 2 * edge. Older small
 // pictures have a 0 there, or no such half byte, and hang as they always did: { shape: false, edge: 'white' }. The store has the same less one as a field of its own (hang), and that goes first
@@ -163,7 +164,7 @@ async function filmMake(i, w, f) {
     const now = performance.now(); if (now - t > 4) { filmStats.worst = Math.max(filmStats.worst, now - a); filmStats.slices++; await startPause(); if (f.dead) return; t = a = performance.now(); }
   }
   const tex = new THREE.DataTexture(D, W, H, THREE.LuminanceFormat); { const mip = renderer.capabilities.isWebGL2; Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: mip, anisotropy: 4, unpackAlignment: 1 }); } tex.needsUpdate = true; for (let n = 0; n < 80 && !w.p && !f.dead; n++) await new Promise(r => setTimeout(r, 60));   /* how it hangs comes with the small picture */ await startPause(); if (f.dead || !LOB.on) { tex.dispose(); return; }
-  a = performance.now(); renderer.initTexture(tex); const mesh = wallFace(i, w, tex, (u, v) => [(rim + Math.max(0, Math.min(1, u)) * fw) / W, (H - ch + rim + Math.max(0, Math.min(1, v)) * fh) / H]); mesh.visible = false; LD.scene.add(mesh); Object.assign(f, { film, tex, mesh, cols, W, H, cw, ch, shot: -1, state: 'ok' }); filmStats.built++; filmStats.worst = Math.max(filmStats.worst, performance.now() - a);
+  a = performance.now(); renderer.initTexture(tex); const mesh = wallFace(i, w, tex, (u, v) => [(rim + Math.max(0, Math.min(1, u)) * fw) / W, (H - ch + rim + Math.max(0, Math.min(1, v)) * fh) / H]); mesh.material.uniforms.uArt = ldPicture(0, 1, true); mesh.visible = false; LD.scene.add(mesh); Object.assign(f, { film, tex, mesh, cols, W, H, cw, ch, shot: -1, state: 'ok' }); filmStats.built++; filmStats.worst = Math.max(filmStats.worst, performance.now() - a);
 }
 function wallFilms() {
   const m = LOB.me, here = lobRoom(m) === 'gal', now = performance.now(); let making = 0; for (const [w, f] of FILM) { if (!here || w.bad || !WALL.list.includes(w)) wallFilmDrop(w); else if (f.state === 'making') making++; } if (!here) return;

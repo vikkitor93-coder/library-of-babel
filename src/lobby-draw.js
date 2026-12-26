@@ -25,12 +25,12 @@ void main() {
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
-uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4], uArt; uniform float uMode;   // uArt: a picture on the wall (1), its opacity, which size of it is read. uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
+uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4], uArt; uniform float uMode;   // uArt: a picture on the wall (1), its opacity, which size of it is read, greys to be shown as ink on paper (1). uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
   if (uMode > 1.5) { float r = length(vN.xy); r = max(0.0, 1.0 - r); gl_FragColor = vec4(vC * uGlow.z * r * r * r, 1.0); return; }
-  vec4 t = texture2D(tA, vU.xy, uArt.z); vec3 alb = mix(lin(t.rgb), vec3(1.0), uArt.x) * vC;   // a picture: the room lights white paper, and the ink takes its share of that at the end. So the greys stand to the paper as they do in the player, by day and at night
+  vec4 t = texture2D(tA, vU.xy, uArt.z); if (uArt.w > 0.5) t.rgb = mix(vec3(0.137, 0.106, 0.075), vec3(1.0, 0.988, 0.957), (t.r - 0.11) / 0.878); vec3 alb = mix(lin(t.rgb), vec3(1.0), uArt.x) * vC;   // a picture: the room lights white paper, and the ink takes its share of that at the end. So the greys stand to the paper as they do in the player, by day and at night
   vec2 e = texture2D(tL, vU.zw).ra * vE; e *= e * ${LD.S.toFixed(1)}; e *= 0.62 + 0.50 * smoothstep(vec2(0.08), vec2(1.10), e);     // shade a little deeper, open light as it is
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float nv = clamp(dot(N, V), 0.0, 1.0), rough = vM.y, metal = vM.z;
   vec3 E = e.x * uDay + e.y * uLamp + uNight * (0.30 + 0.70 * min(1.3, e.x)), col = alb * (1.0 - metal) * E;
@@ -111,7 +111,7 @@ function ldGeometry(list) { // pieces -> one shape
   let n = 0; for (const q of list) n += q.n; const g = new THREE.BufferGeometry(); for (const [k, sz, T, norm] of [['position', 3, Float32Array], ['uv', 2, Float32Array], ['luv', 2, Float32Array], ['normal', 4, Int8Array, true], ['col', 4, Uint8Array, true], ['mat', 4, Uint8Array, true], ['li', 4, Uint8Array, true]]) { const d = new T(n * sz); let at = 0; for (const q of list) { d.set(q[k], at); at += q.n * sz; } g.setAttribute(k, new THREE.BufferAttribute(d, sz, !!norm)); }
   g.computeBoundingBox(); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
 }
-const LDPLAIN = { value: new THREE.Vector4(0, 1, 0, 0) }, ldPicture = (bias, alpha) => ({ value: new THREE.Vector4(1, alpha == null ? 1 : alpha, bias || 0, 0) });
+const LDPLAIN = { value: new THREE.Vector4(0, 1, 0, 0) }, ldPicture = (bias, alpha, dye) => ({ value: new THREE.Vector4(1, alpha == null ? 1 : alpha, bias || 0, dye ? 1 : 0) });
 function ldMaterial(tex, room, o) {
   const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uOff: { value: new THREE.Vector2() }, uWay: U.uWay, uArt: LDPLAIN }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
   const m = new THREE.ShaderMaterial(Object.assign({ uniforms: u, vertexShader: LD_VS, fragmentShader: low ? LD_FS.replace('textureCubeLodEXT(tE, vP + R * d - uBC, rough < 0.12 ? 2.3 : rough * 7.0)', 'textureCube(tE, vP + R * d - uBC)') : LD_FS, extensions: { shaderTextureLOD: true } }, o && o.m)); return m;
