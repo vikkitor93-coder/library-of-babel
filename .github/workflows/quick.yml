@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -40,7 +40,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only word-lying,word-phone --shard ${{ matrix.part }}/2 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only comments,seek,search-phone,search-lying,search-tablet,search-pc,word-phone,word-lying,word-tablet,word-pc,pinch-phone,pinch-wide,pinch-tablet,immersive,ui,easyread,titles,site,door,found-worker,found-phone,share-pages,share-store,front-type,front-read,front-codes,profile-keys,profile-phone,numbers,rows,address,run,lens,first-open,coll-phone,smoke,realbooks-phone,mybooks --shard ${{ matrix.part }}/12 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash

@@ -13,6 +13,19 @@ const SK = { on: false, list: false, q: '', n: 0, parts: [], cur: -1, from: null
 }
 const skEl = $('rSeek'), skCount = n => BM.fmtInt(n) + (n === 1 ? ' place' : ' places');
 
+// ---------- words in their own letters (ownletters.js): {c~kniga} on the page is drawn as the word itself. Without that module every page is what it is ----------
+const skMarks = l => typeof SCRIPTS !== 'undefined' && l.includes('~') ? SCRIPTS.line(l) : [], skDrawn = l => typeof SCRIPTS !== 'undefined' && SCRIPTS.show() ? skMarks(l).filter(p => SCRIPTS.can(p.s, p.t)) : [];   // [{ a, b, t }]: letters a to b stand for t
+const skLine = (C, row) => { const a = row * BM.COLS, e = a + BM.COLS; for (let i = a; i < e; i++) if (C[i] === 91) return BM.textOf(C, a, e); return ''; };   // a line of the book, if it has a brace in it
+function skMarkAt(C, s) { const row = Math.floor(s / BM.COLS), a = row * BM.COLS, m = skMarks(skLine(C, row)).find(p => s >= a + p.a && s < a + p.b); return m ? { t: m.t, s: a + m.a, e: a + m.b } : null; }
+const skSpell = t => { const f = frontFold(t); return frontCant(t).length ? f.replace(/[?*]/g, '\x01') : f; };   // \x01: a letter that no spelling gives back; nothing typed can meet it
+async function skOwn(b) { // every such word of the book: its place, the word, its spelling and the one with bare letters. In short pieces of time
+  if (typeof SCRIPTS === 'undefined') return null; const C = b.content, A = [], B = [], T = [], W = [], V = []; let t0 = performance.now();
+  for (let i = 0; i < BM.N - 4; i++) { if (C[i] !== 91 || C[i + 2] !== 94) continue; const row = Math.floor(i / BM.COLS), a = row * BM.COLS; for (const p of skMarks(BM.textOf(C, a, a + BM.COLS))) { A.push(a + p.a); B.push(a + p.b); T.push(p.t); W.push(skSpell(p.t)); V.push(skSpell(skBare(p.t))); } i = a + BM.COLS - 1; if (performance.now() - t0 > 7) { await new Promise(r => setTimeout(r, 0)); if (st.book !== b) return null; t0 = performance.now(); } }
+  return A.length ? { A, B, T, W, V } : null;
+}
+// a cut-out of the book as text: the marks turned back, and nothing left of one that was cut through
+const skNice = s => { s = s.replace(/^[^{}\s]*\}/, '').replace(/\{[a-zA-Z]~[^}\s]*$/, ''); return typeof SCRIPTS !== 'undefined' && SCRIPTS.show() ? SCRIPTS.text(s) : s; };
+
 // ---------- what is looked for ----------
 // the same text in the ways a page may spell it: spelled out as the books here do it (K\u00f6ln = Koeln), and with the bare letters (Koln)
 const skBare = s => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[\u00f8\u00d8]/g, c => c === '\u00f8' ? 'o' : 'O');
@@ -33,13 +46,13 @@ async function skSoft(b) {
   return out.length ? Uint32Array.from(out) : null;
 }
 // the letters of the book go to the worker once. b.sk: { key, soft }
-function skReady(b) { return b.sk || (b.sk = (async () => { const soft = await skSoft(b), key = 'b' + (++SK.keys); await call('seek', { key, content: b.content, soft, cut: skDict(b) }); return { key, soft: !!soft }; })()); }
+function skReady(b) { return b.sk || (b.sk = (async () => { const soft = await skSoft(b), own = await skOwn(b), key = 'b' + (++SK.keys); b.skOwn = own; await call('seek', { key, content: b.content, soft, cut: skDict(b), own: own && { A: own.A, B: own.B, W: own.W, V: own.V } }); return { key, soft: !!soft || !!own && own.V.some((v, i) => v !== own.W[i]) }; })()); }
 async function skAsk(b, text) {
   for (let n = 0; ; n++) { const k = await skReady(b), r = await call('seek', { key: k.key, forms: skForms(text, k.soft), exact: SK.exact, words: SK.words }); if (!r.need || n) return r; b.sk = null; }   // need: the worker was started anew
 }
 // letters this library has none for (Chinese, say) stand as ? on every page. In a text of the shelf the real letters are known: there they are looked for
 function skReal(b, text) {
-  if (!skTrue(b)) return []; const F = flowMake(b.fb), q = text.replace(/\s+/g, ' ').trim().toLowerCase(), out = [];
+  const q = text.replace(/\s+/g, ' ').trim().toLowerCase(), out = [], own = b.skOwn; if (own) own.T.forEach((t, i) => { if (t.toLowerCase().includes(q)) out.push(own.A[i], own.B[i]); }); if (out.length || !b.fb || !b.fb.src) return Uint32Array.from(out); const F = flowMake(b.fb);
   F.blocks.forEach((x, i) => { if (x.toc) return; const t = x.t.toLowerCase(); if (t.length !== x.t.length) return; for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + q.length)) { const S = skSpots(b, i); if (!S) return; const a = S.T.findIndex(v => v >= at); let z = a; while (z + 1 < S.T.length && S.T[z + 1] < at + q.length) z++; if (a >= 0 && S.P[z] >= S.P[a]) out.push(S.P[a], S.P[z] + 1); } });
   return Uint32Array.from(out);
 }
@@ -50,16 +63,14 @@ const skStart = x => x.at ? x.at.length ? x.at[0] : BM.N : x.s;
 // A volume of a dictionary has two columns of 38 letters on a page (dict-book.js), and its articles are the blocks of the reading view (x.a: which one; spots: where each begins). Its lines end
 // where words end, and a line of one column does not go on in the other
 const skDict = b => !!(b.fb && b.fb.spots && b.fb.arts), skTrue = b => !!b.fb && (!!b.fb.src || skDict(b));   // skTrue: the real letters of the text are known
-function skColumn(C, p, off, n) { // the places of the next n letters down the column, and on into the next one
-  const out = []; let y = off / BM.COLS | 0, c = off % BM.COLS >= 40 ? 1 : 0; while (out.length < n && p < BM.PAGES) { const a = p * BM.PAGE + y * BM.COLS + c * 42; for (let x = 0; x < 38; x++) if (C[a + x]) out.push(a + x); if (++y >= BM.LINES) { y = 2; if (++c > 1) { c = 0; p++; } } } out.length = Math.min(out.length, n); return out;
+function skColumn(C, p, off, n) { // the next n letters down the column, and on into the next one, as the library spells them: [codes, places]. A word in its own letters has its place at the beginning of its mark
+  const L = [], at = []; let y = off / BM.COLS | 0, c = off % BM.COLS >= 40 ? 1 : 0;
+  while (L.length < n && p < BM.PAGES) { const row = p * BM.LINES + y, a = row * BM.COLS + c * 42, D = skMarks(skLine(C, row)); for (let x = 0; x < 38; x++) { const m = D.find(q => q.a === c * 42 + x); if (m) { for (const f of frontFold(m.t)) if (f !== ' ') { L.push(f.charCodeAt(0)); at.push(a + x); } x = m.b - c * 42 - 1; } else if (C[a + x]) { L.push(C[a + x] + 32); at.push(a + x); } } if (++y >= BM.LINES) { y = 2; if (++c > 1) { c = 0; p++; } } }
+  return [L, at];
 }
 function skArticle(b, x) { // the letters of an article: what the page has no letter for is left out there, so the two are laid side by side and joined again after a gap
-  if (x.a == null) return null; const at = [], f = frontFold(x.t, at), F = []; for (let j = 0; j < f.length; j++) if (f[j] !== ' ') F.push(j); const C = b.content, L = skColumn(C, b.fb.spots[x.a][0], b.fb.spots[x.a][1], F.length + 40), P = [], T = [], same = (i, j) => i < L.length && j < F.length && C[L[i]] + 32 === f.charCodeAt(F[j]);
-  const A = b.fb.arts[x.a]; let i = 0, j = 0;
-  if (A.latin && A.latin !== A.word && frontCant(A.word).length) { // the head stands on the page in Latin letters only: they are dealt out over the word as it is really written, and the bracket after it is passed over
-    const W = [], n = A.head.replace(/ /g, '').length; for (let q = 0; q < x.h; q++) if (x.t[q] !== ' ') W.push(q); for (; i < n && i < L.length; i++) { P.push(L[i]); T.push(W[i === n - 1 ? W.length - 1 : Math.floor(i * W.length / n)]); } const from = x.h + A.latin.length + 3; while (j < F.length && at[F[j]] < from) j++;
-  }
-  while (i < L.length && j < F.length) { if (same(i, j)) { P.push(L[i++]); T.push(at[F[j++]]); continue; } let d = 1; for (; d < 60; d++) { let q = 0; while (q < 4 && same(i, j + d + q)) q++; if (q === 4) { j += d; break; } q = 0; while (q < 4 && same(i + d + q, j)) q++; if (q === 4) { i += d; break; } } if (d === 60) break; }
+  if (x.a == null) return null; const from = [], f = frontFold(x.t, from), F = []; for (let j = 0; j < f.length; j++) if (f[j] !== ' ') F.push(j); const [L, at] = skColumn(b.content, b.fb.spots[x.a][0], b.fb.spots[x.a][1], F.length + 40), P = [], T = [], same = (i, j) => i < L.length && j < F.length && L[i] === f.charCodeAt(F[j]);
+  for (let i = 0, j = 0; i < L.length && j < F.length;) { if (same(i, j)) { P.push(at[i++]); T.push(from[F[j++]]); continue; } let d = 1; for (; d < 60; d++) { let q = 0; while (q < 4 && same(i, j + d + q)) q++; if (q === 4) { j += d; break; } q = 0; while (q < 4 && same(i + d + q, j)) q++; if (q === 4) { i += d; break; } } if (d === 60) break; }
   return P.length ? { P, T } : null;
 }
 // every letter of a block that is not a blank: P = its place in the book, T = its place in the block's text. null: the block cannot be matched (the contents)
@@ -84,22 +95,27 @@ function skWrap(el, R) {
 }
 function skStrip(root, cls) { const P = new Set(); root.querySelectorAll('mark.' + cls).forEach(m => { P.add(m.parentNode); m.replaceWith(...m.childNodes); }); P.forEach(p => p.normalize()); }
 const skHits = () => { const p = SK.parts.find(x => x.k === SK.k); return p ? p.hits : null; };
-// letters from .. to of the book, cut to page p, as places in the text of a page as it is drawn (40 lines with a line break after each), without the blanks at the ends of the lines
-function skOnPage(C, p, s, e) {
-  const s0 = p * BM.PAGE, out = []; s = Math.max(s, s0); e = Math.min(e, s0 + BM.PAGE);
-  for (let l = Math.floor((s - s0) / BM.COLS); s < e; l++) { const end = Math.min(e, s0 + (l + 1) * BM.COLS); let a = s, z = end; while (a < z && !C[a]) a++; while (z > a && !C[z - 1]) z--; if (z > a) out.push([a - s0 + l, z - s0 + l]); s = end; } return out;
+// letters from .. to of the book, cut to page p, as places in the text of a page as it is drawn (40 lines with a line break after each), without the blanks at the ends of the lines. A word in its own
+// letters has another length than its mark: X.D = those of a line, X.at = where the line begins in what is drawn
+function skLook(C, p) { const at = [], D = []; let n = 0; for (let l = 0; l < BM.LINES; l++) { const m = skDrawn(skLine(C, p * BM.LINES + l)); at.push(n); D.push(m); n += BM.COLS + 1; for (const q of m) n += q.t.length - (q.b - q.a); } return { at, D }; }
+function skCol(D, c, end) { let j = c; for (const q of D) { if (c >= q.b) j += q.t.length - (q.b - q.a); else if (c > q.a) return j + (end ? q.a + q.t.length - c : q.a - c); } return j; }   // letter c of a line -> its place in the drawn line; inside a mark: the beginning or the end of the word
+function skOnPage(C, p, s, e, X) {
+  const s0 = p * BM.PAGE, out = []; X = X || skLook(C, p); s = Math.max(s, s0); e = Math.min(e, s0 + BM.PAGE);
+  for (let l = Math.floor((s - s0) / BM.COLS); s < e; l++) { const r = s0 + l * BM.COLS, end = Math.min(e, r + BM.COLS); let a = s, z = end; while (a < z && !C[a]) a++; while (z > a && !C[z - 1]) z--; if (z > a) out.push([X.at[l] + skCol(X.D[l], a - r), X.at[l] + skCol(X.D[l], z - r, true)]); s = end; } return out;
 }
 function skPage(pre, p) { // a page of the book: #pageText, or one of the two of an opening
-  if (!SK.on || !SK.n) return; const H = skHits(); if (!H) return; const n = H.length / 2, s0 = p * BM.PAGE, C = st.book.content, R = []; let i = skFind(n, m => H[2 * m + 1] <= s0);
-  for (; i < n && H[2 * i] < s0 + BM.PAGE; i++) for (const [a, z] of skOnPage(C, p, H[2 * i], H[2 * i + 1])) R.push([a, z, 'sk' + (i === SK.here ? ' on' : ''), i]); skWrap(pre, R);
+  if (!SK.on || !SK.n) return; const H = skHits(); if (!H) return; const n = H.length / 2, s0 = p * BM.PAGE, C = st.book.content, R = [], X = skLook(C, p); let i = skFind(n, m => H[2 * m + 1] <= s0);
+  for (; i < n && H[2 * i] < s0 + BM.PAGE; i++) for (const [a, z] of skOnPage(C, p, H[2 * i], H[2 * i + 1], X)) R.push([a, z, 'sk' + (i === SK.here ? ' on' : ''), i]); skWrap(pre, R);
 }
-// the text of a block as the reading view shows it is a little shorter: two dashes are one there, three dots one sign. Places in t -> places in what is shown
-function skShown(t, shown) { const M = new Uint32Array(t.length + 1); let j = 0, i = 0; while (i < t.length) { let n = 1; if (t[i] === '-' && shown[j] === '\u2014') { n = 0; while (n < 3 && t[i + n] === '-') n++; } else if (t[i] === '.' && shown[j] === '\u2026') n = 3; for (let q = 0; q < n; q++) M[i + q] = j; i += n; j++; } M[t.length] = j; return M; }
+// the text of a block as the reading view shows it is a little shorter: two dashes are one there, three dots one sign, a mark is the word it stands for. Places in t -> places in what is shown
+function skShown(t, shown) { const M = new Uint32Array(t.length + 1), D = skDrawn(t); let j = 0, i = 0, d = 0; while (i < t.length) { if (D[d] && D[d].a === i) { for (; i < D[d].b; i++) M[i] = j; j += D[d++].t.length; continue; } let n = 1; if (t[i] === '-' && shown[j] === '\u2014') { n = 0; while (n < 3 && t[i + n] === '-') n++; } else if (t[i] === '.' && shown[j] === '\u2026') n = 3; for (let q = 0; q < n; q++) M[i + q] = j; i += n; j++; } M[t.length] = j; return M; }
 const skText = el => { let t = ''; const W = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = W.nextNode(); n; n = W.nextNode()) if (!n.parentNode.classList.contains('pm')) t += n.data; return t; };
 // from which to which of its letters letters s .. e of the book are (in a dictionary their places do not always rise)
 function skSpan(S, s, e) { const n = S.P.length; if (S.up === undefined) S.up = S.P.every((p, i) => !i || p > S.P[i - 1]); if (S.up) return [skFind(n, m => S.P[m] < s), skFind(n, m => S.P[m] < e) - 1]; let a = S.P.findIndex(p => p >= s && p < e), z = a; if (a < 0) return [0, -1]; while (z + 1 < n && S.P[z + 1] >= s && S.P[z + 1] < e) z++; return [a, z]; }
+// the end of letter k of a text, with the signs that stand on it (vowels of the Indian scripts, accents)
+const skTail = (t, k) => { let q = k + 1; while (q < t.length && /\p{M}/u.test(t[q])) q++; return q; };
 // a stretch of the book inside block i: where it stands in the text on the screen, or null
-function skInBlock(b, i, s, e, M) { const S = skSpots(b, i); if (!S) return null; const [a, z] = skSpan(S, s, e); return z < a ? null : [M[S.T[a]], M[S.T[z] + 1] > M[S.T[z]] ? M[S.T[z] + 1] : M[S.T[z]] + 1]; }
+function skInBlock(b, i, s, e, M) { const S = skSpots(b, i); if (!S) return null; const [a, z] = skSpan(S, s, e); if (z < a) return null; const q = skTail(skFlowOf(b).blocks[i].t, S.T[z]); return [M[S.T[a]], M[q] > M[S.T[z]] ? M[q] : M[S.T[z]] + 1]; }
 function skPart(sec) { // one part of the reading view (the browser lays out only those near the screen, and only those get marks)
   if (sec._sk === SK.ver) return; sec._sk = SK.ver; const H = skHits(), b = st.book, n = H.length / 2;
   if (skDict(b)) { // which places lie in which article is worked out once for what was found
@@ -161,9 +177,9 @@ if (window.visualViewport) { visualViewport.addEventListener('resize', skFit); v
 const skAt = i => { for (const p of SK.parts) { const n = p.hits.length / 2; if (i < n) return { part: p, i, s: p.hits[2 * i], e: p.hits[2 * i + 1] }; i -= n; } return null; };
 // the words around a place: with the real letters where the text is known, else as they stand on the page
 function skSnip(h) {
-  if (h.part.k !== SK.k) return h.part.snip && h.part.snip[h.i] || (skFar(h), ['', '', '\u2026']); const b = st.book, C = b.content, i = skTrue(b) ? skBlock(b, h.s) : -1, x = i >= 0 && skFlowOf(b).blocks[i], S = x && !x.toc && skSpots(b, i), tidy = s => s.replace(/\s+/g, ' ');
-  const span = S && skSpan(S, h.s, h.e); if (S && span[1] >= span[0]) { const a = S.T[span[0]], z = S.T[span[1]] + 1; return [tidy(x.t.slice(Math.max(0, a - 60), a)), tidy(x.t.slice(a, Math.min(z, a + 160))), tidy(x.t.slice(z, z + 120))]; }
-  return [tidy(BM.textOf(C, Math.max(0, h.s - 60), h.s)), tidy(BM.textOf(C, h.s, Math.min(h.e, h.s + 160))), tidy(BM.textOf(C, h.e, Math.min(BM.N, h.e + 120)))];
+  if (h.part.k !== SK.k) return h.part.snip && h.part.snip[h.i] && h.part.snip[h.i].map(skNice) || (skFar(h), ['', '', '\u2026']); const b = st.book, C = b.content, i = skTrue(b) ? skBlock(b, h.s) : -1, x = i >= 0 && skFlowOf(b).blocks[i], S = x && !x.toc && skSpots(b, i), tidy = s => s.replace(/\s+/g, ' ');
+  const span = S && skSpan(S, h.s, h.e); if (S && span[1] >= span[0]) { const a = S.T[span[0]], z = skTail(x.t, S.T[span[1]]); return [tidy(x.t.slice(Math.max(0, a - 60), a)), tidy(x.t.slice(a, Math.min(z, a + 160))), tidy(x.t.slice(z, z + 120))]; }
+  return [tidy(skNice(BM.textOf(C, Math.max(0, h.s - 60), h.s))), tidy(skNice(BM.textOf(C, h.s, Math.min(h.e, h.s + 160)))), tidy(skNice(BM.textOf(C, h.e, Math.min(BM.N, h.e + 120))))];
 }
 // the words around a place in another volume come from the worker, for the rows that are on the screen
 function skFar(h) { const p = h.part, A = p.want || (p.want = []); if (p.snip === null || A.includes(h.i)) return; A.push(h.i); if (A.length > 1) return; setTimeout(async () => { const I = p.want.slice(), r = await call('seek', { key: p.key, around: I.map(i => [p.hits[2 * i], p.hits[2 * i + 1]]) }).catch(() => ({})); if (r.snip) I.forEach((i, n) => { p.snip[i] = r.snip[n]; }); p.want = []; if (r.snip && SK.parts.includes(p)) skRows(); }, 40); }
@@ -185,7 +201,7 @@ async function skNow() {
   SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
   const put = () => { if (!on()) return false; SK.parts = parts; SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); SK.cur = SK.here = -1; if (SK.n) { skAgain(); } else skClean(); skPaint(); $('skOut').scrollTop = 0; skRows(); return true; };
   try {
-    const cant = frontCant(text).filter(c => /[\p{L}\p{N}]/u.test(c)), H = cant.length ? skReal(b, text) : (await skAsk(b, text)).hits; if (!on()) return; SK.none = cant.length && !H.length ? 'This library has no letter for ' + cant.slice(0, 4).join(' ') + '. On its pages it stands as a question mark.' : '';
+    const cant = frontCant(text).filter(c => /[\p{L}\p{N}]/u.test(c)), H = cant.length ? (await skReady(b), skReal(b, text)) : (await skAsk(b, text)).hits; if (!on()) return; SK.none = cant.length && !H.length ? 'This library has no letter for ' + cant.slice(0, 4).join(' ') + '. On its pages it stands as a question mark.' : '';
     parts = [{ k: k0, hits: H, snip: null }]; SK.busy = !!vols; SK.ms = Math.round(performance.now() - t0); put(); if (vols) skRest(b, vols, k0, text, parts, on);
   } catch (e) { skFail(e, on); }
 }
@@ -250,4 +266,4 @@ window.addEventListener('keydown', e => {
   if (!SK.on || navStack[navStack.length - 1] !== 'reader' || e.target.matches && e.target.matches('input,textarea,select')) return;
   if (k === 'enter' && !(e.target.matches && e.target.matches('button,a')) || k === 'f3') { e.preventDefault(); e.stopImmediatePropagation(); skStep(e.shiftKey ? -1 : 1); }
 }, true);
-window.BabelSeek = { SK, open: skOpen, close: skClose, go: skGo, step: skStep, back: skReturn, now: skNow, at: skAt, snip: skSnip, spots: skSpots, block: skBlock, forms: skForms };
+window.BabelSeek = { SK, look: skLook, onPage: skOnPage, markAt: skMarkAt, open: skOpen, close: skClose, go: skGo, step: skStep, back: skReturn, now: skNow, at: skAt, snip: skSnip, spots: skSpots, block: skBlock, forms: skForms };

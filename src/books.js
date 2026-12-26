@@ -46,7 +46,7 @@ $('shDown').onclick = () => shelfAt && openShelf(Object.assign({}, shelfAt, { sh
 // =====================================================================
 // reader
 // =====================================================================
-let zoomed = false, faceW = 0;
+let zoomed = false, pageNear = null, faceW = 0;   // pageNear: how near two fingers have brought the page { fs, lh } (pinch.js)
 const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
 async function openBookAt(c, opt) {
   opt = opt || {};
@@ -108,7 +108,8 @@ function fitPage() {
   if (!faceW) faceW = faceWidth();
   const MX = 28, MY = 76, W = pg.clientWidth - 26, H = pg.clientHeight - 24; let fs, lh;   // margins of the leaf, running head and foot
   pg.classList.toggle('zoom', zoomed);
-  if (zoomed) { fs = Math.max(15, Math.min(19, (W - MX) / (BM.COLS * faceW) * 1.5)); lh = 1.42; }
+  if (zoomed && pageNear) { fs = pageNear.fs; lh = pageNear.lh; }
+  else if (zoomed) { fs = Math.max(15, Math.min(19, (W - MX) / (BM.COLS * faceW) * 1.5)); lh = 1.42; }
   else {
     const byW = Math.min(19, (W - MX) / (BM.COLS * faceW)), byH = (H - MY) / (BM.LINES * 1.24);
     if (byH >= Math.min(byW * 0.7, 9.6)) { fs = Math.min(byW, byH); lh = Math.max(1.24, Math.min(1.62, (H - MY) / (BM.LINES * fs))); } else { fs = Math.min(byW, 15); lh = 1.42; }
@@ -119,7 +120,7 @@ function fitPage() {
 function zoomAtPoint(on, x, y) { // zoom in or out, keeping the tapped place (or the marked passage, or the middle) in view
   const pg = $('page'), pre = $('pageText'), r = pre.getBoundingClientRect(), v = pg.getBoundingClientRect(), m = x == null && on ? pre.querySelector('mark') : null, q = m && m.getBoundingClientRect();
   const px = q ? q.left + Math.min(q.width, 60) / 2 : x == null ? v.left + v.width / 2 : x, py = q ? q.top + q.height / 2 : y == null ? v.top + v.height / 2 : y, u = (px - r.left) / r.width, w = (py - r.top) / r.height;
-  zoomed = on; $('rZoom').classList.toggle('on', on); fitPage(); if (!on) { pg.scrollTo(0, 0); return; }
+  zoomed = on; pageNear = null; $('rZoom').classList.toggle('on', on); fitPage(); if (!on) { pg.scrollTo(0, 0); return; }
   const n = pre.getBoundingClientRect(); pg.scrollTo(pg.scrollLeft + n.left + u * n.width - (v.left + v.width / 2), pg.scrollTop + n.top + w * n.height - (v.top + v.height / 2));
 }
 // turning: from a right-hand page to the next the leaf goes over; to the facing page the book slides across
@@ -157,7 +158,7 @@ if (window.FONTS_READY) FONTS_READY.then(() => { faceW = 0; if (st.book) fitPage
 (function swipe() {
   let sx = 0, sy = 0, on = false, tapT = 0, tapX = 0, tapY = 0; const pg = $('page');
   pg.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; on = true; });
-  pg.addEventListener('pointerup', e => { if (!on || !st.book) return; on = false; const dx = e.clientX - sx, dy = e.clientY - sy, t = e.timeStamp;
+  pg.addEventListener('pointerup', e => { if (!on || !st.book) return; on = false; if (PINCH.busy) return; const dx = e.clientX - sx, dy = e.clientY - sy, t = e.timeStamp;
     if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; if (!wdMouseWord(e)) zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
     if (!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) showPage(st.book.page + (dx < 0 ? 1 : -1), true); });
 })();
@@ -181,7 +182,7 @@ function spreadSet(on) { // off again: the view that lay under it, untouched; af
 function spreadInto(p, u, v) {
   spreadShow(false);
   if (RV.on) { RV.stay = null; easyAt(p); requestAnimationFrame(() => requestAnimationFrame(() => { const m = $('pm' + p), n = [...flowEl.querySelectorAll('.pm')].find(x => +x.id.slice(2) > p); if (!m || !RV.on) return; const h = n ? n.getBoundingClientRect().top - m.getBoundingClientRect().top : flowEl.clientHeight; flowEl.scrollTop += Math.max(0, v * h - flowEl.clientHeight / 2); })); return; }
-  showPage(p); zoomed = true; $('rZoom').classList.add('on'); fitPage(); const pg = $('page'), n = $('pageText').getBoundingClientRect(), w = pg.getBoundingClientRect(); pg.scrollTo(pg.scrollLeft + n.left + u * n.width - (w.left + w.width / 2), pg.scrollTop + n.top + v * n.height - (w.top + w.height / 2));
+  showPage(p); zoomed = true; pageNear = null; $('rZoom').classList.add('on'); fitPage(); const pg = $('page'), n = $('pageText').getBoundingClientRect(), w = pg.getBoundingClientRect(); pg.scrollTo(pg.scrollLeft + n.left + u * n.width - (w.left + w.width / 2), pg.scrollTop + n.top + v * n.height - (w.top + w.height / 2));
 }
 // ---------- the zoom levels: Normal, Both pages, Whole book (wholebook.js: every page in a grid, so that a drawing over many pages shows whole) ----------
 const WB = { on: false, across: 20, cover: null, view: null, r: null, raf: 0, ptr: new Map(), moved: false, pinch: 0 }, wbCv = $('wbCanvas');
@@ -229,7 +230,7 @@ window.addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'o' || e.r
 {
   let sx = 0, sy = 0;
   spEl.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; SP.swiped = false; });
-  spEl.addEventListener('pointerup', e => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { SP.swiped = true; spreadGo(spLeft(SP.p) + (dx < 0 ? 2 : -1)); } });
+  spEl.addEventListener('pointerup', e => { if (PINCH.busy) { SP.swiped = true; return; } const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { SP.swiped = true; spreadGo(spLeft(SP.p) + (dx < 0 ? 2 : -1)); } });
   spEl.addEventListener('click', e => { if (SP.swiped) return; const lf = e.target.closest('.leaf'); if (!lf || lf.style.visibility === 'hidden') return; const r = lf.querySelector('pre').getBoundingClientRect(), f = x => Math.max(0, Math.min(1, x)); spreadInto(+lf.dataset.p, f((e.clientX - r.left) / r.width), f((e.clientY - r.top) / r.height)); });
 }
 
