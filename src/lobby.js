@@ -33,7 +33,7 @@ async function lobReady(say) { // everything, up to the first picture
   await lobRun(ldSteps(B, LOB.light), 'buffers'); ldBooks([...LOB.put.keys()]); LD.cam = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 60); LD.cam.rotation.order = 'YXZ'; await lobRun(mirBuild(), 'the glass'); lobClock(true); LOB.times.buffers = Math.round(performance.now() - t0);
   const one = LD.batches[0]; if (!await shadersFirst([one, LD.halo, lobSkinWarm(), MIR.glass].concat(mirSimple() ? [MIR.still] : []), null, 60000, 8)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
   const gl = renderer.getContext(); for (const p of renderer.info.programs) if (gl.getProgramParameter(p.program, gl.LINK_STATUS) === false && !gl.isContextLost()) throw new Error('the shader of the lobby does not work here: ' + gl.getProgramInfoLog(p.program));
-  await lobRun(lobWarm(), 'first use'); ldTime(LOB.env = lkDayLevel(st.time)); await lobRun(ldMirror(), 'mirror'); await lobRun(mirWarm(), 'the glass'); await chipDone(20000); LOB.built = true; LOB.times.ready = Math.round(performance.now() - t0);
+  await lobRun(lobWarm(), 'first use'); ldTime(LOB.env = lkDayLevel(st.time)); await lobRun(ldMirror(), 'mirror'); await chipDone(20000); LOB.built = true; LOB.times.ready = Math.round(performance.now() - t0);
 }
 function* lobWarm() { // each picture goes to the chip by itself, with a breath between
   for (const k of ['light', 'marble', 'carpet', 'paper', 'signs', 'art', 'clock']) { if (LD.tex[k]) renderer.initTexture(LD.tex[k]); yield; }
