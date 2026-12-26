@@ -974,7 +974,7 @@ LK.outFor = pr => SAFE.on || !LK.warmed || LK.outPlain ? pr : LK.big() ? LK.capp
 LK.setFull = on => { LK.full = !!on; LS.set('fullSharp', LK.full); lkApplyQ(LK.q); };
 function lkApplyQ(q) { LK.q = q; if (LK.still) LK.still.hi = false; LK.repR = q.rep; T.pr = window.__forcePR || LK.prFor(q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
 LK.setQuality = (name, quiet) => {
-  const k = LK.qualityNames.find(n => n.toLowerCase() === String(name).toLowerCase()) || 'Auto'; LK.quality = k; if (!quiet) LS.set('quality', k); if (k === 'Safe') { lkApplyQ(LKQ.Medium); goSafe('asked for', true); return; } if (!quiet) leaveSafe();
+  const k = LK.qualityNames.find(n => n.toLowerCase() === String(name).toLowerCase()) || 'Auto'; LK.quality = k; if (!quiet) { LS.set('quality', k); qualityPicked(k); } if (k === 'Safe') { lkApplyQ(LKQ.Medium); goSafe('asked for', true); return; } if (!quiet) leaveSafe();
   if (k === 'Auto') { Object.assign(LK.auto, { n: 0, sum: 0, good: 0, kept: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); } else lkApplyQ(LKQ[k]);
 };
 // Auto: watches how long frames really take. Too slow: down at once (first the resolution, on the lowest steps also features), far too slow:

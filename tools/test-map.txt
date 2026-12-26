@@ -54,8 +54,9 @@
 ^src/(coll|coll-app|babelfile)\.js$           : coll profile share
 ^src/(profile|keys|front-page|mybooks|share|share-app|publish)\.js$ : coll
 ^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
-^src/(start|safe)\.js$                 : start freeze first far-marks
-^src/speed\.js$                        : speed turn start freeze
+^src/(start|safe)\.js$                 : start freeze first far-marks choice speedtest-stop
+^src/good\.js$                         : choice far-marks speedtest-quick speedtest-stop turn first
+^src/speed\.js$                        : speed speedtest choice-taps start freeze
 ^src/time\.js$                           : time mp-first npc lobby-phone-a
 ^src/(app\.js|shell\.html)$            : ui run front-read first site lens
 ^src/(editor|publish)\.js$             : site door
@@ -63,7 +64,7 @@
 ^build\.py$                            : site door start
 ^servers/                              : door-worker books-worker found-worker store-runtime door found
 ^vendor/                               : full
-^test/slow\.js$                        : freeze turn lobby-freeze
+^test/slow\.js$                        : freeze turn lobby-freeze choice speedtest
 ^test/fbloop\.js$                      : lobby-phone-a mp-first
 ^test/door-kv\.js$                     : door-worker books-worker found-worker door
 ^test/front-care\.js$                  : front-tales
