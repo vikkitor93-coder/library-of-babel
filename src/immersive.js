@@ -41,12 +41,12 @@ function immSet(on) { LS.set('imm', !!on); immApply(); if (on) toast(IMM.touchDe
 })();
 function immHint() { // the first few times: a faint line about the gestures
   const h = $('immHint'); if (IMM.hintAt || FP.on || !scene3) return; IMM.hintAt = performance.now(); const n = LS.get('immHint', 0); if (n >= 3) return; LS.set('immHint', n + 1);
-  h.textContent = IMM.touchDev ? 'Left thumb walks, right thumb looks, a tap uses. Swipe up from the bottom for your ledger.' : 'Click to look. WASD walks, E uses. Tab opens your ledger, Esc the menu.';
+  h.textContent = IMM.touchDev ? 'Left thumb walks, right thumb looks, a tap uses, two fingers zoom. Swipe up from the bottom for your ledger.' : 'Click to look. WASD walks, E uses. Tab opens your ledger, Esc the menu.';
   h.classList.add('on'); setTimeout(immHintGone, 9000);
 }
 function immHintGone() { const h = $('immHint'); if (h) h.classList.remove('on'); }
 // no walking and no looking while the ledger is open (and the joystick lets go)
-function immInputOff() { input.joyId = null; input.lookId = null; input.pinchId = null; input.mx = input.my = 0; input.keys.clear(); pl.sprint = false; const j = $('joy'); if (j) j.classList.add('hidden'); }
+function immInputOff() { fingersOff(); input.keys.clear(); pl.sprint = false; }
 function immLookAgain() { // PC: back to looking with the mouse after the ledger, without a word
   if (IMM.touchDev || input.mouseLook || sheetOpen()) return; input.mouseLook = true; try { const p = gl.requestPointerLock && gl.requestPointerLock(); if (p && p.catch) p.catch(() => { input.mouseLook = false; }); } catch (e) { input.mouseLook = false; }
 }

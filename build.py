@@ -32,8 +32,13 @@ The dictionaries. The page itself holds no words: small files are fetched, one o
   The Intercontinental Dictionary Series, edited by Mary Ritchie Key and Bernard Comrie, 2023, Creative Commons Attribution 4.0, https://ids.clld.org (some words of Guarani, Mapudungun, Aymara, Hausa, Tongan)
   World Loanword Database, edited by Martin Haspelmath and Uri Tadmor, 2009, Creative Commons Attribution 4.0, https://wold.clld.org (some words of Mapudungun, Hausa, Malagasy)
 """
+MAP_NOTICE = ('\n\nThe world map of the site owner\'s page comes from the store server: country shapes of Natural Earth 1:110m (public domain,\n'
+              'https://www.naturalearthdata.com), by way of world-atlas (ISC licence, Copyright 2013-2019 Michael Bostock). Permission to use, copy,\n'
+              'modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright\n'
+              'notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES.\n')
+
 def notices():   # what a public copy of the page has to say about the things in it that are other people's
-    return ('three.js r128 (3D engine), https://threejs.org\n\n' + (vendor / 'LICENSE').read_text().strip() + '\n\n\n' + (root / 'vendor' / 'fonts' / 'OFL.txt').read_text().strip() + '\n' + VOICE_NOTICE + DICT_NOTICE)
+    return ('three.js r128 (3D engine), https://threejs.org\n\n' + (vendor / 'LICENSE').read_text().strip() + '\n\n\n' + (root / 'vendor' / 'fonts' / 'OFL.txt').read_text().strip() + '\n' + VOICE_NOTICE + DICT_NOTICE + MAP_NOTICE)
 
 MARKS = [('/*@dev*/', '/*@/dev*/'), ('<!--@dev-->', '<!--@/dev-->')]
 # what must never turn up in the public page: a sign that a piece of dev code has lost its marks
@@ -65,7 +70,7 @@ def build(kind, out, repo='', local_three=None, series_base='', store='', live='
     app = rd('app.js')
     for tag, names in {
       'WORLD': ['foot.js', 'faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'good.js', 'speed.js', 'far-check.js', 'time.js'], 'EDITOR': ['editor.js'] + extra + (['lobby-bake.js', 'lobby-edit.js', 'lobby-show.js'] if kind != 'site' else []), 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
-      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js', 'npc-acts.js', 'npc-far.js'], 'PLAY': ['play.js', 'notes.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'letterpic.js', 'wholebook.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'realbooks.js', 'dict-app.js', 'numbers.js', 'share-app.js', 'paint.js', 'letterpic-ui.js', 'paint-import.js', 'flipbook.js', 'gif-import.js', 'gal.js', 'found.js', 'profile.js', 'coll-app.js', 'lobby-draw.js', 'lobby-wall.js', 'lobby-body.js', 'lobby-people.js', 'lobby-look.js', 'lobby.js', 'lobby-move.js', 'lobby-mirror.js', 'lobby-mp.js', 'lobby-say.js', 'first-app.js'], 'MAP': ['map.js', 'ledger.js', 'ledger-pages.js', 'ledger-hand.js', 'immersive.js']}.items():
+      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js', 'npc-acts.js', 'npc-far.js'], 'PLAY': ['play.js', 'notes.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'letterpic.js', 'wholebook.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'realbooks.js', 'dict-app.js', 'numbers.js', 'share-app.js', 'paint.js', 'letterpic-ui.js', 'paint-import.js', 'flipbook.js', 'gif-import.js', 'gal.js', 'found.js', 'profile.js', 'names-app.js', 'coll-app.js', 'lobby-draw.js', 'lobby-wall.js', 'lobby-sharp.js', 'lobby-body.js', 'lobby-people.js', 'lobby-look.js', 'lobby.js', 'lobby-move.js', 'lobby-mirror.js', 'lobby-mp.js', 'lobby-say.js', 'hang.js', 'pinch.js', 'first-app.js'], 'MAP': ['map.js', 'ledger.js', 'ledger-pages.js', 'ledger-hand.js', 'immersive.js', 'visits.js']}.items():
         app = app.replace('/*@' + tag + '*/', '\n'.join(stubs.get(n) or rd(n) for n in names))
     # the front page stands before three.js has been asked for: its books and its shelf come first
     parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo, 'series': series_base, 'store': store, 'live': live, 'farVer': far_ver()}) + rd('keys.js') + rd('store.js')),

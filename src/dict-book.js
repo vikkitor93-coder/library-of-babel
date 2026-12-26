@@ -2,7 +2,7 @@
 // Dictionaries as books: the words of one volume -> its 410 pages. No DOM; also loaded by Node (tools/dict/pack.js, which cuts a dictionary into volumes with the same code).
 // A volume's text decides where it stands in the library, so what is made here may never change for a version of the data that is out: change nothing below without a new
 // version of the data (DICT_DATA). test/dict.js holds the sums of some volumes.
-//   dictArts(text)         the lines of a volume's file (word, Latin letters, kind, meaning ... between tabs) -> the articles, in their order
+//   dictArts(text, code)   the lines of a volume's file (word, Latin letters, kind, meaning ... between tabs) -> the articles, in their order
 //   dictSet(arts, meta)    -> { str, first, last, words, toc, flow, spots }: as frontSet gives them. flow: the reading view, with the real letters. spots: where each article begins
 //   dictFit(arts, from)    how many articles from this one on fill a volume
 // The page: the first and the last word of the page and its number at the top, a rule, two columns of 38 letters; what goes on after the first line of an article stands two letters in.
@@ -14,20 +14,37 @@ const DBT = typeof module !== 'undefined' && typeof frontFold === 'undefined' ? 
 // letters of the languages of the world that the library's spelling (front-type.js) does not know, and what comes nearest
 const DB_ROUGH = (() => { const m = {}; '\u0253b \u0257d \u0199k \u01b4y \u0294\' \u02c0\' \u0241\' \u0242\' \u0268i \u026ai \u0269i \u0289u \u028au \u028bv \u0272ny \u0273n \u0263gh \u0283sh \u0292zh \u028ely \u027er \u027br \u027dr \u0279r \u0280r \u0282sh \u0290zh \u0288t \u0256d \u0250a \u0251a \u0252o \u0264o \u026fu \u0265w \u026d1l \u026bl \u026clh \u026eldh \u0278f \u03b2b \u03c7kh \u028cu \u0275o \u0261g \u0260g \u029bg \u0262g \u0127h \u0295\' \u01c0| \u01c1|| \u01c2| \u01c3! \u02d0 \u02b0h \u02b7w \u02b2y \u207fn \u02e0 \u02c8 \u02cc \u0237j \u025ce \u025ae \u029dy \u0255sh \u0291zh \u00f8o \u0111d \ua78c\' \u02bb\' \u1d7bi \u0180b \u019ap \u01a5p \u01adt \u0276oe \u0258e \u0271m \u0274n'.split(' ').forEach(x => { const c = [...x][0], t = x.slice(c.length).replace('1l', 'l'); m[c] = t; const C = c.toUpperCase(); if (C !== c && C.length === 1) m[C] = t.charAt(0).toUpperCase() + t.slice(1); }); return m; })();
 const dbRough = s => /[\u0180-\u02e0\u03b2\u03c7\u1d7b\u207f\ua78b\ua78c]/.test(s) ? [...s].map(c => c in DB_ROUGH && DBT.frontCant(c).length ? DB_ROUGH[c] : c).join('') : s;
+// How a word is read, in plain letters: the scholars' signs of the source become what a reader of English would write (sams with a hook -> shams, sakti -> shakti).
+// One table for all, and what differs by language before it: "sign spelling", c also where the sign is a plain letter
+const DB_READ = (() => {
+  const T = s => { const m = new Map(); for (const x of s.normalize('NFC').split(' ')) { const [a, b] = x.split('='); m.set(a, b || ''); } return m; }, IND = 'ṣ=sh ŕ=ri r̥=ri r̥̄=ri l̥=li l̥̄=li x=kh';
+  const o = { '': T('š=sh ş=sh ś=sh x̌=sh ž=zh ź=zh č=ch ç=ch ḵ=kh ḫ=kh ẖ=kh ḡ=gh ġ=gh ğ=gh ɣ=gh γ=gh ṯ=th ḏ=dh ǰ=j ǧ=j ǯ=j ŋ=ng ı=i ä=a å=a ö=o ü=u ʹ= ʺ= ⁿ=n ᵐ=m ʷ=w ʸ=y'),
+    he: T('ṯ=t ḏ=d ḡ=g ḇ=v p̄=f ṣ=ts ś=s'), ps: T('x=kh c=ts ś=ts ź=dz ǧ=gh ǵ=zh'), fa: T('x=kh'), ka: T('c̣=ts c=ts č̣=ch ʒ=dz x=kh'), hy: T('c=ts j=dz x=kh w=v ʻ='), am: T('ä=e ə=i ǝ=i ñ=ny ś=s ṣ=ts ṣ́=ts ḫ=h x̣=kh č̣=ch'), mn: T('c=ts j=y x=kh q=kh'), kk: T('c=ts x=kh'), ky: T('c=ch'), zh: new Map(), ind: T(IND), ta: T(IND + ' ḻ=zh') };
+  o.ti = o.am; o.ml = o.ta; for (const c of 'hi mr ne sa gu pa bn as or si te kn ur'.split(' ')) o[c] = o.ind; o.mr = new Map([...o.ind, ...T('ċ=ts j̈=z')]); return o;
+})();
+const DB_INDIC = /^(hi|mr|ne|sa|gu|pa|bn|as|or|si|ta|te|kn|ml|ur)$/;
+function dbRead(latin, code) {
+  let s = String(latin).normalize('NFC'); if (/^[ -~]*$/.test(s) && !/[cjwxq]/i.test(s)) return s;
+  if (DB_INDIC.test(code)) s = s.replace(/cch?|ch?/gi, x => { const y = { cch: 'cch', cc: 'cch', ch: 'chh', c: 'ch' }[x.toLowerCase()]; return x[0] === 'C' ? 'C' + y.slice(1) : y; }).replace(/(^|[\s-]|(?![aeiouāīūēōæ])\p{L})ṛ(?=(?![aeiouāīūēōæh])\p{L})/giu, '$1ri').replace(/ṅ(?![gkGK])/g, 'ng');
+  if (code === 'zh') s = s.replace(/([ln])[üǖǘǚǜ]/gi, '$1yu').replace(/[\u2070-\u209c\u00b9\u00b2\u00b3]+/g, x => x.includes('\u207f') ? 'n' : '');   // the figures of the tones go, as the accents do
+  const A = DB_READ[''], B = DB_READ[code] || A;
+  return s.replace(/\p{L}\p{M}*|[ʹʺⁿᵐʷʸʻ]/gu, x => { const l = x.toLowerCase(), y = B.has(l) ? B.get(l) : A.has(l) ? A.get(l) : null; return y == null ? x : x === l || !y ? y : y[0].toUpperCase() + y.slice(1); });
+}
 // a text on the page: words of other alphabets as marks (ownletters.js), Latin letters as the library spells them
 const DB_OTHER = /[^\s!-~]*[^\s!-~\u0080-\u024f\u1e00-\u1eff\u02b0-\u02ff\u0300-\u036f\u2000-\u206f]+[^\s!-~]*/g;
-function dbFold(s) { const f = DBT.frontFold; if (/^[ -~]*$/.test(s)) return s; s = dbRough(s.normalize('NFC')).replace(DB_OTHER, w => { const c = DBO.scriptOf(w); return c && c !== 'l' ? DBO.write(w) : w; }); if (DBT.frontCant(s).length) { const b = new Set(DBT.frontCant(s)); s = [...s].filter(c => !b.has(c)).join('').replace(/\(\s*[,;]?\s*\)|\[\s*\]|"\s*"/g, ''); } return f(s).replace(/\s+/g, ' ').trim(); }
-const dbHead = (word, latin) => (word = dbRough(word), DBT.frontCant(word).length ? latin ? dbFold(latin) : '' : DBT.frontFold(word).replace(/\s+/g, ' ').trim());   // how the word stands on the page; '' = it cannot
+function dbFold(s) { const f = DBT.frontFold; if (/^[ -~]*$/.test(s)) return s; s = dbRough(s.normalize('NFC')).replace(/([\u2e80-\u9fff\ud800-\udfff]) (?=[\/\uff0f][\u2e80-\u9fff\ud800-\udfff])/g, '$1').replace(DB_OTHER, w => { const c = DBO.scriptOf(w); return c && c !== 'l' ? DBO.write(w) : w; }); if (DBT.frontCant(s).length) { const b = new Set(DBT.frontCant(s)); s = [...s].filter(c => !b.has(c)).join('').replace(/\(\s*[,;]?\s*\)|\[\s*\]|"\s*"/g, ''); } return f(s).replace(/\s+/g, ' ').trim(); }
+const dbHead = (word, latin, code) => (word = dbRough(word), DBT.frontCant(word).length ? latin ? dbFold(dbRead(latin, code)) : '' : DBT.frontFold(word).replace(/\s+/g, ' ').trim());   // how the word stands on the page; '' = it cannot
 // what stands for a word on the page: its own letters, and after a word of another alphabet how it is read
 const dbWord = (word, head) => { if (/^[ -~]*$/.test(word)) return word.replace(/\s+/g, ' ').trim(); const m = DBO.write(word), c = [...word].map(x => DBO.scriptOf(x)).find(Boolean) || 'u'; return c === 'l' || !head ? m : m + ' ' + head; };
 const dbKey = head => head.toLowerCase().replace(/[^a-z0-9]+/g, '') || head;
-function dictArts(text) {
-  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1]); out.push(a = { word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
+function dictArts(text, code) {
+  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1], code); out.push(a = { word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
 }
 const dbKinds = (a, fold) => a.kinds.map(([k, m]) => { const n = m.map(fold).filter(Boolean), q = DB_KIND[k]; return (q ? q + ' ' : '') + (n.length > 1 ? n.map((x, i) => (i + 1) + '. ' + x.replace(/[.;]$/, '')).join('; ') : (n[0] || '').replace(/[.;]$/, '')); }).join('. -- ') + '.';
 const dbLetter = k => /^[a-z]/.test(k) ? k[0].toUpperCase() : '0-9';
-function dbCut(t, w) { // where a word that is too long for a line may be cut: never inside a mark
-  if (!t.includes('~')) return w; let k = 0, at = 0, m; const re = /\{[a-zA-Z]~[!-z|~]+?\}/g; while ((m = re.exec(t)) && m.index <= w) { if (m.index > at) k = m.index; at = m.index + m[0].length; if (at > w) return k || w; k = at; } return w;
+function dbCut(t, w) { // where a word that is too long for a line may be cut: never inside a mark, and a comma or a slash after a mark stays with it
+  if (!t.includes('~')) return w; let k = 0, at = 0, m; const re = /\{[a-zA-Z]~[!-z|~]+?\}/g;
+  while ((m = re.exec(t)) && m.index <= w) { if (m.index > at && !/^["'(\[]+$/.test(t.slice(at, m.index))) k = m.index; at = m.index + m[0].length; while (at < t.length && at <= w && /[!"'),.\/:;?\]]/.test(t[at])) at++; if (at > w) return k || w; k = at; } return w;
 }
 function dbLines(a) { // an article in lines of one column
   const out = []; let cur = '', w = DB.W; const cut = () => { out.push(out.length ? '  ' + cur : cur); cur = ''; w = DB.W - 2; };
@@ -77,4 +94,4 @@ function dictMeta(l, ed, k, n, words) {
       .concat((l.src || []).includes(1) ? ['Also: The Intercontinental Dictionary Series, edited by Mary Ritchie Key and Bernard Comrie, 2023 (ids.clld.org), CC BY 4.0.'] : [], (l.src || []).includes(2) ? ['Also: World Loanword Database, edited by Martin Haspelmath and Uri Tadmor, 2009 (wold.clld.org), CC BY 4.0.'] : []) };
 }
 const dictSum = str => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
-if (typeof module !== 'undefined') module.exports = { dbRough, dbWord, dictMeta, dictSum, dictArts, dictSet, dictFit, dbHead, dbKey, dbFold, DB_KIND };
+if (typeof module !== 'undefined') module.exports = { dbLines, dbRough, dbRead, dbWord, dictMeta, dictSum, dictArts, dictSet, dictFit, dbHead, dbKey, dbFold, DB_KIND };
