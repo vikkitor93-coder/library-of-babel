@@ -6,6 +6,10 @@
 ^tools/dict/                           : dict
 ^src/(profile|keys)\.js$                  : profile found front-read site
 ^src/(app|front|front-page|mybooks|store|found|lobby-mp)\.js$ : profile
+^src/(keep|keep-app|sw)\.js$|^build\.py$ : keep site profile-keys immersive-fall
+^src/first(-app)?\.js$|^src/first\.css$ : place first
+^src/(front|lobby)\.js$              : place
+^src/(app|look|start|store)\.js$     : place keep
 ^src/guide(-data|-steps)?\.(js|css)$   : guide first first-fit immersive ui notes profile-keys
 ^test/guide\.js$                       : guide
 ^src/(shell\.html|ledger-pages\.js|lobby\.js|play\.js) : guide

@@ -13,6 +13,7 @@ async function lobRun(gen, part) { let t = performance.now(), r; do { const a = 
 function lobPrep() { // shapes, light, letters
   if (LOB.prep) return LOB.prep; const t0 = performance.now();
   return LOB.prep = (async () => {
+    await LK.art();
     const lay = await lobLayout(), things = lay.things, pics = Promise.all([['marble', 1024], ['carpet', 512]].map(async ([n, s]) => { try { return typeof ART_IMG !== 'undefined' && ART_IMG[n] ? await ldImage(ART_IMG[n], s) : lkStandIn(n); } catch (e) { return lkStandIn(n); } })), fonts = Promise.all(['500 20px Oswald', '600 20px Cinzel', '600 20px Slip', '20px "Xanh Mono"'].map(f => document.fonts.load(f))).catch(() => { });
     if (LOB.opening) await startPause();   // what the tap itself did is one stop, the building starts after a breath
     const B = await lobRun(LOBBY.steps(things), 'shapes'), light = await ldLight(lay.gi, B); await fonts; await startPause();
@@ -51,7 +52,10 @@ async function lobGo(at) {   // at: where to stand (x, z, turned to), else at th
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks. A mirror hangs behind you.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks. A mirror hangs behind you.', 6500, true); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
 }
-function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: -0.02 }); lobStill(); }
+function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: near && near[3] != null ? near[3] : -0.02 }); lobStill(); }
+// where he stands, for the saved state: on the floor and by himself. Back in again he stands there (front.js, first-app.js)
+const lobHere = () => (LOB.on || LOB.kept) && LOB.me.y < 0.02 && !LOB.sit ? [LOB.me.x, LOB.me.z, LOB.me.yaw, LOB.me.pitch].map(v => +v.toFixed(3)) : undefined;
+const lobAgain = s => { const a = s && s.lobAt, B = LOBBY.BOUNDS; return !LOB.built && Array.isArray(a) && a.length === 4 && a.every(Number.isFinite) && a[0] * 100 > B.x0 && a[0] * 100 < B.x1 && a[1] * 100 > B.z0 && a[1] * 100 < B.z1 ? a : undefined; };
 function worldQuiet() { if (START.done || worldP || !LOB.on) return; worldGo(true); }
 const lobFade = v => { const f = $('lobFade'); f.style.opacity = v; return new Promise(r => setTimeout(r, v ? 230 : 0)); };
 // ---------- leaving: something sets a place in the library (teleport), or a door leads back to where st still is ----------

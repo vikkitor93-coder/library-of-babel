@@ -4,7 +4,7 @@
                                   then waits a short while. What is pushed there is PUBLIC, the game's code of that commit too.
   tools/gh-test.sh wait [sha]     look again (the pushed commit, or else the newest run). No call waits more than 100 s.
   tools/gh-test.sh put <commit>   only make the combined commit and say its id (nothing is sent)
-  tools/gh-test.sh quick <commit> [--name <name>] [--only a,b] [--dry]
+  tools/gh-test.sh quick <commit> [--name <name>] [--only a,b] [--most <runners>] [--dry]
                                   the quick check of that commit (what it changed since it left main), on up to 4 runners (more than 25 entries: up to 12), branch test-quick-<name>
                                   (name: your worktree's). --only: just these entries. Entries that depend on this computer's time are named for you to run here.
   tools/gh-test.sh wait <sha>     for a quick run too (or: wait --name <name>): ok/FAIL per entry, the last lines of a failure
@@ -92,7 +92,7 @@ def quick(a):
     dry = '--dry' in a
     if dry: a.remove('--dry')
     opt = {}
-    for k in ('--name', '--only'):
+    for k in ('--name', '--only', '--most'):
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     if len(a) != 1: print(__doc__); return 2
     name, only = opt.get('--name'), opt.get('--only')
@@ -122,7 +122,7 @@ def quick(a):
             names = ['comments', 'smoke'] + ([] if 'freeze' in names else ['freeze-short']) + names
         names = list(dict.fromkeys(names))
         here = [n for n in names if n in HERE_ONLY or n.startswith('pop-')]; there = [n for n in names if n not in here]
-        most = plan['most'] = runners(len(there), q, o)
+        most = plan['most'] = min(int(opt.get('--most') or 99), runners(len(there), q, o))
         plan.update(there=there, here=here, why=why, parts=0, mins=0)
         if not there: return
         secs = sum(k.TESTS[n][1] + 10 for n in there)
