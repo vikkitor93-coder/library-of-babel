@@ -9,7 +9,7 @@
 // a room fade in when its plans are ready.
 // =====================================================================
 const FARP = { on: true, seams: false, mesh: null, cap: 1500, budget: 0.4, list: [], queue: [], cur: null, cam: null, frame: 0, pass: 0, n: 0, ms: 0, msPlan: 0, rooms: 0, planned: 0, maxFloors: 80, maxSegs: 20, minPx: 1.2, maxRooms: 300, roomMap: new Map(), passMs: 0.35 };
-const FARP_POSE = { stand: 0, walk: 1, read: 2, lean: 3, dangle: 4, readSit: 5, kiosk: 0, fountain: 2 };   // others are behind the wall (bath, sink, stairs, sleep)
+const FARP_POSE = { stand: 0, walk: 1, read: 2, lean: 3, dangle: 4, readSit: 5, kiosk: 0, fountain: 2, search: 0 };   // others are behind the wall (bath, sink, stairs, sleep)
 // the picture of the poses: 8 cells of 64 x 128 px, 64 px a metre, the feet 0.1 m above the bottom (sitting on the edge: the floor 0.75 m above it).
 // R = smock, G = skin, B = hair (each with its shade), A = cover. The shader puts in the colours
 function farpAtlas() {
@@ -182,11 +182,11 @@ function farpSeen(r, c, gp, R, H) {
 function farpTick(time) {
   LOD.seams = FARP.seams;   // one switch for the seams of people and of the far view (world-far.js)
   if (!FARP.mesh) return; const t0 = performance.now(), m = FARP.mesh;
-  const off = !FARP.on || NPC.off || !NPC.group || (NPC.demo && NPC.demo.only) || SAFE.on || ed.on;
+  const off = !FARP.on || npcGone() || !NPC.group || (NPC.demo && NPC.demo.only) || SAFE.on || ed.on;
   if (off) { if (m.visible) { m.visible = false; FARP.list = []; FARP.n = 0; } FARP.ms = 0; return; }
   m.visible = true; FARP.frame++; m.position.copy(NPC.group.position); m.updateMatrix();
   const U = FARP.U.uSil.value; U.x = time; U.y = npcClock(); U.z = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, SAFE.on ? renderer.domElement.height : POST.h || renderer.domElement.height); U.w = FARP.seams ? 1 : 0;
-  if (NPC.cur !== FARP.cur) { FARP.cur = NPC.cur; FARP.list = []; FARP.roomMap.clear(); FARP.dirty = true; FARP.fresh = !NPC.had; }   // a jump: everything anew
+  if (NPC.cur !== FARP.cur) { FARP.cur = NPC.cur; FARP.list = []; FARP.roomMap.clear(); FARP.dirty = true; FARP.fresh = !NPC.had && !NPC.hold; }   // a jump: everything anew
   const c = camera.position, gp = m.position, pos = Math.round((c.x - gp.x) * 1.5) * 1e8 + Math.round((c.y - gp.y) * 1.5) * 1e4 + Math.round((c.z - gp.z) * 1.5), key = Math.round(st.yaw * 12) * 1e3 + Math.round(st.pitch * 12) + camera.fov * 1e-3, K = FARP.nk || (FARP.nk = [0, 0, 0, 0]);
   if (K[0] !== NPC.dsi || K[1] !== NPC.dfi || K[2] !== NPC.count || K[3] !== (NPC.lastSync || 0)) { K[0] = NPC.dsi; K[1] = NPC.dfi; K[2] = NPC.count; K[3] = NPC.lastSync || 0; FARP.nearKey = (FARP.nearKey || 0) + 1; FARP.dirty = true; }   // the real people changed (a step, a refill): at once, or a figure and a body would both be missing or both be there for a picture
   farpPlans(time);

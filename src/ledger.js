@@ -12,8 +12,8 @@ const LEDG = {
   drag: null, ptr: new Map(), stamp: 0, mapZoom: 0, write: null, dirty: new Set(), lastDraw: 0, hereKey: '',
   W: 0.26, H: 0.355, T: 0.021, B: 0.004, G: 0.018, TAB: 0.016, K: 0.25, TILT: 0.24
 };
-const LD_PAGES = ['contents', 'here', 'map', 'doors', 'marks', 'find', 'carry', 'letters', 'draw', 'notes'];
-const LD_TABS = [['Here', 1], ['Map', 2], ['Doors', 3], ['Marks', 4], ['Find', 5], ['Carry', 6], ['Letters', 7], ['Draw', 8]];
+const LD_PAGES = ['contents', 'here', 'map', 'doors', 'marks', 'find', 'carry', 'letters', 'draw', 'notes', 'guide', 'guide2'];
+const LD_TABS = [['Here', 1], ['Map', 2], ['Doors', 3], ['Marks', 4], ['Find', 5], ['Carry', 6], ['Letters', 7], ['Draw', 8], ['Guide', 10]];
 const ledIsOpen = () => LEDG.want > 0 || LEDG.open > 0.001;
 const ledCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const ledSmooth = t => t * t * (3 - 2 * t);
@@ -244,7 +244,7 @@ function ledClose(now) {
 function ledToggle() { if (LEDG.want) { ledClose(); immLookAgain(); } else ledOpen(); }
 function ledRefresh(page) { if (!LEDG.rig) return; if (page == null) { LEDG.stamp++; LEDG.rig.stale = LEDG.stamp; } else LEDG.dirty.add(page); }
 function ledBuild() { if (LEDG.rig || !scene3) return; LEDG.rig = ledRig({ W: LEDG.W, H: LEDG.H, T: LEDG.T, B: LEDG.B, G: LEDG.G, tab: LEDG.TAB, tabs: LD_TABS.length, ribbon: true, mark: true }); camera.add(LEDG.rig.root); }
-function ledWarm() { try { ledBuild(); bookBuild(); watchBuild(); } catch (e) { logError('Ledger: ' + e.message); } }   // start.js: made before the shaders are prepared (its materials are the carried books' own)
+function* ledWarm() { try { ledBuild(); yield; bookBuild(); yield; watchBuild(); yield; } catch (e) { logError('Ledger: ' + e.message); } }   // start.js: made before the shaders are prepared (its materials are the carried books' own)
 function ledFrame(dt) {
   if (!LEDG.rig) { if (IMM.on && scene3 && !FP.on) ledBuild(); if (!LEDG.rig) return; }
   const r = LEDG.rig, sp = ledCalm() ? 1 : dt / 0.38; LEDG.open += Math.max(-sp, Math.min(sp, LEDG.want - LEDG.open)); if (LEDG.open < 0.001) LEDG.open = 0;

@@ -34,7 +34,7 @@ function goodReset(now) { GOOD.from = now; GOOD.n = 0; GOOD.ring.length = 0; GOO
 // after every picture of the game loop in the library
 function goodTick() {
   const G = GOOD, now = performance.now(), dt = now - G.t, S = LK.stats, over = sheetOpen(); G.t = now; if (G.mark && !over && !document.hidden && --G.mark === 0) goodTried(); if (START.ask && !G.box && START.done && START.left <= 0 && !over && !document.hidden) goodAsk();
-  if (G.slow || over || document.hidden || !START.done || START.left > 0 || START.up || START.prep || START.hold3D || ed.on || FF.on || FF.k > 0 || pl.dead || SPEED.run || SAFE.on || window.__noRender || window.__forcePR || window.__farMax) { goodReset(now); return; }
+  if (G.slow || over || document.hidden || !START.done || LATER.list.length || START.left > 0 || START.up || START.prep || START.hold3D || ed.on || FF.on || FF.k > 0 || pl.dead || SPEED.run || SAFE.on || window.__noRender || window.__forcePR || window.__farMax) { goodReset(now); return; }
   const key = [LK.quality, LK.auto.i, FAR.level, LK.full, POST.w, POST.h].join(); if (key !== G.key) { G.key = key; viewNote('Auto', true); goodReset(now); return; }
   // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop
   if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++; if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
@@ -84,7 +84,7 @@ function goodAsk() {
   const a = START.ask; START.ask = null; const far = a.k === 'far', own = farPick() === 'full', name = far ? own ? 'Full' : 'the full far view' : a.name; if (far ? farPick() === 'simple' : !HELD.qual) return;
   const safe = far ? own ? 'Start with the simple view' : 'Go on without it' : 'Start with Auto', later = far ? 'Simple far view for now. ' : 'On Auto for now. '; let left = 10;
   const b = goodBox(a.fps == null ? 'Last time ' + name + ' stopped the game.' : 'Last time the game ran at ' + goodSay(a.fps) + ' with ' + name + '.', [[safe, () => { if (!far) LK.setQuality('Auto'); else if (own) farChoose('simple'); goodBox(far ? 'Simple far view.' : 'Now on Auto.', null, 1800); }, true], ['Try ' + (far && !own ? 'it' : name) + ' again', () => { goodBox(null); if (far) farChoose('full'); else LK.setQuality(name); }]]);
-  const q = b.querySelector('button'), s = document.createElement('small'); q.append(' ', s); s.textContent = left; GOOD.count = setInterval(() => { if (sheetOpen() || document.hidden) return; s.textContent = --left; if (left <= 0) goodBox(later + (far ? 'Full' : name) + ' is under Menu, Picture quality.', null, 4500); }, 1000);
+  const q = b.querySelector('button'), s = document.createElement('small'); q.append(' ', s); s.textContent = left; GOOD.count = setInterval(() => { if (sheetOpen() || document.hidden) return; s.textContent = --left; if (left <= 0) goodBox(later + (far ? 'Full' : name) + ' is under Menu, Picture.', null, 4500); }, 1000);
 }
 // ---------- drawing less while the box is up ----------
 function goodRests(now) { // true: no picture this time
