@@ -884,7 +884,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "1b412f5af0", "ver": "181a0f0841"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "1b412f5af0", "ver": "5c1edc2837"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -900,7 +900,7 @@ window.BabelKeys = (function () {
     'giver', 'collas',   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
     'myNames'];   // the names given to books (names-app.js), each with the secret that lets this player change it
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
-  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'ahead', 'aheadNo', 'waits', 'err', 'voice', 'found', 'ruleboard', 'nums', 'lobbyHint', 'immHint', 'steps', 'hints', 'last', 'timeSaid', 'shotSmall',
+  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'softShadow', 'softLight', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'ahead', 'aheadNo', 'waits', 'err', 'voice', 'found', 'ruleboard', 'nums', 'lobbyHint', 'immHint', 'steps', 'hints', 'last', 'timeSaid', 'shotSmall',
     'stored', 'unsaved', 'filed', 'nudged',
     'count', 'noCount',   // the visit count (visits.js): his own switch, and the owner's "do not count this device"
     'keepOff', 'keepBad', 'lastFull'];   // the game kept on the device (keep.js): taken away by hand, and a version that could not be kept. lastFull: the last picture of his place (first-app.js)
@@ -3811,7 +3811,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">You are here</div><div id="hereFull"></div>
       <div class="row"><button type="button" id="bmHere">Bookmark</button><button type="button" id="cpFloor">Copy floor</button><button type="button" id="cpSeg">Copy segment</button></div></div>
     <div class="card" id="lookCard"><div class="big">See the library</div><div id="tourBox"><p class="small" style="margin-top:0">Go to the best views.</p><div id="tourList" class="cols"></div></div>
-      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNow" style="margin:7px 0 0"></p><p class="small" id="qualNote" style="margin:3px 0 0"></p><p class="small" style="margin:10px 0 6px">Far view (the other side of the chasm)</p><div id="farSel" role="group" aria-label="Far view"></div><p class="small" id="farNow" style="margin:7px 0 0" role="status"></p><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button><button type="button" id="bFirstView">First view</button></div><p class="small" style="margin:6px 0 0">First view: the picture as at the first start, with Auto for everything. <span id="verNow"></span></p></div>
+      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNow" style="margin:7px 0 0"></p><p class="small" id="qualNote" style="margin:3px 0 0"></p><p class="small" style="margin:10px 0 6px">Far view (the other side of the chasm)</p><div id="farSel" role="group" aria-label="Far view"></div><p class="small" id="farNow" style="margin:7px 0 0" role="status"></p><div class="row"><label class="chk"><input type="checkbox" id="sSoft"> Soft shadows</label><label class="chk"><input type="checkbox" id="sThin"> Light through paper and cloth</label></div><p class="small hidden" id="shadeNote" style="margin:3px 0 0"></p><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button><button type="button" id="bFirstView">First view</button></div><p class="small" style="margin:6px 0 0">First view: the picture as at the first start, with Auto for everything. <span id="verNow"></span></p></div>
       <button type="button" id="bPhoto"><svg class="i"><use href="#i-photo"/></svg>Hide everything for a picture</button><p class="small" style="margin-top:6px">You can still walk and look. Tap once to bring the buttons back.</p></div>
     <div class="card"><div class="big">Bookmarks</div><div id="bmList"></div></div>
     <div class="card"><div class="big">Settings</div>
@@ -4609,6 +4609,6 @@ self.onmessage = function (e) {
 })();
 </script>
 
-<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.03bee8606e.js"], "a/art.2e59599d0b.js");</script>
+<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.1e1e8e540c.js"], "a/art.2e59599d0b.js");</script>
 </body>
 </html>

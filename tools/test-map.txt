@@ -32,19 +32,23 @@
 ^src/(world|world-far)\.js$            : lost safe-look world ends bottom lod turn speed pop moire endwall endcap lamps nightzoom vanish
 ^src/look\.js$                         : lost safe-look world speed turn lod start moire lamps nightzoom vanish
 ^src/far-check\.js$|^test/moirekit\.js$ : moire lamps nightzoom vanish
+^src/(shade|look|npc|lobby-people|lobby-draw|lobby-body)\.js$ : shade
 ^src/(faces|foot)\.js$                 : world ends
 ^src/foot\.js$                          : door
 ^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
 ^test/popkit\.js$                       : pop
-^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc npc-throw people-off r3 lod lobby-mirror-pack
-^src/npc-throw\.js$                    : npc-throw npc carry
+^src/page-text\.js$                    : npc-text npc npc-throw
+^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc npc-text npc-throw people-off r3 lod lobby-mirror-pack neck
+^src/npc-throw\.js$                    : npc-throw npc-text npc carry book-ragdoll shade-way
+^src/ragbook\.js$                      : book-ragdoll-sum book-ragdoll carry npc-throw
+^src/ragdraw\.js$                      : book-ragdoll carry npc-throw people-off npc-text
 ^src/npc-far\.js$                      : lod people-off
 ^src/edges\.js$                        : edges ends bottom endwall endcap
 ^src/physics\.js$                      : fall railjump jumpcurve bottom-near edges-walls run
 ^src/fall-fast\.js$                    : fallfast bottom-near immersive-fall
 ^src/safe\.js$                         : bottom-far moire endwall-phone
 ^src/interact\.js$                     : run books-clear lens carry titles notes
-^src/carry\.js$                        : carry npc-throw
+^src/carry\.js$                        : carry npc-throw book-ragdoll
 ^src/play\.js$                         : ui run lens pinch jumpcurve
 ^src/sound\.js$                        : sound
 ^src/(books|voice)\.js$                : ui easyread titles pinch
