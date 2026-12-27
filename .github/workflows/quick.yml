@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -41,7 +41,7 @@ jobs:
           WORKER: ${{ github.workspace }}/test/next-share/worker.js
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only dict,ownletters,dict-phone,dict-pc,word-dict,search-phone,search-lying,search-tablet,search-pc,word-phone,word-lying,word-tablet,word-pc,first-fit,first-look,first-back,first-open,front-read,front-codes,hover,found-phone,found-pc,rules-phone,rules-pc,rules-worker,npc-throw,people-off,npc,carry,comments,ui,world,site,door,profile-keys,profile-phone,profile-pc,immersive,easyread,easyread-pairs,vanish,lamps-phone,lamps-pc,r3,smoke --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only guide-words,guide-phone,guide-pc,first-fit,first-look,first-back,first-open,front-read,front-codes,hover,found-phone,found-pc,immersive,immersive-fall,pinch-phone,ui,run,r3,smoke,comments,jumpcurve,notes-sum,notes-touch,notes-pc,lens,titles,lobbyclick,body-say,body-stand,mp-first,lobby-phone-a,lobby-pc-a,lobby-phone-gep,lobby-pc-gep,profile-keys,profile-phone,profile-pc,site,door,search-phone,search-lying,search-tablet,search-pc,word-dict,word-phone,word-lying,word-tablet,word-pc,dict-phone,dict-pc,npc,npc-throw,people-off,carry,rules-phone,rules-pc,easyread,easyread-pairs,mybooks --shard ${{ matrix.part }}/8 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash

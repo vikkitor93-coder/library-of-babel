@@ -76,10 +76,10 @@ function ledHereKey() { return numShort(ledFloor()) + '|' + numShort(st.seg) + '
 const LDP = {
   contents(g, P) {
     pgTitle(g, P, 'Contents');
-    const rows = [['Where I am', 1], ['Map', 2], ['Doors', 3], ['Bookmarks', 4], ['Find', 5], ['What I carry', 6], ['Letters', 7], ['Drawings', 8]];
-    rows.forEach(([t, p], i) => { const y = 102 + i * 40; const w = pgT(g, P, t, 26, y, 27); pgT(g, P, String(p + 1), 276, y, 25, { a: 'right' });
-      g.fillStyle = 'rgba(110,94,74,.7)'; for (let x = 32 + w; x < 256; x += 6) g.fillRect(x, y - 2, 1.4, 1.4); pgHot(P, 20, y - 28, 262, 36, () => ledGo(p)); });
-    pgT(g, P, 'Tap a line, or a tab at the edge.', 70, 102 + 8 * 40 + 2, 15, { c: LDI.soft });
+    const rows = [['Where I am', 1], ['Map', 2], ['Doors', 3], ['Bookmarks', 4], ['Find', 5], ['What I carry', 6], ['Letters', 7], ['Drawings', 8], ['Guide', 10]];
+    rows.forEach(([t, p], i) => { const y = 98 + i * 36; const w = pgT(g, P, t, 26, y, 27); pgT(g, P, String(p + 1), 276, y, 25, { a: 'right' });
+      g.fillStyle = 'rgba(110,94,74,.7)'; for (let x = 32 + w; x < 256; x += 6) g.fillRect(x, y - 2, 1.4, 1.4); pgHot(P, 20, y - 26, 262, 34, () => ledGo(p)); });
+    pgT(g, P, 'Tap a line, or a tab at the edge.', 70, 98 + 9 * 36 + 1, 15, { c: LDI.soft });
   },
   here(g, P) {
     pgTitle(g, P, 'Where I am');

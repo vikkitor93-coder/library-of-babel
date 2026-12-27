@@ -280,7 +280,7 @@ function frontAct(what, id) {
   if (!FP.ready && /^(walk|map|find|in|lobby|gallery|first|words)$/.test(what)) { FP.wait = [what, id]; if (/^(walk|map|find)$/.test(what)) toast('One moment, the library is still being built.', 2500); if (what === 'in') FP.wantIn = true; return; }
   let it = FP.item(id); if (it && it.kind === 'series' && /^(read|start|walk|number)$/.test(what)) { it = FP.serTarget(it, what); id = it.id; }   // the card of a pair: its first volume, or the one he is in
   const lang = it && FP.ed(it).lang;
-  if (what === 'in') frontIn(); else if (what === 'lobby') lobGo(); else if (what === 'gallery') lobGo(LOBGAL); else if (what === 'first') libraryStart(); else if (what === 'words') frontWords(id); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
+  if (what === 'in') frontIn(); else if (what === 'lobby') lobGo(); else if (what === 'gallery') lobGo(LOBGAL); else if (what === 'first') libraryStart(); else if (what === 'words') frontWords(id); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'guide') BabelGuide.open(id); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
   else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else if (what === 'show') BabelFound.front(id); else MyB.act(what, id);
 }
 function frontDone(saved) { // the library is ready: the way in answers
@@ -300,7 +300,7 @@ $('bFront').onclick = () => frontShow();
 FP.act = frontAct; if (FP.on) document.body.classList.add('infront');
 // closing the reader on the front page: the card says where he stopped
 function frontAfterRead() { if (FP.on) requestAnimationFrame(() => { if (FP.on) FP.draw(); }); }
-if (FP.wait && /^(read|paste|file|life|start|save|edit|move|place|remove|number)$/.test(FP.wait[0])) { const w = FP.wait; FP.wait = null; setTimeout(() => { FP.draw(); frontAct(w[0], w[1]); }, 0); }
+if (FP.wait && /^(read|paste|file|life|start|save|edit|move|place|remove|number|guide)$/.test(FP.wait[0])) { const w = FP.wait; FP.wait = null; setTimeout(() => { FP.draw(); frontAct(w[0], w[1]); }, 0); }
 // dev: opens every book of the front page once, at its place in the library, and compares: the book there = the text here; the letters of the pages = the source spelled out
 async function frontCheck(say) {
   const out = []; for (const it of FP.all()) { if (it.kind === 'life' && !FP.life || it.place || it.kind === 'series' || FP.hidden(it.id)) continue; for (const e of it.ed) { const name = e.title + (it.ed.length > 1 ? ' (' + e.name + ')' : ''); if (say) say(name); try {

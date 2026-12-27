@@ -121,6 +121,9 @@ sharp-wall        shared  130  ONLY=shared,thrift,walk node test/sharp.js
 sharp-lost        shared   90  ONLY=lost,broken node test/sharp.js
 immersive         shared  225  node test/immersive.js $HTML
 immersive-fall    shared   53  node test/immersive-fall.js $SITE
+guide-words       node      2  ONLY=sum node test/guide.js
+guide-phone       shared  240  SIZE=phone node test/guide.js $HTML
+guide-pc          shared  240  SIZE=pc node test/guide.js $HTML
 railjump          shared   30  node test/railjump.js
 jumpcurve         shared   25  node test/jumpcurve.js
 time              shared   35  node test/time.js $HTML

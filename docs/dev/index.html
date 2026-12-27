@@ -243,6 +243,7 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M10.4 9.2V6.1a1.4 1.4 0 0 0-1.4-1.4H7.3a1.4 1.4 0 0 0-1.4 1.2L3.3 16M13.6 9.2V6.1A1.4 1.4 0 0 1 15 4.7h1.7a1.4 1.4 0 0 1 1.4 1.2L20.7 16M10.4 9.2h3.2M10.4 13.4h3.2M10.4 9.2v7.2M13.6 9.2v7.2"/><circle cx="6.8" cy="16.4" r="3.6"/><circle cx="17.2" cy="16.4" r="3.6"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.2A7.8 7.8 0 0 1 9.8 4.5a7.8 7.8 0 1 0 9.7 9.7z"/></symbol>
 <symbol id="i-frame" viewBox="0 0 24 24"><path d="M4.5 9.5h15v10h-15zM12 4.6 8 9.5M12 4.6l4 4.9M7.5 12.5h9v4h-9z"/></symbol>
+<symbol id="i-guide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.4c-.8.4-1.2 1-1.2 2M12 16.9h.1"/></symbol>
 <symbol id="i-start" viewBox="0 0 24 24"><path d="M5 5v14M19 12H9M13 7.5 8.5 12l4.5 4.5"/></symbol>
 <symbol id="i-use" viewBox="0 0 24 24"><path d="M9.2 13.4V5.3a1.55 1.55 0 0 1 3.1 0v5.2l4.7.9a2.2 2.2 0 0 1 1.8 2.5l-.5 3.4a4 4 0 0 1-4 3.4h-1.7a4.2 4.2 0 0 1-3.3-1.6l-3.6-4.5a1.45 1.45 0 0 1 2.1-2z"/></symbol>
 </defs></svg>
@@ -744,6 +745,55 @@ body.infront #toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0p
 #reader mark.wr{color:inherit;background:rgba(201,160,99,.34);border-radius:1px;padding:0;box-shadow:0 .1em 0 #8f5145}#reader.dim #flowText mark.wr{color:#fff4dc}
 /* a held finger looks a word up; the device's own marking of text would come up at the same time */
 @media (hover:none),(pointer:coarse){#page,#flow,#spread{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+/* The guide (guide.js) and First steps (guide-steps.js): cream paper, brass, one screen for each page of it */
+#guide{--rows:6}
+#guide .sh-head h2{flex:1}
+#gdBar{flex:none;padding:8px 0 2px}#gdFind{background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e5230' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.2'/%3E%3Cpath d='m15.2 15.2 5.3 5.3'/%3E%3C/svg%3E") no-repeat 10px center/23px;padding:8px 10px 8px 42px}
+#gdBox{flex:1;min-height:0;display:grid;padding-top:8px}#gdBox>*{min-width:0;min-height:0}
+#guide[data-view=home] :is(#gdList,#gdCard),#guide:is([data-view=list],[data-view=found]) :is(#gdHome,#gdCard),#guide[data-view=card] :is(#gdHome,#gdList){display:none}
+#guide:is([data-view=list],[data-view=card]) #gdBar,#guide:not([data-view=home]) #gdFoot{display:none}
+/* the chapters: cards with a brass line and a red sign */
+#gdHome{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px}
+.gdT{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;column-gap:11px;row-gap:1px;min-height:0;padding:3px 9px 4px 11px;text-align:left;border:1px solid #c2ae83;border-top:3px solid var(--brass);border-radius:3px;background:linear-gradient(180deg,#fdf9ee,#f5edda);box-shadow:0 1px 3px rgba(70,45,15,.22)}
+.gdT .i{width:27px;height:27px;color:var(--ox);grid-row:1/3}.gdT b{font:500 17px/1.15 var(--cond);letter-spacing:.015em;align-self:end}.gdT span{font:400 13.5px/1.25 var(--cond);color:var(--mute);align-self:start}
+/* the entries of a chapter, and answers: rows; how many columns: guide.js */
+#gdList{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-rows:repeat(var(--rows),minmax(0,62px));gap:6px 8px;align-content:start}
+.gdR{display:flex;align-items:center;gap:11px;min-height:0;padding:1px 9px;text-align:left;border:1px solid #cdbd9c;border-radius:3px;background:var(--cardc);font:400 16.5px/1.12 var(--cond);letter-spacing:.015em}.gdR .i{width:24px;height:24px;color:var(--brassd)}.gdR small{display:block;font-size:12.5px;line-height:1.2;color:var(--mute);margin-top:2px}
+#gdList p{grid-column:1/-1;margin:14px 4px;color:var(--mute)}
+/* one entry: a card with its drawing */
+#gdCard{display:flex;flex-direction:column;gap:9px}
+.gdC{flex:1;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;padding:14px 16px 12px;border-radius:4px;background:var(--grain),#f8f2e4;box-shadow:0 0 0 1px rgba(150,120,70,.4),inset 0 0 0 4px #f8f2e4,inset 0 0 0 5px rgba(201,160,99,.75),0 2px 8px rgba(70,45,15,.25)}
+.gdD{justify-self:center;display:flex;align-items:center;justify-content:center;gap:7px;height:clamp(64px,19vh,190px);margin:6px 0 14px;color:var(--brassd)}.gdD .i{width:auto;height:100%;aspect-ratio:1;stroke-width:.68;stroke:var(--brassd)}
+.gdD kbd{display:grid;place-items:center;margin:0;min-width:46px;height:46px;padding:0 11px;border-radius:5px;color:var(--ivory);background:var(--plate) padding-box,var(--edge) border-box;border:1.5px solid transparent;font:500 19px/1 var(--cond);box-shadow:0 3px 0 var(--brassd),0 5px 8px rgba(50,32,10,.35)}@media (hover:none),(pointer:coarse){.gdD kbd{display:grid}}
+.gdC h3{margin:0 0 6px;font:500 23px/1.15 var(--cond);letter-spacing:.015em;text-align:center}.gdC .x{margin:0;font:400 16.5px/1.5 var(--mono);text-wrap:pretty;overflow:hidden}.gdC .w{margin:8px 0 0;font:400 14px/1.3 var(--cond);letter-spacing:.02em;color:var(--mute)}.gdC .w b{font-weight:500;color:var(--ink)}
+.gdA{flex:none;display:flex;gap:8px}.gdA button{min-height:48px;padding:2px 11px}.gdA .pri{flex:1;font-size:18px}.gdA .nx{display:grid;place-items:center;flex:none;width:48px;padding:0}.gdA .seg{flex:none}.gdA .sp{flex:1}
+#gdFoot{flex:none;display:flex;align-items:center;gap:12px;padding:10px 0 4px}#gdSteps{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-height:52px;text-align:left}#gdSteps b{font:500 18px/1.15 var(--cond)}#gdSteps span{font-size:13.5px;color:var(--brass2)}#gdFoot label{display:flex;align-items:center;gap:8px;max-width:44%;min-height:44px;font:400 14.5px/1.15 var(--cond)}
+@media (min-height:701px){.gdD{margin-top:4vh}.gdC .x{font-size:18px}.gdC h3{font-size:25px;margin-bottom:10px}}
+/* less height: second lines go first, then space */
+@media (max-height:700px){.gdT span{display:none}.gdT .i{grid-row:1;width:24px;height:24px}.gdT b{align-self:center;font-size:16px}#gdSteps span{display:none}}
+@media (max-height:520px){#gdBar{padding-top:5px}#gdFind{min-height:40px;padding-top:4px;padding-bottom:4px}#gdBox{padding-top:5px}#gdHome{gap:5px}.gdT{border-top-width:2px;padding:0 6px 0 8px;column-gap:8px}.gdT b{font-size:14.5px;line-height:1.05}.gdT .i{width:21px;height:21px}#gdFoot{padding:5px 0 0}#gdSteps{min-height:44px}#gdList{gap:4px 6px}.gdR{font-size:14.5px;padding:0 7px;gap:8px}.gdR .i{width:20px;height:20px}
+.gdC{padding:9px 13px 9px}.gdD{height:58px;margin:0 0 4px}.gdD kbd{min-width:38px;height:38px;font-size:16px}.gdC h3{font-size:19px;margin-bottom:3px}.gdC .x{font-size:14.5px;line-height:1.4}.gdC .w{margin-top:4px;font-size:13px}#gdCard{gap:6px}.gdA button{min-height:44px}}
+@media (max-width:359px){.gdT{padding-left:7px;padding-right:4px;column-gap:7px}.gdT b{font-size:15px}.gdA{gap:5px}.gdA button{padding:2px 8px}.gdA .nx{width:44px}.gdC .x{font-size:15px;line-height:1.42}}
+/* lying down */
+@media (max-height:520px) and (orientation:landscape){#gdHome{grid-template-columns:repeat(4,minmax(0,1fr))}.gdC{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:18px}.gdD{grid-row:1/4;align-self:center;height:min(34vh,120px);max-width:30vw;flex-wrap:wrap}.gdC h3{text-align:left}#gdFoot label{max-width:none}}
+@media (min-width:600px) and (min-height:700px){#gdHome{grid-template-columns:repeat(3,minmax(0,1fr))}.gdT b{font-size:20px}.gdT span{font-size:15.5px}.gdT .i{width:34px;height:34px}.gdC .x{font-size:19px}.gdC h3{font-size:28px}}
+/* a PC, or a large tablet: chapters, entries and the card side by side */
+@media (min-width:900px) and (min-height:641px){#guide{width:min(1080px,calc(100vw - 48px));margin-left:max(-540px,calc(24px - 50vw));bottom:auto;height:min(720px,calc(100vh - 48px))}#guide[data-view] #gdBar{display:block}#guide[data-view] #gdFoot{display:flex}#gdBar{padding-top:12px}#gdBox{grid-template-columns:236px 290px minmax(0,1fr);gap:16px;padding-top:12px}
+#guide[data-view] #gdHome{display:grid;grid-template-columns:none;gap:5px}#guide[data-view] #gdList{display:grid;grid-template-rows:repeat(var(--rows),minmax(0,46px));gap:5px}#guide[data-view] #gdCard{display:flex}.gdT span{display:none}.gdT{grid-template-columns:auto 1fr;border-top-width:1px;border-left:4px solid var(--brass)}.gdT .i{grid-row:1;width:23px;height:23px}.gdT b{font-size:16.5px;align-self:center}
+.gdT.on,.gdR.on{background:var(--ox);color:var(--ivory);border-color:#4a0f11}.gdT.on .i,.gdR.on .i{color:var(--brass2)}.gdC{padding:22px 30px 20px}.gdD{height:clamp(90px,20vh,150px);margin-bottom:16px}.gdC h3{font-size:27px;margin-bottom:10px}.gdC .x{font-size:18px;line-height:1.55}.gdC .w{font-size:15.5px}#gdUp{display:none}#gdFoot{padding-top:14px}#gdSteps{flex:0 0 auto;padding:4px 22px 5px 16px}#gdSteps span{display:block}}
+@media (min-width:900px) and (min-height:641px) and (max-height:750px){.gdC{padding:14px 26px 14px}.gdD{height:82px;margin:0 0 9px}.gdC .x{font-size:17px;line-height:1.48}}
+@container first (max-width:16em){#loading #fhNav button{min-width:40px;font-size:12.5px}}
+/* ---------- the line of First steps, of "Show me" and of small hints, and what marks the thing meant ---------- */
+#gdLine{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:62;display:flex;align-items:stretch;width:max-content;max-width:min(calc(100vw - 16px - var(--sl) - var(--sr)),520px);font-size:15.5px;line-height:1.25;letter-spacing:.015em;user-select:none;-webkit-user-select:none}#gdLine.hidden{display:none}
+#gdLine p{margin:0;padding:7px 12px 8px;align-self:center;text-wrap:balance;flex:1 1 auto}#gdLine p i{font-style:normal;color:var(--brass2);margin-right:7px;font-size:13px}#gdLine .ok{display:none;width:20px;height:20px;margin:0 0 0 10px;align-self:center;color:var(--brass2);stroke-width:2.4}#gdLine.done .ok{display:block}
+#gdLine button{flex:none;min-width:44px;padding:2px 11px;border:0;border-left:1px solid rgba(201,160,99,.4);border-radius:0;background:none;color:var(--brass2);font-size:15px;box-shadow:none}#gdLine button:active{background:rgba(201,160,99,.3)}#gdLine button.main{color:#fff0cf;font-weight:500}
+@media (max-width:389px){#gdLine{font-size:14.5px}#gdLine p{padding:6px 9px}#gdLine button{padding:2px 8px;font-size:14.5px}}
+#gdRing{position:fixed;left:0;top:0;z-index:61;border-radius:9px;pointer-events:none;border:2px solid var(--brass2);box-shadow:0 0 0 1.5px rgba(18,17,16,.75),0 0 16px 3px rgba(240,205,140,.6);animation:gdring 1.5s ease-in-out infinite alternate}#gdRing.round{border-radius:50%}#gdRing.hidden,#gdGhost.hidden{display:none}@keyframes gdring{from{opacity:.55}to{opacity:1}}
+#gdGhost{position:fixed;z-index:4;width:62px;height:62px;margin:-31px;pointer-events:none}#gdGhost i{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(248,236,208,.9);background:radial-gradient(circle at 38% 30%,rgba(255,250,236,.5),rgba(201,160,99,.28));box-shadow:0 0 0 1px rgba(18,17,16,.5),0 2px 9px rgba(12,9,5,.35)}#gdGhost i+i{display:none}
+#gdGhost.thumbR{left:77%;top:66%}#gdGhost.thumbL{left:20%;top:72%}#gdGhost.pinch{left:70%;top:58%}#gdGhost.pinch i{inset:12px}#gdGhost.pinch i+i{display:block}
+#gdGhost.thumbR i{animation:gdswipe 2.4s ease-in-out infinite alternate}#gdGhost.thumbL i{animation:gdpush 2.2s ease-in-out infinite alternate}#gdGhost.pinch i{animation:gdapart 1.9s ease-in-out infinite alternate}#gdGhost.pinch i+i{animation-name:gdapart2}
+@keyframes gdswipe{from{transform:translateX(-34px)}to{transform:translateX(30px)}}@keyframes gdpush{from{transform:translateY(16px)}to{transform:translateY(-24px)}}@keyframes gdapart{from{transform:translate(-9px,9px)}to{transform:translate(-30px,30px)}}@keyframes gdapart2{from{transform:translate(9px,-9px)}to{transform:translate(30px,-30px)}}
+body.gdline #hint{display:none}body:is(.falling,.photo,.hanging,.editing) :is(#gdLine,#gdRing,#gdGhost),body:has(:is(#speedShade,#slowBox)) :is(#gdLine,#gdRing,#gdGhost){visibility:hidden}
 /* the lobby (lobby.js) */
 #lobFade{position:fixed;inset:0;background:#f3efe6;z-index:14;pointer-events:none;opacity:0;transition:opacity .22s}
 #bList{display:none!important}body.inlobby #bList{display:flex!important}
@@ -816,7 +866,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <div id="fhSide">
 <form id="fhWrite"><label for="fhText">Write anything. <span>It is already in one of the books.</span></label><div><input id="fhText" type="text" maxlength="2000" autocomplete="off" enterkeyhint="search" placeholder="once upon a time"><i></i><button type="submit" id="fhGo">Find</button></div></form>
 <button type="button" id="fhFound" class="hidden"><span class="fpic" aria-hidden="true"><span class="slip"><span id="fhFoundT"></span></span></span><span class="ftxt"><b>Found by visitors</b><small>Books that players sent in</small></span><svg class="i"><use href="#i-next"/></svg></button>
-<nav id="fhNav" aria-label="More"><button type="button" id="fhStart" class="hidden"><svg class="i"><use href="#i-start"/></svg>Start</button><button type="button" id="fpMap"><svg class="i"><use href="#i-map"/></svg>Map</button><button type="button" id="fhGal"><svg class="i"><use href="#i-frame"/></svg>Gallery</button><button type="button" id="fhAdd"><svg class="i"><use href="#i-plus"/></svg>Add a book</button></nav>
+<nav id="fhNav" aria-label="More"><button type="button" id="fhStart" class="hidden"><svg class="i"><use href="#i-start"/></svg>Start</button><button type="button" id="fpMap"><svg class="i"><use href="#i-map"/></svg>Map</button><button type="button" id="fhGal"><svg class="i"><use href="#i-frame"/></svg>Gallery</button><button type="button" id="fhGuide"><svg class="i"><use href="#i-guide"/></svg>Guide</button><button type="button" id="fhAdd"><svg class="i"><use href="#i-plus"/></svg>Add a book</button></nav>
 <label id="fhOpen">Always open with <select id="fhWith"></select></label>
 </div>
 </main>
@@ -840,7 +890,7 @@ window.BabelKeys = (function () {
     'giver', 'collas',   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
     'myNames'];   // the names given to books (names-app.js), each with the secret that lets this player change it
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
-  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'err', 'voice', 'found', 'ruleboard', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
+  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'err', 'voice', 'found', 'ruleboard', 'nums', 'lobbyHint', 'immHint', 'steps', 'hints', 'last', 'timeSaid', 'shotSmall',
     'stored', 'unsaved', 'filed', 'nudged',
     'count', 'noCount'];   // the visit count (visits.js): his own switch, and the owner's "do not count this device"
   const EACH = ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last'];   // of the device, but about one player's things: one for each
@@ -2472,7 +2522,7 @@ const FP = (function () {
   });
   $('fp').addEventListener('scroll', () => fp.spots(), { passive: true });
   $('fpIn').onclick = () => { if (fp.ready && fp.act) fp.act('in'); else { fp.wantIn = true; fp.say(fp.msg); } };
-  $('fpMap').onclick = () => fp.do('map');
+  $('fpMap').onclick = () => fp.do('map'); $('fhGuide').onclick = () => fp.do('guide');
   const add = document.createElement('button'); add.type = 'button'; add.id = 'fpAdd'; add.textContent = '+ Add a book'; add.onclick = () => fp.do('paste', 'new'); $('fpTop').appendChild(add);
   return fp;
 })();
@@ -12730,6 +12780,7 @@ function openSheet(id) {
 function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { wdShut(); WD.page = false; skClose(); if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
 function goBack() {
   if (navStack[navStack.length - 1] === 'reader' && (wdShut() || skBackKey())) return true;   // the card of a word goes first, then a search in the open book
+  if (navStack[navStack.length - 1] === 'guide' && gdUpOne()) return true;   // the guide: one of its pages up (guide.js)
   const id = navStack.pop(); if (!id) return false; hideSheet(id);
   const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden');
   updateHud(false); syncBack(); if (prev === 'map') requestAnimationFrame(drawMapAny); return true;
@@ -12806,7 +12857,7 @@ function noteColumn(w, h, o) {
 }
 
 // ---------- the page ----------
-const NOTEFIXED = '#where,#hudbtns,#ctrl button,#sayB,#bHang,.bar:not(.hidden),#stairs,#backBox button,#fallBox button,#speedBox,#hint,#lobEd' + /*@dev*/ ',#devbtn,#devhud' + /*@/dev*/ '';
+const NOTEFIXED = '#where,#hudbtns,#ctrl button,#sayB,#bHang,.bar:not(.hidden),#stairs,#backBox button,#fallBox button,#speedBox,#hint,#gdLine,#lobEd' + /*@dev*/ ',#devbtn,#devhud' + /*@/dev*/ '';
 function noteFixed() { // the buttons and signs that stand where they stand
   const now = performance.now(); if (now - NOTES.fixedT < 240) return NOTES.fixed; NOTES.fixedT = now; const L = []; let top = 0, box = null;
   for (const e of document.querySelectorAll(NOTEFIXED)) { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < 0.05 && e.id !== 'bHang') continue; if (e.id === 'speedBox') { box = e; continue; } L.push([r.left, r.top, r.right, r.bottom]); if (e.id === 'where' || e.id === 'hudbtns') top = Math.max(top, r.bottom); }
@@ -14870,7 +14921,7 @@ function frontAct(what, id) {
   if (!FP.ready && /^(walk|map|find|in|lobby|gallery|first|words)$/.test(what)) { FP.wait = [what, id]; if (/^(walk|map|find)$/.test(what)) toast('One moment, the library is still being built.', 2500); if (what === 'in') FP.wantIn = true; return; }
   let it = FP.item(id); if (it && it.kind === 'series' && /^(read|start|walk|number)$/.test(what)) { it = FP.serTarget(it, what); id = it.id; }   // the card of a pair: its first volume, or the one he is in
   const lang = it && FP.ed(it).lang;
-  if (what === 'in') frontIn(); else if (what === 'lobby') lobGo(); else if (what === 'gallery') lobGo(LOBGAL); else if (what === 'first') libraryStart(); else if (what === 'words') frontWords(id); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
+  if (what === 'in') frontIn(); else if (what === 'lobby') lobGo(); else if (what === 'gallery') lobGo(LOBGAL); else if (what === 'first') libraryStart(); else if (what === 'words') frontWords(id); else if (what === 'map') openMap(); else if (what === 'find') openSheet('finder'); else if (what === 'guide') BabelGuide.open(id); else if (what === 'read') frontRead(id, lang); else if (what === 'start') frontRead(id, lang, { start: true }); else if (what === 'walk') frontWalk(id, lang);
   else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else if (what === 'show') BabelFound.front(id); else MyB.act(what, id);
 }
 function frontDone(saved) { // the library is ready: the way in answers
@@ -14890,7 +14941,7 @@ $('bFront').onclick = () => frontShow();
 FP.act = frontAct; if (FP.on) document.body.classList.add('infront');
 // closing the reader on the front page: the card says where he stopped
 function frontAfterRead() { if (FP.on) requestAnimationFrame(() => { if (FP.on) FP.draw(); }); }
-if (FP.wait && /^(read|paste|file|life|start|save|edit|move|place|remove|number)$/.test(FP.wait[0])) { const w = FP.wait; FP.wait = null; setTimeout(() => { FP.draw(); frontAct(w[0], w[1]); }, 0); }
+if (FP.wait && /^(read|paste|file|life|start|save|edit|move|place|remove|number|guide)$/.test(FP.wait[0])) { const w = FP.wait; FP.wait = null; setTimeout(() => { FP.draw(); frontAct(w[0], w[1]); }, 0); }
 // dev: opens every book of the front page once, at its place in the library, and compares: the book there = the text here; the letters of the pages = the source spelled out
 async function frontCheck(say) {
   const out = []; for (const it of FP.all()) { if (it.kind === 'life' && !FP.life || it.place || it.kind === 'series' || FP.hidden(it.id)) continue; for (const e of it.ed) { const name = e.title + (it.ed.length > 1 ? ' (' + e.name + ')' : ''); if (say) say(name); try {
@@ -22509,8 +22560,8 @@ const LEDG = {
   drag: null, ptr: new Map(), stamp: 0, mapZoom: 0, write: null, dirty: new Set(), lastDraw: 0, hereKey: '',
   W: 0.26, H: 0.355, T: 0.021, B: 0.004, G: 0.018, TAB: 0.016, K: 0.25, TILT: 0.24
 };
-const LD_PAGES = ['contents', 'here', 'map', 'doors', 'marks', 'find', 'carry', 'letters', 'draw', 'notes'];
-const LD_TABS = [['Here', 1], ['Map', 2], ['Doors', 3], ['Marks', 4], ['Find', 5], ['Carry', 6], ['Letters', 7], ['Draw', 8]];
+const LD_PAGES = ['contents', 'here', 'map', 'doors', 'marks', 'find', 'carry', 'letters', 'draw', 'notes', 'guide', 'guide2'];
+const LD_TABS = [['Here', 1], ['Map', 2], ['Doors', 3], ['Marks', 4], ['Find', 5], ['Carry', 6], ['Letters', 7], ['Draw', 8], ['Guide', 10]];
 const ledIsOpen = () => LEDG.want > 0 || LEDG.open > 0.001;
 const ledCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const ledSmooth = t => t * t * (3 - 2 * t);
@@ -22901,10 +22952,10 @@ function ledHereKey() { return numShort(ledFloor()) + '|' + numShort(st.seg) + '
 const LDP = {
   contents(g, P) {
     pgTitle(g, P, 'Contents');
-    const rows = [['Where I am', 1], ['Map', 2], ['Doors', 3], ['Bookmarks', 4], ['Find', 5], ['What I carry', 6], ['Letters', 7], ['Drawings', 8]];
-    rows.forEach(([t, p], i) => { const y = 102 + i * 40; const w = pgT(g, P, t, 26, y, 27); pgT(g, P, String(p + 1), 276, y, 25, { a: 'right' });
-      g.fillStyle = 'rgba(110,94,74,.7)'; for (let x = 32 + w; x < 256; x += 6) g.fillRect(x, y - 2, 1.4, 1.4); pgHot(P, 20, y - 28, 262, 36, () => ledGo(p)); });
-    pgT(g, P, 'Tap a line, or a tab at the edge.', 70, 102 + 8 * 40 + 2, 15, { c: LDI.soft });
+    const rows = [['Where I am', 1], ['Map', 2], ['Doors', 3], ['Bookmarks', 4], ['Find', 5], ['What I carry', 6], ['Letters', 7], ['Drawings', 8], ['Guide', 10]];
+    rows.forEach(([t, p], i) => { const y = 98 + i * 36; const w = pgT(g, P, t, 26, y, 27); pgT(g, P, String(p + 1), 276, y, 25, { a: 'right' });
+      g.fillStyle = 'rgba(110,94,74,.7)'; for (let x = 32 + w; x < 256; x += 6) g.fillRect(x, y - 2, 1.4, 1.4); pgHot(P, 20, y - 26, 262, 34, () => ledGo(p)); });
+    pgT(g, P, 'Tap a line, or a tab at the edge.', 70, 98 + 9 * 36 + 1, 15, { c: LDI.soft });
   },
   here(g, P) {
     pgTitle(g, P, 'Where I am');
@@ -23513,6 +23564,422 @@ window.BabelImm = IMM;
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') away(); else { tick = Date.now(); first(); } });
   addEventListener('pagehide', away);
 })();
+
+// =====================================================================
+// The guide: everything one can do here, as one list. A new feature adds its entry here (and nothing else); test/guide.js checks that every button named here is there and
+// that every text fits its card at every size. All words of the guide, of First steps and of the small hints stand in this file, so that they can be translated in one place.
+//   chapter  { id, t: name, s: sign, d: a few words, list: [entries] }
+//   entry    { id, t: title, s: sign (a sign of the page, #i-..., or a drawing of GSIGN),
+//              p: words for a touch screen, k: words for mouse and keys, x: the same words for both, keys: [key caps] shown instead of the sign on a PC,
+//              im: words for immersive mode, where they differ, w: where it is (a name of WHERE), q: more words it is found by,
+//              go: what "Show me" does (guide.js, GDGO), only: 'touch' where a PC has no such thing, has: a part of the page that must be there (window.<name>) }
+// Lengths: a title 26 letters, a text 200, words of a chapter 34, a hint 120.
+// =====================================================================
+const GUIDE = {
+  LIMIT: { t: 26, x: 200, d: 34, hint: 120 },
+  words: { title: 'Guide', find: 'How do I \u2026', touch: 'Touch', keys: 'Keys', show: 'Show me', where: 'Where:', none: 'Nothing found. Try one word, like \u201cbook\u201d or \u201cmap\u201d.', found: 'Answers', all: 'All chapters', next: 'Next', prev: 'Before', back: 'Back',
+    steps: 'First steps', stepsSay: 'Eight things to try, about a minute', hints: 'Small hints on the way', menu: 'Guide', menuSay: 'How everything works, and first steps', look: 'Tap here', lookK: 'Click here', wait: 'One moment, the library is still being built.', fail: 'This cannot be shown from here.' },
+  // where things are. If a button moves, its name changes here
+  where: {
+    sign: ['The sign at the top left', '#where'], map: ['Map, at the top right', '#bMap'], find: ['Find, at the top right', '#bFind'], menu: ['Menu, at the top right', '#bMenu'], ctrl: ['The round buttons', '#ctrl'], lobby: ['Menu, Lobby', '#bLobby'], menuMarks: ['Menu, Bookmarks', '#bmList'],
+    here: ['Menu, You are here', '#hereFull'], quick: ['Menu, Quick teleport', '#qtMenu'], views: ['Menu, See the library', '#tourList'], picture: ['Menu, See the library', '#lookCard'], settings: ['Menu, Settings', '#timeSet'], time: ['Menu, Settings', '#timeSet'], sound: ['Menu, Settings', '#sndBox'],
+    paint: ['Menu, Paint a page', '#mPaint'], profile: ['Menu, Your profile', '#bProfile'], reader: ['The open book', '#reader'], more: ['The open book, More', '#rMoreB'], hand: ['The bar with your books', '#heldBox'], front: ['Menu, First screen', '#bFront'], books: ['First screen, Books worth reading', '#fpBooks'],
+    real: ['Find, Real books', '#fTabReal'], numbers: ['Map, Type numbers', '#mGoTo'], inlobby: ['In the lobby', '#bLobby'], gallery: ['The gallery beside the lobby', '#bLobby'], imm: ['Menu, Settings', '#sImm'], ledger: ['The ledger', '#sImm'], rail: ['Any gallery, at the railing', ''], fall: ['While you fall', '#fallBox'], rest: ['The rest area, at the end of a gallery', ''], shelf: ['Any shelf', '']
+  },
+  chapters: [
+    { id: 'walk', t: 'Walking', s: 'i-sprint', d: 'Look, walk, run, jump, zoom', list: [
+      { id: 'look', t: 'Look around', s: 'thumbR', p: 'Slide your right thumb over the picture.', k: 'Click the picture, then move the mouse. Esc lets the mouse go. The left and right arrow keys turn you, too.', q: 'turn view mouse camera head' },
+      { id: 'walk', t: 'Walk', s: 'thumbL', keys: ['W', 'A', 'S', 'D'], p: 'Put your left thumb on the left half of the screen and push it the way you want to go.', k: 'W, A, S and D, or the up and down arrow keys.', q: 'move go forward step' },
+      { id: 'run', t: 'Run', s: 'i-sprint', keys: ['Shift'], p: 'Press the running figure. Press it again to walk.', k: 'Hold Shift while you walk.', im: 'On a PC, hold Shift. On a phone you only walk in immersive mode.', w: 'ctrl', q: 'sprint fast faster', go: { on: '#bSprint' } },
+      { id: 'crouch', t: 'Crouch', s: 'i-crouch', keys: ['C'], p: 'Press the arrow that points down. Press it again to stand up.', k: 'C, and C again to stand up.', im: 'On a PC, press C. On a phone there is no crouching in immersive mode.', w: 'ctrl', q: 'duck low kneel', go: { on: '#bCrouch' } },
+      { id: 'jump', t: 'Jump', s: 'i-jump', keys: ['Space'], p: 'Press the arrow that points up.', k: 'Space.', im: 'On a PC, press Space. On a phone there is no jumping in immersive mode.', w: 'ctrl', q: 'leap hop', go: { on: '#bJump' } },
+      { id: 'zoom', t: 'Zoom in', s: 'pinch', keys: ['Z'], p: 'Move two fingers apart. Or press the binoculars: 2, 4 and 8 times. Hold them to go back.', k: 'Turn the mouse wheel, or press Z for 2, 4 and 8 times.', im: 'Move two fingers apart. On a PC, turn the wheel or press Z.', w: 'ctrl', q: 'binoculars nearer closer magnify far', go: { on: '#bZoom' } },
+      { id: 'stairs', t: 'Another floor', s: 'stairs', x: 'In the stairwell two buttons appear: Up a floor and Down a floor.', im: 'Stand in the stairwell, or use the ledger, page Map: move your pin to another floor.', w: 'rest', q: 'stairs up down climb stairwell', go: { view: 'stairs' } },
+      { id: 'tilt', t: 'Look by tilting', s: 'tilt', only: 'touch', p: 'Switch on \u201cLook by tilting the phone\u201d. Some phones do not allow it.', w: 'settings', q: 'gyro motion sensor', go: { menu: '#sGyro' } },
+      { id: 'speed', t: 'Turn faster or slower', s: 'slider', x: 'Look speed sets how far one swipe, or one move of the mouse, turns you.', w: 'settings', q: 'sensitivity look speed mouse', go: { menu: '#sSens' } }
+    ] },
+    { id: 'rail', t: 'Railing and falling', s: 'rail', d: 'Stand on it, fall, hold on', list: [
+      { id: 'lean', t: 'Lean, or sit on the edge', s: 'lean', x: 'Point at the railing and use it: lean on it, or sit with your legs over the edge. Walk to get up.', w: 'rail', q: 'sit railing rest look down', go: { lib: 'lean' } },
+      { id: 'onrail', t: 'Onto the railing', s: 'onrail', p: 'Walk up to the railing and press Jump. Push towards it while you are in the air, and let go as you land. Push on, and you walk off the other side.', k: 'Walk up to the railing and press Space. Hold W while you are in the air, and let go as you land. Hold on, and you walk off the other side.', w: 'rail', q: 'jump climb balustrade stand on top', go: { lib: 'lean' } },
+      { id: 'along', t: 'Walk on the railing', s: 'rail', x: 'The top is about a foot wide. Walk along it slowly. One step to the side and you fall, or stand in the gallery again.', w: 'rail', q: 'balance along balustrade', go: { lib: 'lean' } },
+      { id: 'fall', t: 'Fall', s: 'fall', x: 'Step off the far side of the railing. You fall past floor after floor. At the very bottom you die, and wake in a bed at dawn.', w: 'rail', q: 'chasm abyss die jump off death', go: { lib: 'lean' } },
+      { id: 'grab', t: 'Catch a railing', s: 'grab', keys: ['G'], p: 'When you fall close to a railing, press Grab the railing.', k: 'When you fall close to a railing, press G, E or Space.', im: 'When you fall close to a railing, tap. On a PC press G.', w: 'fall', q: 'grab hold stop falling save' },
+      { id: 'faster', t: 'Speed up a fall', s: 'faster', keys: ['F'], p: 'After a few seconds Speed up appears. It takes you to the bottom in seconds. Slow down ends it.', k: 'After a few seconds press F. It takes you to the bottom in seconds. Slow down ends it.', im: 'After a few seconds, turn the crown of your watch. On a PC press F.', w: 'fall', q: 'fast bottom speed up quick' },
+      { id: 'wake', t: 'End a fall', s: 'bed', keys: ['R'], p: 'Press Wake in a bed. You wake on the floor you were passing.', k: 'Press R. You wake in a bed on the floor you were passing.', im: 'Take out the ledger, page Doors: Wake in a bed. On a PC press R.', w: 'fall', q: 'wake bed stop falling' },
+      { id: 'lines', t: 'Speed lines', s: 'faster', x: 'The lines you see in a fast fall can be switched off.', w: 'settings', q: 'falling lines effect', go: { menu: '#sLines' } }
+    ] },
+    { id: 'rooms', t: 'Rooms and things', s: 'i-use', d: 'Doors, beds, food, water, people', list: [
+      { id: 'use', t: 'Use a thing', s: 'i-use', keys: ['E'], p: 'Put the dot in the middle on a thing. Its name appears. Press Use. If you can do more than one thing, a list opens.', k: 'Look at a thing until its name appears, then press E, or the number beside the words.', im: 'Tap the thing. On a PC look at it and press E.', w: 'ctrl', q: 'interact press open pick', go: { on: '#bUse' } },
+      { id: 'door', t: 'Doors', s: 'i-start', x: 'Use a door to open or close it.', w: 'rest', q: 'open close room', go: { lib: 'door' } },
+      { id: 'bed', t: 'Beds and sleep', s: 'bed', x: 'Use a bed to lie down, or to sleep until dawn. At dawn everything you moved is back in its place.', w: 'rest', q: 'sleep lie dawn night blanket morning', go: { lib: 'lie' } },
+      { id: 'light', t: 'Light switch', s: 'switch', x: 'Use the switch by the door to turn the lights of the room on and off.', w: 'rest', q: 'lamp dark light off', go: { lib: 'light' } },
+      { id: 'kiosk', t: 'Food and drink', s: 'cup', x: 'Ask the kiosk for anything to eat or drink. Then pick it up, eat it, or carry it with you.', w: 'rest', q: 'eat hungry drink food kiosk order', go: { lib: 'kiosk' } },
+      { id: 'water', t: 'Fountain', s: 'drop', p: 'Point at the fountain and hold Use to drink.', k: 'Look at the fountain and hold E to drink.', im: 'Tap the fountain to drink.', w: 'rest', q: 'drink water thirsty', go: { lib: 'drink' } },
+      { id: 'bath', t: 'Bathroom', s: 'mirror', x: 'The shower, the tap and the toilet work. In the mirror you see yourself.', w: 'rest', q: 'shower toilet sink tap mirror wash', go: { lib: 'mirror' } },
+      { id: 'smock', t: 'Smock', s: 'smock', x: 'A smock lies ready by each bed. Use it to put it on. Take it off at a bed.', w: 'rest', q: 'clothes wear dress', go: { lib: 'wear' } },
+      { id: 'people', t: 'People', s: 'person', x: 'Others live here, too. Use a person to greet them.', q: 'talk greet npc somebody' },
+      { id: 'throwers', t: 'People who throw books', s: 'throw', x: 'Some search the shelves and toss each book over the shoulder. Pick up a book they threw, and read it.', q: 'throw search shelves lying floor read npc somebody' },
+      { id: 'board', t: 'The rule board', s: 'list', x: 'It hangs empty until something is put up. Then you can read it there, and in the menu.', w: 'rest', q: 'rules sign plaque wall notice' }
+    ] },
+    { id: 'books', t: 'Books', s: 'i-books', d: 'Take, open, read, carry', list: [
+      { id: 'take', t: 'Take a book', s: 'takebook', p: 'Point at a book on a shelf and press Use: read it, take it with you, or browse the whole shelf.', k: 'Look at a book on a shelf and press E or a number: read it, take it with you, or browse the shelf.', im: 'Tap a book on a shelf. It comes into your hands.', w: 'shelf', q: 'open read shelf browse', go: { lib: 'shelf' } },
+      { id: 'turn', t: 'Turn the pages', s: 'turnpage', x: 'The arrows under the page turn it. Or type a number, 1 to 410, between them.', w: 'reader', q: 'next page previous number', go: { book: '#rNext' } },
+      { id: 'both', t: 'Both pages', s: 'twopages', keys: ['O'], p: 'Both pages shows the book as it lies open. Swipe to turn, tap a page to come closer.', k: 'O, or Both pages, shows the book as it lies open. Click a page to come closer.', w: 'reader', q: 'spread two zoom out', go: { book: '#rSpread' } },
+      { id: 'whole', t: 'The whole book at once', s: 'grid', x: 'More, then Whole book, shows all 410 pages in one picture. Tap a page to read it.', w: 'more', q: 'every page overview picture', go: { book: '#rMoreB', then: '#mWhole' } },
+      { id: 'easy', t: 'Easy read', s: 'easy', keys: ['V'], p: 'Easy read sets the same words in large letters, in one long column. Aa sets their size and the paper.', k: 'V, or Easy read, sets the same words in one long column. Aa sets their size and the paper.', w: 'reader', q: 'big letters font size dark paper comfortable', go: { book: '#rEasy' } },
+      { id: 'listen', t: 'Have it read aloud', s: 'ear', x: 'More, then Listen: a voice reads from this page on.', w: 'more', q: 'voice speak hear audio listen', go: { book: '#rMoreB', then: '#mListen' } },
+      { id: 'toc', t: 'Contents', s: 'list', x: 'More, then Contents, for books that have chapters. Page numbers in the text can be tapped, too.', w: 'more', q: 'chapter index table', go: { book: '#rMoreB' } },
+      { id: 'mark', t: 'Bookmark a book', s: 'i-mark', x: 'Bookmark keeps the book and its page. From then on it glows on its shelf. Your list is in the menu.', w: 'reader', q: 'save remember glow ribbon keep', go: { book: '#rBook' } },
+      { id: 'walkto', t: 'Go to its shelf', s: 'pin', x: 'In a book you opened from the first screen: More, then Walk to it. You stand in front of its shelf, and it glows.', w: 'more', q: 'where stands place shelf find', go: { front: 'books' } },
+      { id: 'carry', t: 'Carry books', s: 'i-books', keys: ['B'], p: 'You can carry eight. The bar shows the one in your hand. Tap the number at its left to see them all.', k: 'You can carry eight. The bar shows the one in your hand. B shows them all.', im: 'You can carry eight. The ledger, page Carry, shows them.', w: 'hand', q: 'arms bag hold eight' },
+      { id: 'put', t: 'Put down or throw', s: 'throw', keys: ['Q', 'T'], p: 'Drop and Throw are in the bar. To lay a thing down with care, point at a flat place and press Use.', k: 'Q drops, T throws. To lay a thing down with care, look at a flat place and press E.', w: 'hand', q: 'drop throw chasm lay back shelf return' },
+      { id: 'play', t: 'Play a book as a film', s: 'play', x: 'Any book can play, page after page, like a flipbook. A GIF that was turned into books moves again.', w: 'more', q: 'flipbook film animation gif frames', go: { book: '#rMoreB', then: '#mFlip' } },
+      { id: 'inside', t: 'Search inside a book', s: 'i-find', has: 'BabelSeek', x: 'The magnifier in the open book finds a word on its pages and takes you from one place to the next.', w: 'reader', q: 'find word in book page', go: { book: '#rSeekB' } },
+      { id: 'word', t: 'Look up a word', s: 'abc', has: 'BabelWord', p: 'Hold a finger on a word. A card says what it means.', k: 'Double click a word. A card says what it means.', w: 'reader', q: 'meaning translate dictionary mean', go: { book: '#page' } },
+      { id: 'dict', t: 'Dictionaries', s: 'abc', has: 'BabelDict', x: 'Dictionaries of many languages stand in the lobby. Each is an ordinary book of the library.', w: 'inlobby', q: 'language words translate', go: { lob: 'dicts' } }
+    ] },
+    { id: 'find', t: 'Finding a book', s: 'i-find', d: 'Your words, real books, numbers', list: [
+      { id: 'words', t: 'Find your own words', s: 'i-find', x: 'Press Find, write anything, and press Find it. Some book has always had these words. The library works out where it stands.', im: 'The ledger, page Find: write the words. A slip tells you where the book stands.', w: 'find', q: 'search text sentence passage write name', go: { press: '#bFind', see: '#fText' } },
+      { id: 'gothere', t: 'Go there, or read it', s: 'pin', x: 'Under Found you can read the book at once, or press Go there: you stand in front of it, and it glows.', w: 'find', q: 'result open walk glow', go: { press: '#bFind', see: '#fGo' } },
+      { id: 'several', t: 'Several volumes', s: 'volumes', x: 'Load a text file as long as you like. What does not fit into one book goes on in more volumes, each at its own place.', w: 'find', q: 'long text file load volumes set', go: { press: '#bFind', see: '#fFile' } },
+      { id: 'where', t: 'Which page and line', s: 'i-plus', x: 'You can say on which page, line and column your words should stand, and what should be around them: noise or empty pages.', w: 'find', q: 'page line column blank around options layout', go: { press: '#bFind', see: '#fPage' } },
+      { id: 'copy', t: 'Another copy', s: 'twobooks', x: 'Many books hold your words. Another copy finds the next one.', w: 'find', q: 'other again second different', go: { press: '#bFind', see: '#fGo' } },
+      { id: 'random', t: 'Any book at all', s: 'dice', x: 'Random book opens one of them all. It will be noise. Nearly every book is.', w: 'find', q: 'random chance noise', go: { press: '#bFind', see: '#fRand' } },
+      { id: 'real', t: 'Real books', s: 'globe', x: 'Search free collections on the net, or paste a link. The text is then found in the library, where it always stood.', w: 'real', q: 'gutenberg wikisource archive internet novel download', go: { press: '#bFind', see: '#fTabReal' } },
+      { id: 'worth', t: 'Books worth reading', s: 'i-books', x: 'A shelf of books that somebody has found: tales, curiosities, and what you add yourself.', w: 'books', q: 'good stories tales curiosities shelf first screen', go: { front: 'books' } },
+      { id: 'series', t: 'Neighbours that belong', s: 'twobooks', x: 'Four pairs of real books, volume one and two, stand side by side on their shelves by pure chance.', w: 'books', q: 'series pair oz alice holmes jungle next volume side by side', go: { front: 'books' } },
+      { id: 'number', t: 'The number of a book', s: 'number', x: 'Every book has a number, from 1 up. You can copy it, save it, and type it to open the book again.', w: 'numbers', q: 'digits book number type', go: { press: '#bMap', then: '#mGoTo', see: '#gNum' } }
+    ] },
+    { id: 'places', t: 'Getting about', s: 'i-map', d: 'Map, teleport, views, bookmarks', list: [
+      { id: 'sign', t: 'Where am I?', s: 'signpost', x: 'The sign shows floor, segment, gallery and time. Tap a number to see all its digits.', im: 'The ledger, page Here, says where you are.', w: 'sign', q: 'floor segment gallery number digits place', go: { on: '#where' } },
+      { id: 'map', t: 'Map', s: 'i-map', p: 'Drag to move, two fingers to zoom. To me brings you back to where you stand.', k: 'Drag to move, turn the wheel to zoom. To me brings you back to where you stand.', im: 'The ledger, page Map. Move the red pin to go to another floor or segment.', w: 'map', q: 'overview zoom whole library', go: { press: '#bMap', see: '#mapBox' } },
+      { id: 'map3', t: 'Map in 3D', s: 'cube', x: '3D shows both galleries and the chasm between them, to turn and to look at from outside.', w: 'map', q: 'three dimensional outside turn', go: { press: '#bMap', see: '#m3d' } },
+      { id: 'tele', t: 'Teleport', s: 'pin', x: 'Tap a place on the map, then Teleport here.', im: 'The ledger, page Doors: press a door, or write a floor.', w: 'map', q: 'jump travel go fast far', go: { press: '#bMap', see: '#mapBox' } },
+      { id: 'rand', t: 'A random place', s: 'dice', x: 'Random place on the map takes you anywhere at all.', im: 'The ledger, page Doors: Random.', w: 'map', q: 'chance anywhere', go: { press: '#bMap', see: '#mRand' } },
+      { id: 'type', t: 'Type the numbers', s: 'number', x: 'Type numbers takes you to a floor and segment, to one book by its number, or to a code or name from a friend.', im: 'The ledger, page Doors: write a floor or a code on the line.', w: 'numbers', q: 'floor segment shelf book code goto', go: { press: '#bMap', then: '#mGoTo', see: '#gFloor' } },
+      { id: 'edges', t: 'The ends of the library', s: 'corners', x: 'Nine buttons take you to the top, the bottom, the ends and the middle. Three more: the first, the middle and the last book.', im: 'The ledger, page Doors: the ends of the library.', w: 'quick', q: 'top bottom end corner first last book edge', go: { menu: '#qtMenu' } },
+      { id: 'views', t: 'The best views', s: 'i-photo', x: 'A list of fine places to stand: the abyss, the railing, night over the chasm, the bottom.', w: 'views', q: 'tour beautiful see', go: { menu: '#tourList' } },
+      { id: 'bmhere', t: 'Bookmark a place', s: 'i-mark', x: 'Bookmark keeps the place where you stand. Go in the list brings you back.', im: 'The ledger, page Here: Bookmark this place.', w: 'here', q: 'save place remember', go: { menu: '#bmHere' } },
+      { id: 'return', t: 'Back to where I was', s: 'i-back', x: 'After a teleport this button stands at the left for a while. The door Last place in the lobby does the same.', im: 'The ledger, page Doors: Last.', q: 'return undo before' }
+    ] },
+    { id: 'lobby', t: 'The lobby', s: 'door', d: 'Doors, mirror, other players', list: [
+      { id: 'golobby', t: 'Go to the lobby', s: 'door', keys: ['L'], p: 'Open the menu and press Lobby. A door there leads back.', k: 'Press L, and L again to go back. Or Menu, Lobby.', im: 'The ledger, page Doors: Lobby. On a PC press L.', w: 'lobby', q: 'room outside enter', go: { menu: '#bLobby' } },
+      { id: 'doors', t: 'Its doors', s: 'i-start', x: 'Walk through one: Start, Random, Last place, or Bookmarks. The panel between them leads to the ends of the library.', w: 'inlobby', q: 'walk through start random last bookmarks edges', go: { lob: 'start' } },
+      { id: 'tables', t: 'Two writing tables', s: 'table', x: 'At one you look for a book. At the other you type a code, a name or a number.', w: 'inlobby', q: 'find code number type table', go: { lob: 'find' } },
+      { id: 'cases', t: 'Four bookcases', s: 'case', x: 'Worth reading, Curiosities, Side by side, and Your books. Read a book, take it, or go to where it stands.', w: 'inlobby', q: 'shelf books shared visitors yours', go: { lob: 'worth' } },
+      { id: 'bench', t: 'The bench', s: 'bench', x: 'Use it to sit down. Use again to get up.', w: 'inlobby', q: 'sit rest', go: { lob: 'bench' } },
+      { id: 'looks', t: 'Mirror and looks', s: 'mirror', x: 'Use the mirror to choose your body, face, hair and clothes. Others see you like that.', w: 'inlobby', q: 'appearance clothes hair change avatar', go: { lob: 'mirror' } },
+      { id: 'others', t: 'Other players', s: 'people', x: 'On the public page you meet who else is there. The sign at the top says who is here, and lets you hide somebody or be alone.', w: 'inlobby', q: 'multiplayer friends online name hide alone', go: { lob: '' } },
+      { id: 'say', t: 'Wave, or say something', s: 'say', keys: ['T'], p: 'Press the round button with the speech bubble: three gestures and twelve sentences.', k: 'Press T: three gestures and twelve sentences. The numbers choose one.', w: 'inlobby', q: 'chat talk gesture wave nod point words hello', go: { lob: '', on: '#sayB' } },
+      { id: 'shared', t: 'Shared with you', s: 'table', x: 'A book that somebody sent you lies on the table, until you take it away.', w: 'inlobby', q: 'friend sent table received', go: { lob: 'table' } }
+    ] },
+    { id: 'gallery', t: 'Picture gallery', s: 'i-frame', d: 'See, hang, change, take down', list: [
+      { id: 'see', t: 'See the pictures', s: 'i-frame', x: 'Each picture is made of letters and stands in a book. Use it to see it whole, to read its book, or to walk to it.', w: 'gallery', q: 'art look painting wall book', go: { gal: 1 } },
+      { id: 'gifs', t: 'Moving pictures', s: 'play', x: 'GIFs move on the wall by themselves. Use one and press Play to see it large.', w: 'gallery', q: 'gif film play animation', go: { gal: 1 } },
+      { id: 'more', t: 'More pictures', s: 'i-next', x: 'Twelve hang at a time. The door The next 12 in the gallery brings more.', w: 'gallery', q: 'next page other', go: { gal: 1 } },
+      { id: 'hang', t: 'Hang your own', s: 'i-plus', x: 'Press Hang your own and choose: draw, a photo, or a GIF. Everybody sees it.', w: 'gallery', q: 'upload send add picture photo publish', go: { gal: 1, on: '#bHang' } },
+      { id: 'how', t: 'How it hangs', s: 'frameset', x: 'Before it is sent you see it on the wall. Set its place, its size, the frame and the mat.', w: 'gallery', q: 'frame mat crop size border position', go: { gal: 1, on: '#bHang' } },
+      { id: 'change', t: 'Change or take down', s: 'pen', x: 'Use a picture you hung: Change how it hangs, or Take it down. This works on the device that sent it.', w: 'gallery', q: 'delete remove edit replace own', go: { gal: 1 } },
+      { id: 'report', t: 'Report a picture', s: 'flag', x: 'If a picture should not hang here, use it and press Report this picture.', w: 'gallery', q: 'bad abuse complain', go: { gal: 1 } }
+    ] },
+    { id: 'make', t: 'Making things', s: 'pen', d: 'Paint, photos, GIFs, your texts', list: [
+      { id: 'paint', t: 'Paint a page', s: 'pen', x: 'Paint with a finger or the mouse. Your strokes become letters. Find this book then shows the book that holds the drawing.', im: 'The ledger, page Draw: Paint.', w: 'paint', q: 'draw drawing art brush', go: { menu: '#mPaint' } },
+      { id: 'size', t: 'More than one page', s: 'grid', x: 'Size makes the drawing many pages wide and high. The pages lie one after another in the book.', w: 'paint', q: 'large big size pages wide', go: { paint: '#ptPages' } },
+      { id: 'photo', t: 'Turn a photo into letters', s: 'i-photo', x: 'Photo makes letters of a picture. It stays on this device. Set its size, its light and its place, then paint on it.', w: 'paint', q: 'picture image import ascii', go: { paint: '#ptPhoto' } },
+      { id: 'gif', t: 'Turn a GIF into books', s: 'play', x: 'A GIF becomes a flipbook: each picture on its own pages. Long ones go on in more volumes.', w: 'paint', q: 'animation film moving', go: { paint: '#ptGif' } },
+      { id: 'letters', t: 'Paste letter art', s: 'abc', x: 'Paste takes a picture made of letters just as it is, line by line. Signs the library does not have become the most similar ones.', w: 'paint', q: 'ascii text art copy', go: { paint: '#ptPaste' } },
+      { id: 'own', t: 'A text of your own', s: 'page', x: 'Paste a text or load a file. It gets a book, with a title page and chapters, on the shelf Your books.', w: 'books', q: 'write story add paste upload book', go: { front: 'add' } },
+      { id: 'place', t: 'Choose its place', s: 'pin', x: 'Change its place: let the library find the true one, or say yourself on which floor and shelf it should stand.', w: 'books', q: 'move shelf put floor private', go: { front: 'books' } },
+      { id: 'life', t: 'Your Life', s: 'person', x: 'Answer a few questions, or skip them, and read the book about you. Your answers stay on this device.', w: 'books', q: 'biography me private questions', go: { front: 'books' } }
+    ] },
+    { id: 'share', t: 'Sharing', s: 'share', d: 'Links, names, files', list: [
+      { id: 'link', t: 'Send a book', s: 'share', x: 'Share gives you a line to send. Whoever opens it gets the same book, at the same page.', im: 'The ledger, page Letters: tear the slip off.', w: 'reader', q: 'link friend send share code', go: { book: '#rShare' } },
+      { id: 'open', t: 'Open what you got', s: 'key', x: 'Open the link. Or type the code or the name at Type numbers.', im: 'The ledger, page Doors: write the code on the line.', w: 'numbers', q: 'receive code link friend enter', go: { press: '#bMap', then: '#mGoTo', see: '#gCode' } },
+      { id: 'place', t: 'Copy the place', s: 'pin', x: 'More, then Copy place, gives a short code for this book and page.', w: 'more', q: 'code short copy', go: { book: '#rMoreB', then: '#mCopy' } },
+      { id: 'name', t: 'Give a book a name', s: 'tag', x: 'More, then Give it a name. Friends type the name and get this book. Your names are in your profile.', w: 'more', q: 'call name nickname', go: { book: '#rMoreB', then: '#mName' } },
+      { id: 'file', t: 'Save a book as a file', s: 'save', x: 'More, then Save as a file: EPUB, MOBI, PDF, text or web page.', w: 'more', q: 'export download kindle epub pdf print', go: { book: '#rMoreB', then: '#mSave' } },
+      { id: 'coll', t: 'Share a collection', s: 'volumes', x: 'Choose some of your books and send them together, as a link or a file. They get a shelf of their own.', w: 'profile', q: 'several books shelf collection give', go: { menu: '#bProfile' } },
+      { id: 'public', t: 'Show a book to everyone', s: 'globe', x: 'More, then Show it to everyone. It joins the row Found by visitors.', w: 'more', q: 'publish visitors send public', go: { book: '#rMoreB' } },
+      { id: 'visitors', t: 'Found by visitors', s: 'people', x: 'Books that players sent in. Read them, walk to them, or report one that should not be there.', w: 'books', q: 'others players books public report', go: { front: 'books' } }
+    ] },
+    { id: 'imm', t: 'Immersive mode', s: 'ledger', d: 'No buttons, a ledger in your hand', list: [
+      { id: 'on', t: 'Switch it on', s: 'eye', x: 'Nothing stands on the screen any more. What the buttons did is in the ledger you carry.', im: 'It is on. To switch it off, open the menu: Esc on a PC, Back on a phone.', w: 'imm', q: 'immersive hide buttons nothing screen off', go: { menu: '#sImm' } },
+      { id: 'ledger', t: 'The ledger', s: 'ledger', keys: ['Tab'], p: 'Swipe up from the bottom edge to take it out, down to put it away.', k: 'Tab takes it out and puts it away. The arrow keys turn its pages.', w: 'ledger', q: 'notebook book open pages' },
+      { id: 'tap', t: 'Use things', s: 'i-use', keys: ['E'], p: 'Tap a thing to use it. There is no dot and no button.', k: 'Look at a thing and press E.', w: 'ledger', q: 'interact tap' },
+      { id: 'hands', t: 'A book in your hands', s: 'i-books', p: 'Tap a book on a shelf. Then swipe left to read it, up to keep it, down to put it back.', k: 'Press E at a book. Then the right arrow reads it, up keeps it, down puts it back.', w: 'ledger', q: 'read hold hands page' },
+      { id: 'watch', t: 'Your watch', s: 'watch', keys: ['H'], p: 'Hold a finger still on the picture, and you look at your watch.', k: 'Press H to look at your watch.', w: 'ledger', q: 'time clock hour' },
+      { id: 'menu', t: 'The menu', s: 'i-menu', keys: ['Esc'], p: 'The back button of the phone opens the menu.', k: 'Esc opens the menu.', w: 'ledger', q: 'settings leave exit' }
+    ] },
+    { id: 'set', t: 'Settings and profile', s: 'slider', d: 'Time, picture, sound, your things', list: [
+      { id: 'time', t: 'Speed of time', s: 'clock', x: 'From standing still to a day in ten seconds. It is for you alone; the lobby keeps its own time.', w: 'time', q: 'clock day night fast slow stop', go: { menu: '#timeSet' } },
+      { id: 'quality', t: 'Picture quality', s: 'i-photo', x: 'Auto suits most devices. If the picture is slow, take a lower one. If it stands still, you are asked whether to change back.', w: 'picture', q: 'graphics slow fps ultra low blurry lag', go: { menu: '#qualSel' } },
+      { id: 'far', t: 'Far view', s: 'eye', x: 'Full draws the far galleries with all their books and lamps, Simple is quicker. Auto chooses for you.', w: 'picture', q: 'distance detail simple full slow', go: { menu: '#farSel' } },
+      { id: 'test', t: 'Speed test', s: 'gauge', x: 'It tries the settings on your device and says how many pictures a second each one gives.', w: 'picture', q: 'fps benchmark measure performance', go: { menu: '#bSpeed' } },
+      { id: 'fps', t: 'Show the speed', s: 'gauge', x: 'A small line shows how many pictures a second are drawn.', w: 'picture', q: 'fps frames counter', go: { menu: '#sSpeed' } },
+      { id: 'first', t: 'First view', s: 'i-start', x: 'Puts the picture settings back to how they were at your first visit.', w: 'picture', q: 'reset default original', go: { menu: '#bFirstView' } },
+      { id: 'hide', t: 'Hide everything', s: 'i-photo', x: 'Only the picture stays, for a photo of the screen. One tap brings the buttons back.', w: 'picture', q: 'screenshot photo clean buttons', go: { menu: '#bPhoto' } },
+      { id: 'sound', t: 'Sound', s: 'ear', x: 'Switch wind and water on or off, and set how loud each is, also the voice that reads.', w: 'sound', q: 'volume loud quiet mute music voice', go: { menu: '#sndBox' } },
+      { id: 'residents', t: 'People in the library', s: 'person', x: 'Switch them off to walk alone. Books they had taken out then stand on their shelves again.', w: 'settings', q: 'npc others alone off empty nobody somebody', go: { menu: '#sPeople' } },
+      { id: 'glow', t: 'The glow of bookmarks', s: 'i-mark', x: 'Bookmarked books glow. Choose the colour, or switch it off.', w: 'settings', q: 'colour light shine', go: { menu: '#sGlow' } },
+      { id: 'save', t: 'Keep your things', s: 'save', x: 'Your profile can be saved to a file and opened again here or on another device: books, bookmarks, names, places.', w: 'profile', q: 'backup save load move device restore file', go: { menu: '#bProfile' } },
+      { id: 'players', t: 'Several players', s: 'people', x: 'More than one person can play on this device. Each has their own books and bookmarks.', w: 'profile', q: 'family second user switch new', go: { menu: '#bProfile' } },
+      { id: 'fresh', t: 'Start afresh', s: 'i-start', x: 'Your profile, Start afresh, clears what you have kept here. Save it to a file first.', w: 'profile', q: 'delete reset clear erase new', go: { menu: '#bProfile' } },
+      { id: 'open', t: 'Where it opens', s: 'door', x: 'Open with: the first screen, the place where you were, or the lobby.', w: 'settings', q: 'start begin first screen always', go: { menu: '#sOpen' } }
+    ] }
+  ],
+  // ---------- First steps: said one at a time. p, k: touch, keys; im: immersive mode; see: what is marked (the first of these that is to be seen); closed: this step needs the picture, not a sheet ----------
+  steps: {
+    offer: 'New here? Eight first steps, about a minute.', yes: 'Show me', later: 'Later', no: 'No', skip: 'Skip', close: 'Close this page first.', end: 'That is all you need. The guide in the menu has the rest.', again: 'Go on with your first steps?',
+    list: [
+      { id: 'look', p: 'Slide your right thumb: look around.', k: 'Click the picture and move the mouse: look around.', mark: 'thumbR', closed: 1 },
+      { id: 'walk', p: 'Now the left thumb: walk a few steps.', k: 'W, A, S, D: walk a few steps.', mark: 'thumbL', closed: 1 },
+      { id: 'zoom', p: 'Two fingers apart: look at something far away.', k: 'Turn the mouse wheel: look at something far away.', mark: 'pinch', closed: 1 },
+      { id: 'take', p: 'Go to a shelf, put the dot on a book and press Use.', k: 'Go to a shelf, look at a book and press E.', im: 'Go to a shelf and use a book.', see: ['#actList [aria-label^="Read"]', '#actList [aria-label^="Take"]', '#cross.hot~#ctrl #bUse'] },
+      { id: 'page', p: 'Read it, and turn a page.', k: 'Read it, and turn a page.', see: ['#rNext', '#hRead', '#actList [aria-label^="Read"]'] },
+      { id: 'find', p: 'Press Find and write a sentence of your own.', k: 'Press Find and write a sentence of your own.', im: 'In the ledger, page Find, write a sentence of your own.', see: ['#fGo', '#bFind'] },
+      { id: 'jump', p: 'It was in a book all along. Now jump.', k: 'It was in a book all along. Now jump: Space.', im: 'It was in a book all along. On a PC jump: Space.', see: ['#bJump'], closed: 1 },
+      { id: 'lobby', p: 'Last: Menu, then Lobby.', k: 'Last: press L for the lobby.', im: 'Last: in the ledger, page Doors, press Lobby.', see: ['#bLobby', '#bMenu'] }
+    ]
+  },
+  // ---------- small hints, each said once, the first time one points at such a thing: the kind of thing (INTER of the library, or lobby:what) -> words ----------
+  near: {
+    lean: { p: 'You can jump onto this railing and walk on it. Beyond it you fall.', k: 'You can jump onto this railing and walk on it. Beyond it you fall.' },
+    shelf: { p: 'Every book here can be read. Press Use.', k: 'Every book here can be read. Press E.' },
+    kiosk: { p: 'Ask the kiosk for any food you like.', k: 'Ask the kiosk for any food you like.' },
+    lie: { p: 'Sleep until dawn, and everything is back in its place.', k: 'Sleep until dawn, and everything is back in its place.' },
+    'lobby:picture': { p: 'This picture is made of letters. Tap it to see its book.', k: 'This picture is made of letters. Press E to see its book.' },
+    'lobby:mirror': { p: 'At the mirror you can change how you look.', k: 'At the mirror you can change how you look.' },
+    'lobby:door': { p: 'Walk through a door, and you are there.', k: 'Walk through a door, and you are there.' }
+  }
+};
+// small drawings, 24 x 24, drawn with a line like the signs of the page (shell.html)
+const GSIGN = {
+  thumbR: '<rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="M12 7v10" stroke-dasharray="1.5 2"/><circle cx="17" cy="12" r="2.2"/><path d="M14 8.5c2-1.3 4-1.3 6 0M14 15.5c2 1.3 4 1.3 6 0"/>',
+  thumbL: '<rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="M12 7v10" stroke-dasharray="1.5 2"/><circle cx="7" cy="12" r="2"/><path d="M7 8V6.8M7 17.2V16M3.8 12h-.3M10.5 12h-.3"/>',
+  pinch: '<circle cx="8" cy="16" r="2.2"/><circle cx="16" cy="8" r="2.2"/><path d="M5.5 18.5 3 21M3 18v3h3M18.5 5.5 21 3M18 3h3v3"/>',
+  stairs: '<path d="M3 20h4.5v-4H12v-4h4.5V8H21M4 11l5-5M9 6H5.5M9 6v3.5"/>', tilt: '<rect x="8" y="4" width="8" height="15" rx="1.5" transform="rotate(14 12 12)"/><path d="M3.5 9c-.8 2-.8 4 0 6M20.5 9c.8 2 .8 4 0 6"/>', slider: '<path d="M3 7h18M3 12h18M3 17h18"/><circle cx="8" cy="7" r="1.9" fill="#f8f2e4"/><circle cx="15" cy="12" r="1.9" fill="#f8f2e4"/><circle cx="10" cy="17" r="1.9" fill="#f8f2e4"/>',
+  rail: '<path d="M2.5 10h19M2.5 12h19M4.5 12v8M8.2 12v8M12 12v8M15.8 12v8M19.5 12v8M2.5 20.5h19"/>', lean: '<circle cx="9" cy="4.5" r="1.9"/><path d="M8.5 7.5 7 14v6.5M8.5 8.5l4 3.5h2M7 14l2.5 2v4.5M13 11.5h8M15 12v8.5M19 12v8.5M3 20.5h18"/>',
+  onrail: '<circle cx="12" cy="3.7" r="1.7"/><path d="M12 5.8v4.7M8 7.5l4-.8 4 .8M12 10.5l-1.8 4.5M12 10.5l1.8 4.5M2.5 15h19M5 15v6M9.7 15v6M14.3 15v6M19 15v6"/>', fall: '<circle cx="11" cy="15.5" r="1.8"/><path d="M11.5 13.2 13 8.7M9 10l3 .8 4 1.2M13 8.7l-2-4M13 8.7 16 5M5 4v6M19 13v7M7 17v4"/>',
+  grab: '<path d="M2.5 6h19M12 6v5.5M9.5 6.5V4.8M14.5 6.5V4.8"/><circle cx="12" cy="13" r="1.7"/><path d="M12 14.8V18l-2 3.5M12 18l2 3.5M12 11.5V6.5"/>', faster: '<path d="M12 3v14M7 12.5l5 5 5-5M5 4v6M19 4v6M6.5 21h11"/>', bed: '<path d="M3 6v13M3 15.5h18V19M21 15.5v-2.3c0-1.5-1-2.2-2.3-2.2H10v4.5"/><circle cx="6.3" cy="12" r="1.7"/>',
+  switch: '<rect x="7" y="4" width="10" height="16" rx="1.5"/><rect x="10" y="8" width="4" height="8" rx=".6"/><path d="M10 12h4"/>', cup: '<path d="M5 9h11v6.5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.5h1.8a2.2 2.2 0 0 1 0 4.7H16M8.5 3.5c-1 1.2 1 2 0 3.2M12.5 3.5c-1 1.2 1 2 0 3.2"/>', drop: '<path d="M4 20.5h16M6 20.5c0-3 2.5-4.5 6-4.5s6 1.5 6 4.5M12 16V9.5c0-3 4-4 5-1M12 9.5c0-3-4-4-5-1M17 10.5v2M7 10.5v2"/>',
+  mirror: '<path d="M7 20.5V8.5a5 5 0 0 1 10 0v12z"/><path d="m9.5 13 4-5M10.5 16l4-5"/>', smock: '<path d="M9 4 4.5 7l1.5 4 2-1v10.5h8V10l2 1 1.5-4L15 4c-1 1.8-5 1.8-6 0zM12 5.5V11"/>', person: '<circle cx="12" cy="6" r="2.7"/><path d="M6.5 20.5v-4.3A4.7 4.7 0 0 1 11.2 11.5h1.6a4.7 4.7 0 0 1 4.7 4.7v4.3z"/>', people: '<circle cx="8" cy="7.5" r="2.3"/><path d="M3.5 19.5v-3.3A4 4 0 0 1 7.5 12.2h1a4 4 0 0 1 4 4v3.3z"/><circle cx="16.5" cy="8.5" r="2"/><path d="M15.5 12.8h1.3a3.7 3.7 0 0 1 3.7 3.7v3h-5"/>',
+  takebook: '<path d="M3 5v12M5.5 5v12M8 5v12M17.5 5v12M20.5 5v12M2 18.5h20M10.5 8.5h4V21h-4z"/>', turnpage: '<path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1zM12 7v13M15 11.5h3.5M17 9.8l1.7 1.7-1.7 1.7"/>', twopages: '<path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1zM12 7v13M5.5 10.5c1.5-.3 3-.2 4.2.4M5.5 14c1.5-.3 3-.2 4.2.4M14.3 10.9c1.2-.6 2.7-.7 4.2-.4M14.3 14.4c1.2-.6 2.7-.7 4.2-.4"/>',
+  grid: '<path d="M3.5 4.5h17v15h-17zM3.5 9.5h17M3.5 14.5h17M7.7 4.5v15M12 4.5v15M16.3 4.5v15"/>', easy: '<path d="m3 18 4.5-12L12 18M4.6 14h5.8"/><circle cx="17" cy="14.5" r="3.3"/><path d="M20.3 11v7"/>', ear: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15 9c1.3 1.7 1.3 4.3 0 6M17.7 6.5c2.7 3.3 2.7 7.7 0 11"/>', list: '<path d="M8.5 6.5H20M8.5 12H20M8.5 17.5H20M4.2 6.5h.3M4.2 12h.3M4.2 17.5h.3"/>',
+  pin: '<path d="M12 21c-4-5-6-8-6-11a6 6 0 0 1 12 0c0 3-2 6-6 11z"/><circle cx="12" cy="10" r="2.2"/>', throw: '<path d="M3 20c2-9 7-13 12-11.5M15.5 5.5l4.5.8 2 0-1.5 5.5-6.5-1.7zM3 14v1M6 10v1"/>', play: '<path d="M4 5h16v14H4zM10 9v6l5-3z"/>', abc: '<path d="m2.8 16 3-8 3 8M3.9 13.3h3.8M11.5 8v8h2a2.1 2.1 0 0 0 .4-4.1 2 2 0 0 0-.4-3.9zM11.5 11.9h2M21 9.2a3 3 0 0 0-4 2.8 3 3 0 0 0 4 2.8"/>',
+  volumes: '<path d="M4 5h4v15H4zM10 5h4v15h-4zM16 5h4v15h-4zM4 9h4M10 9h4M16 9h4"/>', twobooks: '<path d="M7 5h4.5v15H7zM12.5 5H17v15h-4.5zM7 9h4.5M12.5 9H17M3.5 20.5h17"/>', dice: '<path d="M5 5h14v14H5z"/><path d="M8.7 8.7h.1M15.2 8.7h.1M12 12h.1M8.7 15.2h.1M15.2 15.2h.1" stroke-width="2.6"/>', globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-5 5-5 12 0 17M12 3.5c5 5 5 12 0 17"/>',
+  number: '<path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16"/>', signpost: '<path d="M3.5 6h17v8h-17zM9 14v7M15 14v7M6.5 10h4M13.5 10h4"/>', cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>', corners: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="1.6"/>', door: '<path d="M5.5 21V9.5a6.5 6.5 0 0 1 13 0V21M3.5 21h17M12 3v18M10 13v2M14 13v2"/>',
+  table: '<path d="M3 11h18l-2-3.5H5zM5 11v9M19 11v9M9.5 7l1-2.5h4l-1 2.5"/>', case: '<path d="M4 3.5h16v17H4zM4 9h16M4 14.7h16M7 5.5V9M9.5 5.5V9M13 5.5V9M7 11v3.7M11 11v3.7M15.5 11v3.7M9 17v3.5M14 17v3.5M17 17v3.5"/>', bench: '<path d="M3 12.5h18v3H3zM5.5 15.5V20M18.5 15.5V20"/>', say: '<path d="M4 5.5h16v10.5h-8.5L7 20v-4H4zM8 9.5h8M8 12.5h5"/>', frameset: '<path d="M4 4h16v16H4zM8 8h8v8H8zM12 1.8V4M12 20v2.2M1.8 12H4M20 12h2.2"/>',
+  pen: '<path d="M4 20l1-4.5L16 4.5 19.5 8 8.5 19zM14 6.5 17.5 10"/>', flag: '<path d="M6 21V4M6 5c4-2 7 2 12 0v8c-5 2-8-2-12 0"/>', page: '<path d="M6 3.5h9l3.5 3.5v13.5H6zM15 3.5V7h3.5M9 11h6.5M9 14h6.5M9 17h4"/>', share: '<circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="m8.2 10.8 7-3.6M8.2 13.2l7 3.6"/>', key: '<circle cx="7.5" cy="12" r="3.7"/><path d="M11.2 12H21v3.5M17 12v3"/>',
+  tag: '<path d="M3.5 11V4.5H10L20.5 15 14 21.5z"/><circle cx="7.5" cy="8.5" r="1.2"/>', save: '<path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4 16v4.5h16V16"/>', ledger: '<path d="M4 4.5h13.5v16H4zM7 4.5v16M10 9h5M10 12.5h5M17.5 6.5H20v3h-2.5M17.5 11H20v3h-2.5"/>', eye: '<path d="M2.5 12c5-7.5 14-7.5 19 0-5 7.5-14 7.5-19 0z"/><circle cx="12" cy="12" r="2.8"/>',
+  watch: '<circle cx="12" cy="12" r="5.5"/><path d="M9 7l.7-4.5h4.6L15 7M9 17l.7 4.5h4.6L15 17M12 9v3l2 1.2"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>', gauge: '<path d="M3.5 17a8.5 8.5 0 1 1 17 0M12 17l4-5.5M6 13l1 .5M12 8.5v1.2M18 13l-1 .5"/>'
+};
+
+// =====================================================================
+// The guide: the page that explains everything (its words and entries: guide-data.js, one list). Nothing here is drawn or worked out before it is opened.
+//   BabelGuide.open(chapter, entry)   opens it, at a chapter (walk rail rooms books find places lobby gallery make share imm set) and an entry, or at its first page
+//   BabelGuide.show(chapter, entry)   "Show me": goes to the place and marks the thing (gdGo)      BabelGuide.steps()   First steps (guide-steps.js)
+// The same entries stand in the ledger of immersive mode, as two pages of their own (LDP.guide, LDP.guide2).
+// =====================================================================
+const GD = { view: 'home', ch: null, it: null, q: '', keys: null, built: false, led: { ch: null, it: null }, go: 0 };
+const gdKeys = () => GD.keys != null ? GD.keys : hasKeys(), gdItem = (c, i) => { const C = GUIDE.chapters.find(x => x.id === c), I = C && C.list.find(x => x.id === i); return I ? [C, I] : null; };
+const gdThere = e => !e.has || !!window[e.has], gdList = C => C.list.filter(gdThere);   // an entry whose part of the page is not there (yet) is left out
+const gdText = (e, keys, imm) => imm && e.im ? e.im : e.x || (keys && e.k ? e.k : e.p);
+const gdSign = s => '<svg class="i" ' + (s.startsWith('i-') ? 'aria-hidden="true"><use href="#' + s + '"/>' : 'viewBox="0 0 24 24" aria-hidden="true">' + GSIGN[s]) + '</svg>';
+const gdDrawing = (e, keys) => e.keys && keys ? e.keys.map(k => '<kbd>' + esc(k) + '</kbd>').join('') : gdSign(e.s).replace('class="i" aria', 'class="i" viewBox="0 0 24 24" aria');
+const gdWide = () => innerWidth >= 900 && innerHeight >= 641;   // chapters, entries and the card side by side (guide.css)
+const gdSeen = e => { const n = typeof e === 'string' ? document.querySelector(e) : e; if (!n) return null; const r = n.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(n).visibility !== 'hidden' ? n : null; };
+
+function gdBuild() {
+  if (GD.built) return; GD.built = true; const W = GUIDE.words, s = document.createElement('section'); s.id = 'guide'; s.className = 'sheet hidden'; s.setAttribute('aria-label', W.title); s.dataset.view = 'home';
+  s.innerHTML = '<div class="sh-head"><button type="button" id="gdUp" aria-label="' + W.back + '"><svg class="i"><use href="#i-back"/></svg></button><h2 id="gdHead"></h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>'
+    + '<div id="gdBar"><input type="search" id="gdFind" placeholder="' + W.find + '" aria-label="' + W.find + '" autocomplete="off" enterkeyhint="search"></div><div id="gdBox"><nav id="gdHome" aria-label="' + W.all + '"></nav><div id="gdList"></div><div id="gdCard" aria-live="polite"></div></div>'
+    + '<div id="gdFoot"><button type="button" class="pri" id="gdSteps"><b>' + W.steps + '</b><span>' + W.stepsSay + '</span></button><label><input type="checkbox" id="gdHints"> ' + W.hints + '</label></div>';
+  $('menu').after(s); $('gdHome').innerHTML = GUIDE.chapters.map(c => '<button type="button" class="gdT" data-ch="' + c.id + '">' + gdSign(c.s) + '<b>' + c.t + '</b><span>' + c.d + '</span></button>').join('');
+  s.querySelector('[data-close]').onclick = () => closeAll(); $('gdUp').onclick = () => goBack(); $('gdSteps').onclick = () => BabelGuide.steps(); $('gdHints').onchange = () => nearSet($('gdHints').checked);
+  s.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
+    if (D.ch) gdTo('list', D.ch); else if (D.it) { const [c, i] = D.it.split('/'); gdTo('card', c, i); } else if (D.keys) { GD.keys = D.keys === '1'; gdDraw(); } else if (D.step) { const L = gdList(gdItem(GD.ch, GD.it)[0]), i = L.findIndex(x => x.id === GD.it) + +D.step; if (L[i]) gdTo('card', GD.ch, L[i].id); } else if (D.show) gdGo(GD.ch, GD.it); });
+  $('gdFind').oninput = () => { GD.q = $('gdFind').value.trim(); GD.view = GD.q ? 'found' : 'home'; GD.it = null; if (!GD.q) GD.ch = null; gdDraw(); };
+  $('gdFind').onkeydown = e => { if (e.key !== 'Enter') return; const b = GD.view === 'found' && $('gdList').querySelector('[data-it]'); if (b) { b.click(); if (!gdWide()) $('gdFind').blur(); } };
+  addEventListener('resize', () => { if (!s.classList.contains('hidden')) gdDraw(); });
+}
+function gdTo(view, ch, it) { GD.view = view; GD.ch = ch || null; GD.it = it || null; if (view === 'list' && gdWide()) { const C = GUIDE.chapters.find(c => c.id === ch); GD.it = C ? gdList(C)[0].id : null; } if (view !== 'found') { if (view === 'home' || gdWide() && !GD.q) { GD.q = ''; $('gdFind').value = ''; } } gdDraw(); }
+function gdOpen(ch, it) {
+  if (ledIsOpen()) { ledClose(true); } gdBuild(); GD.q = ''; $('gdFind').value = ''; const C = GUIDE.chapters.find(c => c.id === ch); if (C && it && gdItem(ch, it)) gdTo('card', ch, it); else if (C) gdTo('list', ch); else if (gdWide()) gdTo('list', GUIDE.chapters[0].id); else gdTo('home'); openSheet('guide'); gdDraw();
+}
+// one level up, for the arrow, Esc and the phone's back button (goBack, play.js): true when there was one
+function gdUpOne() {
+  if (!GD.built) return false; if (GD.q && GD.view === 'card' && !gdWide()) { GD.view = 'found'; GD.it = null; gdDraw(); return true; } if (gdWide()) { if (!GD.q) return false; gdTo('list', GUIDE.chapters[0].id); return true; }
+  if (GD.view === 'card') { gdTo('list', GD.ch); return true; } if (GD.view !== 'home') { gdTo('home'); return true; } return false;
+}
+// ---------- "How do I ...": every word asked for is looked for in the title, the other words an entry is known by, and its text ----------
+const GDSMALL = new Set('how do i a an the to can what is my me it of in on for with and you where when does'.split(' '));
+function gdSearch(q) {
+  const words = q.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter(w => w && !GDSMALL.has(w)), out = []; if (!words.length) return out; const hit = (s, w) => { const L = String(s || '').toLowerCase().split(/[^\p{L}\p{N}]+/u), stem = w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w; return L.includes(w) ? 1 : L.some(x => x.startsWith(stem)) ? 0.7 : 0; };
+  for (const C of GUIDE.chapters) for (const e of gdList(C)) { let n = 0, all = true; for (const w of words) { const v = Math.max(6 * hit(e.t, w), 4 * hit(e.q, w), 2 * hit(C.t, w), 1.5 * hit([e.x, e.p, e.k].join(' '), w)); if (!v) all = false; n += v; } if (n) out.push([all ? n + 20 : n, C, e]); }
+  const best = out.some(x => x[0] >= 20); return out.filter(x => !best || x[0] >= 20).sort((a, b) => b[0] - a[0]).slice(0, 8);
+}
+// ---------- drawing it ----------
+function gdDraw() {
+  const s = $('guide'), W = GUIDE.words, wide = gdWide(), C = GUIDE.chapters.find(c => c.id === GD.ch); if (!s) return;
+  if (wide && GD.view === 'home') { GD.view = 'list'; GD.ch = GUIDE.chapters[0].id; GD.it = GUIDE.chapters[0].list[0].id; gdDraw(); return; }
+  s.dataset.view = GD.view; $('gdHead').textContent = wide || GD.view === 'home' ? W.title : GD.view === 'found' ? W.found : C.t; $('gdUp').classList.toggle('hidden', GD.view === 'home' && navStack.length < 2); $('gdHints').checked = nearOn();
+  $('gdHome').querySelectorAll('.gdT').forEach(b => b.classList.toggle('on', wide && !GD.q && b.dataset.ch === GD.ch));
+  const F = GD.q ? gdSearch(GD.q) : null, rows = F ? F.map(([, c, e]) => [c, e]) : C ? gdList(C).map(e => [C, e]) : []; if (F && wide && !(GD.it && gdItem(GD.ch, GD.it)) && rows.length) { GD.ch = rows[0][0].id; GD.it = rows[0][1].id; }
+  if (GD.view !== 'home') {
+    $('gdList').innerHTML = rows.map(([c, e]) => '<button type="button" class="gdR' + (e.id === GD.it && c.id === GD.ch ? ' on' : '') + '" data-it="' + c.id + '/' + e.id + '">' + gdSign(e.s) + '<span>' + e.t + (F ? '<small>' + c.t + '</small>' : '') + '</span></button>').join('') || '<p>' + W.none + '</p>';
+    const H = $('gdBox').clientHeight - (parseFloat(getComputedStyle($('gdBox')).paddingTop) || 0), n = Math.max(1, rows.length), least = wide ? 32 : 44, gap = innerHeight <= 520 ? 4 : 6, fit = Math.max(1, Math.floor((H + gap) / (least + gap))), cols = wide ? 1 : Math.min(3, Math.ceil(n / fit)); s.style.setProperty('--rows', Math.ceil(n / cols));
+  }
+  const I = GD.it && gdItem(GD.ch, GD.it); if (I) gdCard(I[0], I[1]); else $('gdCard').textContent = '';
+}
+function gdCard(C, e) {
+  const W = GUIDE.words, keys = gdKeys(), L = gdList(C), i = L.indexOf(e), two = !e.x && !e.only && !(IMM.on && e.im), wh = e.w && GUIDE.where[e.w];
+  $('gdCard').innerHTML = '<article class="gdC"><div class="gdD">' + gdDrawing(e, keys) + '</div><h3>' + e.t + '</h3><p class="x">' + gdText(e, keys, IMM.on) + '</p>' + (wh && !(IMM.on && e.im) ? '<p class="w">' + W.where + ' <b>' + wh[0] + '</b></p>' : '<span></span>') + '</article><div class="gdA"><button type="button" class="nx" data-step="-1" aria-label="' + W.prev + '"' + (i > 0 ? '' : ' disabled') + '><svg class="i"><use href="#i-back"/></svg></button>'
+    + (gdCan(e) ? '<button type="button" class="pri" data-show="1">' + W.show + '</button>' : '<span class="sp"></span>') + (two ? '<div class="seg" role="group"><button type="button" data-keys="0"' + (keys ? '' : ' class="on"') + '>' + W.touch + '</button><button type="button" data-keys="1"' + (keys ? ' class="on"' : '') + '>' + W.keys + '</button></div>' : '')
+    + '<button type="button" class="nx" data-step="1" aria-label="' + W.next + '"' + (i < L.length - 1 ? '' : ' disabled') + '><svg class="i"><use href="#i-next"/></svg></button></div>';
+}
+// ---------- "Show me" ----------
+// can it be shown here and now? A round button that a PC has not, or that immersive mode took away, cannot
+function gdCan(e) { const g = e.go; if (!g) return false; if (g.on && !g.lob && !g.gal && g.lob !== '') return !IMM.on && !(hasKeys() && $(g.on.slice(1)) && $(g.on.slice(1)).closest('#ctrl')); if (IMM.on && g.press === '#bMap' && e.im) return true; return !((g.lob != null || g.gal) && (window.__noLobby || LOB.failed)); }
+const gdWait = (f, ms) => new Promise(r => { const t0 = performance.now(), go = () => { let v = null; try { v = f(); } catch (e) { } if (v || performance.now() - t0 > ms) r(v); else setTimeout(go, 80); }; go(); });
+async function gdLibrary() { // stand in the library, whatever was open
+  if (FP.on) { if (!FP.ready) { toast(GUIDE.words.wait, 2500); if (!await gdWait(() => FP.ready, 40000)) return false; } FP.goal = 'library'; closeAll(); frontGone(); } else closeAll();
+  if (LOB.on) lobLeave(); return !!await gdWait(() => START.done && !LOB.on && !FP.on && scene3, 60000);
+}
+// the place in this segment from which a thing of this kind can be used: tried out with the same line of sight that Use takes
+async function gdBefore(kind) {
+  const side = sideOf(st.z), keep = [st.x, st.y, st.z, st.yaw, st.pitch], put = (x, z, tx, ty, tz) => { st.x = x; st.z = z; st.y = 0.03; st.yaw = Math.atan2(x - tx, z - tz); st.pitch = Math.atan2(ty - st.y - pl.eye, Math.hypot(tx - x, tz - z)); ensureSafe(); return Math.hypot(st.x - x, st.z - z) < 0.12; };
+  if (pose) endPose(); if (pl.crouch) setCrouch(false); const good = () => { const r = centerHit(); return r && (kind === 'shelf' ? r.books && !r.empty : r.o && r.o.inter === kind); };
+  GD.tried = [];
+  if (kind === 'shelf' || kind === 'lean') { const s = side ? 1 : -1; for (const x of [st.x, G.segLen / 2, G.segLen * 0.3, G.segLen * 0.7]) { if (x < 1 || x > G.segLen - 1) continue; if (kind === 'shelf' ? put(x, s * 16.7, x, 1.4, s * 18) && good() : put(x, s * (railZ() + 0.75), x, 1.05, s * railZ()) && good()) return true; } }
+  else for (const room of ['bedroom', 'bathroom']) { // the rooms are only there once one stands in them and a picture was drawn
+    const v = LK.tour.find(t => t.view === room).pos; st.x = side ? G.segLen - v[0] : v[0]; st.z = side ? -v[1] : v[1]; st.y = 0.03; st.yaw = v[2] + (side ? Math.PI : 0); st.pitch = v[3]; ensureSafe(); const n0 = GOOD.t; await gdWait(() => GOOD.t > n0, 1500); await new Promise(r => setTimeout(r, 350)); const rx = st.x, rz = st.z;
+    for (const o of TPL.objects.filter(o => o.inter === kind)) { // its middle, then towards its ends: a blanket or a person may lie in the way
+    const M = cellMatrix(0, 0, side).multiply(objMatrix(o, TPL)), h = eff(o, TPL).s, at = (u, v, w) => new THREE.Vector3(u * h[0], v * h[1], w * h[2]).applyMatrix4(M), mid = at(0, 0, 0), T = [mid, at(0.3, 0.3, 0), at(-0.3, 0.3, 0), at(0, 0.3, 0.3), at(0, 0.3, -0.3)];
+    for (const d of [1.25, 0.95, 1.6, 0.7]) for (let a = 0; a < 8; a++) { if (Math.hypot(mid.x - rx, mid.z - rz) > 11) continue; const x = mid.x + Math.sin(a * Math.PI / 4) * d, z = mid.z + Math.cos(a * Math.PI / 4) * d; if (!put(x, z, mid.x, mid.y, mid.z)) continue; for (const q of T) { put(x, z, q.x, q.y, q.z); if (good()) return true; /*@dev*/ const r = centerHit(); GD.tried.push([o.id, d, a, r ? r.person ? 'person' : r.o ? r.o.id : r.item ? 'item' : 'wall' : 'nothing'].join(' ')); /*@/dev*/ } }
+    } }
+  [st.x, st.y, st.z, st.yaw, st.pitch] = keep; return false;
+}
+async function gdLobby(id, gal) { // in the lobby, before one of its things
+  const t = id && LOBBY.THINGS.find(q => q.id === id), a = t ? t.r * Math.PI / 180 : 0, d = !t ? 0 : t.kind === 'door' ? 2.6 : t.kind === 'case' ? 2.4 : 1.7, at = gal ? LOBGAL : t && t.kind !== 'bench' ? [t.x + Math.sin(a) * d, t.z + Math.cos(a) * d, a] : null;
+  if (!LOB.on) { if (FP.on && !FP.ready) { toast(GUIDE.words.wait, 2500); if (!await gdWait(() => FP.ready, 40000)) return false; } if (FP.on) FP.goal = 'lobby'; closeAll(); await lobGo(at || undefined); } else { closeAll(); if (at) lobGlide(at[0], at[1], at[2], t && t.kind === 'table' ? -0.4 : -0.1); }
+  if (!await gdWait(() => LOB.on && !LOB.glide, 60000)) return false; const p = gal ? LOB.B.picks.filter(q => q.what === 'picture' && !q.off).sort((a, b) => Math.hypot(a.x - LOB.me.x, a.z - LOB.me.z) - Math.hypot(b.x - LOB.me.x, b.z - LOB.me.z))[0] : id && (!t || t.kind === 'bench') && LOB.B.picks.find(q => q.id === id); if (p) { lobFront(p, p.what === 'picture' ? wallStep(p.n) : p.what === 'bench' ? 1.5 : 1.9, p.what === 'mirror' ? 1.5 : null); return !!await gdWait(() => !LOB.glide, 5000); } if (t && LOB.me) LOB.me.pitch = t.kind === 'bench' || t.kind === 'table' ? -0.45 : t.kind === 'desk' ? -0.3 : -0.05; return true;
+}
+async function gdGo(ch, it) {
+  const q = gdItem(ch, it), g = q && q[1].go; if (!g || !gdCan(q[1])) return false; const me = ++GD.go, e = q[1], front = FP.on; lineOff(); let ok = true, ring = null;
+  const click = async s => { const b = await gdWait(() => gdSeen(s), 6000); if (b) b.click(); return !!b; };
+  if (g.menu || g.press || g.book || g.paint) closeAll();
+  if (g.front) { if (!FP.on) frontShow(g.front === 'books' ? 'books' : null); else { closeAll(); FP.show(g.front === 'books' ? 'books' : 'home'); } ring = g.front === 'books' ? null : '#fhAdd'; }
+  else if (g.lib) { ok = await gdLibrary(); if (ok) { settleAnchor(); ok = await gdBefore(g.lib); updateHud(true); } ring = 'thing'; }
+  else if (g.view) { ok = await gdLibrary(); const v = LK.tour.find(x => x.view === g.view); if (ok && v) { const s = sideOf(st.z), p = v.pos; st.x = s ? G.segLen - p[0] : p[0]; st.z = s ? -p[1] : p[1]; st.y = 0.03; st.yaw = p[2] + (s ? Math.PI : 0); st.pitch = p[3]; ensureSafe(); updateHud(true); } ring = '#stairs'; }
+  else if (g.lob != null || g.gal) { ok = await gdLobby(g.lob, g.gal); ring = g.on || 'thing'; }
+  else if (g.menu) { if (front) { if (!await gdLibrary()) ok = false; } if (ok) { $('bMenu').click(); ring = g.menu; } }
+  else if (g.paint) { BabelPaint.open(); ring = g.paint; }
+  else if (g.book) { ok = !!(st.book || await gdBook()); if (ok && g.book === '#rNext' && RV.on) easySet(false); if (ok && g.then) { await click(g.book); ring = g.then; } else ring = g.book; if (ok) await gdWait(() => gdSeen(ring), 4000); }
+  else if (g.press) { if (front && g.press === '#bMap') openMap(); else if (g.press === '#bFind') openSheet('finder'); else $(g.press.slice(1)).click(); if (g.then) await click(g.then); ring = g.see; }
+  else if (g.on) { if (FP.on) ok = await gdLibrary(); else closeAll(); ring = g.on; }
+  if (me !== GD.go) return false; if (!ok) { toast(GUIDE.words.fail, 3000); return false; }
+  const el = ring && ring !== 'thing' ? await gdWait(() => gdSeen(ring), 3000) : null; if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+  lineShow({ text: gdText(e, hasKeys(), IMM.on), acts: [[GUIDE.words.title, () => gdOpen(ch, it), 1], ['\u2715', lineOff]], ring, ms: 14000 }); return true;
+}
+async function gdBook() { // some book to look at: one that is worth it
+  const b = FRONT_BOOKS[0]; await frontRead(b.id); return gdWait(() => st.book && gdSeen('#reader'), 20000);
+}
+// ---------- the pages of the ledger (ledger.js, ledger-pages.js) ----------
+const _gdP = new Map();
+function gdInk(g, s, x, y, size, c) { // a sign drawn on a page: its lines, read once from the same drawing as on the screen
+  let P = _gdP.get(s); if (!P) { P = []; const box = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); box.innerHTML = s.startsWith('i-') ? $(s).innerHTML : GSIGN[s]; const n = (e, k) => +e.getAttribute(k) || 0; box.querySelectorAll('path,circle,rect').forEach(e => { const q = new Path2D(e.tagName === 'path' ? e.getAttribute('d') : ''); if (e.tagName === 'circle') q.arc(n(e, 'cx'), n(e, 'cy'), n(e, 'r'), 0, 7); if (e.tagName === 'rect') q.rect(n(e, 'x'), n(e, 'y'), n(e, 'width'), n(e, 'height')); P.push(q); }); _gdP.set(s, P); }
+  g.save(); g.translate(x, y); g.scale(size / 24, size / 24); g.lineWidth = 24 / size * 1.3; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; for (const q of P) g.stroke(q); g.restore();
+}
+LDP.guide = (g, P) => {
+  const L = GD.led, C = GUIDE.chapters.find(c => c.id === L.ch), one = ledRefresh; pgTitle(g, P, C ? C.t : GUIDE.words.title, C ? null : 'tap a line');
+  const rows = C ? gdList(C) : GUIDE.chapters, h = Math.min(29, 336 / (rows.length + (C ? 1 : 0)));
+  rows.forEach((r, i) => { const y = 84 + i * h, on = C && L.it === r.id; gdInk(g, r.s, 24, y - 15, 17, on ? LDI.red : LDI.pencil); pgT(g, P, r.t, 50, y, 21, { max: 232, c: on ? LDI.red : LDI.ink }); pgHot(P, 18, y - h + 7, 264, h, () => { if (C) { L.it = r.id; one(P.page); one(P.page + 1); if (!LEDG.two) ledGo(P.page + 1); } else { L.ch = r.id; L.it = gdList(r)[0].id; one(P.page); one(P.page + 1); } }); });
+  if (C) pgBox(g, P, 24, 404, 112, 24, GUIDE.words.all, () => { L.ch = L.it = null; one(P.page); one(P.page + 1); }, -1, 13);
+};
+LDP.guide2 = (g, P) => {
+  const L = GD.led, q = L.it && gdItem(L.ch, L.it); if (!q) { pgT(g, P, GUIDE.words.steps, 28, 104, 26); pgWrap(g, P, GUIDE.words.stepsSay + '.', 28, 134, 19, 240, 24, { c: LDI.soft }); pgBox(g, P, 28, 176, 110, 28, GUIDE.words.show, () => { ledClose(true); BabelGuide.steps(); }, -1, 14); return; }
+  const [C, e] = q, keys = !IMM.touchDev; pgTitle(g, P, e.t); if (e.keys && keys) { let x = 28; for (const k of e.keys) { g.font = "500 18px " + LDF.sign; const w = Math.max(30, g.measureText(k).width + 16); g.strokeStyle = LDI.ink; g.lineWidth = 1.4; g.strokeRect(x, 74, w, 30); pgT(g, P, k, x + w / 2, 95, 18, { f: 'sign', a: 'center' }); x += w + 8; } } else gdInk(g, e.s, 116, 66, 66, LDI.pencil);
+  const y = pgWrap(g, P, gdText(e, keys, true), 26, e.keys && keys ? 138 : 164, 20, 250, 25), wh = e.w && !e.im && GUIDE.where[e.w]; if (wh) pgWrap(g, P, GUIDE.words.where + ' ' + wh[0] + '.', 26, y + 8, 16, 250, 20, { c: LDI.soft });
+  if (gdCan(e)) pgBox(g, P, 26, 402, 100, 26, GUIDE.words.show, () => { ledClose(true); gdGo(C.id, e.id); }, -1, 14); const I = gdList(C), i = I.indexOf(e); if (I[i + 1]) pgBox(g, P, 176, 402, 100, 26, GUIDE.words.next, () => { L.it = I[i + 1].id; ledRefresh(P.page); ledRefresh(P.page - 1); }, 1, 14);
+};
+{
+  const m = document.createElement('button'); m.type = 'button'; m.id = 'bGuide'; m.className = 'big2'; m.innerHTML = '<b>' + GUIDE.words.menu + '</b><span>' + GUIDE.words.menuSay + '</span>'; m.onclick = () => gdOpen(); $('bFront').after(m);   // the one entry in the menu
+}
+window.BabelGuide = { open: gdOpen, up: gdUpOne, show: gdGo, steps: () => stepsStart(0), GUIDE, GSIGN, GD, search: gdSearch, can: gdCan };
+
+// =====================================================================
+// First steps: eight things to try, one after the other, in the library itself. One small line under the sign at the top (over an open page: at its foot), a soft mark at the thing
+// meant; it goes on by itself when the thing is done. "Skip" and "Later" are always there. A new player is asked once, when the first hint (#hint) has gone; after a "No" never again.
+// The same line says what "Show me" of the guide shows. Small hints, once for each kind of thing: they are said with toast(), as a hint, like those of the lobby and of time.
+// Nothing runs while no line is up; a small watch once a second looks for something new nearby as long as there are hints not said yet. Words: guide-data.js.
+// =====================================================================
+const LINE = { on: null, t: 0, timer: 0, key: '' }, GSTEP = { i: -1, was: null, done: 0 };
+const nearOn = () => { const h = LS.get('hints', null); return !!h && h.on !== false; };
+function nearSet(on) { const h = LS.get('hints', null) || { said: [] }; h.on = !!on; LS.set('hints', h); NEARBY.said = h; nearWatch(); }
+function lineMake() {
+  if ($('gdLine')) return; const d = document.createElement('div'); d.id = 'gdLine'; d.className = 'enamel hidden'; d.setAttribute('role', 'status'); d.innerHTML = '<svg class="ok i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><p></p>'; document.body.appendChild(d);
+  for (const id of ['gdRing', 'gdGhost']) { const e = document.createElement('div'); e.id = id; e.className = 'hidden'; e.setAttribute('aria-hidden', 'true'); if (id === 'gdGhost') e.innerHTML = '<i></i><i></i>'; document.body.appendChild(e); }
+}
+// o: { text, acts: [[word, fn, main]], ring: 'thing' (what one looks at) | a selector | [selectors] | null, ghost, ms }
+function lineShow(o) {
+  lineMake(); const L = $('gdLine'), p = L.querySelector('p'); LINE.on = o; L.querySelectorAll('button').forEach(b => b.remove()); p.innerHTML = (o.nr ? '<i>' + o.nr + '</i>' : '') + esc(o.text); L.classList.toggle('done', !!o.done);
+  for (const [w, fn, main] of o.acts || []) { const b = document.createElement('button'); b.type = 'button'; b.textContent = w; if (w === '\u2715') b.setAttribute('aria-label', 'Close'); if (main) b.className = 'main'; b.onclick = fn; L.appendChild(b); }
+  L.classList.remove('hidden'); document.body.classList.add('gdline'); clearTimeout(LINE.t); if (o.ms) LINE.t = setTimeout(() => { if (LINE.on === o) { lineOff(); if (o.gone) o.gone(); } }, o.ms); if (!LINE.timer) LINE.timer = setInterval(lineTick, 120); lineTick(); NOTES.fixedT = -1e9;
+}
+function lineOff() { LINE.on = null; clearTimeout(LINE.t); clearInterval(LINE.timer); LINE.timer = 0; for (const id of ['gdLine', 'gdRing', 'gdGhost']) if ($(id)) $(id).classList.add('hidden'); document.body.classList.remove('gdline'); NOTES.fixedT = -1e9; }
+// where the line stands, and the mark: eight times a second, only while there is a line
+function lineTick() {
+  const o = LINE.on; if (!o) return; if (o.tick) { o.tick(); if (LINE.on !== o) return; } const L = $('gdLine'), R = $('gdRing'), Q = $('gdGhost'), top = navStack.length ? $(navStack[navStack.length - 1]) : null, W = innerWidth, H = innerHeight, box = r => [r.left, r.top, r.right, r.bottom];
+  const sel = o.ring == null ? [] : [].concat(o.ring); let to = null, round = false; if (sel[0] === 'thing') to = !top && NOTES.thing && noteOver(NOTES.thing, [0, 0, W, H]) > 0 ? NOTES.thing : null; else { let e = null; for (const s of sel) if ((e = gdSeen(s)) && (!top || top.contains(e) || e.closest('.sheet:not(.hidden)'))) break; else e = null; if (e) { to = box(e.getBoundingClientRect()); round = !!e.closest('#ctrl') || e.id === 'sayB'; if (to[3] < 0 || to[1] > H) to = null; } }
+  R.classList.toggle('hidden', !to); if (to) { const g = round ? 6 : 4, x = Math.max(1, to[0] - g), y = Math.max(1, to[1] - g), w = Math.min(W - 1, to[2] + g) - x, h = Math.min(H - 1, to[3] + g) - y; R.classList.toggle('round', round); Object.assign(R.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); }
+  const ghost = !top && o.ghost && !hasKeys() ? o.ghost : ''; Q.className = ghost || 'hidden';
+  const r = L.getBoundingClientRect(), st0 = parseFloat(getComputedStyle($('hud')).paddingTop) || 8, half = top && top.classList.contains('half'), over = (y, b) => b && y < b[3] + 4 && y + r.height > b[1] - 4; let y;
+  if (!top || half) { const hud = gdSeen('#where'), back = [...document.querySelectorAll('#backBox button:not(.hidden),#mpTags .x')].map(b => box(b.getBoundingClientRect())).filter(b => b[2] > b[0]); y = (hud ? Math.max(hud.getBoundingClientRect().bottom, $('hudbtns').getBoundingClientRect().bottom) + 6 : FP.on ? 8 : st0); for (const b of back) if (over(y, b) && b[2] > r.left && b[0] < r.right) y = b[3] + 6; }
+  else { const bar = top.id === 'reader' ? $('rBar').getBoundingClientRect() : null, head = top.querySelector('.sh-head').getBoundingClientRect(); y = (bar && bar.height ? bar.top : Math.min(H, top.getBoundingClientRect().bottom)) - r.height - 8; if (over(y, to)) y = head.bottom + 7; if (over(y, to)) y = to[1] > H / 2 ? to[1] - r.height - 10 : to[3] + 10; }
+  L.style.top = Math.round(y) + 'px';
+}
+// ---------- First steps ----------
+const stepSave = v => LS.set('steps', v), stepNew = () => { const s = LS.get('steps', null); return s && (s.st === 'new' || s.st === 'later'); };
+function stepsStart(i) { lineOff(); const S = GUIDE.steps; if (FP.on || LOB.on && i < 7) { gdLibrary().then(ok => { if (ok) stepGo(i); }); return; } closeAll(); stepGo(i); }
+function stepGo(i) {
+  const S = GUIDE.steps, L = S.list; GSTEP.i = i; GSTEP.was = null; GSTEP.done = 0; if (i >= L.length) { stepSave({ st: 'done' }); GSTEP.i = -1; lineShow({ text: S.end, acts: [[GUIDE.words.title, () => gdOpen(), 1], ['\u2715', lineOff]], ms: 9000 }); return; }
+  stepSave({ st: 'later', i }); const s = L[i], say = IMM.on && s.im || (hasKeys() ? s.k : s.p); let shut = false;
+  const o = { nr: i + 1 + '/' + L.length, text: say, ring: IMM.on ? null : s.see, ghost: s.mark, acts: [[S.skip, () => stepGo(i + 1)], [S.later, () => { GSTEP.i = -1; lineOff(); }]], tick() {
+    if (GSTEP.done) { if (performance.now() - GSTEP.done > 900) stepGo(i + 1); return; } const cover = !!(s.closed && navStack.length); if (cover !== shut) { shut = cover; $('gdLine').querySelector('p').innerHTML = '<i>' + o.nr + '</i>' + esc(cover ? S.close : say); o.ring = cover ? '.sheet:not(.hidden) [data-close]' : IMM.on ? null : s.see; }
+    if (stepDone(s.id)) { GSTEP.done = performance.now(); $('gdLine').classList.add('done'); o.ring = null; o.ghost = ''; } } }; lineShow(o);
+}
+function stepDone(id) { // has he done it? Compared with how things were when the line came up
+  const e = lobEyes(), b = st.book, page = b ? (RV.on ? 'f' + Math.round($('flow').scrollTop / 160) : 'p' + (SP.on ? SP.p : b.page)) : null, now = { yaw: e.yaw, pitch: e.pitch, x: e.x, z: e.z, y: LOB.on ? e.y : st.y, found: lastFind, led: LEDG.found, page, book: b }, w = GSTEP.was || (GSTEP.was = Object.assign({ turn: 0, far: 0 }, now, { n: CARRY.list.length })), d = Math.hypot(now.x - w.x, now.z - w.z);
+  w.turn += Math.abs(Math.atan2(Math.sin(now.yaw - w.yaw), Math.cos(now.yaw - w.yaw))) + Math.abs(now.pitch - w.pitch); if (d < 1.5) w.far += d; const air = !LOB.on ? !pl.ground && pl.vy > 0.3 : now.y - w.y > 0.02; Object.assign(w, { yaw: now.yaw, pitch: now.pitch, x: now.x, z: now.z, y: now.y });
+  if (id === 'page') { if (page == null) { w.page = null; w.book = null; return false; } if (w.book !== b) { w.book = b; w.page = page; return false; } return page !== w.page; }
+  return id === 'look' ? w.turn > 0.9 : id === 'walk' ? w.far > 2 : id === 'zoom' ? LENS.z >= 1.7 : id === 'take' ? CARRY.list.length > w.n || !!b || BK.want > 0 : id === 'find' ? now.found !== w.found || now.led !== w.led : id === 'jump' ? air : id === 'lobby' ? LOB.on : false;
+}
+function stepOffer() { // asked once, quietly; if nobody answers it goes away and does not come again
+  const S = GUIDE.steps, s = LS.get('steps', null), later = s && s.st === 'later' && s.i > 0, no = () => { stepSave({ st: 'no' }); lineOff(); }; stepSave({ st: 'asked' });
+  lineShow({ text: later ? S.again : S.offer, acts: [[S.yes, () => stepsStart(later ? s.i : 0), 1], [S.later, () => { stepSave({ st: 'later', i: later ? s.i : 0 }); lineOff(); }], [S.no, no]], ms: 25000 });
+}
+// ---------- small hints: the first time one points at such a thing. At most one a minute, never over anything, off with the switch in the guide ----------
+const NEARBY = { said: null, timer: 0, at: 0, calm: 0 }, nearKind = () => { if (LOB.on) { const r = lobHit(); return r && r.d < 4.5 ? 'lobby:' + r.p.what : ''; } return aim ? aim.books && !aim.empty ? 'shelf' : aim.o ? aim.o.inter : '' : ''; };
+function nearWatch() { const left = NEARBY.said && NEARBY.said.on !== false && Object.keys(GUIDE.near).some(k => !NEARBY.said.said.includes(k)); if (!left && !stepNew()) { clearInterval(NEARBY.timer); NEARBY.timer = 0; } else if (!NEARBY.timer) NEARBY.timer = setInterval(nearTick, 1000); }
+function nearTick() {
+  const now = performance.now(); if (document.hidden || FP.on || !scene3 || sheetOpen() || LINE.on || pl.falling || ed.on || HV.on || document.body.matches('.photo,.said') || $('slowBox') || $('speedShade')) { NEARBY.calm = now; return; }
+  if (stepNew()) { if (LOB.on || !START.done || !hintGone && !IMM.on || now - NEARBY.calm < 5000) return; stepOffer(); NEARBY.at = now; return; }
+  if (now - NEARBY.at < 60000 || now - NEARBY.calm < 1500) return; const k = nearKind(), h = NEARBY.said; if (!k || !GUIDE.near[k] || !h || h.on === false || h.said.includes(k)) return;
+  h.said.push(k); LS.set('hints', h); NEARBY.at = now; toast(GUIDE.near[k][hasKeys() ? 'k' : 'p'], 5000, true); nearWatch();
+}
+{ // whom to ask: somebody who has never been here. A browser that a program drives is nobody new (as in visits.js); a test asks with window.__steps
+  const robot = navigator.webdriver && !window.__steps; if (!LS.get('steps', null) && !robot) { const fresh = !LS.get('state', null); stepSave({ st: fresh ? 'new' : 'old' }); LS.set('hints', { on: fresh, said: [] }); } NEARBY.said = LS.get('hints', null); if (!robot) setTimeout(nearWatch, 3000);
+}
+Object.assign(BabelGuide, { LINE, GSTEP, NEARBY, line: lineShow, off: lineOff, stepGo, stepDone, offer: stepOffer, near: nearTick, near1: nearKind });
+/*@dev*/
+{
+  const body = document.querySelector('#dev .sh-body'), c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<b>Guide</b><div class="row"><button type="button" data-g="open">Open it</button><button type="button" data-g="steps">First steps</button><button type="button" data-g="offer">Ask a new player</button><button type="button" data-g="fresh">Forget the hints</button><button type="button" data-g="fit">Do all texts fit?</button></div><p class="small" id="dGuide"></p>'; if (body) body.appendChild(c);
+  c.onclick = e => { const g = e.target.dataset.g; if (!g) return; if (g === 'open') gdOpen(); if (g === 'steps') stepsStart(0); if (g === 'offer') { closeAll(); stepSave({ st: 'new' }); stepOffer(); } if (g === 'fresh') { stepSave({ st: 'new' }); LS.set('hints', { on: true, said: [] }); NEARBY.said = LS.get('hints', null); NEARBY.at = -1e9; nearWatch(); $('dGuide').textContent = 'As for a new player.'; } if (g === 'fit') { const bad = BabelGuide.fit(); $('dGuide').textContent = bad.length ? 'Too long: ' + bad.join(', ') : 'All fit at this size.'; } };
+  // every page of the guide, drawn once at this size: what does not fit
+  BabelGuide.fit = () => { const bad = [], out = (e, what) => { if (e && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)) bad.push(what); }, B = () => $('guide').getBoundingClientRect(), inside = (sel, what) => { const b = B(); for (const e of $('guide').querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.width && (r.bottom > Math.min(b.bottom, innerHeight) + 1 || r.right > innerWidth + 1 || r.width < 40 || r.height < (gdWide() ? 30 : 40))) bad.push(what + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); } }; gdOpen(); if (!gdWide()) { gdTo('home'); out($('gdHome'), 'home'); $('gdHome').querySelectorAll('.gdT').forEach(b => out(b, 'tile ' + b.dataset.ch)); inside('.gdT,#gdSteps,#gdFind', 'home'); }
+    for (const C of GUIDE.chapters) { gdTo('list', C.id); out($('gdList'), 'list ' + C.id); $('gdList').querySelectorAll('.gdR').forEach(b => out(b, 'row ' + b.dataset.it)); inside('.gdR', 'list ' + C.id); for (const e of gdList(C)) for (const k of [false, true]) { GD.keys = k; gdTo('card', C.id, e.id); out($('gdCard').querySelector('.x'), 'text ' + C.id + '/' + e.id); out($('gdCard').querySelector('.gdC'), 'card ' + C.id + '/' + e.id); inside('.gdA button', 'card ' + C.id + '/' + e.id); } } GD.keys = null; gdTo('home'); return [...new Set(bad)]; };
+}
+/*@/dev*/
 
 
 // =====================================================================
