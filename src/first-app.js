@@ -62,7 +62,7 @@ function libraryStart() { // the first book of floor 0; where he was stays one t
 // "Open with" the library, the lobby or the last place: straight there. Whatever cannot be shown leads to the first screen
 function directGo(saved) {
   const c = FP.direct; START.been = !!saved && saved.been !== false; FP.used = START.been;
-  if ((c === 'lobby' || c === 'last' && saved && saved.lob) && !window.__noLobby) { lobGo(c === 'last' ? lobAgain(saved) : undefined); return; } if (c === 'library') libraryStart(); worldGo();
+  if ((c === 'lobby' || c === 'last' && saved && saved.lob) && !window.__noLobby) { lobGo(c === 'last' ? lobSavedSpot(saved) : undefined); return; } if (c === 'library') libraryStart(); worldGo();
 }
 FP.leave = () => { START.want = false; startWay(null); frontShow(); };   // the button "First screen" during that start
 if (FP.on && FP.wish === 'found') (async () => { for (let i = 0; i < 24 && FP.on && FP.view === 'home'; i++) { if (window.BabelFound && BabelFound.entries().length) { if (!sheetOpen()) BabelFound.list(); return; } await new Promise(r => setTimeout(r, 250)); } })();

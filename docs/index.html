@@ -884,7 +884,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "1b412f5af0", "ver": "050bf1262e"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "1b412f5af0", "ver": "33f10efbb6"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -900,7 +900,7 @@ window.BabelKeys = (function () {
     'giver', 'collas',   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
     'myNames'];   // the names given to books (names-app.js), each with the secret that lets this player change it
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
-  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'err', 'voice', 'found', 'ruleboard', 'nums', 'lobbyHint', 'immHint', 'steps', 'hints', 'last', 'timeSaid', 'shotSmall',
+  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'ahead', 'aheadNo', 'waits', 'err', 'voice', 'found', 'ruleboard', 'nums', 'lobbyHint', 'immHint', 'steps', 'hints', 'last', 'timeSaid', 'shotSmall',
     'stored', 'unsaved', 'filed', 'nudged',
     'count', 'noCount',   // the visit count (visits.js): his own switch, and the owner's "do not count this device"
     'keepOff', 'keepBad', 'lastFull'];   // the game kept on the device (keep.js): taken away by hand, and a version that could not be kept. lastFull: the last picture of his place (first-app.js)
@@ -3542,6 +3542,7 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
     if (/^(last|library|lobby)$/.test(own) && !(own === 'last' && !fp.isBack)) { fp.direct = own; $('plFirst').classList.remove('hidden'); if (own === 'last') fp.placeUp(!!saved.lob); }
     else if (wait) { fp.late = setTimeout(() => { fp.late = 0; fp.show(); }, 700); fp.on = true; } else fp.show();
   } else if (d && d.recipe) fp.placeUp(!!d.lob, d);
+  fp.upAt = performance.now();      // from here on it answers
 }
 
 })();
@@ -4608,6 +4609,6 @@ self.onmessage = function (e) {
 })();
 </script>
 
-<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.19f7b0dd65.js"], "a/art.2e59599d0b.js");</script>
+<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.3afe62fd7d.js"], "a/art.2e59599d0b.js");</script>
 </body>
 </html>
