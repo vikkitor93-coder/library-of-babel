@@ -61,7 +61,7 @@ const FP = (function () {
     for (const b of all) if (!used.has(b.id) && !b.vol) out[rows.includes(b.home) ? b.home : 'A'].push(b);
     const L = (out[row] || []).filter(b => !fp.hidden(b.id)); return row === 'A' ? L.concat([NEWBOOK]) : L;
   };
-  fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || fp.temp.filter(o => o.id === id).map(ownItem)[0] || null;   // temp: real books fetched and not (yet) on a shelf (realbooks.js)
+  fp.item = id => id === 'new' ? NEWBOOK : fp.all().find(b => b.id === id) || fp.temp.filter(o => o.id === id).map(ownItem)[0] || typeof DICT !== 'undefined' && DICT.item(id) || null;   // temp: real books fetched and not (yet) on a shelf (realbooks.js)
   // may this one be edited, moved and taken away here? What was added on this phone: always. What came with the page: only in the site author's builds
   fp.can = b => b.kind !== 'new' && !fp.given(b.id) && (fp.dev || (b.kind === 'own' || b.kind === 'find') && !fp.pub.has(b.id));
   fp.ed = (b, lang) => b.ed.find(e => e.lang === (lang != null ? lang : fp.lang[b.id])) || b.ed[0];
@@ -72,9 +72,9 @@ const FP = (function () {
   fp.meta = (b, e) => Object.assign({ id: b.id, fill: b.fill, seed: b.seed }, e, b.kind === 'life' && fp.life ? { title: lifeTitle(), by: '' } : {});
   fp.titlePage = (b, e) => { const a = ftTitle(fp.meta(b, e)); let s = ''; for (let l = 0; l < FT.LINES; l++) s += (a[l] || '').padEnd(FT.COLS); return s; };
   fp.book = (id, lang) => {
-    const b = fp.item(id); if (!b || !/^(book|life|own|row)$/.test(b.kind)) return Promise.reject(new Error('This book is no longer on its shelf.'));
+    const b = fp.item(id); if (!b || !/^(book|life|own|row|dict)$/.test(b.kind)) return Promise.reject(new Error('This book is no longer on its shelf.'));
     const e = fp.ed(b, lang), key = id + '|' + e.lang; let m = fp.mem.find(x => x.key === key);
-    if (!m) { m = { key, p: (async () => { if (b.kind === 'row') { const v = b.row.v, str = await fp.rowText(b); fp.pages.set(key, [v.first, v.last, v.words]); return { key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: e.title, by: e.by, src: null, str, toc: v.toc, first: v.first, last: v.last, words: v.words }; } const src = await fp.source(b, e), meta = fp.meta(b, e), s = frontSet(src, meta); fp.pages.set(key, [s.first, s.last, s.words]); return Object.assign({ key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: meta.title, by: e.by, src }, s); })() }; m.p.catch(() => { fp.mem = fp.mem.filter(x => x !== m); }); }
+    if (!m) { m = { key, p: (async () => { if (b.kind === 'dict') { const B = await DICT.volume(id); fp.pages.set(key, [B.first, B.last, B.words]); return B; } if (b.kind === 'row') { const v = b.row.v, str = await fp.rowText(b); fp.pages.set(key, [v.first, v.last, v.words]); return { key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: e.title, by: e.by, src: null, str, toc: v.toc, first: v.first, last: v.last, words: v.words }; } const src = await fp.source(b, e), meta = fp.meta(b, e), s = frontSet(src, meta); fp.pages.set(key, [s.first, s.last, s.words]); return Object.assign({ key, id, lang: e.lang, kind: b.kind, fill: b.fill, ed: e, title: meta.title, by: e.by, src }, s); })() }; m.p.catch(() => { fp.mem = fp.mem.filter(x => x !== m); }); }
     fp.mem = [m].concat(fp.mem.filter(x => x !== m)).slice(0, 3); return m.p;
   };
   fp.forget = id => { fp.mem = fp.mem.filter(x => x.key.split('|')[0] !== id); for (const k of [...fp.pages.keys()]) if (k.split('|')[0] === id) fp.pages.delete(k); };
@@ -140,7 +140,7 @@ const FP = (function () {
     if (on && !still) { const s = box.querySelector('.fs-x'), l = on.offsetLeft, r = l + on.offsetWidth, m = 30; if (l - m < s.scrollLeft) s.scrollTo({ left: l - m, behavior: 'smooth' }); else if (r + m > s.scrollLeft + s.clientWidth) s.scrollTo({ left: r + m - s.clientWidth, behavior: 'smooth' }); }
   };
   // one section for every shelf there is now
-  const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (s.id !== 'fnRow' && !want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } for (const id of ['fnRow', 'fnEnd']) if ($(id)) box.appendChild($(id)); };   // found.js's own row stays last
+  const sections = () => { const want = fp.rowList(), box = $('fpRows'); box.querySelectorAll(':scope>.fs').forEach(s => { if (!/^(fn|dc)Row$/.test(s.id) && !want.includes(s.id.slice(2))) s.remove(); }); for (const r of want) if (!$('fp' + r)) { const s = document.createElement('section'); s.className = 'fs'; s.id = 'fp' + r; box.appendChild(s); } for (const id of ['dcRow', 'fnRow', 'fnEnd']) if ($(id)) box.appendChild($(id)); };   // found.js's own row stays last
   fp.draw = row => { if (fp.view !== 'books') { if (fp.home) fp.home(); if (fp.after) fp.after(); return; } sections(); for (const r of row && fp.rowList().includes(row) ? [row] : fp.rowList()) { const old = $('fp' + r).querySelector('.fs-x'), x = old ? old.scrollLeft : null; shelf(r); const s = $('fp' + r).querySelector('.fs-x'), on = s.querySelector('.on'); if (x != null) s.scrollLeft = x; if (on && (on.offsetLeft < s.scrollLeft || on.offsetLeft + on.offsetWidth > s.scrollLeft + s.clientWidth)) s.scrollLeft = on.offsetLeft - (s.clientWidth - on.offsetWidth) / 2; $('fp' + r).classList.toggle('hidden', !fp.items(r).length); } if (fp.after) fp.after(); };
   fp.card = card; fp.fit = fit;
   fp.do = (what, id, from) => { if (fp.act) return fp.act(what, id); fp.wait = [what, id]; if (from) { from.classList.add('busy'); from.textContent = 'One moment\u2026'; } };
@@ -155,13 +155,13 @@ const FP = (function () {
   if (document.fonts && document.fonts.load) document.fonts.load('600 17px Slip').then(() => { if (fp.on) document.querySelectorAll('#fpRows .slip>span').forEach(fit); }).catch(() => {});
   $('fpRows').innerHTML = '<section class="fs" id="fpA"></section><section class="fs" id="fpB"></section>';
   $('fpRows').addEventListener('click', e => {
-    const b = e.target.closest('button'), sec = b && b.closest('.fs'); if (!sec || sec.id === 'fnRow') return; const row = sec.id.slice(2);
+    const b = e.target.closest('button'), sec = b && b.closest('.fs'); if (!sec || /Row$/.test(sec.id)) return; const row = sec.id.slice(2);
     if (b.classList.contains('fb')) fp.pick(row, b.dataset.id); else if (b.dataset.lang != null) { fp.lang[fp.sel[row]] = b.dataset.lang; put('lang', fp.lang); fp.draw(row); } else if (b.dataset.do) fp.do(b.dataset.do, fp.sel[row], b);
   });
   $('fp').addEventListener('scroll', () => fp.spots(), { passive: true });
   $('fpIn').onclick = () => { if (fp.ready && fp.act) fp.act('in'); else { fp.wantIn = true; fp.say(fp.msg); } };
-  $('fpMap').onclick = () => fp.do('map');
+  $('fpMap').onclick = () => fp.do('map'); $('fhGuide').onclick = () => fp.do('guide');
   const add = document.createElement('button'); add.type = 'button'; add.id = 'fpAdd'; add.textContent = '+ Add a book'; add.onclick = () => fp.do('paste', 'new'); $('fpTop').appendChild(add);
   return fp;
 })();
-Object.assign(window, { FP, FT, FRONT_BOOKS, FRONT_CURIOS, FRONT_SERIES, LIFE, frontUnzip, frontUnpack, frontSet, frontFlow, frontFold, frontPlain });
+Object.assign(window, { FP, FT, FRONT_BOOKS, FRONT_CURIOS, FRONT_SERIES, LIFE, frontUnzip, frontUnpack, frontSet, frontFlow, frontFold, frontCant, frontPlain });
