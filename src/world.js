@@ -321,7 +321,7 @@ function render() {
   LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, LOD.pops ? 1 : 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
   LK.U.uLowY.value = EDGE.any && EDGE.plain && isFinite(EDGE.far.fLo) ? EDGE.far.fLo * G.floorH : -1e9;
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
-  preRender(); updateWaterFx(); npcRender(); lkDust(performance.now());
+  preRender(); updateWaterFx(); npcRender(); pageText.tick(performance.now()); lkDust(performance.now());
   lkRender(scene, camera);
   if (FF.k > 0) ffDraw();
 }

@@ -8035,7 +8035,7 @@ function render() {
   LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, LOD.pops ? 1 : 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
   LK.U.uLowY.value = EDGE.any && EDGE.plain && isFinite(EDGE.far.fLo) ? EDGE.far.fLo * G.floorH : -1e9;
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
-  preRender(); updateWaterFx(); npcRender(); lkDust(performance.now());
+  preRender(); updateWaterFx(); npcRender(); pageText.tick(performance.now()); lkDust(performance.now());
   lkRender(scene, camera);
   if (FF.k > 0) ffDraw();
 }
@@ -9393,7 +9393,7 @@ const postList = () => { if (!POST.scn) postInit(); return ['down0', 'down', 'up
 // the edge shader ('unseen') is in it too: first needed at the edge of the library, where a jump must not wait for it
 // soon: what the first picture needs. rest: what is only seen when he does something
 function warmList() { return runAll(warmSteps(true, true)); }
-function* warmSteps(soon, rest) { const l = []; if (PN.ready && NPC.group) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { yield; heldPlace(); looseDraw(); if (rest) { if (typeof ledWarm === 'function') yield* ledWarm(); streaks(0, 0); yield; ffInit(); yield; const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; } lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } yield; l.push(...postList()); if (rest) l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); if (rest && FAR.U && !SAFE.on) l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('end'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
+function* warmSteps(soon, rest) { const l = []; if (PN.ready && NPC.group) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { yield; heldPlace(); looseDraw(); pageText.build(); if (rest) { if (typeof ledWarm === 'function') yield* ledWarm(); streaks(0, 0); yield; ffInit(); yield; const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; } lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } yield; l.push(...postList()); if (rest) l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); if (rest && FAR.U && !SAFE.on) l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('end'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
 async function shadersFirst(list, say, limit, side) { // true: every one is ready. side: how many may be asked for at once (two of the big ones, eight when somebody is waiting; the lobby's few small ones all together)
   limit = limit || 90000;
   const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), real = gl.getProgramParameter, stop = {}, scn = new THREE.Scene(), t0 = performance.now(), seen = new Set(); let waiting = [], n = 0;
@@ -10604,7 +10604,7 @@ function quickAct(i) { // the number keys, without opening the list
 }
 const hasKeys = () => !!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches);
 function aimTitle(r) { // the first line of the label: what you aim at
-  if (r.person) { const b = NB.out.find(b => b.p === r.person && !b.lying && !b.fell); return r.person.name + ', ' + (b && /^(reading|looking for)/.test(r.person.doing) ? 'reading ' + bookNo(b) + ' of shelf ' + (b.shelf + 1) : r.person.doing); }
+  if (r.person) { const b = npcBookOf(r.person), e = b && NPC.list.find(e => e.p === r.person && e.bookOpen && e.state), l = e && npcLeft(e, b.id); return r.person.name + ', ' + (b && /^(reading|looking for)/.test(r.person.doing) ? 'reading ' + bookNo(b) + ' of shelf ' + (b.shelf + 1) + (e ? ', pages ' + (l + 1) + ' and ' + (l + 2) : '') : r.person.doing); }
   if (r.item) { const it = r.item; return it.kind === 'food' ? it.name : it.kind === 'book' ? it.left ? 'Book left by ' + it.left.p.name : cap1(bookNo(it.book)) + ', shelf ' + (it.book.shelf + 1) : 'Something'; }
   if (r.books) { if (r.empty) return 'Empty shelf'; const c = r.cell, q = slotState(c.si, c.fi, c.side, r.shelf, r.slot); return q.gap ? gapText(q, r.slot) : 'Shelf ' + (r.shelf + 1) + (q.stray ? ', place ' + BM.fmtInt(r.slot + 1) + ': a stray book' : ', book ' + BM.fmtInt(r.slot + 1)); }
   return r.o ? r.o.name : '';
@@ -11325,7 +11325,7 @@ function obDraw(l) {
   if (OB.lines) obLines(l);
 }
 // ---------- real text on the pages (page-text.js, if it is there): every open book near by that lies with its pages up says so in every picture ----------
-const OPENS = { l: [], had: new Map(), M: new (typeof THREE !== 'undefined' ? THREE.Matrix4 : Object)(), v: null };
+const OPENS = { l: [], had: new Map() };
 function pagesFrame(s, M) { // +z out of the pages, +y to the head, x = 0 the gutter
   const R = RAG.mat(s.slice(3, 7), _ob.R), c = Math.cos(s[7]), n = Math.sin(s[7]); let x = n, y = 1 - c; const l = Math.hypot(x, y) || 1; x /= l; y /= l; const Z = [0, 3, 6].map(i => R[i] * x + R[i + 1] * y), Y = [-R[2], -R[5], -R[8]], X = [Y[1] * Z[2] - Y[2] * Z[1], Y[2] * Z[0] - Y[0] * Z[2], Y[0] * Z[1] - Y[1] * Z[0]];
   return M.set(X[0], Y[0], Z[0], s[0], X[1], Y[1], Z[1], s[1], X[2], Y[2], Z[2], s[2], 0, 0, 0, 1);
@@ -11337,7 +11337,7 @@ function pageShapes(e, i) { // its two pages as they are drawn, in that frame
 const realPages = () => typeof pageText !== 'undefined' && pageText.offer ? pageText : null;      // without that module the name is only the reader's page element
 function shapesGo(e) { if (e.geo) { e.geo.L.dispose(); e.geo.R.dispose(); e.geo = null; } const t = realPages(); if (t) t.free(e.id); }
 function pagesOffer() { // every picture
-  const t = realPages(); if (!t || !overlay) return; for (const e of OPENS.l) { const d = Math.hypot(e.s[0] - camera.position.x, e.s[1] + fallQ.off - camera.position.y, e.s[2] - camera.position.z); if (d > 12) continue; if (d < 5 && !e.geo) { e.geo = pageShapes(e, e.i); const w = OPENS.had.get(e.id); if (w) w.geo = e.geo; } pagesFrame(e.s, OPENS.M).premultiply(overlay.matrixWorld); t.offer({ id: e.id, book: e.book, left: 2 * e.leaf - 1, M: OPENS.M, geo: e.geo }); }
+  const t = realPages(); if (!t || !overlay) return; for (const e of OPENS.l) { const d = Math.hypot(e.s[0] - camera.position.x, e.s[1] + fallQ.off - camera.position.y, e.s[2] - camera.position.z); if (d > 12) continue; if (d < 5 && !e.geo) { e.geo = pageShapes(e, e.i); const w = OPENS.had.get(e.id); if (w) w.geo = e.geo; } pagesFrame(e.s, e.M || (e.M = new THREE.Matrix4())).premultiply(overlay.matrixWorld); t.offer({ id: e.id, book: e.book, left: 2 * e.leaf - 1, M: e.M, geo: e.geo }); }
 }
 // ---------- the knock, and the leaves in the air ----------
 function knock(dist, speed, seed) { if (audio && audio.A && !THROW.buf) thudInit(); thud(dist, { wob: RAG.rnd(seed, 3), j: seed }, Math.min(1.2, speed / 4)); }
@@ -11628,6 +11628,127 @@ const PN = (function () {
     const ge = PG.geo(P2, I, A2, C); ge.attributes.normal.array.set(N2); return ge;
   }
   return { B, R, pieces, build, faceTex, blanket, light, get ready() { return !!pieces().headM; } };
+})();
+
+// =====================================================================
+// The real text on the pages of an open book in the room. Whoever holds the book, or lets it lie open somewhere, only says each picture that it is there (pageText.offer); all else is decided here.
+//   Which:    the one book whose pages he looks at: in the middle of the view, turned to him, large enough to be read (near, or through the binoculars). Once the look has rested there for a
+//             moment, the book is read in the worker, as the reader does it (a book planted at that place by hand, too). For a book nobody looks at nothing is worked out at all.
+//   Letters:  40 lines of 80 on a canvas with the reader's face, own letters as well (ownletters.js), laid out like the drawn pattern (PG.printTex) and as grey as it is.
+//   Drawing:  a few lines at a time between two pictures, into a picture of one byte a dot with all its smaller sizes. At most four pages: the two that lie open and the next two, so that a leaf can turn.
+//   Showing:  the page lies on the pattern and comes in softly. Same material as all paper of the people, so no new shader.
+//   Given back: a little after he has looked away.
+// pageText.offer({ id, book, left, M, turn, geo }) every picture, before pageText.tick():
+//   id    the same as long as it is the same open book           book  () => its place { side, shelf, vol, floor, seg }, asked for once
+//   left  the left page, counted from 0, odd (-1: page 1 alone)   M     the open book as it is drawn: +z out of the pages, +y to their head, x = 0 in the fold
+//   turn  { u: 0..1, M }: a leaf on its way over; left is then the page from before it
+//   geo   { L, R }: page surfaces of one's own (uv: 0, 0 = foot, left edge of that page as it is read). Left out: those of PG.openBook
+// =====================================================================
+const pageText = (function () {
+  const PX = 27 / 256, PW = 204 / 256, PY = 33 / 352, ROW = 7.3 / 352, FOOT = 4.2 / 352, SHAPE = 352 / 256;   // where the print stands on a page: as in PG.printTex
+  const LETTER = 0.00211;                              // how wide a letter is on the paper, in metres
+  const SEE = { from: 2, keep: 1.5, mid: 0.34, rest: 0.25, leave: 1.6, slant: 0.22 };   // dots a letter, how much of the view is its middle, seconds, how flat the page may lie to the eye
+  const FINE = [6, 8, 10], WINDOW = 40, PIECE = 2;    // dots a letter; pages of the book that are kept; lines drawn at once
+  const S = { cur: null, L: [], none: false, wait: null, on: false, t: 0, lost: 0, cv: null, g: null, cand: { id: null, x: 0, y: 0, t: 0 }, stats: { books: 0, pages: 0, steps: 0, worst: 0, freed: 0, tick: 0 }, stop: false /* tests: no steps by themselves */ };
+  let grp = null, geoms = null, own = null, V = null;
+
+  // ---------- shapes: the two pages, and both sides of the leaf that turns ----------
+  function part(g, from, n, tri) { const o = new THREE.BufferGeometry(); for (const k in g.attributes) { const a = g.attributes[k]; o.setAttribute(k, new THREE.BufferAttribute(a.array.slice(from * a.itemSize, (from + n) * a.itemSize), a.itemSize)); } o.setIndex(tri.map(i => i - from)); return o; }
+  function shapes() {
+    if (geoms) return geoms; const b = PG.openBook(9, 'pages'), I = [...b.index.array].slice(0, b.groups[0].count), n = I.length / 6 * 4, half = n / 2, leaf = PG.turningPage(), m = leaf.attributes.position.count, J = [...leaf.index.array];
+    // the leaf's curve is turned inside out half way (npc.js scales it by 1 - 2u), and that turns its normals round, not its triangles: so each side comes in two kinds
+    const side = (back, flip) => { const g = part(leaf, 0, m, J); if (back) for (let i = 0; i < J.length; i += 3) g.index.array.set([J[i], J[i + 2], J[i + 1]], i); if (back !== flip) for (let i = 0; i < m * 3; i++) g.attributes.normal.array[i] *= -1; if (back) for (let i = 0; i < m; i++) g.attributes.uv.array[i * 2] = 1 - g.attributes.uv.array[i * 2]; return g; };
+    return geoms = { L: part(b, 0, half, I.filter(i => i < half)), R: part(b, half, half, I.filter(i => i >= half)), F: [side(false, false), side(false, true)], B: [side(true, false), side(true, true)] };
+  }
+  const material = () => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, vertexColors: true, transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); m.defines = Object.assign({}, m.defines, { PEOPLE: '', FADES: '' }); return m; };   // as the paper in npc.js
+  function build() { // behind the loading screen (start.js, warmSteps): four pages, not shown
+    if (!scene3) return false; if (!grp) { const g = shapes(); grp = new THREE.Group(); own = {}; V = { m: new THREE.Matrix4(), p: new THREE.Matrix4(), a: new THREE.Vector3(), b: new THREE.Vector3() }; for (const k of ['L', 'R', 'F', 'B']) { const q = Array.isArray(g[k]) ? g[k][0] : g[k], m = own[k] = new THREE.InstancedMesh(q, material(), 1); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.visible = false; m.matrixAutoUpdate = false; m.userData.pageText = k; grp.add(m); } }
+    if (grp.parent !== scene) scene.add(grp); return true;
+  }
+
+  // ---------- which one is looked at ----------
+  function sight(o) { // -> { x, y (its middle in the view, -1..1), off (from the middle of the view), px (dots a letter) }, or null
+    const c = V.m.copy(o.M), e = c.elements, eye = V.b.setFromMatrixPosition(camera.matrixWorld), at = (x, y, z) => V.a.set(x, y, z).applyMatrix4(c), H = renderer && SAFE.on ? renderer.domElement.height : STILL.size() ? STILL.size() / camera.aspect : renderer.domElement.height;
+    const m = at(0, PG.BK.y0 + PG.BK.h / 2, 0.05), dx = eye.x - m.x, dy = eye.y - m.y, dz = eye.z - m.z, d = Math.hypot(dx, dy, dz) || 1e-3, px = LETTER * camera.projectionMatrix.elements[5] * H / 2 / d; if (px < SEE.keep) return null;
+    let slant = 0; for (const s of [-0.33, 0.33]) slant = Math.max(slant, ((e[8] + e[0] * s) * dx + (e[9] + e[1] * s) * dy + (e[10] + e[2] * s) * dz) / d); if (slant < SEE.slant) return null;   // the pages lean towards each other
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9, n = 0; for (const x of [-0.2, 0, 0.2]) for (const y of [PG.BK.y0, PG.BK.y0 + PG.BK.h]) { const p = at(x, y, Math.abs(x) * 0.42 + 0.01).applyMatrix4(camera.matrixWorldInverse); if (p.z > -0.03) continue; p.applyMatrix4(camera.projectionMatrix); n++; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } if (n < 2) return null;
+    const ox = Math.max(x0, Math.min(0, x1)), oy = Math.max(y0, Math.min(0, y1)); if (Math.abs(ox) > SEE.mid || Math.abs(oy) > SEE.mid) return null;
+    const x = (x0 + x1) / 2, y = (y0 + y1) / 2; return { x, y, off: Math.hypot(ox, oy) * 4 + Math.hypot(x, y), px };
+  }
+  const finest = () => LK.q.uq ? FINE.length - 1 : 0;   // Low: the coarsest
+  function stepFor(px, was) { /*@dev*/ if (S.fine != null) return S.fine; /*@/dev*/ let i = 0; while (i < finest() && FINE[i] < px * 1.15) i++; return was != null && i > was && px < FINE[was] * 1.25 ? was : i; }
+
+  // ---------- its letters ----------
+  async function bytes(b, from, to) { // pages from .. to of the book as the reader gets it, as numbers
+    if (window.FONTS_READY) await window.FONTS_READY; const a = from * BM.PAGE, n = (to - from) * BM.PAGE;
+    try { const o = await MyB.plantedAt(b); if (o) { const B = await FP.book(o.id, ''), d = new Uint8Array(n); for (let i = 0; i < n; i++) d[i] = B.str.charCodeAt(a + i) - 32; return d; } } catch (e) { safeLog('page text: ' + e.message); }
+    return (await call('open', { c: { side: b.side, shelf: b.shelf, vol: b.vol, floor: plain(b.floor), seg: plain(b.seg) } })).content.slice(a, a + n);
+  }
+  function read(q) { // the pages from the one before the open ones; the rest of the book is not kept
+    if (q.busy) return; q.busy = true; const from = Math.max(0, q.left - 1), to = Math.min(BM.PAGES, from + WINDOW);
+    bytes(q.b, from, to).then(d => { if (S.cur !== q) return; q.text = { from, to, d }; q.busy = false; q.fails = 0; S.stats.books++; }).catch(e => { q.busy = false; q.until = performance.now() + 3000 * ++q.fails; if (!e.beyond) safeLog('page text: ' + e.message); });
+  }
+
+  // ---------- one page, in pieces ----------
+  function* drawing(j) {
+    const W = j.W, H = j.H, t = j.tex; renderer.initTexture(t); yield 'room';
+    if (!S.cv) { S.cv = document.createElement('canvas'); S.g = S.cv.getContext('2d', { willReadFrequently: true }); } const cw = W * PW / BM.COLS, row = H * ROW, cut = l => l <= 0 ? 0 : l >= BM.LINES ? H : Math.round(H * PY + l * row - row * 0.14);   // between the tails of one line and the heads of the next
+    const face = getComputedStyle($('pageText')).fontFamily, tall = Math.ceil(row * (PIECE + 1) + H * PY); if (S.cv.width !== W || S.cv.height < tall) { S.cv.width = W; S.cv.height = tall; } S.g.textRendering = 'geometricPrecision'; /* letters stand where they belong, not on whole dots */ S.g.font = '100px ' + face; const em = cw / (S.g.measureText('n'.repeat(BM.COLS)).width / 100 / BM.COLS); yield 'pen';
+    for (let l = 0; l < BM.LINES; l += PIECE) {
+      const y0 = cut(l), y1 = cut(l + PIECE), g = S.g; g.setTransform(1, 0, 0, 1, 0, -y0); g.globalAlpha = 1; g.fillStyle = '#fff'; g.fillRect(0, y0, W, y1 - y0); g.fillStyle = INK; g.font = em.toFixed(3) + 'px ' + face; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      for (let i = Math.max(0, l - 1); i <= Math.min(BM.LINES - 1, l + PIECE); i++) { const s = j.s.slice(i * BM.COLS, (i + 1) * BM.COLS); if ((i < l || i === l + PIECE) && !s.includes('{')) continue; if (s.trim()) SCRIPTS.canvas(g, s, W * PX, H * (PY + FOOT) + i * row, cw, null, THICK); }
+      if (!l || l + PIECE >= BM.LINES) { // the running head and the number of the page, as in the reader
+        g.globalAlpha = 0.8; g.font = (em * 0.92).toFixed(3) + 'px ' + face; if (!l) { g.fillText(j.head[0], W * PX, H * 0.055); g.textAlign = 'right'; g.fillText(j.head[1], W * (PX + PW), H * 0.055); } else { g.textAlign = 'center'; g.fillText(String(j.page + 1), W * (PX + PW / 2), H * 0.962); } }
+      const gl = renderer.getContext(); bind(t, gl); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, H - y1, W, y1 - y0, gl.LUMINANCE, gl.UNSIGNED_BYTE, crop(y1 - y0)); yield 'lines';
+    }
+    const gl = renderer.getContext(); bind(t, gl); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  }
+  const INK = '#1a1a1e', THICK = 0.03;   // printed a little stronger, as in the pictures of letters: so a page is as grey as the pattern
+  function bind(t, gl) { renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(t).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); }
+  const crop = h => S.g.getImageData(0, 0, S.cv.width, h);   // only the lines of this piece: the canvas is a little taller
+  function texture(W, H) { const t = new THREE.DataTexture(null, W, H, THREE.LuminanceFormat); Object.assign(t, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, unpackAlignment: 1, flipY: true, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); t.needsUpdate = true; return t; }
+  const free1 = p => { if (p && p.tex) { p.tex.dispose(); p.tex = null; } };
+  function job(q) { // what is to be drawn next: the open pages first, then those a turn will show; then the open ones finer, if he has come closer
+    if (!q.text || q.job) return q.job; const T = q.turn ? [q.left, q.left + 3, q.left + 1, q.left + 2] : [q.left, q.left + 1, q.left + 2, q.left + 3], want = T.filter(p => p >= 0 && p < BM.PAGES);
+    for (const p of [...q.pages.keys()]) if (!want.includes(p)) { free1(q.pages.get(p)); q.pages.delete(p); }
+    if (want.some(p => p < q.text.from || p >= q.text.to)) { if (performance.now() > (q.until || 0)) read(q); }
+    const inks = SCRIPTS.show(), ready = p => p >= q.text.from && p < q.text.to, p = want.find(p => ready(p) && !(q.pages.get(p) && q.pages.get(p).inks === inks)), r = p != null ? p : want.find(p => ready(p) && q.pages.has(p) && q.pages.get(p).k < q.fine); if (r == null) return null;
+    const W = Math.round(BM.COLS * FINE[q.fine] / PW), H = Math.round(W * SHAPE), a = (r - q.text.from) * BM.PAGE, j = { page: r, k: q.fine, W, H, inks, tex: texture(W, H), s: BM.textOf(q.text.d, a, a + BM.PAGE), head: ['Book ' + BM.fmtInt(q.b.vol + 1), 'Shelf ' + (q.b.shelf + 1)] }; j.it = drawing(j); return q.job = j;
+  }
+  function step() { // one piece, between two pictures
+    const q = S.cur; if (!q || SAFE.on || q.lost !== SAFE.lost || renderer.getContext().isContextLost()) return false; const t0 = performance.now(); let j, r = null, end = false;
+    if (q.job) { j = q.job; if ((r = j.it.next()).done) { end = true; q.job = null; const was = q.pages.get(j.page); q.pages.set(j.page, { tex: j.tex, k: j.k, s: j.s, inks: j.inks, W: j.W, H: j.H, alpha: was ? was.alpha : 0 }); free1(was); S.stats.pages++; } } else j = job(q);
+    const ms = performance.now() - t0; S.stats.steps++; S.stats.worst = Math.max(S.stats.worst, ms); /*@dev*/ const k = end ? 'end' : r ? r.value : 'none', K = S.stats.kinds || (S.stats.kinds = {}); (K[k] || (K[k] = [])).push(ms); /*@/dev*/ return !!j;
+  }
+
+  // a piece, then a rest three times as long: beside a game that is short of time it takes no more than its share
+  function pump() { if (S.pumping || S.stop) return; S.pumping = true; const go = () => { S.pumping = false; if (!S.cur || S.stop) return; const t = performance.now(); let more = false; try { more = step(); } catch (e) { safeLog('page text: ' + e.message); S.none = true; end(); } if (more) { S.pumping = true; setTimeout(go, Math.max(4, 3 * (performance.now() - t))); } }; setTimeout(go, 0); }
+
+  // ---------- begin and end ----------
+  function begin(o, w) { const b = o.book(); if (!b) return; S.cur = { id: o.id, b, left: o.left, turn: null, o, w, text: null, pages: new Map(), job: null, fine: stepFor(w.px), alpha: 0, away: 0, gone: 0, fails: 0, lost: SAFE.lost }; read(S.cur); }
+  function end() { const q = S.cur; if (!q) return; S.cur = null; if (q.job) free1(q.job); q.pages.forEach(free1); q.pages.clear(); q.text = null; hide(); for (const k in own) own[k].material.map = LKX.white; S.stats.freed++; if (S.cv) { S.cv.width = S.cv.height = 1; } }
+  function hide() { if (own) for (const k in own) own[k].visible = false; }
+  function show(k, page, M, geo) { const m = own[k], p = page >= 0 && S.cur.pages.get(page); if (!p) { m.visible = false; return; } p.seen = S.frame; if (!p.alpha) { m.visible = false; return; } m.geometry = geo; if (m.material.map !== p.tex) m.material.map = p.tex; const e = m.instanceMatrix.array; for (let i = 0; i < 16; i++) e[i] = M.elements[i]; e[3] = 0; m.instanceMatrix.needsUpdate = true; const a = S.cur.alpha * p.alpha, s = a * a * (3 - 2 * a); m.material.opacity = s; m.material.transparent = s < 1; m.renderOrder = 1; m.visible = s > 0; }
+  function place(q) { // the pages where their book is now
+    const o = q.o, t = o.turn, g = o.geo || shapes(), l = o.left; show('L', l, o.M, g.L); show('R', t ? l + 3 : l + 1, o.M, g.R); if (t) { const f = t.u > 0.5 ? 1 : 0; show('F', l + 1, t.M, shapes().F[f]); show('B', l + 2, t.M, shapes().B[f]); } else own.F.visible = own.B.visible = false;
+  }
+  const able = () => !S.none && !SAFE.on && scene3 && renderer.capabilities.isWebGL2;
+  function tick(now) { // once a picture, after all have said what lies open
+    const L = S.L, t0 = performance.now(), dt = Math.max(0, Math.min(0.1, (now - (S.t || now)) / 1000)); S.t = now; if (!L.length && !S.cur) return; S.L = []; S.frame = (S.frame || 0) + 1;
+    if (!able() || !build()) { end(); return; } if (S.cur && S.cur.lost !== SAFE.lost) end();
+    camera.updateMatrixWorld(); let best = null, bw = null, mine = null; for (const o of L) { const w = sight(o), is = S.cur && o.id === S.cur.id; if (is) mine = { o, w }; if (!w || !is && w.px < SEE.from) continue; if (is) w.off -= 0.25; if (!bw || w.off < bw.off) { best = o; bw = w; } }
+    // has the look come to rest on it?
+    const C = S.cand; if (!best) C.id = null; else { const v = dt > 0 ? Math.hypot(bw.x - C.x, bw.y - C.y) / dt : 0; if (C.id !== best.id || v > 0.7) C.t = 0; else C.t += dt; C.id = best.id; C.x = bw.x; C.y = bw.y; }
+    const rests = best && C.t >= SEE.rest, q = S.cur;
+    if (q) {
+      if (mine) { q.o = mine.o; q.left = mine.o.left; q.turn = mine.o.turn || null; q.gone = 0; if (mine.w) { q.w = mine.w; if (rests && best === mine.o) q.fine = Math.max(q.fine, stepFor(mine.w.px, q.fine)); } } else q.gone += dt;
+      const looked = mine && mine.w && best === mine.o; q.away = looked ? 0 : q.away + dt; const leave = q.away > SEE.leave || rests && !looked || q.gone > 0.3;
+      q.alpha = Math.max(0, Math.min(1, q.alpha + (leave ? -dt / 0.35 : dt / 0.45))); if (leave && (!q.alpha || !mine)) end(); else { if (mine) place(q); else hide(); for (const p of q.pages.values()) p.alpha = p.seen === S.frame ? Math.min(1, p.alpha + dt / 0.45) || 0.001 : 1; pump(); }
+    }
+    if (!S.cur && rests) begin(best, bw); S.stats.tick = Math.max(S.stats.tick, performance.now() - t0);
+  }
+  const memory = () => { let n = 0; const q = S.cur; if (q) for (const p of [...q.pages.values(), q.job]) if (p) n += p.W * p.H * 4 / 3; return Math.round(n); };
+  return { offer: o => { S.L.push(o); }, tick, build, free: id => { if (S.cur && S.cur.id === id) end(); }, at: () => S.cur ? { id: S.cur.id, left: S.cur.left, state: !S.cur.text ? 'reading' : S.cur.job ? 'drawing' : 'ready', alpha: S.cur.alpha } : null, memory, get on() { return !S.none; }, set on(v) { S.none = !v; if (!v) end(); }, /*@dev*/ S, SEE, FINE, step, end, sight, shapes, own: () => own, bytes, THICK, pattern: () => PG.printTex() /*@/dev*/ };
 })();
 
 // =====================================================================
@@ -12003,6 +12124,21 @@ function npcBooks(force) {
   } }
   NB.next = 360 + day * 1440 + next; NB.out = out; NB.ver++; LOOSE.dirty = true; gapsBuild(); ragUnder();
 }
+// ---------- which pages lie open ----------
+// They open the book somewhere in its first third or so and turn a leaf every now and then: the same pages at the same moment for whoever looks. The text on them: page-text.js
+const npcBookOf = p => NB.out.find(b => b.p === p && !b.lying && !b.fell);
+function leavesTurned(e) { // since they opened it; a leaf that is on its way does not count yet
+  const s = e.state, c = s.round, way = e.turnU >= 0 ? 1 : 0; if (!c) return Math.floor(((s.sec || 0) + e.p.i * 3.1) / 9) - way;   // as drawPerson() turns them
+  return Math.max(0, Math.min(Math.ceil((c.leaf - 0.5) / c.page) - 1, Math.floor(((s.m - s.s.tA) / s.s.k - c.read) / c.page))) - way;   // npc-throw.js, searchPose
+}
+function npcLeft(e, id) { const h = hash01(strSeed(id), 7400); return 1 + 2 * ((2 + Math.floor(h * h * 150) + leavesTurned(e)) % 204); }   // the left page, counted from 0
+function npcPages(ox, oy) { // everybody close by who holds an open book, for page-text.js
+  for (const e of NPC.list) {
+    if (!e.bookOpen || !e.posed || !e.near2 || !e.vis || !e.state) continue; const b = npcBookOf(e.p); if (!b) continue;
+    const o = e.pages || (e.pages = { id: '', M: new THREE.Matrix4(), turn: null, leaf: { u: 0, M: new THREE.Matrix4() } }), get = (k, m) => { NPC.parts[PI_[k]].getMatrixAt(e.idx, m); m.elements[12] += ox; m.elements[13] += oy; };
+    o.id = b.id; o.book = () => bookAt(b.si, b.fi, b.side, b.shelf, b.vol); o.left = npcLeft(e, b.id); get('book', o.M); o.turn = null; if (e.turnU >= 0) { get('page', o.leaf.M); o.leaf.u = e.turnU; o.turn = o.leaf; } pageText.offer(o);
+  }
+}
 function npcBooksMoved(step) { // the anchor moved: the same books, seen from the new place; and those of the rest areas that came near (in a fall at most once a second, like the people)
   if (step) for (const b of NB.out) { b.fi -= step[0]; b.si -= step[1]; if (b.at) { b.at[0] -= step[1] * G.segLen; b.at[1] -= step[0] * G.floorH; } b.ok = ''; } else NB.out = [];
   NB.ver++; LOOSE.dirty = true; if (!step || !pl.falling || performance.now() - NB.t > 1000) npcBooks(true); else NB.late = true;
@@ -12270,8 +12406,9 @@ function drawPerson(e, js, s) {
   }
   e.dtp = dtp; if (e.near2) nearPose(e, js, s);
   // book: open between the hands, closed in the right hand, or flying to where it lands
+  e.bookOpen = js.book === 2;
   if (js.book === 2) {
-    setPart('book', i, _bookM); const tp = (((e.state && e.state.sec || 0) + p.i * 3.1) % 9 + 9) % 9, turn = js.turn != null ? (js.turn < 0 ? -1 : smooth(js.turn)) : tp < 0.8 ? smooth(tp / 0.8) : -1; // a page turns every 9 seconds
+    setPart('book', i, _bookM); const tp = (((e.state && e.state.sec || 0) + p.i * 3.1) % 9 + 9) % 9, turn = js.turn != null ? (js.turn < 0 ? -1 : smooth(js.turn)) : e.state && e.state.round ? -1 : tp < 0.8 ? smooth(tp / 0.8) : -1; e.turnU = turn; // a page turns every 9 seconds
     if (turn >= 0) { child(_M[12], _bookM, 0, 0, 0.012, _qq[3].setFromAxisAngle(_v[0].set(0, 1, 0), -.40 - (Math.PI - .80) * turn)); _M[12].scale(_S.set(1, 1, 1 - 2 * turn || .01)); setPart('page', i, _M[12]); } else setPart('page', i, _Z);
   } else { setPart('book', i, _Z); setPart('page', i, _Z); }
   const cb = _B[5]; // the right hand
@@ -12414,7 +12551,7 @@ function npcRender() {
     else if ((close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) { poseEntry(e, time, close); if (close && e.state.round) searchTick(e, ox, oy); }
     if (e.state && e.state.pose === 'toilet' && e.si === 0 && e.fi === 0 && e.side === side) bath = true;
   }
-  npcNear(time); npcFill(); farpTick(time);
+  npcNear(time); npcFill(); npcPages(ox, oy); farpTick(time);
   if (bath !== NPC.bathBusy) { NPC.bathBusy = bath; changed(); }
   NPC.ms = performance.now() - t0;
 }
@@ -12537,6 +12674,33 @@ NPCDev.live = act => {
   const b = document.createElement('button'); b.type = 'button'; b.id = 'dNpcNext'; b.textContent = 'Show me a person: next activity'; let k = 0;
   b.onclick = () => { const a = ACT_SHOW[k++ % ACT_SHOW.length]; NPCDev.live(a); toast(a === 'walk' ? 'walking' : DOING[ACTS[a].pose]); };
   ref.parentNode.appendChild(b);
+})();
+/*@/dev*/
+/*@dev*/
+// dev: beside somebody who reads (the next one with every press; the clock goes on to a time when somebody does), what one is looking at, and the same pages in the reader (page-text.js)
+NPCDev.readsAt = (p, t) => poseAt(p, t, _jsS, false) && _jsS.book === 2;
+NPCDev.findReader = (k, act) => { // the k-th of the readings from now on: { p, t }
+  const t0 = npcTime(); let n = 0; for (let t = t0; t < t0 + 1440; t += 2) for (const side of [0, 1]) for (const p of peopleAt(0, 0, side)) { const { e, m } = npcFind(p, t); if (act ? e.act !== act : !/^(read|readSit|search)$/.test(e.act)) continue; if (e._found === t0 || !NPCDev.readsAt(p, t) || !NPCDev.readsAt(p, t + 3 * npcScale())) continue; if (e.act !== 'search' && e.t1 - e.dOut - m < 25 * npcScale()) continue; e._found = t0; if (n++ === k) return { p, t, e }; } return null;
+};
+NPCDev.beside = (e, o) => { // you, looking at the open book of e (an entry of NPC.list). o.d: the eye alone, that far from the pages, straight before them
+  o = o || {}; const m = new THREE.Matrix4(); NPC.parts[PI_.book].getMatrixAt(e.idx, m); m.premultiply(NPC.group.matrixWorld); const c = new THREE.Vector3(0, PG.BK.y0 + PG.BK.h / 2, 0.05).applyMatrix4(m), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(); m.extractBasis(X, Y, Z);
+  if (o.d) { const q = c.clone().addScaledVector(Z, o.d).addScaledVector(Y, o.up || 0).addScaledVector(X, o.x || 0); LK.view = { x: q.x, y: q.y, z: q.z, x0: st.x, z0: st.z }; const v = c.clone().sub(q); st.yaw = Math.atan2(-v.x, -v.z); st.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); return c; }
+  LK.view = null; const l = Math.hypot(Z.x, Z.z) || 1, s = Math.sign(c.z) || 1, ok = z => z * s > railZ() + 0.35 && z * s < wallZ() - 0.4, at = (a, b) => [c.x + Z.x / l * a + X.x * b, c.z + Z.z / l * a + X.z * b], q = [[0.62, 0.3], [0.62, -0.3], [0.3, 0.55], [0.3, -0.55], [0.1, 0.6], [0.1, -0.6]].map(([a, b]) => at(a, b)).find(q => ok(q[1])) || at(0.1, 0.6);
+  Object.assign(st, { x: q[0], z: q[1] }); ensureSafe(); const dx = c.x - st.x, dz = c.z - st.z; st.yaw = Math.atan2(-dx, -dz); st.pitch = Math.atan2(c.y - (st.y + pl.eye), Math.hypot(dx, dz)); return c;
+};
+NPCDev.reader = (k, act, o) => {
+  if (npcGone()) return toast('People are switched off'), null; if (NPC.demo) NPCDev.clear(); const r = NPCDev.findReader(k || 0, act); if (!r) return toast('Nobody reads here today'), null; if (r.t > npcTime()) BabelTime.set(r.t);
+  const s = npcState(r.p, npcTime()), v = new THREE.Vector3(s.x, 0, s.z).applyMatrix4(cellMatrix(0, 0, r.p.side)); Object.assign(st, { x: v.x, y: 0.02, z: v.z + (v.z > 0 ? -0.6 : 0.6) }); NPC.lastTime = null; npcRender(); npcBooks(true); const e = NPC.list.find(e => e.p === r.p); if (!e || !e.bookOpen) return null; NPCDev.beside(e, o); return e;
+};
+NPCDev.LK = LK; NPCDev.title = p => aimTitle({ person: p }); NPCDev.bookOf = p => { const b = npcBookOf(p); return b && Object.assign(bookAt(b.si, b.fi, b.side, b.shelf, b.vol), { id: b.id }); }; NPCDev.left = e => npcLeft(e, npcBookOf(e.p).id); window.BabelPageText = pageText;
+NPCDev.lookedAt = () => { const a = pageText.at(), q = pageText.S.cur; return a && { book: q.b, name: bookNo(q.b) + ' of shelf ' + (q.b.shelf + 1) + ', ' + sideName(q.b.side).toLowerCase(), pages: [a.left + 1, a.left + 2], state: a.state, dots: +q.w.px.toFixed(1), fine: pageText.FINE[q.fine], mb: +(pageText.memory() / 1e6).toFixed(1) }; };
+(function () {
+  const ref = typeof document !== 'undefined' && document.getElementById('dNpcFreeze'); if (!ref) return; let k = 0;
+  const b = (id, t, f) => { const x = document.createElement('button'); x.type = 'button'; x.id = id; x.textContent = t; x.onclick = f; ref.parentNode.appendChild(x); return x; }, none = 'Look at the pages of a book that somebody reads';
+  b('dRead', 'Beside a reader', () => { closeSheet('dev'); const e = NPCDev.reader(k++ % 6) || NPCDev.reader(0); if (e) toast(e.p.name + ' reads'); });
+  b('dReadWhat', 'Which pages am I looking at?', () => { closeSheet('dev'); const a = NPCDev.lookedAt(); toast(a ? cap1(a.name) + ', pages ' + a.pages.join(' and ') + ' (' + a.state + ', ' + a.dots + ' dots a letter, drawn with ' + a.fine + ', ' + a.mb + ' MB)' : none, 6000); });
+  b('dReadSame', 'The same pages in the reader', async () => { const a = NPCDev.lookedAt(); if (!a) return toast(none); closeSheet('dev'); await openBookAt(a.book, { page: a.pages[0] - 1 }); spreadSet(true); });
+  const t = b('dReadOff', 'Real pages: on', () => { pageText.on = !pageText.on; t.textContent = 'Real pages: ' + (pageText.on ? 'on' : 'off'); });
 })();
 /*@/dev*/
 
@@ -24277,7 +24441,7 @@ const GUIDE = {
       { id: 'water', t: 'Fountain', s: 'drop', p: 'Point at the fountain and hold Use to drink.', k: 'Look at the fountain and hold E to drink.', im: 'Tap the fountain to drink.', w: 'rest', q: 'drink water thirsty', go: { lib: 'drink' } },
       { id: 'bath', t: 'Bathroom', s: 'mirror', x: 'The shower, the tap and the toilet work. In the mirror you see yourself.', w: 'rest', q: 'shower toilet sink tap mirror wash', go: { lib: 'mirror' } },
       { id: 'smock', t: 'Smock', s: 'smock', x: 'A smock lies ready by each bed. Use it to put it on. Take it off at a bed.', w: 'rest', q: 'clothes wear dress', go: { lib: 'wear' } },
-      { id: 'people', t: 'People', s: 'person', x: 'Others live here, too. Use a person to greet them.', q: 'talk greet npc somebody' },
+      { id: 'people', t: 'People', s: 'person', x: 'Others live here, too. Use a person to greet them. Look closely at the book somebody reads: its pages are the real ones.', q: 'talk greet npc somebody read book pages text shoulder' },
       { id: 'throwers', t: 'People who throw books', s: 'throw', x: 'Some search the shelves and toss each book over the shoulder. If it comes to lie open, you can read those very pages.', q: 'throw search shelves lying floor read npc somebody open pages fall' },
       { id: 'board', t: 'The rule board', s: 'list', x: 'It hangs empty until something is put up. Then you can read it there, and in the menu.', w: 'rest', q: 'rules sign plaque wall notice' },
       { id: 'residents', t: 'People in the library', s: 'person', x: 'Switch them off to walk alone. Books they had taken out then stand on their shelves again.', w: 'settings', q: 'npc others alone off empty nobody somebody', go: { menu: '#sPeople' } }

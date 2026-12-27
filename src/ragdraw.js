@@ -125,7 +125,7 @@ function obDraw(l) {
   if (OB.lines) obLines(l);
 }
 // ---------- real text on the pages (page-text.js, if it is there): every open book near by that lies with its pages up says so in every picture ----------
-const OPENS = { l: [], had: new Map(), M: new (typeof THREE !== 'undefined' ? THREE.Matrix4 : Object)(), v: null };
+const OPENS = { l: [], had: new Map() };
 function pagesFrame(s, M) { // +z out of the pages, +y to the head, x = 0 the gutter
   const R = RAG.mat(s.slice(3, 7), _ob.R), c = Math.cos(s[7]), n = Math.sin(s[7]); let x = n, y = 1 - c; const l = Math.hypot(x, y) || 1; x /= l; y /= l; const Z = [0, 3, 6].map(i => R[i] * x + R[i + 1] * y), Y = [-R[2], -R[5], -R[8]], X = [Y[1] * Z[2] - Y[2] * Z[1], Y[2] * Z[0] - Y[0] * Z[2], Y[0] * Z[1] - Y[1] * Z[0]];
   return M.set(X[0], Y[0], Z[0], s[0], X[1], Y[1], Z[1], s[1], X[2], Y[2], Z[2], s[2], 0, 0, 0, 1);
@@ -137,7 +137,7 @@ function pageShapes(e, i) { // its two pages as they are drawn, in that frame
 const realPages = () => typeof pageText !== 'undefined' && pageText.offer ? pageText : null;      // without that module the name is only the reader's page element
 function shapesGo(e) { if (e.geo) { e.geo.L.dispose(); e.geo.R.dispose(); e.geo = null; } const t = realPages(); if (t) t.free(e.id); }
 function pagesOffer() { // every picture
-  const t = realPages(); if (!t || !overlay) return; for (const e of OPENS.l) { const d = Math.hypot(e.s[0] - camera.position.x, e.s[1] + fallQ.off - camera.position.y, e.s[2] - camera.position.z); if (d > 12) continue; if (d < 5 && !e.geo) { e.geo = pageShapes(e, e.i); const w = OPENS.had.get(e.id); if (w) w.geo = e.geo; } pagesFrame(e.s, OPENS.M).premultiply(overlay.matrixWorld); t.offer({ id: e.id, book: e.book, left: 2 * e.leaf - 1, M: OPENS.M, geo: e.geo }); }
+  const t = realPages(); if (!t || !overlay) return; for (const e of OPENS.l) { const d = Math.hypot(e.s[0] - camera.position.x, e.s[1] + fallQ.off - camera.position.y, e.s[2] - camera.position.z); if (d > 12) continue; if (d < 5 && !e.geo) { e.geo = pageShapes(e, e.i); const w = OPENS.had.get(e.id); if (w) w.geo = e.geo; } pagesFrame(e.s, e.M || (e.M = new THREE.Matrix4())).premultiply(overlay.matrixWorld); t.offer({ id: e.id, book: e.book, left: 2 * e.leaf - 1, M: e.M, geo: e.geo }); }
 }
 // ---------- the knock, and the leaves in the air ----------
 function knock(dist, speed, seed) { if (audio && audio.A && !THROW.buf) thudInit(); thud(dist, { wob: RAG.rnd(seed, 3), j: seed }, Math.min(1.2, speed / 4)); }
