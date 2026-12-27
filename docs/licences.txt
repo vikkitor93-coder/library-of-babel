@@ -131,3 +131,9 @@ The Listen button. It reads with the phone's own voice. None of what follows is 
   Salka (Icelandic), trained on Talromur (Reykjavik University), CC BY 4.0, https://repository.clarin.is/repository/xmlui/handle/20.500.12537/312
   eSpeak NG (the sounds of words), GPL 3.0 or later, https://github.com/espeak-ng/espeak-ng , also built for browsers as @diffusionstudio/piper-wasm 1.0.0
   ONNX Runtime Web 1.22.0 and 1.31.1, MIT, https://github.com/microsoft/onnxruntime
+
+
+The world map of the site owner's page comes from the store server: country shapes of Natural Earth 1:110m (public domain,
+https://www.naturalearthdata.com), by way of world-atlas (ISC licence, Copyright 2013-2019 Michael Bostock). Permission to use, copy,
+modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright
+notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES.
