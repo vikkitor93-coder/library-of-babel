@@ -58,9 +58,9 @@ function throwBoxes(si, fi, side, x0) { // the solid things of a rest area and i
 // works out the way of one throw, a few steps at a time: first those of the same dozen that lie there already
 function* throwing(c, b) {
   if (c.K) return; const mates = []; for (const m of c.mates || []) { if (!m.K) yield* throwing(m, b); if (!m.over) mates.push(m); }
-  const A = b.e.A, q = _q1.copy(c.from.q).multiply(FLATB).toArray(), B = RAG.toss({ p: c.from.c.toArray(), q, leaf: c.leaf }, c.aim, c.vy, c.floor, c.seed, c.over ? c.v0 : null); c.leaf = B.leaf; if (c.over) B.fell = true;
-  const W = { boxes: throwBoxes(b.si, b.fi, b.side, A.x), men: [[A.x + (c.man ? c.man[0] : 0.03), A.z + (c.man ? c.man[1] : 0.16), 0.17, 0, 1.7]], books: mates.flatMap(m => RAG.plates(m.end, m.leaf, m.j)) }; const K = yield* RAG.tracking(B, W, c.over ? 4.5 : 6);
-  const s = c.end = RAG.at(K, Infinity), m = RAG.mid(s, c.leaf); c.at = m; _q1.set(s[3], s[4], s[5], s[6]); _c1.set(0, 0, 1).applyQuaternion(_q1); c.ry = Math.atan2(_c1.x, _c1.z); c.lies = c.over ? '' : RAG.kind(s); c.fly = K.hits.length ? K.hits[0][0] : K.t; if (!c.over) c.land = c.rel + Math.max(K.t, 0.3); if (c.toss) b.e.tLand = b.e.tRel + K.t * b.e.k; c.K = K; NB.next = -1; LOOSE.dirty = true;
+  const A = b.e.A, q = _q1.copy(c.from.q).multiply(FLATB).toArray(), B = RAG.toss({ p: c.from.c.toArray(), q, leaf: c.fold }, c.aim, c.vy, c.floor, c.seed, c.over ? c.v0 : null); c.fold = B.leaf; if (c.over) B.fell = true;
+  const W = { boxes: throwBoxes(b.si, b.fi, b.side, A.x), men: [[A.x + (c.man ? c.man[0] : 0.03), A.z + (c.man ? c.man[1] : 0.16), 0.17, 0, 1.7]], books: mates.flatMap(m => RAG.plates(m.end, m.fold, m.j)) }; const K = yield* RAG.tracking(B, W, c.over ? 4.5 : 6);
+  const s = c.end = RAG.at(K, Infinity), m = RAG.mid(s, c.fold); c.at = m; _q1.set(s[3], s[4], s[5], s[6]); _c1.set(0, 0, 1).applyQuaternion(_q1); c.ry = Math.atan2(_c1.x, _c1.z); c.lies = c.over ? '' : RAG.kind(s); c.fly = K.hits.length ? K.hits[0][0] : K.t; if (!c.over) c.land = c.rel + Math.max(K.t, 0.3); if (c.toss) b.e.tLand = b.e.tRel + K.t * b.e.k; c.K = K; NB.next = -1; LOOSE.dirty = true;
 }
 const RAGQ = { job: null, of: null };
 function ragTick(ms) { // every picture: work a little ahead, and see whether something is in the air
@@ -71,7 +71,7 @@ function ragAll() { ragTick(1e9); }
 function ragNow(b) { if (!b.c || b.c.K) return; RAGQ.job = null; runAll(throwing(b.c, b)); }      // it is needed at once
 function ragUnder() { // people's books whose support is gone (picked up, back on its shelf) settle again
   const here = new Set(); for (const b of NB.out) if (b.c && b.c.K && b.lying) here.add(b.c); for (const b of here.size ? NB.out : []) { const c = b.c; if (!c || !c.K || !b.lying || !c.mates) continue; const K = c.fix ? c.fix.K : c.K, gone = K.on.filter(j => { const m = c.mates.find(m => m.j === j); return m && !here.has(m); }); if (!gone.length || b.lost === gone.join()) continue; b.lost = gone.join();
-    const s = RAG.at(K, Infinity), B = RAG.make({ g: s.slice(0, 3), q: s.slice(3, 7), th: s[7], leaf: c.leaf, seed: c.seed, open: 0 }), k = RAG.track(B, { boxes: throwBoxes(b.si, b.fi, b.side, b.e.A.x), books: c.mates.filter(m => here.has(m)).flatMap(m => RAG.plates(m.end, m.leaf, m.j)) }, 3); c.fix = { K: k, t0: inSight(b.at) ? performance.now() : -1e6 }; c.end = RAG.at(k, Infinity); c.at = RAG.mid(c.end, c.leaf); b.at = lyingAt(c.at, b.si, b.fi, b.side); b.ok = ''; c.lies = RAG.kind(c.end); LOOSE.dirty = true; }
+    const s = RAG.at(K, Infinity), B = RAG.make({ g: s.slice(0, 3), q: s.slice(3, 7), th: s[7], leaf: c.fold, seed: c.seed, open: 0 }), k = RAG.track(B, { boxes: throwBoxes(b.si, b.fi, b.side, b.e.A.x), books: c.mates.filter(m => here.has(m)).flatMap(m => RAG.plates(m.end, m.fold, m.j)) }, 3); c.fix = { K: k, t0: inSight(b.at) ? performance.now() : -1e6 }; c.end = RAG.at(k, Infinity); c.at = RAG.mid(c.end, c.fold); b.at = lyingAt(c.at, b.si, b.fi, b.side); b.ok = ''; c.lies = RAG.kind(c.end); LOOSE.dirty = true; }
 }
 // ---------- open books as things you see ----------
 // Three shapes for all of them (leather, gilt, paper), written anew only for a book that moves. Per book the vertices stand in this order. leather: two boards (24 each), the back (2 x 12).

@@ -41,7 +41,7 @@ function rounds(p, e) {
 function roundAt(L, s) { let a = 0, b = L.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (L[m].t0 <= s) a = m; else b = m - 1; } return b < 0 ? null : L[a]; }
 // where the thrown book is, t seconds after it left the hand: o.p its middle, o.q (segment, side 0)
 const _tb = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: null };
-function bookFlight(c, t, o) { const s = o.s = RAG.at(c.K, t); o.p.fromArray(RAG.mid(s, c.leaf)); o.q.set(s[3], s[4], s[5], s[6]); return o; }
+function bookFlight(c, t, o) { const s = o.s = RAG.at(c.K, t); o.p.fromArray(RAG.mid(s, c.fold)); o.q.set(s[3], s[4], s[5], s[6]); return o; }
 // a reader who lets the book fall at the end (e.toss): one throw, near where they stood
 function tossRound(p, e, day) {
   if (e.tc) return e.tc; const js = newJS(), at = e.tRel; poseAt(p, 360 + day * 1440 + at - 0.02 * e.k, js); const from = bookInHand(p, js), a = e.tossAt, S = spots();
@@ -90,7 +90,7 @@ function searchTick(e, ox, oy) { // after somebody who searches has been posed
   bookFlight(c, q.t, _tb); const w = _tb.p.applyMatrix4(e.cM), x = w.x + ox, y = w.y + oy, z = w.z, dx = x - st.x, dz = z - st.z, l = Math.hypot(dx, dz); if (l > 0.36 || y < st.y || y > st.y + 1.8 || st.fly) return;
   const n = NB.out.find(b => b.id === q.id); if (!n) return;   // it bounces off you: from now on it is a loose thing like those you throw yourself
   const b = bookAt(n.si, n.fi, n.side, n.shelf, n.vol), E = entryAt(b.floor, b.seg, b.side, true, b.r); NB.taken.add(n.id); NB.slots.delete(n.id); E.out.push({ side: n.side, shelf: n.shelf, vol: n.vol }); holes(E); relIndex();
-  const nx = l > 0.02 ? dx / l : 0, nz = l > 0.02 ? dz / l : Math.sign(z) || 1, r = 0.4, to = new THREE.Vector3(st.x + nx * r, y, st.z + nz * r), s = sideState(_tb.s, n.si, n.fi, n.side), at = RAG.mid(s, c.leaf); s[0] += to.x - at[0]; s[1] += to.y - at[1]; s[2] += to.z - at[2]; dropItem({ kind: 'book', book: b, s, q: s.slice(3, 7), leaf: c.leaf, open: 0, w: [2 * nz, 1, -2 * nx] }, to, new THREE.Vector3(nx * 0.9, 0.4, nz * 0.9)); npcBooks(true); hidePart(e);
+  const nx = l > 0.02 ? dx / l : 0, nz = l > 0.02 ? dz / l : Math.sign(z) || 1, r = 0.4, to = new THREE.Vector3(st.x + nx * r, y, st.z + nz * r), s = sideState(_tb.s, n.si, n.fi, n.side), at = RAG.mid(s, c.fold); s[0] += to.x - at[0]; s[1] += to.y - at[1]; s[2] += to.z - at[2]; dropItem({ kind: 'book', book: b, s, q: s.slice(3, 7), leaf: c.fold, open: 0, w: [2 * nz, 1, -2 * nx] }, to, new THREE.Vector3(nx * 0.9, 0.4, nz * 0.9)); npcBooks(true); hidePart(e);
 }
 function hidePart(e) { setPart('cbook', e.idx, _Z); e.fresh = true; e.state.thrown = null; }
 // a book on a carpet: a short dull knock, never twice the same; the noise in it is made once

@@ -325,7 +325,7 @@ const SHORT_ACTS = [[/^Read book /, 'Read'], [/^Take book .* with you$/, 'Take',
   [/^Put book .* back$/, 'Put back'], [/^Put it here on the shelf$/, 'Put here', 'Put it here on the shelf'], [/^Greet /, 'Greet']];
 function shortAct(full, list) { const s = SHORT_ACTS.find(x => x[0].test(full)); return s ? list && s[2] || s[1] : full; }
 // a book that lies there with its pages up says where it is open
-function openAt(it) { const n = it && it.left, o = n ? n.c && n.c.K && n.c.lies === 'open' && n.c.leaf : it && it.o && RAG.kind(it.o) === 'open' && it.leaf; return o ? esc('Open at page ' + 2 * o) + '\n' : ''; }
+function openAt(it) { const n = it && it.left, o = n ? n.c && n.c.K && n.c.lies === 'open' && n.c.fold : it && it.o && RAG.kind(it.o) === 'open' && it.leaf; return o ? esc('Open at page ' + 2 * o) + '\n' : ''; }
 // the lines above what you can do (HTML). Of a book: how its text begins, shelf and book, number (the floor is on the sign at the top)
 function aimHead(r) {
   const a = aimedText(r); if (!a) return esc(aimTitle(r)) + '\n';

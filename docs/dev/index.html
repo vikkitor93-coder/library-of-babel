@@ -10637,7 +10637,7 @@ const SHORT_ACTS = [[/^Read book /, 'Read'], [/^Take book .* with you$/, 'Take',
   [/^Put book .* back$/, 'Put back'], [/^Put it here on the shelf$/, 'Put here', 'Put it here on the shelf'], [/^Greet /, 'Greet']];
 function shortAct(full, list) { const s = SHORT_ACTS.find(x => x[0].test(full)); return s ? list && s[2] || s[1] : full; }
 // a book that lies there with its pages up says where it is open
-function openAt(it) { const n = it && it.left, o = n ? n.c && n.c.K && n.c.lies === 'open' && n.c.leaf : it && it.o && RAG.kind(it.o) === 'open' && it.leaf; return o ? esc('Open at page ' + 2 * o) + '\n' : ''; }
+function openAt(it) { const n = it && it.left, o = n ? n.c && n.c.K && n.c.lies === 'open' && n.c.fold : it && it.o && RAG.kind(it.o) === 'open' && it.leaf; return o ? esc('Open at page ' + 2 * o) + '\n' : ''; }
 // the lines above what you can do (HTML). Of a book: how its text begins, shelf and book, number (the floor is on the sign at the top)
 function aimHead(r) {
   const a = aimedText(r); if (!a) return esc(aimTitle(r)) + '\n';
@@ -10744,7 +10744,7 @@ let handThing = null;
 const bookNo = b => 'book ' + BM.fmtInt(b.vol + 1), sameBook = (a, b) => a === b || (a.vol === b.vol && a.shelf === b.shelf && a.side === b.side && BM.sEq(a.floor, b.floor) && BM.sEq(a.seg, b.seg));
 function bookAt(si, fi, side, shelf, vol) { return { side, shelf, vol, floor: numNear(st.floor, fi), seg: numNear(st.seg, si), r: recipeAt(fi, si), df: fi, ds: si }; }
 function fullBook(c) { // a book given by its address alone
-  if (c.r && c.df != null) return c; const b = { side: c.side, shelf: c.shelf, vol: c.vol, floor: c.floor, seg: c.seg, r: c.r || null, df: 0, ds: 0, head: c.head }; [b.df, b.ds] = offsetOf(b);
+  if (c.r && c.df != null) return c; const b = { side: c.side, shelf: c.shelf, vol: c.vol, floor: c.floor, seg: c.seg, r: c.r || null, df: 0, ds: 0, head: c.head, leaf: c.leaf }; [b.df, b.ds] = offsetOf(b);
   if (!b.r) b.r = isFinite(b.df) && isFinite(b.ds) ? recipeAt(b.df, b.ds) : placeRecipe(b.floor, b.seg); return b;
 }
 function syncHeld() { // what is in the right hand now
@@ -10778,7 +10778,7 @@ function putOnShelf(si, fi, side, shelf, vol) { // the book in your hand into an
 function pickUp(it, e) { // a loose book from the floor, a bed, a counter
   if (!armsFree()) return; e.items.splice(e.items.indexOf(it), 1); MOV.delete(it); wakeAbove(it, e); addBook(it.book); booksChanged(); toast('You pick up ' + bookNo(it.book) + ' of shelf ' + (it.book.shelf + 1) + '.');
 }
-const leftLeaf = n => n.c && n.c.K && n.c.end[7] > 0.5 ? n.c.leaf : 0;      // where a book that somebody threw lies open
+const leftLeaf = n => n.c && n.c.K && n.c.end[7] > 0.5 ? n.c.fold : 0;      // where a book that somebody threw lies open
 function pickLeft(n) { // a book that somebody left on the floor: from now on it is yours to carry about, and no longer theirs
   if (!armsFree()) return; const b = bookAt(n.si, n.fi, n.side, n.shelf, n.vol), e = entryAt(b.floor, b.seg, b.side, true, b.r); NB.taken.add(n.id); NB.slots.delete(n.id); e.out.push({ side: n.side, shelf: n.shelf, vol: n.vol }); holes(e); relIndex(); b.leaf = leftLeaf(n);
   wakeAbove({ p: n.at }, { df: 0, ds: 0 }); addBook(b); npcBooks(true); booksChanged(); toast('You pick up ' + bookNo(b) + ' of shelf ' + (b.shelf + 1) + '. ' + n.p.name + ' left it here.', 3000);
@@ -10801,7 +10801,7 @@ function surfaceY(x, y, z) { // the height of what is really drawn just below a 
 // loose books at rest near here, with their place seen from the anchor: fn(x, y, z, turn, item, entry)
 function eachLying(fn) { // one that is not simply flat and shut also gives its state and its leaves on the left (ragdraw.js); y is then its top less half a thickness
   for (const e of CELLS.values()) if (Math.abs(e.ds) <= 1 && Math.abs(e.df) <= 1) for (const it of e.items) if (it.kind === 'book' && it.rest) if (it.o) { const s = itemState(it, e); fn(s[0] + it.p[0] - it.o[0], stateTop(s, it.leaf, it) - BH, it.p[2], it.ry || 0, it, e, s, it.leaf); } else fn(it.p[0] + e.ds * G.segLen, it.p[1] + e.df * G.floorH, it.p[2], it.ry || 0, it, e);
-  for (const n of NB.out) if (n.lying && !(n.c && !n.c.K)) { const s = n.c && n.c.lies !== 'shut' ? leftState(n) : null; if (s) fn(n.at[0], stateTop(s, n.c.leaf, n) - BH, n.at[2], n.ry, null, n, s, n.c.leaf); else fn(n.at[0], n.at[1], n.at[2], n.ry, null, n); }
+  for (const n of NB.out) if (n.lying && !(n.c && !n.c.K)) { const s = n.c && n.c.lies !== 'shut' ? leftState(n) : null; if (s) fn(n.at[0], stateTop(s, n.c.fold, n) - BH, n.at[2], n.ry, null, n, s, n.c.fold); else fn(n.at[0], n.at[1], n.at[2], n.ry, null, n); }
 }
 function stateTop(s, leaf, o) { if (o.hi == null || o.hs !== s[7]) { let t = -Infinity; for (const c of RAG.corners(s, leaf)) t = Math.max(t, c[1]); o.hi = t - s[1]; o.hs = s[7]; } return s[1] + o.hi; }
 function stackTop(x, y, z, me) { let t = -Infinity; eachLying((bx, by, bz, ry, it) => { if (it !== me && Math.hypot(bx - x, bz - z) < 0.19 && by + BH <= y + 0.05 && by + BH > t) t = by + BH; }); return t; }   // the top of a book that lies here
@@ -10894,8 +10894,8 @@ function looseDraw() { // the books lying about near here, and those in the air
   if (!overlay || !scene3) return; LOOSE.dirty = false; const L = [], cam = camera.position, now = performance.now() / 1000, add = (s, leaf, id, rest, act, book) => { if (s[7] > 0.03 && O.length < OB.cap && Math.abs(s[1] - cam.y) < 45) O.push({ s, leaf, id, rest, act, t: now, book }); else { const m = RAG.mid(s, leaf); L.push([m[0], m[1], m[2], s]); } }, O = [];   // L: shut ones [x, y, z, state] or [x, y, z, turn, side up]; O: open ones (ragdraw.js); far down the chasm all are shut
   for (const e of CELLS.values()) if (Math.abs(e.ds) <= 1 && Math.abs(e.df) <= 14) for (const it of e.items) if (it.kind === 'book' && (Math.abs(e.df) <= 6 || !it.rest)) { const s = itemState(it, e); if (s) add(s, it.leaf, 'L' + it.uid, it.rest, it.rag ? it.rag.B.speed : 0, () => it.book); else L.push([it.p[0] + e.ds * G.segLen, it.p[1] + e.df * G.floorH, it.p[2], it.ry || 0, it.up || 1]); }
   for (const b of NB.out) { // those that people threw or left
-    if (b.fell || b.c && !b.c.K) continue; const c = b.c, t = c && !b.lying ? thrownSec(b) : 1e9; if (!b.lying && !(t >= 0)) continue; if (!c) { L.push([b.at[0], b.at[1], b.at[2], b.ry, 1]); continue; }
-    if (b.lying && c.lies === 'shut') { L.push([b.at[0], b.at[1], b.at[2], thrownState(b, 1e9)]); LOOSE.floor.push(L[L.length - 1]); continue; } const s = b.lying ? leftState(b) : thrownState(b, t), rest = t > c.K.t && !c.fix; let act = 0; if (!rest) { const p = RAG.at(c.K, t - 1 / 30), q = RAG.at(c.K, t); act = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) * 30; } add(s, c.leaf, 'N' + b.id, rest, act, () => bookAt(b.si, b.fi, b.side, b.shelf, b.vol));
+    if (b.fell || b.c && !b.c.K) continue; const c = b.c, t = c && !b.lying ? thrownSec(b) : 1e9; if (!b.lying && !(c && t >= 0)) continue; if (!c) { L.push([b.at[0], b.at[1], b.at[2], b.ry, 1]); continue; }
+    if (b.lying && c.lies === 'shut') { L.push([b.at[0], b.at[1], b.at[2], thrownState(b, 1e9)]); LOOSE.floor.push(L[L.length - 1]); continue; } const s = b.lying ? leftState(b) : thrownState(b, t), rest = t > c.K.t && !c.fix; let act = 0; if (!rest) { const p = RAG.at(c.K, t - 1 / 30), q = RAG.at(c.K, t); act = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) * 30; } add(s, c.fold, 'N' + b.id, rest, act, () => bookAt(b.si, b.fi, b.side, b.shelf, b.vol));
   }
   const n = L.length; obDraw(O); if (!n && !O.length && !LOOSE.set && !LOOSE.warm) return; if (!LOOSE.set || LOOSE.set.cap < n) { if (LOOSE.set && LOOSE.set.g.parent) LOOSE.set.g.parent.remove(LOOSE.set.g); if (LOOSE.shade) LOOSE.shade.geometry.dispose(); LOOSE.set = bookSet(Math.max(64, n * 2)); LOOSE.shade = shadeMesh(LOOSE.set.cap + 2 * OB.cap); LOOSE.set.g.add(LOOSE.shade); }
   LOOSE.shade.count = 0; if (n || O.length) LOOSE.warm = 0;
@@ -11258,9 +11258,9 @@ function throwBoxes(si, fi, side, x0) { // the solid things of a rest area and i
 // works out the way of one throw, a few steps at a time: first those of the same dozen that lie there already
 function* throwing(c, b) {
   if (c.K) return; const mates = []; for (const m of c.mates || []) { if (!m.K) yield* throwing(m, b); if (!m.over) mates.push(m); }
-  const A = b.e.A, q = _q1.copy(c.from.q).multiply(FLATB).toArray(), B = RAG.toss({ p: c.from.c.toArray(), q, leaf: c.leaf }, c.aim, c.vy, c.floor, c.seed, c.over ? c.v0 : null); c.leaf = B.leaf; if (c.over) B.fell = true;
-  const W = { boxes: throwBoxes(b.si, b.fi, b.side, A.x), men: [[A.x + (c.man ? c.man[0] : 0.03), A.z + (c.man ? c.man[1] : 0.16), 0.17, 0, 1.7]], books: mates.flatMap(m => RAG.plates(m.end, m.leaf, m.j)) }; const K = yield* RAG.tracking(B, W, c.over ? 4.5 : 6);
-  const s = c.end = RAG.at(K, Infinity), m = RAG.mid(s, c.leaf); c.at = m; _q1.set(s[3], s[4], s[5], s[6]); _c1.set(0, 0, 1).applyQuaternion(_q1); c.ry = Math.atan2(_c1.x, _c1.z); c.lies = c.over ? '' : RAG.kind(s); c.fly = K.hits.length ? K.hits[0][0] : K.t; if (!c.over) c.land = c.rel + Math.max(K.t, 0.3); if (c.toss) b.e.tLand = b.e.tRel + K.t * b.e.k; c.K = K; NB.next = -1; LOOSE.dirty = true;
+  const A = b.e.A, q = _q1.copy(c.from.q).multiply(FLATB).toArray(), B = RAG.toss({ p: c.from.c.toArray(), q, leaf: c.fold }, c.aim, c.vy, c.floor, c.seed, c.over ? c.v0 : null); c.fold = B.leaf; if (c.over) B.fell = true;
+  const W = { boxes: throwBoxes(b.si, b.fi, b.side, A.x), men: [[A.x + (c.man ? c.man[0] : 0.03), A.z + (c.man ? c.man[1] : 0.16), 0.17, 0, 1.7]], books: mates.flatMap(m => RAG.plates(m.end, m.fold, m.j)) }; const K = yield* RAG.tracking(B, W, c.over ? 4.5 : 6);
+  const s = c.end = RAG.at(K, Infinity), m = RAG.mid(s, c.fold); c.at = m; _q1.set(s[3], s[4], s[5], s[6]); _c1.set(0, 0, 1).applyQuaternion(_q1); c.ry = Math.atan2(_c1.x, _c1.z); c.lies = c.over ? '' : RAG.kind(s); c.fly = K.hits.length ? K.hits[0][0] : K.t; if (!c.over) c.land = c.rel + Math.max(K.t, 0.3); if (c.toss) b.e.tLand = b.e.tRel + K.t * b.e.k; c.K = K; NB.next = -1; LOOSE.dirty = true;
 }
 const RAGQ = { job: null, of: null };
 function ragTick(ms) { // every picture: work a little ahead, and see whether something is in the air
@@ -11271,7 +11271,7 @@ function ragAll() { ragTick(1e9); }
 function ragNow(b) { if (!b.c || b.c.K) return; RAGQ.job = null; runAll(throwing(b.c, b)); }      // it is needed at once
 function ragUnder() { // people's books whose support is gone (picked up, back on its shelf) settle again
   const here = new Set(); for (const b of NB.out) if (b.c && b.c.K && b.lying) here.add(b.c); for (const b of here.size ? NB.out : []) { const c = b.c; if (!c || !c.K || !b.lying || !c.mates) continue; const K = c.fix ? c.fix.K : c.K, gone = K.on.filter(j => { const m = c.mates.find(m => m.j === j); return m && !here.has(m); }); if (!gone.length || b.lost === gone.join()) continue; b.lost = gone.join();
-    const s = RAG.at(K, Infinity), B = RAG.make({ g: s.slice(0, 3), q: s.slice(3, 7), th: s[7], leaf: c.leaf, seed: c.seed, open: 0 }), k = RAG.track(B, { boxes: throwBoxes(b.si, b.fi, b.side, b.e.A.x), books: c.mates.filter(m => here.has(m)).flatMap(m => RAG.plates(m.end, m.leaf, m.j)) }, 3); c.fix = { K: k, t0: inSight(b.at) ? performance.now() : -1e6 }; c.end = RAG.at(k, Infinity); c.at = RAG.mid(c.end, c.leaf); b.at = lyingAt(c.at, b.si, b.fi, b.side); b.ok = ''; c.lies = RAG.kind(c.end); LOOSE.dirty = true; }
+    const s = RAG.at(K, Infinity), B = RAG.make({ g: s.slice(0, 3), q: s.slice(3, 7), th: s[7], leaf: c.fold, seed: c.seed, open: 0 }), k = RAG.track(B, { boxes: throwBoxes(b.si, b.fi, b.side, b.e.A.x), books: c.mates.filter(m => here.has(m)).flatMap(m => RAG.plates(m.end, m.fold, m.j)) }, 3); c.fix = { K: k, t0: inSight(b.at) ? performance.now() : -1e6 }; c.end = RAG.at(k, Infinity); c.at = RAG.mid(c.end, c.fold); b.at = lyingAt(c.at, b.si, b.fi, b.side); b.ok = ''; c.lies = RAG.kind(c.end); LOOSE.dirty = true; }
 }
 // ---------- open books as things you see ----------
 // Three shapes for all of them (leather, gilt, paper), written anew only for a book that moves. Per book the vertices stand in this order. leather: two boards (24 each), the back (2 x 12).
@@ -12582,7 +12582,7 @@ function rounds(p, e) {
 function roundAt(L, s) { let a = 0, b = L.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (L[m].t0 <= s) a = m; else b = m - 1; } return b < 0 ? null : L[a]; }
 // where the thrown book is, t seconds after it left the hand: o.p its middle, o.q (segment, side 0)
 const _tb = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: null };
-function bookFlight(c, t, o) { const s = o.s = RAG.at(c.K, t); o.p.fromArray(RAG.mid(s, c.leaf)); o.q.set(s[3], s[4], s[5], s[6]); return o; }
+function bookFlight(c, t, o) { const s = o.s = RAG.at(c.K, t); o.p.fromArray(RAG.mid(s, c.fold)); o.q.set(s[3], s[4], s[5], s[6]); return o; }
 // a reader who lets the book fall at the end (e.toss): one throw, near where they stood
 function tossRound(p, e, day) {
   if (e.tc) return e.tc; const js = newJS(), at = e.tRel; poseAt(p, 360 + day * 1440 + at - 0.02 * e.k, js); const from = bookInHand(p, js), a = e.tossAt, S = spots();
@@ -12631,7 +12631,7 @@ function searchTick(e, ox, oy) { // after somebody who searches has been posed
   bookFlight(c, q.t, _tb); const w = _tb.p.applyMatrix4(e.cM), x = w.x + ox, y = w.y + oy, z = w.z, dx = x - st.x, dz = z - st.z, l = Math.hypot(dx, dz); if (l > 0.36 || y < st.y || y > st.y + 1.8 || st.fly) return;
   const n = NB.out.find(b => b.id === q.id); if (!n) return;   // it bounces off you: from now on it is a loose thing like those you throw yourself
   const b = bookAt(n.si, n.fi, n.side, n.shelf, n.vol), E = entryAt(b.floor, b.seg, b.side, true, b.r); NB.taken.add(n.id); NB.slots.delete(n.id); E.out.push({ side: n.side, shelf: n.shelf, vol: n.vol }); holes(E); relIndex();
-  const nx = l > 0.02 ? dx / l : 0, nz = l > 0.02 ? dz / l : Math.sign(z) || 1, r = 0.4, to = new THREE.Vector3(st.x + nx * r, y, st.z + nz * r), s = sideState(_tb.s, n.si, n.fi, n.side), at = RAG.mid(s, c.leaf); s[0] += to.x - at[0]; s[1] += to.y - at[1]; s[2] += to.z - at[2]; dropItem({ kind: 'book', book: b, s, q: s.slice(3, 7), leaf: c.leaf, open: 0, w: [2 * nz, 1, -2 * nx] }, to, new THREE.Vector3(nx * 0.9, 0.4, nz * 0.9)); npcBooks(true); hidePart(e);
+  const nx = l > 0.02 ? dx / l : 0, nz = l > 0.02 ? dz / l : Math.sign(z) || 1, r = 0.4, to = new THREE.Vector3(st.x + nx * r, y, st.z + nz * r), s = sideState(_tb.s, n.si, n.fi, n.side), at = RAG.mid(s, c.fold); s[0] += to.x - at[0]; s[1] += to.y - at[1]; s[2] += to.z - at[2]; dropItem({ kind: 'book', book: b, s, q: s.slice(3, 7), leaf: c.fold, open: 0, w: [2 * nz, 1, -2 * nx] }, to, new THREE.Vector3(nx * 0.9, 0.4, nz * 0.9)); npcBooks(true); hidePart(e);
 }
 function hidePart(e) { setPart('cbook', e.idx, _Z); e.fresh = true; e.state.thrown = null; }
 // a book on a carpet: a short dull knock, never twice the same; the noise in it is made once
