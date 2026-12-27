@@ -7,6 +7,8 @@
 .mn>.sh-body>.mnIn{flex:1 1 auto;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,272px),1fr));gap:18px 26px;align-content:start;padding:2px}
 .mn.rolls .mnIn{overflow:hidden auto}.mn.tight .mnIn{gap:10px 18px}.mn.tight .opt,.mn .off,.mn.tight.solo .mnB h3{display:none}
 .mn.tight .mnAs{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mn.tight .mnA span{display:none}.mn.tight .mnA .i{grid-row:1}.mn.tight .mnA b{font-size:16px}
+/* the library is seen behind the menu, but not its signs and buttons */
+body:has(>.mn:not(.hidden))>:is(#hud,#ctrl,#cross,#aim,#hint,.bar,#stairs,#backBox,#fallBox,#joy,#sleeves,#keepBox,#slowBox,#gdLine,#gdRing,#immHint,#speedBox/*@dev*/,#devbtn,#devhud/*@/dev*/){visibility:hidden}
 #menu .sh-head [data-back]{display:none}#mnTop{display:flex;align-items:center;gap:8px}
 #hereFull{font:400 13px/1.2 var(--cond);letter-spacing:.015em;white-space:nowrap}#hereFull .l{display:flex;align-items:baseline;gap:14px}#hereFull .l.long{flex-direction:column;gap:3px}#hereFull .l .num-btn{border:0;font-weight:500;font-size:19px;line-height:1.2}#hereFull .num-btn::before{content:attr(data-l);font-weight:400;font-size:13px;margin-right:6px}#hereFull .num-btn::after{inset:-9px -6px}#hereFull i{font-style:normal;margin:0 .14em}
 #hereFull .long .num-btn{font-size:15px;line-height:1.1}#hereFull .long .num-btn::after{inset:-3px -6px}#hereFull .lobN{font:500 19px/1.2 var(--cond);color:inherit}#hereFull .s{display:flex;gap:8px;margin-top:2px}#hereFull em{font-style:normal}#hereFull .long+.s{display:none}
