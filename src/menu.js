@@ -48,9 +48,10 @@ function mnShown(id, back) {
   const last = back && MN.last.get(id), f = last && last.isConnected && last.offsetWidth ? last : id === 'menu' ? $('mnGo') : s.querySelector('.mnTabs [aria-selected=true]') && s.classList.contains('tabs') ? s.querySelector('.mnTabs [aria-selected=true]') : mnStops(s).find(e => !e.closest('.sh-head')) || s.querySelector('[data-close]');
   if (f) f.focus({ preventScroll: true });
 }
-function mnWhere() { const t = '<div class="l' + ($('wLine').classList.contains('long') ? ' long' : '') + '">' + $('wLine').innerHTML + '</div><div class="s"><span>' + $('wSide').innerHTML + '</span><em>' + $('wClock').textContent + '</em><span>' + $('wDay').textContent + '</span></div>', e = $('hereFull'); if (e._t !== t) e.innerHTML = e._t = t; }
+const mnDay = () => $('wDay').textContent.replace(/^YEAR 0+, DAY/, 'Day').replace(/^YEAR 0*(\d+), DAY/, 'Year $1, day');   // in short: there is little room beside Bookmark
+function mnWhere() { const t = '<div class="l' + ($('wLine').classList.contains('long') ? ' long' : '') + '">' + $('wLine').innerHTML + '</div><div class="s"><span>' + $('wSide').innerHTML + '</span><em>' + $('wClock').textContent + '</em><span>' + mnDay() + '</span></div>', e = $('hereFull'); if (e._t !== t) e.innerHTML = e._t = t; }
 // the time goes on while the menu is open: only its letters are changed, so that a finger on the numbers beside it loses nothing
-setInterval(() => { if (!mnTop()) return; const e = $('hereFull').querySelector('em'), d = e && e.nextSibling, put = (n, t) => { if (n && n.textContent !== t) n.textContent = t; }; put(e, $('wClock').textContent); put(d, $('wDay').textContent); }, 1000);
+setInterval(() => { if (!mnTop()) return; const e = $('hereFull').querySelector('em'), d = e && e.nextSibling, put = (n, t) => { if (n && n.textContent !== t) n.textContent = t; }; put(e, $('wClock').textContent); put(d, mnDay()); }, 1000);
 function mnSay() { // the small lines on the tiles
   const n = new Set(bookmarks.map((b, i) => b.set || i)).size, q = qualChosen(), put = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
   put('mnSayMarks', n ? n + ' kept' : 'None yet'); put('mnSayPic', LK.quality && LK.quality !== q ? q + ', now ' + LK.quality : q); put('mnSaySound', T.sound ? 'On, ' + Math.round(soundSet('master') * 100) + ' %' : 'Off');
@@ -87,6 +88,7 @@ window.addEventListener('keydown', e => {
   if (k === 'Enter') { if (inside && t.matches('[type=checkbox]')) { e.preventDefault(); t.click(); } else if (inside && t.matches('select') && t.showPicker) { e.preventDefault(); try { t.showPicker(); } catch (x) { } } }
 }, true);
 $('bmHere').addEventListener('click', mnSay);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) MN.bare = 3; });   // and after the page was away
 addEventListener('resize', () => { const s = mnTop(); if (s) { MN.bare = 3; mnFit(s); } });
 // ---------- what the buttons do that are only here ----------
 {
@@ -103,13 +105,15 @@ function mnCheck() {
   const tag = e => e.id || e.dataset.t || (e.textContent.trim() || e.className || e.tagName).slice(0, 20), seen = e => e.offsetWidth > 1 && e.offsetHeight > 1 && getComputedStyle(e).visibility !== 'hidden', rolls = e => e.closest('.mnR,#bmList');
   for (const e of [s, ...s.querySelectorAll('*')]) { if (!seen(e) || e.matches('input,select,svg,svg *,.mnR,#bmList,sup') || rolls(e)) continue; const c = getComputedStyle(e); if (c.display === 'inline') continue;
     if (c.overflowY !== 'visible' && e.scrollHeight > e.clientHeight + 2) bad.push(tag(e) + ' holds ' + (e.scrollHeight - e.clientHeight) + ' px too much in height'); if (c.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 2 && !e.matches('#seedLine')) bad.push(tag(e) + ' holds ' + (e.scrollWidth - e.clientWidth) + ' px too much in width'); }
-  const T1 = [...s.querySelectorAll('button,input,select,a[href],h2,h3,p,b,small,label,.now,#hereFull,#seedLine,.mnLine')].filter(e => seen(e) && !rolls(e));
+  const T1 = [...s.querySelectorAll('button,input,select,a[href],h2,h3,p,b,small,label,.now,#hereFull,#hereFull .s>*,#seedLine,.mnLine')].filter(e => seen(e) && !rolls(e));
   for (const e of T1) { const r = e.getBoundingClientRect(); if (r.left < -0.6 || r.right > W + 0.6 || r.top < -0.6 || r.bottom > H + 0.6) bad.push(tag(e) + ' is cut: ' + [r.left, r.top, r.right, r.bottom].map(px));
-    const host = e.parentElement.closest('button,.mnB,.sh-body'); if (host && host !== s) { const q = host.getBoundingClientRect(); if (r.left < q.left - 1 || r.right > q.right + 1 || r.top < q.top - 1 || r.bottom > q.bottom + 1) bad.push(tag(e) + ' sticks out of ' + tag(host)); }
+    const host = e.parentElement.closest('.mnL,#hereFull,button,.mnB,.sh-body'); if (host && host !== s) { const q = host.getBoundingClientRect(); if (r.left < q.left - 1 || r.right > q.right + 1 || r.top < q.top - 1 || r.bottom > q.bottom + 1) bad.push(tag(e) + ' sticks out of ' + tag(host)); }
     if (e.matches('button,select,a[href],input:not([type=checkbox])') && !e.matches('.num-btn') && (r.height < 43.5 || r.width < 43.5)) bad.push(tag(e) + ' is small to tap: ' + px(r.width) + 'x' + px(r.height));
     if (e.matches('input[type=checkbox]') && e.closest('label').getBoundingClientRect().height < 43.5) bad.push(tag(e) + ': its line is low');
     if (e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < 12.95) bad.push(tag(e) + ' letters of ' + parseFloat(getComputedStyle(e).fontSize).toFixed(1) + ' px'); }
   T1.forEach((a, i) => { for (const b of T1.slice(i + 1)) { if (a.contains(b) || b.contains(a)) continue; const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 1 && y > 1) bad.push(tag(a) + ' lies on ' + tag(b) + ' (' + px(x) + 'x' + px(y) + ')'); } });
+  const bar = s.querySelector('.mnTabs'), body = s.querySelector('.sh-body').getBoundingClientRect(); if (bar && seen(bar) !== s.classList.contains('tabs')) bad.push('tabs where there are none');
+  const F = getComputedStyle(s, '::after'); if (s.id !== 'menu' && F.content !== 'none' && F.display !== 'none' && Math.abs(parseFloat(F.width) - body.width) > 14) bad.push('the front is ' + px(parseFloat(F.width) - body.width) + ' px wider than its drawer');
   if (s.classList.contains('rolls')) bad.push('a block scrolls'); return [...new Set(bad)];
 }
 window.BabelMenu = { see: mnSee, look: mnLook, fit: mnCheck, tabs: () => { const s = mnTop(); return s && s.classList.contains('tabs') ? s.querySelectorAll('[role=tab]').length : 1; } };
