@@ -2,6 +2,7 @@
 // saves to GitHub; what was saved shows on the public one. GitHub is a stand-in here (same addresses, its own small git).
 // Page requests are answered in the test; everything else the browser tries meets a dead proxy.
 //   tools/locked.sh node test/site.js        (SHOTS=1 also writes test/shots/site-*.png)
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), crypto = require('crypto'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'build', 'site-test'), SHOTS = !!process.env.SHOTS;
 cp.execFileSync('python3', [path.join(ROOT, 'build.py'), '--site', OUT, '--store', ''], { stdio: 'inherit' });
@@ -80,7 +81,7 @@ function route(r) {
   const text = (p, s) => p.evaluate(s => { const e = document.querySelector(s); return e && !e.closest('.hidden') ? e.textContent : ''; }, s);
   const walkIn = async p => { if (await p.evaluate(() => FP.on)) await tap(p, '#fpIn'); await p.waitForFunction(() => !FP.on); await W(p, 300); };
   const shot = async (p, n) => { if (!SHOTS) return; await p.evaluate(() => { window.__noRender = false; }); await W(p, 2500); await p.screenshot({ path: path.join(__dirname, 'shots', 'site-' + n + '.png') }); await p.evaluate(() => { window.__noRender = true; }); };
-  const place = async (p, name) => { await tap(p, '#bMenu'); await tap(p, `#menu .places button:text-is("${name}")`); await W(p, 700);
+  const place = async (p, name) => { await tap(p, '#bMenu'); await tap(p, `#mnRooms .places button:text-is("${name}")`); await W(p, 700);
     await p.bringToFront(); await p.evaluate(() => { window.__noRender = false; }); await W(p, 1500); await p.evaluate(() => { window.__noRender = true; }); };   // one picture: the dot finds nothing in a room that was never drawn
   const aim = p => text(p, '#aim');
   const waitText = (p, s, re, ms) => p.waitForFunction(([s, re]) => new RegExp(re).test((document.querySelector(s) || {}).textContent || ''), [s, re.source], { timeout: ms || 15000 }).then(() => true, () => false);
@@ -88,7 +89,7 @@ function route(r) {
 
   // ---------- the public page ----------
   let pub = await open(owner, '');
-  ok('public page: the licences are linked in the menu and travel inside the page', await pub.evaluate(async () => { const a = document.querySelector('#menu a[href="licences.txt"]'), t = a ? await (await fetch(a.href)).text() : '', c = [...document.childNodes].filter(n => n.nodeType === 8).map(n => n.data).join();
+  ok('public page: the licences are linked in the menu and travel inside the page', await pub.evaluate(async () => { const a = document.querySelector('#mnAbout a[href="licences.txt"]'), t = a ? await (await fetch(a.href)).text() : '', c = [...document.childNodes].filter(n => n.nodeType === 8).map(n => n.data).join();
     return [t, c].every(x => /three\.js authors/.test(x) && /Oswald Project Authors/.test(x) && /Cinzel Project Authors/.test(x) && /XanhMono Project Authors/.test(x) && /Caveat Project Authors/.test(x) && /SIL OPEN FONT LICENSE/.test(x)); }));
   let r = await pub.evaluate(() => ({ kind: BabelStore.kind, dev: ['#dev', '#devbtn', '#devhud', '#bEdit', '#bDevT', '#rWhy', '#edTop', '#edPanel', '#pubBar', '#pubSheet', '#roomTools', '#noteSheet', '#markLayer'].filter(s => document.querySelector(s)), hooks: ['BabelTests', 'BabelFront', 'BabelBooks', 'BabelWorld', 'NPCDev'].filter(k => k in window), three: [...document.scripts].map(s => s.getAttribute('src')).filter(Boolean) }));
   ok('public page: it is the public kind, with no dev parts in it at all', r.kind === 'site' && !r.dev.length && !r.hooks.length, r);

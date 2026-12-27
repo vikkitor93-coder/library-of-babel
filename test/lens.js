@@ -1,5 +1,6 @@
 // The zoom button while walking, with real touches: place on every phone size, steps, glide, hold, pinch, slower looking, prompts, back to 1x, no trembling, people across the chasm, keys and wheel.
 //   HTML=build/index.html tools/locked.sh node test/lens.js
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), HTML = process.env.HTML || path.join(ROOT, 'index.html');
 const route = r => { const u = r.request().url();

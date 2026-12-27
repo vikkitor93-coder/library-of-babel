@@ -1,6 +1,7 @@
 // Names for books on the page, on a phone and on a PC, against the real store code (servers/share/worker.js) with a KV in memory: giving a name,
 // opening by link, the box for codes and the ledger, "My names", the profile file, and a store that is away or does not know names.
 //     WORKER=<servers/share/worker.js> tools/locked.sh node test/names.js      SIZE=phone or pc   PICS=<folder>: pictures names-*.png
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'build', 'names-site'), PLAIN = path.join(ROOT, 'build', 'names-app.html'), WEB = 'https://vikkitor93-coder.github.io', SITE = WEB + '/library-of-babel/', STORE = 'https://store.test', KEY = 'made-up-key-0123456789', PICS = process.env.PICS || '';
 const WORKER = process.env.WORKER || require('./places.js').worker;

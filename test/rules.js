@@ -31,9 +31,9 @@ const RULE = { h: 'The House Rules', l: ['1. Wipe your feet', '2. Shut the door'
     const open = async (render, own) => { const p = await (own || ctx).newPage(); p.setDefaultTimeout(200000); p.on('pageerror', e => errors.push('pageerror ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); }); await p.route('**/*', route);
       await p.addInitScript(r => { window.__forcePR = r ? 1 : 0.5; window.__noRender = !r; }, !!render); asked = []; await p.goto(SITE + 'hall.html?dev=1&seed=7'); await p.waitForFunction(() => document.getElementById('loading').classList.contains('hidden') && window.FP && FP.ready); await p.evaluate(() => { BabelTests.NPC.off = true; }); return p; };
     const E = (p, f, a) => p.evaluate(f, a), settled = async p => { for (let i = 0; i < 80 && !asked.some(a => a === 'GET /f'); i++) await wait(100); await wait(1500); };
-    const state = p => E(p, () => Object.assign(BabelRuleBoard.peek(), { now: BabelRuleBoard.now(), card: !document.getElementById('ruleCard').classList.contains('hidden'), said: document.getElementById('ruleText').textContent, notes: BabelRuleBoard.ledger(false), page: BabelRuleBoard.ledger(true) }));
+    const state = p => E(p, () => Object.assign(BabelRuleBoard.peek(), { now: BabelRuleBoard.now(), card: !document.getElementById('ruleCard').classList.contains('hidden'), about: document.getElementById('mnSayAbout').textContent, said: document.getElementById('ruleText').textContent, notes: BabelRuleBoard.ledger(false), page: BabelRuleBoard.ledger(true) }));
     const act = p => E(p, () => { while (BabelTests.goBack()); const o = BabelTests.TPL.objects.find(x => x.tag === 'rules'), a = BabelTests.actionsFor({ o, cell: { si: 0, fi: 0, side: 0 } }).find(x => /^(Read|Look)/.test(x[0])); a[1](); const open = !document.getElementById('readSheet').classList.contains('hidden'), t = open ? document.getElementById('readText').textContent : document.getElementById('toast').textContent; while (BabelTests.goBack()); return [a[0], open, t]; });
-    const blank = s => !s.now && s.n > 0 && s.dark === 0 && !s.card && !s.said && !s.notes.includes('the rule board') && !s.page.includes('Rule board');
+    const blank = s => !s.now && s.n > 0 && s.dark === 0 && !s.card && !s.said && !/rules/i.test(s.about) && !s.notes.includes('the rule board') && !s.page.includes('Rule board');
 
     if (part('blank')) for (const m of ['old', 'none', 'down', 'text']) {
       mode = m; const own = await ctxOf(), p = await open(false, own); await settled(p); const s = await state(p);
@@ -45,7 +45,7 @@ const RULE = { h: 'The House Rules', l: ['1. Wipe your feet', '2. Shut the door'
     if (part('text')) {
       mode = 'rule'; rule = RULE; let p = await open(); await settled(p); let s = await state(p);
       ok(n + 'the owner\'s text hangs on the board', s.dark > 3000 && s.n === 1024 && JSON.stringify(s.now) === JSON.stringify(RULE), [s.dark, s.n, s.now]);
-      ok(n + 'the menu shows the same', s.card && s.said === RULE.h + RULE.l.join(''), s.said); ok(n + 'the ledger too', s.notes.includes('the rule board') && [RULE.h].concat(RULE.l).every(x => s.page.includes(x)), s.page);
+      ok(n + 'the menu shows the same', s.card && s.said === RULE.h + RULE.l.join('') && /^Rules/.test(s.about), [s.said, s.about]); ok(n + 'the ledger too', s.notes.includes('the rule board') && [RULE.h].concat(RULE.l).every(x => s.page.includes(x)), s.page);
       const a = await act(p); ok(n + 'and it can be read', a[0] === 'Read' && a[1] && a[2] === [RULE.h].concat(RULE.l).join('\n'), a);
       ok(n + 'marks stay text', await E(p, () => !window.bad && !document.querySelector('#ruleText img, #readText img')));
       await p.close(); mode = 'down'; p = await open(); s = await state(p); ok(n + 'the next visit has it at once, without the net', s.dark > 3000 && s.card, [s.dark, s.card]);

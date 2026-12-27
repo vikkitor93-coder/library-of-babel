@@ -1,5 +1,6 @@
 // The first screen: a first visit, coming back (picture, floor and day of the last place), a slow start, "Write anything", the books and the way back, "Open with", a link that was sent, phone and PC.
 //   tools/locked.sh node test/first.js [html]          (SIZE=phone or pc; ONLY=a,w,... runs only those parts; SHOTS=dir keeps pictures)
+require('./menukit');
 const { chromium } = require('./node_modules/playwright'), fs = require('fs'), path = require('path'), HTML = process.argv[2] || process.env.HTML || path.join(__dirname, '../build/index.html'), NM = path.join(__dirname, 'node_modules'), ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, part = n => !ONLY || ONLY.includes(n), SHOTS = process.env.SHOTS;
 let fails = 0, tag = ''; const ok = (n, c, i) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + tag + n + (i != null ? '  (' + (typeof i === 'string' ? i : JSON.stringify(i)) + ')' : '')); };
 let three = null; // a slow start: the game's 3D script comes late, and with it everything behind it

@@ -1,6 +1,7 @@
 // "Your profile" (src/profile.js, src/keys.js), on a phone and on a PC: old data read as before, save and restore on another empty device, adding,
 // replacing, passwords, a file damaged in every part, a full device, players, starting afresh. ONLY=keys needs no browser.
 //     tools/locked.sh node test/profile.js        ONLY=keys,old,round,add,bad,players,together,ui,big   SIZE=phone or pc   PICS=<folder>: pictures profile-*.png
+require('./menukit');
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..'), SRC = path.join(ROOT, 'src'), PLAIN = path.join(ROOT, 'build', 'profile-app.html'), URL0 = 'https://profile.test/app.html';
 let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS ' : 'FAIL ') + n + (!p && i !== undefined ? ' (' + (typeof i === 'string' ? i : JSON.stringify(i)).slice(0, 600) + ')' : '')); };

@@ -118,7 +118,7 @@ function fill(db, many) {
     const text = await p.evaluate(() => navigator.clipboard.readText()); ok(T + 'the text holds the numbers', /Visits: [\d,]+/.test(text) && /United States: [\d,]+ visits/.test(text) && /Phone: /.test(text) && /By day/.test(text) && !text.includes('undefined') && !text.includes('NaN'), text.slice(0, 500));
     // the other tabs, and this device
     await press('Desk'); await W(200); ok(T + 'the Desk tab still works', await E(root => !root.querySelector('#desk').hidden && root.querySelector('#vis').hidden));
-    await press('Menu'); await W(200); ok(T + 'and the Menu tab', await E(root => root.querySelector('#desk').hidden && root.querySelector('#vis').hidden) && await p.evaluate(() => !!document.getElementById('sCount').offsetParent));
+    await press('Menu'); await W(200); ok(T + 'and the Menu tab', await E(root => root.querySelector('#desk').hidden && root.querySelector('#vis').hidden) && await p.evaluate(() => document.getElementById('bFront').offsetWidth > 0));
     ok(T + 'opening the desk marks this device as not counted', await p.evaluate(() => localStorage.getItem('babel.look2.noCount') === 'true'));
     const n = counted.length; await p.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }))); await W(3000); await p.evaluate(() => dispatchEvent(new Event('pagehide'))); await W(500);
     ok(T + 'and it says no more', counted.length === n, counted.slice(n));

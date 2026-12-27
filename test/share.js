@@ -1,6 +1,7 @@
 // Share: the code by itself (node), then in the page: share every kind of book, open the line in a fresh browser, and compare; then the online store.
 //   HTML=build/index.html tools/locked.sh node test/share.js       (ONLY=coder,kinds,paste,site,store runs only those parts; SHOTS=1 writes test/shots/share-*.png)
 // The store is a stand-in with the same API. With MINIFLARE_DIR=<folder holding miniflare 4> and STORE_WORKER=<worker.js> the real Worker answers instead.
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), HTML = path.resolve(process.env.HTML || path.join(ROOT, 'build', 'index.html')), ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, part = n => !ONLY || ONLY.includes(n), SHOTS = !!process.env.SHOTS;
 let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? ' (' + (typeof i === 'string' ? i : JSON.stringify(i)) + ')' : '')); };

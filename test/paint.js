@@ -1,5 +1,6 @@
 // Paint a page: a circle drawn by touch turns into fitting symbols, the finder has a book with exactly that page, the draft stays; with a mouse, too.
 //   HTML=<abs>/build/index.html tools/locked.sh node test/paint.js
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), HTML = process.env.HTML || path.join(ROOT, 'index.html'), PICS = process.env.PICS || '';
 const outside = [], route = r => { const u = r.request().url();
@@ -27,7 +28,7 @@ let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS
     const circle = (cx, cy, r, n = 60) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
     const rows = () => E(() => BabelPaint.rows().split('\n'));
     await load();
-    let r = await E(() => { document.getElementById('bFind').click(); const b = document.getElementById('fPaint').getBoundingClientRect(); BabelTests.goBack(); document.getElementById('bMenu').click(); const m = document.getElementById('mPaint').getBoundingClientRect(); document.getElementById('mPaint').click(); return { find: Math.round(b.height), menu: Math.round(m.height) }; });
+    let r = await E(() => { document.getElementById('bFind').click(); const b = document.getElementById('fPaint').getBoundingClientRect(); BabelTests.goBack(); document.getElementById('bMenu').click(); BabelMenu.see('#mPaint'); const m = document.getElementById('mPaint').getBoundingClientRect(); document.getElementById('mPaint').click(); return { find: Math.round(b.height), menu: Math.round(m.height) }; });
     await page.waitForFunction(() => BabelPaint.ready); ok(tag + 'buttons in Find and in the menu, 44 px or more', r.find >= 44 && r.menu >= 44, r); ok(tag + 'the menu button opens it', await E(() => !document.getElementById('paint').classList.contains('hidden')));
     r = await E(() => { const bad = []; for (const id of ['paint']) for (const b of document.getElementById(id).querySelectorAll('button,input,select')) { const q = b.getBoundingClientRect(); if (!q.width || b.type === 'file') continue; if (q.width < 44 || q.height < 44 || q.right > innerWidth + 0.5 || q.bottom > innerHeight + 0.5 || parseFloat(getComputedStyle(b).fontSize) < 8) bad.push([b.id || b.textContent, Math.round(q.width), Math.round(q.height), Math.round(q.right), Math.round(q.bottom)]); } const c = document.querySelector('#ptBox .ptv').getBoundingClientRect(); return { bad, page: [Math.round(c.width), Math.round(c.height)] }; });
     ok(tag + 'every control is on the screen and big enough', !r.bad.length, r);

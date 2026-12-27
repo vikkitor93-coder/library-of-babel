@@ -1,5 +1,6 @@
 // The game kept on the device (src/keep.js, keep-app.js, sw.js; build.py --site): the public page from a small web server of its own, which can be slow, break off, send something wrong or be gone.
 //   node test/keep.js [out folder]      ONLY=first,note,new,stuck,broken,off,tabs,damage,links,full,plain
+require('./menukit');
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), cp = require('child_process'), os = require('os');
 const ROOT = path.join(__dirname, '..'), OUT = process.argv[2] || path.join(ROOT, 'build', 'keep-test'), ONLY = process.env.ONLY && process.env.ONLY.split(','), part = n => !ONLY || ONLY.includes(n), BASE = '/library-of-Babel/';
 let bad = 0; const ok = (n, c, i) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (i != null ? '  ' + (typeof i === 'string' ? i : JSON.stringify(i)) : '')); if (!c) bad++; };

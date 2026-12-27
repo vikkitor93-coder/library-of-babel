@@ -1,6 +1,7 @@
 // The line at the foot of the menu, in the public page, against the real worker.js with a KV in memory: a long hold, the code typed with nothing to
 // see, the desk as a tab, and what it does. Phone (360 x 644, touch) and PC (1280 x 800, mouse and keys).
 //     WORKER=<servers/share/worker.js> tools/locked.sh node test/door.js [phone,pc] [shots]     shots: pictures to test/shots/desk-*.png
+require('./menukit');
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'build', 'door-site'), PLAIN = path.join(ROOT, 'build', 'door-plain.html'), STORE = 'https://store.test', WEB = 'https://vikkitor93-coder.github.io', HOME = WEB + '/library-of-babel/', APP = 'http://app.test/';
 const WORKER = process.env.WORKER || require('./places.js').worker, KEY = 'made-up-key-0123456789', PICS = require('./places.js').pics;
@@ -108,14 +109,15 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
     const spot = () => E(() => { const r = document.getElementById('seedLine').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     const hold = async (ms = 2400) => { const [x, y] = await spot(); if (phone) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await W(ms); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } else { await p.mouse.move(x, y); await p.mouse.down(); await W(ms); await p.mouse.up(); } await W(200); };
     const look = async () => (await p.screenshot({ animations: 'disabled' })).toString('base64');
-    const dom = () => E(() => { const c = document.documentElement.cloneNode(true), x = c.querySelector('#wClock'); if (x) x.textContent = ''; for (const e of c.querySelectorAll('#qualNow,#farNow,#farSel small')) e.textContent = ''; return c.outerHTML; });   // (the library's clock runs on, and so do the lines that say what is drawn now)
+    const dom = () => E(() => { const c = document.documentElement.cloneNode(true), x = c.querySelector('#wClock'); if (x) x.textContent = ''; for (const e of c.querySelectorAll('#qualNow,#farNow,#farSel small,#wDay,#hereFull .s *')) e.textContent = ''; return c.outerHTML; });   // (the library's clock runs on, and so do the lines that say what is drawn now)
+    const where = (a, b) => E(async L => { const D = []; for (const x of L) { const i = await createImageBitmap(await (await fetch('data:image/png;base64,' + x)).blob()), c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); D.push(g.getImageData(0, 0, i.width, i.height)); } const [p, q] = D, B = [1e9, 1e9, -1, -1]; for (let k = 0; k < p.data.length; k += 4) if (p.data[k] !== q.data[k] || p.data[k + 1] !== q.data[k + 1] || p.data[k + 2] !== q.data[k + 2]) { const x = k / 4 % p.width, y = k / 4 / p.width | 0; B[0] = Math.min(B[0], x); B[1] = Math.min(B[1], y); B[2] = Math.max(B[2], x); B[3] = Math.max(B[3], y); } return 'differs at ' + B + ' of ' + p.width + 'x' + p.height; }, [a, b]).catch(e => e.message);
     const probe = async (a, b, n) => { if (a !== b) { let i = 0; while (a[i] === b[i]) i++; console.log('  diff ' + n + ': ' + JSON.stringify([a.slice(i - 60, i + 60), b.slice(i - 60, i + 60)])); } };
     const field = () => E(() => { const a = document.activeElement; return a && a.tagName === 'INPUT' ? { type: a.type, value: a.value.length, box: a.getBoundingClientRect().width, seen: getComputedStyle(a).opacity, names: [a.id, a.name, a.className, a.title, a.placeholder, a.getAttribute('aria-label')].join(''), auto: a.getAttribute('autocomplete'), size: getComputedStyle(a).fontSize } : null; });
     const posted = () => asked.filter(a => a.method === 'POST' && a.body && a.body.includes('"w"'));
     const desks = () => E(() => window.__roots.filter(r => r.host.isConnected && r.root.querySelector('#desk')).length);
     const enter = async code => { await p.keyboard.type(code); await p.keyboard.press('Enter'); };
 
-    await menu(); await p.addStyleTag({ content: '#wClock{visibility:hidden}' });
+    await menu(); await p.addStyleTag({ content: '#wClock,#hereFull .s,#gl{visibility:hidden}' /* the time, and the library behind the menu: it may be drawn anew at any moment */ });
     const marks = await E(() => { const e = document.getElementById('seedLine'), c = getComputedStyle(e); return { cursor: c.cursor, title: e.title, label: e.getAttribute('aria-label'), text: e.textContent }; });
     ok(T + 'the spot is the version line, with no cursor, title or label of its own', ['auto', 'default', 'text'].includes(marks.cursor) && !marks.title && !marks.label && /version/.test(marks.text), marks);
     await W(8000); const before = await look();
@@ -128,7 +130,7 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
     await hold(); const f = await field(); if (!phone) await probe(d0, await dom(), 'after hold'); if ((await look()) !== b0) { fs.writeFileSync(require('os').tmpdir() + '/door-b0.png', Buffer.from(b0, 'base64')); await p.screenshot({ path: '/tmp/rc26/b1.png', animations: 'disabled' }); }
     if (phone) ok(T + 'after a long hold a field has the keyboard: a password one, not to be seen, without any name', !!f && f.type === 'password' && f.seen === '0' && f.names === '' && f.auto === 'off' && f.size === '16px', f);
     else ok(T + 'after a long hold there is no field at all', !f && (await dom()) === d0);
-    ok(T + 'the screen after the hold is the screen before it', (await look()) === b0);
+    const now0 = await look(); ok(T + 'the screen after the hold is the screen before it', now0 === b0, now0 === b0 ? undefined : await where(b0, now0));
     ok(T + 'nothing has been sent yet', !posted().length);
     await p.keyboard.type('wm qe-lTAB'); if (!phone) { await p.keyboard.press('Tab'); await p.keyboard.press('Space'); await p.keyboard.press('ArrowUp'); }
     await W(500); ok(T + 'while a wrong code is typed the screen is the same', (await look()) === b0);
@@ -170,7 +172,7 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
     await tapIn('.sec button'); await settle(); v = await state(); ok(T + 'the switch: show at once', /show at once/.test(v.mode) && (await hand(3, 'Fourth')).status === 'shown', v.mode);
     await tapIn('.sec button'); await settle(); ok(T + 'and back to wait for me', (await hand(4, 'Fifth')).status === 'waiting');
     if (SHOTS) { await D(root => { const l = root.querySelectorAll('.sec'); l[l.length - 1].scrollIntoView(); }); await W(400); await p.screenshot({ path: PICS + 'desk-' + s + '-limits.png' }); }
-    await tapIn('#tabs button'); ok(T + 'the other tab is the menu as it was', await E(() => getComputedStyle(document.querySelector('#menu .sh-body')).display !== 'none' && document.getElementById('bReset').offsetParent !== null));
+    await tapIn('#tabs button'); ok(T + 'the other tab is the menu as it was', await E(() => getComputedStyle(document.querySelector('#menu .sh-body')).display !== 'none' && document.getElementById('bFront').offsetWidth > 0));
     if (SHOTS) await p.screenshot({ path: PICS + 'desk-' + s + '-menu-tab.png' });
     await tapIn('#tabs button:nth-child(2)'); await E(() => document.querySelector('#menu [data-close]').click()); await W(300); await E(() => document.getElementById('bMenu').click()); await W(300); ok(T + 'closing and opening the menu keeps it open until locked', (await desks()) === 1);
     ok(T + 'nothing is kept in the browser or the address', await E(k => { const all = JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + location.href + document.cookie; return !all.includes(k) && !/\d{13}\.[0-9a-f]{64}/.test(all); }, KEY));
