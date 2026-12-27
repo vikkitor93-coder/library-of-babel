@@ -57,11 +57,11 @@ const hvMeta = P => ({ w: P.gx, h: P.gy, n: HV.pic.n, d: HV.pic.times || 100 });
 // ---------- the picture in the frame, drawn on a canvas ----------
 function hvToned(k) { // the source of a frame in the greys its letters will have
   let c = HV.toned.get(k); if (c) return c; const p = HV.pic, W0 = p.kind === 'letters' ? p.nx : p.base.w, H0 = p.kind === 'letters' ? p.ny : p.base.h, m = (p.n > 1 ? 320 : 720) / Math.max(W0, H0), W = Math.max(8, Math.round(W0 * m)), H = Math.max(8, Math.round(H0 * m)); c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
-  if (p.kind === 'letters') { const o = wallShade((x, y) => p.at(k, x, y), p.nx * 80, p.ny * 40, W, H), id = g.createImageData(W, H); for (let i = 0; i < o.length; i++) { const v = 18 + 232 * (1 - o[i]); id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); }
+  if (p.kind === 'letters') { const o = wallShade((x, y) => p.at(k, x, y), p.nx * 80, p.ny * 40, W, H), id = g.createImageData(W, H); for (let i = 0; i < o.length; i++) id.data.set(wallDye(wallTone(1 - o[i])), i * 4); g.putImageData(id, 0, 0); }
   else {
     const s = p.canvas(k), M = p.base.M; g.imageSmoothingQuality = 'high'; if (!M) g.drawImage(s, 0, 0, W, H); else { const d = M[0] * M[3] - M[1] * M[2], a = M[3] / d, b = -M[1] / d, c2 = -M[2] / d, e = M[0] / d; g.setTransform(a * m, c2 * m, b * m, e * m, -(a * M[4] + b * M[5]) * m, -(c2 * M[4] + e * M[5]) * m); g.drawImage(s, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); }
-    const Q = p.Q, span = Math.max(0.02, Q.white - Q.black), T2 = new Uint8Array(256); for (let i = 0; i < 256; i++) { let x = Math.max(0, Math.min(1, (i / 254 - Q.black) / span)); if (Q.gamma !== 1) x = Math.pow(x, 1 / Q.gamma); x = Math.max(0, Math.min(1, (x - 0.5) * Q.contrast + 0.5 + Q.bright)); T2[i] = Math.round(250 - 232 * Math.min(1, 1.12 * (Q.invert ? x : 1 - x))); }   // as in letterpic.js
-    const id = g.getImageData(0, 0, W, H), D = id.data; for (let i = 0; i < D.length; i += 4) { const v = D[i + 3] < 128 ? 250 : T2[(D[i] * 77 + D[i + 1] * 150 + D[i + 2] * 29) >> 8]; D[i] = D[i + 1] = D[i + 2] = v; D[i + 3] = 255; } g.putImageData(id, 0, 0);
+    const Q = p.Q, span = Math.max(0.02, Q.white - Q.black), T2 = new Uint8Array(256); for (let i = 0; i < 256; i++) { let x = Math.max(0, Math.min(1, (i / 254 - Q.black) / span)); if (Q.gamma !== 1) x = Math.pow(x, 1 / Q.gamma); x = Math.max(0, Math.min(1, (x - 0.5) * Q.contrast + 0.5 + Q.bright)); T2[i] = Math.round(wallPrint(WALLBLACK * (Q.invert ? x : 1 - x))); }   // as in letterpic.js
+    const id = g.getImageData(0, 0, W, H), D = id.data; for (let i = 0; i < D.length; i += 4) { const v = D[i + 3] < 128 ? 1 : (T2[(D[i] * 77 + D[i + 1] * 150 + D[i + 2] * 29) >> 8] - 28) / 224; D[i] = 35 + 220 * v; D[i + 1] = 27 + 225 * v; D[i + 2] = 19 + 225 * v; D[i + 3] = 255; } g.putImageData(id, 0, 0);
   }
   HV.toned.set(k, c); return c;
 }
@@ -69,7 +69,7 @@ function hvPaint(c, P, C, letters) { // the whole inside of the frame: mat, edge
   const f = wallFit(P.gx, P.gy, P.style), m = Math.max(f.fw, f.fh), W = Math.round(C * f.fw / m), H = Math.round(C * f.fh / m), g = c.getContext('2d'); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = Math.round(f.box[0] * W), y = Math.round(f.box[1] * H), w = W - 2 * x, h = H - 2 * y, grey = v => `rgb(${v},${v},${v})`;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = grey(f.mat); g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = true; if (f.line) { const q = C / 320; g.fillStyle = grey(196); g.fillRect(x - q, y - q, w + 2 * q, h + 2 * q); }
   if (letters) { g.imageSmoothingQuality = letters.width > w ? 'high' : 'low'; g.drawImage(letters, x, y, w, h); return f; }
-  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = grey(HV.S.mat === 'black' ? 18 : 250); g.fillRect(x, y, w, h); const t = hvToned(hvFrameOf(HV.shot)), R = P.R, kx = w / (P.gx * 80), ky = h / (P.gy * 40); g.imageSmoothingQuality = 'low';
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = `rgb(${wallDye(HV.S.mat === 'black' ? wallPrint(WALLBLACK) : 252).slice(0, 3).map(Math.round)})`; g.fillRect(x, y, w, h); const t = hvToned(hvFrameOf(HV.shot)), R = P.R, kx = w / (P.gx * 80), ky = h / (P.gy * 40); g.imageSmoothingQuality = 'low';
   if (P.to) { const T2 = P.to, B = HV.pic.base, sx = w / (P.gx * 640), sy = h / (P.gy * 640); g.transform(T2[0] * sx, T2[1] * sy, T2[2] * sx, T2[3] * sy, x + T2[4] * sx, y + T2[5] * sy); g.drawImage(t, 0, 0, B.w, B.h); } else g.drawImage(t, x + R[0] * kx, y + R[1] * ky, (R[2] - R[0]) * kx, (R[3] - R[1]) * ky); g.restore(); return f;
 }
 const hvShots = P => HV.pic.n > 1 ? BabelGal.filmPlan(hvMeta(P || HV.P)).shots : 1, hvFrameOf = s => HV.pic.n > 1 ? Math.floor(s * HV.pic.n / hvShots()) : 0;
@@ -80,10 +80,10 @@ const hvMake = { job: 0 }; async function hvMakeAll() {
   try {
     if (HV.pic.n === 1) {
       const chars = await hvLetters(0, P, 0, stop); if (!chars || stop()) return; HV.made.set(0, chars); const f = wallFit(P.gx, P.gy, P.style), m = Math.max(f.fw, f.fh), S = 1024, cv = document.createElement('canvas'); cv.width = Math.round(S * f.fw / m * (f.box[2] - f.box[0])); cv.height = Math.round(S * f.fh / m * (f.box[3] - f.box[1]));
-      const gen = wallDraw(cv, hvAt(chars, P.gx), P.gx, P.gy); let t = performance.now(), r; do { r = gen.next(); if (performance.now() - t > 8) { await startPause(); if (stop()) return; t = performance.now(); } } while (!r.done); HV.still = { ver, cv }; HV.t.sharp = performance.now() - t0; HV.dirty = true; return;
+      const gen = wallDraw(cv, hvAt(chars, P.gx), P.gx, P.gy, true); let t = performance.now(), r; do { r = gen.next(); if (performance.now() - t > 8) { await startPause(); if (stop()) return; t = performance.now(); } } while (!r.done); HV.still = { ver, cv }; HV.t.sharp = performance.now() - t0; HV.dirty = true; return;
     }
-    const F = BabelGal.filmPlan(hvMeta(P)), L = Array.from({ length: F.shots }, (_, s) => (s + HV.shot) % F.shots);
-    for (let at = 0; at < L.length; at += 2) for (const [s, k, chars] of await Promise.all(L.slice(at, at + 2).map(async (s, h) => { const k = Math.floor(s * HV.pic.n / F.shots); return [s, k, await hvLetters(k, P, h, stop)]; }))) { if (!chars || stop()) return; HV.made.set(k, chars); const o = wallShade(hvAt(chars, P.gx), P.gx * 80, P.gy * 40, F.fw, F.fh), c = document.createElement('canvas'); c.width = F.fw; c.height = F.fh; const g = c.getContext('2d'), id = g.createImageData(F.fw, F.fh); for (let i = 0; i < o.length; i++) { const v = 18 + 232 * Math.round(15 * (1 - o[i])) / 15; id.data.set([v, v, v, 255], i * 4); } g.putImageData(id, 0, 0); HV.shots[s] = { ver, cv: c }; HV.dirty = true; await hvRest(); } HV.t.sharp = performance.now() - t0;
+    const F = BabelGal.filmPlan(hvMeta(P)), z = Math.max(1, Math.min(4, P.gx * 80 / F.fw, Math.sqrt(5e6 / (F.fw * F.fh * F.shots)))), fw = Math.round(F.fw * z), fh = Math.round(F.fh * z)   /* finer than what is sent, as it will be seen from close by (lobby-sharp.js) */, L = Array.from({ length: F.shots }, (_, s) => (s + HV.shot) % F.shots);
+    for (let at = 0; at < L.length; at += 2) for (const [s, k, chars] of await Promise.all(L.slice(at, at + 2).map(async (s, h) => { const k = Math.floor(s * HV.pic.n / F.shots); return [s, k, await hvLetters(k, P, h, stop)]; }))) { if (!chars || stop()) return; HV.made.set(k, chars); const o = wallShade(hvAt(chars, P.gx), P.gx * 80, P.gy * 40, fw, fh), c = document.createElement('canvas'); c.width = fw; c.height = fh; const g = c.getContext('2d'), id = g.createImageData(fw, fh); for (let i = 0; i < o.length; i++) id.data.set(wallDye(wallTone(1 - o[i])), i * 4); g.putImageData(id, 0, 0); HV.shots[s] = { ver, cv: c }; HV.dirty = true; await hvRest(); } HV.t.sharp = performance.now() - t0;
   } catch (e) { if (!stop()) { logError('How it hangs: ' + e.message); hvTell('The picture could not be turned into letters.'); } }
 }
 const hvReady = () => HV.pic && HV.made && HV.made.ver === HV.ver && (HV.pic.n === 1 ? !!HV.still && HV.still.ver === HV.ver : HV.made.size >= Math.min(HV.pic.n, hvShots()));
@@ -138,7 +138,7 @@ function hvMesh(c, sharp) { // the sheet with the picture, just before the frame
 }
 function hvBare() { if (HV.mesh) { LD.scene.remove(HV.mesh); HV.mesh.geometry.dispose(); HV.mesh.material.dispose(); HV.mesh = null; } }
 function hvWall() { // stand before the frame, with the panel under or beside it
-  const w = HV.src.at != null ? HV.src.at : -1; HV.i = w >= 0 ? w : WALLORD[0]; const m = LOB.me; HV.back = { x: m.x, z: m.z, y: m.y, yaw: m.yaw, pitch: m.pitch }; lobStill(); LOB.glide = null; WALL.job = null; wallDull(); const old = WALL.list[HV.i]; if (old) wallFilmDrop(old); HV.wall = true; HV.size = ''; HV.view = null; HV.draft = null; document.body.classList.add('hanging'); $('paintGal').classList.add('wall', 'half'); $('hvTouch').classList.remove('hidden');
+  const w = HV.src.at != null ? HV.src.at : -1; HV.i = w >= 0 ? w : WALLORD[0]; const m = LOB.me; HV.back = { x: m.x, z: m.z, y: m.y, yaw: m.yaw, pitch: m.pitch }; lobStill(); LOB.glide = null; wallDull(); const old = WALL.list[HV.i]; if (old) wallFilmDrop(old); HV.wall = true; HV.size = ''; HV.view = null; HV.draft = null; document.body.classList.add('hanging'); $('paintGal').classList.add('wall', 'half'); $('hvTouch').classList.remove('hidden');
 }
 
 // ---------- open, every picture, close ----------
@@ -151,7 +151,7 @@ function hvFlat() { const b = $('pgPic'); b.innerHTML = '<div class="hvFlat"><di
 // somebody stands between: not drawn while one sets how it hangs
 function hvHides(p) { if (!HV.wall) return false; const F = LOB.B.picks.find(q => q.what === 'picture' && q.n === HV.i), dx = p.x - F.x, dz = p.z - F.z, out = dx * F.s + dz * F.c; return out > -0.5 && out < 3.2 && Math.abs(dx * F.c - dz * F.s) < 1.6; }
 function hvDraw() { // one picture of it, if something is new
-  if (!HV.dirty) return; HV.dirty = false; const t0 = performance.now(), s = HV.pic.n > 1 ? HV.shots[HV.shot] : HV.still, ready = s && s.ver === HV.ver, big = ready && HV.pic.n === 1, c = big ? HV.sharp : HV.live, f = hvPaint(c, HV.P, big ? 1024 : 512, ready ? s.cv : null);
+  if (!HV.dirty) return; HV.dirty = false; const t0 = performance.now(), s = HV.pic.n > 1 ? HV.shots[HV.shot] : HV.still, ready = s && s.ver === HV.ver, big = ready && HV.pic.n === 1, c = big ? HV.sharp : HV.live, f = hvPaint(c, HV.P, big ? 1024 : ready && s.cv.width + s.cv.height > 400 ? 768 : 512, ready ? s.cv : null);
   if (HV.wall) hvMesh(c, big); else { const r = $('pgPic').querySelector('.hvRail'); if (r && r.firstChild !== c) r.replaceChildren(c); if (r) { const e = Math.min(r.parentNode.clientWidth * 0.8, 340), k = e / 1.5; r.style.width = f.fw * k + 'px'; r.style.height = f.fh * k + 'px'; HV.px = f.fw * k * (f.box[2] - f.box[0]); HV.py = f.fh * k * (f.box[3] - f.box[1]); } } HV.t.drag = performance.now() - t0;
 }
 function hvLoop(now) {

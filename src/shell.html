@@ -19,7 +19,7 @@
 --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .75' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .14 0 0 0 .42 -.14'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--enamel);color:var(--ink);font:15px/1.5 var(--mono);overscroll-behavior:none}
+html{touch-action:pan-x pan-y}html,body{margin:0;height:100%;overflow:hidden;background:var(--enamel);color:var(--ink);font:15px/1.5 var(--mono);overscroll-behavior:none}
 button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
 b{font-weight:400;font-family:var(--cond);letter-spacing:.01em}
 p{margin:8px 0}
@@ -196,7 +196,7 @@ body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.
 <div id="sleeves" class="hidden"><i></i><i></i></div>
 <div id="backBox"><button id="bReturn" type="button" class="enamel hidden"><svg class="i"><use href="#i-back"/></svg>Back to where I was</button><button id="bResults" type="button" class="enamel hidden"><svg class="i"><use href="#i-find"/></svg>Results</button></div>
 <div id="joy" class="hidden"><div id="knob"></div></div>
-<div id="hint" class="enamel"><span class="touch">Left thumb walks, right thumb looks. Aim the dot at something and press Use. The binoculars zoom in.</span><span class="keys">Click to look around. WASD walks, Shift runs, Space jumps, C crouches, E uses what you aim at, Z or the wheel zooms in.</span></div>
+<div id="hint" class="enamel"><span class="touch">Left thumb walks, right thumb looks. Aim the dot at something and press Use. Two fingers or the binoculars zoom in.</span><span class="keys">Click to look around. WASD walks, Shift runs, Space jumps, C crouches, E uses what you aim at, Z or the wheel zooms in.</span></div>
 
 <!-- loading: the galleries at night, drawn as lines; the lights come on when the library is ready. With the front page (class "front", front-page.js) the picture glides up and becomes its upper part -->
 <style>
@@ -512,7 +512,6 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
       <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label></div>
       <div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="small hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p>
       <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
-    <details class="card"><summary>The rules<svg class="i"><use href="#i-down"/></svg></summary><div class="in"><ol class="small"><li>No talking</li><li>No running</li><li>No books removed from shelves</li><li>No writing</li><li>No leaving your assigned area</li></ol></div></details>
     <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
       <ol class="small">
         <li>Each book: 410 pages × 40 lines × 80 characters = 1,312,000 characters, from the 95 printable ASCII symbols (space to ~). That makes 95<sup>1,312,000</sup> books, about 10<sup id="totExp">2,594,773</sup>. Each exists exactly once.</li>

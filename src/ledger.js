@@ -123,9 +123,15 @@ function ledFit() { // the open pose for this screen: one page at a time on a ph
 function ledFocusX(page) { // sideways: on a phone the page he reads is in the middle (the right one with its tabs)
   if (LEDG.two) return 0; return (page == null ? LEDG.page : page) % 2 ? -(LEDG.G + LEDG.W + LEDG.TAB) / 2 : (LEDG.G + LEDG.W) / 2;
 }
+// two fingers bring the open pages nearer (z times), so that what was between them stays there (x0, y0: where that was before, x, y: where it is now); one finger then moves them
+const LEDZ = { z: 1, x: 0, y: 0 }; function ledFar() { LEDZ.z = 1; LEDZ.x = LEDZ.y = 0; }
+function ledNear(f, x0, y0, x, y) {
+  const F = ledFit(), t = Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1), at = (X, Y) => { const D = F.d / LEDZ.z * t; return [(X / LK.vw() * 2 - 1) * camera.aspect * D, (1 - Y / LK.vh() * 2) * D]; }, a = at(x0, y0); LEDZ.z = Math.max(1, Math.min(2.6, LEDZ.z * f)); const b = at(x, y), m = 1 - 1 / LEDZ.z, lim = (v, l) => Math.max(-l, Math.min(l, v));
+  LEDZ.x = lim(LEDZ.x + b[0] - a[0], LEDG.W * m); LEDZ.y = lim(LEDZ.y + b[1] - a[1], LEDG.H * m);
+}
 function ledPlace(rig, k, ox, fold) { // k: 0 in the left hand at the waist .. 1 open in front of the eyes; ox: sideways (the page in the middle)
   const f = ledFit(), r = rig.root, { W, T } = rig.o, u = ledSmooth(k);
-  _lq.a.setFromEuler(_lq.e.set(-LEDG.TILT, 0, 0)); const pO = _lq.v.set(ox, f.y, -f.d);
+  _lq.a.setFromEuler(_lq.e.set(-LEDG.TILT, 0, 0)); const pO = _lq.v.set(ox + LEDZ.x, f.y + LEDZ.y, -f.d / LEDZ.z);
   // shut: lying in the left hand below the eyes, its head away from you. That place moves with the body, not with the eyes
   _lq.c.setFromAxisAngle(_lq.x, -st.pitch); _lq.b.setFromEuler(_lq.e.set(-1.1, 0.1, 0.38)).premultiply(_lq.c);
   const body = _lq.w.set(-0.05, -0.46, -0.3).applyQuaternion(_lq.c).sub(new THREE.Vector3(W / 2, 0, T).applyQuaternion(_lq.b));
@@ -201,7 +207,7 @@ function ledPaint(g, P) { ledPaper(g, P); const f = LDP[LD_PAGES[P.page]]; if (f
 function ledGo(i) {
   i = Math.max(0, Math.min(LD_PAGES.length - 1, i)); if (i === LEDG.page && !LEDG.turn) return; const s = Math.floor(i / 2);
   if (LEDG.write) ledWriteEnd(); if (LEDG.turn) ledTurnEnd();
-  const from = LEDG.spread, was = LEDG.page; LEDG.page = i; recEvent('ledger', LD_PAGES[i]);
+  ledFar(); const from = LEDG.spread, was = LEDG.page; LEDG.page = i; recEvent('ledger', LD_PAGES[i]);
   if (!LEDG.two) ledSlideTo(was);
   if (s === from) return;
   if (ledCalm()) { LEDG.spread = s; return; }
@@ -226,7 +232,7 @@ function ledTurnTick(dt) {
 function ledOpen(page) {
   if (!scene3 || ed.on || FP.on || sheetOpen()) return false; ledBuild(); if (!LEDG.rig) return false; if (BK.want) bookDown(true); watchHide();
   if (page != null) { LEDG.page = page; LEDG.spread = Math.floor(page / 2); }
-  LEDG.want = 1; LEDG.stamp++; LEDG.rig.stale = LEDG.stamp; immInputOff(); lensTo(1, true);
+  LEDG.want = 1; ledFar(); LEDG.stamp++; LEDG.rig.stale = LEDG.stamp; immInputOff(); lensTo(1, true);
   if (input.mouseLook) { if (document.pointerLockElement) IMM.unlock = true; stopMouseLook(); }
   $('ledTouch').classList.add('on'); if (document.fonts && document.fonts.load) document.fonts.load('600 20px Slip').then(() => { if (LEDG.want) { LEDG.stamp++; LEDG.rig.stale = LEDG.stamp; } }).catch(() => { });
   immHintGone(); recEvent('ledger', 'open'); return true;
@@ -265,22 +271,23 @@ function ledAt(x, y) { // which canvas and where on it (page units), the one on 
 const ledHotAt = (h, u, v) => (h.c.hot || []).slice().reverse().find(q => u >= q.x - 4 && u <= q.x + q.w + 4 && v >= q.y - 4 && v <= q.y + q.h + 4);
 (function ledInput() {
   const el = document.createElement('div'); el.id = 'ledTouch'; document.body.appendChild(el);
-  const P = LEDG.ptr; let pinch = 0;
+  const P = LEDG.ptr, onMap = () => !BK.want && (LEDG.page === 2 || LEDG.two && LEDG.spread === 1); let pinch = 0, mid = null;
   el.addEventListener('pointerdown', e => {
     if (e.button > 0) return; if (e.isPrimary) P.clear(); try { el.setPointerCapture(e.pointerId); } catch (x) { } P.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() });
-    if (P.size === 2) { const [a, b] = [...P.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); LEDG.drag = null; return; }
+    if (P.size === 2) { const [a, b] = [...P.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); mid = [(a.x + b.x) / 2, (a.y + b.y) / 2]; LEDG.drag = null; return; }
     const h = ledAt(e.clientX, e.clientY), q = h && ledHotAt(h, h.u, h.v); LEDG.drag = q && q.drag ? { h, d: q.drag(h.u, h.v) } : null;
   });
   el.addEventListener('pointermove', e => {
-    const p = P.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const h = ledAt(e.clientX, e.clientY), q = h && ledHotAt(h, h.u, h.v); el.style.cursor = q && (q.fn || q.drag) ? 'pointer' : 'default'; } return; } p.x = e.clientX; p.y = e.clientY;
-    if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch && Math.abs(Math.log(d / pinch)) > 0.3) { ledPinch(d < pinch ? -1 : 1); pinch = d; } return; }
-    if (LEDG.drag && LEDG.drag.d && LEDG.drag.h.c.Hi) { const c = LEDG.drag.h.c, [u, v] = ledApplyH(c.Hi, e.clientX, e.clientY); LEDG.drag.d.move(u / c.k, v / c.k); }
+    const p = P.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const h = ledAt(e.clientX, e.clientY), q = h && ledHotAt(h, h.u, h.v); el.style.cursor = q && (q.fn || q.drag) ? 'pointer' : 'default'; } return; } const lx = p.x, ly = p.y; p.x = e.clientX; p.y = e.clientY;
+    if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (!onMap()) { const m = [(a.x + b.x) / 2, (a.y + b.y) / 2]; ledNear(d / (pinch || d), mid[0], mid[1], m[0], m[1]); pinch = d; mid = m; return; } if (pinch && Math.abs(Math.log(d / pinch)) > 0.3) { ledPinch(d < pinch ? -1 : 1); pinch = d; } return; }
+    if (LEDG.drag && LEDG.drag.d && LEDG.drag.h.c.Hi) { const c = LEDG.drag.h.c, [u, v] = ledApplyH(c.Hi, e.clientX, e.clientY); LEDG.drag.d.move(u / c.k, v / c.k); } else if (LEDZ.z > 1.02 && Math.hypot(p.x - p.x0, p.y - p.y0) > 10) ledNear(1, lx, ly, p.x, p.y);
   });
   const up = e => {
     const p = P.get(e.pointerId); if (!p) return; P.delete(e.pointerId); if (P.size) return; const was2 = pinch > 0; pinch = 0; if (was2) return;
     const dx = p.x - p.x0, dy = p.y - p.y0, dt = performance.now() - p.t0, d = Math.hypot(dx, dy), drag = LEDG.drag; LEDG.drag = null;
     if (drag && drag.d && drag.h.c.Hi) { const c = drag.h.c, [u, v] = ledApplyH(c.Hi, p.x, p.y); if (drag.d.up(u / c.k, v / c.k, d)) return; }
     if (d < 12) { ledTap(p.x, p.y); return; }   // a finger that stays put is a tap, however long it rests (pages have no long press)
+    if (LEDZ.z > 1.02) return;      // nearer: the finger has moved the page
     if (BK.want) { bookSwipe(dx, dy); return; }
     if (dy > 60 && dy > Math.abs(dx) * 1.3) { ledClose(); immLookAgain(); return; }    // swipe down: put it away
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) ledStep(dx < 0 ? 1 : -1);

@@ -116,7 +116,7 @@ function solidBoxes(t) {
     else for (const p of partSizes(o, t)) {
       const r = p.repeat, lo = p.lo.slice(), hi = p.hi.slice(); if (p.collide === false || r && r.max) continue;      // max: the close-up version of a repeated piece
       if (r) { let i0 = 0, i1 = r.n - 1; if (r.skip) { while (r.skip.includes(i0)) i0++; while (r.skip.includes(i1)) i1--; } const a = r.x0 + i0 * r.dx, b = r.x0 + i1 * r.dx; lo[0] = Math.fround(p.lo[0] + Math.min(a, b)); hi[0] = Math.fround(p.hi[0] + Math.max(a, b)); }      // from the first to the last of them, as spread() sets them out
-      addBox(M, lo, hi); const b = out[out.length - 1]; if (o.type === 'rail') b.rail = 1; if (isRailing(o)) b.railing = 1;
+      addBox(M, lo, hi); const b = out[out.length - 1]; if (o.type === 'rail') b.rail = b.narrow = 1; if (o.type === 'slab' && o.anchor !== 'rail' && b[5] > -t.g.chasm / 2) b.narrow = 1; if (isRailing(o)) b.railing = 1;
     }
   });
   return out;
@@ -312,7 +312,7 @@ function render() {
   if (LK.fit && START.done) { LK.fit = false; if (!LOB.on) resize(); }      // the canvas gets another size right before it is drawn, or it would be empty for a moment
   if (ed.on) { LK.U.uLowY.value = -1e9; edRender(); return; }
   if (FF.k >= 1 && ffDraw()) return;   // a fast fall: the streaks alone (fall-fast.js)
-  const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (LENS.k > 1 && !pc) lensEye(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
+  const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (!pc && !st.fly) eyeGlide(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
   if (camera.fov !== T.fov) { camera.fov = T.fov; camera.updateProjectionMatrix(); }
   // out over the chasm the real gallery gives way to the far view: over one metre, as a fine dither (it was a switch at once, with a metre of hysteresis: a pop of a quarter of the picture)

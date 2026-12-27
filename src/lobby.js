@@ -73,7 +73,7 @@ async function lobOut() { // called when the library is ready, too (worldShow, s
   $('loading').classList.add('gone', 'hidden'); LK.snapTime(); updateHud(true); startGoing(); if (typeof NEAR !== 'undefined') NEAR.first = false; lastT = performance.now(); acc = 0; startLoop(); render(); saveSoon(); requestAnimationFrame(() => requestAnimationFrame(() => lobFade(0))); recEvent('lobby', 'out');   // the people near the door get their detailed bodies one a frame, not all in the first picture
 }
 function lobClose() { // the room is put away (its shapes and pictures stay in memory; the large picture it is drawn into does not)
-  lobStill(); LOB.on = false; BabelTime.here(false); LOB.going = null; LOB.glide = null; mirReset(); document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('tight'); NOTES.was = NOTES.col = null; notesLook(''); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot', 'glass'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
+  lobStill(); LOB.on = false; wallDull(); BabelTime.here(false); LOB.going = null; LOB.glide = null; mirReset(); document.body.classList.remove('inlobby'); $('lobWait').classList.add('hidden'); if (LOB.rt) { LOB.rt.dispose(); LOB.rt = null; } if (input.mouseLook) stopMouseLook(); lensTo(1, true); const a = $('aim'); a.classList.add('hidden'); a.classList.remove('tight'); NOTES.was = NOTES.col = null; notesLook(''); a._html = ''; a.style.left = a.style.top = a.style.bottom = ''; $('cross').classList.remove('hot', 'glass'); resize(); if (STILL) { STILL.kept = false; STILL.dyn = ''; }
 }
 
 // ---------- the picture ----------
@@ -266,7 +266,7 @@ function lobRect(p) { // where a thing of the room lies on the screen (notes.js)
 { // a short tap is aimed where the finger is. With the mouse, as in the library: a click begins looking about (play.js); while looking, a click uses what is under the dot, if it is close. It never moves one
   const gl = $('gl'); let d = null; const at = e => lobHit(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   gl.addEventListener('pointerdown', e => { if (!LOB.on || LOB.leaving) return; LOB.glide = null; if (e.pointerType === 'mouse') { /*@dev*/ if (LOB.edit) { e.stopImmediatePropagation(); e.preventDefault(); lobEdTap(input.mouseLook ? lobHit() : at(e)); return; } /*@/dev*/ if (!input.mouseLook || e.button) return; const r = lobHit(), w = lobWhat(r); if (w && !w.walk && !lobFar(w, r)) { e.stopImmediatePropagation(); e.preventDefault(); lobUse(r, true); } return; } d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
-  gl.addEventListener('pointerup', e => { if (!LOB.on || !d || e.pointerId !== d.id) return; const k = d; d = null; if (performance.now() - k.t < 350 && Math.hypot(e.clientX - k.x, e.clientY - k.y) < 11) { const r = at(e); if (r && lobWhat(r)) lobUse(r, true); } }, true);
+  gl.addEventListener('pointerup', e => { if (!LOB.on || !d || e.pointerId !== d.id) return; const k = d; d = null; if (PAIR && PAIR.pinch || input.restId === e.pointerId) return; if (performance.now() - k.t < 350 && Math.hypot(e.clientX - k.x, e.clientY - k.y) < 11) { const r = at(e); if (r && lobWhat(r)) lobUse(r, true); } }, true);
 }
 
 // ---------- every picture (play.js calls this instead of its own work) ----------

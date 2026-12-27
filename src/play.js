@@ -1,14 +1,14 @@
 // =====================================================================
 // input: phone joystick + swipe look + buttons; desktop pointer-lock mouse look + keys. Interact with the centre crosshair.
 // =====================================================================
-const input = { mx: 0, my: 0, joyId: null, joyX: 0, joyY: 0, lookId: null, lx: 0, ly: 0, keys: new Set(), runT: 0, mouseLook: false, gyro: false };
+const input = { mx: 0, my: 0, joyId: null, joyX: 0, joyY: 0, lookId: null, lx: 0, ly: 0, restId: null, keys: new Set(), mouseLook: false, gyro: false };
 const gl = $('gl');
 const lookK = () => 0.0038 * (T.sens || 1) / LENS.k;   // zoomed in, the same swipe moves the picture by the same number of pixels
-// ---------- zoom: looking through a glass (the button, Z, the mouse wheel, two fingers on the right half of the view) ----------
+// ---------- zoom: looking through a glass (the button, Z, the mouse wheel, two fingers) ----------
 // It is camera.zoom, so camera.fov stays the field of view of the settings. z: where it goes, k: where it is now (what you hold sinks out of the picture: heldPlace, carry.js)
-const LENS = { z: 1, k: 1, from: 1, t: 1, max: 8, held: 0, timer: 0, x: 0, y: 0, zz: 0 };
-function lensTo(z, now) { // now: at once, without gliding
-  z = Math.max(1, Math.min(LENS.max, z)); if (z < 1.08) z = 1; if (z === LENS.z && (!now || LENS.k === z)) return; LENS.z = z; LENS.from = LENS.k; LENS.t = now ? 1 : 0; if (now) lensSet(z);
+const LENS = { z: 1, k: 1, from: 1, t: 1, max: 8, held: 0, timer: 0 };
+function lensTo(z, now, raw) { // now: at once, without gliding; raw: two fingers hold it, every value counts
+  z = Math.max(1, Math.min(LENS.max, z)); if (z < 1.08 && !raw) z = 1; if (z === LENS.z && (!now || LENS.k === z)) return; LENS.z = z; LENS.from = LENS.k; LENS.t = now ? 1 : 0; if (now) lensSet(z);
   $('zStep').textContent = z > 1 ? +z.toFixed(1) + 'x' : ''; $('bZoom').classList.toggle('on', z > 1); $('bZoom').setAttribute('aria-label', z > 1 ? 'Zoom in, now ' + $('zStep').textContent : 'Zoom in');
 }
 function lensSet(k) { LENS.k = k; if (camera && camera.zoom !== k) { camera.zoom = k; camera.updateProjectionMatrix(); } }
@@ -22,30 +22,62 @@ gl.addEventListener('pointerdown', e => {
     return;
   }
   gl.setPointerCapture && gl.setPointerCapture(e.pointerId);
-  const left = e.clientX < window.innerWidth * 0.45;
-  if (left && input.joyId == null) { input.joyId = e.pointerId; input.joyX = e.clientX; input.joyY = e.clientY; input.mx = input.my = 0; const j = $('joy'); j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; j.classList.remove('hidden'); $('knob').style.transform = ''; }
-  else if (input.lookId == null) { input.lookId = e.pointerId; input.lx = e.clientX; input.ly = e.clientY; }
-  else if (!left && input.pinchId == null) { input.pinchId = e.pointerId; input.px = e.clientX; input.py = e.clientY; input.pd = pinchD(); input.pz = 0; }   // a second finger on the looking side: pinch (one finger on each side is walking and looking)
+  const now = performance.now(), f = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: now, left: e.clientX < window.innerWidth * 0.45 }, has = [...FINGERS.values()].filter(o => o.id === input.joyId || o.id === input.lookId || o.id === input.restId); FINGERS.set(f.id, f);
+  if (PAIR && PAIR.pinch) return;                       // a third finger while two hold the zoom
+  const o = has.length === 1 ? has[0] : has.length === 2 && !f.left ? FINGERS.get(input.lookId) : null, still = o && Math.hypot(o.x - o.x0, o.y - o.y0) < (now - o.t < 200 ? 8 : 3);      // o: the finger that could belong to this one, if it does not walk or look yet (3 px of the stick is no step)
+  if (o && (!f.left && !o.left || still && (now - o.t < 200 || o.id === input.joyId || o.id === input.restId))) { for (const q of [o, f]) { q.x0 = q.x; q.y0 = q.y; } PAIR = { a: o, b: f, t: now, d: Math.hypot(f.x - o.x, f.y - o.y), one: !f.left && !o.left, rest: o.id === input.restId, late: 0 }; if (o.id === input.joyId) input.mx = input.my = 0; return; }
+  fingerRole(f);
 });
-const pinchD = () => Math.max(50, Math.hypot(input.px - input.lx, input.py - input.ly));
+// ---------- fingers on the view ----------
+// The left thumb walks, the right one looks. Two fingers that come down together (or beside a left thumb that only rests) can be that, or a pinch: what they do in their first
+// millimetres decides, once a picture, when both have been heard (pairTick): apart from each other or towards each other in one line is a pinch, anything else walks and looks. A left thumb that
+// walks already is never half of a pinch, so walking and looking stay as they are. Both on the right half are a pinch at any time: nothing else is done with two there
+const FINGERS = new Map(); let PAIR = null;
+function fingerRole(f) { // from here on this finger walks or looks
+  if (f.left && input.joyId == null) { input.joyId = f.id; input.joyX = f.x0; input.joyY = f.y0; input.mx = input.my = 0; const j = $('joy'); j.style.left = f.x0 + 'px'; j.style.top = f.y0 + 'px'; j.classList.remove('hidden'); $('knob').style.transform = ''; }
+  else if (input.lookId == null) { input.lookId = f.id; input.lx = f.x; input.ly = f.y; }
+}
+function joyMove(f) { let dx = f.x - input.joyX, dy = f.y - input.joyY; const L = Math.hypot(dx, dy), R = 50; if (L > R) { dx *= R / L; dy *= R / L; } input.mx = dx / R; input.my = dy / R; $('knob').style.transform = `translate(${dx}px,${dy}px)`; }
+function joyOff() { input.joyId = null; input.mx = input.my = 0; $('joy').classList.add('hidden'); }
+function fingersOff() { FINGERS.clear(); PAIR = null; input.lookId = input.restId = null; joyOff(); }
+function pairTick() { // before every picture
+  const P = PAIR; if (!P) return; if (sheetOpen() || ed.on) { PAIR = null; return; } const { a, b } = P;
+  if (!P.pinch) {
+    const ux = (b.x0 - a.x0) / (P.d || 1), uy = (b.y0 - a.y0) / (P.d || 1), ax = a.x - a.x0, ay = a.y - a.y0, bx = b.x - b.x0, by = b.y - b.y0, pa = -(ax * ux + ay * uy), pb = bx * ux + by * uy, la = Math.hypot(ax, ay), lb = Math.hypot(bx, by), most = Math.max(la, lb), d = Math.hypot(b.x - a.x, b.y - a.y) - P.d;      // pa, pb: how far each has gone away from the other
+    const line = (la < 3 || Math.abs(pa) > 0.7 * la) && (lb < 3 || Math.abs(pb) > 0.7 * lb), both = pa * pb > 0 && Math.min(la, lb) > 0.2 * most, wide = P.d > 220 && d > 0;      // line: each goes along the line between them; wide: two thumbs that far apart that go on apart are not a pinch
+    const near = P.d < 150 && ax * bx + ay * by <= 0 && (most < 30 || Math.abs(d) >= 10);     // a hand's fingers, near each other and not going the same way: a pinch may also turn
+    if (Math.abs(d) >= 10 && (P.one || near && !P.late || line && P.rest && !P.late || line && !wide && both && (!P.late || Math.min(la, lb) >= 8))) { pinchOn(P); return; }
+    if (P.late) { if (performance.now() - P.late > 300) PAIR = null; return; }                 // already walking and looking, but only just: it can still turn out to be a pinch
+    if (P.one || near && most >= 3 && Math.min(la, lb) >= 2 || most < (line && !wide ? performance.now() - P.t < 250 ? 14 : 8 : 6)) return;
+    for (const f of [a, b]) if (f.id !== input.joyId && f.id !== input.lookId) fingerRole(f); for (const f of [a, b]) if (f.id === input.joyId) joyMove(f); else if (f.id === input.lookId) { look((f.x - f.x0) * 1.15, (f.y - f.y0) * 1.15); input.lx = f.x; input.ly = f.y; } P.late = performance.now(); return;
+  }
+  // the zoom follows the fingers, and what was between them stays between them
+  const d = Math.max(40, Math.hypot(b.x - a.x, b.y - a.y)); lensTo(LENS.k * d / P.d, true, true); P.d = d; pinchAim(lobEyes(), P.dir, (a.x + b.x) / 2, (a.y + b.y) / 2);
+}
+function pinchOn(P) { const { a, b } = P; P.pinch = true; P.d = Math.max(40, Math.hypot(b.x - a.x, b.y - a.y)); for (const f of [a, b]) { if (f.id === input.joyId) joyOff(); if (f.id === input.lookId) input.lookId = null; if (f.id === input.restId) input.restId = null; } P.dir = pinchDir(lobEyes(), (a.x + b.x) / 2, (a.y + b.y) / 2); lensTo(LENS.k, true, true); recEvent('pinch'); }
+function pinchRay(x, y) { const F = gl.clientHeight / 2 / Math.tan((LOB.on ? T.fov : camera ? camera.fov : T.fov) * Math.PI / 360) * LENS.k, u = (x - gl.clientWidth / 2) / F, v = -(y - gl.clientHeight / 2) / F, l = Math.hypot(u, v, 1); return [u / l, v / l, -1 / l]; }      // a place of the screen as a direction from the eye
+function pinchDir(s, x, y) { const [u, v, w] = pinchRay(x, y), c = Math.cos(s.pitch), n = Math.sin(s.pitch), Y = v * c - w * n, Z = v * n + w * c, cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); return [u * cy + Z * sy, Y, -u * sy + Z * cy]; }
+function pinchAim(s, D, x, y) { // turn the eyes so that the direction D of the world is at (x, y)
+  const [u, v, w] = pinchRay(x, y), r = Math.hypot(v, w), q = D[1] / r; if (Math.abs(q) < 1) s.pitch = Math.max(-1.5, Math.min(1.5, Math.atan2(-w, v) - Math.acos(q)));
+  const Z = v * Math.sin(s.pitch) + w * Math.cos(s.pitch), t = Math.atan2(D[0], D[2]) - Math.atan2(u, Z); s.yaw += Math.atan2(Math.sin(t - s.yaw), Math.cos(t - s.yaw));
+}
 gl.addEventListener('pointermove', e => {
   if (ed.on) return;
   if (e.pointerType === 'mouse') { if (input.mouseLook) look(e.movementX || 0, e.movementY || 0); return; }
-  if (e.pointerId === input.joyId) {
-    let dx = e.clientX - input.joyX, dy = e.clientY - input.joyY; const L = Math.hypot(dx, dy), R = 50; if (L > R) { dx *= R / L; dy *= R / L; }
-    input.mx = dx / R; input.my = dy / R; $('knob').style.transform = `translate(${dx}px,${dy}px)`;
-  } else if (input.pinchId != null && (e.pointerId === input.lookId || e.pointerId === input.pinchId)) {
-    if (e.pointerId === input.lookId) { input.lx = e.clientX; input.ly = e.clientY; } else { input.px = e.clientX; input.py = e.clientY; }
-    const d = pinchD(); if (!input.pz) { if (Math.abs(Math.log(d / input.pd)) < 0.12) return; input.pz = LENS.k; input.pd = d; } lensTo(input.pz * d / input.pd, true);   // two fingers that only rest there do nothing
-  } else if (e.pointerId === input.lookId) { look((e.clientX - input.lx) * 1.15, (e.clientY - input.ly) * 1.15); input.lx = e.clientX; input.ly = e.clientY; }
+  const f = FINGERS.get(e.pointerId); if (!f) return; f.x = e.clientX; f.y = e.clientY; if (PAIR && !PAIR.late && (f === PAIR.a || f === PAIR.b)) return;      // pairTick
+  if (f.id === input.joyId) joyMove(f);
+  else if (f.id === input.lookId) { look((f.x - input.lx) * 1.15, (f.y - input.ly) * 1.15); input.lx = f.x; input.ly = f.y; }
+  else if (f.id === input.restId && Math.hypot(f.x - f.x0, f.y - f.y0) > 12) { input.restId = null; if (input.lookId == null) { input.lookId = f.id; input.lx = f.x; input.ly = f.y; } }
 });
 function look(dx, dy) { const s = lobEyes(); s.yaw -= dx * lookK(); s.pitch = Math.max(-1.5, Math.min(1.5, s.pitch - dy * lookK())); }
 function endPointer(e) {
   if (ed.on) return;
-  if (e.pointerId === input.joyId) { input.joyId = null; input.mx = input.my = 0; $('joy').classList.add('hidden'); }
-  if (input.pinchId != null && (e.pointerId === input.lookId || e.pointerId === input.pinchId)) { // the finger that stays goes on looking
-    if (e.pointerId === input.lookId) { input.lookId = input.pinchId; input.lx = input.px; input.ly = input.py; } input.pinchId = null; if (LENS.z < 1.2) lensTo(1); return; }
-  if (e.pointerId === input.lookId) input.lookId = null;
+  if (PAIR && !PAIR.pinch) pairTick(); const f = FINGERS.get(e.pointerId); FINGERS.delete(e.pointerId); const P = PAIR;
+  if (P && f && (f === P.a || f === P.b)) { const o = f === P.a ? P.b : P.a; PAIR = null;
+    if (P.pinch) { o.x0 = o.x; o.y0 = o.y; input.restId = o.id; if (LENS.z < 1.2) lensTo(1); return; }      // the finger that stays goes on looking once it moves again
+    if (!P.late && o.id !== input.joyId && o.id !== input.lookId) { if (f.id === input.joyId) joyOff(); if (f.id === input.lookId) input.lookId = null; fingerRole(o); if (o.id === input.joyId) joyMove(o); return; }
+    if (!P.late && o.id === input.lookId) { input.lx = o.x; input.ly = o.y; } }
+  if (e.pointerId === input.joyId) joyOff(); if (e.pointerId === input.lookId) input.lookId = null; if (e.pointerId === input.restId) input.restId = null;
 }
 gl.addEventListener('pointerup', endPointer); gl.addEventListener('pointercancel', endPointer);
 gl.addEventListener('wheel', e => { if (ed.on || sheetOpen()) return; e.preventDefault(); lensTo(LENS.z * (e.deltaY < 0 ? 1.25 : 0.8)); }, { passive: false });
@@ -160,16 +192,23 @@ function rayLib(rc) {
 }
 function isHiddenInst(m, i) { return hiddenInst.some(x => x[0] === m && x[1] === i); }
 function overlayEntryOf(obj) { let x = obj; while (x && !x.userData.entry) x = x.parent; return x ? x.userData.entry : null; }
-const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => 'THE LIBRARY RULES: 1. No talking. 2. No running. 3. No books removed from shelves. 4. No writing. 5. No leaving your assigned area.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
+const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => 'The board is empty.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
 
 // =====================================================================
 // loop: fixed time step
 // =====================================================================
 const STEP = 1 / 60; let acc = 0, lastT = performance.now(), fpsN = 0, fpsT = 0, fps = 0, recT = 0;
-// Zoomed in, the eye glides between two steps of the game: at 8x one step (2.5 cm) is 4 pixels across the chasm, and a picture that comes with one or with three steps would tremble
-function lensEye(p) { const u = 1 - Math.min(1, acc / STEP), dx = LENS.x - st.x, dy = LENS.y - st.y, dz = LENS.zz - st.z; if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.5) { p.x += dx * u; p.y += dy * u; p.z += dz * u; } }
+// The game goes in steps of a sixtieth of a second, whatever the screen does: a jump is the same at 20 and at 120 pictures a second. The eye glides from the last step but one to the
+// last, so that a picture that comes with none, one or three new steps does not tremble. a: where the eye was before the last step, b: after it (moved since by something else: no gliding)
+const EYES = { a: [0, 0, 0], b: [0, 0, 0] }, eyeNow = o => { o[0] = st.x; o[1] = st.y + pl.eye; o[2] = st.z; };
+function gameStep(dt) { eyeNow(EYES.a); update(dt); eyeNow(EYES.b); /*@dev*/ if (pl.railShow && devOn) jumpNote(); if (window.__step) window.__step(); /*@/dev*/ }
+function eyeGlide(p) {
+  const { a, b } = EYES, L = G.segLen, H = G.floorH, u = 1 - Math.min(1, acc / STEP); if (b[0] !== st.x || b[1] !== st.y + pl.eye || b[2] !== st.z) return;
+  let dx = a[0] - b[0], dy = a[1] - b[1]; const dz = a[2] - b[2]; dx -= L * Math.round(dx / L); dy -= H * Math.round(dy / H);      // the anchor went on to the next segment or floor
+  if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.8) { p.x += dx * u; p.y += dy * u; p.z += dz * u; }
+}
+/*@dev*/ const eyeAt = () => { const p = { x: st.x, y: st.y + pl.eye, z: st.z }; eyeGlide(p); return p; }; /*@/dev*/
 function update(dt) {
-  LENS.x = st.x; LENS.y = st.y; LENS.zz = st.z;
   BabelTime.tick(dt);
   checkDawn(); npcBooks(false);
   if (sheetOpen() || ed.on) return;
@@ -177,7 +216,6 @@ function update(dt) {
   const K = input.keys; if (K.has('w') || K.has('arrowup')) my = -1; if (K.has('s') || K.has('arrowdown')) my = 1; if (K.has('a')) mx = -1; if (K.has('d')) mx = 1;
   if (K.has('arrowleft')) st.yaw += 1.8 * dt / LENS.k; if (K.has('arrowright')) st.yaw -= 1.8 * dt / LENS.k;
   const mag = Math.min(1, Math.hypot(mx, my));
-  if (pl.sprint && mag > 0.3 && pl.ground) { input.runT += dt; if (input.runT > 4) { input.runT = -60; toast('Rule 2: No running.'); } } else if (input.runT > 0) input.runT = 0;
   if (pose) { if (mag > 0.35) endPose(); else { stepItems(dt); npcTick(dt); return; } }
   stepItems(dt); npcTick(dt);
   if (st.fly) {
@@ -228,13 +266,14 @@ let looping = false;
 function startLoop() { if (looping) return; looping = true; lastT = performance.now(); acc = 0; requestAnimationFrame(frame); }
 function frame(now) {
   if (FP.on) { looping = false; return; }
-  requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now();
+  requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now(); if (PAIR) pairTick();
   let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25; if (LOB.on) { lobFrame(now, dt); shotTick(now); SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1; return; }
-  acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; }
+  acc += dt; while (acc >= STEP) { gameStep(STEP); acc -= STEP; }
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   /*@dev*/
   if (rec.on && now - recT > 250) { recT = now; rec.frames.push({ t: Math.round(now - rec.t0), x: +st.x.toFixed(2), y: +st.y.toFixed(2), z: +st.z.toFixed(2), yaw: +st.yaw.toFixed(3), pitch: +st.pitch.toFixed(3), df: st.recipe.df, ds: st.recipe.ds }); }
   if (replay) replayStep(now);
+  if (pl.railShow || JT.c) jumpDraw();
   /*@/dev*/
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
   fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
@@ -338,7 +377,7 @@ function updateHud(force) {
   if (devOn && devHud) {
     const info = renderer ? renderer.info.render : { calls: 0, triangles: 0 };
     const w = st.lastWhy;
-    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nfeet ${Math.round(st.y * 100)} cm  rail top ${Math.round(((RL.find(r => r[3] > 0 && r[3] < G.floorH) || [])[3] || 0) * 100)} cm${pl.rail ? '  ON RAIL' : ''}\n${pl.railShow ? railNote() : ''}layout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
+    $('devhud').textContent = `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${info.triangles}\npos x ${st.x.toFixed(2)} y ${st.y.toFixed(2)} z ${st.z.toFixed(2)} yaw ${st.yaw.toFixed(2)}\nfloor ${numShort(st.floor)}  seg ${numShort(st.seg)}\nedges ${EDGE.info ? 'known' : 'asking'} here ${edgeAt(0, 0)} far F ${EDGE.far ? EDGE.far.fLo + '..' + EDGE.far.fHi : '-'} S ${EDGE.far ? EDGE.far.sLo + '..' + EDGE.far.sHi : '-'}\nground ${pl.ground} vy ${pl.vy.toFixed(1)} crouch ${pl.crouch} sprint ${pl.sprint} ${st.fly ? 'FLY' : ''}\nfeet ${Math.round(st.y * 100)} cm  rail top ${Math.round(((RL.find(r => r[3] > 0 && r[3] < G.floorH) || [])[3] || 0) * 100)} cm${pl.rail ? '  ON RAIL' : ''}\n${pl.railShow ? railNote() : ''}${FINGERS.size ? 'fingers ' + FINGERS.size + (input.joyId != null ? ' walk' : '') + (input.lookId != null ? ' look' : '') + (PAIR ? PAIR.pinch ? ' pinch ' + LENS.k.toFixed(2) + 'x' : PAIR.late ? '' : ' not yet clear' : '') + '\n' : ''}layout ${layoutSig()}  tpl objs ${TPL.objects.length}  boxes ${COL.boxes.length}  glows ${glow.placed.length}\npeople drawn ${NPC.count || 0} (near ${NPC.list.filter(e => e.near).length})  changed segments ${CELLS.size}  held ${held ? held.kind : '-'}  books ${CARRY.list.length} carried, ${LOOSE.n} lying, ${GAPS.list.length} gaps\n` + (NPC.why ? NPC.list.filter(e => e.si === 0 && e.fi === 0).slice(0, 5).map(e => '  ' + e.p.name + ': ' + (e.state ? e.state.act + ' (' + e.state.pose + ')' : '')).join('\n') + '\n' : '') + `seed ${seed}  v${VERSION}  last job ${st.lastMs.toFixed(0)} ms\n` +
       (w ? `book A: ${w.alen} digits, top [${w.ahi.join(',')}] low [${w.alo.join(',')}]\nr=${w.r} Q ${w.qlen}d floor code ${w.flen}d seg code ${w.slen}d` : 'book A: none open');
   }
   /*@/dev*/
@@ -359,6 +398,21 @@ function railMarks(on) {
 function railNote() {
   const r = railHere(); if (!r) return ''; const d = (Math.abs(st.z) - Math.abs(r[2])) * 100, w = RAIL.HALF * 100;
   return `edges ${-w}..+${w} cm (+ walkway side)\nyou ${d >= 0 ? '+' : ''}${d.toFixed(1)}  ${Math.abs(d) <= w ? (w - Math.abs(d)).toFixed(1) + ' cm to the nearer edge' : 'off it'}\n`;
+}
+// ... and the last three seconds as curves (they stop while you stand still): the height of the feet (brass, with the rail's top) and the place across the rail (white, the grey band is where it holds you), one dot a step.
+// Under them the last flight: how high, how long, and the largest change from one step to the next, of the height and of the place
+const JT = { h: new Float32Array(180), d: new Float32Array(180), n: 0, rest: 0, air: null, last: null, c: null };
+function jumpNote() {
+  const r = railHere() || RL[0]; if (!r) return; const y = st.y, d = Math.abs(st.z) - Math.abs(r[2]), was = (JT.n + 179) % 180; JT.rest = pl.ground && JT.n && Math.abs(y - JT.h[was]) + Math.abs(d - JT.d[was]) < 1e-3 ? JT.rest + 1 : 0; if (JT.rest > 30) return; const i = JT.n++ % 180, j = (i + 179) % 180, dy = JT.n > 1 ? Math.abs(y - JT.h[j]) : 0, dd = JT.n > 1 ? Math.abs(d - JT.d[j]) : 0; JT.h[i] = y; JT.d[i] = d;
+  if (!pl.ground && !JT.air && pl.vy > 1) JT.air = { from: JT.h[j], top: y, n: 0, dy: 0, dd: 0 }; const A = JT.air; if (!A) return;
+  A.n++; A.top = Math.max(A.top, y); if (dy < 1) A.dy = Math.max(A.dy, dy); if (dd < 1) A.dd = Math.max(A.dd, dd); if (pl.ground || A.n > 240) { JT.last = Object.assign(A, { on: pl.rail ? 'on the rail' : 'beside it', at: d }); JT.air = null; }
+}
+function jumpDraw() {
+  const on = devOn && devHud && pl.railShow && !sheetOpen(); if (!JT.c) { if (!on) return; const c = JT.c = document.createElement('canvas'); c.id = 'jumpCurve'; c.width = 360; c.height = 220; c.style.cssText = 'position:fixed;left:8px;top:calc(var(--st,0px) + 150px);width:180px;height:110px;background:rgba(20,16,10,.8);pointer-events:none;z-index:20'; document.body.appendChild(c); }
+  JT.c.classList.toggle('hidden', !on); if (!on) return; const c = JT.c.getContext('2d'), r = railHere() || RL[0], X = i => i * 2, Y = h => 160 - h * 100, D = d => 80 + d * 100; c.clearRect(0, 0, 360, 220);
+  c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(0, D(-RAIL.HALF), 360, RAIL.HALF * 200); c.fillStyle = 'rgba(216,178,95,.6)'; if (r) c.fillRect(0, Y(((r[3] % G.floorH) + G.floorH) % G.floorH), 360, 1);
+  for (let k = 0; k < 180; k++) { const i = (JT.n + k) % 180; if (JT.n < 180 && i >= JT.n) continue; c.fillStyle = '#fff'; c.fillRect(X(k), D(JT.d[i]) - 1, 2, 2); c.fillStyle = '#e9c46a'; c.fillRect(X(k), Y(JT.h[i]) - 1, 2, 2); }
+  c.font = '17px sans-serif'; const L = JT.last; c.fillStyle = '#f4ecdb'; if (L) { c.fillText('up ' + (L.top - L.from).toFixed(2) + ' m, ' + (L.n / 60).toFixed(2) + ' s, ' + L.on + ' at ' + (L.at * 100).toFixed(0) + ' cm', 6, 186); c.fillText('largest step: height ' + (L.dy * 100).toFixed(1) + ', place ' + (L.dd * 100).toFixed(1) + ' cm', 6, 208); } else c.fillText('Jump: the curve is drawn here', 6, 186);
 }
 /*@/dev*/
 function stairsJump(dir) { // phone shortcut inside the stairwell: the same spot one floor up or down
