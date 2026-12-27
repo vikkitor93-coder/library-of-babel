@@ -230,7 +230,7 @@ function aimActions(r, A) {
   if (r.books) { shelfActions(r, A); return; }
   const o = r.o; if (!o) return; const now = cellEntry(r.cell, false), s0 = objState(now, o) || {}, e = () => cellEntry(r.cell, true), s = () => objState(e(), o, true);   // s0: how it is; s(): the same, to change it
   switch (o.inter) {
-    case 'read': A.push(o.tag === 'rules' ? ['Look at the board', () => toast(TAGMSG.rules())] : ['Read', () => readPanel(o)]); break;
+    case 'read': A.push(o.tag === 'rules' && !BabelRuleBoard.now() ? ['Look at the board', () => toast(TAGMSG.rules())] : ['Read', () => readPanel(o)]); break;
     case 'lie': A.push(['Lie down', () => lieDown(r)], ['Sleep until dawn', () => { lieDown(r); sleepUntilDawn(); }]);
       if (st.smock) A.push(['Take off the smock and leave it here', takeOffSmock]); break;
     case 'sit': A.push(['Sit down', () => setPose({ kind: 'sit', back: { x: st.x, y: st.y, z: st.z } })]); break;
@@ -255,7 +255,7 @@ function lieDown(r) {
 }
 function takeOffSmock() { const sm = st.smock; if (!sm) return; const e = CELLS.get(sm.k); if (e && e.o[sm.id]) { e.o[sm.id].hidden = false; } st.smock = null; $('sleeves').classList.add('hidden'); changed(); toast('You fold the smock and leave it on the bed.'); }
 function readPanel(o) {
-  const txt = o.tag === 'clock' ? 'The clock says ' + clockStr(st.time) + '.\n' + dayStr(st.time) + '.' : o.tag === 'sign' ? dayStr(st.time) + '.' : o.tag === 'stairs' ? 'The stairs go up and down, to the same place on every floor.' : o.text || o.name;
+  const txt = o.tag === 'rules' ? BabelRuleBoard.words() : o.tag === 'clock' ? 'The clock says ' + clockStr(st.time) + '.\n' + dayStr(st.time) + '.' : o.tag === 'sign' ? dayStr(st.time) + '.' : o.tag === 'stairs' ? 'The stairs go up and down, to the same place on every floor.' : o.text || o.name;
   $('readText').textContent = txt; openSheet('readSheet');
 }
 // the kiosk: name any food or drink and it is there

@@ -22,13 +22,23 @@ The Listen button. It reads with the phone's own voice. None of what follows is 
   eSpeak NG (the sounds of words), GPL 3.0 or later, https://github.com/espeak-ng/espeak-ng , also built for browsers as @diffusionstudio/piper-wasm 1.0.0
   ONNX Runtime Web 1.22.0 and 1.31.1, MIT, https://github.com/microsoft/onnxruntime
 """
+DICT_NOTICE = """
+
+The dictionaries. The page itself holds no words: small files are fetched, one or two at a time, from the game's own repository on GitHub (or from jsDelivr, which reads the same files) when someone looks a word up or opens a dictionary.
+
+  Wiktionary, English edition and Simple English edition, by their many contributors, Creative Commons Attribution-ShareAlike 4.0 (and the GNU Free Documentation License), https://en.wiktionary.org , https://simple.wiktionary.org . Shortened. The data and the dictionary volumes of the game are under the same licence, https://creativecommons.org/licenses/by-sa/4.0/
+  taken from the machine-readable copy at https://kaikki.org , made with wiktextract (Tatu Ylonen: Wiktextract: Wiktionary as Machine-Readable Structured Data, LREC 2022, pp. 1317-1325)
+  wordfreq by Robyn Speer (which words are common), data Creative Commons Attribution-ShareAlike 4.0, https://github.com/rspeer/wordfreq
+  The Intercontinental Dictionary Series, edited by Mary Ritchie Key and Bernard Comrie, 2023, Creative Commons Attribution 4.0, https://ids.clld.org (some words of Guarani, Mapudungun, Aymara, Hausa, Tongan)
+  World Loanword Database, edited by Martin Haspelmath and Uri Tadmor, 2009, Creative Commons Attribution 4.0, https://wold.clld.org (some words of Mapudungun, Hausa, Malagasy)
+"""
 MAP_NOTICE = ('\n\nThe world map of the site owner\'s page comes from the store server: country shapes of Natural Earth 1:110m (public domain,\n'
               'https://www.naturalearthdata.com), by way of world-atlas (ISC licence, Copyright 2013-2019 Michael Bostock). Permission to use, copy,\n'
               'modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright\n'
               'notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES.\n')
 
 def notices():   # what a public copy of the page has to say about the things in it that are other people's
-    return ('three.js r128 (3D engine), https://threejs.org\n\n' + (vendor / 'LICENSE').read_text().strip() + '\n\n\n' + (root / 'vendor' / 'fonts' / 'OFL.txt').read_text().strip() + '\n' + VOICE_NOTICE + MAP_NOTICE)
+    return ('three.js r128 (3D engine), https://threejs.org\n\n' + (vendor / 'LICENSE').read_text().strip() + '\n\n\n' + (root / 'vendor' / 'fonts' / 'OFL.txt').read_text().strip() + '\n' + VOICE_NOTICE + DICT_NOTICE + MAP_NOTICE)
 
 MARKS = [('/*@dev*/', '/*@/dev*/'), ('<!--@dev-->', '<!--@/dev-->')]
 # what must never turn up in the public page: a sign that a piece of dev code has lost its marks
@@ -60,11 +70,11 @@ def build(kind, out, repo='', local_three=None, series_base='', store='', live='
     app = rd('app.js')
     for tag, names in {
       'WORLD': ['foot.js', 'faces.js', 'look.js', 'world.js', 'world-far.js', 'safe.js', 'start.js', 'good.js', 'speed.js', 'far-check.js', 'time.js'], 'EDITOR': ['editor.js'] + extra + (['lobby-bake.js', 'lobby-edit.js', 'lobby-show.js'] if kind != 'site' else []), 'PHYSICS': ['edges.js', 'physics.js'], 'INTERACT': ['interact.js', 'carry.js'],
-      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js', 'npc-acts.js', 'npc-far.js'], 'PLAY': ['play.js', 'notes.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'letterpic.js', 'wholebook.js', 'books.js', 'front.js', 'export.js', 'mybooks.js', 'realbooks.js', 'numbers.js', 'share-app.js', 'paint.js', 'letterpic-ui.js', 'paint-import.js', 'flipbook.js', 'gif-import.js', 'gal.js', 'found.js', 'profile.js', 'names-app.js', 'coll-app.js', 'lobby-draw.js', 'lobby-wall.js', 'lobby-sharp.js', 'lobby-body.js', 'lobby-people.js', 'lobby-look.js', 'lobby.js', 'lobby-move.js', 'lobby-mirror.js', 'lobby-mp.js', 'lobby-say.js', 'hang.js', 'pinch.js', 'first-app.js'], 'MAP': ['map.js', 'ledger.js', 'ledger-pages.js', 'ledger-hand.js', 'immersive.js', 'visits.js']}.items():
+      'NPC': ['people-mesh.js', 'people-geo.js', 'npc.js', 'npc-acts.js', 'npc-far.js'], 'PLAY': ['play.js', 'notes.js', 'sound.js', 'fall-fast.js'], 'BOOKS': ['voice.js', 'letterpic.js', 'wholebook.js', 'books.js', 'front.js', 'search.js', 'word.js', 'export.js', 'mybooks.js', 'realbooks.js', 'dict-app.js', 'numbers.js', 'share-app.js', 'paint.js', 'letterpic-ui.js', 'paint-import.js', 'flipbook.js', 'gif-import.js', 'gal.js', 'ruleboard.js', 'found.js', 'profile.js', 'names-app.js', 'coll-app.js', 'lobby-draw.js', 'lobby-wall.js', 'lobby-sharp.js', 'lobby-body.js', 'lobby-people.js', 'lobby-look.js', 'lobby.js', 'lobby-move.js', 'lobby-mirror.js', 'lobby-mp.js', 'lobby-say.js', 'hang.js', 'pinch.js', 'first-app.js'], 'MAP': ['map.js', 'ledger.js', 'ledger-pages.js', 'ledger-hand.js', 'immersive.js', 'visits.js']}.items():
         app = app.replace('/*@' + tag + '*/', '\n'.join(stubs.get(n) or rd(n) for n in names))
     # the front page stands before three.js has been asked for: its books and its shelf come first
     parts = {'STORE': ('<script>', 'window.BABEL_BUILD = %s;\n' % json.dumps({'kind': kind, 'repo': repo, 'series': series_base, 'store': store, 'live': live, 'farVer': far_ver()}) + rd('keys.js') + rd('store.js')),
-      'FRONT': ('<script>', '(function () {\n' + '\n'.join(rd(n) for n in ['front-type.js', 'front-books.js']) + '\n' + (rd('series-data.js') or 'const FRONT_SERIES = [];\n') + '\n'.join(rd(n) for n in ['front-life.js', 'front-page.js', 'share-model.js', 'share.js', 'babelfile.js', 'coll.js', 'first.js']) + '\n})();\n'), 'MATH': ('<script id="mathsrc">', rd('math.js')), 'WORKER': ('<script type="text/plain" id="wsrc">', rd('rows-math.js') + rd('worker.js')),
+      'FRONT': ('<script>', '(function () {\n' + '\n'.join(rd(n) for n in ['front-type.js', 'front-books.js']) + '\n' + (rd('series-data.js') or 'const FRONT_SERIES = [];\n') + '\n'.join(rd(n) for n in ['front-life.js', 'ownletters.js', 'dict-data.js' if (src / 'dict-data.js').exists() else 'dict-sample.js', 'dict-book.js', 'dict.js', 'front-page.js', 'share-model.js', 'share.js', 'babelfile.js', 'coll.js', 'first.js']) + '\n})();\n'), 'MATH': ('<script id="mathsrc">', rd('math.js')), 'WORKER': ('<script type="text/plain" id="wsrc">', rd('rows-math.js') + rd('worker.js')),
       'SEGMENT': ('<script>', '\n'.join(rd(n) for n in ['geo.js', 'gallery-geo.js', 'props.js', 'tpl-gallery.js', 'tpl-rest.js', 'segment.js', 'lobby-geo.js'])),
       'APP': ('<script>', app)}
     html = rd('shell.html')
@@ -82,7 +92,7 @@ def build(kind, out, repo='', local_three=None, series_base='', store='', live='
     html = html.replace('/*@FRONTCSS*/', '/*@FRONTCSS*/' + rd('lobby.css'))
     art = rd('art-img.js') + '\n' + rd('art-gi.js') + rd('lobby-gi.js')   # generated: textures (tools/textures.py) and baked light (bake/run.sh)
     if art.strip(): html = html.replace('<!--APP-->', '<script>\n' + art + '</script>\n<!--APP-->')
-    html = html.replace('/*@FRONTCSS*/', rd('front.css') + rd('first.css') + rd('paint.css') + rd('letterpic.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
+    html = html.replace('/*@FRONTCSS*/', rd('front.css') + rd('first.css') + rd('paint.css') + rd('letterpic.css') + rd('search.css') + rd('word.css')).replace('/*@FONTS*/', rd('fonts.css') + rd('front-font.css'))   # generated: embedded fonts (tools/fonts.py, tools/slipfont.py)
     for k, (tag, body) in parts.items():
         assert '</script' not in body, k
         html = html.replace('<!--' + k + '-->', tag + '\n' + body + '</script>')
