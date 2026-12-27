@@ -101,8 +101,8 @@ function timeShow() {
 (function timeSetting() {
   const kept = LS.get('timeRate', null); if (Number.isFinite(kept) && kept >= 0 && kept <= TIME_MAX) T.timeScale = kept * 60;
   const d = document.createElement('div'); d.id = 'timeSet';
-  d.innerHTML = '<p class="small" style="margin:14px 0 6px">Speed of time, playing alone</p><div class="row" role="group" aria-label="Speed of time" style="margin-top:0">' + TIME_STEPS.map(([n, r]) => '<button type="button" data-trate="' + r + '">' + n + '</button>').join('') + '</div><input type="range" id="sTime" min="0" max="1000" step="1" aria-label="Any speed, from standing still to a day in ten seconds" style="width:100%;margin:0;min-height:44px"><p class="small" id="timeWords" role="status" style="margin:0"></p>';
-  $('sOpen').closest('.row').after(d);   // in Settings: right under "Open with"
+  d.innerHTML = '<div class="mnG" role="group" aria-label="Speed of time">' + TIME_STEPS.map(([n, r]) => '<button type="button" data-trate="' + r + '">' + n + '</button>').join('') + '</div><input type="range" id="sTime" min="0" max="1000" step="1" aria-label="Any speed, from standing still to a day in ten seconds" style="width:100%;margin:0;min-height:44px"><p class="now" id="timeWords" role="status"></p>';
+  $('timeBox').appendChild(d);   // the menu, Controls
   d.querySelectorAll('[data-trate]').forEach(b => b.onclick = () => timeRate(+b.dataset.trate));
   $('sTime').oninput = e => { const p = +e.target.value, near = TIME_STEPS.find(x => Math.abs(timePos(x[1]) - p) <= 9); timeRate(near ? near[1] : timeAt(p)); };
   document.addEventListener('input', e => { if (e.target.id === 'tw_timeScale') { LS.set('timeRate', null); setTimeout(timeShow, 0); } });   // the dev tweak of the same thing

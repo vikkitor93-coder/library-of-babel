@@ -21,7 +21,7 @@ const ledSmooth = t => t * t * (3 - 2 * t);
 // ---------- the book itself ----------
 function ledMat(color, tex, rough, metal, own) { return matFor({ color, tex, text: '', params: {}, mat: Object.assign({ rough, metal, emissive: '#000000', emi: 0, opacity: 1 }, own ? { own } : {}) }, { loose: true }).m; }   // own: a material of its own (the same shader)
 // at night the ledger is read as if by a small lamp: a floor on its brightness and a warmer tint, on the ledger and the book in your hands only
-function ledLamp(rig) { const k = Math.max(0, Math.min(1, 1 - (LK.day == null ? 1 : LK.day))); if (rig.lamp === k) return; rig.lamp = k; for (const [m, f] of [[rig.M.paper, 0.34], [rig.M.leather, 0.2], [rig.M.skin, 0.14], [rig.M.nail, 0.14]]) { m.emissive.set('#ffd9a8'); m.lk.uFin2.value.z = k * f; } }
+function ledLamp(rig) { const k = Math.max(0, Math.min(1, 1 - (LK.day == null ? 1 : LK.day))); if (rig.lamp === k) return; rig.lamp = k; for (const [m, f] of [[rig.M.paper, 0.34], [rig.M.leaf, 0.34], [rig.M.leather, 0.2], [rig.M.skin, 0.14], [rig.M.nail, 0.14]]) { m.emissive.set('#ffd9a8'); m.lk.uFin2.value.z = k * f; } }
 function ledMetres(g) { // the leather grain lies on the mesh uv, in metres (as on the library's books)
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) { const x = Math.abs(n.getX(i)), y = Math.abs(n.getY(i)), z = Math.abs(n.getZ(i)); if (z >= x && z >= y) uv.setXY(i, p.getX(i), p.getY(i)); else if (x >= y) uv.setXY(i, p.getZ(i), p.getY(i)); else uv.setXY(i, p.getX(i), p.getZ(i)); }
@@ -41,7 +41,7 @@ function ledHand(M, side) { // a hand holding a corner from below: the thumb on 
 }
 function ledRig(o) {
   const { W, H, T, B, G } = o, P = GEO.props, root = new THREE.Group();
-  const M = { leather: ledMat('#ffffff', 'leather', 0.42, 0, 'ledger'), gilt: ledMat('#ffffff', 'gilt', 0.34, 1), paper: ledMat('#f6f3ec', 'none', 0.92, 0, 'ledger'), red: ledMat('#8e2620', 'none', 0.72, 0), skin: ledMat('#d39f82', 'none', 0.55, 0, 'ledger'), nail: ledMat('#efcfc4', 'none', 0.3, 0, 'ledger'), sleeve: ledMat('#f2f1ee', 'linen', 0.95, 0) };
+  const M = { leather: ledMat('#ffffff', 'leather', 0.42, 0, 'ledger'), gilt: ledMat('#ffffff', 'gilt', 0.34, 1), paper: ledMat('#f6f3ec', 'none', 0.92, 0, 'ledger'), leaf: ledMat('#f6f3ec', 'none', 0.92, 0, 'leaf'), red: ledMat('#8e2620', 'none', 0.72, 0), skin: ledMat('#d39f82', 'none', 0.55, 0, 'ledger'), nail: ledMat('#efcfc4', 'none', 0.3, 0, 'ledger'), sleeve: ledMat('#f2f1ee', 'linen', 0.95, 0) };
   const zTop = x => { x = Math.abs(x); return x >= G ? T : 0.006 + (T - 0.006) * Math.sin(Math.PI / 2 * x / G); };   // the top page dips into the gutter
   const xs = [0, 0.003, 0.0065, 0.010, 0.014, G];
   const half = s => {
@@ -79,7 +79,7 @@ function ledRig(o) {
   }
   // a leaf being turned: two single-sided sheets back to back (no two-sided shader), turning about the top of the pages at the spine
   const leaf = new THREE.Group(), lf = new THREE.PlaneGeometry(W - G, H); lf.translate((W + G) / 2, 0, 0.0009); const lb = lf.clone(); lb.rotateY(Math.PI); lb.translate(W + G, 0, 0.0018);
-  ledMesh(lf, M.paper, leaf); ledMesh(lb, M.paper, leaf); leaf.position.z = T + 0.0011; leaf.visible = false; root.add(leaf);
+  ledMesh(lf, M.leaf, leaf); ledMesh(lb, M.leaf, leaf); M.paper.lk.uThin.value.set(3, 0.7); M.leaf.lk.uThin.value.set(3, 0.9); leaf.position.z = T + 0.0011; leaf.visible = false; root.add(leaf);
   const hands = [ledHand(M, 1), ledHand(M, -1)]; root.add(hands[0], hands[1]);
   root.scale.setScalar(LEDG.K); root.visible = false; root.matrixAutoUpdate = true;
   const rig = { o, root, right, left, leftIn, spG, tabs, leaf, hands, M, fold: -1, ink: {}, pool: [] };
@@ -200,6 +200,13 @@ function ledInkFrame(rig, show, pages, t, paint) {
     const c = up ? rig.ink.R : rig.ink.L, e = up ? (qF && [qF[1], qF[2]]) : (qB && [qB[0], qB[3]]);   // the page under the leaf shows only beyond the leaf's edge
     if (c && c.Hi && e) { const p = e.map(x => ledApplyH(c.Hi, x[0], x[1])), at = v => p[0][0] + (p[1][0] - p[0][0]) * (v - p[0][1]) / ((p[1][1] - p[0][1]) || 1e-6), u0 = at(0), u1 = at(c.h); ledClip(c, up ? [[u0, 0], [c.w, 0], [c.w, c.h], [u1, c.h]] : [[0, 0], [u0, 0], [u1, c.h], [0, c.h]]); }
   } else { ledSetQuad(rig.ink.F, null); ledSetQuad(rig.ink.B, null); }
+  const see = !t && rig.root.visible && SHADE.thin ? shadeThrough(rig.root) : 0, one = LEDG.two || rig !== LEDG.rig ? -1 : LEDG.page % 2; ledGhost(rig, 'X', see && one !== 0 ? pages[1] : null, 1, see, M, paint); ledGhost(rig, 'Y', see && one !== 1 && rig === LEDG.rig ? pages[0] : null, -1, see, M, paint);
+}
+// With a lamp behind it a page lets a little of the print on its other side through, the wrong way round (the switch "Light through paper and cloth", shade.js). s: 1 the right page, -1 the left. That side is
+// written once, on a canvas of its own, when it is first seen; how strongly it shows follows the light
+function ledGhost(rig, role, page, s, k, M, paint) {
+  let c = rig.ink[role]; if (page == null || k < 0.012 || page + s < 0) { if (c && c.on) ledSetQuad(c, null); return; } const { W, H, G, T } = rig.o, z = T + 0.0002, a = s > 0 ? W : -G, b = s > 0 ? G : -W, q = ledProject(M, [[a, H / 2, z], [b, H / 2, z], [b, -H / 2, z], [a, -H / 2, z]]);
+  c = ledInk(rig, role); if (c.page !== page + s || c.ver < (rig.stale || 0) || ledResized(c, q)) ledDrawInto(c, page + s, q, rig, 'B', paint); ledSetQuad(c, q); ledClip(c, null); const o = k.toFixed(2); if (c.see !== o) c.el.style.opacity = c.see = o;
 }
 function ledPaint(g, P) { ledPaper(g, P); const f = LDP[LD_PAGES[P.page]]; if (f) f(g, P); if (P.side === 1 && P.rig.o.tab) ledTabs(g, P); }
 

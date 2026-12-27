@@ -38,14 +38,14 @@
   setInterval(() => {
     if (going) return; if (box && (sheetOpen() || GOOD.box || performance.now() > until && !FP.on || FP.on && FP.view !== 'home')) { away(); return; }
     if (!K.next || shown === K.next || !calm() || FP.on && full === innerWidth + 'x' + innerHeight) return; shown = K.next; until = performance.now() + 20000;
-    if (input.mouseLook) say('A new version is ready. You find it in the Menu.'); else { say('A new version is ready.', [['Load it', swap, true], ['Later', away]]); if (!fits) { away(); shown = ''; full = innerWidth + 'x' + innerHeight; } }
+    if (input.mouseLook) say('A new version is ready. You find it in the Menu, About.'); else { say('A new version is ready.', [['Load it', swap, true], ['Later', away]]); if (!fits) { away(); shown = ''; full = innerWidth + 'x' + innerHeight; } }
   }, 700);
   // ---------- the line in the menu ----------
-  const line = document.createElement('div'); line.id = 'keepLine'; line.className = 'row'; $('sndBox').after(line); let act = null, was = '';
+  const line = document.createElement('div'); line.id = 'keepLine'; line.className = 'row'; $('keepBoxLine').appendChild(line); let act = null, was = '';
   function draw() {
     const mb = Math.max(1, Math.round(K.bytes / 1e6)), s = K.next ? ['A new version is ready.', 'Load it', () => { closeAll(); swap(); }] : !K.able ? null : K.off ? ['Not kept on this device. The game comes from the net each time.', 'Keep it here', () => K.set(true)]
       : K.state === 'coming' ? ['The game is being kept on this device\u2026'] : K.bytes ? ['Kept on this device: ' + mb + ' MB. It opens at once, and without the net.', 'Remove', () => K.set(false)] : null;
-    const key = JSON.stringify(s); if (key === was) return; was = key; line.innerHTML = ''; line.classList.toggle('hidden', !s); if (!s) return; act = s[2]; const p = document.createElement('p'); p.className = 'small'; p.textContent = s[0]; line.appendChild(p);
+    const key = JSON.stringify(s); if (key === was) return; was = key; line.innerHTML = ''; line.classList.toggle('hidden', !s); if (!s) return; act = s[2]; const p = document.createElement('p'); p.className = 'now'; p.textContent = s[0]; line.appendChild(p);
     if (s[1]) { const b = document.createElement('button'); b.type = 'button'; b.id = 'keepAct'; b.textContent = s[1]; b.onclick = () => { b.disabled = true; act(); }; line.appendChild(b); }
   }
   K.on(draw); draw(); K.swap = swap; K.calm = calm;
