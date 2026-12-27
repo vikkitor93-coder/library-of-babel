@@ -124,11 +124,11 @@ var LOBBY = (function () {
       const oF = open('far'), oN = open('near');
       wall(surf('far', [MAIN.x0, 0, MAIN.z0], [1, 0, 0], [0, 1, 0], W0, H), W0, oF); wall(surf('near', [MAIN.x1, 0, MAIN.z1], [-1, 0, 0], [0, 1, 0], W0, H), W0, oN);
       wall(surf('left', [MAIN.x0, 0, MAIN.z1], [0, 0, -1], [0, 1, 0], D0, H), D0, []); wall(surf('right', [MAIN.x1, 0, MAIN.z0], [0, 0, 1], [0, 1, 0], D0, H), D0, aR);
-      yield; M = M4(0, 0, MAIN.z0, 0); dress(W0, oF); yield; for (const x of [-2.15, 2.15]) { pilaster(x, 0.5, true); yield; } for (const x of [-5.72, 5.72]) pilaster(x, 0.5);   // (the first one in pieces: here the code runs for the first time, and slowly)
-      yield; M = M4(0, 0, MAIN.z1, 180); dress(W0, oN); for (const x of [-1.6, 1.6]) pilaster(x, 0.5, true); for (const x of [-5.72, 5.72]) pilaster(x, 0.5);
-      yield; M = M4(MAIN.x0, 0, 0, 90); dress(D0, []); for (const x of [-2.0, 2.0]) pilaster(x, 0.5, true); for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
-      yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); for (const x of [-2.0, 2.0]) pilaster(x, 0.5, true); for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
-      yield; M = null; for (const z of [-3.5, 0, 3.5]) beamX(z, MAIN.x0, MAIN.x1); yield; for (const x of [-2, 2]) beamZ(x, MAIN.z0, MAIN.z1); yield; for (const x of [-4, 4]) strip(x, -6.5, 6.5); for (const z of [-5.25, -1.75, 1.75, 5.25]) pendant(0, 3.8, z);
+      yield; M = M4(0, 0, MAIN.z0, 0); dress(W0, oF); yield; for (const x of [-2.15, 2.15]) { pilaster(x, 0.5, true); yield; } for (const x of [-5.72, 5.72]) { pilaster(x, 0.5); yield; }
+      yield; M = M4(0, 0, MAIN.z1, 180); dress(W0, oN); yield; for (const x of [-1.6, 1.6]) { pilaster(x, 0.5, true); yield; } for (const x of [-5.72, 5.72]) { pilaster(x, 0.5); yield; }
+      yield; M = M4(MAIN.x0, 0, 0, 90); dress(D0, []); yield; for (const x of [-2.0, 2.0]) { pilaster(x, 0.5, true); yield; } for (const x of [-6.72, 6.72]) { pilaster(x, 0.5); yield; }
+      yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); yield; for (const x of [-2.0, 2.0]) { pilaster(x, 0.5, true); yield; } for (const x of [-6.72, 6.72]) { pilaster(x, 0.5); yield; }
+      M = null; for (const z of [-3.5, 0, 3.5]) { beamX(z, MAIN.x0, MAIN.x1); yield; } for (const x of [-2, 2]) beamZ(x, MAIN.z0, MAIN.z1); yield; for (const x of [-4, 4]) strip(x, -6.5, 6.5); for (const z of [-5.25, -1.75, 1.75, 5.25]) pendant(0, 3.8, z);
       yield;   // the clock and the day over the bench
       M = M4(MAIN.x0, 0, 0, 90); id = 'clock'; { const q = GEO.types.clock({ params: {} }, [0.72, 0.72, 0.05]); for (const p of q) { p.geo.translate(0, 2.62, 0.055); if (p.finish === 'clock') { const g = soup(p.geo), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] = 0.25 + U[i + 1] * 0.75; add(g, 'clock', { keep: true }); } else if (p.finish === 'steel') add(p.geo, 'steel'); } }
       add(cbox(1.02, 0.17, 0.03, 0.004, 0, 1.98, 0.02), 'steel'); { const g = quad(1.0, 0.15, 0, 1.98, 0.0365), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] *= 0.15; add(g, 'clock', { keep: true }); }
@@ -148,12 +148,12 @@ var LOBBY = (function () {
       const dN = [{ u: W1 / 2, w: DOOR.w, spring: DOOR.spring }];
       wall(surf('gfar', [GAL.x0, 0, GAL.z0], [1, 0, 0], [0, 1, 0], W1, H), W1, []); wall(surf('gnear', [GAL.x1, 0, GAL.z1], [-1, 0, 0], [0, 1, 0], W1, H), W1, dN);
       wall(surf('gwest', [GAL.x0, 0, GAL.z1], [0, 0, -1], [0, 1, 0], D1, H), D1, aW); wall(surf('geast', [GAL.x1, 0, GAL.z0], [0, 0, 1], [0, 1, 0], D1, H), D1, []);
-      M = M4(xc, 0, GAL.z0, 0); dress(W1, []); frames([[-1.25, 0], [1.25, 1]]);
-      yield; id = 'gallery'; M = M4(GAL.x1, 0, 0, -90); dress(D1, []); frames([[-5.6, 2], [-3.36, 3], [-1.12, 4], [1.12, 5], [3.36, 6], [5.6, 7]]);
-      yield; id = 'gallery'; M = M4(xc, 0, GAL.z1, 180); dress(W1, dN); M = M4(GAL.x0, 0, 0, 90); dress(D1, aW); frames([[-5.55, 8], [-3.05, 9], [3.05, 10], [5.55, 11]]);
+      M = M4(xc, 0, GAL.z0, 0); dress(W1, []); yield* frames([[-1.25, 0], [1.25, 1]]);
+      yield; id = 'gallery'; M = M4(GAL.x1, 0, 0, -90); dress(D1, []); yield* frames([[-5.6, 2], [-3.36, 3], [-1.12, 4], [1.12, 5], [3.36, 6], [5.6, 7]]);
+      yield; id = 'gallery'; M = M4(xc, 0, GAL.z1, 180); dress(W1, dN); yield; M = M4(GAL.x0, 0, 0, 90); dress(D1, aW); yield* frames([[-5.55, 8], [-3.05, 9], [3.05, 10], [5.55, 11]]);
       yield; id = 'gallery'; M = null; for (const z of [-4.2, -1.4, 1.4, 4.2]) beamX(z, GAL.x0, GAL.x1); strip(xc, -6.4, 6.4);
       id = 'next'; M = M4(xc, 0, GAL.z1, 180); doorway('next'); M = null; }
-    function frames(list) { for (const [x0, i] of list) { id = 'pic' + i; const x = x0 + (T.find(t => t.id === id) || { x: 0 }).x; const y = PICY, w = PIC;
+    function* frames(list) { for (const [x0, i] of list) { yield; id = 'pic' + i; const x = x0 + (T.find(t => t.id === id) || { x: 0 }).x; const y = PICY, w = PIC;
       add(mould(rect(w, w, x, y), [[-0.004, 0.012], [-0.004, 0.03], [0.004, 0.036], [0.03, 0.036], [0.036, 0.03], [0.036, 0.0]], { closed: true }), 'steel'); const g = new THREE.PlaneGeometry(w, w, 6, 6).toNonIndexed().translate(x, y, 0.014); add(g, 'art', { keep: true, art: i });
       add(cbox(1.08, 0.21, 0.012, 0.002, x, y - w / 2 - 0.2, 0.006, 'k'), 'white'); add(quad(1.06, 0.199, x, y - w / 2 - 0.2, 0.0128), 'art', { keep: true, art: i, label: true });
       const ly = y + w / 2 + 0.2; add([tube(bend([[x, ly - 0.02, 0], [x, ly + 0.08, 0.1], [x, ly + 0.05, 0.27]], 0.06, 3), 0.007, 6), tube([[x - 0.27, ly + 0.045, 0.28], [x + 0.27, ly + 0.045, 0.28]], 0.021, 8, { cap: 1 }), cbox(0.07, 0.05, 0.012, 0.003, x, ly - 0.02, 0.006, 'k')], 'steel'); add(flat([x - 0.25, ly + 0.021, 0.292], [0.5, 0, 0], [0, 0, -0.026]).applyMatrix4(new THREE.Matrix4()), 'lamp'); faceDown(parts[parts.length - 1].g); lamp(x, ly + 0.012, 0.285, 0.05, 0.62, { spot: true, w: 0.5, n: M ? new THREE.Vector3(0, -0.80, -0.60).transformDirection(M).toArray() : null, along: new THREE.Vector3(1, 0, 0).transformDirection(M).toArray() });

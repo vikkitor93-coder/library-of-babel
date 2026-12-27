@@ -7,7 +7,8 @@ function faceMM(g, w, h, mw, mh, draw) { g.save(); g.setTransform(w / mw, 0, 0, 
 // honed marble under engraved letters: a piece of the real marble picture once it is loaded, else a soft plain ground
 function faceMarble(g, mw, mh, ox, oy) {
   g.fillStyle = '#ece9e3'; g.fillRect(0, 0, mw, mh); const t = typeof LK !== 'undefined' && LK.TEX && LK.TEX.marble, im = t && t.image; if (!im || !im.width) return;
-  const k = im.width / 3200, sw = mw * k, sh = mh * k; try { g.drawImage(im, ox * im.width % Math.max(1, im.width - sw), oy * im.height % Math.max(1, im.height - sh), sw, sh, 0, 0, mw, mh); } catch (e) { }
+  const k = im.width / 3200, sw = mw * k, sh = mh * k, sx = ox * im.width % Math.max(1, im.width - sw), sy = oy * im.height % Math.max(1, im.height - sh); g.save();
+  try { if (t.flipY) g.drawImage(im, sx, sy, sw, sh, 0, 0, mw, mh); else { g.translate(0, mh); g.scale(1, -1); g.drawImage(im, sx, im.height - sy - sh, sw, sh, 0, 0, mw, mh); } } catch (e) { } g.restore();      // it may be kept upside down (look.js)
 }
 // letters cut into stone and painted: dark inside, darker under the upper edge, a thin light line on the lower one. align: left, center
 let faceTmp = null;
