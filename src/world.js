@@ -225,7 +225,7 @@ function* libSteps(first) {
   lkUniforms(TPL); yield* farSteps(first); PART.geo = null; yield;
   COL.boxes = solidBoxes(TPL); COL.doors = doorBoxes(TPL); COL.key = '';
   EDGE.key = '';
-  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); yield; if (!first || !later('aim', () => inPieces(sphereSteps(), 'world', null, 'aim'))) yield* sphereSteps(); if (first && later('people', npcLater)) NPC.hold = true; else if (typeof npcRebuild === 'function') { NPC.hold = false; yield* npcShapes(); npcRebuild(); } shadeWarm(); yield 'draw';
+  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); yield; if (!first || !later('aim', () => inPieces(sphereSteps(), 'world', null, 'aim'))) yield* sphereSteps(); if (first && later('people', npcLater)) NPC.hold = true; else if (typeof npcRebuild === 'function') { NPC.hold = false; yield* npcShapes(); npcRebuild(); } if (!first || !later('shadows', shadeReady)) shadeWarm(); yield 'draw';
   if (!first || Math.abs(st.z) > wallZ() || !later('mirror', () => inPieces(mirrorSteps(true), 'world', null, 'mirror'))) yield* mirrorSteps();
 }
 // how far each shape reaches, before the first look at what he aims at asks for all of them at once

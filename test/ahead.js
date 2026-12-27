@@ -50,6 +50,7 @@ const VIEW = PC ? { viewport: { width: 1280, height: 800 } } : { viewport: { wid
     for (const t of [500, 1500]) { const p = await open({ cpu: 3, ls: { state: { lob: true, been: false, v: 1 } } }).catch(() => null); if (!p) continue; await ready(p); await wait(p, t); await p.evaluate(() => { FP.goal = 'library'; }); await tap(p, 'fpIn'); await drawn(p, `the lobby is made first, and he goes into the library (${t} ms)`, INLIB); await shut(p); }
   });
   await part('back', async () => {
+    { const q = await open({ cpu: 2, driver: [1000, 120] }); await ready(q); await tap(q, 'fpIn'); await drawn(q, 'tapped at once: in the library', INLIB); ok('the soft shadows did not hold up the way in: made after it', await until(q, () => BabelShade.made[0] === 2 && BabelStart.marks.some(m => m[0] === 'shadows made')), await q.evaluate(() => [BabelShade.made, BabelStart.marks])); await shut(q); }
     const p = await open({ cpu: 4 }); await ready(p); await wait(p, 500); await tap(p, 'fpIn'); await until(p, () => !!document.getElementById('wayBack') && BabelStart.step === 'building'); await tap(p, 'wayBack'); await wait(p, 200); ok('back on the first screen while it is being made', await p.evaluate(() => FP.on && !BabelStart.done)); ok('it goes on behind it', await until(p, DONE), await info(p)); ok('he stays there', await p.evaluate(() => FP.on)); await tap(p, 'fpIn'); ok('then at once', await drawn(p, 'a tap', INLIB) < 500);
     await tap(p, 'bFront'); await wait(p, 1500); ok('coming back makes nothing anew', await p.evaluate(() => BabelAhead.state === 'done')); await shut(p);
     // closed in the middle: no start that broke off, nothing held against it
@@ -81,7 +82,6 @@ const VIEW = PC ? { viewport: { width: 1280, height: 800 } } : { viewport: { wid
     // the goals: ready in half a second, no stop he would feel while he reads, and tapped at once never slower than the page that is out
     const m = (k, w = 'new') => med((rows[k] || {})[w] || [0]); ok('tapped after 7 s: inside within half a second', m('after 7 s: library') <= 500 && m('after 7 s: lobby') <= 500, [m('after 7 s: library'), m('after 7 s: lobby')]); ok('no stop over 100 ms on the first screen', m('stop while he looks at the first screen') <= 100, m('stop while he looks at the first screen'));
     if (pages.length > 1) for (const k of ['at once: library', 'at once: lobby', 'lobby to library', 'library to lobby']) ok(k + ': not slower than the page that is out', m(k) <= m(k, 'old') * 1.1 + 30, [m(k), m(k, 'old')]);
-    for (const k of ['stop while he looks at the first screen', 'after 7 s: library', 'after 7 s: lobby']) ok('PROBE ' + k + ' new/released ' + pages.map(([w]) => med(rows[k][w] || [0])).join('/') + ' each ' + JSON.stringify(pages.map(([w]) => rows[k][w])), false);
   });
   ok('no errors', !errs.length, errs.slice(0, 3).join(' / ')); await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error('FAILED', e); process.exit(2); });
