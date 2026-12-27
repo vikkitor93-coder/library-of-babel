@@ -1,4 +1,5 @@
 // The library's edges, on a 412x905 phone with real touches. ONLY=quick,books,walls,stairs,fall,jag,map,misc,shots runs parts.
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const route = r => { const u = r.request().url();

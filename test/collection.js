@@ -1,6 +1,7 @@
 // A collection of books for friends and family (src/coll.js, coll-app.js): choose, a file with and without a password, a private link, receive on another empty
 // device, update, just look, every failure, nothing private in what is packed, the key never in a request. The store is the stand-in of test/share.js.
 //     tools/locked.sh node test/collection.js      SIZE=phone or pc   ONLY=give,link,file,update,bad,dev   PICS=<folder>: pictures coll-*.png
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), zlib = require('zlib');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'build', 'coll-site'), APPFILE = path.join(ROOT, 'build', 'coll-app.html'), STORE = 'https://store.test';
 const SITE = 'https://tester.github.io/library-of-Babel/', DEV = SITE + 'dev/', APP = 'https://app.test/', PICS = process.env.PICS;

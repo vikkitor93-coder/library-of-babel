@@ -1,4 +1,5 @@
 // Teleport paths under CPU throttling: long tasks on the main thread, time to finish, errors
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'); const RATE = +(process.argv[2] || 6), NOREN = process.argv.includes('norender');
 const route = r => { const u = r.request().url();

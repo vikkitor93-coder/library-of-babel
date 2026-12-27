@@ -11,6 +11,8 @@
 ^src/(front|lobby)\.js$              : place
 ^src/(app|look|start|store)\.js$     : place keep
 ^src/guide(-data|-steps)?\.(js|css)$   : guide first first-fit immersive ui notes profile-keys
+^src/menu\.(js|css)$|^test/menu(kit)?\.js$ : menu guide ui first door immersive profile-phone names coll-phone sound time-speed
+^src/(shell\.html|profile|time|sound|map|app|speed|keep-app|ruleboard)(\.js)? : menu
 ^test/guide\.js$                       : guide
 ^src/(shell\.html|ledger-pages\.js|lobby\.js|play\.js) : guide
 ^src/notes\.js$                         : notes titles lobbyclick body-say mp-first lens ui hover

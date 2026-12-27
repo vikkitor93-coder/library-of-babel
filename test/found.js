@@ -1,6 +1,7 @@
 // "Found by visitors" on the page, on a phone and on a PC, against the real store code (servers/share/worker.js) with a KV in memory: the row, the list,
 // sending a book in, reading and walking to one, reporting, the desk, the lobby's shelf, and a store that is away or does not know the collection.
 //     tools/locked.sh node test/found.js            ONLY=first,page,send,desk,real,lobby,away   SIZE=phone or pc   PICS=<folder>: pictures found-*.png
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'build', 'found-site'), PLAIN = path.join(ROOT, 'build', 'found-app.html'), WEB = 'https://vikkitor93-coder.github.io', SITE = WEB + '/library-of-babel/', STORE = 'https://store.test', KEY = 'made-up-key-0123456789', PICS = process.env.PICS || '';
 cp.execFileSync('python3', [path.join(ROOT, 'build.py'), '--site', OUT, '--store', STORE, '--live', ''], { stdio: 'ignore' }); cp.execFileSync('python3', [path.join(ROOT, 'build.py'), PLAIN], { stdio: 'ignore' });

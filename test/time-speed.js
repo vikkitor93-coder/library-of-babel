@@ -1,5 +1,6 @@
 // time: the lobby's clock on real time against a pretend server, the library's own time beside it, and the setting "Speed of time"
 //   tools/locked.sh node test/time-speed.js [html]        ONLY=lobby,old,speed   PICS=<dir> also writes the pictures
+require('./menukit');
 const { chromium } = require('./node_modules/playwright'), fs = require('fs'), path = require('path'); const HTML = process.argv[2] || path.join(__dirname, '../build/index.html'), NM = path.join(__dirname, 'node_modules'), PICS = process.env.PICS;
 let bad = 0; const ok = (n, c, i) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? '  ' + JSON.stringify(i) : '')); if (!c) bad++; };
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, part = n => !ONLY || ONLY.includes(n);
@@ -65,7 +66,7 @@ const server = a => {
     await slide(1000); s = await state(); ok('the slider\u2019s end: a day in 10 seconds', Math.abs(s.rate - 144) < 1e-6 && s.words === 'A day lasts 10 seconds.', s);
     await slide(0); const a = await state(); await q.W(1500); s = await state(); ok('its start: time stands still', s.rate === 0 && s.t === a.t && s.words === 'Time stands still.', s);
     await press('Real time'); await q.library(); s = await state(); ok('kept on the device', Math.abs(s.rate - 1 / 60) < 1e-9 && s.on.join() === 'Real time', s);
-    await q.E(() => { document.getElementById('bMenu').click(); document.getElementById('timeSet').scrollIntoView({ block: 'center' }); }); await q.W(900);
+    await q.E(() => { document.getElementById('bMenu').click(); BabelMenu.see('#timeSet'); }); await q.W(900);
     if (PICS) { fs.mkdirSync(PICS, { recursive: true }); await q.p.screenshot({ path: path.join(PICS, 'time-setting.png') }); }
     const fit = await q.E(() => { const c = document.getElementById('timeSet'), r = c.getBoundingClientRect(); return { wide: c.scrollWidth <= c.clientWidth + 1, h: Math.round(r.height), px: Math.min(...[...c.querySelectorAll('button, p')].map(e => parseFloat(getComputedStyle(e).fontSize))) }; }); ok('the block fits a small screen, letters of 11 px or more', fit.wide && fit.px >= 11, fit);
     await q.E(() => { document.querySelector('#menu [data-close]').click(); BabelTests.st.paused = false; }); await press('Usual');

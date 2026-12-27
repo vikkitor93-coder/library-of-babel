@@ -1,5 +1,6 @@
 // The lobby: arriving, the bookcases, reading, going to a book's real place, the way back, doors, desks, the table, the gallery (with a stand-in for the store), phone and PC.
 //   HTML=<abs>/build/index.html tools/locked.sh node test/lobby.js          (ONLY=a,b ... runs only those parts; SIZE=phone or pc)
+require('./menukit');
 const { chromium } = require('./node_modules/playwright'), fs = require('fs'), path = require('path'); const HTML = process.env.HTML || path.join(__dirname, '../build/index.html'), NM = path.join(__dirname, 'node_modules'), ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, part = n => !ONLY || ONLY.includes(n);
 const lobGal = m => m[0] > 6.3; let fails = 0, tag = ''; const ok = (n, c, i) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + tag + n + (i != null ? '  (' + (typeof i === 'string' ? i : JSON.stringify(i)) + ')' : '')); };
 // the store's stand-in (n-store/SETUP.md): what hangs there is set by the test

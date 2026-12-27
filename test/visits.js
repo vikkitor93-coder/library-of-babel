@@ -69,7 +69,7 @@ const WANT = (process.argv[2] || 'phone,pc').split(',');
     // the switch and what is kept
     const kept = await v.stored();
     ok(T + 'nothing on the device for the count: no cookie, no key of its own', !kept.cookie && !kept.local.concat(kept.session, kept.dbs).some(x => /count|visit/i.test(x)), kept);
-    await v.p.evaluate(() => document.getElementById('bMenu').click());
+    await v.p.evaluate(() => { document.getElementById('bMenu').click(); BabelMenu.see('#sCount'); });
     ok(T + 'the settings say it, switched on', await v.p.evaluate(() => { const b = document.getElementById('sCount'); return !!b.offsetParent && b.checked && !b.disabled && b.parentElement.textContent.includes('no cookies, nothing about you'); }));
     await v.p.evaluate(() => { const b = document.getElementById('sCount'); b.click(); }); k = v.sent.length; await v.play(400); await v.vis('hidden'); await v.p.evaluate(() => dispatchEvent(new Event('pagehide')));
     ok(T + 'switched off: not a message more', v.sent.length === k, v.sent.slice(k).map(x => x.m));

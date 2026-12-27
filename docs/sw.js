@@ -6,7 +6,7 @@
 //   and is never kept.
 // - KEEP false is the emergency switch (build.py --keep-off): this file then takes away every store and itself.
 'use strict';
-const VER = '5c1edc2837', NO = +'3', KEEP = 'yes' === 'yes', FILES = JSON.parse('[["./", 1066498, "f108d234d90f31fe3296a064a8987b7b"], ["vendor/three.018ae7a581.js", 636675, "018ae7a581a72ae293ebab46949ab992"], ["a/game.1e1e8e540c.js", 2963423, "1e1e8e540c627d084147208b1712fa4c"], ["a/art.2e59599d0b.js", 2820959, "2e59599d0bf9080ae3223a30c64a8f28"]]'), NAME = 'babel-keep-', MARK = './kept.json', BASE = new URL('./', self.location.href);
+const VER = '975f05fe0e', NO = +'3', KEEP = 'yes' === 'yes', FILES = JSON.parse('[["./", 1105117, "ebb48a423c86c1161aeb0ade460119c4"], ["vendor/three.018ae7a581.js", 636675, "018ae7a581a72ae293ebab46949ab992"], ["a/game.5492c86a84.js", 2977256, "5492c86a8448a1a6a2eab8bfa9593d73"], ["a/art.2e59599d0b.js", 2820959, "2e59599d0bf9080ae3223a30c64a8f28"]]'), NAME = 'babel-keep-', MARK = './kept.json', BASE = new URL('./', self.location.href);
 const names = async () => (await caches.keys()).filter(k => k.startsWith(NAME));
 const mark = async n => { try { const r = await (await caches.open(n)).match(MARK); return r ? await r.json() : null; } catch (e) { return null; } };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');

@@ -90,6 +90,14 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 <symbol id="i-guide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.4c-.8.4-1.2 1-1.2 2M12 16.9h.1"/></symbol>
 <symbol id="i-start" viewBox="0 0 24 24"><path d="M5 5v14M19 12H9M13 7.5 8.5 12l4.5 4.5"/></symbol>
 <symbol id="i-use" viewBox="0 0 24 24"><path d="M9.2 13.4V5.3a1.55 1.55 0 0 1 3.1 0v5.2l4.7.9a2.2 2.2 0 0 1 1.8 2.5l-.5 3.4a4 4 0 0 1-4 3.4h-1.7a4.2 4.2 0 0 1-3.3-1.6l-3.6-4.5a1.45 1.45 0 0 1 2.1-2z"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.6h3.6L12.4 5v14l-4.8-4.6H4zM15.6 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></symbol>
+<symbol id="i-me" viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 19.6c.7-4 3.5-5.9 7.2-5.9s6.5 1.9 7.2 5.9"/></symbol>
+<symbol id="i-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 11.2v5M12 7.8v.1"/></symbol>
+<symbol id="i-dials" viewBox="0 0 24 24"><path d="M4 7.5h8.5M17 7.5h3M4 16.5h3M11.5 16.5H20"/><circle cx="14.7" cy="7.5" r="2.2"/><circle cx="9.2" cy="16.5" r="2.2"/></symbol>
+<symbol id="i-net" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4M12 3.8c-4.6 4.7-4.6 11.7 0 16.4M12 3.8c4.6 4.7 4.6 11.7 0 16.4"/></symbol>
+<symbol id="i-go" viewBox="0 0 24 24"><path d="M8 5.5 18.5 12 8 18.5z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5l1.2-4.6L16.3 4.3l3.4 3.4L9.1 18.3zM14 6.6l3.4 3.4"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M5 11.5v8h14v-8M12 15V4.5M8 8.2l4-3.8 4 3.8"/></symbol>
 </defs></svg>
 
 <style>
@@ -493,31 +501,77 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 <!-- menu -->
 <style>
 .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px}
-#hereFull{font:400 15px/1.75 var(--cond);letter-spacing:.015em}#hereFull .small{font:inherit}
 .bm-row{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.bm-row:first-child{border-top:0}.bm-row>div{flex:1;font-size:13px;line-height:1.4;color:var(--mute);overflow-wrap:anywhere}.bm-row.sub{padding-left:14px}.bm-row .ib{padding:0;display:grid;place-items:center}.bm-row .ib .i{width:19px;height:19px}.bm-row b{font:500 16px/1.3 var(--cond);color:var(--ink)}
 .dims,.dims tbody{display:block}.dims tr{display:block;padding:9px 0;border-top:1px solid var(--line)}.dims tr:first-child{border-top:0;padding-top:0}.dims td{display:block}.dims td:first-child{font:500 16px/1.3 var(--cond);color:var(--ink)}.dims td:nth-child(2){color:var(--ink)}.dims td:last-child:not(:first-child){font-style:italic;font-size:13px}
-#qualSel,#farSel{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#qualSel button,#farSel button{padding:2px 6px}#farSel button{min-height:50px}#farSel small{display:block;font-size:12px;line-height:14px;opacity:.8}#farSel small:empty{display:none}
-#bPhoto{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:11px}#bPhoto .i{color:var(--ox)}
 @media (min-width:700px){.dims tr{display:grid;grid-template-columns:150px 1fr;column-gap:16px}.dims td:first-child{grid-row:1/3}.dims td:last-child:not(:first-child){grid-column:2}}
 </style>
-<section id="menu" class="sheet hidden" aria-label="Menu">
-  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2 id="menuTitle">Library of Babel</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+<section id="menu" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Menu">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2 id="menuTitle">Library of Babel</h2><div id="mnTop"><div id="hereFull"></div><button type="button" id="bmHere" aria-label="Bookmark this place"><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg><span>Bookmark<i> here</i></span></button></div><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
   <div class="sh-body">
-    <button type="button" id="bFront"><b>First screen</b><span>Where you were, the books worth reading, and a line to write in</span></button>
-    <div class="card"><div class="big">You are here</div><div id="hereFull"></div>
-      <div class="row"><button type="button" id="bmHere">Bookmark</button><button type="button" id="cpFloor">Copy floor</button><button type="button" id="cpSeg">Copy segment</button></div></div>
-    <div class="card" id="lookCard"><div class="big">See the library</div><div id="tourBox"><p class="small" style="margin-top:0">Go to the best views.</p><div id="tourList" class="cols"></div></div>
-      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNow" style="margin:7px 0 0"></p><p class="small" id="qualNote" style="margin:3px 0 0"></p><p class="small" style="margin:10px 0 6px">Far view (the other side of the chasm)</p><div id="farSel" role="group" aria-label="Far view"></div><p class="small" id="farNow" style="margin:7px 0 0" role="status"></p><div class="row"><label class="chk"><input type="checkbox" id="sSoft"> Soft shadows</label><label class="chk"><input type="checkbox" id="sThin"> Light through paper and cloth</label></div><p class="small hidden" id="shadeNote" style="margin:3px 0 0"></p><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button><button type="button" id="bFirstView">First view</button></div><p class="small" style="margin:6px 0 0">First view: the picture as at the first start, with Auto for everything. <span id="verNow"></span></p></div>
-      <button type="button" id="bPhoto"><svg class="i"><use href="#i-photo"/></svg>Hide everything for a picture</button><p class="small" style="margin-top:6px">You can still walk and look. Tap once to bring the buttons back.</p></div>
-    <div class="card"><div class="big">Bookmarks</div><div id="bmList"></div></div>
-    <div class="card"><div class="big">Settings</div>
-      <div class="row"><label style="flex:2 1 200px">Open with <select id="sOpen"></select></label></div>
-      <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label><label class="chk"><input type="checkbox" id="sPeople"> People in the library</label></div>
-      <div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="small hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p>
-      <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
-    <details class="card hidden" id="ruleCard"><summary>The rule board<svg class="i"><use href="#i-down"/></svg></summary><div class="in" id="ruleText"></div></details>
-    <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
-      <ol class="small">
+    <button type="button" id="mnGo" class="pri"><svg class="i" aria-hidden="true"><use href="#i-go"/></svg>Continue</button>
+    <div id="mnTiles">
+      <button type="button" class="mnT" data-mn="mnMarks"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg><b>Bookmarks</b><small id="mnSayMarks"></small></span></button>
+      <button type="button" class="mnT" data-mn="mnBooks"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-books"/></svg><b>Books</b><small id="mnSayBooks">Find, paint, add</small></span></button>
+      <button type="button" class="mnT" data-mn="mnPlaces"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><b>Places</b><small id="mnSayPlaces">Lobby, map, views</small></span></button>
+      <button type="button" class="mnT" data-mn="mnPicture"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-photo"/></svg><b>Picture</b><small id="mnSayPic"></small></span></button>
+      <button type="button" class="mnT" data-mn="mnSound"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-sound"/></svg><b>Sound</b><small id="mnSaySound"></small></span></button>
+      <button type="button" class="mnT" data-mn="mnPlay"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-dials"/></svg><b>Controls</b><small id="mnSayPlay">Looking, time</small></span></button>
+      <button type="button" class="mnT" id="bProfile"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg><b>Profile</b><small id="mnSayMe">Your name, your file</small></span></button>
+      <button type="button" class="mnT" data-mn="mnAbout"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-about"/></svg><b>About</b><small id="mnSayAbout">Rules, order, sizes</small></span></button>
+    </div>
+    <div id="mnFoot"><button type="button" id="bFront"><svg class="i" aria-hidden="true"><use href="#i-start"/></svg>First screen</button><button type="button" id="bGuide"><svg class="i" aria-hidden="true"><use href="#i-guide"/></svg>Guide</button><span class="keys">Arrow keys and Enter. Esc goes back.</span><span id="seedLine"></span></div>
+  </div>
+</section>
+<section id="mnMarks" class="sheet mn mnCol hidden" role="dialog" aria-modal="true" aria-label="Bookmarks">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg>Bookmarks</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div id="bmList"></div>
+    <div class="mnLine"><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label><label class="col">Colour <input type="color" id="sGlowC" value="#6fd3ff" aria-label="Colour of the glow"></label></div>
+  </div></div>
+</section>
+<section id="mnBooks" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Books">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-books"/></svg>Books</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB mnAs"><button type="button" id="mnFind" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-find"/></svg><b>Find a book</b><span>Your words, somewhere</span></button><button type="button" id="mnReal" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-net"/></svg><b>Real books</b><span>From free collections</span></button><button type="button" id="mnWorth" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-books"/></svg><b>Books worth reading</b><span>Tales, and your own</span></button><button type="button" id="mnOwn" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><b>A text of your own</b><span>Paste it, or a file</span></button><button type="button" id="mPaint" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg><b>Paint a page</b><span>Find the book that holds it</span></button><button type="button" id="mnFound" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg><b>Found by visitors</b><span>Books that players sent in</span></button><button type="button" id="mnNames" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg><b>My names for books</b><span>Give one to a friend</span></button><button type="button" id="mnShare" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-share"/></svg><b>Share a collection</b><span>Some of your books, together</span></button></div>
+  </div></div>
+</section>
+<section id="mnPlaces" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Places">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>Places</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB" data-t="Go"><h3>Go</h3><div class="mnG"><button type="button" id="bLobby" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-start"/></svg><b>Lobby</b><span>Bookcases, doors, gallery</span></button><button type="button" id="mnMap">Map</button><button type="button" id="mnType">Type numbers</button><button type="button" id="bReset">Back to the start</button><button type="button" id="cpFloor">Copy floor</button><button type="button" id="cpSeg">Copy segment</button></div></div>
+    <div class="mnB" data-t="Rooms"><h3>Rooms</h3><div id="mnRooms"></div></div>
+    <div class="mnB" data-t="Views"><h3>Views</h3><div id="tourBox"><div id="tourList" class="mnG"></div></div></div>
+    <div class="mnB" data-t="Edges"><h3>Edges</h3><div id="qtMenu"></div></div>
+  </div></div>
+</section>
+<section id="mnPicture" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Picture">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-photo"/></svg>Picture</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB" id="qualBox" data-t="Quality"><h3>Quality</h3><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="now" id="qualNow"></p><p class="now opt" id="qualNote"></p><div class="mnG two"><label class="chk"><input type="checkbox" id="sSoft"> Soft shadows</label><label class="chk"><input type="checkbox" id="sThin"> Light through paper and cloth</label></div><p class="now hidden" id="shadeNote"></p></div>
+    <div class="mnB" data-t="Far view"><h3>Far view, the other side of the chasm</h3><div id="farSel" role="group" aria-label="Far view"></div><p class="now" id="farNow" role="status"></p></div>
+    <div class="mnB" data-t="Speed"><h3>Speed</h3><div class="mnG two"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button><button type="button" id="bFirstView">First view</button></div><p class="now">First view: everything on Auto again.</p></div>
+    <div class="mnB" data-t="Look"><h3>Look</h3><button type="button" id="bPhoto" class="pri"><svg class="i" aria-hidden="true"><use href="#i-photo"/></svg>Hide everything for a picture</button><p class="now opt">You can still walk and look. Tap once to bring the buttons back.</p><div class="mnSet" id="mnLook" role="group" aria-label="Menu look"><span>Menu look</span><button type="button" data-look="cabinet">Card cabinet</button><button type="button" data-look="cards">Cards</button></div></div>
+  </div></div>
+</section>
+<section id="mnSound" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Sound">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-sound"/></svg>Sound</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB" data-t="Sound"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><div id="sndBox"></div></div>
+  </div></div>
+</section>
+<section id="mnPlay" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Controls">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-dials"/></svg>Controls</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB" data-t="Time"><h3>Speed of time, playing alone</h3><div id="timeBox"></div></div>
+    <div class="mnB" data-t="Looking"><h3>Looking</h3><label class="sld">Look speed<input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label></div>
+    <div class="mnB" data-t="Playing"><h3>Playing</h3><label class="mnSet"><span>Open with</span><select id="sOpen"></select></label><label class="chk"><input type="checkbox" id="sImm"> Immersive mode: nothing on the screen, a ledger in your hands</label><label class="chk"><input type="checkbox" id="sPeople"> People in the library</label></div>
+  </div></div>
+</section>
+<section id="mnAbout" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="About">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-about"/></svg>About</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB hidden" data-t="Rule board" id="ruleCard" data-own><h3>Rule board</h3><div class="mnR" id="ruleText" tabindex="0"></div></div>
+    <div class="mnB" data-t="Order" data-own><h3>How the library is ordered</h3><div class="mnR" tabindex="0"><ol class="small">
         <li>Each book: 410 pages × 40 lines × 80 characters = 1,312,000 characters, from the 95 printable ASCII symbols (space to ~). That makes 95<sup>1,312,000</sup> books, about 10<sup id="totExp">2,594,773</sup>. Each exists exactly once.</li>
         <li>A place is a number A with 1,312,000 base-95 digits. The text is a keyed, reversible scramble of A: 4 Feistel rounds. Each round hashes one half of the digits and adds a pseudo-random stream (seeded by that hash) to the other half, digit by digit, mod 95. Run the rounds backwards and any text gives back its A.</li>
         <li>A = Q × <span class="lPer">25,600</span> + r. From r: book = r mod <span class="lBooks">1,600</span>, shelf = (r ÷ <span class="lBooks">1,600</span>) mod <span class="lShelves">8</span>, gallery = r ÷ <span class="lSide">12,800</span> (0 left, 1 right).</li>
@@ -525,9 +579,8 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
         <li>Q's base-95 digits are dealt out in turn: digits 0, 2, 4… form the floor code, digits 1, 3, 5… the segment code. The top 8 digits are laid out in rows instead, so many to a floor that the library comes out as tall as it is wide. Codes 0, 1, 2, 3, 4… mean 0, −1, 1, −2, 2…</li>
         <li id="edgeFacts"></li>
         <li>So the next book on a shelf is A + 1, yet its text is completely different. Floor 0, segment 0 holds the smallest addresses. A typical text lives about 1.3 million digits away.</li>
-      </ol></div></details>
-    <details class="card"><summary>Sizes<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
-      <table class="small dims"><tbody>
+      </ol></div></div>
+    <div class="mnB" data-t="Sizes" data-own><h3>Sizes</h3><div class="mnR" tabindex="0"><table class="small dims"><tbody>
         <tr><td>Book</td><td>410 pages, 40 lines, 80 characters, 95 symbols</td><td>novella</td></tr>
         <tr><td>Book thickness</td><td>1.5 in (3.81 cm)</td><td>novella appendix</td></tr>
         <tr><td>Shelf height</td><td>1.5 ft (45.7 cm) each; 8 shelves = 12 ft (3.66 m)</td><td>novella appendix</td></tr>
@@ -545,10 +598,9 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
         <tr><td>Bridges</td><td>none</td><td>the novella has none: the other gallery is reached by falling, or with Go to / the map</td></tr>
         <tr><td>Room, beds, fountain, carpet colour, marble look</td><td>sizes and colours chosen here</td><td>look from your picture</td></tr>
       </tbody></table>
-      <p class="small">The novella's text also says the breaks come about every 300 yards; this library uses the appendix numbers.<!--@dev--> The segment editor can change any of these.<!--@/dev--></p></div></details>
-    <div class="card"><div class="big">Workshop</div><div class="row"><!--@dev--><button type="button" id="bEdit" class="pri">Edit the segment</button><button type="button" id="bDevT">Dev tools</button><!--@/dev--><button type="button" id="bReset">Back to the start</button></div><p class="small" id="seedLine"></p></div>
-    <!--LICENCES-->
-  </div>
+      <p class="small">The novella's text also says the breaks come about every 300 yards; this library uses the appendix numbers.<!--@dev--> The segment editor can change any of these.<!--@/dev--></p></div></div>
+    <div class="mnB" data-t="This page" data-own><h3>This page</h3><div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="now hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p><div id="keepBoxLine"></div><!--@dev--><div class="mnG two"><button type="button" id="bEdit" class="pri">Edit the segment</button><button type="button" id="bDevT">Dev tools</button></div><!--@/dev--><p class="now"><span id="verNow"></span></p><!--LICENCES--></div>
+  </div></div>
 </section>
 
 <!--@dev-->
@@ -558,7 +610,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 #devhud{position:fixed;left:calc(var(--sl) + 6px);bottom:calc(var(--sb) + 152px);z-index:7;font:12px/1.35 var(--mono);background:rgba(14,13,12,.8);color:#f0dfb8;border-left:2px solid var(--brass);padding:6px 8px;pointer-events:none;white-space:pre;max-width:70vw;overflow:hidden}
 #devbtn{position:fixed;left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 100px);z-index:7;color:var(--brass2);font:500 13px/1 var(--cond);letter-spacing:.08em;padding:0;border-radius:50%}
 #tweaks label{display:grid;grid-template-columns:8em 1fr 3.2em;gap:10px;align-items:center;font:400 14px/1.2 var(--cond);color:var(--mute)}#tweaks span{color:var(--ink);text-align:right}
-#sndBox label{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:end;font:400 14px/1.2 var(--cond);color:var(--mute);margin-top:6px}#sndBox span{color:var(--ink);font-variant-numeric:tabular-nums}#sndBox input{grid-column:1/-1;width:100%;min-height:44px}
+
 textarea.out{font:13px/1.35 var(--mono);height:150px}
 #noteList .row{align-items:center;justify-content:space-between;margin:4px 0}
 #markLayer{position:fixed;inset:0;z-index:40;cursor:crosshair;background:rgba(110,26,28,.16);touch-action:none}
