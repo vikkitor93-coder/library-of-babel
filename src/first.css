@@ -12,7 +12,7 @@
 #loading.books #fhPic{animation-play-state:paused}#loading.hidden #fhPic{scale:1.25}
 #fh,#fw{position:absolute;inset:0;z-index:2;overscroll-behavior:contain;scrollbar-width:none}#fh::-webkit-scrollbar,#fw::-webkit-scrollbar{display:none}#fw{overflow:hidden auto}
 /* rows: the view with the title, the way in, the cards, the rest. Each has its least and its most; what does not fit is taken from the empty view first, then from the pictures */
-#fh{--s:max(16px,calc(50% - 340px));--tap:48px;--g:12px;--tp:clamp(16px,3.6vh,36px);--inh:clamp(58px,7.5vh,72px);--ch:clamp(132px,20.2vh,188px);overflow:clip;touch-action:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(min-content,calc(var(--hero) - 46px)) minmax(min-content,var(--inh)) minmax(min-content,var(--ch)) min-content;align-content:start;gap:var(--g);padding:0 calc(var(--sr) + var(--s)) calc(var(--sb) + 8px) calc(var(--sl) + var(--s));
+#fh{--s:max(16px,calc(50% - 340px));--tap:48px;--cm:84px;--g:12px;--tp:clamp(16px,3.6vh,36px);--inh:clamp(58px,7.5vh,72px);--ch:clamp(132px,20.2vh,188px);overflow:clip;touch-action:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(min-content,calc(var(--hero) - 46px)) minmax(min-content,var(--inh)) minmax(min-content,var(--ch)) min-content;align-content:start;gap:var(--g);padding:0 calc(var(--sr) + var(--s)) calc(var(--sb) + 8px) calc(var(--sl) + var(--s));
 background:linear-gradient(180deg,rgba(12,14,21,.8),rgba(12,14,21,.5) 90px,rgba(12,14,21,0) 150px,rgba(12,14,21,0) calc(var(--hero) - 110px),rgba(12,14,21,.78) var(--hero),var(--night) calc(var(--hero) + 90px)) 0 0/100% 100% no-repeat local}
 #fhTop{grid-column:1/-1;min-width:0;padding-top:calc(var(--st) + var(--tp));text-align:center}
 #fhTop h1{margin-bottom:5px!important;font-size:clamp(18px,min(8.35vw,7.5vh),54px)!important;text-wrap:balance;text-shadow:0 0 26px rgba(12,14,21,.9),0 1px 10px rgba(12,14,21,.8)}#fhTop p{margin:0;font:italic 400 clamp(14.5px,3.9vw,20px)/1.4 var(--serif);color:#ded3bb;text-shadow:0 0 12px rgba(12,14,21,.95),0 0 4px rgba(12,14,21,.8)}
@@ -31,14 +31,16 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 #loading.back #fhShot{position:relative;display:block;flex:1 1 0;min-height:0;overflow:hidden;background:var(--night)}#loading.back #fhSign{flex:none;align-items:flex-start;gap:2px;padding:9px 48px 11px 14px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:clamp(21px,6vw,26px);letter-spacing:.015em}#loading.back #fpInS{font-size:16px}
 #loading.back #fhSign .i{display:block;position:absolute;right:13px;top:50%;margin-top:-13px;width:26px;height:26px}
 #fhShot img,.fpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#fhShot img:not([src]),.fpic img:not([src]){visibility:hidden}
-/* the cards: a picture in a brass frame and one of the lobby's signs under it */
-#loading .fcard{display:flex;flex-direction:column;min-width:0;min-height:var(--tap);padding:0;overflow:hidden;border:1.5px solid transparent;border-radius:4px;background:linear-gradient(var(--night),var(--night)) padding-box,var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:left}
-.fpic{position:relative;display:block;flex:1 1 0;min-height:0;overflow:hidden;container-type:size}@container (max-height:72px){.fmini{display:none}}
-.fsign{flex:1 0 auto;max-height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:clamp(58px,9.4vh,86px);padding:7px 13px 9px;background:var(--sign);color:var(--ivory)}.fsign b{font:500 clamp(18px,4.85vw,24px)/1.18 var(--cond);overflow-wrap:anywhere;letter-spacing:.015em;text-wrap:balance}.fsign small{font:400 clamp(14px,3.65vw,17px)/1.28 var(--cond);letter-spacing:.02em;color:var(--brass2);text-wrap:balance}
-.read .fsign{background:linear-gradient(180deg,#fdf8ec,#efe6d1);color:#1d1a16}.read .fsign small{color:#5b4c38}
+/* the cards: a picture that fills a brass frame, and its name in one line on a soft dark edge at the foot of it. The second line comes only where the card is large (its own size is asked) */
+#loading .fcard{container:card/size;position:relative;display:block;min-width:0;min-height:max(var(--tap),var(--cm));padding:0;overflow:hidden;border:1.5px solid transparent;border-radius:4px;background:linear-gradient(var(--night),var(--night)) padding-box,var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:left}
+.fpic{position:relative;display:block;flex:1 1 0;min-height:0;overflow:hidden;container-type:size}@container (max-height:104px){.fmini{display:none}}
+.fcard .fpic{position:absolute;inset:0}
+.fsign{--n:clamp(14px,calc((100cqw - 18px) / 8.2),19px);position:absolute;left:0;right:0;bottom:0;padding:1px 8px 5px;background:linear-gradient(180deg,rgba(12,11,10,.62),rgba(12,11,10,.88));color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000;white-space:nowrap}.fsign::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:16px;background:linear-gradient(180deg,rgba(12,11,10,0),rgba(12,11,10,.62))}
+.fsign b,.fsign small{position:relative;display:block}.fsign b{font:500 var(--n)/1.24 var(--cond);letter-spacing:.015em}.fsign small{display:none;font:400 15px/1.3 var(--cond);letter-spacing:.02em;color:var(--brass2)}
+@container card (min-width:200px) and (min-height:180px){.fsign{padding:2px 13px 8px}.fsign small{display:block}}
 #fpLobby img{object-position:40% 50%}
 /* the first books of the shelf with their slips, as they stand on their page (front.css) */
-#fhSlips{--w:clamp(24px,7.1vw,34px);--bh:190px;--p:calc(var(--w) * 3);background:linear-gradient(180deg,#15161d,#0d0f16)}
+#fhSlips{--w:clamp(24px,7.1vw,34px);--bh:max(190px,calc(100cqh - 40px));--p:calc(var(--w) * 3);background:linear-gradient(180deg,#15161d,#0d0f16)}
 #fhSlips::before{content:"";position:absolute;left:0;right:0;top:52px;height:calc(var(--bh) + var(--t))}.fmini{position:absolute;left:0;top:7px;display:flex}
 .fmini>span{flex:none;width:var(--p);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:66px;color:var(--pen);text-align:center}.fmini .slip{min-height:0;font-size:calc(var(--w) * .57)}.fmini>span:nth-child(even){--r:1.1deg}.fmini>span:nth-child(odd){--r:-.8deg}
 #fhSide{grid-column:1/-1;display:flex;flex-direction:column;gap:var(--g);min-width:0;min-height:0}
@@ -56,6 +58,21 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 /* going straight somewhere else ("Open with"): the picture of the start, and one button back */
 #loading #shNote{max-height:calc(100% - var(--st) - var(--sb) - 20px);overflow:hidden auto;overscroll-behavior:contain}
 #loading #plFirst{margin-top:20px;min-height:48px;padding:0 22px;border:1.5px solid #8d867a;background:rgba(12,14,21,.72);color:#f4ecd8;font:400 16px/1 var(--cond)}#loading #plFirst.hidden{display:none}
+/* the note about a new version (keep-app.js), and its line in the menu */
+#keepBox{position:fixed;left:50%;top:calc(var(--st) + 84px);transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 16px);padding:6px 6px 6px 14px;font:400 16px/1.25 var(--cond);letter-spacing:.015em;animation:sheet .3s ease-out}
+body.infront #keepBox{z-index:52;top:calc(var(--st) + 8px)}#keepBox p{margin:0;padding:9px 8px 9px 0;text-wrap:balance}#keepBox button{flex:none;min-height:44px;padding:0 14px;color:var(--ivory);background:rgba(255,255,255,.07);border-color:rgba(201,160,99,.6)}#keepBox button.main{background:var(--ox);border-color:var(--brass2);font-weight:500}
+@media (max-height:520px){#keepBox{gap:5px;padding:4px 4px 4px 10px;font-size:14.5px}#keepBox p{padding-right:3px}#keepBox button{padding:0 9px;font-size:14.5px}}
+#keepLine{align-items:center;flex-wrap:nowrap}#keepLine.hidden{display:none}#keepLine p{flex:1;margin:0}#keepLine button{flex:none}
+/* the last picture of his place while it is made ready (first.js, placeUp): the picture, and a low sign that says so. An open book lies over it */
+#placePic{position:absolute;z-index:1;top:0;left:50%;height:100%;width:auto;max-width:none;transform:translateX(-50%);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#placePic:not(.soft){min-width:100%;object-fit:cover}#placePic.cover{left:0;width:100%;transform:none}
+#placePic.soft{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+#placeSay{display:none}#loading.place #placeSay{display:block;margin:12px 0 0;font:500 17px/1.3 var(--cond);letter-spacing:.015em;color:var(--ivory);text-wrap:balance}
+#loading.place :is(#pic,#fhPic,#plain h1,#plain .every){display:none}
+#loading.place #plain{padding-top:64px;padding-bottom:calc(var(--sb) + 20px);background:linear-gradient(180deg,rgba(10,11,16,0),rgba(10,11,16,.72) 70px,rgba(10,11,16,.86))}#loading.place #plain p:not(#placeSay){margin-top:3px;font-size:15px}
+#loading.place:has(#wayBox) #plain{padding-bottom:calc(var(--sb) + 72px)}
+#placeSay.nudge{animation:placenudge .9s ease-out}@keyframes placenudge{25%{color:#fff;transform:scale(1.045)}}
+body:not(.infront):has(.sheet:not(.hidden)) #loading:not(.hidden){z-index:19}
 /* the page of the books */
 #fpTop h1{font-size:clamp(22px,6.4vw,42px)!important;white-space:nowrap}
 #loading #fpReal{min-height:48px;padding:0 8px;border:0;background:none;color:#e6dcc6;font:400 16px/1.2 var(--cond);letter-spacing:.02em;text-decoration:underline;text-decoration-color:rgba(203,193,171,.6);text-underline-offset:4px}#loading #fpReal.hidden{display:none}
@@ -68,19 +85,22 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 #fw .busy{margin:12vh 0;text-align:center;font:400 18px/1.5 var(--serif);color:var(--ivory2)}
 /* ---------- less room: empty space goes first, then pictures, then second lines; never a card, its name, or "Always open with" ---------- */
 /* a low phone: the second lines of the cards go */
-@container first (max-height:45em){#fh{--g:10px;--ch:clamp(120px,20.2vh,144px)}.fsign small{display:none}.fsign{min-height:52px;padding:6px 11px 8px}#fpInS{font-size:14.5px}#loading.back #fpInS{font-size:15px}}
+@container first (max-height:45em){#fh{--g:10px;--ch:clamp(120px,20.2vh,144px)}#fpInS{font-size:14.5px}#loading.back #fpInS{font-size:15px}}
 /* lower: the line under the title and the words over the writing line go (still read out), the row for visitors' books is words only */
-@container first (max-height:37em){#fh{--g:8px;--tp:8px}#fhTop p{display:none}#fhTop h1{margin-bottom:0!important}#fhWrite label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#loading #fhNav button{min-height:var(--tap);gap:2px;font-size:14px}#fhNav .i{width:21px;height:21px}#loading #fhFound{min-height:var(--tap);gap:10px;padding:2px 10px}#fhFound .fpic,#fhFound .ftxt small{display:none}.fsign{min-height:44px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:19px}#loading.back #fhSign{padding-top:5px;padding-bottom:6px}}
+@container first (max-height:37em){#fh{--cm:64px;--g:8px;--tp:8px}#fhTop p{display:none}#fhTop h1{margin-bottom:0!important}#fhWrite label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#loading #fhNav button{min-height:var(--tap);gap:2px;font-size:14px}#fhNav .i{width:21px;height:21px}#loading #fhFound{min-height:var(--tap);gap:10px;padding:2px 10px}#fhFound .fpic,#fhFound .ftxt small{display:none}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:19px}#loading.back #fhSign{padding-top:5px;padding-bottom:6px}}
 /* very low: the small signs over the words go */
-@container first (max-height:27em){#fh{--g:5px;--tp:4px;--tap:44px;padding-bottom:calc(var(--sb) + 5px)}#fhNav .i{display:none}.fsign{padding:3px 8px 4px}.fsign b,#loading.back .fsign b{font-size:16px}#fhOpen{margin-top:0}#fpInT,#loading:not(.still) #fpInT{font-size:18px}}
+@container first (max-height:27em){#fh{--cm:0px;--g:5px;--tp:4px;--tap:44px;padding-bottom:calc(var(--sb) + 5px)}#fhNav .i{display:none}.fsign{--n:clamp(14px,calc((100cqw - 18px) / 8.2),16px);padding:0 7px 2px}.fsign b{line-height:1.16}#fhOpen{margin-top:0}#fpInT,#loading:not(.still) #fpInT{font-size:18px}}
 /* hardly any room (or very large letters on a small screen) */
-@container first (max-height:23em){#fh{--g:4px;--tp:2px;--tap:36px;--s:8px;--inh:44px}#fhTop h1,#fpTop h1{font-size:17px!important;letter-spacing:.03em}.fsign{min-height:0}.fsign b,#loading.back .fsign b{font-size:14px}#fpInT,#loading:not(.still) #fpInT,#loading.back #fpInT{font-size:16px}#fpInS,#loading.back #fpInS{display:none}
+@container first (max-height:23em){#fh{--g:4px;--tp:2px;--tap:36px;--s:8px;--inh:44px}#fhTop h1,#fpTop h1{font-size:17px!important;letter-spacing:.03em}.fsign{--n:13px;padding:0 6px 1px}#fpInT,#loading:not(.still) #fpInT,#loading.back #fpInT{font-size:16px}#fpInS,#loading.back #fpInS{display:none}
 #fhText{font-size:13px}#loading #fhGo{font-size:14px}#fhOpen,#loading #fhNav button{font-size:13px}.ftxt b{font-size:14px}#loading.back #fhSign{padding-top:3px;padding-bottom:3px}#loading.back #fpIn{min-height:var(--tap)}}
 /* lying down and very low (the keyboard up): the visitors' row and "Always open with" stand side by side */
 @container first (max-height:17em) and (min-aspect-ratio:5/4){#fhSide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#fhWrite,#fhNav,#fhFound.hidden~#fhOpen{grid-column:1/-1}#fhNav{order:2}}
 /* narrow */
-@container first (max-width:21em){#fh{--s:8px}.fsign{padding-left:7px;padding-right:7px}.fsign b{font-size:16px}#loading #fhNav button{font-size:13px}#fhNav{gap:2px}#fhOpen{font-size:14px}#fhText{padding-left:9px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:19px}}
+@container first (max-width:21em){#fh{--s:8px}.fsign{--n:14px;padding-left:6px;padding-right:6px}#loading #fhNav button{font-size:13px}#fhNav{gap:2px}#fhOpen{font-size:14px}#fhText{padding-left:9px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:19px}}
+/* very narrow, or large letters on a phone: the short name (the whole one is still read out) */
+@container first (max-width:21.3em) and (max-aspect-ratio:5/4){.fsign{--n:14px}}
+@container first (max-width:19em) and (max-aspect-ratio:5/4){.fsign b span{display:none}}
 /* a tablet standing up */
 @container first (min-width:37.5em) and (min-height:56.25em){#loading.front:not(.books) #fh,#fh{--g:18px;--ch:clamp(188px,21vh,280px)}#fpInT{font-size:28px}.fleaf p{font-size:19px;line-height:30px}#loading.back #fh{--inh:clamp(352px,42vh,620px)}}
 @media (min-width:600px) and (min-height:900px){#loading{--hero:46vh}#loading.back{--hero:36vh}}
@@ -89,19 +109,17 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 @container first (max-height:32.5em) and (min-aspect-ratio:5/4){
 #fh,#loading.back #fh{--s:max(10px,calc(50% - 480px));grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr);grid-template-rows:min-content minmax(0,1fr) min-content;gap:var(--g);padding-top:calc(var(--st) + 8px);background:linear-gradient(90deg,rgba(12,14,21,.62),rgba(12,14,21,.2) 34%,rgba(12,14,21,.86) 48%,rgba(12,14,21,.93))}
 #fhTop,#loading.back #fhTop{grid-column:1;grid-row:1;padding:0;text-align:left}#fhTop h1{font-size:clamp(17px,min(3.5vw,8vh),34px)!important}#fhTop p{font-size:14px}
-#loading #fpIn{grid-column:1;grid-row:3;align-self:end;border-radius:36px}#loading.back #fpIn{grid-row:2/4;align-self:stretch;border-radius:4px;max-height:320px}#fpLobby,#fpBooks{grid-row:1/3}#loading .fcard{height:min(100%,260px);align-self:end}#fhSide{grid-column:2/-1;grid-row:3;align-self:end}.fsign small{display:none}.fsign{min-height:44px}.fsign b,#loading.back .fsign b{font-size:clamp(14px,4.6vh,18px)}}
-@container first (max-height:27em) and (min-aspect-ratio:5/4){.fsign{padding-top:1px;padding-bottom:2px}.fsign b,#loading.back .fsign b{line-height:1.12}}
-@container first (max-height:23em) and (min-aspect-ratio:5/4){.fsign b,#loading.back .fsign b{font-size:14px}}
+#loading #fpIn{grid-column:1;grid-row:3;align-self:end;border-radius:36px}#loading.back #fpIn{grid-row:2/4;align-self:stretch;border-radius:4px;max-height:320px}#fpLobby,#fpBooks{grid-row:1/3}#loading .fcard{height:min(100%,260px);align-self:end}#fhSide{grid-column:2/-1;grid-row:3;align-self:end}.fsign small{display:none}}
 /* a PC, or a tablet lying down: the view fills the window, the title and the cards stand at its foot */
 @container first (min-width:56.25em) and (min-height:32.5625em){#fhPic{height:100vh;top:-14vh;transform-origin:34% 46%;object-position:50% 50%}
 #fh{--s:max(40px,calc(50% - 780px));--ch:clamp(200px,29vh,300px);grid-template-columns:minmax(0,404fr) minmax(0,404fr) minmax(0,484fr);grid-template-rows:minmax(min-content,1fr) minmax(min-content,max-content);gap:26px 18px;padding-top:calc(var(--st) + 16px);padding-bottom:calc(var(--sb) + 22px);background:linear-gradient(180deg,rgba(12,14,21,0) 36%,rgba(12,14,21,.6) 50%,rgba(12,14,21,.92) 63%,var(--night) 74%)}
 #fhTop,#loading.back #fhTop{grid-column:1/3;grid-row:1;padding:0;align-self:end;text-align:left}#fhTop h1{font-size:clamp(34px,min(4vw,7.5vh),64px)!important;margin-bottom:8px!important}#fhTop p{font-size:clamp(18px,1.55vw,24px)}#loading #fpIn{grid-column:3;grid-row:1;align-self:end;justify-self:end;width:min(100%,380px);min-height:78px;border-radius:39px}#fpInT{font-size:30px}#loading:not(.still) #fpInT{font-size:22px}#fpInS{font-size:17px}
-#loading .fcard{grid-row:2;min-height:var(--ch)}#fhSide{grid-column:3;grid-row:2;justify-content:space-between;gap:12px}.fsign{flex:none;min-height:84px;padding:9px 16px 12px}
-#loading.back #fh{--ch:clamp(250px,36vh,360px);grid-template-columns:minmax(0,474fr) minmax(0,216fr) minmax(0,216fr) minmax(0,368fr);grid-template-rows:minmax(min-content,1fr) minmax(min-content,max-content)}#loading.back #fhTop{grid-column:1/-1}#loading.back #fpIn{grid-column:1;grid-row:2;align-self:stretch;justify-self:stretch;width:auto;min-height:var(--ch);border-radius:4px}#loading.back #fhSign{padding:12px 54px 15px 20px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:30px}#loading.back #fpInS{font-size:19px}#loading.back #fpLobby{grid-column:2}#loading.back #fpBooks{grid-column:3}#loading.back #fhSide{grid-column:4}#loading.back .fsign b{font-size:20px}#loading.back .fsign small{font-size:15px}
+#loading .fcard{grid-row:2;min-height:var(--ch)}#fhSide{grid-column:3;grid-row:2;justify-content:space-between;gap:12px}
+#loading.back #fh{--ch:clamp(250px,36vh,360px);grid-template-columns:minmax(0,474fr) minmax(0,216fr) minmax(0,216fr) minmax(0,368fr);grid-template-rows:minmax(min-content,1fr) minmax(min-content,max-content)}#loading.back #fhTop{grid-column:1/-1}#loading.back #fpIn{grid-column:1;grid-row:2;align-self:stretch;justify-self:stretch;width:auto;min-height:var(--ch);border-radius:4px}#loading.back #fhSign{padding:12px 54px 15px 20px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:30px}#loading.back #fpInS{font-size:19px}#loading.back #fpLobby{grid-column:2}#loading.back #fpBooks{grid-column:3}#loading.back #fhSide{grid-column:4}
 #fhSlips{--w:30px}#fw .top{margin-bottom:4vh}.fleaf p{font-size:19px;line-height:30px}}
 /* a low window of that kind */
-@container first (min-width:56.25em) and (min-height:32.5625em) and (max-height:42em){#fh,#loading.back #fh{--ch:clamp(150px,29vh,220px);--tap:44px;padding-bottom:calc(var(--sb) + 12px)}.fsign{min-height:60px}.fsign small,#loading.back .fsign small{display:none}#fhWrite label{margin-bottom:3px}#loading #fhNav button{min-height:48px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:24px}}
-@container first (min-width:56.25em) and (min-height:32.5625em) and (max-width:68.7em){#loading.back .fsign b,.fsign b{font-size:18px}.fsign small{font-size:14px}#loading #fhNav button{font-size:14px}}
+@container first (min-width:56.25em) and (min-height:32.5625em) and (max-height:42em){#fh,#loading.back #fh{--ch:clamp(150px,29vh,220px);--tap:44px;padding-bottom:calc(var(--sb) + 12px)}#fhWrite label{margin-bottom:3px}#loading #fhNav button{min-height:48px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:24px}}
+@container first (min-width:56.25em) and (min-height:32.5625em) and (max-width:68.7em){#loading #fhNav button{font-size:14px}}
 /* a name is never cut: the way back takes two lines where it is narrow */
 @container first (max-width:21em){#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:16px;white-space:normal;line-height:1.15}#loading.back #fhSign{padding-left:8px;padding-right:8px}#loading.back #fhSign .i{display:none}}
 @container first (max-height:32.5em) and (max-width:37.5em) and (min-aspect-ratio:5/4){#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:16px;white-space:normal;line-height:1.15}#loading.back #fhSign{padding-right:12px}#loading.back #fhSign .i{display:none}}
@@ -115,6 +133,11 @@ body.infront :is(#hud,#ctrl,#fallBox,#heldBox,#poseBox,#stairs,#sleeves,#backBox
 @container first (min-width:3600px) and (min-height:2000px){#fh{zoom:2.75}}
 /* a tall screen standing up: the row under the writing line and "Always open with" grow with it */
 @container first (min-height:52em) and (max-aspect-ratio:1/1){#loading #fhNav button{min-height:clamp(68px,8vh,100px);font-size:clamp(17px,1.95vh,23px);gap:7px}#fhNav .i{width:clamp(28px,3.4vh,38px);height:clamp(28px,3.4vh,38px)}#fhOpen{min-height:clamp(56px,6.6vh,76px);margin-top:0;font-size:clamp(17px,1.95vh,22px)}#fhWith{min-height:clamp(52px,6vh,64px)}}
+/* standing and not high: the way back is a small card too. Its name and the place stand in one low line, and the picture keeps the rest */
+@container first (max-height:47.5em) and (max-aspect-ratio:5/4){#loading.back #fh{--cm:72px}#loading.back #fpIn{min-height:88px}#loading.back #fhSign{flex-direction:row;align-items:baseline;justify-content:space-between;gap:12px;padding:3px 12px 5px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{flex:none;font-size:18px;line-height:1.2}#loading.back #fpInS{flex:0 1 auto;font-size:14.5px}#loading.back #fhSign .i{display:none}}
+@container first (max-height:39em) and (max-aspect-ratio:5/4){#loading.back #fh{--cm:60px}#loading.back #fpIn{min-height:72px}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:16px}#loading.back #fhSign{padding:2px 12px 3px}}
+@container first (max-width:19em) and (max-aspect-ratio:5/4){#loading.back #fpInS{display:none}}
+@container first (max-height:27em) and (max-aspect-ratio:5/4){#loading.back #fh{--cm:0px}#loading.back #fpIn{min-height:var(--tap)}#loading.back #fpInS{display:none}#loading.back #fpInT,#loading.back:not(.still) #fpInT{font-size:14px;line-height:1.16}#loading.back #fhSign{padding-top:1px;padding-bottom:2px}}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .fleaf p span{display:block}
 #loading #fw .ln{display:block;margin:6px auto 0}

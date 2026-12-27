@@ -1,19 +1,20 @@
 // The printed and engraved faces: rule board, kiosk lettering, clock dial, year/day sign, text signs.
 // Each draws on a 2D canvas: FACES.name(g, w, h, templateObject, text). FACES.sizes[name] = [w, h] in pixels.
 // Inside, drawing is in millimetres of the real thing (faceMM), so the canvas can have any size and shape.
-const FACES = { sizes: { rules: [1024, 1024], kiosk: [1024, 128], clock: [512, 512], daysign: [1024, 128], hatch: [64, 128] } };
+const FACES = { sizes: { kiosk: [1024, 128], clock: [512, 512], daysign: [1024, 128], hatch: [64, 128] } };
 const ROMAN = 'Cinzel, "Times New Roman", serif', BLOCKY = 'Oswald, "Arial Narrow", sans-serif';
 function faceMM(g, w, h, mw, mh, draw) { g.save(); g.setTransform(w / mw, 0, 0, h / mh, 0, 0); draw(mw, mh); g.restore(); }
 // honed marble under engraved letters: a piece of the real marble picture once it is loaded, else a soft plain ground
 function faceMarble(g, mw, mh, ox, oy) {
   g.fillStyle = '#ece9e3'; g.fillRect(0, 0, mw, mh); const t = typeof LK !== 'undefined' && LK.TEX && LK.TEX.marble, im = t && t.image; if (!im || !im.width) return;
-  const k = im.width / 3200, sw = mw * k, sh = mh * k; try { g.drawImage(im, ox * im.width % Math.max(1, im.width - sw), oy * im.height % Math.max(1, im.height - sh), sw, sh, 0, 0, mw, mh); } catch (e) { }
+  const k = im.width / 3200, sw = mw * k, sh = mh * k, sx = ox * im.width % Math.max(1, im.width - sw), sy = oy * im.height % Math.max(1, im.height - sh); g.save();
+  try { if (t.flipY) g.drawImage(im, sx, sy, sw, sh, 0, 0, mw, mh); else { g.translate(0, mh); g.scale(1, -1); g.drawImage(im, sx, im.height - sy - sh, sw, sh, 0, 0, mw, mh); } } catch (e) { } g.restore();      // it may be kept upside down (look.js)
 }
-// letters cut into stone and painted: dark inside, darker under the upper edge, a thin light line on the lower one. align: left, center
+// letters cut into stone and painted: dark inside, darker under the upper edge, a thin light line on the lower one. align: left, center; face: another than the engraved one
 let faceTmp = null;
-function engrave(g, list, mw, mh) { // list: [text, x, y, size, weight, spacing, align]
+function engrave(g, list, mw, mh) { // list: [text, x, y, size, weight, spacing, align, face]
   const T = g.getTransform(), c = faceTmp || (faceTmp = document.createElement('canvas')); c.width = g.canvas.width; c.height = g.canvas.height; const q = c.getContext('2d');
-  const put = (x, col, dx, dy) => { x.fillStyle = col; list.forEach(([s, px, py, fs, wt, sp, al]) => { x.font = `${wt || 600} ${fs}px ${ROMAN}`; x.textBaseline = 'alphabetic'; if (!sp) { x.textAlign = al || 'left'; x.fillText(s, px + dx, py + dy); return; } x.textAlign = 'left'; const W = [...s].map(ch => x.measureText(ch).width + sp), tot = W.reduce((a, b) => a + b, -sp); let u = px - (al === 'center' ? tot / 2 : 0); [...s].forEach((ch, i) => { x.fillText(ch, u + dx, py + dy); u += W[i]; }); }); };
+  const put = (x, col, dx, dy) => { x.fillStyle = col; list.forEach(([s, px, py, fs, wt, sp, al, face]) => { x.font = `${wt || 600} ${fs}px ${face || ROMAN}`; x.textBaseline = 'alphabetic'; if (!sp) { x.textAlign = al || 'left'; x.fillText(s, px + dx, py + dy); return; } x.textAlign = 'left'; const W = [...s].map(ch => x.measureText(ch).width + sp), tot = W.reduce((a, b) => a + b, -sp); let u = px - (al === 'center' ? tot / 2 : 0); [...s].forEach((ch, i) => { x.fillText(ch, u + dx, py + dy); u += W[i]; }); }); };
   const k = Math.max(0.9, list[0][3] * 0.022); q.setTransform(T); put(q, '#0b0b0b', 0, 0); q.globalCompositeOperation = 'source-atop'; put(q, '#262626', k * 0.5, k * 1.15); q.globalCompositeOperation = 'source-over';
   put(g, 'rgba(255,253,246,.95)', k * 0.45, k * 1.1); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.restore();
 }
@@ -21,8 +22,7 @@ function groove(g, pts, wd, closed) { // an engraved line
   const line = (col, d, w2) => { g.strokeStyle = col; g.lineWidth = w2; g.lineJoin = 'miter'; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0] + d, p[1] + d) : g.moveTo(p[0] + d, p[1] + d))); if (closed) g.closePath(); g.stroke(); };
   line('rgba(255,253,246,.9)', wd * 0.55, wd); line('#333333', 0, wd);
 }
-// the board beside the clock hangs empty: bare honed marble in its frame
-FACES.rules = function (g, w, h) { faceMM(g, w, h, 878, 1090, (W, H) => faceMarble(g, W, H, 0.31, 0.12)); };
+// (the rule board: ruleboard.js)
 FACES.kiosk = function (g, w, h) {
   faceMM(g, w, h, 800, 100, (W, H) => { faceMarble(g, W, H, 0.62, 0.55); g.fillStyle = '#222426'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `500 68px ${BLOCKY}`; g.fillText('FOOD KIOSK', W / 2, 74); });
 };

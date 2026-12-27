@@ -45,19 +45,23 @@ function lkTexture(name) {
   const t = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.name = name; t.anisotropy = 8;
   LK.TEX[name] = t; return t;
 }
+const picBlob = async url => { const m = /^data:([^;,]*);base64,/.exec(url); return m ? new Blob([b64u8(url.slice(m[0].length))], { type: m[1] }) : (await fetch(url)).blob(); };
 function lkLoadImages() {
-  const has = typeof ART_IMG !== 'undefined' ? ART_IMG : {};
-  return Promise.all(Object.keys(LKIMG).map(n => new Promise(res => {
-    const t = lkTexture(n), done = im => { t.image = n === 'leather' ? lkSlopes(im) : im; t.needsUpdate = true; res(); };
+  const has = typeof ART_IMG !== 'undefined' ? ART_IMG : {}, one = (n, i) => new Promise(r => setTimeout(r, i * 3)).then(() => new Promise(res => {      // one after the other: unpacking the text they are written in is work, too
+    const t = lkTexture(n), done = im => { t.image = im; t.needsUpdate = true; res(); };
     if (!has[n]) { done(lkStandIn(n)); return; }
-    const im = new Image(); im.onload = () => { (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => done(im)); }; im.onerror = () => done(lkStandIn(n)); im.src = has[n];
-  })));
+    const plain = () => { const im = new Image(); im.onload = () => { (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => n === 'leather' ? lkSlopes(im) : im).then(done); }; im.onerror = () => done(lkStandIn(n)); im.src = has[n]; };
+    if (n === 'leather' || typeof createImageBitmap === 'undefined' || window.__plainPics) { plain(); return; }
+    // unpacked away from the page's own thread, and upside down already, as the chip wants it: handing it over is then a mere copy (an <img> is unpacked once more while it is handed over)
+    picBlob(has[n]).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' })).then(im => { if (!im.width) throw 0; t.flipY = false; done(im); }).catch(plain);
+  }));
+  return Promise.all(Object.keys(LKIMG).map(one));
 }
-// the leather comes as a height picture (grey, small). Worked out once here: R, G = how the surface tilts across and up, B = how high it lies
-function lkSlopes(im) {
+// the leather comes as a height picture (grey, small). Worked out once here, some rows at a time: R, G = how the surface tilts across and up, B = how high it lies
+async function lkSlopes(im) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const id = g.getImageData(0, 0, w, h), d = id.data, z = new Uint8Array(w * h);
   for (let i = 0; i < z.length; i++) z[i] = d[i * 4]; const cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
-  for (let y = 0; y < h; y++) { const u = (y ? y - 1 : h - 1) * w, l = (y < h - 1 ? y + 1 : 0) * w, r = y * w; for (let x = 0; x < w; x++) { const i = (r + x) * 4; d[i] = cl(128 - (z[r + (x < w - 1 ? x + 1 : 0)] - z[r + (x ? x - 1 : w - 1)]) * 0.55); d[i + 1] = cl(128 - (z[u + x] - z[l + x]) * 0.55); d[i + 2] = z[r + x]; } }
+  for (let y = 0; y < h; y++) { if (y % 48 === 47) await startPause(); const u = (y ? y - 1 : h - 1) * w, l = (y < h - 1 ? y + 1 : 0) * w, r = y * w; for (let x = 0; x < w; x++) { const i = (r + x) * 4; d[i] = cl(128 - (z[r + (x < w - 1 ? x + 1 : 0)] - z[r + (x ? x - 1 : w - 1)]) * 0.55); d[i + 1] = cl(128 - (z[u + x] - z[l + x]) * 0.55); d[i + 2] = z[r + x]; } }
   g.putImageData(id, 0, 0); return c;
 }
 
@@ -143,6 +147,7 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   uLampC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },     // hall, stairs, bedroom, bathroom: colour x level
   uLampP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(2.3, 3.8, -17, 10)) },   // their place in the segment (local) and range
   uDynC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uDynP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 1)) }, uNDyn: { value: 0 },   // lamps moved or added in the editor
+  uThinOn: { value: 0 }, uThinK: { value: new THREE.Vector4(1.9, 3.3, 5, 4.6) },     // light through thin things (LK.THIN), on or off, and how strong each lamp is straight on, as people are lit by it: hall, stairs, bedroom, bathroom
   tNoise: { value: LKX.white }, uShelf: { value: new THREE.Vector4(17.92, 0.05, 3.05, 64.01) },   // shelf front w, bottom y, x from, x to
   tBack: { value: LKX.black }, uPRail: { value: new THREE.Vector4(4.92, 1 / 16, -0.47, 1 / 1.93) },
   uDim: { value: new THREE.Vector4(1, 1, 1, 30) },                    // light across the chasm next to where you stand (night only), reached at this distance
@@ -150,7 +155,7 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   uEmA: { value: new THREE.Vector4(0, 0, 1, 1) }, uEmD: { value: new THREE.Vector4() }, uLast: { value: new THREE.Vector4() },   // where the books end (edges.js, edgeUniforms)
   tLeather: { value: LKX.flat }, tGap: { value: LKX.black },          // leather grain; which places on the shelves near by are empty
   // people come and go softly (npc.js): where you stand (x, feet), [x: gone, 1 / fade length, y: gone, 1 / fade length], the clock for those who appear
-  uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 },
+  uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 }, uPAll: { value: 1 },
   uLowY: { value: -1e9 },   // the ground of the library, when it is near: nothing of the building goes below it (world.js, render)
   uRealK: { value: new THREE.Vector4(1, 0, 0, 0) }   // how much of the real gallery around you is drawn (world.js, render): x out over the chasm it gives way to the far view, as a fine dither; y your height in floors, z beside your own gallery the floors over and under you fade by their distance
 });
@@ -203,7 +208,7 @@ vec3 lampAt(vec3 P, vec3 n, vec4 lp, vec3 lc, float wrap) { // a small lamp with
   vec3 d = lp.xyz - P; float r2 = dot(d, d) + 0.05, r = sqrt(r2), q = r / max(lp.w, 0.01), k = clamp(1.0 - q * q * q * q, 0.0, 1.0);
   return lc * max(0.0, (dot(n, d) / r + wrap) / (1.0 + wrap)) * k * k / r2;
 }
-vec3 giGallery(vec3 n, vec3 P) {
+vec3 giParts(vec3 n, vec3 P, out vec3 la) { // la: what the lamps give, by itself (shade.js takes shadows out of it)
   float X = P.x > 0.5 * uG.x ? P.x - uG.x : P.x, W = -P.z;
   // the rest area and its two pilasters: the baked cross-section knows only shelves there, so upright faces read the light just in front of them (else the dark compartments show through as smudges)
   if (X > -0.001 && X < uShelf.z + 0.001 && abs(n.y) < 0.6) W = min(W, uShelf.x - 0.08);
@@ -215,9 +220,10 @@ vec3 giGallery(vec3 n, vec3 P) {
   }
   vec3 o = lkFill(e) * uDay; float a = lum(e);
   o += uNight * (0.45 + 0.55 * min(1.5, a));
-  vec3 la = pb * (pr.g * uLampC[0] + pr.b * uLampC[1] + pr.a * uLampC[2]); if (abs(X - uLampP[0].x) < uLampP[0].w) la += (lampAt(vec3(X, P.yz), n, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * smoothstep(uG.z - 8.0, uG.z - 0.3, -P.z)) * (1.0 - pb);
-  return o + lkSoft(la);
+  la = pb * (pr.g * uLampC[0] + pr.b * uLampC[1] + pr.a * uLampC[2]); if (abs(X - uLampP[0].x) < uLampP[0].w) la += (lampAt(vec3(X, P.yz), n, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * smoothstep(uG.z - 8.0, uG.z - 0.3, -P.z)) * (1.0 - pb);
+  return o;
 }
+vec3 giGallery(vec3 n, vec3 P) { vec3 la, o = giParts(n, P, la); return o + lkSoft(la); }
 vec3 giRoom(vec3 n, vec3 P) { // rooms behind the wall: a coarse 3D grid
   vec3 g = clamp((vec3(P.x, P.y, -P.z) - vec3(-1.1, 0.0, 18.3)) / vec3(6.2, 4.3, 14.8), 0.0, 1.0);
   float yf = clamp(g.y * 12.0 - 0.5, 0.0, 11.0), y0 = floor(yf), f = yf - y0, y1 = min(11.0, y0 + 1.0);
@@ -253,8 +259,12 @@ varying vec3 vRp, vRn;
 #endif
 attribute vec4 gi; attribute float occ;
 uniform vec4 uG; uniform vec4 uFin2; uniform float uLowY;
+#if defined(PEOPLE) && defined(USE_SKINNING)
+varying float vThin;   // 1 at fingers and ears (bones of the hand, PN.B; ears by their place on the resting body)
+float finger(float b) { return step(9.5, b) * step(b, 12.5) + step(18.5, b) * step(b, 21.5) + 0.35 * (step(abs(b - 9.0), 0.4) + step(abs(b - 18.0), 0.4)); }
+#endif
 #ifdef FADES
-uniform vec2 uPRef; uniform vec4 uPFade; uniform float uPT; varying float vFade;
+uniform vec2 uPRef; uniform vec4 uPFade; uniform float uPT, uPAll; varying float vFade;
 #endif
 void main() {
   vec3 p = position, n = normal; vec3 mx = modelMatrix[3].xyz; float turned = modelMatrix[0][0];
@@ -272,6 +282,9 @@ void main() {
     vRp = position; vRn = normal;   // cloth pattern moves with the person
     mat4 b0 = getBoneMatrix(0.0), bs = getBoneMatrix(skinIndex.x) * skinWeight.x + getBoneMatrix(skinIndex.y) * skinWeight.y + getBoneMatrix(skinIndex.z) * skinWeight.z + getBoneMatrix(skinIndex.w) * skinWeight.w;
     p = (bs * vec4(p, 1.0)).xyz; n = mat3(bs) * n; mx = (modelMatrix * vec4(b0[3].xyz, 1.0)).xyz;
+    #ifdef PEOPLE
+      vThin = dot(skinWeight, vec4(finger(skinIndex.x), finger(skinIndex.y), finger(skinIndex.z), finger(skinIndex.w))) + smoothstep(0.0725, 0.0810, abs(position.x)) * step(0.63, position.y) * step(position.y, 0.72) * step(abs(position.z - 0.018), 0.032);
+    #endif
   #endif
   #ifdef PEOPLE
     turned = mx.z > 0.0 ? -1.0 : 1.0;   // limbs point every way: the side they are on says which gallery they belong to
@@ -283,7 +296,7 @@ void main() {
       born = instanceMatrix[0][3];   // npcFill: when this one appeared (0 = long ago); no other use is made of this place
     #endif
     vFade = clamp((uPFade.x - abs(mx.x - uPRef.x)) * uPFade.y, 0.0, 1.0) * clamp((uPFade.z - abs(floor((mx.y + 0.31) / uG.y) * uG.y - uPRef.y)) * uPFade.w, 0.0, 1.0);
-    if (born > 0.0) vFade *= clamp((uPT - born) * 2.0, 0.0, 1.0);
+    if (born > 0.0) vFade *= clamp((uPT - born) * 2.0, 0.0, 1.0); vFade *= uPAll;      // uPAll: when he did not wait for them, all of them come in together (npc.js, npcLater)
   #endif
   vec4 w = modelMatrix * vec4(p, 1.0);
   #if defined(USE_INSTANCING) && !defined(PEOPLE)
@@ -333,6 +346,19 @@ vec3 lkEnv(vec3 P, vec3 R, float rough) {
 float ggx(float nh, float a) { float a2 = a * a, d = max(nh * nh * (a2 - 1.0) + 1.0, 1e-3); return a2 / (3.1416 * d * d); }
 vec3 lampGloss(vec3 P, vec3 n, vec3 V, float rough, vec4 lp, vec3 lc) { vec3 d = lp.xyz - P; float r2 = dot(d, d); if (r2 > lp.w * lp.w) return vec3(0.0); float r = sqrt(r2); vec3 l = d / max(r, 1e-3), hv = l + V; hv /= max(length(hv), 1e-3); float nl = max(dot(n, l), 0.0); return lc * min(24.0, ggx(clamp(dot(n, hv), 0.0, 1.0), max(0.06, rough * rough)) * 0.8) * nl / (r2 + 0.3) * step(r, lp.w); }
 `;
+// Light through thin things (the switch "Light through paper and cloth"; off: one comparison). Only for people, and for what moves about with them: cloth lets a little of a lamp
+// behind it through, most where it is one layer against the light: at its edges. Skin goes from light to dark softly, a little red on the way, and fingers and ears are red against a lamp.
+// Paper glows faintly, with the print of its other side in it, the wrong way round. uThin: 1 cloth, 2 skin, 3 paper; how much of it
+LK.THIN = `
+uniform float uThinOn; uniform vec4 uThinK; uniform vec2 uThin;
+vec3 thinLight(vec3 P, vec3 N, vec3 V, bool room, vec3 alb, float thin, vec3 other) {
+  int i = room ? P.x < 1.5 ? 1 : isBath(P) > 0.5 ? 3 : 2 : 0; vec4 lp = i == 0 ? uLampP[0] : i == 1 ? uLampP[1] : i == 2 ? uLampP[2] : uLampP[3]; vec3 lc = i == 0 ? uLampC[0] * uThinK.x : i == 1 ? uLampC[1] * uThinK.y : i == 2 ? uLampC[2] * uThinK.z : uLampC[3] * uThinK.w;
+  vec3 d = lp.xyz - P; if (i == 0 && P.x > 0.5 * uG.x) d.x += uG.x; float r2 = dot(d, d) + 0.05; d /= sqrt(r2); vec3 e = lc / r2; float nl = dot(N, d), back = max(-nl, 0.0), to = max(-dot(V, d), 0.0), nv = max(dot(N, V), 0.0);
+  if (uThin.x < 1.5) { float g = 1.0 - nv; return alb * e * uThin.y * (0.025 + 0.90 * g * g * g) * (0.35 + 0.65 * to * to) * smoothstep(-0.25, 0.75, -nl + 0.35 * g) * vec3(1.0, 0.86, 0.70); }
+  if (uThin.x < 2.5) { float w = max(0.0, (nl + 0.42) / 1.42); w = w * w - max(nl, 0.0) * 0.70; return alb * e * uThin.y * (max(w, 0.0) * vec3(0.80, 0.24, 0.12) + thin * back * vec3(1.25, 0.24, 0.09)); }
+  return alb * e * uThin.y * back * other * vec3(1.0, 0.84, 0.62);
+}
+`;
 const LK_FS = LK_CENT + `
 uniform vec3 diffuse, emissive; uniform float roughness, metalness, opacity;
 #ifdef USE_SKINNING
@@ -353,6 +379,12 @@ uniform vec4 uFin;    // 1/metres of the image (0 = none, negative = uses the me
 uniform vec4 uFin2;   // detail also shades (0/1), emissive follows the strips (0/1), emissive brightness, scale of baked vertex light
 uniform vec4 uRealK, uRep, uRepF;
 ${LK.GLSL}${LK.ENV}
+#ifdef PEOPLE
+${LK.THIN}
+#ifdef USE_SKINNING
+varying float vThin;
+#endif
+#endif
 #ifdef FADES
 varying float vFade;
 #endif
@@ -437,11 +469,26 @@ void main() {
     else { env = giGallery(R, P) * 0.7 + uDay * stripGloss(P, R, rough) * step(uG.z - 0.6, -P.z) + lampGloss(P, N, V, rough, uLampP[0], uLampC[0]); }
     env *= 0.35 + 0.65 * open; if (metalness > 0.5) env = mix(vec3(lum(env)), env, 0.55);
   }
+  #ifdef PEOPLE
+    vec3 thr = vec3(0.0); if (uThinOn > 0.001 && uThin.x > 0.5) {
+      float th = 0.0; vec3 ot = vec3(1.0);
+      #ifdef USE_SKINNING
+        th = vThin;
+      #endif
+      #ifdef USE_MAP
+        if (uThin.x > 2.5) ot = mix(vec3(0.42), vec3(1.0), texture2DGradEXT(map, vec2(1.0 - vTuv.x, vTuv.y), dFdx(vTuv), dFdy(vTuv)).rgb);
+      #endif
+      thr = thinLight(P, N, V, room, alb, th, ot);
+    }
+  #endif
   vec3 em = toLin(emissive); float emk = uFin2.z * mix(1.0, uGS.w, uFin2.y); if (uFin2.y > 0.5) em = uDay * (lum(em) / max(lum(uDay), 1e-3));   // the strips have the colour of the day light, as in the far pass
   #ifdef USE_MAP
     em *= toLin(mt.rgb);
   #endif
   float dist = length(cameraPosition - vWp); vec3 col = (alb * (1.0 - metalness) * (1.0 - 0.8 * pol * F.x) * E + F * env) * (uGS.z > 0.5 ? vec3(1.0) : lkDim(dist));
+  #ifdef PEOPLE
+    if (uThinOn > 0.001 && uThin.x > 0.5) col += thr * uThinOn * lkDim(dist);
+  #endif
   float el = lum(em) * emk, glow = clamp(el * 0.3, 0.0, 1.0); vec3 emc = em * emk;
   if (el > 0.02) { float d = abs(-P.z - uStrip.x) / max(uStrip.z, 0.01), fall = uFin2.y > 0.5 ? (d < 1.6 ? 1.0 - 0.55 * min(d * d, 1.0) : 0.8) : 0.42 + 0.58 * nv * nv; emc *= min(1.0, 2.3 / el) * fall; }
   vec4 o = lkOut(col + emc, glow);
@@ -460,7 +507,7 @@ if (typeof THREE !== 'undefined') {
   const Std = THREE.MeshStandardMaterial;
   class LitMaterial extends Std {
     constructor(p) {
-      super(); this.lk = { tFin: { value: LKX.white }, tDet: { value: LKX.flat }, uFin: { value: new THREE.Vector4(0, 0, 0, 0) }, uFin2: { value: new THREE.Vector4(0, 0, 6, 6) } };
+      super(); this.lk = { tFin: { value: LKX.white }, tDet: { value: LKX.flat }, uFin: { value: new THREE.Vector4(0, 0, 0, 0) }, uFin2: { value: new THREE.Vector4(0, 0, 6, 6) }, uThin: { value: new THREE.Vector2(0, 0) } };
       this.map = LKX.white; this.onBeforeCompile = lkCompile;     // always a picture (1 white pixel): fewer different shaders to build
       this.customProgramCacheKey = () => (SAFE.on ? 'lk-safe' : 'lk'); let ver = this.version || 0; Object.defineProperty(this, 'version', { get: () => ver + LK.matVer, set: v => { ver = v - LK.matVer; } }); if (p) this.setValues(p);
     }
@@ -497,7 +544,7 @@ function lkLampSlots(t) { // the four standard lamps are in the baked light; any
 LK.DAY = { strip: '#FFFDFA', stripK: 1.0, lamp: '#FFFCF7', hall: '#FFFBF4', hallD: 0.42, roomK: { 1: 0.72, 2: 0.9, 3: 0.66 }, lampN: ['#FFDCA9', '#FFDCAA', '#FFE7C7', '#FFE7C7'], nightA: '#7C93C8', nightK: 0.13, expDay: 1.0, expNight: 1.55, hallN: 1.9 };
 let lkSnap = true, lkLastT = null;
 LK.snapTime = () => { lkSnap = true; };
-function lkDayLevel(min) { const m = ((min % 1440) + 1440) % 1440, up = (m - 350) / 20, dn = (1330 - m) / 20; return Math.max(0, Math.min(1, Math.min(up, dn))); }   // 05:50-06:10 on, 21:50-22:10 off
+function lkDayLevel(min) { return FP.dayLevel(min); }   // first.js needs it before the game is here
 function lkUniforms(t, editor) {
   const U = LK.U, g = t.g, D = LK.DAY; lkLight(g); if (LK.lampTpl !== t) { LK.lampTpl = t; lkLampSlots(t); }
   const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else if (!LK.holdLight) LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false; lkLastT = st.time;   // held: a frame drawn once more for the picture of a place is no step of the light
@@ -521,7 +568,9 @@ function lkInit(r) { // called once with the renderer
   r.outputEncoding = THREE.LinearEncoding; r.toneMapping = THREE.NoToneMapping;
 }
 // the pictures are unpacked only when he wants to go in: the front page has nothing to do with them
-LK.ready = new Promise(r => { LK.load = () => { LK.load = () => { }; LK.images = typeof THREE !== 'undefined' ? lkLoadImages() : Promise.resolve(); Promise.all([LK.images, (document.fonts && document.fonts.ready) || 0]).then(r); }; });
+// the pictures and the baked light (ART_IMG, ART_GI, LOBBY_GI): inside the page, or in the public page a file of its own that comes last (keep.js)
+LK.art = () => window.BabelKeep && BabelKeep.art || Promise.resolve(true);
+LK.ready = new Promise(r => { LK.load = () => { LK.load = () => { }; LK.images = LK.art().then(() => typeof THREE !== 'undefined' ? lkLoadImages() : null); Promise.all([LK.images, (document.fonts && document.fonts.ready) || 0]).then(r); }; });
 
 // ---------- the bookshelves: every pixel looks into the shelf ----------
 // All books are the same: 34.5 cm tall, 25 cm deep, 3.6 cm thick, white calf over a rounded spine with four raised bands, gilt page edges.
@@ -886,7 +935,7 @@ function postSize(w, h, ms) {
 }
 function postPass(mat, src, dst, src2) { const u = mat.uniforms; u.t.value = src.texture; if (u.px) u.px.value.set(1 / src.width, 1 / src.height); if (src2) u.t2.value = src2.texture; POST.quad.material = mat; renderer.setRenderTarget(dst); renderer.render(POST.scn, POST.cam); }
 // where a finished picture goes: to the screen, or, while something else is on it (the lobby) and the library is made ready behind it, into a small picture nobody sees
-const lkOut = () => typeof LOB !== 'undefined' && (LOB.on || LOB.opening) ? LK.out0 || (LK.out0 = new THREE.WebGLRenderTarget(64, 64)) : null;
+const lkOut = () => typeof LOB !== 'undefined' && (LOB.on || LOB.opening || veiled() && !LK.toCanvas) ? LK.out0 || (LK.out0 = new THREE.WebGLRenderTarget(64, 64)) : null;
 const lkSizeV = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
 function lkRender(scn, cam) {
   const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(lkOut()); renderer.render(scn, cam); LK.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, kind: 'full' }; return; } LK.sizeOf(T.pr, lkSizeV); renderer.setClearColor(0x000000, 1); const grown = renderer.domElement.width > lkSizeV.x + 1, fine = grown && LK.big();      // enlarged with crisp edges on a large screen; for a phone nine reads for every pixel of the screen are too much
@@ -908,7 +957,7 @@ function lkRender(scn, cam) {
 // once and kept with its depth. Every later picture is that one, plus what can move: people, railings in front of them, clocks, dust, things in the hand.
 // Nothing at all moving in sight: no drawing. The first picture after a stop is made exactly like one in motion, so stopping never shows.
 const STILL = LK.still = { on: true, key: new Float64Array(0), n: 0, kept: false, rt: null, calls: 0, tris: 0, dyn: '' };
-const stillOwn = new Set(['uPT', 'uPRef', 'uPFade', 'uTab', 'uRes', 'uRot', 'uTan', 'uOn']);   // these belong to the people, or follow from the camera
+const stillOwn = new Set(['uPT', 'uPAll', 'uPRef', 'uPFade', 'uTab', 'uRes', 'uRot', 'uTan', 'uOn']);   // these belong to the people, or follow from the camera
 function stillKey(scn, cam) { // true: all numbers behind the building's picture are those of the picture before
   let k = STILL.key, n = 0, same = true; const put = v => { if (n >= k.length) { const q = new Float64Array(n * 2 + 64); q.set(k); k = STILL.key = q; same = false; } if (k[n] !== v) { k[n] = v; same = false; } n++; };
   const val = v => { if (v == null) put(-1); else if (typeof v === 'number') put(v); else if (typeof v === 'boolean') put(v ? 1 : 0); else if (v.isTexture) { put(v.id); put(v.version); } else if (v.elements) v.elements.forEach(put); else if (Array.isArray(v)) v.forEach(val); else if (v.x != null) { put(v.x); put(v.y); if (v.z != null) put(v.z); if (v.w != null) put(v.w); } };
@@ -984,7 +1033,8 @@ LK.prFor = pr => { const d = LK.dpr(), p = Math.min(d, pr * (LK.big() ? Math.sqr
 LK.outFor = pr => SAFE.on || !LK.warmed || LK.outPlain ? pr : LK.big() ? LK.capped(Math.min(LK.dpr(), pr * 2.4)) : LK.q.lines && FAR.level ? LK.capped(LK.dpr()) : pr;      // the simple far view has no table to draw them from
 LK.setFull = on => { LK.full = !!on; LS.set('fullSharp', LK.full); lkApplyQ(LK.q); };
 function lkApplyQ(q) { LK.q = q; if (LK.still) LK.still.hi = false; LK.repR = q.rep; T.pr = window.__forcePR || LK.prFor(q.pr); if (typeof REP !== 'undefined') REP.key = ''; if (scene3 && scene) resize(); }
-LK.setQuality = (name, quiet) => {
+LK.setQuality = (name, quiet) => { lkQuality(name, quiet); if (typeof shadeApply === 'function') shadeApply(); };
+const lkQuality = (name, quiet) => {
   const k = LK.qualityNames.find(n => n.toLowerCase() === String(name).toLowerCase()) || 'Auto'; LK.quality = k; if (!quiet) { LS.set('quality', k); qualityPicked(k); } if (k === 'Safe') { lkApplyQ(LKQ.Medium); goSafe('asked for', true); return; } if (!quiet) leaveSafe();
   if (k === 'Auto') { Object.assign(LK.auto, { n: 0, sum: 0, good: 0, kept: 0, wait: 0.5 }); lkApplyQ(LKA[LK.auto.i]); } else lkApplyQ(LKQ[k]);
 };
@@ -993,14 +1043,15 @@ LK.setQuality = (name, quiet) => {
 // settles on is remembered for the next visit.
 function lkAutoTick() {
   const A = LK.auto, now = performance.now(), dt = (now - (A.last || now)) / 1000; A.last = now;
-  if (LK.quality !== 'Auto' || SAFE.on || document.hidden || dt > 1.2 || dt <= 0 || ed.on || sheetOpen() || START.hold3D) { A.n = A.sum = 0; return; }   // (hold3D: the last picture stands while shaders are made, nothing is drawn) with a panel open the view draws less often, so frame times say nothing about the phone
+  if (LK.quality !== 'Auto' || SAFE.on || document.hidden || dt > 1.2 || dt <= 0 || ed.on || sheetOpen() || START.hold3D || LATER.list.length) { A.n = A.sum = 0; return; }   // (hold3D: the last picture stands while shaders are made, nothing is drawn) with a panel open the view draws less often, so frame times say nothing about the phone
   if (LK.stats && LK.stats.kind && LK.stats.kind !== 'full') return;       // a kept picture costs next to nothing: only pictures in motion say how fast the phone is
   if (A.wait > 0) { A.wait -= dt; return; }                                // the first frames after a change do not count
   if (A.n === 0) A.m1 = A.m2 = 0; A.n++; A.sum += dt; A.capT -= dt; if (dt > A.m1) { A.m2 = A.m1; A.m1 = dt; } else if (dt > A.m2) A.m2 = dt;
   const ms = A.n > 5 ? (A.sum - A.m1 - A.m2) / (A.n - 2) * 1000 : A.sum / A.n * 1000; if (A.sum < (ms > 45 ? 0.7 : 1.0) || A.n < 6) return; A.n = A.sum = 0; A.ms = ms;   // without the two slowest frames: a hitch (a teleport, the map) is not a slow phone
   const go = i => { A.i = i; A.good = 0; A.kept = 0; A.wait = 0.35; lkApplyQ(LKA[i]); };
+  if (ms > 28 && SHADE.slower()) { A.good = 0; A.wait = 0.35; return; }      // the soft shadows and the light through paper go first
   if (ms > 28 && A.i > 0) { if (A.up) { A.cap = A.i - 1; A.capT = 120; A.fail = true; } A.up = false; go(Math.max(0, A.i - (ms > 90 ? 3 : ms > 48 ? 2 : 1))); }
-  else if (ms < 19.5 && ++A.good >= (A.fail ? 4 : 2)) { if (A.capT <= 0) A.cap = LKA.length - 1; if (A.i < Math.min(A.cap, LK.farCap == null ? 99 : LK.farCap) && LK.prFor(LKA[A.i].pr) < (window.devicePixelRatio || 1)) { A.up = true; go(A.i + 1); } else { A.good = 0; A.up = false; } }
+  else if (ms < 19.5 && ++A.good >= (A.fail ? 4 : 2)) { if (SHADE.faster()) { A.good = 0; A.wait = 0.35; return; } if (A.capT <= 0) A.cap = LKA.length - 1; if (A.i < Math.min(A.cap, LK.farCap == null ? 99 : LK.farCap) && LK.prFor(LKA[A.i].pr) < (window.devicePixelRatio || 1)) { A.up = true; go(A.i + 1); } else { A.good = 0; A.up = false; } }
   else if (ms >= 19.5) A.good = 0;
   if (++A.kept === 8) LS.set('autoLevel3', A.i);
 }

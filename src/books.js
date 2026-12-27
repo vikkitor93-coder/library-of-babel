@@ -11,7 +11,7 @@ function hideTile() {
   g.putImageData(o, 0, 0); document.documentElement.style.setProperty('--hide', 'url(' + c.toDataURL('image/jpeg', 0.85) + ')');
 }
 // a while after the start: the leather for the panels, and the marble of the galleries for the plaque you read (rules, clock)
-setTimeout(() => { hideTile(); if (typeof ART_IMG !== 'undefined' && ART_IMG.marble) { const m = document.createElement('style'); m.textContent = `#readSheet #readText{background:linear-gradient(rgba(250,250,248,.42) 0 0),url(${ART_IMG.marble}) 20% 35%/620px}`; document.head.appendChild(m); } }, 4000);
+setTimeout(async () => { hideTile(); await LK.art(); if (typeof ART_IMG !== 'undefined' && ART_IMG.marble) { const m = document.createElement('style'); m.textContent = `#readSheet #readText{background:linear-gradient(rgba(250,250,248,.42) 0 0),url(${ART_IMG.marble}) 20% 35%/620px}`; document.head.appendChild(m); } }, 4000);
 // places on this shelf that do not hold their own book: book number -> { gap, who } or { stray: the book that stands there } (carry.js)
 function shelfOdd(c) {
   const m = new Map(), e = entryAt(c.floor, c.seg, c.side, false), [df, ds] = offsetOf(c), near = Math.abs(df) <= 1 && Math.abs(ds) <= 1; if (e) { for (const g of e.out) if (g.shelf === c.shelf) m.set(g.vol, { gap: true }); for (const q of e.strays) if (q.shelf === c.shelf) m.set(q.vol, { stray: q.book }); }
@@ -62,7 +62,7 @@ async function openBookAt(c, opt) {
 }
 // the panel with a book in it: b = { c (its place; null while it is looked up), content, runs, page, why, set, fb (a book of the front page: front.js) }
 function showBook(b, opt) {
-  if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b; wholeShow(false); spreadShow(false);
+  if (SK.on) skClose(); if (navStack[navStack.length - 1] === 'reader') goBack(); b.trail = []; st.book = b; wholeShow(false); spreadShow(false);
   openSheet('reader'); $('why').classList.add('hidden'); readerHead();
   if (easyWanted(b) && !(opt && opt.real)) flowOpen(b, opt || {}); else { flowOff(); showPage(b.page); } saveSoon();
   if (typeof paintLook === 'function') paintLook(b);   // a book with a picture's cover offers the whole picture
@@ -80,18 +80,23 @@ function allOccurrences(content, p, runs) {
   const out = []; let i = s.indexOf(p); while (i >= 0 && out.length < 200) { out.push([i, i + p.length]); i = s.indexOf(p, i + 1); }
   return out.length ? out : runs;
 }
+const lineOwn = (C, a) => { if (!SCRIPTS.show()) return []; let n = a, e = a + BM.COLS; while (n < e && C[n] !== 91) n++; return n < e ? SCRIPTS.groups(BM.textOf(C, a, e)) : []; };   // 91: the brace a mark begins with
 function pageHTML(b, p) {
   const s0 = p * BM.PAGE, out = [], C = b.content, marks = b.runs.filter(r => r[1] > s0 && r[0] < s0 + BM.PAGE), refs = b.fb ? pageRefs(BM.textOf(C, s0, s0 + BM.PAGE), b.fb, true) : [];
   const isMarked = i => { for (const r of marks) if (i >= r[0] && i < r[1]) return true; return false; }, refAt = i => { for (const r of refs) if (i - s0 >= r.s && i - s0 < r.e) return r; return null; };
   for (let l = 0; l < BM.LINES; l++) {
     const a = s0 + l * BM.COLS; let line = '', inM = false, inR = null, end = a + BM.COLS; if (refs.length) while (end > a && !C[end - 1]) end--;
+    // words in their own letters (ownletters.js): each stands where its mark stands, what follows moves up to it, and the next column begins where it always did
+    const G = lineOwn(C, a), shut = () => { if (inM) line += '</mark>'; if (inR) line += '</a>'; inM = false; inR = null; }; let g = null, k = 0;
     for (let i = a; i < a + BM.COLS; i++) {
-      const m = marks.length ? isMarked(i) : false, q = refs.length && i < end ? refAt(i) : null;
+      if (g && i === a + g.b) { shut(); line += '</span>'; g = null; k++; } if (!g && G[k] && i === a + G[k].a) { g = G[k]; shut(); line += `<span class="og" style="width:${((g.b - g.a) * (faceW || 0.6)).toFixed(3)}em">`; }
+      const p = g && g.L.find(x => x.own && a + x.a === i), m = marks.length ? isMarked(i) : false, q = refs.length && i < end ? refAt(i) : null;
       if (q !== inR) { if (inR) line += '</a>'; if (q) line += `<a data-p="${q.p}" role="link">`; inR = q; }
       if (m !== inM) { line += m ? '<mark>' : '</mark>'; inM = m; }
+      if (p) { line += SCRIPTS.word(p, faceW || 0.6); i = a + p.b - 1; if (p.b === g.b && i + 1 === a + BM.COLS) break; continue; }
       const ch = String.fromCharCode(C[i] + 32); line += ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '&' ? '&amp;' : ch;
     }
-    if (inM) line += '</mark>'; if (inR) line += '</a>'; out.push(line);
+    shut(); if (g) line += '</span>'; out.push(line);
   }
   return out.join('\n');
 }
@@ -137,8 +142,8 @@ function turnLeaf(from, to) {
 function bookMarked(b) { return !!b.marked || !!b.c && glow.list.some(m => m.vol === b.c.vol && m.shelf === b.c.shelf && m.side === b.c.side && BM.sEq(m.floor, b.c.floor) && BM.sEq(m.seg, b.c.seg)); }
 function showPage(p, turn) {
   const b = st.book; if (!b) return; p = Math.max(0, Math.min(BM.PAGES - 1, p | 0));
-  const go = turn && p !== b.page ? turnLeaf(b.page, p) : null; b.page = p;
-  $('pageText').innerHTML = pageHTML(b, b.page); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
+  if (WD.on) wdShut(); const go = turn && p !== b.page ? turnLeaf(b.page, p) : null; b.page = p;
+  if (!faceW) faceW = faceWidth(); $('pageText').innerHTML = pageHTML(b, b.page); ownSwitch(); skPage($('pageText'), b.page); wdDrawn(); $('rPage').value = b.page + 1; $('rFoot').textContent = b.page + 1; ['leaf', 'book'].forEach(i => $(i).classList.toggle('verso', b.page % 2 === 1));
   $('book').classList.toggle('marked', bookMarked(b)); $('rBook').classList.toggle('on', bookMarked(b));
   const left = b.page / (BM.PAGES - 1); $('book').style.setProperty('--lpx', (1.5 + left * 6.5).toFixed(1) + 'px'); $('book').style.setProperty('--rpx', (8 - left * 6.5).toFixed(1) + 'px');
   $('rPrev').disabled = b.page === 0; $('rNext').disabled = b.page === BM.PAGES - 1;
@@ -148,6 +153,12 @@ function showPage(p, turn) {
 $('rPrev').onclick = () => SP.on ? spreadGo(spLeft(SP.p) - 1) : showPage(st.book.page - 1, true); $('rNext').onclick = () => SP.on ? spreadGo(spLeft(SP.p) + 2) : showPage(st.book.page + 1, true);
 $('rPage').onchange = () => { const p = Math.max(0, Math.min(BM.PAGES - 1, (+$('rPage').value || 1) - 1)); $('rPage').blur(); if (SP.on) spreadGo(p); else if (RV.on) followRef(p); else showPage(p, true); };
 $('rZoom').onclick = () => zoomAtPoint(!zoomed);
+// the switch under the page: own letters, or the page as it stands in the library. It is there when the page has such words
+SCRIPTS.show(LS.get('ownLetters', true) !== false);
+function ownHas(b, p) { const C = b.content, e = (p + 1) * BM.PAGE; for (let i = p * BM.PAGE; i < e; i++) if (C[i] === 91 && C[i + 2] === 94 && SCRIPTS.line(BM.textOf(C, i, Math.min(e, i + 80))).length) return true; return false; }
+function ownSwitch() { const b = st.book, has = !!b && ownHas(b, b.page), t = $('rOwn'); t.classList.toggle('hidden', !has); t.textContent = SCRIPTS.show() ? 'As in the library' : 'Own letters'; t.setAttribute('aria-label', SCRIPTS.show() ? 'Show this page as it stands in the library' : 'Show the words in their own letters'); }
+function ownSet(on) { SCRIPTS.show(on); LS.set('ownLetters', on); const b = st.book; if (!b) return; if (SP.on) spreadDraw(); else if (RV.on) { const p = RV.p; flowDraw(RV.sec); easyAt(p); } else showPage(b.page); if (WB.on) wholeSoon(); }
+$('rOwn').onclick = () => ownSet(!SCRIPTS.show());
 $('rBook').onclick = async () => { const b = st.book; if (!b) return; if (!b.c) { try { await b.where; } catch (e) { } if (!b.c) { toast('Its place is not known, so it cannot be bookmarked.'); return; } }
   const p = readerPage(b); addBookmark((b.fb || b.name ? (b.name || b.fb.title) + ', p. ' : 'Book ' + (b.c.vol + 1) + ', p. ') + (p + 1), Object.assign(bookRef(b.c), { page: p }), b.c, b.recipe); b.marked = true; $('book').classList.add('marked'); $('rBook').classList.add('on'); };
 BabelVoice.control = BabelVoice.attach($('rBar'), BabelVoice.bookText, BabelVoice.bookOpts);   // Listen (voice.js)
@@ -159,16 +170,16 @@ if (window.FONTS_READY) FONTS_READY.then(() => { faceW = 0; if (st.book) fitPage
   let sx = 0, sy = 0, on = false, tapT = 0, tapX = 0, tapY = 0; const pg = $('page');
   pg.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; on = true; });
   pg.addEventListener('pointerup', e => { if (!on || !st.book) return; on = false; if (PINCH.busy) return; const dx = e.clientX - sx, dy = e.clientY - sy, t = e.timeStamp;
-    if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
+    if (Math.hypot(dx, dy) < 9) { if (t - tapT < 340 && Math.hypot(sx - tapX, sy - tapY) < 30) { tapT = 0; if (!wdMouseWord(e)) zoomAtPoint(!zoomed, e.clientX, e.clientY); } else { tapT = t; tapX = sx; tapY = sy; } return; }   // tap twice: zoom there
     if (!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) showPage(st.book.page + (dx < 0 ? 1 : -1), true); });
 })();
 // ---------- both pages: the whole opening on the screen at once, over either view. Even page numbers lie on the left (page 1 stands alone on the right); a tap goes back in at that spot ----------
 const SP = { on: false, p: 0, from: 0, swiped: false }, spEl = $('spread');
 const spLeft = p => p % 2 ? p : p - 1;
 function spreadDraw() {
-  const b = st.book, l = spLeft(SP.p), left = b.c ? $('rHeadL').textContent : '', right = $('rHeadR').textContent; if (!faceW) faceW = faceWidth();
+  if (WD.on) wdShut(); const b = st.book, l = spLeft(SP.p), left = b.c ? $('rHeadL').textContent : '', right = $('rHeadR').textContent; if (!faceW) faceW = faceWidth();
   const FS = 10, ROW = 13.2, k = FS / SET, leaf = p => { const none = p < 0 || p >= BM.PAGES; return `<div class="leaf${p % 2 ? ' verso' : ''}" data-p="${p}" style="width:${Math.ceil(FS * BM.COLS * faceW + 28)}px${none ? ';visibility:hidden' : ''}"><div class="rh"><span>${esc(left)}</span><span>${esc(right)}</span></div><div class="pb" style="width:${(FS * BM.COLS * faceW).toFixed(2)}px;height:${ROW * BM.LINES}px"><pre style="font-size:${SET}px;line-height:${(ROW / k).toFixed(3)}px;transform:scale(${k})">${none ? '' : pageHTML(b, p)}</pre></div><div class="ft"><span>${p + 1}</span></div></div>`; };
-  $('spBook').innerHTML = leaf(l) + leaf(l + 1); $('rPage').value = SP.p + 1; $('rPrev').disabled = l <= 0; $('rNext').disabled = l + 2 >= BM.PAGES; spreadFit();
+  $('spBook').innerHTML = leaf(l) + leaf(l + 1); if (SK.on) skPages(); wdDrawn(); $('rPage').value = SP.p + 1; $('rPrev').disabled = l <= 0; $('rNext').disabled = l + 2 >= BM.PAGES; spreadFit();
 }
 function spreadFit() { if (!SP.on) return; const s = $('spBook'); s.style.transform = 'none'; const w = s.offsetWidth, h = s.offsetHeight, k = Math.min((spEl.clientWidth - 12) / w, (spEl.clientHeight - 12) / h); s.style.transform = `translate(-50%,-50%) scale(${k.toFixed(5)})`; }
 function spreadShow(on) { SP.on = on; $('reader').classList.toggle('spread', on); levelShow(); $('rSpread').setAttribute('aria-pressed', on); if (!on) { $('spBook').innerHTML = ''; if (st.book && !RV.on) { $('rPrev').disabled = st.book.page === 0; $('rNext').disabled = st.book.page === BM.PAGES - 1; } } }
@@ -191,7 +202,7 @@ function wholeDraw() {
   if (!WB.view && c && WB.across === c.nx) { // the drawing fills the screen at first; the rest of the book is a drag or a pinch away
     const W = wbCv.clientWidth, H = wbCv.clientHeight, w = c.nx * BM.COLS, h = c.ny * BM.LINES * 2, k = Math.min((W - 8) / w, (H - 8) / h); WB.view = { x: (W - w * k) / 2, y: (H - h * k) / 2 - (c.page + 1 + lead) / c.nx * BM.LINES * 2 * k, k };
   }
-  WB.r = BabelWhole.render(st.book.content, WB.across, wbCv, Object.assign({}, WB.view, { lead })); $('wbN').textContent = WB.across; $('wbLess').disabled = WB.across <= 1; $('wbMore').disabled = WB.across >= 40;
+  WB.r = BabelWhole.render(st.book.content, WB.across, wbCv, Object.assign({}, WB.view, { lead })); $('wbN').textContent = WB.across; $('wbLess').disabled = WB.across <= 1; $('wbMore').disabled = WB.across >= 40; skWhole();
 }
 const wholeSoon = () => { if (!WB.raf) WB.raf = requestAnimationFrame(wholeDraw); };
 function levelShow() { const n = WB.on ? 2 : SP.on ? 1 : 0; $('reader').classList.toggle('out', n > 0); $('rLevels').querySelectorAll('[data-l]').forEach(b => { const on = +b.dataset.l === n; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
@@ -383,6 +394,7 @@ function renderLook() {
   $('qualNow').textContent = qualSays();
   $('qualNote').textContent = 'Auto changes the sharpness by itself so that it stays smooth.' + (q.includes('Safe') ? ' Safe is for phones that show a black or broken picture.' : '');
   $('qualSel').querySelectorAll('[data-qual]').forEach(b => b.onclick = () => { try { L.setQuality(b.dataset.qual); } catch (e) { logError('Picture quality: ' + e.message); } renderLook(); });
+  shadeMenu();
 }
 $('bMenu').addEventListener('click', renderLook); $('bMenu').addEventListener('click', speedMenu);
 // hide everything: you can still walk and look; a short tap (or any key) brings the buttons back

@@ -230,7 +230,7 @@ function aimActions(r, A) {
   if (r.books) { shelfActions(r, A); return; }
   const o = r.o; if (!o) return; const now = cellEntry(r.cell, false), s0 = objState(now, o) || {}, e = () => cellEntry(r.cell, true), s = () => objState(e(), o, true);   // s0: how it is; s(): the same, to change it
   switch (o.inter) {
-    case 'read': A.push(o.tag === 'rules' ? ['Look at the board', () => toast(TAGMSG.rules())] : ['Read', () => readPanel(o)]); break;
+    case 'read': A.push(o.tag === 'rules' && !BabelRuleBoard.now() ? ['Look at the board', () => toast(TAGMSG.rules())] : ['Read', () => readPanel(o)]); break;
     case 'lie': A.push(['Lie down', () => lieDown(r)], ['Sleep until dawn', () => { lieDown(r); sleepUntilDawn(); }]);
       if (st.smock) A.push(['Take off the smock and leave it here', takeOffSmock]); break;
     case 'sit': A.push(['Sit down', () => setPose({ kind: 'sit', back: { x: st.x, y: st.y, z: st.z } })]); break;
@@ -255,7 +255,7 @@ function lieDown(r) {
 }
 function takeOffSmock() { const sm = st.smock; if (!sm) return; const e = CELLS.get(sm.k); if (e && e.o[sm.id]) { e.o[sm.id].hidden = false; } st.smock = null; $('sleeves').classList.add('hidden'); changed(); toast('You fold the smock and leave it on the bed.'); }
 function readPanel(o) {
-  const txt = o.tag === 'clock' ? 'The clock says ' + clockStr(st.time) + '.\n' + dayStr(st.time) + '.' : o.tag === 'sign' ? dayStr(st.time) + '.' : o.tag === 'stairs' ? 'The stairs go up and down, to the same place on every floor.' : o.text || o.name;
+  const txt = o.tag === 'rules' ? BabelRuleBoard.words() : o.tag === 'clock' ? 'The clock says ' + clockStr(st.time) + '.\n' + dayStr(st.time) + '.' : o.tag === 'sign' ? dayStr(st.time) + '.' : o.tag === 'stairs' ? 'The stairs go up and down, to the same place on every floor.' : o.text || o.name;
   $('readText').textContent = txt; openSheet('readSheet');
 }
 // the kiosk: name any food or drink and it is there
@@ -292,7 +292,7 @@ function quickAct(i) { // the number keys, without opening the list
 }
 const hasKeys = () => !!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches);
 function aimTitle(r) { // the first line of the label: what you aim at
-  if (r.person) { const b = NB.out.find(b => b.p === r.person && !b.lying); return r.person.name + ', ' + (b && /^reading/.test(r.person.doing) ? 'reading ' + bookNo(b) + ' of shelf ' + (b.shelf + 1) : r.person.doing); }
+  if (r.person) { const b = NB.out.find(b => b.p === r.person && !b.lying && !b.fell); return r.person.name + ', ' + (b && /^(reading|looking for)/.test(r.person.doing) ? 'reading ' + bookNo(b) + ' of shelf ' + (b.shelf + 1) : r.person.doing); }
   if (r.item) { const it = r.item; return it.kind === 'food' ? it.name : it.kind === 'book' ? it.left ? 'Book left by ' + it.left.p.name : cap1(bookNo(it.book)) + ', shelf ' + (it.book.shelf + 1) : 'Something'; }
   if (r.books) { if (r.empty) return 'Empty shelf'; const c = r.cell, q = slotState(c.si, c.fi, c.side, r.shelf, r.slot); return q.gap ? gapText(q, r.slot) : 'Shelf ' + (r.shelf + 1) + (q.stray ? ', place ' + BM.fmtInt(r.slot + 1) + ': a stray book' : ', book ' + BM.fmtInt(r.slot + 1)); }
   return r.o ? r.o.name : '';
