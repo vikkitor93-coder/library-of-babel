@@ -11425,7 +11425,7 @@ const pageText = (function () {
   }
   const able = () => !S.none && !SAFE.on && scene3 && renderer.capabilities.isWebGL2;
   function tick(now) { // once a picture, after all have said what lies open
-    const L = S.L, t0 = performance.now(), dt = Math.min(0.1, (now - (S.t || now)) / 1000); S.t = now; if (!L.length && !S.cur) return; S.L = []; S.frame = (S.frame || 0) + 1;
+    const L = S.L, t0 = performance.now(), dt = Math.max(0, Math.min(0.1, (now - (S.t || now)) / 1000)); S.t = now; if (!L.length && !S.cur) return; S.L = []; S.frame = (S.frame || 0) + 1;
     if (!able() || !build()) { end(); return; } if (S.cur && S.cur.lost !== SAFE.lost) end();
     camera.updateMatrixWorld(); let best = null, bw = null, mine = null; for (const o of L) { const w = sight(o), is = S.cur && o.id === S.cur.id; if (is) mine = { o, w }; if (!w || !is && w.px < SEE.from) continue; if (is) w.off -= 0.25; if (!bw || w.off < bw.off) { best = o; bw = w; } }
     // has the look come to rest on it?
@@ -11439,7 +11439,7 @@ const pageText = (function () {
     if (!S.cur && rests) begin(best, bw); S.stats.tick = Math.max(S.stats.tick, performance.now() - t0);
   }
   const memory = () => { let n = 0; const q = S.cur; if (q) for (const p of [...q.pages.values(), q.job]) if (p) n += p.W * p.H * 4 / 3; return Math.round(n); };
-  return { offer: o => { S.L.push(o); }, tick, build, free: id => { if (S.cur && S.cur.id === id) end(); }, at: () => S.cur ? { id: S.cur.id, left: S.cur.left, state: !S.cur.text ? 'reading' : S.cur.job ? 'drawing' : 'ready', alpha: S.cur.alpha } : null, memory, get on() { return !S.none; }, set on(v) { S.none = !v; if (!v) end(); }, /*@dev*/ S, SEE, FINE, step, end, sight, shapes, own: () => own, bytes, pattern: () => PG.printTex() /*@/dev*/ };
+  return { offer: o => { S.L.push(o); }, tick, build, free: id => { if (S.cur && S.cur.id === id) end(); }, at: () => S.cur ? { id: S.cur.id, left: S.cur.left, state: !S.cur.text ? 'reading' : S.cur.job ? 'drawing' : 'ready', alpha: S.cur.alpha } : null, memory, get on() { return !S.none; }, set on(v) { S.none = !v; if (!v) end(); }, /*@dev*/ S, SEE, FINE, step, end, sight, shapes, own: () => own, bytes, THICK, pattern: () => PG.printTex() /*@/dev*/ };
 })();
 
 // =====================================================================
