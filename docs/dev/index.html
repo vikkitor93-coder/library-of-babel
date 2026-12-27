@@ -787,7 +787,7 @@ window.BabelKeys = (function () {
     'giver', 'collas',   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
     'myNames'];   // the names given to books (names-app.js), each with the secret that lets this player change it
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
-  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
+  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'err', 'voice', 'found', 'ruleboard', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
     'stored', 'unsaved', 'filed', 'nudged',
     'count', 'noCount'];   // the visit count (visits.js): his own switch, and the owner's "do not count this device"
   const EACH = ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last'];   // of the device, but about one player's things: one for each
@@ -3072,6 +3072,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
       <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label></div>
       <div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="small hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p>
       <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
+    <details class="card hidden" id="ruleCard"><summary>The rule board<svg class="i"><use href="#i-down"/></svg></summary><div class="in" id="ruleText"></div></details>
     <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
       <ol class="small">
         <li>Each book: 410 pages × 40 lines × 80 characters = 1,312,000 characters, from the 95 printable ASCII symbols (space to ~). That makes 95<sup>1,312,000</sup> books, about 10<sup id="totExp">2,594,773</sup>. Each exists exactly once.</li>
@@ -5842,7 +5843,7 @@ function recEvent(type, data) { if (window.BabelVisits) window.BabelVisits.ev(ty
 // The printed and engraved faces: rule board, kiosk lettering, clock dial, year/day sign, text signs.
 // Each draws on a 2D canvas: FACES.name(g, w, h, templateObject, text). FACES.sizes[name] = [w, h] in pixels.
 // Inside, drawing is in millimetres of the real thing (faceMM), so the canvas can have any size and shape.
-const FACES = { sizes: { rules: [1024, 1024], kiosk: [1024, 128], clock: [512, 512], daysign: [1024, 128], hatch: [64, 128] } };
+const FACES = { sizes: { kiosk: [1024, 128], clock: [512, 512], daysign: [1024, 128], hatch: [64, 128] } };
 const ROMAN = 'Cinzel, "Times New Roman", serif', BLOCKY = 'Oswald, "Arial Narrow", sans-serif';
 function faceMM(g, w, h, mw, mh, draw) { g.save(); g.setTransform(w / mw, 0, 0, h / mh, 0, 0); draw(mw, mh); g.restore(); }
 // honed marble under engraved letters: a piece of the real marble picture once it is loaded, else a soft plain ground
@@ -5850,11 +5851,11 @@ function faceMarble(g, mw, mh, ox, oy) {
   g.fillStyle = '#ece9e3'; g.fillRect(0, 0, mw, mh); const t = typeof LK !== 'undefined' && LK.TEX && LK.TEX.marble, im = t && t.image; if (!im || !im.width) return;
   const k = im.width / 3200, sw = mw * k, sh = mh * k; try { g.drawImage(im, ox * im.width % Math.max(1, im.width - sw), oy * im.height % Math.max(1, im.height - sh), sw, sh, 0, 0, mw, mh); } catch (e) { }
 }
-// letters cut into stone and painted: dark inside, darker under the upper edge, a thin light line on the lower one. align: left, center
+// letters cut into stone and painted: dark inside, darker under the upper edge, a thin light line on the lower one. align: left, center; face: another than the engraved one
 let faceTmp = null;
-function engrave(g, list, mw, mh) { // list: [text, x, y, size, weight, spacing, align]
+function engrave(g, list, mw, mh) { // list: [text, x, y, size, weight, spacing, align, face]
   const T = g.getTransform(), c = faceTmp || (faceTmp = document.createElement('canvas')); c.width = g.canvas.width; c.height = g.canvas.height; const q = c.getContext('2d');
-  const put = (x, col, dx, dy) => { x.fillStyle = col; list.forEach(([s, px, py, fs, wt, sp, al]) => { x.font = `${wt || 600} ${fs}px ${ROMAN}`; x.textBaseline = 'alphabetic'; if (!sp) { x.textAlign = al || 'left'; x.fillText(s, px + dx, py + dy); return; } x.textAlign = 'left'; const W = [...s].map(ch => x.measureText(ch).width + sp), tot = W.reduce((a, b) => a + b, -sp); let u = px - (al === 'center' ? tot / 2 : 0); [...s].forEach((ch, i) => { x.fillText(ch, u + dx, py + dy); u += W[i]; }); }); };
+  const put = (x, col, dx, dy) => { x.fillStyle = col; list.forEach(([s, px, py, fs, wt, sp, al, face]) => { x.font = `${wt || 600} ${fs}px ${face || ROMAN}`; x.textBaseline = 'alphabetic'; if (!sp) { x.textAlign = al || 'left'; x.fillText(s, px + dx, py + dy); return; } x.textAlign = 'left'; const W = [...s].map(ch => x.measureText(ch).width + sp), tot = W.reduce((a, b) => a + b, -sp); let u = px - (al === 'center' ? tot / 2 : 0); [...s].forEach((ch, i) => { x.fillText(ch, u + dx, py + dy); u += W[i]; }); }); };
   const k = Math.max(0.9, list[0][3] * 0.022); q.setTransform(T); put(q, '#0b0b0b', 0, 0); q.globalCompositeOperation = 'source-atop'; put(q, '#262626', k * 0.5, k * 1.15); q.globalCompositeOperation = 'source-over';
   put(g, 'rgba(255,253,246,.95)', k * 0.45, k * 1.1); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.restore();
 }
@@ -5862,8 +5863,7 @@ function groove(g, pts, wd, closed) { // an engraved line
   const line = (col, d, w2) => { g.strokeStyle = col; g.lineWidth = w2; g.lineJoin = 'miter'; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0] + d, p[1] + d) : g.moveTo(p[0] + d, p[1] + d))); if (closed) g.closePath(); g.stroke(); };
   line('rgba(255,253,246,.9)', wd * 0.55, wd); line('#333333', 0, wd);
 }
-// the board beside the clock hangs empty: bare honed marble in its frame
-FACES.rules = function (g, w, h) { faceMM(g, w, h, 878, 1090, (W, H) => faceMarble(g, W, H, 0.31, 0.12)); };
+// (the rule board: ruleboard.js)
 FACES.kiosk = function (g, w, h) {
   faceMM(g, w, h, 800, 100, (W, H) => { faceMarble(g, W, H, 0.62, 0.55); g.fillStyle = '#222426'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `500 68px ${BLOCKY}`; g.fillText('FOOD KIOSK', W / 2, 74); });
 };
@@ -9581,7 +9581,7 @@ function aimActions(r, A) {
   if (r.books) { shelfActions(r, A); return; }
   const o = r.o; if (!o) return; const now = cellEntry(r.cell, false), s0 = objState(now, o) || {}, e = () => cellEntry(r.cell, true), s = () => objState(e(), o, true);   // s0: how it is; s(): the same, to change it
   switch (o.inter) {
-    case 'read': A.push(o.tag === 'rules' ? ['Look at the board', () => toast(TAGMSG.rules())] : ['Read', () => readPanel(o)]); break;
+    case 'read': A.push(o.tag === 'rules' && !BabelRuleBoard.now() ? ['Look at the board', () => toast(TAGMSG.rules())] : ['Read', () => readPanel(o)]); break;
     case 'lie': A.push(['Lie down', () => lieDown(r)], ['Sleep until dawn', () => { lieDown(r); sleepUntilDawn(); }]);
       if (st.smock) A.push(['Take off the smock and leave it here', takeOffSmock]); break;
     case 'sit': A.push(['Sit down', () => setPose({ kind: 'sit', back: { x: st.x, y: st.y, z: st.z } })]); break;
@@ -9606,7 +9606,7 @@ function lieDown(r) {
 }
 function takeOffSmock() { const sm = st.smock; if (!sm) return; const e = CELLS.get(sm.k); if (e && e.o[sm.id]) { e.o[sm.id].hidden = false; } st.smock = null; $('sleeves').classList.add('hidden'); changed(); toast('You fold the smock and leave it on the bed.'); }
 function readPanel(o) {
-  const txt = o.tag === 'clock' ? 'The clock says ' + clockStr(st.time) + '.\n' + dayStr(st.time) + '.' : o.tag === 'sign' ? dayStr(st.time) + '.' : o.tag === 'stairs' ? 'The stairs go up and down, to the same place on every floor.' : o.text || o.name;
+  const txt = o.tag === 'rules' ? BabelRuleBoard.words() : o.tag === 'clock' ? 'The clock says ' + clockStr(st.time) + '.\n' + dayStr(st.time) + '.' : o.tag === 'sign' ? dayStr(st.time) + '.' : o.tag === 'stairs' ? 'The stairs go up and down, to the same place on every floor.' : o.text || o.name;
   $('readText').textContent = txt; openSheet('readSheet');
 }
 // the kiosk: name any food or drink and it is there
@@ -11640,7 +11640,7 @@ function rayLib(rc) {
 }
 function isHiddenInst(m, i) { return hiddenInst.some(x => x[0] === m && x[1] === i); }
 function overlayEntryOf(obj) { let x = obj; while (x && !x.userData.entry) x = x.parent; return x ? x.userData.entry : null; }
-const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => 'The board is empty.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
+const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => BabelRuleBoard.words() || 'The board is empty.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
 
 // =====================================================================
 // loop: fixed time step
@@ -17038,6 +17038,101 @@ const BabelGal = (function () {
 window.BabelGal = BabelGal;
 
 // =====================================================================
+// The rule board beside the clock, in every rest area alike. What stands on it is written by the site owner (the store: servers/share,
+// "rule board") and comes with the answer that the page asks for once a visit anyway (found.js). Nothing written: bare marble.
+// The text is drawn as text only, into one picture that all boards share, and only when it changes. It is kept on the device for the next visit.
+//   BabelRuleBoard.take(rule)     what the store said: { h: heading, l: [lines] }, or nothing for a blank board. Anything else changes nothing
+//   BabelRuleBoard.now()          what stands on the board, or null
+//   BabelRuleBoard.paint(c, v)    draws v on a canvas as it would hang (the owner's desk)
+// =====================================================================
+const BabelRuleBoard = window.BabelRuleBoard = (function () {
+  'use strict';
+  const HEAD = 30, LINE = 40, LINES = 10, W = 878, H = 1090;   // the limits are the store's; W, H: millimetres of the board
+  const OWN = /^[ -~\u2013\u2018\u2019\u201c\u201d\u2026\u00b7\u00b0\u00d7]*$/, OTHER = 'Georgia, "Times New Roman", "Noto Serif", serif';   // letters the engraved face does not have: then the whole board is in one other face
+  const BAD = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/u, text = (s, max) => typeof s === 'string' && s.length <= max * 4 && [...s].length <= max && !BAD.test(s);
+  const clean = x => x && typeof x === 'object' && text(x.h, HEAD) && Array.isArray(x.l) && x.l.length <= LINES && x.l.every(s => text(s, LINE)) && (x.h.trim() || x.l.some(s => s.trim())) ? { h: x.h.trim(), l: x.l.map(s => s.trim()).filter(Boolean) } : null;
+  let cur = clean(LS.get('ruleboard', null)), key = JSON.stringify(cur), fake = false, fading = 0;
+  const side = () => (cur ? 1024 : 512); TEXSIZE.rules = [side(), side()];
+
+  // ---------- the letters: as large as they fit ----------
+  // rows of s no wider than wide; a word too long for a row is cut (cut: true)
+  function wrap(g, s, wide) {
+    const rows = []; let row = '', cut = false;
+    for (let w of s.split(/\s+/)) {
+      if (row && g.measureText(row + ' ' + w).width <= wide) { row += ' ' + w; continue; }
+      if (row) rows.push(row);
+      while (g.measureText(w).width > wide) { const c = [...w]; let n = c.length - 1; while (n > 1 && g.measureText(c.slice(0, n).join('')).width > wide) n--; if (n < 1 || c.length < 2) break; rows.push(c.slice(0, n).join('')); w = c.slice(n).join(''); cut = true; }
+      row = w;
+    }
+    if (row) rows.push(row); return { rows, cut };
+  }
+  function lay(g, v) { // [text, x, y, size, weight, spacing, align, face] for engrave(), and where the line under the heading goes
+    const face = OWN.test(v.h + v.l.join('')) ? ROMAN : OTHER, L = [], X = 84, wide = W - 2 * X, font = (fs, wt) => { g.font = `${wt} ${fs}px ${face}`; }; let top = 110, rule = 0;
+    if (v.h) {
+      let fs = 80, r; for (; fs > 24; fs -= 2) { font(fs, 700); r = wrap(g, v.h, 730); if (!r.cut && r.rows.length <= (fs > 58 ? 1 : 2)) break; }
+      r.rows.forEach((s, i) => L.push([s, W / 2, 150 + i * fs * 1.16, fs, 700, 0, 'center', face])); rule = 204 + (r.rows.length - 1) * fs * 1.16; top = rule + 36;
+    }
+    if (v.l.length) {
+      const num = v.l.map(s => /^(\d{1,2}[.)])\s+(.+)$/.exec(s)), listed = num.some(Boolean), room = H - 80 - top; let fs = 60, all, tall;
+      for (; ; fs -= 2) {
+        font(fs, 600); const ind = listed ? Math.max(...num.map(m => m ? g.measureText(m[1]).width : 0)) + fs * 0.42 : 0; let cut = false;
+        all = v.l.map((s, i) => { const r = wrap(g, num[i] ? num[i][2] : s, wide - (num[i] ? ind : 0)); cut = cut || r.cut; return { n: num[i] && num[i][1], ind: num[i] ? ind : 0, rows: r.rows }; });
+        tall = all.reduce((a, r) => a + r.rows.length * fs * 1.3, 0) + (all.length - 1) * fs * 0.55; if (tall <= room && (!cut || fs <= 36) || fs <= 14) break;
+      }
+      let y = top + Math.max(0, room - tall) / 2 + fs * 0.98;
+      for (const r of all) { if (r.n) L.push([r.n, X, y, fs, 600, 0, 'left', face]); for (const s of r.rows) { L.push([s, listed ? X + r.ind : W / 2, y, fs, 600, 0, listed ? 'left' : 'center', face]); y += fs * 1.3; } y += fs * 0.55; }
+      lay.last = { fs, end: y - fs * 1.85, room: top + room };
+    }
+    return { L, rule };
+  }
+  function draw(g, w, h, v) {
+    faceMM(g, w, h, W, H, () => {
+      faceMarble(g, W, H, 0.31, 0.12); if (!v) return; const { L, rule } = lay(g, v);
+      if (rule && v.l.length) groove(g, [[W * 0.14, rule], [W * 0.86, rule]], 3); if (L.length) engrave(g, L, W, H);
+    });
+  }
+  FACES.rules = (g, w, h) => draw(g, w, h, cur);
+
+  // ---------- on the wall ----------
+  // the kept picture of a view that stands still, and the picture of the other side of the chasm, are made again
+  const seen = () => { TX.rules.t.needsUpdate = true; STILL.kept = false; STILL.dyn = ''; FAR.restMin = -1; };
+  function hang() {
+    clearTimeout(fading); TEXSIZE.rules = [side(), side()]; const x = TX.rules; if (!x) return; const c = x.c, g = c.getContext('2d'), n = side();
+    const near = scene3 && !FP.on && !LOB.on && document.visibilityState === 'visible' && Math.abs(st.x - 0.8) < 9;   // somebody may be looking: letters come in softly, in a few steps
+    if (!near) { c.width = c.height = n; draw(g, n, n, cur); seen(); return; }
+    const old = document.createElement('canvas'), neu = document.createElement('canvas'); old.width = old.height = neu.width = neu.height = 1024;
+    old.getContext('2d').drawImage(c, 0, 0, 1024, 1024); draw(neu.getContext('2d'), 1024, 1024, cur); c.width = c.height = 1024; let k = 0;
+    (function step() { k++; g.globalAlpha = 1; g.drawImage(old, 0, 0); g.globalAlpha = k / 6; g.drawImage(neu, 0, 0); g.globalAlpha = 1; seen(); if (k < 6) fading = setTimeout(step, 110); })();
+  }
+  // ---------- in the menu: the same words, and no such card while the board is empty ----------
+  function card() {
+    const box = $('ruleCard'); if (!box) return; box.classList.toggle('hidden', !cur); const t = $('ruleText'); t.textContent = ''; if (!cur) return;
+    if (cur.h) { const b = document.createElement('b'); b.textContent = cur.h; t.appendChild(b); }
+    for (const s of cur.l) { const p = document.createElement('p'); p.className = 'small'; p.dir = 'auto'; p.textContent = s; t.appendChild(p); }
+  }
+  function set(v) { const k = JSON.stringify(v); if (k === key) return; cur = v; key = k; card(); hang(); if (LEDG.open > 0) ledRefresh(LD_PAGES.indexOf('notes')); }
+  let real = cur;
+  function take(x) { const v = x == null ? null : clean(x); if (x != null && !v) return false; real = v; LS.set('ruleboard', v); if (!fake) set(v); return true; }
+  const words = () => (cur ? [cur.h].concat(cur.l).filter(Boolean).join('\n') : '');
+  card();
+  const api = { take, now: () => cur, words, lay: (g, v) => { lay(g, v); return lay.last; }, limits: { head: HEAD, line: LINE, lines: LINES }, paint(c, v) { c.width = 512; c.height = 636; const k = clean(v); draw(c.getContext('2d'), c.width, c.height, k); c.dataset.text = k ? '1' : '0'; } };
+  /*@dev*/
+  {
+    const say = { sample: { h: 'The Library Rules', l: ['1. No talking', '2. No running', '3. A made-up rule for the test', '4. Put every book back', '5. Be kind to the others'] },
+      few: { h: 'Welcome', l: ['Stay as long as you like'] }, full: { h: 'A heading of thirty characters', l: Array.from({ length: 10 }, (_, i) => ((i + 1) + '. A line that is forty characters long, all').slice(0, 40)) },
+      other: { h: '\u00dea\u00f0 er b\u00f3k', l: ['\u00c6j, \u00fe\u00f6gn og r\u00f3', '\u0422\u0438\u0448\u0438\u043d\u0430', '\u9759\u304b\u306b', '\u0397\u03c3\u03c5\u03c7\u03af\u03b1', '<b>not bold</b> & plain'] } };
+    api.show = k => { fake = k !== 'real'; set(k === 'real' ? real : clean(say[k])); toast(k === 'real' ? 'The board shows the real text again.' : 'The board shows a made-up text (in this page only).', 3000); }; api.samples = say;
+    // for the tests: how dark the darkest letters of the hung picture are, its size, and what the ledger writes
+    api.peek = () => { const x = TX.rules, n = x && x.c.width, d = x && x.c.getContext('2d').getImageData(0, 0, n, n).data; let dark = 0; if (x) for (let i = 0; i < d.length; i += 4) if (d[i] < 90) dark++; return { n: n || 0, dark, words: api.words() }; };
+    api.ledger = on => { const g = document.createElement('canvas').getContext('2d'), out = [], f = g.fillText; g.fillText = function (s) { out.push(s); return f.apply(g, arguments); }; const was = LEDG.rules; LEDG.rules = on; LDP.notes(g, { hot: [], k: 1, min: 99, page: 9 }); LEDG.rules = was; return out; };
+    const body = $('dev') && $('dev').querySelector('.sh-body');
+    if (body) { const c = document.createElement('div'); c.className = 'card'; c.id = 'dRules'; c.innerHTML = '<b>Rule board</b><div class="row">' + [['sample', 'Sample text'], ['few', 'Two lines'], ['full', 'Full'], ['other', 'Other letters'], ['blank', 'Blank'], ['real', 'The real one']].map(m => `<button type="button" data-m="${m[0]}">${m[1]}</button>`).join('') + '</div><p class="small">In this page only. The real text is written on the owner\'s desk.</p>'; body.appendChild(c); c.onclick = e => { const m = e.target.closest('[data-m]'); if (m) api.show(m.dataset.m); }; }
+  }
+  /*@/dev*/
+  return api;
+})();
+
+// =====================================================================
 // Found by visitors: books that visitors send in, for everyone (the store's side: servers/share, "found by visitors").
 // The row on the front page, the full list, the form "Show it to everyone", opening an entry, reporting one.
 // Every text that came from somebody is put on the page as plain text (esc), never as HTML.
@@ -17070,7 +17165,8 @@ const BabelFound = (function () {
     if (loading) return loading; if (!force && Date.now() - asked < 60000) return Promise.resolve(); asked = Date.now();
     return loading = (async () => {
       try {
-        const r = await net('/f');
+        const r = await net('/f'); if (!fake && (r.status === 200 && r.j || r.status === 404)) BabelRuleBoard.take(r.status === 200 ? r.j.rule : null);   // (the owner's rule board comes along)
+       
         if (r.status === 404) keep(null);   // a store that does not have the collection
         else if (r.status === 200 && r.j && Array.isArray(r.j.list)) keep({ once: r.j.once || {}, list: r.j.list.filter(good) });
       } catch (e) { }   // not reached: what was kept stays
@@ -21530,7 +21626,12 @@ const LDP = {
     pgStamp(g, P, 52, y + 20, 196, 96, 'PAINT', on ? ['open my', 'drawing book'] : ['not here', 'yet'], -1.4, on ? () => { ledClose(true); BabelPaint.open(); } : null, !on);
   },
   notes(g, P) {
-    pgTitle(g, P, 'Notes');
+    const R = BabelRuleBoard.now(); if (!R) LEDG.rules = false; const turn = on => { LEDG.rules = on; ledRefresh(P.page); };
+    if (LEDG.rules) { // what stands on the rule board
+      pgTitle(g, P, 'Rule board'); if (R.h) pgT(g, P, R.h, 26, 92, 23, { max: 250 }); R.l.forEach((s, i) => pgT(g, P, s, 26, 122 + i * 26, 20, { max: 250, min: 9 }));
+      pgBox(g, P, 172, 392, 104, 24, 'the notes', () => turn(false), 1, 13); return;
+    }
+    pgTitle(g, P, 'Notes'); if (R) pgBox(g, P, 172, 392, 104, 24, 'the rule board', () => turn(true), 1, 13);
     let y = pgWrap(g, P, IMM.touchDev ? 'Swipe left or right to turn a page. Swipe down to put the ledger away; swipe up from the bottom edge to take it out again.' : 'The arrow keys or the wheel turn the pages. Tab puts the ledger away and takes it out again.', 26, 104, 21, 250, 27);
     y = pgWrap(g, P, 'Esc' + (IMM.touchDev ? ' or the back button' : '') + ' opens the menu. Immersive mode can be turned off there, under Settings.', 26, y + 14, 21, 250, 27);
     pgWrap(g, P, 'Hold still and press' + (IMM.touchDev ? ' a moment' : ' H') + ' to look at your watch.', 26, y + 14, 21, 250, 27);

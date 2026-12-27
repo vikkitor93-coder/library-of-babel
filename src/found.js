@@ -31,7 +31,8 @@ const BabelFound = (function () {
     if (loading) return loading; if (!force && Date.now() - asked < 60000) return Promise.resolve(); asked = Date.now();
     return loading = (async () => {
       try {
-        const r = await net('/f');
+        const r = await net('/f'); if (!fake && (r.status === 200 && r.j || r.status === 404)) BabelRuleBoard.take(r.status === 200 ? r.j.rule : null);   // (the owner's rule board comes along)
+       
         if (r.status === 404) keep(null);   // a store that does not have the collection
         else if (r.status === 200 && r.j && Array.isArray(r.j.list)) keep({ once: r.j.once || {}, list: r.j.list.filter(good) });
       } catch (e) { }   // not reached: what was kept stays

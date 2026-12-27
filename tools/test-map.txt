@@ -68,7 +68,7 @@
 ^src/(editor|publish)\.js$             : site door
 ^src/art-(gi|img)\.js$                 : world lod lobby-phone-a
 ^build\.py$                            : site door start
-^servers/                              : door-worker books-worker found-worker names-worker pictures-worker line-runtime store-runtime door found names visits-worker visits-runtime visits-desk
+^servers/                              : rules rules-worker door-worker books-worker found-worker names-worker pictures-worker line-runtime store-runtime door found names visits-worker visits-runtime visits-desk
 ^src/visits\.js$                        : visits-page
 ^test/(worker-src|wrangler-config)\.js$ : door-worker books-worker found-worker names-worker pictures-worker line-runtime store-runtime door found visits-worker visits-runtime gif-gallery paint-share
 ^vendor/                               : full
@@ -79,4 +79,5 @@
 ^test/places\.js$                       : door gif-gallery paint-share mp
 ^test/.*\.(txt|json)$|^test/node_modules$ : -
 ^(tools|bake|docs|ci|\.github)/|\.md$|^\.gitignore$ : -
-^src/found\.js$                        : found front-read ui first hang-own
+^src/(ruleboard|faces)\.js$             : rules r3 front-read ui edges-misc
+^src/found\.js$                        : rules found front-read ui first hang-own
