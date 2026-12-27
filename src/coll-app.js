@@ -107,7 +107,7 @@
     if (lock && pw !== $('csPw2').value) { say('The two passwords are not the same.'); $('csPw2').focus(); return; }
     forget(); long('Making the file\u2026', async J => {
       const o = options(), blob = await pack(chosen(), o, pw, J);
-      await BabelProfile.offer($('csOut'), blob, fileName(o.name), say); say('The file is ready. Tap to keep it, or send it.');
+      await BabelProfile.offer($('csOut'), blob, fileName(o.name), say); say('The file is ready. Tap to keep it, or send it.'); recEvent('use', 'coll');
     });
   };
   async function makeLink(books, opt, J) {
@@ -123,7 +123,7 @@
     const link = await makeLink(chosen(), options(), J), input = h('input', { id: 'csUrl', readonly: '', 'aria-label': 'The private link' }); input.value = link; input.onfocus = () => input.select();
     const copy = h('button', { type: 'button', class: 'wide pri', id: 'csCopy', onclick: () => copyText(link, 'Link') }, 'Copy the link');
     $('csLinkOut').replaceChildren(input, copy, ...(navigator.share ? [h('button', { type: 'button', class: 'wide', id: 'csSend', onclick: async () => { try { await navigator.share({ url: link }); } catch (e) { if (e.name !== 'AbortError') say('It could not be shared. Use Copy.'); } } }, 'Send it')] : []));
-    say('The link is ready.'); $('csLinkOut').scrollIntoView({ block: 'nearest' });
+    say('The link is ready.'); recEvent('use', 'coll'); $('csLinkOut').scrollIntoView({ block: 'nearest' });
   }); };
 
   // ---------- receiving ----------

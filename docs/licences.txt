@@ -131,3 +131,18 @@ The Listen button. It reads with the phone's own voice. None of what follows is 
   Salka (Icelandic), trained on Talromur (Reykjavik University), CC BY 4.0, https://repository.clarin.is/repository/xmlui/handle/20.500.12537/312
   eSpeak NG (the sounds of words), GPL 3.0 or later, https://github.com/espeak-ng/espeak-ng , also built for browsers as @diffusionstudio/piper-wasm 1.0.0
   ONNX Runtime Web 1.22.0 and 1.31.1, MIT, https://github.com/microsoft/onnxruntime
+
+
+The dictionaries. The page itself holds no words: small files are fetched, one or two at a time, from the game's own repository on GitHub (or from jsDelivr, which reads the same files) when someone looks a word up or opens a dictionary.
+
+  Wiktionary, English edition and Simple English edition, by their many contributors, Creative Commons Attribution-ShareAlike 4.0 (and the GNU Free Documentation License), https://en.wiktionary.org , https://simple.wiktionary.org . Shortened. The data and the dictionary volumes of the game are under the same licence, https://creativecommons.org/licenses/by-sa/4.0/
+  taken from the machine-readable copy at https://kaikki.org , made with wiktextract (Tatu Ylonen: Wiktextract: Wiktionary as Machine-Readable Structured Data, LREC 2022, pp. 1317-1325)
+  wordfreq by Robyn Speer (which words are common), data Creative Commons Attribution-ShareAlike 4.0, https://github.com/rspeer/wordfreq
+  The Intercontinental Dictionary Series, edited by Mary Ritchie Key and Bernard Comrie, 2023, Creative Commons Attribution 4.0, https://ids.clld.org (some words of Guarani, Mapudungun, Aymara, Hausa, Tongan)
+  World Loanword Database, edited by Martin Haspelmath and Uri Tadmor, 2009, Creative Commons Attribution 4.0, https://wold.clld.org (some words of Mapudungun, Hausa, Malagasy)
+
+
+The world map of the site owner's page comes from the store server: country shapes of Natural Earth 1:110m (public domain,
+https://www.naturalearthdata.com), by way of world-atlas (ISC licence, Copyright 2013-2019 Michael Bostock). Permission to use, copy,
+modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright
+notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES.

@@ -153,14 +153,23 @@ const BabelLetters = (() => {
     g.font = '64px ' + family; const fs = Math.min(64, 64 * 32 / (g.measureText('n').width || 32)); g.font = fs * size / 32 + 'px ' + family; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = INKS[name] * fs * size / 32; g.fillStyle = g.strokeStyle = '#000';
   }
   function letterAt(g, i, x, size, name) { const s = String.fromCharCode(32 + i); g.save(); g.beginPath(); g.rect(x, 0, size, size * 2); g.clip(); g.fillText(s, x + size / 2, size * 1.5); if (INKS[name]) g.strokeText(s, x + size / 2, size * 1.5); g.restore(); }
-  function print(name) { // -> { big: 64 x 128 a letter, small: 32 x 64, raw: 8 x 16 (0..1), dens }: how much of each dot is ink
-    const f = face(); if (f !== family) { family = f; prints.clear(); } let p = prints.get(name); if (p) return p;
-    const S = 64, c = document.createElement('canvas'); c.width = S * 95; c.height = S * 2; const g = c.getContext('2d', { willReadFrequently: true }); pen(g, S, name); for (let i = 1; i < 95; i++) letterAt(g, i, i * S, S, name);
-    const d = g.getImageData(0, 0, c.width, c.height).data, big = new Uint8Array(95 * S * S * 2), small = new Uint8Array(95 * 32 * 64), raw = new Float32Array(95 * 128), dens = new Float32Array(95);
-    for (let i = 1; i < 95; i++) for (let y = 0; y < 128; y++) { let a = (y * c.width + i * S) * 4 + 3, o = (i * 128 + y) * S; for (let x = 0; x < S; x++, a += 4) big[o + x] = d[a]; }
-    for (let i = 1; i < 95; i++) { for (let y = 0; y < 64; y++) for (let x = 0; x < 32; x++) { const o = (i * 128 + y * 2) * S + x * 2, v = big[o] + big[o + 1] + big[o + S] + big[o + S + 1]; small[(i * 64 + y) * 32 + x] = v + 2 >> 2; raw[i * 128 + (y >> 2) * 8 + (x >> 2)] += v / 4 / 255 / 16; } let s = 0; for (let k = 0; k < 128; k++) s += raw[i * 128 + k]; dens[i] = s / 128; }
-    prints.set(name, p = { name, big, small, raw, dens }); return p;
+  // -> { big: 64 x 128 a letter, small: 32 x 64, raw: 8 x 16 (0..1), dens }: how much of each dot is ink. Twelve letters at a time: whoever has no time takes the pieces one by one (printSoon)
+  function* printing(name) {
+    const S = 64, N = 12, c = document.createElement('canvas'), big = new Uint8Array(95 * S * S * 2), small = new Uint8Array(95 * 32 * 64), raw = new Float32Array(95 * 128), dens = new Float32Array(95); c.width = S * N; c.height = S * 2; const g = c.getContext('2d', { willReadFrequently: true });
+    for (let from = 0; from < 95; from += N) {
+      const to = Math.min(95, from + N); g.clearRect(0, 0, c.width, c.height); pen(g, S, name); for (let i = Math.max(1, from); i < to; i++) letterAt(g, i, (i - from) * S, S, name); const d = g.getImageData(0, 0, c.width, c.height).data;
+      for (let i = Math.max(1, from); i < to; i++) {
+        for (let y = 0; y < 128; y++) { let a = (y * c.width + (i - from) * S) * 4 + 3, o = (i * 128 + y) * S; for (let x = 0; x < S; x++, a += 4) big[o + x] = d[a]; }
+        for (let y = 0; y < 64; y++) for (let x = 0; x < 32; x++) { const o = (i * 128 + y * 2) * S + x * 2, v = big[o] + big[o + 1] + big[o + S] + big[o + S + 1]; small[(i * 64 + y) * 32 + x] = v + 2 >> 2; raw[i * 128 + (y >> 2) * 8 + (x >> 2)] += v / 4 / 255 / 16; } let s = 0; for (let k = 0; k < 128; k++) s += raw[i * 128 + k]; dens[i] = s / 128;
+      }
+      yield;
+    }
+    return { name, big, small, raw, dens };
   }
+  function strip(size, colour, name) { printOf(STD); const c = document.createElement('canvas'); c.width = size * 95; c.height = size * 2; const g = c.getContext('2d'); pen(g, size, name); g.fillStyle = g.strokeStyle = colour; for (let i = 1; i < 95; i++) letterAt(g, i, i * size, size, name); return c; }   // the letters side by side, as they are printed here
+  function printOf(name) { const f = face(); if (f !== family) { family = f; prints.clear(); } return prints.get(name); }
+  function print(name) { let p = printOf(name); if (p) return p; const it = printing(name); let r; do r = it.next(); while (!r.done); prints.set(name, r.value); return r.value; }
+  async function printSoon(name, pause) { for (;;) { const p = printOf(name); if (p) return p; const f = family, it = printing(name); let r; while (!(r = it.next()).done) await pause(); if (f !== face()) continue; if (!prints.has(name)) prints.set(name, r.value); } }
   if (window.FONTS_READY) FONTS_READY.then(() => { if (!prints.size) return; prints.clear(); kits.clear(); tiles = { key: '', t: [] }; GL.ink = ''; for (const f of watchers) f(); });   // printed before the book's typeface was there
   function setInk(name) { if (!INKS.hasOwnProperty(name) || name === ink) return; ink = name; inkVer++; LS.set('ink', name); for (const f of watchers) f(); }
   { const was = LS.get('ink', ink); if (INKS.hasOwnProperty(was)) ink = was; }
@@ -390,7 +399,7 @@ void main(){
   // a drawing kept page by page (paint.js), as one stretch of letters
   function flat(s) { const data = new Uint8Array(s.nx * s.ny * PAGE).fill(32); for (const [k, t] of s.tiles) { const x = k & 511, y = k >> 9; if (x < s.nx && y < s.ny) data.set(t.chars, (y * s.nx + x) * PAGE); } return { nx: s.nx, ny: s.ny, data, base: 32, ver: 0 }; }
   document.head.insertAdjacentHTML('beforeend', '<style>.lpv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.lpo{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:1}</style>');
-  const api = { INKS: NAMES, STD, print, view, layer, copy, make, warm, kitOf, forget, light, lay, levels, latest, flat, stats, core, watchers, setInk, /*@dev*/ kill: () => { for (const w of hands) if (w) w.terminate(); }, /*@/dev*/ get ink() { return ink; }, get inkVer() { return inkVer; }, get GL() { return GL; }, get alone() { return alone; }, set alone(v) { alone = v; dropHands(); }, set patience(v) { patience = v; },
+  const api = { INKS: NAMES, STD, thick: () => INKS[ink], PAPER, INKC, print, printSoon, strip, view, layer, copy, make, warm, kitOf, forget, light, lay, levels, latest, flat, stats, core, watchers, setInk, /*@dev*/ kill: () => { for (const w of hands) if (w) w.terminate(); }, /*@/dev*/ get ink() { return ink; }, get inkVer() { return inkVer; }, get GL() { return GL; }, get alone() { return alone; }, set alone(v) { alone = v; dropHands(); }, set patience(v) { patience = v; },
     get mode() { return mode; }, set mode(v) { mode = v; if (GL.state === 'off') GL.state = 'none'; for (const f of watchers) f(); } };
   window.BabelLetters = api; return api;
 })();
