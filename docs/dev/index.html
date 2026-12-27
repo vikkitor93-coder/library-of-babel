@@ -11384,7 +11384,7 @@ const pageText = (function () {
   function* drawing(j) {
     const W = j.W, H = j.H, t = j.tex; renderer.initTexture(t); yield;
     if (!S.cv) { S.cv = document.createElement('canvas'); S.g = S.cv.getContext('2d', { willReadFrequently: true }); } const cw = W * PW / BM.COLS, row = H * ROW, cut = l => l <= 0 ? 0 : l >= BM.LINES ? H : Math.round(H * PY + l * row - row * 0.14);   // between the tails of one line and the heads of the next
-    const face = getComputedStyle($('pageText')).fontFamily, tall = Math.ceil(row * (PIECE + 1) + H * PY); if (S.cv.width !== W || S.cv.height < tall) { S.cv.width = W; S.cv.height = tall; } S.g.font = '100px ' + face; const em = cw / (S.g.measureText('n'.repeat(BM.COLS)).width / 100 / BM.COLS); yield;
+    const face = getComputedStyle($('pageText')).fontFamily, tall = Math.ceil(row * (PIECE + 1) + H * PY); if (S.cv.width !== W || S.cv.height < tall) { S.cv.width = W; S.cv.height = tall; } S.g.textRendering = 'geometricPrecision'; /* letters stand where they belong, not on whole dots */ S.g.font = '100px ' + face; const em = cw / (S.g.measureText('n'.repeat(BM.COLS)).width / 100 / BM.COLS); yield;
     for (let l = 0; l < BM.LINES; l += PIECE) {
       const y0 = cut(l), y1 = cut(l + PIECE), g = S.g; g.setTransform(1, 0, 0, 1, 0, -y0); g.globalAlpha = 1; g.fillStyle = '#fff'; g.fillRect(0, y0, W, y1 - y0); g.fillStyle = INK; g.font = em.toFixed(3) + 'px ' + face; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       for (let i = Math.max(0, l - 1); i <= Math.min(BM.LINES - 1, l + PIECE); i++) { const s = j.s.slice(i * BM.COLS, (i + 1) * BM.COLS); if ((i < l || i === l + PIECE) && !s.includes('{')) continue; if (s.trim()) SCRIPTS.canvas(g, s, W * PX, H * (PY + FOOT) + i * row, cw, null, THICK); }
@@ -11394,7 +11394,7 @@ const pageText = (function () {
     }
     const gl = renderer.getContext(); bind(t, gl); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   }
-  const INK = '#1a1a1e', THICK = 0;
+  const INK = '#1a1a1e', THICK = 0.03;   // printed a little stronger, as in the pictures of letters: so a page is as grey as the pattern
   function bind(t, gl) { renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(t).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); }
   const crop = h => S.g.getImageData(0, 0, S.cv.width, h);   // only the lines of this piece: the canvas is a little taller
   function texture(W, H) { const t = new THREE.DataTexture(null, W, H, THREE.LuminanceFormat); Object.assign(t, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, unpackAlignment: 1, flipY: true, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); t.needsUpdate = true; return t; }
