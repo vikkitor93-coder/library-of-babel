@@ -468,6 +468,7 @@ function openSheet(id) {
 }
 function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
 function goBack() {
+  if (navStack[navStack.length - 1] === 'guide' && gdUpOne()) return true;   // the guide: one of its pages up (guide.js)
   const id = navStack.pop(); if (!id) return false; hideSheet(id);
   const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden');
   updateHud(false); syncBack(); if (prev === 'map') requestAnimationFrame(drawMapAny); return true;

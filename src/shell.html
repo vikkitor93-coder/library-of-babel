@@ -87,6 +87,7 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M10.4 9.2V6.1a1.4 1.4 0 0 0-1.4-1.4H7.3a1.4 1.4 0 0 0-1.4 1.2L3.3 16M13.6 9.2V6.1A1.4 1.4 0 0 1 15 4.7h1.7a1.4 1.4 0 0 1 1.4 1.2L20.7 16M10.4 9.2h3.2M10.4 13.4h3.2M10.4 9.2v7.2M13.6 9.2v7.2"/><circle cx="6.8" cy="16.4" r="3.6"/><circle cx="17.2" cy="16.4" r="3.6"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.2A7.8 7.8 0 0 1 9.8 4.5a7.8 7.8 0 1 0 9.7 9.7z"/></symbol>
 <symbol id="i-frame" viewBox="0 0 24 24"><path d="M4.5 9.5h15v10h-15zM12 4.6 8 9.5M12 4.6l4 4.9M7.5 12.5h9v4h-9z"/></symbol>
+<symbol id="i-guide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.4c-.8.4-1.2 1-1.2 2M12 16.9h.1"/></symbol>
 <symbol id="i-start" viewBox="0 0 24 24"><path d="M5 5v14M19 12H9M13 7.5 8.5 12l4.5 4.5"/></symbol>
 <symbol id="i-use" viewBox="0 0 24 24"><path d="M9.2 13.4V5.3a1.55 1.55 0 0 1 3.1 0v5.2l4.7.9a2.2 2.2 0 0 1 1.8 2.5l-.5 3.4a4 4 0 0 1-4 3.4h-1.7a4.2 4.2 0 0 1-3.3-1.6l-3.6-4.5a1.45 1.45 0 0 1 2.1-2z"/></symbol>
 </defs></svg>
@@ -232,7 +233,7 @@ body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.
 <div id="fhSide">
 <form id="fhWrite"><label for="fhText">Write anything. <span>It is already in one of the books.</span></label><div><input id="fhText" type="text" maxlength="2000" autocomplete="off" enterkeyhint="search" placeholder="once upon a time"><i></i><button type="submit" id="fhGo">Find</button></div></form>
 <button type="button" id="fhFound" class="hidden"><span class="fpic" aria-hidden="true"><span class="slip"><span id="fhFoundT"></span></span></span><span class="ftxt"><b>Found by visitors</b><small>Books that players sent in</small></span><svg class="i"><use href="#i-next"/></svg></button>
-<nav id="fhNav" aria-label="More"><button type="button" id="fhStart" class="hidden"><svg class="i"><use href="#i-start"/></svg>Start</button><button type="button" id="fpMap"><svg class="i"><use href="#i-map"/></svg>Map</button><button type="button" id="fhGal"><svg class="i"><use href="#i-frame"/></svg>Gallery</button><button type="button" id="fhAdd"><svg class="i"><use href="#i-plus"/></svg>Add a book</button></nav>
+<nav id="fhNav" aria-label="More"><button type="button" id="fhStart" class="hidden"><svg class="i"><use href="#i-start"/></svg>Start</button><button type="button" id="fpMap"><svg class="i"><use href="#i-map"/></svg>Map</button><button type="button" id="fhGal"><svg class="i"><use href="#i-frame"/></svg>Gallery</button><button type="button" id="fhGuide"><svg class="i"><use href="#i-guide"/></svg>Guide</button><button type="button" id="fhAdd"><svg class="i"><use href="#i-plus"/></svg>Add a book</button></nav>
 <label id="fhOpen">Always open with <select id="fhWith"></select></label>
 </div>
 </main>
@@ -386,6 +387,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
   <button type="button" id="mWalk"><b>Walk to it</b><span>Stand in front of its shelf. The book glows.</span></button>
   <button type="button" id="mPut"><b>Put with the books worth reading</b><span>With a slip and a name, on this device.</span></button>
   <button type="button" id="mCopy"><b>Copy place</b><span>A short code for this book and page, to send to somebody.</span></button>
+  <button type="button" id="mName"><b>Give it a name</b><span>Friends type the name and get this book.</span></button>
   <button type="button" id="mText"><b id="mTextT">Copy this page</b><span>Its 40 lines, as they stand on the page.</span></button>
 <!--@dev-->
   <button type="button" id="rWhy" class="devonly hidden"><b>Why is it here?</b><span>Dev tools: how the place comes out of the text.</span></button><!--@/dev--></div></section>
@@ -481,7 +483,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">Open a book there</div><p class="small">Leave empty to just stand there.</p>
     <div class="row"><label>Shelf, 1 to 8 <input id="gShelf" type="number" inputmode="numeric" min="1"></label><label>Book, 1 to 1,600 <input id="gVol" type="number" inputmode="numeric" min="1"></label><label>Page <input id="gPage" type="number" inputmode="numeric" min="1" max="410"></label></div></div>
     <div class="card"><div class="big">Or go by book number</div><p class="small">Every book has a number, from 1 up. Type it, paste it, or open a saved one.</p><label class="f">Book number <input id="gNum" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="1 to 2.6 million digits"></label><label class="f">From a file <input type="file" id="gNumFile" accept=".txt,text/plain"></label></div>
-    <div class="card"><label class="f">Or paste a shared link or code <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
+    <div class="card"><label class="f">A shared link, a code, or a book's name <input id="gCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
     <div class="row" id="gFoot" style="position:sticky;bottom:-12px;margin:0 -12px;padding:9px 12px 12px;background:#efe6d3;box-shadow:0 -1px 0 var(--line);z-index:1"><button type="button" class="pri" id="gGo" style="flex:1 1 100%;min-height:50px;font-size:18px">Teleport</button><span id="gMsg" class="small"></span></div>
   </div>
 </section>
@@ -509,6 +511,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">Settings</div>
       <div class="row"><label style="flex:2 1 200px">Open with <select id="sOpen"></select></label></div>
       <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label></div>
+      <div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="small hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p>
       <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
     <details class="card"><summary>The rules<svg class="i"><use href="#i-down"/></svg></summary><div class="in"><ol class="small"><li>No talking</li><li>No running</li><li>No books removed from shelves</li><li>No writing</li><li>No leaving your assigned area</li></ol></div></details>
     <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">

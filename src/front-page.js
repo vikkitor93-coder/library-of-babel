@@ -160,7 +160,7 @@ const FP = (function () {
   });
   $('fp').addEventListener('scroll', () => fp.spots(), { passive: true });
   $('fpIn').onclick = () => { if (fp.ready && fp.act) fp.act('in'); else { fp.wantIn = true; fp.say(fp.msg); } };
-  $('fpMap').onclick = () => fp.do('map');
+  $('fpMap').onclick = () => fp.do('map'); $('fhGuide').onclick = () => fp.do('guide');
   const add = document.createElement('button'); add.type = 'button'; add.id = 'fpAdd'; add.textContent = '+ Add a book'; add.onclick = () => fp.do('paste', 'new'); $('fpTop').appendChild(add);
   return fp;
 })();
