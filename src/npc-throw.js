@@ -7,7 +7,7 @@
 // =====================================================================
 const THROW = { part: 0.17, lie: 12, over: 0.13, g: 9.81, slide: 0.42, buf: null, forced: new Set() };
 const throwsBooks = p => THROW.forced.has(p.key + '|' + p.i) || hash01(p.seed, 7300) < THROW.part;
-const SR_T = { reach: 1.1, pull: 0.7, open: 0.7, shake: 1.2, wind: 0.5, toss: 0.42, lower: 0.8 }, REL_AT = 0.6;   // seconds; REL_AT: the hand lets go at this part of the toss
+const SR_T = { reach: 1.1, pull: 0.7, open: 0.7, shake: 1.2, wind: 0.5, toss: 0.42, lower: 0.8 }, REL_AT = 0.85;   // seconds; REL_AT: the hand lets go at this part of the toss
 const SPOT = [[0, 0], [0.28, 0], [-0.12, 0], [0.12, -1], [0.3, 0], [-0.05, -1]];   // where the hand goes: to the right, and which shelf from the one at shoulder height
 const SR_ROOT = d => ({ ryaw: 0.75, root: [0.03, d.hipH, 0.16] });
 const SR = {
@@ -16,7 +16,7 @@ const SR = {
   pull: SH_PULL,
   read: d => Object.assign(STAND(d), READ_ARMS(d, 0.335, -0.30), SR_ROOT(d), { neck: [-0.55, 0, 0], book: 2 }),
   wind: d => Object.assign(STAND(d), SR_ROOT(d), { neck: [-0.12, 0, 0], armR: { t: [0.17, 0.27 * d.h, -0.32], f: 'pelvis' }, book: 1, sw: 0.3 }),
-  follow: d => Object.assign(STAND(d), SR_ROOT(d), { pitch: 0.05, neck: [0, -0.12, 0], armR: { t: [0.27, 0.67 * d.h, 0.17], f: 'pelvis', pole: [0.4, 0.3, -1] }, book: 1 })
+  follow: d => Object.assign(STAND(d), SR_ROOT(d), { pitch: 0.05, neck: [0, -0.12, 0], armR: { t: [0.36, 0.67 * d.h, 0.17], f: 'pelvis', pole: [0.4, 0.3, -1] }, book: 1 })
 };
 ACTS.search = { w: 0, pose: 'search', in: [], hold: STAND, out: [], stay: [120, 300], play: searchPose };
 DOING.search = 'looking for something in the books'; HANDS.search = HANDS.reach;
@@ -31,9 +31,9 @@ function rounds(p, e) {
     const h = k => hash01(base + j * 131, 7310 + k), c = { j, t0: t, v: Math.floor(h(0) * SPOT.length), leaf: e.quick && !j ? 2 : 8 + 14 * h(1), page: 1.1 + 1.3 * h(2), no: h(3) < 0.5, over: !p.room.low && h(4) < THROW.over, from };
     c.reach = t + (e.quick && !j ? 0.2 : 0.8 + 1.4 * h(5)); c.pull = c.reach + SR_T.reach; c.on = c.pull + unSmooth(0.04) * SR_T.pull; c.open = c.pull + SR_T.pull; c.read = c.open + SR_T.open; c.shake = c.read + c.leaf; c.wind = c.shake + SR_T.shake; c.toss = c.wind + SR_T.wind; c.rel = c.toss + REL_AT * SR_T.toss; c.lower = c.toss + SR_T.toss; c.rest = c.lower + SR_T.lower;
     c.ry = h(6) * 6.283; c.turns = h(7) < 0.3 ? 2 : 1; c.wob = h(8) * 6.283;
-    if (c.over) { c.v0 = [0.5 * (h(9) - 0.3), 2.8 + 0.5 * h(10), 4.1 + 0.6 * h(11)]; c.touch = Infinity; c.land = c.rel + 3.6; }
-    else { // where it comes to lie: twelve places behind them, one after the other, so that no two of the last twelve lie in each other
-      const n = j * 5 % 12, x = e.A.x + 0.12 + (n % 4 - 1.5) * 0.42 + 0.08 * (h(9) - 0.5), z = Math.min(S.R - 0.42, e.A.z + 0.72 + (n >> 2) * 0.42 + 0.08 * (h(10) - 0.5)), y = floorTop(z) + BH, vy = 0.9 + 0.9 * h(11);
+    if (c.over) { c.v0 = [0.5 * (h(9) + 0.1), 2.8 + 0.5 * h(10), 4.1 + 0.6 * h(11)]; c.touch = Infinity; c.land = c.rel + 3.6; }
+    else { // where it comes to lie: twelve places behind them (they stand half turned: past the right shoulder, clear of the body), one after the other, so that no two of the last twelve lie in each other
+      const n = j * 5 % 12, x = e.A.x + 0.95 + (n % 4 - 1.5) * 0.42 + 0.08 * (h(9) - 0.5), z = Math.min(S.R - 0.42, e.A.z + 0.72 + (n >> 2) * 0.42 + 0.08 * (h(10) - 0.5)), y = floorTop(z) + BH, vy = 0.9 + 0.9 * h(11);
       const dx = x - from.c.x, dz = z - from.c.z, l = Math.hypot(dx, dz) || 1, sl = Math.min(0.3, 0.12 + 0.2 * h(12)); c.at = [x, y, z]; c.dir = [dx / l, dz / l]; c.sl = sl; c.vy = vy; c.fly = (vy + Math.sqrt(vy * vy + 2 * THROW.g * (from.c.y - y - 0.04))) / THROW.g; c.touch = c.rel + c.fly; c.land = c.touch + THROW.slide; }
     c.end = Math.max(c.rest + (e.quick && !j ? 3 : 3 + 16 * h(13)), c.land + 1); if (Math.max(c.rest, c.land) + 0.5 > len) break; L.push(c); t = c.end;
   }
@@ -73,7 +73,7 @@ const searchId = (p, day, k, j) => p.key + '|' + p.i + '|' + day + '|' + k + '|'
 // ---------- the books of it (npcBooks, npc.js) ----------
 // the rounds of one plan step that count at minute m: { id, p, e, c, t, lying, fell }, the last ones first; returns when the next thing happens
 function searchBooks(p, e, day, k, m, had, L) {
-  const R = rounds(p, e), s = (m - e.tA) / e.k; let next = Infinity, n = 0; THROW.near = true;
+  const R = rounds(p, e), s = (m - e.tA) / e.k; let next = Infinity, n = 0; 
   for (let j = R.length - 1; j >= 0; j--) { const c = R[j]; if (c.on > s) { next = c.on; continue; } if (s < c.land) next = Math.min(next, c.land); const id = searchId(p, day, k, j); if (++n > THROW.lie && !had.has(id)) { if (n > THROW.lie + 24) break; continue; } if (!NB.taken.has(id)) L.push({ id, p, e, c, t: e.tA + c.rel * e.k, lying: s >= c.land && !c.over, fell: s >= c.land && c.over }); }
   return e.tA + next * e.k;
 }
