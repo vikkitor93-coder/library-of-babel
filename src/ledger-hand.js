@@ -48,7 +48,7 @@ function bookShow(b, from, fresh) {
   immInputOff(); lensTo(1, true); if (input.mouseLook) { if (document.pointerLockElement) IMM.unlock = true; stopMouseLook(); } $('ledTouch').classList.add('on'); immHintGone();
   const key = keyOf(b.floor, b.seg, b.side) + '|' + b.shelf + '|' + b.vol + '|' + layoutSig(); BK.key = key; BK.head = b.head != null ? b.head : null;
   if (!bookNumNow(b)) bookNum(b).then(() => bookRedraw()).catch(() => { });
-  call('open', { c: { side: b.side, shelf: b.shelf, vol: b.vol, floor: plain(b.floor), seg: plain(b.seg) } }).then(r => { if (BK.c === b) { BK.text = BM.textOf(r.content, 0, BM.PAGE); if (BK.head == null) BK.head = BM.textStart(BK.text, 60); bookRedraw(); } }).catch(() => { });
+  call('open', { c: { side: b.side, shelf: b.shelf, vol: b.vol, floor: plain(b.floor), seg: plain(b.seg) } }).then(r => { if (BK.c === b) { BK.text = BM.textOf(r.content, 0, BM.PAGE); BK.text2 = BM.textOf(r.content, BM.PAGE, BM.PAGE * 2); if (BK.head == null) BK.head = BM.textStart(BK.text, 60); bookRedraw(); } }).catch(() => { });
   recEvent('book', b.vol);
 }
 function bookRedraw() { if (BK.rig) BK.rig.pool.forEach(c => { c.page = -1; }); }
@@ -80,19 +80,19 @@ function bookFrame(dt) {
 // the plate inside the front board, and the first page
 function bookPaint(g, P) {
   const b = BK.c; if (!b) return; ledPaper(g, Object.assign({}, P, { plain: true }));
-  if (P.page === 1) { // page 1, in the library's own small print
-    if (!BK.text) return; g.font = '400 5.85px ' + LDF.print; g.fillStyle = '#26201a'; g.textAlign = 'left'; for (let i = 0; i < 40; i++) g.fillText(BK.text.slice(i * 80, i * 80 + 80), 12, 22 + i * 10.2);
-    pgT(g, P, '1', 150, P.h - 12, 12, { f: 'print', a: 'center', c: LDI.soft }); return;
+  if (P.page > 0) { // page 1, in the library's own small print; page 2 is only seen through it, against a lamp (ledGhost)
+    const text = P.page === 1 ? BK.text : BK.text2; if (!text) return; g.font = '400 5.85px ' + LDF.print; g.fillStyle = '#26201a'; g.textAlign = 'left'; { const cw = g.measureText('0').width; for (let i = 0; i < 40; i++) SCRIPTS.canvas(g, text.slice(i * 80, i * 80 + 80), 12, 22 + i * 10.2, cw); }
+    pgT(g, P, String(P.page), 150, P.h - 12, 12, { f: 'print', a: 'center', c: LDI.soft }); return;
   }
   const w = 214, h = 262, x = (300 - w) / 2, y = (P.h - h) / 2 - 8; g.strokeStyle = '#2b2522'; g.lineWidth = 2.2; g.strokeRect(x + 7, y + 7, w - 14, h - 14); g.lineWidth = 0.8; g.strokeRect(x + 12, y + 12, w - 24, h - 24);
   pgT(g, P, 'THIS BOOK BEGINS', 150, y + 40, 13.5, { f: 'cap', w: 600, a: 'center', c: '#2b2522' });
-  const head = BK.head == null ? '\u2026' : BK.head || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
+  const head = BK.head == null ? '\u2026' : SCRIPTS.head(BK.head) || '(blank)', lines = head.slice(0, 64).match(/.{1,16}/g) || [''];
   lines.slice(0, 4).forEach((l, i) => pgT(g, P, l, x + 26, y + 74 + i * 25, 17, { f: 'print', c: '#2b2522' }));
   g.fillStyle = '#2b2522'; g.fillRect(x + 24, y + 182, w - 48, 0.9);
   pgT(g, P, 'SHELF ' + (b.shelf + 1) + ' \u00b7 BOOK ' + BM.fmtInt(b.vol + 1), 150, y + 212, 17, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });
   const n = bookNumNow(b); pgT(g, P, 'No. ' + (n ? n.text : '\u2026'), 150, y + 240, 14, { f: 'cap', w: 600, a: 'center', c: '#2b2522', max: w - 30 });
   BK.minPx = P.min;
-  const tip = IMM.touchDev ? ['swipe left to read it,', 'down to put it back, up to keep it'] : ['Enter reads it, S puts it back,', 'W keeps it'];
+  const tip = IMM.touchDev ? ['swipe left to read it,', 'down to put it back, up to keep it'] : ['Enter reads it, Ctrl+F searches it,', 'S puts it back, W keeps it'];
   tip.forEach((l, i) => pgT(g, P, l, 165, P.h - 40 + i * 17, 13, { a: 'center', c: LDI.soft, max: 200 }));
 }
 

@@ -25,7 +25,7 @@ void main() {
 }`;
 const LD_FS = `
 varying vec3 vP, vN, vC; varying vec4 vU, vM; varying vec2 vE;
-uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4], uArt; uniform float uMode;   // uArt: a picture on the wall (1), its opacity, which size of it is read, greys to be shown as ink on paper (1). uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
+uniform sampler2D tA, tL; uniform samplerCube tE; uniform vec3 uDay, uLamp, uNight, uGlow, uWay, uB0, uB1, uBC; uniform vec4 uX, uLm[4], uArt; uniform float uMode, uThinOn;   // uArt: a picture on the wall (1), its opacity, which size of it is read, greys to be shown as ink on paper (1). uLm: the hanging lamps; uX: exposure, how much is mirrored, taking the room's own picture (2: the one for the mirror, with bright lamps and soft shades), opacity
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
@@ -45,6 +45,10 @@ void main() {
       float g = 1.0 - nv; F = vec3(0.10 + 0.62 * g * g * g); vec3 l = vec3(0.0); for (int i = 0; i < 4; i++) { if (uLm[i].w <= 0.0) break; vec3 h = uLm[i].xyz - vP; float a = 1.0 - dot(h / length(h), R); l += exp(-a / 0.0045) + 0.22 * exp(-a / 0.022); } m += l * uLamp * uGlow.y * 0.20; } float open = clamp(lum(E) / max(lum(uDay * 0.9 + uLamp * 0.35), 0.05), 0.0, 1.0);
     col = col * (1.0 - 0.75 * F * (1.0 - metal)) + m * F * vM.x * uX.y * (0.35 + 0.65 * open);
   }
+  #ifdef INSIDE   /* people: a lamp behind them shows at the edges of their clothes, and red in the skin (look.js, LK.THIN) */
+  if (uThinOn > 0.001) for (int i = 0; i < 4; i++) { if (uLm[i].w <= 0.0) break; vec3 h = uLm[i].xyz - vP; float r2 = dot(h, h) + 0.05; h /= sqrt(r2); float nl = dot(N, h), to = max(-dot(V, h), 0.0), g = 1.0 - nv; vec3 k = alb * uLamp * (2.47 * uThinOn / r2);
+    if (rough > 0.75) col += k * (0.015 + 0.55 * g * g * g) * (0.35 + 0.65 * to * to) * smoothstep(-0.25, 0.75, 0.35 * g - nl) * vec3(1.0, 0.86, 0.70); else { float w = max(0.0, (nl + 0.42) / 1.42); col += k * max(w * w - max(nl, 0.0) * 0.70, 0.0) * vec3(0.55, 0.16, 0.08); } }
+  #endif
   if (vM.w > 0.1) col = vM.w > 0.75 ? uLamp * (uX.z > 0.5 && uX.z < 1.5 ? 0.8 : uGlow.y * (0.62 + 0.38 * nv)) : vM.w > 0.4 ? vec3(uGlow.x) : uWay;
   if (uX.z > 0.5) { col *= mix(vec3(1.0), lin(t.rgb), uArt.x); gl_FragColor = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), uMode > 0.5 && uX.z > 1.5 ? t.a : 1.0); return; }
   #ifdef INSIDE
@@ -57,7 +61,7 @@ void main() {
 
 // ---------- the light: taken out of its packed form ----------
 async function ldLight(gi, B) { // -> { V: 2 a corner, L: 2 a dot }
-  const open = async (s, n, w) => { const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)), d = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), o = new Uint8Array(n * 2); for (let c = 0; c < 2; c++) { let v = 0; for (let i = 0; i < n; i++) { v = i % w ? (v + d[c * n + i]) & 255 : d[c * n + i]; o[i * 2 + c] = v; } } return o; };
+  const open = async (s, n, w) => { const u = b64u8(s); await lobBreath(); const d = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), o = new Uint8Array(n * 2); for (let c = 0; c < 2; c++) { let v = 0; for (let i = 0; i < n; i++) { if ((i & 32767) === 32767) await lobBreath(); v = i % w ? (v + d[c * n + i]) & 255 : d[c * n + i]; o[i * 2 + c] = v; } } return o; };
   if (!gi || gi.nv !== B.nv || typeof DecompressionStream === 'undefined') return { V: new Uint8Array(B.nv * 2).fill(120), L: new Uint8Array(B.LM.W * B.LM.H * 2).fill(120) };
   return { V: await open(gi.V, B.nv, 3), L: await open(gi.L, B.LM.W * B.LM.H, B.LM.W) };
 }
@@ -78,6 +82,10 @@ function ldSign(g, q, text) {
     [...t].forEach((c, i) => { g.fillStyle = 'rgba(255,255,255,.9)'; g.fillText(c, at + px * 0.014, yy + px * 0.03); g.fillStyle = '#2b2a29'; g.fillText(c, at, yy); at += W[i] + sp; });
   } else if (q.style === 'shade') { // the soft dark edge under a book
     const id = g.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = Math.max(0, Math.abs((i + 0.5) / w - 0.5) - 0.30) / 0.17, v = Math.max(0, Math.abs((j + 0.5) / h - 0.5) - 0.30) / 0.17, d = Math.max(0, 1 - Math.hypot(u, v)); id.data[(j * w + i) * 4 + 3] = 150 * d * d; } g.putImageData(id, x, y);
+  } else if (q.style === 'tome') { // the name on the back of a dictionary: a dark red label, ivory letters, read from below upwards
+    if (a) { const L = text.a2 ? [a, text.a2] : [a]; g.fillStyle = '#5e1f1b'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(233,203,140,.75)'; g.lineWidth = 1; g.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); g.translate(cx, y + h / 2); g.rotate(-Math.PI / 2); g.fillStyle = '#fbf3df'; L.forEach((t, i) => { const px = ldFit(g, t, h - 12, L.length > 1 ? w * 0.42 : w * 0.62, '500 $px Oswald, "Arial Narrow", sans-serif'); g.fillText(t, 0, (L.length > 1 ? (i - 0.5) * w * 0.42 : 0) + px * 0.36); }); }
+  } else if (q.style === 'edge') { // the edge of a shelf: names of continents, each where its languages begin
+    for (const [u, t] of text.names || []) { const px = ldFit(g, t.toUpperCase(), w, h * 0.92, '600 $px Oswald, "Arial Narrow", sans-serif'); g.textAlign = 'left'; g.fillStyle = '#2b2a29'; g.fillText(t.toUpperCase(), x + u * w + 3, y + h * 0.5 + px * 0.36); }
   } else if (q.style === 'key') { g.fillStyle = '#1b1a19'; ldFit(g, a, w * 0.8, h * 0.78, '500 $px Oswald, sans-serif'); g.fillText(a, cx, y + h * 0.78); }
   else if (q.style === 'drawing') { // a page of letters that make a picture
     g.fillStyle = '#fffcf4'; g.fillRect(x, y, w, h); const R = text.rows || [], n = R.length || 1, cw = (w - 16) / 80, ch = (h - 16) / n; g.fillStyle = '#231b13'; g.font = Math.round(ch * 1.02) + 'px "Xanh Mono", monospace'; g.textAlign = 'center';
@@ -117,7 +125,7 @@ function ldGeometry(list) { // pieces -> one shape
 }
 const LDPLAIN = { value: new THREE.Vector4(0, 1, 0, 0) }, ldPicture = (bias, alpha, dye) => ({ value: new THREE.Vector4(1, alpha == null ? 1 : alpha, bias || 0, dye ? 1 : 0) });
 function ldMaterial(tex, room, o) {
-  const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uOff: { value: new THREE.Vector2() }, uWay: U.uWay, uArt: LDPLAIN }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
+  const U = LD.U, R = LD.env[room], u = Object.assign({ tA: { value: tex }, tL: { value: LD.tex.light }, tE: R.tE, uB0: R.uB0, uB1: R.uB1, uBC: R.uBC, uLm: R.uLm, uMode: { value: 0 }, uOff: { value: new THREE.Vector2() }, uWay: U.uWay, uArt: LDPLAIN }, { uDay: U.uDay, uLamp: U.uLamp, uNight: U.uNight, uGlow: U.uGlow, uX: U.uX, uThinOn: LK.U.uThinOn }, o && o.u), low = !renderer.capabilities.isWebGL2 && !renderer.getContext().getExtension('EXT_shader_texture_lod');
   const m = new THREE.ShaderMaterial(Object.assign({ uniforms: u, vertexShader: LD_VS, fragmentShader: low ? LD_FS.replace('textureCubeLodEXT(tE, vP + R * d - uBC, rough < 0.12 ? 2.3 : rough * 7.0)', 'textureCube(tE, vP + R * d - uBC)') : LD_FS, extensions: { shaderTextureLOD: true } }, o && o.m)); return m;
 }
 // ---------- building, in steps ----------
