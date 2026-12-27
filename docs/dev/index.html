@@ -22343,28 +22343,30 @@ async function gdLibrary() { // stand in the library, whatever was open
   if (LOB.on) lobLeave(); return !!await gdWait(() => START.done && !LOB.on && !FP.on && scene3, 60000);
 }
 // the place in this segment from which a thing of this kind can be used: tried out with the same line of sight that Use takes
-function gdBefore(kind) {
+async function gdBefore(kind) {
   const side = sideOf(st.z), keep = [st.x, st.y, st.z, st.yaw, st.pitch], put = (x, z, tx, ty, tz) => { st.x = x; st.z = z; st.y = 0.03; st.yaw = Math.atan2(x - tx, z - tz); st.pitch = Math.atan2(ty - st.y - pl.eye, Math.hypot(tx - x, tz - z)); ensureSafe(); return Math.hypot(st.x - x, st.z - z) < 0.12; };
   if (pose) endPose(); if (pl.crouch) setCrouch(false); const good = () => { const r = centerHit(); return r && (kind === 'shelf' ? r.books && !r.empty : r.o && r.o.inter === kind); };
   GD.tried = [];
   if (kind === 'shelf' || kind === 'lean') { const s = side ? 1 : -1; for (const x of [st.x, G.segLen / 2, G.segLen * 0.3, G.segLen * 0.7]) { if (x < 1 || x > G.segLen - 1) continue; if (kind === 'shelf' ? put(x, s * 16.7, x, 1.4, s * 18) && good() : put(x, s * (railZ() + 0.75), x, 1.05, s * railZ()) && good()) return true; } }
-  else for (const o of TPL.objects.filter(o => o.inter === kind)) { // its middle, then towards its ends: a blanket or a person may lie in the way
+  else for (const room of ['bedroom', 'bathroom']) { // the rooms are only there once one stands in them and a picture was drawn
+    const v = LK.tour.find(t => t.view === room).pos; st.x = side ? G.segLen - v[0] : v[0]; st.z = side ? -v[1] : v[1]; st.y = 0.03; st.yaw = v[2] + (side ? Math.PI : 0); st.pitch = v[3]; ensureSafe(); const n0 = GOOD.t; await gdWait(() => GOOD.t > n0, 1500); await new Promise(r => setTimeout(r, 350)); const rx = st.x, rz = st.z;
+    for (const o of TPL.objects.filter(o => o.inter === kind)) { // its middle, then towards its ends: a blanket or a person may lie in the way
     const M = cellMatrix(0, 0, side).multiply(objMatrix(o, TPL)), h = eff(o, TPL).s, at = (u, v, w) => new THREE.Vector3(u * h[0], v * h[1], w * h[2]).applyMatrix4(M), mid = at(0, 0, 0), T = [mid, at(0.3, 0.3, 0), at(-0.3, 0.3, 0), at(0, 0.3, 0.3), at(0, 0.3, -0.3)];
-    for (const d of [1.25, 0.95, 1.6, 0.7]) for (let a = 0; a < 8; a++) { const x = mid.x + Math.sin(a * Math.PI / 4) * d, z = mid.z + Math.cos(a * Math.PI / 4) * d; if (!put(x, z, mid.x, mid.y, mid.z)) continue; for (const q of T) { put(x, z, q.x, q.y, q.z); if (good()) return true; /*@dev*/ const r = centerHit(); GD.tried.push([o.id, d, a, r ? r.person ? 'person' : r.o ? r.o.id : r.item ? 'item' : 'wall' : 'nothing'].join(' ')); /*@/dev*/ } }
-  }
+    for (const d of [1.25, 0.95, 1.6, 0.7]) for (let a = 0; a < 8; a++) { if (Math.hypot(mid.x - rx, mid.z - rz) > 11) continue; const x = mid.x + Math.sin(a * Math.PI / 4) * d, z = mid.z + Math.cos(a * Math.PI / 4) * d; if (!put(x, z, mid.x, mid.y, mid.z)) continue; for (const q of T) { put(x, z, q.x, q.y, q.z); if (good()) return true; /*@dev*/ const r = centerHit(); GD.tried.push([o.id, d, a, r ? r.person ? 'person' : r.o ? r.o.id : r.item ? 'item' : 'wall' : 'nothing'].join(' ')); /*@/dev*/ } }
+    } }
   [st.x, st.y, st.z, st.yaw, st.pitch] = keep; return false;
 }
 async function gdLobby(id, gal) { // in the lobby, before one of its things
   const t = id && LOBBY.THINGS.find(q => q.id === id), a = t ? t.r * Math.PI / 180 : 0, d = !t ? 0 : t.kind === 'door' ? 2.6 : t.kind === 'case' ? 2.4 : 1.7, at = gal ? LOBGAL : t && t.kind !== 'bench' ? [t.x + Math.sin(a) * d, t.z + Math.cos(a) * d, a] : null;
   if (!LOB.on) { if (FP.on && !FP.ready) { toast(GUIDE.words.wait, 2500); if (!await gdWait(() => FP.ready, 40000)) return false; } if (FP.on) FP.goal = 'lobby'; closeAll(); await lobGo(at || undefined); } else { closeAll(); if (at) lobGlide(at[0], at[1], at[2], t && t.kind === 'table' ? -0.4 : -0.1); }
-  if (!await gdWait(() => LOB.on && !LOB.glide, 60000)) return false; const p = id && (!t || t.kind === 'bench') && LOB.B.picks.find(q => q.id === id); if (p) { lobFront(p, p.what === 'bench' ? 1.5 : 1.9, p.what === 'mirror' ? 1.5 : null); return !!await gdWait(() => !LOB.glide, 5000); } if (t && LOB.me) LOB.me.pitch = t.kind === 'bench' || t.kind === 'table' ? -0.45 : t.kind === 'desk' ? -0.3 : -0.05; return true;
+  if (!await gdWait(() => LOB.on && !LOB.glide, 60000)) return false; const p = gal ? LOB.B.picks.filter(q => q.what === 'picture' && !q.off).sort((a, b) => Math.hypot(a.x - LOB.me.x, a.z - LOB.me.z) - Math.hypot(b.x - LOB.me.x, b.z - LOB.me.z))[0] : id && (!t || t.kind === 'bench') && LOB.B.picks.find(q => q.id === id); if (p) { lobFront(p, p.what === 'picture' ? wallStep(p.n) : p.what === 'bench' ? 1.5 : 1.9, p.what === 'mirror' ? 1.5 : null); return !!await gdWait(() => !LOB.glide, 5000); } if (t && LOB.me) LOB.me.pitch = t.kind === 'bench' || t.kind === 'table' ? -0.45 : t.kind === 'desk' ? -0.3 : -0.05; return true;
 }
 async function gdGo(ch, it) {
   const q = gdItem(ch, it), g = q && q[1].go; if (!g || !gdCan(q[1])) return false; const me = ++GD.go, e = q[1], front = FP.on; lineOff(); let ok = true, ring = null;
   const click = async s => { const b = await gdWait(() => gdSeen(s), 6000); if (b) b.click(); return !!b; };
   if (g.menu || g.press || g.book || g.paint) closeAll();
   if (g.front) { if (!FP.on) frontShow(g.front === 'books' ? 'books' : null); else { closeAll(); FP.show(g.front === 'books' ? 'books' : 'home'); } ring = g.front === 'books' ? null : '#fhAdd'; }
-  else if (g.lib) { ok = await gdLibrary(); if (ok) { settleAnchor(); ok = gdBefore(g.lib); updateHud(true); } ring = 'thing'; }
+  else if (g.lib) { ok = await gdLibrary(); if (ok) { settleAnchor(); ok = await gdBefore(g.lib); updateHud(true); } ring = 'thing'; }
   else if (g.view) { ok = await gdLibrary(); const v = LK.tour.find(x => x.view === g.view); if (ok && v) { const s = sideOf(st.z), p = v.pos; st.x = s ? G.segLen - p[0] : p[0]; st.z = s ? -p[1] : p[1]; st.y = 0.03; st.yaw = p[2] + (s ? Math.PI : 0); st.pitch = p[3]; ensureSafe(); updateHud(true); } ring = '#stairs'; }
   else if (g.lob != null || g.gal) { ok = await gdLobby(g.lob, g.gal); ring = g.on || 'thing'; }
   else if (g.menu) { if (front) { if (!await gdLibrary()) ok = false; } if (ok) { $('bMenu').click(); ring = g.menu; } }
