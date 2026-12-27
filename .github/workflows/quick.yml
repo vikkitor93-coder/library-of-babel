@@ -40,7 +40,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only site,door,ahead-lib-b,ahead-pc,lens,easyread,titles,carry,rules-pc,found-pc,front-codes,choice-slow,choice-taps,speedtest-quick,sharp-own,lobby-mirror-phone,lobby-mirror-pc,lobby-pc-gep,gif-gallery,lobby-phone-bt,lobby-pc-bt,lobbyclick,moire,mybooks,body-say,jumpcurve,seek,fall,bottom-near,body-proto,edges-walls,realbooks-pc,time,time-lobby,fallfast-ways --shard ${{ matrix.part }}/12 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only site,door,ahead-lib-b,ahead-pc,lens,easyread,titles,carry,rules-pc,found-pc,front-codes,choice-slow,choice-taps,speedtest-quick,sharp-own,lobby-mirror-phone,lobby-mirror-pc,lobby-pc-gep,gif-gallery,lobby-phone-bt,lobby-pc-bt,lobbyclick,moire,mybooks,body-say,jumpcurve,seek,fall,bottom-near,body-proto,edges-walls,realbooks-pc,time,time-lobby,fallfast-ways,ahead-rule,ahead-not,ahead-lib-a,ahead-lob-a,ahead-lob-b,ahead-both,ahead-lost,npc,smoke,npc-throw,first-open,first-back,people-off,comments --shard ${{ matrix.part }}/12 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
