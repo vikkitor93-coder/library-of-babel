@@ -32,7 +32,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
 (async () => {
   // the real store code where it has the collection; where it does not, a stand-in that answers as PROTOCOL says (the desk needs the real one)
   const REAL = fs.existsSync(WORKER) && fs.readFileSync(WORKER, 'utf8').includes('"/f"');
-  const load = async () => REAL ? (await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(WORKER, 'utf8') + '\n// ' + Math.random()).toString('base64'))).default : standIn();
+  const load = async () => REAL ? (await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(WORKER) + '\n// ' + Math.random()).toString('base64'))).default : standIn();
   let worker = await load();
   console.log(REAL ? 'with the real store code' : 'with a stand-in store: the store code here does not have the collection yet, so the desk is left out');
   const env = { OWNER_KEY: KEY, SHARES: memory() }; let visitor = 0, mode = 'up', asked = [];

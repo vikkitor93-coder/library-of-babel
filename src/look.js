@@ -146,7 +146,7 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   tNoise: { value: LKX.white }, uShelf: { value: new THREE.Vector4(17.92, 0.05, 3.05, 64.01) },   // shelf front w, bottom y, x from, x to
   tBack: { value: LKX.black }, uPRail: { value: new THREE.Vector4(4.92, 1 / 16, -0.47, 1 / 1.93) },
   uDim: { value: new THREE.Vector4(1, 1, 1, 30) },                    // light across the chasm next to where you stand (night only), reached at this distance
-  uQ: { value: 2 }, uRep: { value: new THREE.Vector4(0, 0, 0, 0) }, uRepF: { value: new THREE.Vector4(1, 0.33, 1e9, 1) }, uRailB: { value: new THREE.Vector2(1e9, 1) }, uSeed: { value: new THREE.Vector4() }, uShelf2: { value: new THREE.Vector4(8, 0.457, 0.0381, 80) },
+  uSee: { value: 0 }, uQ: { value: 2 }, uRep: { value: new THREE.Vector4(0, 0, 0, 0) }, uRepF: { value: new THREE.Vector4(1, 0.33, 1e9, 1) }, uRailB: { value: new THREE.Vector2(1e9, 1) }, uSeed: { value: new THREE.Vector4() }, uShelf2: { value: new THREE.Vector4(8, 0.457, 0.0381, 80) },
   uEmA: { value: new THREE.Vector4(0, 0, 1, 1) }, uEmD: { value: new THREE.Vector4() }, uLast: { value: new THREE.Vector4() },   // where the books end (edges.js, edgeUniforms)
   tLeather: { value: LKX.flat }, tGap: { value: LKX.black },          // leather grain; which places on the shelves near by are empty
   // people come and go softly (npc.js): where you stand (x, feet), [x: gone, 1 / fade length, y: gone, 1 / fade length], the clock for those who appear

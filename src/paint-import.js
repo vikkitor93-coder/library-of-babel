@@ -239,7 +239,11 @@
     return true;
   };
   $('phUse').onclick = use;
-  $('phGal').onclick = async () => { if (await use()) $('ptGal').click(); };   // straight from the photo: on the page, then the gallery's own panel
+  // straight from the photo to the last step before the wall (hang.js): its letters are made there, for the cut that will hang. The drawing on the page stays as it is
+  const kitNow = (set, mine) => { const was = [Q.set, own]; Q.set = set; own = mine; const codes = setCodes(); [Q.set, own] = was; return LP.kitOf(codes, set === 'all'); };
+  function hangPic(c, q, p, g, mine) { const lit = LP.light(c), keep = () => new Promise(r => c.toBlob(r, 'image/webp', 0.92)).then(async b => ({ photo: true, type: b.type, bytes: new Uint8Array(await b.arrayBuffer()), Q: q, pos: p, grid: g, own: mine })); return { kind: 'picture', n: 1, nx: g[0], ny: g[1], canvas: () => c, light: () => lit, Q: q, kit: () => kitNow(q.set, mine), base: hvBase(c.width, c.height, p, g[0], g[1]), times: null, keep }; }
+  $('phGal').onclick = async () => { if (!img) return; await P.ready(); P.galShow(P.galSource(hangPic(source(), Object.assign({}, Q), Object.assign({}, pos), grid.slice(), own), P.title)); };
+  P.photoFrom = async k => { const im = await createImageBitmap(new Blob([k.bytes], { type: k.type })), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; canvas2d(c).drawImage(im, 0, 0); return hangPic(c, k.Q, k.pos, k.grid, k.own); };   // kept on this device when it was hung
 
   Object.assign(P, { pagesFor, parse, shrink, take, choose, looksDrawn, times });
   P.photoStyle = { BASE, LOOKS, SETS, TUNE };   // gif-import.js: a GIF's frames are made like a photo

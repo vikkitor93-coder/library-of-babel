@@ -140,7 +140,7 @@ function mpSees(x, z) { // is the wall to the gallery in the way?
 function mpFrame(now, dt) { // lobby.js, every picture
   if (MP.state === 'on' && MP.v > 1 && MP.last && LOB.on && mpMode(lobMe()) !== (MP.last.b & 3)) mpSend(); if (LOB.on) sayFrame(now); if (!MP.players.size) return; const start = performance.now(), t = now - MP.delay; let built = false; const due = []; lobLook();
   for (const p of MP.players.values()) {
-    if (p.away || p.hidden) { if (p.fig) { p.fig.remove(); p.fig = null; } if (p.tag) p.tag.style.display = 'none'; if (p.bub) p.bub.style.display = 'none'; continue; }
+    if (p.away || p.hidden || hvHides(p)) { if (p.fig) { p.fig.remove(); p.fig = null; } if (p.tag) p.tag.style.display = 'none'; if (p.bub) p.bub.style.display = 'none'; continue; }
     const q = p.fake && p.act ? p.act(now, Math.min(0.5, (now - (p.was || now)) / 1000)) : mpAt(p, t); if (!q) continue; const g = p.ges; q.gesture = g && now >= g.at && now - g.at < 1000 * LBODY.GLEN[g.n] ? { n: g.n, t: (now - g.at) / 1000 } : p.own || null; p.x = q.x; p.y = q.y; p.z = q.z; p.yaw = q.yaw; const slow = MP.slow || 1;
     if (!p.fig || p.stale) { if (!built && START.done) { built = true; const old = p.fig, f = mpFigure(p); if (f) { if (old) old.remove(); p.fig = f; p.stale = false; f.pose(q, 0); p.skinT = now; p.was = now; continue; } } if (!p.fig) continue; }   // stale: he has changed how he looks
     const d = Math.min(0.5, (now - p.was) / 1000) / slow; p.was = now; if (d <= 0) continue; p.d2 = (q.x - LOB.me.x) ** 2 + (q.z - LOB.me.z) ** 2; p.seen = lobSeen(q.x, q.y, q.z) && (LOBPEOPLE.cams.length || mpSees(q.x, q.z)); const f = p.fig, x = f.x, z = f.z;
@@ -153,7 +153,7 @@ function mpFrame(now, dt) { // lobby.js, every picture
 function mpTags(now) { // names over the heads; what somebody says over his name. They give way to every box and button (notes.js), and to each other: the nearer one stays
   const c = LD.cam, L = MP.tagged || (MP.tagged = []); L.length = 0; c.updateMatrixWorld();
   for (const p of MP.players.values()) {
-    if (p.away || p.hidden) continue; const v = _mpV.set(p.fig ? p.fig.x : p.x, p.fig ? p.fig.b.p[LBODY.C.py] + 0.90 * p.fig.p.d.h : p.y + 1.8, p.fig ? p.fig.z : p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
+    if (p.away || p.hidden || HV.wall) continue; const v = _mpV.set(p.fig ? p.fig.x : p.x, p.fig ? p.fig.b.p[LBODY.C.py] + 0.90 * p.fig.p.d.h : p.y + 1.8, p.fig ? p.fig.z : p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
     L.push({ p, far, X: (v.x + 1) / 2 * innerWidth, Y: (1 - v.y) / 2 * innerHeight, show: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 14 && mpSees(p.x, p.z) });
   }
   L.sort((a, b) => a.far - b.far); const top = (NOTES.top || 64) + 6, taken = [];

@@ -24,7 +24,7 @@ const source = http.createServer((q, s) => {
     '/download/item/book.txt': () => send(words), '/download/item/big.txt': () => send(Buffer.alloc(9 * MB, 99)),
   }[u.pathname]; if (by) by(); else send(Buffer.from('words')); });
 source.listen(0, '127.0.0.1', async () => {
-  const start = script => new Miniflare({ modules: [{ type: 'ESModule', path: 'worker.js', contents: script }], compatibilityDate: '2026-01-01', kvNamespaces: ['SHARES'], bindings: { OWNER_KEY: KEY }, handleRuntimeStdio: (o, e) => { o.resume(); e.resume(); }, outboundService: { external: { address: '127.0.0.1:' + source.address().port, http: { style: 'host' } } } });
+  const start = script => new Miniflare({ modules: [{ type: 'ESModule', path: 'worker.js', contents: script }, ...require('./worker-src.js').modules(WORKER).slice(1)], compatibilityDate: '2026-01-01', kvNamespaces: ['SHARES'], bindings: { OWNER_KEY: KEY }, handleRuntimeStdio: (o, e) => { o.resume(); e.resume(); }, outboundService: { external: { address: '127.0.0.1:' + source.address().port, http: { style: 'host' } } } });
   let mf = start(code), base = String(await mf.ready).replace(/\/$/, ''), n = 1;
   const go = async (p, o = {}) => { asked = []; const t0 = Date.now(); let status = 0, head = {}, broke = false; const parts = [];
     try { const r = await fetch(base + p, { method: o.method || 'GET', body: o.body, headers: Object.assign({ Origin: WEB, 'CF-Connecting-IP': '10.0.0.' + n++, Cookie: 'visitor=secret' }, o.headers) }); status = r.status; head = Object.fromEntries(r.headers); for await (const c of r.body) parts.push(c); } catch (e) { broke = true; }
