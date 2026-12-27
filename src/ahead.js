@@ -24,7 +24,7 @@ async function breath(job) {
   for (;;) {
     aheadMarks(); const w = waited(), b = veiled(); if (PACE.lost !== lost) throw LOSTPIC; /*@dev*/ if (window.__hold === job) { await nap(40); continue; } /*@/dev*/      // __hold: a test wants to see what it is like meanwhile
     if (w === job) { if (PACE.n % 3 && !document.hidden) await nextTask(); else await startPause(); break; }
-    if (w || job === 'lobby' && !b || b && (document.hidden || performance.now() - PACE.tap < 120 && ++PACE.held < 12)) { await nap(w ? 60 : document.hidden || !b ? 400 : 40); continue; }
+    if (w || job === 'lobby' && !b || b && (document.hidden || performance.now() - PACE.tap < 120 && ++PACE.held < 12)) { await nap(w ? 60 : document.hidden ? 400 : !b ? 100 : 40); continue; }
     PACE.held = 0; if (b) await whenIdle(); else await framePause(); if (waited() && waited() !== job) continue; break;
   }
   if (PACE.lost !== lost) throw LOSTPIC; return performance.now();
@@ -66,7 +66,10 @@ async function aheadGo() { // called when the first screen has the game behind i
   if (Object.values(JOBS).every(j => j.there() || j.bad())) { AHEAD.state = 'done'; return; }
   AHEAD.state = 'run'; AHEAD.t0 = performance.now(); const lost = PACE.lost;
   try {
-    LK.load(); await nap(350); for (const job of aheadFirst() === 'lobby' ? ['lobby', 'world'] : ['world', 'lobby']) {
+    LK.load(); await nap(350);
+    // The lobby's shapes, light and letters first, where he may well go there (who has never been inside): the page that is out has made them by the time he reads on, and the door may not be slower than there
+    if (!START.been && aheadFirst() !== 'lobby' && !LOB.failed && !window.__noLobby && !aheadNot('lobby')) { AHEAD.job = 'lobby'; await lobPrep(); }
+    for (const job of aheadFirst() === 'lobby' ? ['lobby', 'world'] : ['world', 'lobby']) {
       const J = JOBS[job]; if (J.there() || J.bad() || aheadNot(job)) continue; AHEAD.job = job;
       while (!veiled() || document.hidden) { if (!FP.on) return; await nap(300); }      // he has gone in meanwhile: this goes on when he comes back
       const at = performance.now(); if (job === 'world') await breath(job); await J.make(); if (J.there()) AHEAD.t[job] = [Math.round(at - AHEAD.t0), Math.round(performance.now() - AHEAD.t0)];
