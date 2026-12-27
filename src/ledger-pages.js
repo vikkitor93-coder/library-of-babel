@@ -217,7 +217,7 @@ const LDP = {
     }
     pgTitle(g, P, 'Notes'); if (R) pgBox(g, P, 172, 392, 104, 24, 'the rule board', () => turn(true), 1, 13);
     let y = pgWrap(g, P, IMM.touchDev ? 'Swipe left or right to turn a page. Swipe down to put the ledger away; swipe up from the bottom edge to take it out again.' : 'The arrow keys or the wheel turn the pages. Tab puts the ledger away and takes it out again.', 26, 104, 21, 250, 27);
-    y = pgWrap(g, P, 'Esc' + (IMM.touchDev ? ' or the back button' : '') + ' opens the menu. Immersive mode can be turned off there, under Settings.', 26, y + 14, 21, 250, 27);
+    y = pgWrap(g, P, 'Esc' + (IMM.touchDev ? ' or the back button' : '') + ' opens the menu. Immersive mode can be turned off there, under Controls.', 26, y + 14, 21, 250, 27);
     pgWrap(g, P, 'Hold still and press' + (IMM.touchDev ? ' a moment' : ' H') + ' to look at your watch.', 26, y + 14, 21, 250, 27);
   }
 };

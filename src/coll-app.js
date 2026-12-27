@@ -237,7 +237,7 @@
   }
   FP.after = (old => () => { if (old) old(); onShelves(); })(FP.after);
   // on "Your profile"
-  $('pfHas').closest('.card').insertAdjacentHTML('afterend', '<div class="card"><div class="big">Share a collection</div><p class="small" style="margin-top:0">Give books to friends and family. Nobody else sees them.</p><button type="button" class="wide" id="pfColl">Share a collection</button></div>');
+  $('pfHas').insertAdjacentHTML('afterend', '<button type="button" class="wide" id="pfColl">Share a collection</button>');
   $('pfColl').onclick = share;
   // and in "Add a book"
   const pick = h('input', { type: 'file', id: 'clFile', class: 'hidden' }); document.body.append(pick); pick.onchange = () => { const f = pick.files[0]; if (f) C.showBlob(f); };
