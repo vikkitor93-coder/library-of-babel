@@ -11338,8 +11338,8 @@ const PN = (function () {
 const pageText = (function () {
   const PX = 27 / 256, PW = 204 / 256, PY = 33 / 352, ROW = 7.3 / 352, FOOT = 4.2 / 352, SHAPE = 352 / 256;   // where the print stands on a page: as in PG.printTex
   const LETTER = 0.00211;                              // how wide a letter is on the paper, in metres
-  const SEE = { from: 2.6, keep: 1.9, mid: 0.34, rest: 0.25, leave: 1.6, slant: 0.22 };   // dots a letter, how much of the view is its middle, seconds, how flat the page may lie to the eye
-  const FINE = [6, 8, 10], WINDOW = 40, PIECE = 4;    // dots a letter; pages of the book that are kept; lines drawn at once
+  const SEE = { from: 2, keep: 1.5, mid: 0.34, rest: 0.25, leave: 1.6, slant: 0.22 };   // dots a letter, how much of the view is its middle, seconds, how flat the page may lie to the eye
+  const FINE = [6, 8, 10], WINDOW = 40, PIECE = 2;    // dots a letter; pages of the book that are kept; lines drawn at once
   const S = { cur: null, L: [], none: false, wait: null, on: false, t: 0, lost: 0, cv: null, g: null, cand: { id: null, x: 0, y: 0, t: 0 }, stats: { books: 0, pages: 0, steps: 0, worst: 0, freed: 0, tick: 0 }, stop: false /* tests: no steps by themselves */ };
   let grp = null, geoms = null, own = null, V = null;
 
@@ -11370,27 +11370,27 @@ const pageText = (function () {
   function stepFor(px, was) { /*@dev*/ if (S.fine != null) return S.fine; /*@/dev*/ let i = 0; while (i < finest() && FINE[i] < px * 1.15) i++; return was != null && i > was && px < FINE[was] * 1.25 ? was : i; }
 
   // ---------- its letters ----------
-  async function bytes(b) { // the whole book as the reader gets it
-    if (window.FONTS_READY) await window.FONTS_READY;
-    try { const o = await MyB.plantedAt(b); if (o) { const B = await FP.book(o.id, ''); return strBytes(B.str); } } catch (e) { safeLog('page text: ' + e.message); }
-    return (await call('open', { c: { side: b.side, shelf: b.shelf, vol: b.vol, floor: plain(b.floor), seg: plain(b.seg) } })).content;
+  async function bytes(b, from, to) { // pages from .. to of the book as the reader gets it, as numbers
+    if (window.FONTS_READY) await window.FONTS_READY; const a = from * BM.PAGE, n = (to - from) * BM.PAGE;
+    try { const o = await MyB.plantedAt(b); if (o) { const B = await FP.book(o.id, ''), d = new Uint8Array(n); for (let i = 0; i < n; i++) d[i] = B.str.charCodeAt(a + i) - 32; return d; } } catch (e) { safeLog('page text: ' + e.message); }
+    return (await call('open', { c: { side: b.side, shelf: b.shelf, vol: b.vol, floor: plain(b.floor), seg: plain(b.seg) } })).content.slice(a, a + n);
   }
   function read(q) { // the pages from the one before the open ones; the rest of the book is not kept
     if (q.busy) return; q.busy = true; const from = Math.max(0, q.left - 1), to = Math.min(BM.PAGES, from + WINDOW);
-    bytes(q.b).then(C => { if (S.cur !== q) return; q.text = { from, to, d: C.slice(from * BM.PAGE, to * BM.PAGE) }; q.busy = false; q.fails = 0; S.stats.books++; }).catch(e => { q.busy = false; q.until = performance.now() + 3000 * ++q.fails; if (!e.beyond) safeLog('page text: ' + e.message); });
+    bytes(q.b, from, to).then(d => { if (S.cur !== q) return; q.text = { from, to, d }; q.busy = false; q.fails = 0; S.stats.books++; }).catch(e => { q.busy = false; q.until = performance.now() + 3000 * ++q.fails; if (!e.beyond) safeLog('page text: ' + e.message); });
   }
 
   // ---------- one page, in pieces ----------
   function* drawing(j) {
-    const W = j.W, H = j.H, t = j.tex; renderer.initTexture(t); yield;
+    const W = j.W, H = j.H, t = j.tex; renderer.initTexture(t); yield 'room';
     if (!S.cv) { S.cv = document.createElement('canvas'); S.g = S.cv.getContext('2d', { willReadFrequently: true }); } const cw = W * PW / BM.COLS, row = H * ROW, cut = l => l <= 0 ? 0 : l >= BM.LINES ? H : Math.round(H * PY + l * row - row * 0.14);   // between the tails of one line and the heads of the next
-    const face = getComputedStyle($('pageText')).fontFamily, tall = Math.ceil(row * (PIECE + 1) + H * PY); if (S.cv.width !== W || S.cv.height < tall) { S.cv.width = W; S.cv.height = tall; } S.g.textRendering = 'geometricPrecision'; /* letters stand where they belong, not on whole dots */ S.g.font = '100px ' + face; const em = cw / (S.g.measureText('n'.repeat(BM.COLS)).width / 100 / BM.COLS); yield;
+    const face = getComputedStyle($('pageText')).fontFamily, tall = Math.ceil(row * (PIECE + 1) + H * PY); if (S.cv.width !== W || S.cv.height < tall) { S.cv.width = W; S.cv.height = tall; } S.g.textRendering = 'geometricPrecision'; /* letters stand where they belong, not on whole dots */ S.g.font = '100px ' + face; const em = cw / (S.g.measureText('n'.repeat(BM.COLS)).width / 100 / BM.COLS); yield 'pen';
     for (let l = 0; l < BM.LINES; l += PIECE) {
       const y0 = cut(l), y1 = cut(l + PIECE), g = S.g; g.setTransform(1, 0, 0, 1, 0, -y0); g.globalAlpha = 1; g.fillStyle = '#fff'; g.fillRect(0, y0, W, y1 - y0); g.fillStyle = INK; g.font = em.toFixed(3) + 'px ' + face; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       for (let i = Math.max(0, l - 1); i <= Math.min(BM.LINES - 1, l + PIECE); i++) { const s = j.s.slice(i * BM.COLS, (i + 1) * BM.COLS); if ((i < l || i === l + PIECE) && !s.includes('{')) continue; if (s.trim()) SCRIPTS.canvas(g, s, W * PX, H * (PY + FOOT) + i * row, cw, null, THICK); }
       if (!l || l + PIECE >= BM.LINES) { // the running head and the number of the page, as in the reader
         g.globalAlpha = 0.8; g.font = (em * 0.92).toFixed(3) + 'px ' + face; if (!l) { g.fillText(j.head[0], W * PX, H * 0.055); g.textAlign = 'right'; g.fillText(j.head[1], W * (PX + PW), H * 0.055); } else { g.textAlign = 'center'; g.fillText(String(j.page + 1), W * (PX + PW / 2), H * 0.962); } }
-      const gl = renderer.getContext(); bind(t, gl); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, H - y1, W, y1 - y0, gl.LUMINANCE, gl.UNSIGNED_BYTE, crop(y1 - y0)); yield;
+      const gl = renderer.getContext(); bind(t, gl); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, H - y1, W, y1 - y0, gl.LUMINANCE, gl.UNSIGNED_BYTE, crop(y1 - y0)); yield 'lines';
     }
     const gl = renderer.getContext(); bind(t, gl); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   }
@@ -11407,9 +11407,9 @@ const pageText = (function () {
     const W = Math.round(BM.COLS * FINE[q.fine] / PW), H = Math.round(W * SHAPE), a = (r - q.text.from) * BM.PAGE, j = { page: r, k: q.fine, W, H, inks, tex: texture(W, H), s: BM.textOf(q.text.d, a, a + BM.PAGE), head: ['Book ' + BM.fmtInt(q.b.vol + 1), 'Shelf ' + (q.b.shelf + 1)] }; j.it = drawing(j); return q.job = j;
   }
   function step() { // one piece, between two pictures
-    const q = S.cur; if (!q || SAFE.on || q.lost !== SAFE.lost || renderer.getContext().isContextLost()) return false; const t0 = performance.now(); let j, end = false;
-    if (q.job) { j = q.job; if (j.it.next().done) { end = true; q.job = null; const was = q.pages.get(j.page); q.pages.set(j.page, { tex: j.tex, k: j.k, s: j.s, inks: j.inks, W: j.W, H: j.H, alpha: was ? was.alpha : 0 }); free1(was); S.stats.pages++; } } else j = job(q);
-    const ms = performance.now() - t0; S.stats.steps++; if (ms > S.stats.worst) { S.stats.worst = ms; S.stats.at = end ? 'end' : 'piece'; } return !!j;
+    const q = S.cur; if (!q || SAFE.on || q.lost !== SAFE.lost || renderer.getContext().isContextLost()) return false; const t0 = performance.now(); let j, r = null, end = false;
+    if (q.job) { j = q.job; if ((r = j.it.next()).done) { end = true; q.job = null; const was = q.pages.get(j.page); q.pages.set(j.page, { tex: j.tex, k: j.k, s: j.s, inks: j.inks, W: j.W, H: j.H, alpha: was ? was.alpha : 0 }); free1(was); S.stats.pages++; } } else j = job(q);
+    const ms = performance.now() - t0; S.stats.steps++; S.stats.worst = Math.max(S.stats.worst, ms); /*@dev*/ const k = end ? 'end' : r ? r.value : 'none', K = S.stats.kinds || (S.stats.kinds = {}); (K[k] || (K[k] = [])).push(ms); /*@/dev*/ return !!j;
   }
 
   // a piece, then a rest three times as long: beside a game that is short of time it takes no more than its share
