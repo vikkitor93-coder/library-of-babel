@@ -1,0 +1,28 @@
+// the setting "People in the library": off = nobody near or far, no book out because of them, no work for them; on again; kept on the device and in the profile
+//   tools/locked.sh node test/people-off.js [html]
+const { chromium } = require('./node_modules/playwright'), fs = require('fs'), path = require('path'); const HTML = process.argv[2] || path.join(__dirname, '../build/index.html'), NM = path.join(__dirname, 'node_modules');
+let bad = 0; const ok = (n, c, i) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? '  ' + JSON.stringify(i) : '')); if (!c) bad++; };
+const route = r => { const u = r.request().url(); if (u.startsWith('http://app.test/')) return r.fulfill({ body: fs.readFileSync(HTML), contentType: 'text/html' }); if (u.includes('three.min.js')) return r.fulfill({ body: fs.readFileSync(path.join(NM, 'three/build/three.min.js')), contentType: 'text/javascript' }); if (u.includes('/examples/js/')) return r.fulfill({ body: fs.readFileSync(path.join(NM, 'three/examples/js/', u.split('/examples/js/')[1])), contentType: 'text/javascript' }); if (u.startsWith('blob:') || u.startsWith('data:')) return r.continue(); return r.abort(); };
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errs = [];
+  const ctx = await b.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, timezoneId: 'UTC' }), p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route('**/*', route);
+  await p.addInitScript(() => { window.__forcePR = 0.5; if (!localStorage.getItem('babel.look2.quality')) localStorage.setItem('babel.look2.quality', '"Medium"'); });
+  const E = (f, a) => p.evaluate(f, a), W = ms => p.waitForTimeout(ms), until = (f, ms) => p.waitForFunction(f, null, { timeout: ms || 60000, polling: 100 }).then(() => true, () => false);
+  const open = async () => { await p.goto('http://app.test/?seed=7&dev=1'); await p.waitForFunction(() => window.BabelTests && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 180000 }); await W(800); };
+  // on the railing at noon of day 2, looking across; the simple far figures are wanted too
+  const stand = () => E(async () => { const B = BabelTests, s = B.st; B.teleport(B.BM.S(0), B.BM.S(0), 0, null, null); BabelTime.set(1440 + 900); s.x = 30; s.y = 0.02; s.z = -(B.railZ() + 0.5); s.yaw = Math.PI; s.pitch = 0; for (let i = 0; i < 300 && (B.EDGE.req || !B.EDGE.info); i++) await new Promise(r => setTimeout(r, 20)); await new Promise(r => setTimeout(r, 1500)); });
+  const state = () => E(() => { const B = BabelTests, N = B.NPC, F = NPCDev.far(), nb = NPCDev.books(); return { off: B.st && NPCDev.gone(), list: N.list.length, shown: N.group.visible, near: N.group.visible ? N.group.children.filter(m => m.visible).length : 0, parts: N.parts.reduce((a, m) => a + m.count, 0), far: F.n, farShown: F.shown, ms: N.ms, posed: N.posed, out: nb.length, gaps: NPCDev.gaps(), box: document.getElementById('sPeople').checked, kept: (JSON.parse(localStorage.getItem('babel.look2.tweaks')) || {}).people }; });
+  await open(); await stand(); const a = await state(); ok('at first there are people, near and far, and books they took', !a.off && a.list > 20 && a.shown && a.far > 0 && a.out > 0 && a.gaps > 0, a);
+  const flip = () => E(() => { document.getElementById('bMenu').click(); document.getElementById('sPeople').click(); document.querySelector('#menu [data-close]').click(); });
+  await flip(); await W(1200); const z = await state(); ok('off: nobody near', z.off && !z.list && !z.shown && !z.near, z); ok('nobody far away', !z.far && !z.farShown, [z.far, z.farShown]);
+  ok('no book is out because of them: every place on the shelves is full', !z.out && !z.gaps, [z.out, z.gaps]); ok('no work for them', z.ms === 0 && z.posed === 0, [z.ms, z.posed]); ok('kept on the device', z.kept === false && !z.box, z.kept);
+  await E(() => { const B = BabelTests; B.teleport(B.BM.S(3), B.BM.S(5), 1, null, null); }); await W(1200); const t = await state(); ok('nor anywhere else, after a jump', !t.list && !t.far && !t.out, t);
+  { const own = await E(() => ({ profile: BabelKeys.kindOf('tweaks'), gfx: BabelKeys.GFX.includes('people') })); ok('goes into the profile file with the other settings', own.profile === 'profile' && !own.gfx, own); }
+  await open(); await stand(); const k = await state(); ok('still off after a new start', k.off && !k.list && !k.far && !k.box, k);
+  if (await E(() => !!FP.shots['hall-empty'])) { const pic = await E(async () => { for (let i = 0; i < 50 && !/^data:image\/jpeg/.test(FP.pic.hall); i++) await new Promise(r => setTimeout(r, 100)); return FP.pic.hall.slice(0, 16); }); ok('the first screen\u2019s picture has nobody in it', pic === 'data:image/jpeg;', pic); }
+  await flip(); await W(1500); const y = await state(); ok('on again at once: the same people, the same books', !y.off && y.list === a.list && y.shown && y.far > 0 && y.out === a.out && y.gaps === a.gaps && y.kept === true, y);
+  ok('and the first screen\u2019s picture as it was', await E(() => FP.pic.hall === FP.shots.hall));
+  // the lobby's other players and samples do not hang on it
+  await flip(); await W(300); const fig = await E(() => typeof BabelLobby !== 'undefined' && !!BabelTests.NPC.parts.length && NPCDev.gone()); ok('the shapes stay ready for the players in the lobby', fig, fig);
+  ok('no errors', !errs.length, errs.slice(0, 5)); await b.close(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error('FAIL', e.message); process.exit(2); });

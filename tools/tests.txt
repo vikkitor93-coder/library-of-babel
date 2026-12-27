@@ -140,6 +140,9 @@ time-speed        shared   90  ONLY=speed node test/time-speed.js $HTML
 hover             shared   11  node test/hover.js
 npc               shared   31  node test/npc.js
 npc-throw         shared  120  node test/npc-throw.js $HTML
+book-ragdoll-sum  node     25  ONLY=sum node test/book-ragdoll.js
+book-ragdoll      shared  120  node test/book-ragdoll.js $HTML
+npc-text          shared  120  node test/npc-text.js $HTML
 people-off        shared   90  node test/people-off.js $HTML
 world             shared   72  node test/world.js
 pop-phone         shared  250  node test/pop.js $HTML phone,phone-easy
@@ -175,6 +178,16 @@ speedtest-phone   shared  130  ONLY=all SIZE=phone node test/speedtest.js $HTML
 speedtest-pc      shared  130  ONLY=all SIZE=pc node test/speedtest.js $HTML
 
 start             solo    240  node test/start.js $HTML
+ahead-rule        shared  100  ONLY=rule,back node test/ahead.js $HTML
+ahead-not         shared  110  ONLY=not node test/ahead.js $HTML
+ahead-lib-a       shared  110  ONLY=lib PART=1/2 node test/ahead.js $HTML
+ahead-lib-b       shared  110  ONLY=lib PART=2/2 node test/ahead.js $HTML
+ahead-lob-a       shared  130  ONLY=lob PART=1/2 node test/ahead.js $HTML
+ahead-lob-b       shared  130  ONLY=lob PART=2/2 node test/ahead.js $HTML
+ahead-both        shared  120  ONLY=both,turn node test/ahead.js $HTML
+ahead-lost        shared  120  ONLY=hide,lost node test/ahead.js $HTML
+ahead-pc          shared  100  SIZE=pc ONLY=rule,turn node test/ahead.js $HTML
+ahead-time        solo    300  ONLY=time node test/ahead.js $HTML
 speed             solo    105  node test/speed.js $HTML
 lod               solo     55  node test/lod.js $HTML
 gif               solo    150  node test/gif.js
@@ -190,3 +203,4 @@ sound             solo     36  node test/sound.js
 
 # only in the quick check: the freeze test on one size (the full list has all three)
 freeze-short      quick    70  node test/freeze.js $HTML pc
+hours             shared   90  node test/hours.js $HTML

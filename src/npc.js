@@ -334,7 +334,7 @@ function npcState(p, time) { const s = poseAt(p, time, _jsS, false); return { x:
 // the same day, whoever is there to see it. NB.out: the books that are out near the player right now ({ id, p, e, si, fi, side, shelf,
 // vol, lying, at, ry }, si and fi from the anchor), worked out again only when the next one is taken or put back, or the place changes.
 // NB.slots: which book a reading took (settled once a day), NB.taken: tossed books that the player picked up: no longer theirs.
-const NB = { out: [], ver: 0, from: 0, next: -1, t: 0, key: [], late: false, slots: new Map(), taken: new Set() };
+const NB = { out: [], day: 0, ver: 0, from: 0, next: -1, t: 0, key: [], late: false, slots: new Map(), taken: new Set() };
 const unSmooth = y => 0.5 - Math.sin(Math.asin(1 - 2 * y) / 3);   // smooth(u) = y
 function bookTimes(p, e) { // minutes of the day's plan: on = pulled from the shelf, off = back in it (never, when it is tossed)
   if (e.bt) return e.bt; const D = ACTS[e.act], first = (K, want, t) => { for (let i = 0; i < K.length; i++) { const j = keyJS(p, e, K, i); if (j.book > 0 === want) return t + unSmooth(j.sw) * K[i][0] * e.k; t += K[i][0] * e.k; } return Infinity; };
@@ -357,22 +357,37 @@ function bookOf(p, e, id, si, fi, side, out, round) {
   b = { shelf: b.shelf, vol: v }; NB.slots.set(id, b); return b;
 }
 function npcBooks(force) {
-  if (!NPC.parts) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = npcGone() || !!(NPC.demo && NPC.demo.only), sig = npcSig();
+  if (!NPC.parts && !NPC.hold) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = npcGone() || !!(NPC.demo && NPC.demo.only), sig = npcSig();
   if (!force && time >= NB.from && time < NB.next && K[0] === EDGE.ver && K[1] === sig && K[2] === all && K[3] === NPC.extra.size) return;
-  NB.key = [EDGE.ver, sig, all, NPC.extra.size]; NB.from = time; NB.t = performance.now(); NB.late = false; const day = Math.floor((time - 360) / 1440), m = time - 360 - day * 1440, out = [], had = new Set(NB.out.map(b => b.id)); let next = 1440;
+  NB.key = [EDGE.ver, sig, all, NPC.extra.size]; NB.from = time; NB.t = performance.now(); NB.late = false; const day = NB.day = Math.floor((time - 360) / 1440), m = time - 360 - day * 1440, out = [], had = new Set(NB.out.map(b => b.id)); let next = 1440;
   if (!all) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) { if (edgeStatA(fi, si) !== 1) continue; for (let side = 0; side < 2; side++) { const S = []; for (const p of peopleAt(fi, si, side)) {
     const plan = dayPlan(p, day); for (let k = 0; k < plan.length; k++) {
       const e = plan[k]; if (e.act === 'search') { next = Math.min(next, m < e.tA ? e.tA : searchBooks(p, e, day, k, m, had, S)); if (m < e.tA) break; continue; } if (ACTS[e.act].toss == null) continue; if (e.tA > m) { next = Math.min(next, bookTimes(p, e).on); break; }
       const t = bookTimes(p, e), id = p.key + '|' + p.i + '|' + day + '|' + k; if (m < t.on) { next = Math.min(next, t.on); continue; } if (m >= t.off || NB.taken.has(id)) continue;
       const lying = e.toss && m >= e.tLand; next = Math.min(next, e.toss ? (lying ? 1440 : e.tLand) : t.off); const b = bookOf(p, e, id, si, fi, side, out); if (!edgeBookExists(fi, si, side, b.shelf, b.vol)) continue;
-      const a = e.tossAt, L = G.segLen; out.push({ id, p, e, si, fi, side, shelf: b.shelf, vol: b.vol, lying, ry: a ? e.tossR + (side ? Math.PI : 0) : 0, at: a ? [(side ? L - a[0] : a[0]) + si * L, floorTop(a[1]) + BH + fi * G.floorH, side ? -a[1] : a[1]] : null });
+      const c = e.toss ? tossRound(p, e, day) : null; out.push({ id, p, e, si, fi, side, shelf: b.shelf, vol: b.vol, lying, c, ry: c ? (c.ry || 0) + (side ? Math.PI : 0) : 0, at: c ? lyingAt(c.at, si, fi, side) : null });
     } }
-    for (const x of searchLeave(S, had, si, fi, side)) { const b = bookOf(x.p, x.e, x.id, si, fi, side, out, x.c); if (edgeBookExists(fi, si, side, b.shelf, b.vol)) out.push({ id: x.id, p: x.p, e: x.e, si, fi, side, shelf: b.shelf, vol: b.vol, lying: x.lying, fell: x.fell, thrown: true, ry: x.c.ry + (side ? Math.PI : 0), at: x.c.at ? lyingAt(x.c.at, si, fi, side) : null }); }   // npc-throw.js
+    for (const x of searchLeave(S, had, si, fi, side)) { const b = bookOf(x.p, x.e, x.id, si, fi, side, out, x.c); if (edgeBookExists(fi, si, side, b.shelf, b.vol)) out.push({ id: x.id, p: x.p, e: x.e, si, fi, side, shelf: b.shelf, vol: b.vol, lying: x.lying, fell: x.fell, thrown: true, c: x.c, ry: x.c.ry + (side ? Math.PI : 0), at: x.c.at ? lyingAt(x.c.at, si, fi, side) : null }); }   // npc-throw.js
   } }
-  NB.next = 360 + day * 1440 + next; NB.out = out; NB.ver++; LOOSE.dirty = true; gapsBuild();
+  NB.next = 360 + day * 1440 + next; NB.out = out; NB.ver++; LOOSE.dirty = true; gapsBuild(); ragUnder();
+}
+// ---------- which pages lie open ----------
+// They open the book somewhere in its first third or so and turn a leaf every now and then: the same pages at the same moment for whoever looks. The text on them: page-text.js
+const npcBookOf = p => NB.out.find(b => b.p === p && !b.lying && !b.fell);
+function leavesTurned(e) { // since they opened it; a leaf that is on its way does not count yet
+  const s = e.state, c = s.round, way = e.turnU >= 0 ? 1 : 0; if (!c) return Math.floor(((s.sec || 0) + e.p.i * 3.1) / 9) - way;   // as drawPerson() turns them
+  return Math.max(0, Math.min(Math.ceil((c.leaf - 0.5) / c.page) - 1, Math.floor(((s.m - s.s.tA) / s.s.k - c.read) / c.page))) - way;   // npc-throw.js, searchPose
+}
+function npcLeft(e, id) { const h = hash01(strSeed(id), 7400); return 1 + 2 * ((2 + Math.floor(h * h * 150) + leavesTurned(e)) % 204); }   // the left page, counted from 0
+function npcPages(ox, oy) { // everybody close by who holds an open book, for page-text.js
+  for (const e of NPC.list) {
+    if (!e.bookOpen || !e.posed || !e.near2 || !e.vis || !e.state) continue; const b = npcBookOf(e.p); if (!b) continue;
+    const o = e.pages || (e.pages = { id: '', M: new THREE.Matrix4(), turn: null, leaf: { u: 0, M: new THREE.Matrix4() } }), get = (k, m) => { NPC.parts[PI_[k]].getMatrixAt(e.idx, m); m.elements[12] += ox; m.elements[13] += oy; };
+    o.id = b.id; o.book = () => bookAt(b.si, b.fi, b.side, b.shelf, b.vol); o.left = npcLeft(e, b.id); get('book', o.M); o.turn = null; if (e.turnU >= 0) { get('page', o.leaf.M); o.leaf.u = e.turnU; o.turn = o.leaf; } pageText.offer(o);
+  }
 }
 function npcBooksMoved(step) { // the anchor moved: the same books, seen from the new place; and those of the rest areas that came near (in a fall at most once a second, like the people)
-  if (step) for (const b of NB.out) { b.fi -= step[0]; b.si -= step[1]; if (b.at) { b.at[0] -= step[1] * G.segLen; b.at[1] -= step[0] * G.floorH; } } else NB.out = [];
+  if (step) for (const b of NB.out) { b.fi -= step[0]; b.si -= step[1]; if (b.at) { b.at[0] -= step[1] * G.segLen; b.at[1] -= step[0] * G.floorH; } b.ok = ''; } else NB.out = [];
   NB.ver++; LOOSE.dirty = true; if (!step || !pl.falling || performance.now() - NB.t > 1000) npcBooks(true); else NB.late = true;
 }
 
@@ -396,20 +411,22 @@ const PI_ = {}; PARTS.forEach((k, i) => PI_[k] = i);
 const PICK = new Set(['torso', 'head', 'thighL', 'thighR']);
 const HANDB = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0)), CBOOK = [-.036, .001 - GEO.BOOK.W / 2, 0]; // a carried book in the hand's frame: its spine in the palm
 let _npcG = null;
-function npcGeo() { // shapes and materials, made once
-  if (_npcG) return _npcG; const L = PG.light(), M = (rough, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: 0xffffff, roughness: rough, metalness: 0, vertexColors: true }, o || {})); m.defines = Object.assign({}, m.defines, { PEOPLE: '', FADES: '' }); return m; };
-  const two_ = { side: THREE.DoubleSide }, skin = M(.55, two_), cloth = M(.95, two_), hair = M(.6, two_), paper = M(.85, { map: PG.printTex() }), page = M(.85, { side: THREE.DoubleSide, map: PG.printTex() }), ware = M(.35), hide = lkFinish(M(.42), 'leather'), gilt = lkFinish(M(.34, { metalness: 1 }), 'gilt'), g = {}; hide.color.set(LK.FINISH.leather.base); gilt.color.set(LK.FINISH.gilt.base);
+const npcGeo = () => _npcG || runAll(npcGeoSteps());
+function* npcGeoSteps() { // shapes and materials, made once
+  const L = npcGeo.L || PG.light(), M = (rough, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: 0xffffff, roughness: rough, metalness: 0, vertexColors: true }, o || {})); m.defines = Object.assign({}, m.defines, { PEOPLE: '', FADES: '' }); return m; };
+  yield; const two_ = { side: THREE.DoubleSide }, skin = M(.55, two_), cloth = M(.95, two_), hair = M(.6, two_), paper = M(.85, { map: PG.printTex() }), page = M(.85, { side: THREE.DoubleSide, map: PG.printTex() }), ware = M(.35), hide = lkFinish(M(.42), 'leather'), gilt = lkFinish(M(.34, { metalness: 1 }), 'gilt'), g = {}; hide.color.set(LK.FINISH.leather.base); gilt.color.set(LK.FINISH.gilt.base);
   for (const k of ['torsoM', 'torsoF', 'robeM', 'robeF', 'headM', 'headF']) if (PN.light(k)) L[k] = PN.light(k);
-  const cb = PG.closedBook().applyMatrix4(HANDB), D = (name, part, geo, mat, per) => { g[name] = { name, part: [].concat(part).map(k => PI_[k]), geo, mat, per: per || 1 }; };
+  yield; const cb = PG.closedBook().applyMatrix4(HANDB), D = (name, part, geo, mat, per) => { g[name] = { name, part: [].concat(part).map(k => PI_[k]), geo, mat, per: per || 1 }; };
   ['torsoM', 'torsoF', 'robeM', 'robeF'].forEach(k => D(k, 'torso', L[k], cloth)); D('headM', 'head', L.headM, skin); D('headF', 'head', L.headF, skin);
   HAIRS.forEach(k => { const z = PN.light('hair' + k), q = z && z.index.count < 330 ? z : L['hair' + k]; if (q) D('hair' + k, 'hair', q, hair); }); if (PN.light('beard')) D('beard', 'hair', PN.light('beard'), hair);
+  yield;
   // limbs come from the detailed bodies (right side, mirrored for the left); the simple lofts stand in if those are missing
   const limbs = (name, a, b, piece, alt, mat) => { const q = PN.light(piece); if (!q) { D(name, [a, b], alt, mat, 2); return; } D(name + 'R', b, q, mat); D(name + 'L', a, PN.light(piece, true), mat); };
-  for (const F of ['M', 'F', 'S']) { limbs('uarm' + F, 'uArmL', 'uArmR', 'uarm' + F, L.uarm, cloth); limbs('fslv' + F, 'fArmL', 'fArmR', 'fslv' + F, L.fsleeve, cloth); } limbs('farm', 'fArmL', 'fArmR', 'farm', L.farm, skin); limbs('hand', 'handL', 'handR', 'hand', L.hand, skin);
-  limbs('thigh', 'thighL', 'thighR', 'thigh', L.thigh, cloth); for (const s of [-1, 1]) { const e = s < 0 ? 'L' : 'R'; D('bare' + e, 'bare' + e, L.shinB, skin); D('skirt' + e, 'thigh' + e, L.skirt(s, .2)[0], cloth); for (const [n, hem] of [['smockM', .252], ['smockF', .300], ['tunicM', .075], ['tunicF', .085], ['skirt', .158]]) D(n + 'low' + e, 'low' + e, L.skirt(s, hem)[1], cloth); } /* as long as the detailed ones */ D('shin', ['shinL', 'shinR'], L.shin, cloth, 2); limbs('shinB', 'shinL', 'shinR', 'shinB', L.shinB, skin); limbs('foot', 'footL', 'footR', 'foot', L.foot, skin);
-  D('book', 'book', PG.openBook(4, 'pages'), [paper, gilt]); D('bookC', 'book', PG.openBook(4, 'cover'), hide); D('spoon', 'spoon', PG.spoon(), ware);
-  { const sh = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: PG.shadowTex(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '', FADES: '' }); D('shadow', 'shadow', sh, mt); } D('page', 'page', PG.turningPage(), page); D('cbook', 'cbook', cb.clone().translate(CBOOK[0], CBOOK[1], CBOOK[2]), [hide, gilt]); D('item', 'item', PG.bowl(12), ware); const bc = (TPL.objects.find(o => /Blanket$/.test(o.id)) || {}).color; D('cover', 'cover', PN.blanket('coverL', bc) || PG.lightBlanket(), cloth); if (PN.ready) { D('coverN', 'cover', PN.blanket('cover', bc), lkFinish(M(.95), 'wool')); D('bookN', 'book', PG.openBook(9, 'pages'), [paper, gilt]); }
-  _npcG = { L, g, M, mats: { skin, cloth, hair, paper, page, ware, hide, gilt } }; return _npcG;
+  yield; for (const F of ['M', 'F', 'S']) { limbs('uarm' + F, 'uArmL', 'uArmR', 'uarm' + F, L.uarm, cloth); limbs('fslv' + F, 'fArmL', 'fArmR', 'fslv' + F, L.fsleeve, cloth); } limbs('farm', 'fArmL', 'fArmR', 'farm', L.farm, skin); limbs('hand', 'handL', 'handR', 'hand', L.hand, skin);
+  yield; limbs('thigh', 'thighL', 'thighR', 'thigh', L.thigh, cloth); for (const s of [-1, 1]) { const e = s < 0 ? 'L' : 'R'; D('bare' + e, 'bare' + e, L.shinB, skin); D('skirt' + e, 'thigh' + e, L.skirt(s, .2)[0], cloth); for (const [n, hem] of [['smockM', .252], ['smockF', .300], ['tunicM', .075], ['tunicF', .085], ['skirt', .158]]) D(n + 'low' + e, 'low' + e, L.skirt(s, hem)[1], cloth); } /* as long as the detailed ones */ D('shin', ['shinL', 'shinR'], L.shin, cloth, 2); limbs('shinB', 'shinL', 'shinR', 'shinB', L.shinB, skin); limbs('foot', 'footL', 'footR', 'foot', L.foot, skin);
+  yield; D('book', 'book', PG.openBook(4, 'pages'), [paper, gilt]); D('bookC', 'book', PG.openBook(4, 'cover'), hide); D('spoon', 'spoon', PG.spoon(), ware);
+  yield; { const sh = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: PG.shadowTex(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '', FADES: '' }); D('shadow', 'shadow', sh, mt); } yield; D('page', 'page', PG.turningPage(), page); D('cbook', 'cbook', cb.clone().translate(CBOOK[0], CBOOK[1], CBOOK[2]), [hide, gilt]); D('item', 'item', PG.bowl(12), ware); const bc = (TPL.objects.find(o => /Blanket$/.test(o.id)) || {}).color; yield; D('cover', 'cover', PN.blanket('coverL', bc) || PG.lightBlanket(), cloth); yield; if (PN.ready) { D('coverN', 'cover', PN.blanket('cover', bc), lkFinish(M(.95), 'wool')); D('bookN', 'book', PG.openBook(9, 'pages'), [paper, gilt]); }
+  if (_npcG) return _npcG; _npcG = { L, g, M, mats: { skin, cloth, hair, paper, page, ware, hide, gilt } }; return _npcG;
 }
 const PROXY = { torso: 'torsoM', head: 'headM', hair: 'hairShort', uArm: 'uarm', fArm: 'farm', hand: 'hand', thigh: 'thigh', shin: 'shin', low: 'shin', bare: 'shin', foot: 'foot' };   // plain shapes for the crosshair
 function npcRebuild() {
@@ -459,7 +476,7 @@ function npcNear(time) { // who gets a detailed body this frame
   const C = NEAR.pick || (NEAR.pick = []), z = LENS.k, zz = z * z; C.length = 0; for (const e of NPC.list) { const r = e.near2 ? NEAR.out : NEAR.in; if (e.posed && e.d3 < r * r * zz && (z < 1.05 || e.vis) && !(e.born && npcClock() - e.born < 0.55)) C.push(e); }
   C.sort((a, b) => a.d3 - b.d3); if (C.length > NEAR.max) C.length = NEAR.max; NEAR.tag = (NEAR.tag || 0) + 1; for (const e of C) e.nt = NEAR.tag;
   for (const q of NEAR.slots) if (q.e && q.e.nt !== NEAR.tag) npcNearDrop(q.e);
-  let built = 0; for (const e of C) { if (e.near2) continue; const have = NEAR.cache.has(e.p); if (!have && built && !NEAR.first) continue; const q = nearSlot(); if (!q) break; if (!have) built++;   // new bodies one per frame, all at once after a teleport
+  let built = 0; NEAR.more = false; for (const e of C) { if (e.near2) continue; const have = NEAR.cache.has(e.p); if (!have && built && (!NEAR.first || NEAR.one)) { NEAR.more = true; continue; } const q = nearSlot(); if (!q) break; if (!have) built++;   // new bodies one per frame, all at once after a teleport
     const b = npcBody(e.p); b.used = true; q.e = e; q.body = b; q.m.geometry = b.geo; q.m.visible = true; q.fresh = true; e.near2 = true; e.slot = q; poseEntry(e, time, true); }
   NEAR.first = false; NPC.nearTris = 0; for (const q of NEAR.slots) if (q.e) { NPC.nearTris += q.body.tris; }
 }
@@ -636,21 +653,14 @@ function drawPerson(e, js, s) {
   }
   e.dtp = dtp; if (e.near2) nearPose(e, js, s);
   // book: open between the hands, closed in the right hand, or flying to where it lands
+  e.bookOpen = js.book === 2;
   if (js.book === 2) {
-    setPart('book', i, _bookM); const tp = (((e.state && e.state.sec || 0) + p.i * 3.1) % 9 + 9) % 9, turn = js.turn != null ? (js.turn < 0 ? -1 : smooth(js.turn)) : tp < 0.8 ? smooth(tp / 0.8) : -1; // a page turns every 9 seconds
+    setPart('book', i, _bookM); const tp = (((e.state && e.state.sec || 0) + p.i * 3.1) % 9 + 9) % 9, turn = js.turn != null ? (js.turn < 0 ? -1 : smooth(js.turn)) : e.state && e.state.round ? -1 : tp < 0.8 ? smooth(tp / 0.8) : -1; e.turnU = turn; // a page turns every 9 seconds
     if (turn >= 0) { child(_M[12], _bookM, 0, 0, 0.012, _qq[3].setFromAxisAngle(_v[0].set(0, 1, 0), -.40 - (Math.PI - .80) * turn)); _M[12].scale(_S.set(1, 1, 1 - 2 * turn || .01)); setPart('page', i, _M[12]); } else setPart('page', i, _Z);
   } else { setPart('book', i, _Z); setPart('page', i, _Z); }
   const cb = _B[5]; // the right hand
   if (js.book === 1) setPart('cbook', i, cb);
-  else if (js.book === 3 && e.state && e.state.thrown) { // thrown over the shoulder (npc-throw.js)
-    const q = e.state.thrown; bookFlight(q.c, q.t, _tb); setPart('cbook', i, _M[12].multiplyMatrices(e.cM, _M[11].compose(_tb.p, _tb.q, ONE)).multiply(_M[11].makeTranslation(-CBOOK[0], -CBOOK[1], -CBOOK[2])));
-  } else if (js.book === 3) {
-    const s = e.state && e.state.s; if (s && s.tossAt) {
-      const f = Math.max(0, js.fly), land = _M[12].multiplyMatrices(e.cM, _M[11].compose(_P.set(s.tossAt[0], FLOORBK + floorTop(s.tossAt[1]), s.tossAt[1]), _qq[3].setFromEuler(_eu.set(0, s.tossR, Math.PI / 2, 'YXZ')), ONE)).multiply(_M[11].makeTranslation(-CBOOK[0], -CBOOK[1], -CBOOK[2]));
-      const pa = _v[0].setFromMatrixPosition(cb), pb = _v[1].setFromMatrixPosition(land), qa = _qq[0].setFromRotationMatrix(_M[11].extractRotation(cb)), qb = _qq[1].setFromRotationMatrix(_M[11].extractRotation(land));
-      pa.lerp(pb, f); pa.y += Math.sin(f * Math.PI) * 0.35; qa.slerp(qb, f); setPart('cbook', i, _M[11].compose(pa, qa, ONE));
-    } else setPart('cbook', i, _Z);
-  } else setPart('cbook', i, _Z);
+  else setPart('cbook', i, _Z);      // once it has left the hand it is a loose book (ragdraw.js)
   // the spoon goes with the right hand; near the mouth its bowl is turned towards it
   if (js.item && e.near2) { const m = _M[12].copy(_spoonM), t = _v[0].set(0, .056 * h, -.098 * h).applyMatrix4(Nk), o = _v[1].setFromMatrixPosition(m), y = _v[2].subVectors(o, t), l = y.length() || 1; y.multiplyScalar(1 / l); const x = _v[3].set(re[0], re[1], re[2]).normalize(); x.addScaledVector(y, -x.dot(y)).normalize(); const z = _v[4].crossVectors(x, y); m.makeBasis(x, y, z).setPosition(o); setPart('spoon', i, m); } else setPart('spoon', i, _Z);
   // soft shadow on the floor: under the feet, or under someone sitting on the floor
@@ -668,7 +678,6 @@ function drawPerson(e, js, s) {
     child(_M[12], R, 0, 0, 0, _qq[2].setFromAxisAngle(XAX, Math.PI / 2 - js.pitch)); const kz = 1 + .34 * Math.max(0, L.heavy) + .5 * Math.max(0, h - 1); const back = LIEZ(h) - 0.41 - 0.66 * h; _M[12].multiply(_M[11].makeTranslation(0, -back, .06 * (1 - kz))).scale(_S.set(1, js.cover * (back + 0.38 * h), kz)); setPart('cover', i, _M[12]);   // higher over heavy people, level with the bed at its foot
   } else setPart('cover', i, _Z);
 }
-const FLOORBK = PG.BK.t / 2;
 function hidePerson(i) { for (let k = 0; k < PARTS.length; k++) NPC.parts[k].setMatrixAt(i, _Z); }
 // player in the way: people on their feet step a little aside (worked out from where they would be without the push)
 function pushFor(e, s, R) {
@@ -679,7 +688,7 @@ function pushFor(e, s, R) {
 }
 function poseEntry(e, time, detail) {
   const s = poseAt(e.p, time, _js, detail); e.state = s;
-  drawPerson(e, _js, s); e.t = time; e.posed = true; e.fresh = true;
+  drawPerson(e, _js, s); e.t = time; e.posed = true; e.fresh = true; e.stale = false;
   const p = e.p; p.doing = DOING[s.pose === 'walk' && s.act !== 'stand' ? 'walk' : s.pose] || s.act; p.goal = s.act; NPC.posed++;
 }
 // rough place of a person without posing them (for the in-view test of people not drawn yet)
@@ -710,7 +719,9 @@ function npcReset(keep) {   // keep: the same place, filled afresh: those who we
   NPC.cur = { segRef: st.seg, floorRef: st.floor }; NPC.parts.forEach(m => { m.position.set(0, 0, 0); m.count = 0; }); NPC.group.position.set(0, 0, 0); npcNearReset();
   const { SR, FR } = radii(); NPC.built = { sr: SR, fr: FR, sig: npcSig(), demo: NPC.demo }; NPC.full = false;
 }
-function npcSync(time) { // which rest areas are drawn, after a step or a change. Nobody lives where the books have run out, and nobody next to the very last one
+const npcSync = time => { runAll(npcSyncSteps(time)); };
+function* npcSyncSteps(time) { // (in steps only while the people are held back, npcLater: nothing draws them meanwhile)
+  // which rest areas are drawn, after a step or a change. Nobody lives where the books have run out, and nobody next to the very last one
   const { SR, FR } = radii(), want = new Map(); let cnt = 0;
   const addRoom = (si, fi, side, ppl, key) => { if (cnt + ppl.length > NK.CAP) return; cnt += ppl.length; want.set(key, { si, fi, side, ppl }); };
   if (NPC.demo) { const f0 = NPC.demo.floor, df = f0 && BM.isSmall(f0) && BM.isSmall(st.floor) ? BM.sNum(f0) - BM.sNum(st.floor) : 0; addRoom(0, NPC.demo.fi + df, 0, [NPC.demo.p], 'demo'); }
@@ -722,14 +733,44 @@ function npcSync(time) { // which rest areas are drawn, after a step or a change
   for (const [key, w] of want) { if (NPC.rooms.has(key)) continue; const cM = cellMatrix(w.si + NPC.dsi, w.fi + NPC.dfi, w.side), R = { si: w.si, fi: w.fi, side: w.side, ppl: w.ppl, list: [] };
     for (const p of w.ppl) { const idx = NPC.free.length ? NPC.free.pop() : NPC.top++; const e = { p, uid: ++npcUid, kit: npcKit(p), near2: false, slot: null, d2: 1e9, d3: 1e9, si: w.si, fi: w.fi, side: w.side, cM, idx, near: false, wx: 0, wy: 0, wz: 0, vis: false, t: -1, posed: false, room: R, born: had && had.get(p) || 0, young: late && !(had && had.has(p)) };
       R.list.push(e); NPC.bySlot[idx] = e; approxPos(e, time); for (let k = 0; k < PARTS.length; k++) NPC.parts[k].setMatrixAt(idx, _Z); }
-    NPC.rooms.set(key, R); changedSlots = true; }
+    NPC.rooms.set(key, R); changedSlots = true; if (NPC.hold) yield; }
   while (NPC.top > 0 && !NPC.bySlot[NPC.top - 1]) { NPC.top--; const i = NPC.free.indexOf(NPC.top); if (i >= 0) NPC.free.splice(i, 1); }
   const list = []; for (const R of NPC.rooms.values()) for (const e of R.list) { e.si = R.si; e.fi = R.fi; list.push(e); }
   NPC.list = list; NPC.count = list.length;
   NPC.parts.forEach(m => { m.count = NPC.top; });
 }
+// Everything about the people near you that takes long the first time, in steps: their shapes, who lives in the rest areas around, what they do today, how they look, and one by one the detailed bodies
+// of those who are close. npcRender finds it all made
+function* npcPlans(near) { // near: only what one needs to know about the books they have taken out
+  if (npcGone() || NPC.demo) return; const time = npcTime(), { SR, FR } = radii(), m = (time - 360) % 1440;
+  for (const [si, fi] of roomOrder(SR, FR)) for (let side = 0; side < 2; side++) {
+    if (edgeStatA(fi, si) !== 1 || near && (Math.abs(si) > 1 || Math.abs(fi) > 1)) continue; for (const p of peopleAt(fi, si, side)) { const { d } = npcFind(p, time); npcLook(p); if (Math.abs(si) <= 1 && Math.abs(fi) <= 1) for (const q of dayPlan(p, d)) if (ACTS[q.act].toss != null && q.tA <= m) { bookTimes(p, q); if (!q.js.k) q.js.k = handSlot(p, keyJS(p, q, ACTS[q.act].in, 0)); } if (!near && Math.abs(si) + Math.abs(fi) < 2) poseAt(p, time, _js, true); yield; }
+  }
+}
+function* npcSteps() {
+  if (!NPC.parts || !lib || npcGone() || NPC.demo) return; yield* npcPlans(); camera.position.set(st.x, st.y + pl.eye, st.z); camera.rotation.set(st.pitch, st.yaw, 0);
+  const time = npcTime(); npcReset(false); NPC.blank = true; NPC.dirty = false; NPC.lastSync = performance.now(); yield; yield* npcSyncSteps(time); yield;      // as npcRender does it after a jump, but a room and then a person at a time
+  yield* npcPoses(time);
+  const was = NEAR.first; for (let i = 0; i < 40; i++) { NEAR.one = true; try { npcRender(); } finally { NEAR.one = false; } if (NPC.hold) NPC.group.visible = false; yield; if (!NEAR.more) break; } NEAR.first = was;
+}
+// Somebody waited for the library, so it was shown without its people: they are made now, and when everything of theirs is there they come in together, softly
+async function npcLater() {
+  NPC.hold = true; LK.U.uPAll.value = 0; await inPieces(npcShapes(), 'world', null, 'npcShapes'); npcRebuild(); NPC.group.visible = false; FARP.mesh.visible = false;      /* the far figures: out of the picture while their shader is made, or the next frame stands still waiting for it */ const l = []; { const q = PN.ready && nearSlot(); if (q && !q.e) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } }
+  NPC.group.traverse(m => { if (m.material) l.push(m); }); l.push(FARP.mesh); try { await shaderAsk(l); await breath('world'); await useOnce(FARP.mesh); } finally { FARP.mesh.visible = true; } await breath('world'); await inPieces(npcSteps(), 'world', null, 'npcSteps'); await inPieces(useSteps(NPC.group), 'world', null, 'useSteps'); NPC.hold = false; NPC.fadeT = performance.now();
+}
+function* npcPoses(time) { for (const e of NPC.list) e.stale = true; NPC.lastTime = time; for (const e of NPC.list) { const dx = e.wx - st.x, dy = e.wy - st.y, dz = e.wz - st.z; if (!e.stale || npcFloorGone(e, st.y)) continue; poseEntry(e, time, dx * dx + 4 * dy * dy + dz * dz < 900); yield; } }
+// He comes back into the library after a while elsewhere (through the lobby's door): everybody has gone on meanwhile. Worked out while the picture goes dark; what is left then comes in the first pictures
+function* npcAgain() {
+  if (!NPC.parts || !lib || npcGone() || NPC.demo || NPC.hold) return; if (!NPC.cur || NPC.cur.segRef !== st.seg || NPC.cur.floorRef !== st.floor || !NPC.built || NPC.dirty || NPC.full) { yield* npcSteps(); return; }
+  const time = npcTime(); for (const e of NPC.list) { npcFind(e.p, time); approxPos(e, time); } yield; yield* npcPoses(time); for (let i = 0; i < 14; i++) { NEAR.one = true; NEAR.first = false; try { npcRender(); } finally { NEAR.one = false; } yield; if (!NEAR.more) break; }
+}
+/*@dev*/ window.BabelPeopleSteps = { today: near => { runAll(npcPlans(near)); }, all: () => { runAll(npcSteps()); }, later: () => npcLater(), at: m => { NPC.frozen = true; NPC.frozenAt = st.time = m; } }; /*@/dev*/      // for test/hours.js
+function* npcShapes() { // the pieces everybody is made of (npcGeo): kept once they are made
+  if (_npcG) return; PN.pieces(); yield; const S = ['torsoM', 'torsoF', 'robeM', 'robeF', 'headM', 'headF', 'beard'].concat(HAIRS.map(k => 'hair' + k)); for (const k of S) { PN.light(k); yield; }
+  for (const k of ['uarmM', 'uarmF', 'uarmS', 'fslvM', 'fslvF', 'fslvS', 'farm', 'hand', 'thigh', 'shinB', 'foot']) { PN.light(k); PN.light(k, true); yield; } npcGeo.L = PG.light(); yield; PG.printTex(); yield; yield* npcGeoSteps();
+}
 function npcRender() {
-  if (!NPC.parts || !lib) return; NPC.frame++;
+  if (!NPC.parts || !lib || NPC.hold && !NEAR.one) return; NPC.frame++; if (NPC.fadeT) { const u = Math.min(1, (performance.now() - NPC.fadeT) / 600); LK.U.uPAll.value = u; if (u === 1) NPC.fadeT = 0; }
   if (npcGone()) { if (NPC.group.visible || NPC.cur) { NPC.parts.forEach(m => m.count = 0); NPC.group.visible = false; NPC.list = []; NPC.count = 0; NPC.cur = null; if (NPC.bathBusy) { NPC.bathBusy = false; changed(); } } farpTick(0); NPC.ms = 0; NPC.posed = 0; return; }
   const t0 = performance.now(), time = npcTime(); NPC.posed = 0; NPC.group.visible = true;
   const { SR, FR } = radii(), B = NPC.built, step = cellStep();
@@ -745,6 +786,7 @@ function npcRender() {
   LK.U.uPRef.value.set(st.x, st.y); LK.U.uPFade.value.set(x1, 1 / (x1 - x0), (FR + 1) * H - 0.1, 1 / (H - 0.2)); LK.U.uPT.value = npcClock();
   const px = st.x - ox, py = st.y - oy, pz = st.z, side = sideOf(st.z), jump = NPC.lastTime == null || Math.abs(time - NPC.lastTime) > 0.5; let bath = false; NPC.lastTime = time;
   for (const e of NPC.list) {
+    if (jump) e.stale = true; if (jump || !e.posed && (NPC.frame + e.idx) % 32 === 0) approxPos(e, time);      // another hour (sleep, a long look elsewhere): where everyone is now
     const dx = e.wx - px, dy = e.wy - py, dz = e.wz - pz, d2 = dx * dx + dy * dy * 4 + dz * dz;
     _sph.center.set(e.wx + ox, e.wy + oy, e.wz); _sph.radius = 1.6; const vis = !camera || _frus.intersectsSphere(_sph);
     const close = d2 < 30 * 30 || (vis && e.near2); e.near = close; e.vis = vis; e.d2 = d2; e.d3 = dx * dx + dy * dy + dz * dz;
@@ -752,10 +794,11 @@ function npcRender() {
     // close: every frame; in view: every 3rd; out of view: every 8th (so nobody is far from where they should be when they come into view).
     // someone who keeps their place (reading, sitting, asleep) and is 10 m away or out of view: a third of that, until the moment they get up
     const q = e.state && e.state.until > e.state.m + time - e.t && (e.d3 > 100 * LENS.k * LENS.k || !vis) ? 3 : 1, turn = NPC.frame + e.idx;
-    if (jump || (close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) { poseEntry(e, time, close); if (close && e.state.round) searchTick(e, ox, oy); } // after a time jump (sleep, skip) everyone at once
+    if (e.stale) { e.stale = false; if (vis || close) { poseEntry(e, time, close); if (close && e.state.round) searchTick(e, ox, oy); } else if (e.posed) { hidePerson(e.idx); e.posed = false; } }      // after such a jump whoever can be seen or is close is worked out at once, the others when they come into view
+    else if ((close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) { poseEntry(e, time, close); if (close && e.state.round) searchTick(e, ox, oy); }
     if (e.state && e.state.pose === 'toilet' && e.si === 0 && e.fi === 0 && e.side === side) bath = true;
   }
-  npcNear(time); npcFill(); farpTick(time);
+  npcNear(time); npcFill(); npcPages(ox, oy); farpTick(time);
   if (bath !== NPC.bathBusy) { NPC.bathBusy = bath; changed(); }
   NPC.ms = performance.now() - t0;
 }

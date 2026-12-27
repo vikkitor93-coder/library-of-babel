@@ -78,4 +78,5 @@
     if (/^(last|library|lobby)$/.test(own) && !(own === 'last' && !fp.isBack)) { fp.direct = own; $('plFirst').classList.remove('hidden'); if (own === 'last') fp.placeUp(!!saved.lob); }
     else if (wait) { fp.late = setTimeout(() => { fp.late = 0; fp.show(); }, 700); fp.on = true; } else fp.show();
   } else if (d && d.recipe) fp.placeUp(!!d.lob, d);
+  fp.upAt = performance.now();      // from here on it answers
 }
