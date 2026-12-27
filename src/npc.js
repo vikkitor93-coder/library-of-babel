@@ -567,7 +567,7 @@ function npcFill() { // copy the matrices of the people in view into the draw li
 }
 function npcPickables() { return NPC.parts ? NPC.parts.filter(m => m.userData.npc) : []; }
 function npcFromHit(h) { const e = (NPC.bySlot || [])[h.instanceId]; return e ? e.p : null; }
-function npcGreet(p) { NPC.greet.set(p.key + '|' + p.i, performance.now()); toast(p.name + ' nods at you, and says nothing. (Rule 1.)'); recEvent('greet', p.name); }
+function npcGreet(p) { NPC.greet.set(p.key + '|' + p.i, performance.now()); toast(p.name + ' nods at you, and says nothing.'); recEvent('greet', p.name); }
 let npcT = 0;
 function npcTick(dt) { npcT += dt; if (NPC.own != null && !st.paused) NPC.own += dt * NPC_MAX; }
 function npcTime() { if (NPC.frozen) return NPC.frozenAt; if (!BabelTime.quick) { NPC.own = null; return st.time; } if (NPC.own == null) NPC.own = st.time; return NPC.own; }

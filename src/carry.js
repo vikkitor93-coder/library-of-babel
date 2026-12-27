@@ -88,7 +88,7 @@ function takeBook(c) { // off the shelf into your arms: the book that belongs th
   const e = entryAt(b0.floor, b0.seg, b0.side, true, b0.r), at = isSlot(b0.shelf, b0.vol), i = e.strays.findIndex(at); let b = b0;
   if (i >= 0) b = e.strays.splice(i, 1)[0].book; else e.out.push({ side: b0.side, shelf: b0.shelf, vol: b0.vol });
   holes(e); relIndex(); addBook(b); booksChanged(); recEvent('take', b.vol);
-  toast(CARRY.list.length > 1 ? 'You take ' + bookNo(b) + '. You carry ' + CARRY.list.length + ' books.' : 'You take ' + bookNo(b) + '. (Rule 3 says not to.)'); return true;
+  toast(CARRY.list.length > 1 ? 'You take ' + bookNo(b) + '. You carry ' + CARRY.list.length + ' books.' : 'You take ' + bookNo(b) + '.'); return true;
 }
 function putBookBack(b) { // into its own place, which is empty
   const e = entryAt(b.floor, b.seg, b.side, false); if (e) { e.out = e.out.filter(g => !isSlot(b.shelf, b.vol)(g)); holes(e); }

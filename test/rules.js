@@ -8,7 +8,7 @@ const PAGE = fs.readFileSync(PLAIN, 'utf8').replace('"kind": "app"', '"kind": "s
 const WORKER = process.env.WORKER || require('./places.js').worker, REAL = fs.existsSync(WORKER) && fs.readFileSync(WORKER, 'utf8').includes('"/owner/board"');
 let fails = 0; const ok = (n, p, i) => { if (!p) fails++; console.log((p ? 'PASS ' : 'FAIL ') + n + (!p && i !== undefined ? ' (' + (typeof i === 'string' ? i : JSON.stringify(i)) + ')' : '')); };
 const part = n => !process.env.ONLY || process.env.ONLY.split(',').includes(n), SIZES = [['phone', 360, 640, true], ['pc', 1280, 800, false]].filter(s => !process.env.SIZE || s[0] === process.env.SIZE);
-const RULE = { h: 'The Library Rules', l: ['1. No talking', '2. No running', '3. Put every book back', '<img src=x onerror=window.bad=1>', 'Þögn og ró'] };
+const RULE = { h: 'The House Rules', l: ['1. Wipe your feet', '2. Shut the door', '3. Mind the step', '<img src=x onerror=window.bad=1>', 'Þögn og ró'] };
 (async () => {
   let mode = 'old', rule, worker = null, asked = []; const env = { OWNER_KEY: KEY, SHARES: require('./door-kv.js')() };
   if (REAL) worker = (await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(WORKER)).toString('base64'))).default;
@@ -74,15 +74,15 @@ const RULE = { h: 'The Library Rules', l: ['1. No talking', '2. No running', '3.
         const press = i => D(i => window.__root.querySelectorAll('[data-sec="board"] .row button')[i].click(), i);
         let s = await look(); ok(n + 'the desk says that it is blank, with a bare picture', s.dark === 0 && s.shown > 100 && !s.off && s.wide, s);
         await type('x'.repeat(31), 'one'); s = await look(); ok(n + 'too long: said, and it cannot be put up', /1 letters too long/.test(s.count) && !s.put, s);
-        await type('House rules', '1. No talking\n\n2. No running\nÞögn og ró'); s = await look(); ok(n + 'the picture follows the typing', s.dark > 500 && s.put && /^Up to 10 lines/.test(s.count), s);
-        await press(0); await p.waitForFunction(() => /^Hangs now, since .+House rules/.test(window.__root.querySelector('[data-sec="board"] .info').textContent)); await wait(2500); s = await state(p); /* (the letters come in within a second) */ ok(n + 'put up: it hangs here too', s.words === 'House rules\n1. No talking\n2. No running\nÞögn og ró' && s.dark > 1000, s.words);
+        await type('House rules', '1. Wipe your feet\n\n2. Shut the door\nÞögn og ró'); s = await look(); ok(n + 'the picture follows the typing', s.dark > 500 && s.put && /^Up to 10 lines/.test(s.count), s);
+        await press(0); await p.waitForFunction(() => /^Hangs now, since .+House rules/.test(window.__root.querySelector('[data-sec="board"] .info').textContent)); await wait(2500); s = await state(p); /* (the letters come in within a second) */ ok(n + 'put up: it hangs here too', s.words === 'House rules\n1. Wipe your feet\n2. Shut the door\nÞögn og ró' && s.dark > 1000, s.words);
         ok(n + 'and the store tells everybody', await E(p, async to => (await (await fetch(to + '/f', { cache: 'no-store' })).json()).rule.h === 'House rules', STORE));
         await p.waitForFunction(() => ![...window.__root.querySelectorAll('#desk .top button')][0].disabled); await D(() => window.__root.querySelector('[data-sec="board"] textarea').scrollIntoView()); await wait(500); if (PICS) await p.screenshot({ path: path.join(PICS, 'board-desk-' + size[0] + '.png') });
         await press(1); await press(1); await p.waitForFunction(() => /^The board is blank since/.test(window.__root.querySelector('[data-sec="board"] .info').textContent)); await wait(2500); s = await state(p); ok(n + 'made blank (two taps): gone from the wall, the menu and the ledger', blank(s), s);
         ok(n + 'the key is nowhere in the page', await E(p, k => !(JSON.stringify(localStorage) + document.documentElement.outerHTML).includes(k), KEY)); await own.close();
       }
     }
-    if (PICS && part('look')) for (const [name, r] of [['blank', null], ['filled', RULE.l && { h: RULE.h, l: ['1. No talking', '2. No running', '3. No books removed from shelves', '4. Put every book back', '5. Be kind to the others'] }]]) {
+    if (PICS && part('look')) for (const [name, r] of [['blank', null], ['filled', RULE.l && { h: RULE.h, l: ['1. Wipe your feet', '2. Shut the door', '3. Mind the step', '4. Hang up your hat', '5. Be kind to the others'] }]]) {
       mode = r ? 'rule' : 'old'; rule = r; const own = await ctxOf(true), p = await open(true, own); await settled(p);
       for (const [where, zw, d] of [['near', 2.4, 0], ['far', 3.3, 1]]) {
         await E(p, ([zw, far]) => { while (BabelTests.goBack()); const B = BabelTests, s = B.st, W = B.wallZ(); if (window.FP && FP.on) document.getElementById('fpIn').click(); s.x = 0.8; s.z = -W + zw; s.y = 0.02; B.sim(4, 0, 0); s.yaw = far ? Math.PI : 0; s.pitch = far ? 0.08 : 0.5; }, [zw, d]);

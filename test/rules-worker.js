@@ -16,11 +16,11 @@ const KEY = 'made-up-key-0123456789', WEB = 'https://vikkitor93-coder.github.io'
   r = await ask('/q', { t: '1'.repeat(13) + '.' + 'a'.repeat(64), p: 'board', b: { h: 'Mine', l: [] } }); ok('nor with a made-up token at the desk\'s door', r.status === 404 && kv.writes === 0, r.status);
   await ask('/f', { rule: { h: 'Mine', l: [] }, h: 'Mine', kind: 'link', title: 'x', url: 'https://example.com/' }); ok('nor by sending in a book', !('rule' in await list()));
 
-  let was = kv.writes; r = await owner('board', { h: 'House rules', l: ['1. No talking', '', '2. No running'] });
+  let was = kv.writes; r = await owner('board', { h: 'House rules', l: ['1. Wipe your feet', '', '2. Shut the door'] });
   ok('the owner puts it up, one write', r.status === 200 && kv.writes === was + 1 && r.j.h === 'House rules' && r.j.l.length === 2 && Math.abs(r.j.at - Date.now()) < 5000, r.j);
-  ok('everybody is told heading and lines, and nothing else', JSON.stringify((await list()).rule) === '{"h":"House rules","l":["1. No talking","2. No running"]}', (await list()).rule);
-  was = kv.writes; r = await owner('board', { h: 'House rules', l: ['1. No talking', '2. No running'] }); ok('the same again costs no write', r.status === 200 && kv.writes === was);
-  await fresh(); ok('another running copy tells the same', (await list()).rule.l[1] === '2. No running');
+  ok('everybody is told heading and lines, and nothing else', JSON.stringify((await list()).rule) === '{"h":"House rules","l":["1. Wipe your feet","2. Shut the door"]}', (await list()).rule);
+  was = kv.writes; r = await owner('board', { h: 'House rules', l: ['1. Wipe your feet', '2. Shut the door'] }); ok('the same again costs no write', r.status === 200 && kv.writes === was);
+  await fresh(); ok('another running copy tells the same', (await list()).rule.l[1] === '2. Shut the door');
   r = await ask('/f'); ok('kept a minute on the way', /max-age=60/.test(r.head.get('cache-control')), r.head.get('cache-control'));
 
   const l = ['Þögn og ró, æ ö ð', 'Тишина', '静かに', '<b>plain</b> & "marks" ${x}']; r = await owner('board', { h: 'Það er bók', l }); ok('letters outside ASCII and marks stay as they are', JSON.stringify((await list()).rule) === JSON.stringify({ h: 'Það er bók', l }), r.j);

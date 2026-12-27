@@ -79,7 +79,7 @@ const BabelRuleBoard = window.BabelRuleBoard = (function () {
   const api = { take, now: () => cur, words, lay: (g, v) => { lay(g, v); return lay.last; }, limits: { head: HEAD, line: LINE, lines: LINES }, paint(c, v) { c.width = 512; c.height = 636; const k = clean(v); draw(c.getContext('2d'), c.width, c.height, k); c.dataset.text = k ? '1' : '0'; } };
   /*@dev*/
   {
-    const say = { sample: { h: 'The Library Rules', l: ['1. No talking', '2. No running', '3. A made-up rule for the test', '4. Put every book back', '5. Be kind to the others'] },
+    const say = { sample: { h: 'The House Rules', l: ['1. Wipe your feet', '2. Shut the door', '3. A made-up rule for the test', '4. Hang up your hat', '5. Be kind to the others'] },
       few: { h: 'Welcome', l: ['Stay as long as you like'] }, full: { h: 'A heading of thirty characters', l: Array.from({ length: 10 }, (_, i) => ((i + 1) + '. A line that is forty characters long, all').slice(0, 40)) },
       other: { h: '\u00dea\u00f0 er b\u00f3k', l: ['\u00c6j, \u00fe\u00f6gn og r\u00f3', '\u0422\u0438\u0448\u0438\u043d\u0430', '\u9759\u304b\u306b', '\u0397\u03c3\u03c5\u03c7\u03af\u03b1', '<b>not bold</b> & plain'] } };
     api.show = k => { fake = k !== 'real'; set(k === 'real' ? real : clean(say[k])); toast(k === 'real' ? 'The board shows the real text again.' : 'The board shows a made-up text (in this page only).', 3000); }; api.samples = say;
