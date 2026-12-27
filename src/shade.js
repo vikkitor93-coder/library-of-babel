@@ -40,6 +40,9 @@ function shadeLobReady() {
       await lobBreath(); shadeMeMake(); await lobBreath();
       const g = new THREE.BufferGeometry(); for (const k in soup.at) g.setAttribute(k, soup.at[k]); g.setIndex([0, 1, 2]); SHADE.lkeep = g;     // (kept: throwing it away would take the corners off the chip again)
       for (const [i, m] of l.entries()) { if (!i) m.geometry = g; await useOnce(m, null, LD.cam); }
+      // and the places for oneself and the nearest ones, each drawn once: a new one in the first picture was part of the wait at the door
+      if (!SHADE.lg) { SHADE.lg = new THREE.Group(); SHADE.lg.matrixAutoUpdate = false; }
+      for (let n = SHADE.casters.filter(c => c.lobby).length; n <= SHADE.LMAX; n++) { await lobBreath(); const c = shadeCaster(true); SHADE.casters.push(c); const q = shadePart(c, 0, soup); q.g.setIndex([0, 1, 2]); SHADE.lg.add(q.m); await useOnce(q.m, null, LD.cam); await useOnce(c.mask, null, LD.cam); shadeHide(c); }
     } catch (e) { safeLog('soft shadows in the lobby: ' + e.message); }
     SHADE.made[1] = 2;
   })().finally(() => { shLobP = null; }));

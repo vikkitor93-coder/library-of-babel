@@ -821,9 +821,9 @@ const NPCDev = {
   // the detailed body of the demo person, once they are near enough to have one (for the skin test)
   body() { const q = NEAR.slots.find(q => q.e && NPC.demo && q.e.p === NPC.demo.p); return q ? { mesh: q.m, bones: q.sk.boneMatrices, B: PN.B } : null; },
   gone: () => npcGone(), books: () => NB.out, gaps: () => GAPS.list.length, far: () => ({ n: FARP.n, shown: !!(FARP.mesh && FARP.mesh.visible) }),
-  // several at once: list of [act, phase, u, opt]; all of them at the moment asked for. step(m) lets them go on by so many minutes
+  // several at once: list of [act, phase, u, opt]; all of them at the moment asked for. walkOn(m) lets them go on by so many minutes
   crowd(list) { const all = list.map(q => { this.show(...q); const d = NPC.demo, k = 60 - d.m; for (const n of ['t0', 'tA', 't1']) d.e[n] += k; return d; }), room = all[0].p.room; all.forEach((d, i) => { d.p.i = i; Object.defineProperty(d.p, 'room', { value: room, configurable: true }); }); room.people = all.map(d => d.p); NPC._demoPlans = all.map(d => [d.e]); Object.assign(NPC.demo, { ps: room.people, m: 60 }); NPC.frozenAt = 420; NPC.full = true; return all.map(d => { d.p._k = 0; const s = npcState(d.p, 420); return [s.x, s.y, s.z, s.yaw]; }); },
-  step(m) { NPC.frozenAt = 420 + m; },
+  walkOn(m) { NPC.frozenAt = 420 + m; },     // (NPCDev.step is the books' own, npc-throw.js)
   clear() { NPC.demo = null; NPC._demoPlans = null; NPC._demoPlan = null; NPC.frozen = false; NPC.full = true; },
   bodyBoxes() { // world-space corners of every drawn body part of the demo person (for clipping checks)
     const out = []; const de = NPC.list.find(e => NPC.demo && e.p === NPC.demo.p); if (!de) return out; const i = de.idx, m = new THREE.Matrix4(), v = new THREE.Vector3();
