@@ -700,7 +700,9 @@ function npcReset(keep) {   // keep: the same place, filled afresh: those who we
   NPC.cur = { segRef: st.seg, floorRef: st.floor }; NPC.parts.forEach(m => { m.position.set(0, 0, 0); m.count = 0; }); NPC.group.position.set(0, 0, 0); npcNearReset();
   const { SR, FR } = radii(); NPC.built = { sr: SR, fr: FR, sig: npcSig(), demo: NPC.demo }; NPC.full = false;
 }
-function npcSync(time) { // which rest areas are drawn, after a step or a change. Nobody lives where the books have run out, and nobody next to the very last one
+const npcSync = time => { runAll(npcSyncSteps(time)); };
+function* npcSyncSteps(time) { // (in steps only while the people are held back, npcLater: nothing draws them meanwhile)
+  // which rest areas are drawn, after a step or a change. Nobody lives where the books have run out, and nobody next to the very last one
   const { SR, FR } = radii(), want = new Map(); let cnt = 0;
   const addRoom = (si, fi, side, ppl, key) => { if (cnt + ppl.length > NK.CAP) return; cnt += ppl.length; want.set(key, { si, fi, side, ppl }); };
   if (NPC.demo) { const f0 = NPC.demo.floor, df = f0 && BM.isSmall(f0) && BM.isSmall(st.floor) ? BM.sNum(f0) - BM.sNum(st.floor) : 0; addRoom(0, NPC.demo.fi + df, 0, [NPC.demo.p], 'demo'); }
@@ -712,7 +714,7 @@ function npcSync(time) { // which rest areas are drawn, after a step or a change
   for (const [key, w] of want) { if (NPC.rooms.has(key)) continue; const cM = cellMatrix(w.si + NPC.dsi, w.fi + NPC.dfi, w.side), R = { si: w.si, fi: w.fi, side: w.side, ppl: w.ppl, list: [] };
     for (const p of w.ppl) { const idx = NPC.free.length ? NPC.free.pop() : NPC.top++; const e = { p, uid: ++npcUid, kit: npcKit(p), near2: false, slot: null, d2: 1e9, d3: 1e9, si: w.si, fi: w.fi, side: w.side, cM, idx, near: false, wx: 0, wy: 0, wz: 0, vis: false, t: -1, posed: false, room: R, born: had && had.get(p) || 0, young: late && !(had && had.has(p)) };
       R.list.push(e); NPC.bySlot[idx] = e; approxPos(e, time); for (let k = 0; k < PARTS.length; k++) NPC.parts[k].setMatrixAt(idx, _Z); }
-    NPC.rooms.set(key, R); changedSlots = true; }
+    NPC.rooms.set(key, R); changedSlots = true; if (NPC.hold) yield; }
   while (NPC.top > 0 && !NPC.bySlot[NPC.top - 1]) { NPC.top--; const i = NPC.free.indexOf(NPC.top); if (i >= 0) NPC.free.splice(i, 1); }
   const list = []; for (const R of NPC.rooms.values()) for (const e of R.list) { e.si = R.si; e.fi = R.fi; list.push(e); }
   NPC.list = list; NPC.count = list.length;
@@ -728,7 +730,7 @@ function* npcPlans(near) { // near: only what one needs to know about the books 
 }
 function* npcSteps() {
   if (!NPC.parts || !lib || NPC.off || NPC.demo) return; yield* npcPlans(); camera.position.set(st.x, st.y + pl.eye, st.z); camera.rotation.set(st.pitch, st.yaw, 0);
-  const time = npcTime(); npcReset(false); NPC.blank = true; NPC.dirty = false; NPC.lastSync = performance.now(); yield; npcSync(time); yield;      // as npcRender does it after a jump, but one person at a time
+  const time = npcTime(); npcReset(false); NPC.blank = true; NPC.dirty = false; NPC.lastSync = performance.now(); yield; yield* npcSyncSteps(time); yield;      // as npcRender does it after a jump, but a room and then a person at a time
   yield* npcPoses(time);
   const was = NEAR.first; for (let i = 0; i < 40; i++) { NEAR.one = true; try { npcRender(); } finally { NEAR.one = false; } if (NPC.hold) NPC.group.visible = false; yield; if (!NEAR.more) break; } NEAR.first = was;
 }
