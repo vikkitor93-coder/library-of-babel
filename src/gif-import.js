@@ -183,7 +183,7 @@
     for (const id of ['gfView', 'gfMain', 'gfBar']) $(id).classList.add('hidden'); $('gfFiles').classList.remove('hidden'); $('gfHello').textContent = 'Reading the GIF\u2026';
     try {
       await P.ready(); const gif = await decode(buf, t => { if (mine === job) $('gfHello').textContent = t + '\u2026'; }, () => mine === job); if (mine !== job) return false;
-      G = Object.assign(gif, { name: name || 'GIF', lum: [] }); const n = G.frames.length, some = []; for (let i = 0; i < Math.min(n, 8); i++) { some.push(lightOf(Math.floor(i * n / Math.min(n, 8)))); await rest(); if (mine !== job) return false; } G.levels = LP.levels(some);
+      G = Object.assign(gif, { name: name || 'GIF', lum: [], buf }); const n = G.frames.length, some = []; for (let i = 0; i < Math.min(n, 8); i++) { some.push(lightOf(Math.floor(i * n / Math.min(n, 8)))); await rest(); if (mine !== job) return false; } G.levels = LP.levels(some);
       S.from = 0; S.to = n - 1; cur = 0; [S.w, S.h] = fit(); size.own = false; Object.assign(pos, { zoom: 1, x: 0, y: 0, fill: false }); mover.clear(); S.speed = 0; S.own = {}; failed = -1;
       $('gfFiles').classList.add('hidden'); for (const id of ['gfView', 'gfMain', 'gfBar']) $(id).classList.remove('hidden'); makePreview(); $('gfOther').textContent = 'Other GIF';
       if (n >= MAXFRAMES) toast('Only the first ' + MAXFRAMES + ' frames are read.', 4000);
@@ -198,6 +198,10 @@
   function stop() { job++; done_(); }
   // the GIF's frames to the gallery: its books are found first, then the sheet that sends it. A frame too large: the size is made smaller here, and it goes on
   const after = (gal, o) => gal ? toGallery(o) : shown();
+  // the GIF's frames to the last step before the wall (hang.js), where they become letters for the cut that will hang; no book is looked for here
+  function hangPic(g, from, n, set, w, h, p, times, more) { const q = Object.assign({}, set), at = Object.assign({}, p), light = k => g.lum[from + k] || (g.lum[from + k] = LP.light(g.frames[from + k])); return { kind: 'picture', n, nx: w, ny: h, canvas: k => g.frames[from + k], light, Q: q, kit, base: hvBase(g.frames[0].width, g.frames[0].height, at, w, h), times, keep: async () => g.buf && g.buf.byteLength < 8e6 ? { gif: true, bytes: new Uint8Array(g.buf), from, n, Q: q, w, h, pos: at, times, name: g.name } : null }; }
+  async function hang(o) { if (!G || busy || books() > MAXBOOKS) return; play(false); await P.ready(); P.galShow(BabelGal.source(hangPic(G, S.from, count(), settings(), S.w, S.h, pos, delays()), G.name.replace(/\.gif$/i, '').slice(0, 40), o)); }
+  async function from(k) { const buf = k.bytes.slice().buffer, g = Object.assign(await decode(buf, () => { }, () => true), { name: k.name, lum: [], buf }); return hangPic(g, k.from, k.n, k.Q, k.w, k.h, k.pos, k.times); }   // kept on this device when it was hung
   async function toGallery(o) {
     const R = result; if (!R) return; const nx = R.meta.w, ny = R.meta.h;
     const smaller = async () => { let best = [1, 1]; for (let w = 1; w <= nx; w++) for (let h = 1; h <= ny; h++) if (w * h <= 400 && Math.abs(Math.log(w / h / (nx / ny))) < 0.2 && w * h > best[0] * best[1]) best = [w, h]; S.w = best[0]; S.h = best[1]; size.own = true; goBack(); changed(); await go(true, o); };
@@ -254,22 +258,22 @@
   $('gfPrevB').onclick = () => G && step(-1); $('gfNext').onclick = () => G && step(1); $('gfPlayB').onclick = () => G && play(!playing);
   $('gfAt').oninput = () => { if (!G) return; const k = +$('gfAt').value; play(false); show(k); };
   $('gfView').querySelectorAll('button[data-see]').forEach(b => b.onclick = () => see(b.dataset.see === $('gfStage').dataset.see ? 'book' : b.dataset.see));
-  $('gfGo').onclick = () => go(); $('gfGal').onclick = () => go(true); $('gfStop').onclick = () => { stop(); $('gfMsg').textContent = 'Cancelled.'; };
+  $('gfGo').onclick = () => go(); $('gfGal').onclick = () => hang(); $('gfStop').onclick = () => { stop(); $('gfMsg').textContent = 'Cancelled.'; };
   $('gfPick').onclick = $('gfOther').onclick = () => $('gfFile').click();
   $('gfFile').onchange = async () => { const f = $('gfFile').files[0]; $('gfFile').value = ''; if (!f) return; if (f.size > 30e6) { if (G) toast('That file is over 30 MB.'); else hello('That file is over 30 MB.'); return; } stop(); load(await f.arrayBuffer(), f.name); };
   const door = document.createElement('button'); door.type = 'button'; door.id = 'ptGif'; door.textContent = 'GIF'; door.onclick = open; $('ptPhoto').after(door);
 
   const str = c => { let t = ''; for (let i = 0; i < c.length; i += PN) t += String.fromCharCode.apply(null, c.subarray(i, i + PN)); return t; };
-  Object.assign(window.BabelPaint, { gif: { open, load: async (buf, name) => { await open(); stop(); return load(buf, name); }, go, settings: S, times, set: o => { Object.assign(S, o); changed(); }, mover, tabs, textOf: k => cache.has(k) ? str(cache.get(k)) : null, shownText: () => sight.data ? str(sight.data) : '', get preview() { return { frame: cur, shown: shownAt, fresh: shownGen === gen, playing, gen, ready: G ? ready() : 0, view, see: $('gfStage').dataset.see }; }, decode: buf => decode(buf, () => { }, () => true), get info() { return G && { frames: G.frames.length, delays: G.delays, via: G.via, count: count(), per: per(), pages: pages(), books: books(), busy }; }, get result() { return result; }, frame: i => G.frames[i] } });
+  Object.assign(window.BabelPaint, { gif: { open, load: async (buf, name) => { await open(); stop(); return load(buf, name); }, go, hang, from, settings: S, times, set: o => { Object.assign(S, o); changed(); }, mover, tabs, textOf: k => cache.has(k) ? str(cache.get(k)) : null, shownText: () => sight.data ? str(sight.data) : '', get preview() { return { frame: cur, shown: shownAt, fresh: shownGen === gen, playing, gen, ready: G ? ready() : 0, view, see: $('gfStage').dataset.see }; }, decode: buf => decode(buf, () => { }, () => true), get info() { return G && { frames: G.frames.length, delays: G.delays, via: G.via, count: count(), per: per(), pages: pages(), books: books(), busy }; }, get result() { return result; }, frame: i => G.frames[i] } });
 
   /*@dev*/
   // a GIF made here, 16 frames in 16 greys: a head that turns, softly lit, with dark and light parts (paint-import.js draws it). Uncompressed LZW (a clear code before the table grows), which every reader takes
-  function testGif(n = 16, w = 180, h = 180) {
+  function testGif(n = 16, w = 180, h = 180, draw) { // draw(canvas, 0..1): another scene than the head
     const out = [...'GIF89a'].map(c => c.charCodeAt(0)), two = v => out.push(v & 255, v >> 8), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
     two(w); two(h); out.push(0xf3, 0, 0); for (let i = 0; i < 16; i++) out.push(i * 17, i * 17, i * 17);
     out.push(0x21, 0xff, 11, ...[...'NETSCAPE2.0'].map(c => c.charCodeAt(0)), 3, 1, 0, 0, 0);
     for (let f = 0; f < n; f++) {
-      P.testScene(c, f / n); const px = g.getImageData(0, 0, w, h).data;
+      (draw || P.testScene)(c, f / n); const px = g.getImageData(0, 0, w, h).data;
       out.push(0x21, 0xf9, 4, 4, 10, 0, 0, 0, 0x2c); two(0); two(0); two(w); two(h); out.push(0, 4);
       const data = []; let acc = 0, have = 0, run = 0; const code = c => { acc |= c << have; have += 5; while (have >= 8) { data.push(acc & 255); acc >>= 8; have -= 8; } };
       code(16); for (let i = 0; i < w * h; i++) { code(Math.max(0, Math.min(15, Math.round(px[i * 4] / 17 + ((i % w + (i / w | 0)) % 2 - 0.5) * 0.5)))); if (++run === 14) { code(16); run = 0; } } code(17); if (have) data.push(acc & 255);
