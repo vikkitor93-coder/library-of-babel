@@ -24232,8 +24232,7 @@ const GUIDE = {
       { id: 'time', t: 'Speed of time', s: 'clock', x: 'From standing still to a day in ten seconds. It is for you alone; the lobby keeps its own time.', w: 'time', q: 'clock day night fast slow stop', go: { menu: '#timeSet' } },
       { id: 'quality', t: 'Picture quality', s: 'i-photo', x: 'Auto suits most devices. If the picture is slow, take a lower one. If it stands still, you are asked whether to change back.', w: 'picture', q: 'graphics slow fps ultra low blurry lag', go: { menu: '#qualSel' } },
       { id: 'far', t: 'Far view', s: 'eye', x: 'Full draws the far galleries with all their books and lamps, Simple is quicker. Auto chooses for you.', w: 'picture', q: 'distance detail simple full slow', go: { menu: '#farSel' } },
-      { id: 'test', t: 'Speed test', s: 'gauge', x: 'It tries the settings on your device and says how many pictures a second each one gives.', w: 'picture', q: 'fps benchmark measure performance', go: { menu: '#bSpeed' } },
-      { id: 'fps', t: 'Show the speed', s: 'gauge', x: 'A small line shows how many pictures a second are drawn.', w: 'picture', q: 'fps frames counter', go: { menu: '#sSpeed' } },
+      { id: 'test', t: 'Speed test', s: 'gauge', x: 'It tries the settings on your device and says how many pictures a second each one gives. \u201cShow the speed\u201d keeps that number on the screen.', w: 'picture', q: 'show fps frames counter benchmark measure performance', go: { menu: '#bSpeed' } },
       { id: 'first', t: 'First view', s: 'i-start', x: 'Puts the picture settings back to how they were at your first visit.', w: 'picture', q: 'reset default original', go: { menu: '#bFirstView' } },
       { id: 'hide', t: 'Hide everything', s: 'i-photo', x: 'Only the picture stays, for a photo of the screen. One tap brings the buttons back.', w: 'picture', q: 'screenshot photo clean buttons', go: { menu: '#bPhoto' } },
       { id: 'sound', t: 'Sound', s: 'ear', x: 'Switch wind and water on or off, and set how loud each is, also the voice that reads.', w: 'sound', q: 'volume loud quiet mute music voice', go: { menu: '#sndBox' } },
@@ -24550,6 +24549,8 @@ function mnShown(id, back) {
   if (f) f.focus({ preventScroll: true });
 }
 function mnWhere() { const t = '<div class="l' + ($('wLine').classList.contains('long') ? ' long' : '') + '">' + $('wLine').innerHTML + '</div><div class="s"><span>' + $('wSide').innerHTML + '</span><em>' + $('wClock').textContent + '</em><span>' + $('wDay').textContent + '</span></div>', e = $('hereFull'); if (e._t !== t) e.innerHTML = e._t = t; }
+// the time goes on while the menu is open: only its letters are changed, so that a finger on the numbers beside it loses nothing
+setInterval(() => { if (!mnTop()) return; const e = $('hereFull').querySelector('em'), d = e && e.nextSibling, put = (n, t) => { if (n && n.textContent !== t) n.textContent = t; }; put(e, $('wClock').textContent); put(d, $('wDay').textContent); }, 1000);
 function mnSay() { // the small lines on the tiles
   const n = new Set(bookmarks.map((b, i) => b.set || i)).size, q = qualChosen(), put = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
   put('mnSayMarks', n ? n + ' kept' : 'None yet'); put('mnSayPic', LK.quality && LK.quality !== q ? q + ', now ' + LK.quality : q); put('mnSaySound', T.sound ? 'On, ' + Math.round(soundSet('master') * 100) + ' %' : 'Off');
@@ -24575,7 +24576,7 @@ function mnStep(s, from, key) {
   if (!best) return; best.focus(); if (best.getAttribute('role') === 'tab') best.click();
 }
 window.addEventListener('keydown', e => {
-  const s = mnTop(), t = e.target; if (!s || e.ctrlKey || e.altKey || e.metaKey) return; const k = e.key, inside = s.contains(t), field = inside && t.matches('input:not([type=checkbox]):not([type=color]),textarea');
+  const s = mnTop(), t = e.target instanceof Element ? e.target : document.body; if (!s || e.ctrlKey || e.altKey || e.metaKey) return; const k = e.key, inside = s.contains(t), field = inside && t.matches('input:not([type=checkbox]):not([type=color]),textarea'); if (!inside && t.matches('input,textarea,select')) return;
   if (k === 'Escape') { if (inside && t.matches('input,select,textarea')) { e.preventDefault(); e.stopPropagation(); goBack(); } return; }   // (elsewhere play.js does it)
   if (k === 'Tab') { const L = mnStops(s), i = L.indexOf(t); if (!L.length || i > 0 && i < L.length - 1 || i === 0 && !e.shiftKey || i === L.length - 1 && i >= 0 && e.shiftKey) return; e.preventDefault(); L[e.shiftKey ? L.length - 1 : 0].focus(); return; }
   if (/^Arrow/.test(k)) {
@@ -24583,8 +24584,9 @@ window.addEventListener('keydown', e => {
     e.preventDefault(); e.stopPropagation(); const all = mnStops(s); if (!all.length) return; if (!inside || !all.includes(t)) { all[0].focus(); return; } mnStep(s, t, k); return;
   }
   if (k === ' ' && inside) { e.stopPropagation(); return; }   // (the game would keep the space bar for itself)
-  if (k === 'Enter') { if (inside && t.matches('[type=checkbox]')) { e.preventDefault(); t.click(); } else if (inside && t.matches('select') && t.showPicker) { e.preventDefault(); try { t.showPicker(); } catch (x) { } } else if (!inside && s.id === 'menu') { e.preventDefault(); $('mnGo').click(); } }
+  if (k === 'Enter') { if (inside && t.matches('[type=checkbox]')) { e.preventDefault(); t.click(); } else if (inside && t.matches('select') && t.showPicker) { e.preventDefault(); try { t.showPicker(); } catch (x) { } } }
 }, true);
+$('bmHere').addEventListener('click', mnSay);
 addEventListener('resize', () => { const s = mnTop(); if (s) { MN.bare = 3; mnFit(s); } });
 // ---------- what the buttons do that are only here ----------
 {

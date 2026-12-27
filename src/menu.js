@@ -49,6 +49,8 @@ function mnShown(id, back) {
   if (f) f.focus({ preventScroll: true });
 }
 function mnWhere() { const t = '<div class="l' + ($('wLine').classList.contains('long') ? ' long' : '') + '">' + $('wLine').innerHTML + '</div><div class="s"><span>' + $('wSide').innerHTML + '</span><em>' + $('wClock').textContent + '</em><span>' + $('wDay').textContent + '</span></div>', e = $('hereFull'); if (e._t !== t) e.innerHTML = e._t = t; }
+// the time goes on while the menu is open: only its letters are changed, so that a finger on the numbers beside it loses nothing
+setInterval(() => { if (!mnTop()) return; const e = $('hereFull').querySelector('em'), d = e && e.nextSibling, put = (n, t) => { if (n && n.textContent !== t) n.textContent = t; }; put(e, $('wClock').textContent); put(d, $('wDay').textContent); }, 1000);
 function mnSay() { // the small lines on the tiles
   const n = new Set(bookmarks.map((b, i) => b.set || i)).size, q = qualChosen(), put = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
   put('mnSayMarks', n ? n + ' kept' : 'None yet'); put('mnSayPic', LK.quality && LK.quality !== q ? q + ', now ' + LK.quality : q); put('mnSaySound', T.sound ? 'On, ' + Math.round(soundSet('master') * 100) + ' %' : 'Off');
@@ -74,7 +76,7 @@ function mnStep(s, from, key) {
   if (!best) return; best.focus(); if (best.getAttribute('role') === 'tab') best.click();
 }
 window.addEventListener('keydown', e => {
-  const s = mnTop(), t = e.target; if (!s || e.ctrlKey || e.altKey || e.metaKey) return; const k = e.key, inside = s.contains(t), field = inside && t.matches('input:not([type=checkbox]):not([type=color]),textarea');
+  const s = mnTop(), t = e.target instanceof Element ? e.target : document.body; if (!s || e.ctrlKey || e.altKey || e.metaKey) return; const k = e.key, inside = s.contains(t), field = inside && t.matches('input:not([type=checkbox]):not([type=color]),textarea'); if (!inside && t.matches('input,textarea,select')) return;
   if (k === 'Escape') { if (inside && t.matches('input,select,textarea')) { e.preventDefault(); e.stopPropagation(); goBack(); } return; }   // (elsewhere play.js does it)
   if (k === 'Tab') { const L = mnStops(s), i = L.indexOf(t); if (!L.length || i > 0 && i < L.length - 1 || i === 0 && !e.shiftKey || i === L.length - 1 && i >= 0 && e.shiftKey) return; e.preventDefault(); L[e.shiftKey ? L.length - 1 : 0].focus(); return; }
   if (/^Arrow/.test(k)) {
@@ -82,8 +84,9 @@ window.addEventListener('keydown', e => {
     e.preventDefault(); e.stopPropagation(); const all = mnStops(s); if (!all.length) return; if (!inside || !all.includes(t)) { all[0].focus(); return; } mnStep(s, t, k); return;
   }
   if (k === ' ' && inside) { e.stopPropagation(); return; }   // (the game would keep the space bar for itself)
-  if (k === 'Enter') { if (inside && t.matches('[type=checkbox]')) { e.preventDefault(); t.click(); } else if (inside && t.matches('select') && t.showPicker) { e.preventDefault(); try { t.showPicker(); } catch (x) { } } else if (!inside && s.id === 'menu') { e.preventDefault(); $('mnGo').click(); } }
+  if (k === 'Enter') { if (inside && t.matches('[type=checkbox]')) { e.preventDefault(); t.click(); } else if (inside && t.matches('select') && t.showPicker) { e.preventDefault(); try { t.showPicker(); } catch (x) { } } }
 }, true);
+$('bmHere').addEventListener('click', mnSay);
 addEventListener('resize', () => { const s = mnTop(); if (s) { MN.bare = 3; mnFit(s); } });
 // ---------- what the buttons do that are only here ----------
 {

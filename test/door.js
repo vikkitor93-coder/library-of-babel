@@ -109,14 +109,14 @@ const DESK_WORDS = ['Waiting on the desk', 'Reported and hidden', 'New pictures:
     const spot = () => E(() => { const r = document.getElementById('seedLine').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     const hold = async (ms = 2400) => { const [x, y] = await spot(); if (phone) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await W(ms); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } else { await p.mouse.move(x, y); await p.mouse.down(); await W(ms); await p.mouse.up(); } await W(200); };
     const look = async () => (await p.screenshot({ animations: 'disabled' })).toString('base64');
-    const dom = () => E(() => { const c = document.documentElement.cloneNode(true), x = c.querySelector('#wClock'); if (x) x.textContent = ''; for (const e of c.querySelectorAll('#qualNow,#farNow,#farSel small')) e.textContent = ''; return c.outerHTML; });   // (the library's clock runs on, and so do the lines that say what is drawn now)
+    const dom = () => E(() => { const c = document.documentElement.cloneNode(true), x = c.querySelector('#wClock'); if (x) x.textContent = ''; for (const e of c.querySelectorAll('#qualNow,#farNow,#farSel small,#wDay,#hereFull .s *')) e.textContent = ''; return c.outerHTML; });   // (the library's clock runs on, and so do the lines that say what is drawn now)
     const probe = async (a, b, n) => { if (a !== b) { let i = 0; while (a[i] === b[i]) i++; console.log('  diff ' + n + ': ' + JSON.stringify([a.slice(i - 60, i + 60), b.slice(i - 60, i + 60)])); } };
     const field = () => E(() => { const a = document.activeElement; return a && a.tagName === 'INPUT' ? { type: a.type, value: a.value.length, box: a.getBoundingClientRect().width, seen: getComputedStyle(a).opacity, names: [a.id, a.name, a.className, a.title, a.placeholder, a.getAttribute('aria-label')].join(''), auto: a.getAttribute('autocomplete'), size: getComputedStyle(a).fontSize } : null; });
     const posted = () => asked.filter(a => a.method === 'POST' && a.body && a.body.includes('"w"'));
     const desks = () => E(() => window.__roots.filter(r => r.host.isConnected && r.root.querySelector('#desk')).length);
     const enter = async code => { await p.keyboard.type(code); await p.keyboard.press('Enter'); };
 
-    await menu(); await p.addStyleTag({ content: '#wClock{visibility:hidden}' });
+    await menu(); await p.addStyleTag({ content: '#wClock,#hereFull .s{visibility:hidden}' });
     const marks = await E(() => { const e = document.getElementById('seedLine'), c = getComputedStyle(e); return { cursor: c.cursor, title: e.title, label: e.getAttribute('aria-label'), text: e.textContent }; });
     ok(T + 'the spot is the version line, with no cursor, title or label of its own', ['auto', 'default', 'text'].includes(marks.cursor) && !marks.title && !marks.label && /version/.test(marks.text), marks);
     await W(8000); const before = await look();

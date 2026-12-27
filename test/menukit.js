@@ -4,7 +4,7 @@ const { chromium } = require('./node_modules/playwright'), launch = chromium.lau
 const go = e => { if (!e || !window.BabelMenu || !e.closest || !e.closest('.mn') || e.offsetWidth || !document.querySelector('.sheet.mn:not(.hidden)') || document.querySelector('.sheet:not(.mn):not(.hidden)')) return; BabelMenu.see(e); };
 function page(p) {
   const find = p.$.bind(p), first = async s => { try { const h = await find(s); if (h) await h.evaluate(go); } catch (e) { } };
-  for (const k of ['click', 'tap', 'fill', 'check', 'uncheck', 'selectOption', 'focus', '$', 'textContent', 'isVisible']) { const f = p[k].bind(p); p[k] = async (s, ...a) => { await first(s); return f(s, ...a); }; }
+  for (const k of ['click', 'tap', 'fill', 'check', 'uncheck', 'selectOption', 'focus', 'setInputFiles', '$', 'textContent', 'isVisible']) { const f = p[k].bind(p); p[k] = async (s, ...a) => { await first(s); return f(s, ...a); }; }
   const wait = p.waitForSelector.bind(p); p.waitForSelector = async (s, o) => { await first(s); return wait(s, o); };
   const loc = p.locator.bind(p); p.locator = (s, ...a) => { const l = loc(s, ...a); const wrap = l => { for (const k of ['tap', 'click', 'scrollIntoViewIfNeeded', 'boundingBox']) { const f = l[k].bind(l); l[k] = async (...a) => { await first(s); return f(...a); }; } const q = l.first.bind(l); l.first = () => wrap(q()); return l; }; return wrap(l); }; return p;
 }
