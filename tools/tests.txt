@@ -100,6 +100,14 @@ bottom-near       shared   60  node test/bottom.js $HTML fall,eta,walk,people,ra
 bottom-far        shared   90  node test/bottom.js $HTML far
 books-clear       shared   20  node test/books-clear.js
 titles            shared   30  node test/titles.js
+place-lib         shared  130  ONLY=rules,lib node test/place.js $HTML
+place-rest        shared  130  ONLY=read,lobby node test/place.js $HTML
+keep-sw           node      2  node test/keep-sw.js
+keep-first        shared  120  ONLY=first,links,note node test/keep.js build/keep-1
+keep-new          shared  120  ONLY=new,tabs node test/keep.js build/keep-2
+keep-broken       shared  120  ONLY=broken,damage node test/keep.js build/keep-3
+keep-off          shared  120  ONLY=off node test/keep.js build/keep-4
+keep-full         shared  120  ONLY=full,plain,stuck node test/keep.js build/keep-5
 rows              shared   41  node test/rows.js
 numbers           shared   40  node test/numbers.js
 mybooks           shared   90  node test/mybooks.js
@@ -121,6 +129,11 @@ sharp-wall        shared  130  ONLY=shared,thrift,walk node test/sharp.js
 sharp-lost        shared   90  ONLY=lost,broken node test/sharp.js
 immersive         shared  225  node test/immersive.js $HTML
 immersive-fall    shared   53  node test/immersive-fall.js $SITE
+menu-fit-low      shared  150  ONLY=fit SIZE=low node test/menu.js $HTML
+menu-fit-high     shared  120  ONLY=fit SIZE=high node test/menu.js $HTML
+menu-fit-pc       shared   90  ONLY=fit SIZE=pc node test/menu.js $HTML
+menu-keys         shared   90  ONLY=keys node test/menu.js $HTML
+menu-looks        shared   80  ONLY=looks node test/menu.js $HTML
 guide-words       node      2  ONLY=sum node test/guide.js
 guide-phone       shared  240  SIZE=phone node test/guide.js $HTML
 guide-pc          shared  240  SIZE=pc node test/guide.js $HTML
@@ -167,6 +180,16 @@ speedtest-phone   shared  130  ONLY=all SIZE=phone node test/speedtest.js $HTML
 speedtest-pc      shared  130  ONLY=all SIZE=pc node test/speedtest.js $HTML
 
 start             solo    240  node test/start.js $HTML
+ahead-rule        shared  100  ONLY=rule,back node test/ahead.js $HTML
+ahead-not         shared  110  ONLY=not node test/ahead.js $HTML
+ahead-lib-a       shared  110  ONLY=lib PART=1/2 node test/ahead.js $HTML
+ahead-lib-b       shared  110  ONLY=lib PART=2/2 node test/ahead.js $HTML
+ahead-lob-a       shared  130  ONLY=lob PART=1/2 node test/ahead.js $HTML
+ahead-lob-b       shared  130  ONLY=lob PART=2/2 node test/ahead.js $HTML
+ahead-both        shared  120  ONLY=both,turn node test/ahead.js $HTML
+ahead-lost        shared  120  ONLY=hide,lost node test/ahead.js $HTML
+ahead-pc          shared  100  SIZE=pc ONLY=rule,turn node test/ahead.js $HTML
+ahead-time        solo    300  ONLY=time node test/ahead.js $HTML
 speed             solo    105  node test/speed.js $HTML
 lod               solo     55  node test/lod.js $HTML
 gif               solo    150  node test/gif.js
@@ -182,3 +205,4 @@ sound             solo     36  node test/sound.js
 
 # only in the quick check: the freeze test on one size (the full list has all three)
 freeze-short      quick    70  node test/freeze.js $HTML pc
+hours             shared   90  node test/hours.js $HTML

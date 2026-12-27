@@ -1,7 +1,7 @@
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0', RELEASE = '36';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
+const VERSION = '1.0.0', RELEASE = '38';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -145,7 +145,7 @@ function stepPlace(df, ds) {
 // ---------- persistence ----------
 let saveT = 0;
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 600); }
-function snapshotState(own) { const P = SPEED.keep ? SPEED.keep.st : st; /* the speed test stands elsewhere, at another hour */ return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: FF.on && !FF.anchored ? ffPlaceNow().rec : st.recipe, pose: { x: +P.x.toFixed(3), y: +P.y.toFixed(3), z: +P.z.toFixed(3), yaw: +P.yaw.toFixed(4), pitch: +P.pitch.toFixed(4) }, time: Math.floor((SPEED.keep ? P.time : BabelTime.own()) * 100) / 100, fly: st.fly, been: !!START.been, lob: LOB.on || FP.on && FP.goal === 'lobby', ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
+function snapshotState(own) { const P = SPEED.keep ? SPEED.keep.st : st; /* the speed test stands elsewhere, at another hour */ return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: FF.on && !FF.anchored ? ffPlaceNow().rec : st.recipe, pose: { x: +P.x.toFixed(3), y: +P.y.toFixed(3), z: +P.z.toFixed(3), yaw: +P.yaw.toFixed(4), pitch: +P.pitch.toFixed(4) }, time: Math.floor((SPEED.keep ? P.time : BabelTime.own()) * 100) / 100, fly: st.fly, been: !!START.been, lob: LOB.on || FP.on && FP.goal === 'lobby', lobAt: lobHere(), ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
 function elsewhere(c) { if (c.floor === st.floor && c.seg === st.seg) return undefined; const [df, ds] = offsetOf(c); return !df && !ds ? undefined : c.r || (isFinite(df) && isFinite(ds) ? recipeAt(df, ds) : undefined); }   // the place of a book that does not belong here
 function saveNow() { LS.set('state', snapshotState(true)); }   // the books you carry have their own entry (carry.js)
 window.addEventListener('pagehide', saveNow);
@@ -204,7 +204,7 @@ function renderBookmarks() {
       rows.push(`<div class="bm-row"><div><b>${esc(b.setName)}</b><br>A set of ${all.length} volumes</div><button type="button" class="ib" data-delset="${esc(b.set)}" aria-label="Delete set"><svg class="i"><use href="#i-close"/></svg></button></div>${all.map(([x, j]) => `<div class="bm-row sub"><div>Volume ${x.k + 1}: ${esc(x.where || '')}</div><button type="button" data-go="${j}">Go</button></div>`).join('')}`); return; }
     rows.push(`<div class="bm-row"><div><b>${esc(b.name)}</b><br>${esc(b.where || '')} · ${esc(b.vol != null ? bookPos(b) : sideName(b.side))}${b.vol != null && b._c ? '<br>Book number ' + bookNumHTML(Object.assign({ side: b.side, shelf: b.shelf, vol: b.vol }, b._c)) : ''}${b.r && b.r.b && b.r.b.big ? ' · needs the text again after reload' : ''}</div><button type="button" data-go="${i}">Go</button><button type="button" class="ib" data-del="${i}" aria-label="Delete bookmark"><svg class="i"><use href="#i-close"/></svg></button></div>`);
   });
-  el.innerHTML = rows.length ? rows.join('') : '<p class="small">None yet. Use Bookmark in a book or below.</p>';
+  el.innerHTML = rows.length ? rows.join('') : '<p class="small">None yet. Use Bookmark in a book, or here in the menu.</p>';
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goBookmark(bookmarks[+b.dataset.go]));
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { bookmarks.splice(+b.dataset.del, 1); saveBookmarks(); });
   el.querySelectorAll('[data-delset]').forEach(b => b.onclick = () => { bookmarks = bookmarks.filter(x => x.set !== b.dataset.delset); saveBookmarks(); });
@@ -225,8 +225,7 @@ function edgeFacts() {
     + ' The very last book is book ' + BM.fmtInt(b.vol + 1) + ' on shelf ' + (b.shelf + 1) + ' of the ' + sideName(b.side).toLowerCase() + ' there. After it the last floor goes on, but its shelves are empty: the books ran out before the shelves did.';
 }
 $('bMenu').onclick = () => {
-  $('hereFull').innerHTML = 'Floor ' + numLink(st.floor, 'Floor') + '<br>Segment ' + numLink(st.seg, 'Segment') + '<br>' + esc(sideName(sideOf(st.z))) + '. Tap a number to see every digit.';
-  $('seedLine').textContent = 'Seed ' + seed + ' · version ' + VERSION;
+  $('seedLine').textContent = 'Seed ' + seed + ' · version ' + RELEASE;
   $('totExp').textContent = BM.fmtInt(Math.floor(BM.N * BM.LOG10_95));
   const L = G.layout; document.querySelectorAll('.lPer').forEach(e => e.textContent = BM.fmtInt(2 * L.shelves * L.perShelf)); document.querySelectorAll('.lBooks').forEach(e => e.textContent = BM.fmtInt(L.perShelf)); document.querySelectorAll('.lShelves').forEach(e => e.textContent = L.shelves); document.querySelectorAll('.lSide').forEach(e => e.textContent = BM.fmtInt(L.shelves * L.perShelf)); $('edgeFacts').textContent = edgeFacts();
   $('sGlow').checked = !!T.glowOn; $('sGlowC').value = T.glowColor; $('sSound').checked = !!T.sound; $('sLines').checked = !!T.speedLines; $('sPeople').checked = T.people !== false; $('sGyro').checked = !!T.gyro; $('sSens').value = T.sens || 1;
@@ -264,10 +263,10 @@ function goPlace(i) {
   closeAll(); if (pose) setPose(null); teleport(st.floor, st.seg, side, st.recipe, null);
   st.x = side ? G.segLen - x : x; st.z = m * (off == null ? -(railZ() + 0.4) : -(wallZ() - off)); st.yaw = yaw + (side ? Math.PI : 0); st.pitch = pitch; st.y = 0.03; ensureSafe(); recEvent('place', name); toast(name + '.');
 }
-(function placesUI() { // a row under "Quick teleport", in the menu and on the map's own sheet
-  for (const host of [$('qtMenu'), $('qtMap')]) {
-    if (!host) continue; const row = document.createElement('div'); row.className = 'cols places'; row.style.cssText = 'grid-template-columns:repeat(3,1fr);margin-top:9px';
-    row.innerHTML = PLACES.map((p, i) => `<button type="button" data-place="${i}" style="padding:2px">${p[0]}</button>`).join(''); host.after(row);
+(function placesUI() { // in the menu (Places) and under the wall on the map's own sheet
+  for (const host of [$('mnRooms'), $('qtMap')]) {
+    if (!host) continue; const row = document.createElement('div'); row.className = 'cols places'; row.style.cssText = 'grid-template-columns:repeat(3,1fr)' + (host.id === 'qtMap' ? ';margin-top:9px' : '');
+    row.innerHTML = PLACES.map((p, i) => `<button type="button" data-place="${i}" style="padding:2px">${p[0]}</button>`).join(''); if (host.id === 'qtMap') host.after(row); else host.appendChild(row);
     row.querySelectorAll('[data-place]').forEach(b => b.onclick = () => goPlace(+b.dataset.place));
   }
 })();
@@ -399,7 +398,7 @@ async function boot(hot) {
   if (FP.late) { clearTimeout(FP.late); FP.late = 0; if (!again) FP.show(); } else if (!again && !FP.on && hot && hot.recipe && START.tries) { FP.show(); document.body.classList.add('infront'); } if (again && FP.on) { FP.skip(); document.body.classList.remove('infront'); }
   if (FP.direct && (START.tries || again)) { FP.direct = null; $('plFirst').classList.add('hidden'); if (!again) { FP.show('home'); document.body.classList.add('infront'); } }   // the last start broke off: not straight into the next one
   if (BUILD.kind !== 'app') try { const t = BabelStore.layout.unpack(await BabelStore.get('layout')); if (t) { TPL = t; G = TPL.g; } } catch (e) { logError('The saved room layout could not be used: ' + e.message); }   // before anything is built from it
-  startWorker(); workerGo();
+  startWorker(); workerGo(); if (FP.wantIn || FP.direct) LK.load();      // the pictures are unpacked beside the page's own thread while the rest of this goes on
   const tm = LK.times = {}; LS.set('autoLevel', 1);   // nothing of the 3D view is touched here: that begins when he goes in (worldGo, start.js)
   /*@dev*/ if (devOn) setDev(true); /*@/dev*/
   const saved = (hot && hot.recipe) ? hot : LS.get('state', null);
@@ -413,8 +412,9 @@ async function boot(hot) {
   tm.place = Math.round(performance.now());
   if (FP.on && saved && saved.book) FP.pend = saved.book;
   tm.ready = Math.round(performance.now()); updateHud(true);
-  if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; if (FP.direct) directGo(saved); else worldGo(); }
+  if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; if (again && saved.lob) FP.direct = 'last'; if (FP.direct) directGo(saved); else worldGo(); }
   window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => snapshotState());
 }
-if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(d => boot(d)); else boot(window.claude && window.claude.hot && window.claude.hot.data || null);
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(d => boot(d)); else boot(window.claude && window.claude.hot && window.claude.hot.data || window.BabelKeep && BabelKeep.carried && BabelKeep.carried.state || null);
+if (window.BabelKeep) BabelKeep.game = true;   // the last line: all of this script has run (keep.js)
 })();

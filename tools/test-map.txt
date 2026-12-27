@@ -6,7 +6,13 @@
 ^tools/dict/                           : dict
 ^src/(profile|keys)\.js$                  : profile found front-read site
 ^src/(app|front|front-page|mybooks|store|found|lobby-mp)\.js$ : profile
+^src/(keep|keep-app|sw)\.js$|^build\.py$ : keep site profile-keys immersive-fall
+^src/first(-app)?\.js$|^src/first\.css$ : place first
+^src/(front|lobby)\.js$              : place
+^src/(app|look|start|store)\.js$     : place keep
 ^src/guide(-data|-steps)?\.(js|css)$   : guide first first-fit immersive ui notes profile-keys
+^src/menu\.(js|css)$|^test/menu(kit)?\.js$ : menu guide ui first door immersive profile-phone names coll-phone sound time-speed
+^src/(shell\.html|profile|time|sound|map|app|speed|keep-app|ruleboard)(\.js)? : menu
 ^test/guide\.js$                       : guide
 ^src/(shell\.html|ledger-pages\.js|lobby\.js|play\.js) : guide
 ^src/notes\.js$                         : notes titles lobbyclick body-say mp-first lens ui hover
@@ -23,6 +29,7 @@
 ^src/lobby-say\.js$                    : body-say mp-first notes
 ^src/lobby-show\.js$                   : body-stand body-cost
 ^src/lobby-(mirror|look)\.js$          : lobby-mirror mp lobby lobbyclick lobby-freeze
+^src/(ahead|start|safe)\.js$             : ahead start freeze lobby-freeze first
 ^src/lobby\.css$                       : lobby-phone lobbyclick notes
 ^src/(world|world-far)\.js$            : lost safe-look world ends bottom lod turn speed pop moire endwall endcap lamps nightzoom vanish
 ^src/look\.js$                         : lost safe-look world speed turn lod start moire lamps nightzoom vanish
@@ -92,3 +99,4 @@
 ^(tools|bake|docs|ci|\.github)/|\.md$|^\.gitignore$ : -
 ^src/(ruleboard|faces)\.js$             : rules r3 front-read ui edges-misc
 ^src/found\.js$                        : rules found front-read ui first hang-own
+^src/(npc|npc-acts|npc-throw|ahead|start)\.js$     : hours
