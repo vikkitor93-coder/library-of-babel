@@ -8,12 +8,12 @@ window.BabelKeys = (function () {
   'use strict';
   // localStorage, without the 'babel.look2.' in front. A name ending in * stands for every name that begins so
   const PROFILE = ['who', 'state', 'before-square', 'books', 'bm', 'finds', 'own', 'own.*', 'lay', 'life', 'read', 'lang', 'front', 'rbtemp', 'rbref', 'rblang', 'sent', 'recent',
-    'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'imm', 'roomTools', 'hung', 'sentPics', 'sentBooks', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
+    'notes', 'caps', 'presets', 'tpl', 'tpl.draft', 'tweaks', 'ink', 'paper', 'rsize', 'easyread', 'seek', 'wordlang', 'ownLetters', 'imm', 'roomTools', 'hung', 'sentPics', 'sentBooks', 'shared', 'mpMe', 'mpAlone', 'painter', 'fname',
     'freported', 'reported', 'seed', 'nonudge', 'open', 'timeRate',
     'giver', 'collas',   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
     'myNames'];   // the names given to books (names-app.js), each with the secret that lets this player change it
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
-  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
+  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'err', 'voice', 'found', 'ruleboard', 'nums', 'lobbyHint', 'immHint', 'steps', 'hints', 'last', 'timeSaid', 'shotSmall',
     'stored', 'unsaved', 'filed', 'nudged',
     'count', 'noCount'];   // the visit count (visits.js): his own switch, and the owner's "do not count this device"
   const EACH = ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last'];   // of the device, but about one player's things: one for each
