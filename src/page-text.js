@@ -47,7 +47,7 @@ const pageText = (function () {
     const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), rc = new THREE.Raycaster(); rc.camera = camera; for (const x of [0, -0.1, 0.1]) { const v = new THREE.Vector3(x, PG.BK.y0 + PG.BK.h / 2, 0.07).applyMatrix4(o.M).sub(eye), d = v.length(); if (d < 0.7) return false; rc.set(eye, v.multiplyScalar(1 / d)); rc.far = d - 0.12; if (!rayLib(rc).length) return false; } return true;
   }
   const finest = () => LK.q.uq ? FINE.length - 1 : 0;   // Low: the coarsest
-  function stepFor(px, was) { /*@dev*/ if (S.fine != null) return S.fine; /*@/dev*/ let i = 0; while (i < finest() && FINE[i] < px * 1.15) i++; return was != null && i > was && px < FINE[was] * 1.25 ? was : i; }
+  function stepFor(px, was) { /*@dev*/ if (S.fine != null) return S.fine; /*@/dev*/ let i = 0; while (i < finest() && FINE[i] < px * 1.5) i++; return was != null && i > was && px * 1.3 < FINE[was] ? was : i; }
 
   // ---------- its letters ----------
   async function bytes(b, from, to) { // pages from .. to of the book as the reader gets it, as numbers
