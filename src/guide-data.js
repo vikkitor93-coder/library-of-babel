@@ -50,7 +50,7 @@ const GUIDE = {
       { id: 'water', t: 'Fountain', s: 'drop', p: 'Point at the fountain and hold Use to drink.', k: 'Look at the fountain and hold E to drink.', im: 'Tap the fountain to drink.', w: 'rest', q: 'drink water thirsty', go: { lib: 'drink' } },
       { id: 'bath', t: 'Bathroom', s: 'mirror', x: 'The shower, the tap and the toilet work. In the mirror you see yourself.', w: 'rest', q: 'shower toilet sink tap mirror wash', go: { lib: 'mirror' } },
       { id: 'smock', t: 'Smock', s: 'smock', x: 'A smock lies ready by each bed. Use it to put it on. Take it off at a bed.', w: 'rest', q: 'clothes wear dress', go: { lib: 'wear' } },
-      { id: 'people', t: 'People', s: 'person', x: 'Others live here, too. Use a person to greet them.', q: 'talk greet npc somebody' },
+      { id: 'people', t: 'People', s: 'person', x: 'Others live here, too. Use a person to greet them. Look closely at the book somebody reads: its pages are the real ones.', q: 'talk greet npc somebody read book pages text shoulder' },
       { id: 'throwers', t: 'People who throw books', s: 'throw', x: 'Some search the shelves and toss each book over the shoulder. Pick up a book they threw, and read it.', q: 'throw search shelves lying floor read npc somebody' },
       { id: 'board', t: 'The rule board', s: 'list', x: 'It hangs empty until something is put up. Then you can read it there, and in the menu.', w: 'rest', q: 'rules sign plaque wall notice' },
       { id: 'residents', t: 'People in the library', s: 'person', x: 'Switch them off to walk alone. Books they had taken out then stand on their shelves again.', w: 'settings', q: 'npc others alone off empty nobody somebody', go: { menu: '#sPeople' } }
