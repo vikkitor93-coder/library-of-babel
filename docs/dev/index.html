@@ -11366,8 +11366,8 @@ const pageText = (function () {
     const ox = Math.max(x0, Math.min(0, x1)), oy = Math.max(y0, Math.min(0, y1)); if (Math.abs(ox) > SEE.mid || Math.abs(oy) > SEE.mid) return null;
     const x = (x0 + x1) / 2, y = (y0 + y1) / 2; return { x, y, off: Math.hypot(ox, oy) * 4 + Math.hypot(x, y), px };
   }
-  const finest = () => S.fine || (LK.q.uq ? FINE.length - 1 : 0);   // Low: the coarsest
-  function stepFor(px, was) { let i = 0; while (i < finest() && FINE[i] < px * 1.15) i++; return was != null && i > was && px < FINE[was] * 1.25 ? was : i; }
+  const finest = () => LK.q.uq ? FINE.length - 1 : 0;   // Low: the coarsest
+  function stepFor(px, was) { /*@dev*/ if (S.fine != null) return S.fine; /*@/dev*/ let i = 0; while (i < finest() && FINE[i] < px * 1.15) i++; return was != null && i > was && px < FINE[was] * 1.25 ? was : i; }
 
   // ---------- its letters ----------
   async function bytes(b) { // the whole book as the reader gets it
