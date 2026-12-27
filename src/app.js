@@ -1,7 +1,7 @@
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0', RELEASE = '35';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
+const VERSION = '1.0.0', RELEASE = '36';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,7 +42,7 @@ let seed = Number(params.get('seed')) || LS.get('seed', 0) || ((Math.random() * 
 LS.set('seed', seed);
 let uiRand = BM.mulberry(seed ^ 0x5eed);
 const nextSeed = () => (uiRand() * 2 ** 32) >>> 0;
-const T = Object.assign({ speed: 1.5, fov: 72, pr: 1.25, segR: 3, floorR: 4, timeScale: 60, segRAuto: true, glowOn: true, glowColor: '#6fd3ff', sound: true, speedLines: true, sens: 1, gyro: false, maxBooks: 8, bookKg: 2 }, LS.get('tweaks', {}));
+const T = Object.assign({ speed: 1.5, fov: 72, pr: 1.25, segR: 3, floorR: 4, timeScale: 60, segRAuto: true, glowOn: true, glowColor: '#6fd3ff', sound: true, speedLines: true, people: true, sens: 1, gyro: false, maxBooks: 8, bookKg: 2 }, LS.get('tweaks', {}));
 if (T.segR > 16) T.segR = 4; if (T.floorR > 16) T.floorR = 6;
 
 // ---------- state ----------
@@ -229,7 +229,7 @@ $('bMenu').onclick = () => {
   $('seedLine').textContent = 'Seed ' + seed + ' · version ' + VERSION;
   $('totExp').textContent = BM.fmtInt(Math.floor(BM.N * BM.LOG10_95));
   const L = G.layout; document.querySelectorAll('.lPer').forEach(e => e.textContent = BM.fmtInt(2 * L.shelves * L.perShelf)); document.querySelectorAll('.lBooks').forEach(e => e.textContent = BM.fmtInt(L.perShelf)); document.querySelectorAll('.lShelves').forEach(e => e.textContent = L.shelves); document.querySelectorAll('.lSide').forEach(e => e.textContent = BM.fmtInt(L.shelves * L.perShelf)); $('edgeFacts').textContent = edgeFacts();
-  $('sGlow').checked = !!T.glowOn; $('sGlowC').value = T.glowColor; $('sSound').checked = !!T.sound; $('sLines').checked = !!T.speedLines; $('sGyro').checked = !!T.gyro; $('sSens').value = T.sens || 1;
+  $('sGlow').checked = !!T.glowOn; $('sGlowC').value = T.glowColor; $('sSound').checked = !!T.sound; $('sLines').checked = !!T.speedLines; $('sPeople').checked = T.people !== false; $('sGyro').checked = !!T.gyro; $('sSens').value = T.sens || 1;
   renderBookmarks(); openSheet('menu');
 };
 async function copyBig(s, what) {
@@ -247,6 +247,7 @@ $('copySheet').querySelector('[data-close]').onclick = () => goBack();
 function setGlow(on, colr) { if (on != null) T.glowOn = on; if (colr) T.glowColor = colr; LS.set('tweaks', T); refreshGlows(); }
 $('sGlow').onchange = () => setGlow($('sGlow').checked); $('sGlowC').onchange = () => setGlow(null, $('sGlowC').value);
 $('sLines').onchange = () => { T.speedLines = $('sLines').checked; LS.set('tweaks', T); };
+$('sPeople').onchange = () => setPeople($('sPeople').checked);
 $('sSound').onchange = () => { T.sound = $('sSound').checked; LS.set('tweaks', T); if (T.sound) audioWake(); soundApply(); };
 $('sGyro').onchange = () => setGyro($('sGyro').checked);
 $('sSens').oninput = () => { T.sens = +$('sSens').value; LS.set('tweaks', T); };
@@ -398,7 +399,7 @@ async function boot(hot) {
   if (FP.late) { clearTimeout(FP.late); FP.late = 0; if (!again) FP.show(); } else if (!again && !FP.on && hot && hot.recipe && START.tries) { FP.show(); document.body.classList.add('infront'); } if (again && FP.on) { FP.skip(); document.body.classList.remove('infront'); }
   if (FP.direct && (START.tries || again)) { FP.direct = null; $('plFirst').classList.add('hidden'); if (!again) { FP.show('home'); document.body.classList.add('infront'); } }   // the last start broke off: not straight into the next one
   if (BUILD.kind !== 'app') try { const t = BabelStore.layout.unpack(await BabelStore.get('layout')); if (t) { TPL = t; G = TPL.g; } } catch (e) { logError('The saved room layout could not be used: ' + e.message); }   // before anything is built from it
-  startWorker(); workerGo();
+  startWorker(); workerGo(); if (FP.wantIn || FP.direct) LK.load();      // the pictures are unpacked beside the page's own thread while the rest of this goes on
   const tm = LK.times = {}; LS.set('autoLevel', 1);   // nothing of the 3D view is touched here: that begins when he goes in (worldGo, start.js)
   /*@dev*/ if (devOn) setDev(true); /*@/dev*/
   const saved = (hot && hot.recipe) ? hot : LS.get('state', null);

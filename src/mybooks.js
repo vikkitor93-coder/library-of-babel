@@ -289,7 +289,7 @@ const MyB = (function () {
   async function fromBook(b) { // the book that is open in the reader
     let c = b.c; if (!c && b.where) c = await b.where.catch(() => null);
     if (b.fb) return { id: b.fb.id, title: b.fb.title, by: b.fb.by, lang: b.fb.lang, B: b.fb, str: b.fb.str, c };
-    const words = b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40)).replace(/\s+/g, ' ').trim() : '';
+    const words = b.runs.length ? SCRIPTS.head(BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40))).replace(/\s+/g, ' ').trim() : '';
     return { id: 'book' + (c ? '-s' + (c.shelf + 1) + '-b' + (c.vol + 1) : ''), title: b.name || words || (c ? 'Shelf ' + (c.shelf + 1) + ', book ' + (c.vol + 1) : 'A book of the library'), content: b.content, c };
   }
   async function docFor(s, what) {

@@ -22,7 +22,15 @@
   function sign() { if (fp.ready) return; if (fp.isBack) fp.setIn('Go on where you were', fp.wantIn ? 'One moment\u2026' : fp.last && fp.last.line || ''); else fp.setIn(fp.wantIn ? 'Going in, one moment\u2026' : fp.msg, fp.wantIn ? '' : (mouse ? 'Click' : 'Tap') + ' now, you walk in when it is ready'); }
   fp.say = m => { fp.msg = m; const t = $('loadMsg'); if (t) t.textContent = m; sign(); };
   // the two pictures come right after this script (build.py), so that the page stands before they are read
-  fp.pics = o => { fp.pic = o; const h = $('fhPic'), on = () => root.classList.add('pics'); h.classList.remove('hidden'); h.src = o.hall; if (h.decode) h.decode().then(on, on); else h.onload = on; $('fhLob').src = o.lobby; fp.home(); };
+  fp.pics = o => { fp.shots = o; $('fhLob').src = o.lobby; fp.hall(); };
+  // the hall, with somebody at the railing, or without anybody when "People in the library" is off: then the piece behind her (hall-empty.webp, at NOBODY) is laid over the picture
+  const NOBODY = [736, 420], show = src => { fp.pic = { hall: src, lobby: fp.shots.lobby }; const h = $('fhPic'), on = () => root.classList.add('pics'); h.classList.remove('hidden'); if (h.src !== src) h.src = src; if (h.decode) h.decode().then(on, on); else h.onload = on; fp.home(); };
+  let bare = '';
+  fp.hall = () => {
+    const o = fp.shots, off = () => (fp.get('tweaks', null) || {}).people === false; if (!o) return; if (!off() || !o['hall-empty']) return show(o.hall); if (bare) return show(bare);
+    const load = s => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = s; });
+    Promise.all([load(o.hall), load(o['hall-empty'])]).then(([a, b]) => { const c = document.createElement('canvas'); c.width = a.width; c.height = a.height; const g = c.getContext('2d'); g.drawImage(a, 0, 0); g.drawImage(b, NOBODY[0], NOBODY[1]); bare = c.toDataURL('image/jpeg', 0.88); if (off()) show(bare); }).catch(() => show(o.hall));
+  };
   // ---------- one page at a time, and the phone's back button ----------
   fp.page = (v, o) => {
     o = o || {}; const was = fp.view; fp.view = v; root.classList.toggle('books', v === 'books'); for (const k in PAGES) $(PAGES[k]).classList.toggle('hidden', !fp.on || k !== v); if (!fp.on) return;
@@ -51,4 +59,5 @@
     if (/^(last|library|lobby)$/.test(own) && !(own === 'last' && !fp.isBack)) { fp.direct = own; $('plFirst').classList.remove('hidden'); }
     else if (wait) { fp.late = setTimeout(() => { fp.late = 0; fp.show(); }, 700); fp.on = true; } else fp.show();
   }
+  fp.upAt = performance.now();      // from here on it answers
 }

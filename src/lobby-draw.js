@@ -57,7 +57,7 @@ void main() {
 
 // ---------- the light: taken out of its packed form ----------
 async function ldLight(gi, B) { // -> { V: 2 a corner, L: 2 a dot }
-  const open = async (s, n, w) => { const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)), d = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), o = new Uint8Array(n * 2); for (let c = 0; c < 2; c++) { let v = 0; for (let i = 0; i < n; i++) { v = i % w ? (v + d[c * n + i]) & 255 : d[c * n + i]; o[i * 2 + c] = v; } } return o; };
+  const open = async (s, n, w) => { const u = b64u8(s); await lobBreath(); const d = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), o = new Uint8Array(n * 2); for (let c = 0; c < 2; c++) { let v = 0; for (let i = 0; i < n; i++) { if ((i & 32767) === 32767) await lobBreath(); v = i % w ? (v + d[c * n + i]) & 255 : d[c * n + i]; o[i * 2 + c] = v; } } return o; };
   if (!gi || gi.nv !== B.nv || typeof DecompressionStream === 'undefined') return { V: new Uint8Array(B.nv * 2).fill(120), L: new Uint8Array(B.LM.W * B.LM.H * 2).fill(120) };
   return { V: await open(gi.V, B.nv, 3), L: await open(gi.L, B.LM.W * B.LM.H, B.LM.W) };
 }
@@ -78,6 +78,10 @@ function ldSign(g, q, text) {
     [...t].forEach((c, i) => { g.fillStyle = 'rgba(255,255,255,.9)'; g.fillText(c, at + px * 0.014, yy + px * 0.03); g.fillStyle = '#2b2a29'; g.fillText(c, at, yy); at += W[i] + sp; });
   } else if (q.style === 'shade') { // the soft dark edge under a book
     const id = g.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = Math.max(0, Math.abs((i + 0.5) / w - 0.5) - 0.30) / 0.17, v = Math.max(0, Math.abs((j + 0.5) / h - 0.5) - 0.30) / 0.17, d = Math.max(0, 1 - Math.hypot(u, v)); id.data[(j * w + i) * 4 + 3] = 150 * d * d; } g.putImageData(id, x, y);
+  } else if (q.style === 'tome') { // the name on the back of a dictionary: a dark red label, ivory letters, read from below upwards
+    if (a) { const L = text.a2 ? [a, text.a2] : [a]; g.fillStyle = '#5e1f1b'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(233,203,140,.75)'; g.lineWidth = 1; g.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); g.translate(cx, y + h / 2); g.rotate(-Math.PI / 2); g.fillStyle = '#fbf3df'; L.forEach((t, i) => { const px = ldFit(g, t, h - 12, L.length > 1 ? w * 0.42 : w * 0.62, '500 $px Oswald, "Arial Narrow", sans-serif'); g.fillText(t, 0, (L.length > 1 ? (i - 0.5) * w * 0.42 : 0) + px * 0.36); }); }
+  } else if (q.style === 'edge') { // the edge of a shelf: names of continents, each where its languages begin
+    for (const [u, t] of text.names || []) { const px = ldFit(g, t.toUpperCase(), w, h * 0.92, '600 $px Oswald, "Arial Narrow", sans-serif'); g.textAlign = 'left'; g.fillStyle = '#2b2a29'; g.fillText(t.toUpperCase(), x + u * w + 3, y + h * 0.5 + px * 0.36); }
   } else if (q.style === 'key') { g.fillStyle = '#1b1a19'; ldFit(g, a, w * 0.8, h * 0.78, '500 $px Oswald, sans-serif'); g.fillText(a, cx, y + h * 0.78); }
   else if (q.style === 'drawing') { // a page of letters that make a picture
     g.fillStyle = '#fffcf4'; g.fillRect(x, y, w, h); const R = text.rows || [], n = R.length || 1, cw = (w - 16) / 80, ch = (h - 16) / n; g.fillStyle = '#231b13'; g.font = Math.round(ch * 1.02) + 'px "Xanh Mono", monospace'; g.textAlign = 'center';
