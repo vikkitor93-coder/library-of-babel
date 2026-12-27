@@ -209,7 +209,7 @@ function setBook(set, i, x, y, z, q) { _bm.compose(_c1.set(x, y, z), q, _one).mu
 function shadeMesh(cap) {
   const W = BSZ[0] * 2 + 0.12, D = BSZ[2] * 2 + 0.12, c = document.createElement('canvas'), w = c.width = 48, h = c.height = 64, g = c.getContext('2d'), im = g.createImageData(w, h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const d = Math.min(1, Math.hypot(Math.max(0, Math.abs((i + 0.5) / w - 0.5) * W - BSZ[0]), Math.max(0, Math.abs((j + 0.5) / h - 0.5) * D - BSZ[2])) / 0.055); im.data[(j * w + i) * 4 + 3] = 150 * (1 - d) * (1 - d); }
-  g.putImageData(im, 0, 0); const mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: new THREE.CanvasTexture(c), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '' });
+  g.putImageData(im, 0, 0); const mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: new THREE.CanvasTexture(c), polygonOffset: true, polygonOffsetFactor: -0.6, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '' });
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), mt, cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.raycast = () => { }; return m;
 }
 function shadeAt(x, y, z, ry, w) { const b = y - BH, H = G.floorH, up = b - Math.round(b / H) * H, m = LOOSE.shade; if (Math.abs(up) > 0.05 || m.count >= m.instanceMatrix.count) return; m.setMatrixAt(m.count++, _bm.compose(_c1.set(x, b + 0.003, z), flatQ(ry, 1, _q1), w ? _c2.set(w, 1, 1) : _one)); }
