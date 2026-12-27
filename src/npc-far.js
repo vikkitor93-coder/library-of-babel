@@ -9,7 +9,7 @@
 // a room fade in when its plans are ready.
 // =====================================================================
 const FARP = { on: true, seams: false, mesh: null, cap: 1500, budget: 0.4, list: [], queue: [], cur: null, cam: null, frame: 0, pass: 0, n: 0, ms: 0, msPlan: 0, rooms: 0, planned: 0, maxFloors: 80, maxSegs: 20, minPx: 1.2, maxRooms: 300, roomMap: new Map(), passMs: 0.35 };
-const FARP_POSE = { stand: 0, walk: 1, read: 2, lean: 3, dangle: 4, readSit: 5, kiosk: 0, fountain: 2 };   // others are behind the wall (bath, sink, stairs, sleep)
+const FARP_POSE = { stand: 0, walk: 1, read: 2, lean: 3, dangle: 4, readSit: 5, kiosk: 0, fountain: 2, search: 0 };   // others are behind the wall (bath, sink, stairs, sleep)
 // the picture of the poses: 8 cells of 64 x 128 px, 64 px a metre, the feet 0.1 m above the bottom (sitting on the edge: the floor 0.75 m above it).
 // R = smock, G = skin, B = hair (each with its shade), A = cover. The shader puts in the colours
 function farpAtlas() {

@@ -25,14 +25,15 @@
 ^src/foot\.js$                          : door
 ^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
 ^test/popkit\.js$                       : pop
-^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc people-off r3 lod lobby-mirror-pack
+^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc npc-throw people-off r3 lod lobby-mirror-pack
+^src/npc-throw\.js$                    : npc-throw npc carry
 ^src/npc-far\.js$                      : lod people-off
 ^src/edges\.js$                        : edges ends bottom endwall endcap
 ^src/physics\.js$                      : fall railjump jumpcurve bottom-near edges-walls run
 ^src/fall-fast\.js$                    : fallfast bottom-near immersive-fall
 ^src/safe\.js$                         : bottom-far moire endwall-phone
 ^src/interact\.js$                     : run books-clear lens carry titles notes
-^src/carry\.js$                        : carry
+^src/carry\.js$                        : carry npc-throw
 ^src/play\.js$                         : ui run lens pinch jumpcurve
 ^src/sound\.js$                        : sound
 ^src/(books|voice)\.js$                : ui easyread titles pinch

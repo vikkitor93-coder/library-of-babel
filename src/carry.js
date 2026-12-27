@@ -60,7 +60,7 @@ function slotState(si, fi, side, shelf, vol) {
 }
 // the same for a place given by its floor and segment (the shelf panel)
 function slotOf(c, vol) { const [df, ds] = offsetOf(c); return Math.abs(df) <= 1 && Math.abs(ds) <= 1 ? slotState(ds, df, c.side, c.shelf, vol) : {}; }
-const gapText = (q, vol) => 'Empty. Book ' + BM.fmtInt(vol + 1) + ' is out.' + (q.who ? q.who.lying ? ' ' + q.who.p.name + ' left it on the floor.' : ' ' + q.who.p.name + ' is reading it.' : '');
+const gapText = (q, vol) => 'Empty. Book ' + BM.fmtInt(vol + 1) + ' is out.' + (q.who ? q.who.fell ? ' ' + q.who.p.name + ' threw it into the chasm.' : q.who.thrown && q.who.lying ? ' ' + q.who.p.name + ' threw it on the floor.' : q.who.lying ? ' ' + q.who.p.name + ' left it on the floor.' : ' ' + q.who.p.name + ' is reading it.' : '');
 
 // ---------- the books you carry ----------
 const CARRY = { list: [], cur: 0 };   // cur: the one in your hand (food or another thing goes in the hand instead: then all books are on your arm)
@@ -222,7 +222,7 @@ function shadeMesh(cap) {
 function shadeAt(x, y, z, ry) { const b = y - BH, H = G.floorH, up = b - Math.round(b / H) * H, m = LOOSE.shade; if (Math.abs(up) > 0.05 || m.count >= LOOSE.set.cap) return; m.setMatrixAt(m.count++, _bm.compose(_c1.set(x, b + 0.003, z), flatQ(ry, 1, _q1), _one)); }
 function looseDraw() { // the books lying about near here, and those in the air
   if (!overlay || !scene3) return; LOOSE.dirty = false; const L = []; for (const e of CELLS.values()) if (Math.abs(e.ds) <= 1 && Math.abs(e.df) <= 14) for (const it of e.items) if (it.kind === 'book' && (Math.abs(e.df) <= 6 || !it.rest)) L.push(it, e);
-  const left = NB.out.filter(b => b.lying), m = L.length / 2, n = m + left.length; if (!n && !LOOSE.set) return; if (!LOOSE.set || LOOSE.set.cap < n) { if (LOOSE.set && LOOSE.set.g.parent) LOOSE.set.g.parent.remove(LOOSE.set.g); if (LOOSE.shade) LOOSE.shade.geometry.dispose(); LOOSE.set = bookSet(Math.max(64, n * 2)); LOOSE.shade = shadeMesh(LOOSE.set.cap); LOOSE.set.g.add(LOOSE.shade); }
+  const left = NB.out.filter(b => b.lying), m = L.length / 2, n = m + left.length; if (!n && !LOOSE.set && !THROW.near) return; if (!LOOSE.set || LOOSE.set.cap < n) { if (LOOSE.set && LOOSE.set.g.parent) LOOSE.set.g.parent.remove(LOOSE.set.g); if (LOOSE.shade) LOOSE.shade.geometry.dispose(); LOOSE.set = bookSet(Math.max(64, n * 2)); LOOSE.shade = shadeMesh(LOOSE.set.cap); LOOSE.set.g.add(LOOSE.shade); }
   LOOSE.shade.count = 0;
   if (LOOSE.set.g.parent !== overlay) overlay.add(LOOSE.set.g);
   left.forEach((b, i) => { setBook(LOOSE.set, m + i, b.at[0], b.at[1], b.at[2], flatQ(b.ry, 1, _q1)); shadeAt(b.at[0], b.at[1], b.at[2], b.ry); });   // those that people left on the floor

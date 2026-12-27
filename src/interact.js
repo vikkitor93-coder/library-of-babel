@@ -292,7 +292,7 @@ function quickAct(i) { // the number keys, without opening the list
 }
 const hasKeys = () => !!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches);
 function aimTitle(r) { // the first line of the label: what you aim at
-  if (r.person) { const b = NB.out.find(b => b.p === r.person && !b.lying); return r.person.name + ', ' + (b && /^reading/.test(r.person.doing) ? 'reading ' + bookNo(b) + ' of shelf ' + (b.shelf + 1) : r.person.doing); }
+  if (r.person) { const b = NB.out.find(b => b.p === r.person && !b.lying && !b.fell); return r.person.name + ', ' + (b && /^(reading|looking for)/.test(r.person.doing) ? 'reading ' + bookNo(b) + ' of shelf ' + (b.shelf + 1) : r.person.doing); }
   if (r.item) { const it = r.item; return it.kind === 'food' ? it.name : it.kind === 'book' ? it.left ? 'Book left by ' + it.left.p.name : cap1(bookNo(it.book)) + ', shelf ' + (it.book.shelf + 1) : 'Something'; }
   if (r.books) { if (r.empty) return 'Empty shelf'; const c = r.cell, q = slotState(c.si, c.fi, c.side, r.shelf, r.slot); return q.gap ? gapText(q, r.slot) : 'Shelf ' + (r.shelf + 1) + (q.stray ? ', place ' + BM.fmtInt(r.slot + 1) + ': a stray book' : ', book ' + BM.fmtInt(r.slot + 1)); }
   return r.o ? r.o.name : '';
