@@ -25,7 +25,8 @@ const strBytes = s => { const x = new Uint8Array(BM.N); for (let i = 0; i < BM.N
 // is this one of the books of the shelf? Their title page is nearly empty; then the whole text is compared
 async function frontKnow(content) {
   let n = 0; for (let i = 0; i < BM.PAGE; i++) if (!content[i]) n++; if (n < 2300) return null; const head = BM.textOf(content, 0, BM.PAGE);
-  for (const it of FP.all()) { if (!/^(book|life|own)$/.test(it.kind) || it.kind === 'life' && !FP.life) continue; for (const e of it.ed) try { if (FP.titlePage(it, e) !== head) continue; const B = await FP.book(it.id, e.lang); let i = BM.PAGE; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } } return null;
+  for (const it of FP.all()) { if (!/^(book|life|own)$/.test(it.kind) || it.kind === 'life' && !FP.life) continue; for (const e of it.ed) try { if (FP.titlePage(it, e) !== head) continue; const B = await FP.book(it.id, e.lang); let i = BM.PAGE; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } }
+  const d = DICT.byTitle(head); if (d) try { const B = await FP.book(d, 'en'); let i = 0; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } return null;
 }
 
 // ---------- the reading view: one column of real letters, drawn from the 410 pages; the page view stays one tap away ----------
@@ -68,26 +69,26 @@ function plainFlow(B) {
 }
 function plainHTML(b, m, runs) { // the letters exactly as they are, with the page mark and the marked passage
   let o = m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join(''), from = 0, was = false;
-  const put = to => { const s = esc(b.t.slice(from, to)); o += was ? '<mark>' + s + '</mark>' : s; from = to; };
+  const put = to => { const s = SCRIPTS.html(b.t.slice(from, to), esc); o += was ? '<mark>' + s + '</mark>' : s; from = to; };
   if (runs.length) for (let i = 0; i < b.at.length; i++) { const on = runs.some(r => b.at[i] >= r[0] && b.at[i] < r[1]); if (on !== was) { put(i); was = on; } }
   put(b.t.length); return o;
 }
 function flowMake(B) { // blocks, the pages that begin in each, running lengths; a book whose parts stand on scattered pages (@page) is read part by part
-  if (B.flow) return B.flow; const F = B.flow = B.raw ? plainFlow(B) : frontFlow(B.str, B.first, B.last, B.src), n = F.blocks.length; F.cum = new Float64Array(n + 1); F.marks = new Map(); F.blocks.forEach((b, i) => { F.cum[i + 1] = F.cum[i] + b.t.length + 20; });
+  if (B.flow) return B.flow; const F = B.flow = B.raw ? plainFlow(B) : B.mkFlow ? B.mkFlow() : frontFlow(B.str, B.first, B.last, B.src), n = F.blocks.length; F.cum = new Float64Array(n + 1); F.marks = new Map(); F.blocks.forEach((b, i) => { F.cum[i + 1] = F.cum[i] + b.t.length + 20; });
   for (const q of F.pages) { if (!F.marks.has(q.b)) F.marks.set(q.b, []); F.marks.get(q.b).push(q); }
   const at = B.fill === 'noise' ? [...String(B.src).matchAll(/^@page +(\d+)/gm)].map(m => m[1] - 1) : [], cut = [0]; for (const p of at) { const q = F.pages.find(x => x.p === p); if (q && q.b && !q.c) cut.push(q.b); } cut.sort((a, b) => a - b); F.sec = [...new Set(cut)].map((b0, i, a) => ({ b0, b1: i + 1 < a.length ? a[i + 1] : n })).filter(s => s.b1 > s.b0); return F;
 }
 const secOf = (F, b) => Math.max(0, F.sec.findIndex(s => b >= s.b0 && b < s.b1));
 function rich(t, marks, B) { // letters -> html, with page marks and tappable page numbers
   const refs = pageRefs(t, B), cuts = [0, t.length]; marks.forEach(q => cuts.push(q.c)); refs.forEach(r => cuts.push(r.s, r.e)); const C = [...new Set(cuts)].filter(c => c >= 0 && c <= t.length).sort((a, b) => a - b); let o = '', open = false;
-  C.forEach((c, i) => { if (open && refs.some(r => r.e === c)) { o += '</a>'; open = false; } for (const q of marks) if (q.c === c) o += `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`; const r = refs.find(x => x.s === c); if (r) { o += `<a data-p="${r.p}" role="link" tabindex="0">`; open = true; } if (i + 1 < C.length) o += esc(typo(t.slice(c, C[i + 1]), t[c - 1], B.lang)); });
+  C.forEach((c, i) => { if (open && refs.some(r => r.e === c)) { o += '</a>'; open = false; } for (const q of marks) if (q.c === c) o += `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`; const r = refs.find(x => x.s === c); if (r) { o += `<a data-p="${r.p}" role="link" tabindex="0">`; open = true; } if (i + 1 < C.length) o += SCRIPTS.html(t.slice(c, C[i + 1]), s => esc(typo(s, t[c - 1], B.lang))); });
   return o + (open ? '</a>' : '');
 }
 function blockHTML(F, i, B) {
   const b = F.blocks[i], m = F.marks.get(i) || [], a = `data-b="${i}"`;
   if (b.toc) return `<div class="toc" ${a}>${m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join('')}${b.toc.map(e => `<a data-p="${e.p}" role="link" tabindex="0"><span>${esc(typo(e.t, '', B.lang))}</span><b>${e.p + 1}</b></a>`).join('')}</div>`;
   if (B.raw) return `<p${b.k === 'p' ? '' : ` class="${b.k}"`} ${a}>${plainHTML(b, m, B.of.runs)}</p>`;
-  let x = rich(b.t, m, B); if (B.id === 'life') x = x.replace('findahelpline.com', '<a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a>');   // the quiet page (LIFE.care): the one address in a book that leads out of the library
+  let x = b.h ? '<b>' + rich(b.t.slice(0, b.h), m, B) + '</b>' + rich(b.t.slice(b.h), [], B) : rich(b.t, m, B); if (B.id === 'life') x = x.replace('findahelpline.com', '<a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a>');   // the quiet page (LIFE.care): the one address in a book that leads out of the library
   return b.k === 'h' ? `<h3 ${a}>${x}</h3>` : b.k === 'b' ? `<p class="b" ${a}>${m.map(q => `<i class="pm" id="pm${q.p}" aria-hidden="true">${q.p + 1}</i>`).join('')}*&ensp;*&ensp;*</p>` : `<p${b.k === 'p' ? '' : ` class="${b.k}"`} ${a}>${x}</p>`;
 }
 function flowDraw(sec) {
@@ -96,7 +97,7 @@ function flowDraw(sec) {
   for (let i = S.b0; i < S.b1; i++) { part += blockHTML(F, i, B); len += (Math.ceil(F.blocks[i].t.length / per) + 0.3 + (F.blocks[i].k === 'p' ? 0 : 1)) * lh; if (++n >= 16 || len > 1500) shut(); } shut();   // the browser lays out only the parts near the screen (content-visibility)
   const from = FP.item(B.id), by = [B.ed.by, B.ed.year].filter(Boolean).join(', '), left = BM.PAGES - 1 - B.last, one = F.sec.length < 2, care = B.id === 'life' && LIFE.care(FP.life || {});   // care: nothing about empty pages under the quiet page
   $('flowText').innerHTML = (sec === 0 && B.title ? `<header><h2>${esc(typo(B.title, '', B.lang))}</h2>${by ? `<p>${esc(by)}</p>` : ''}</header>` : '') + h + `<footer>${one && !care ? `<p>${B.kind === 'row' ? 'That was the end of this volume. The rest of the book is noise.' : left > 1 ? `The other ${left} pages of this book are empty.` : 'That was the last page.'}</p>` : ''}${B.ed.credit && one ? `<p>${esc(B.ed.credit)}</p>` : ''}</footer>`;
-  RV.drawn = b; $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); $('flowText').classList.toggle('raw', !!B.raw); RV.end = one;
+  RV.drawn = b; if (WD.on) wdShut(); if (SK.on) setTimeout(skFlow, 0); wdDrawn(); $('flowText').lang = B.lang || ''; flowEl.classList.toggle('game', !one); $('flowText').classList.toggle('raw', !!B.raw); RV.end = one;
 }
 function flowLook() { flowEl.style.setProperty('--fs', RV.size + 'px'); const h = new Date().getHours(), night = RV.paper ? RV.paper === 'dark' : h >= 21 || h < 6; $('reader').classList.toggle('dim', night); $('rPaper').setAttribute('aria-label', night ? 'Light paper' : 'Dark paper'); $('rPaper').setAttribute('aria-pressed', night); const i = RV.sizes.indexOf(RV.size); $('rLess').disabled = i === 0; $('rMoreL').disabled = i === RV.sizes.length - 1; }
 function readerMode(flow) {
@@ -165,8 +166,11 @@ let flipT = 0; const flipStop = () => { clearInterval(flipT); flipT = 0; if (st.
 function flipBook(b) { if (flipT) { flipStop(); return; } $('rView').textContent = 'Stop'; if (b.page === BM.PAGES - 1) showPage(0); flipT = setInterval(() => { if (st.book !== b || b.page === BM.PAGES - 1 || $('reader').classList.contains('hidden')) flipStop(); else showPage(b.page + 1); }, 83); }
 // a tapped page number: go there, and remember where he came from
 function followRef(p) { const b = st.book; if (!b) return; zoomOff(); b.trail.push(RV.on ? Object.assign({ flow: 1, sec: RV.sec, p: RV.p }, flowAt(paperTop() + 4)) : { p: b.page }); if (b.trail.length > 200) b.trail.shift(); if (!RV.on) showPage(p, true); else if (!flowPage(p)) { readerMode(false); showPage(p); } trailShow(); }
-function trailShow() { const b = st.book, t = b && b.trail && b.trail[b.trail.length - 1]; $('rTrail').classList.toggle('hidden', !t); if (t) $('rTrailT').textContent = 'Back to page ' + (t.p + 1); }
-$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; zoomOff(); if (t.flow) { if (!RV.on) { RV.b = b; readerMode(true); } flowSure(t.sec, t.b); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } trailShow(); };
+function trailShow() { const b = st.book, t = b && b.trail && b.trail[b.trail.length - 1]; $('rTrail').classList.toggle('hidden', !t); if (t) $('rTrailT').textContent = t.book ? 'Back to ' + (t.book.name || t.book.fb && t.book.fb.title || 'the book').slice(0, 26) : 'Back to page ' + (t.p + 1); }
+function trailGo(t) {
+  if (t.book) { const b = t.book; showBook(b, { real: true }); b.trail = t.trail; if (t.flow) { flowOpen(b, {}); flowSure(t.sec, t.b); flowTo(t.b, t.f); } else showPage(t.p); return; }   // another book lay open before this one (word.js: the dictionary)
+  zoomOff(); if (t.flow) { if (!RV.on) { RV.b = st.book; readerMode(true); } flowSure(t.sec, t.b); flowTo(t.b, t.f); } else { if (RV.on) readerMode(false); showPage(t.p, true); } }
+$('rTrail').onclick = () => { const b = st.book, t = b && b.trail.pop(); if (!t) return; trailGo(t); trailShow(); };
 // a finger is wider than a word: the nearest page number within reach counts
 function tapRef(box, e) { let best = null, d = 24; for (const a of box.querySelectorAll('a[data-p]')) for (const r of a.getClientRects()) { const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), k = Math.hypot(dx, dy); if (k < d) { d = k; best = a; } } if (best) followRef(+best.dataset.p); return !!best; }
 flowEl.addEventListener('click', e => { if (e.target.closest('button, a[href]') || String(getSelection()).length) return; tapRef(flowEl, e); }); $('page').addEventListener('click', e => { if (st.book && st.book.fb) tapRef($('page'), e); });
@@ -179,7 +183,7 @@ async function frontRead(id, lang, opt) {
   try {
     if (it.code || it.find) { const ref = await refFor(it); if (ref.w && FP.item(ref.w[0])) return frontRead(ref.w[0], ref.w[1], { page: ref.page }); const c = await withWork('Finding the book\u2026', () => frontCoords(id), 20000); await openBookAt(c, { page: ref.page || 0, recipe: c.r }); if (st.book) { st.book.name = it.slip; readerHead(); } return; }
     if (it.make) { const s = it.make(); b = { c: null, content: strBytes(s), runs: [], page: 0, why: null, set: null, fb: null, any: it.id === 'flip' ? 'flip' : 'any', name: it.ed[0].title, recipe: { b: { k: 'c', id }, df: 0, ds: 0 } }; }
-    else { const B = it.kind === 'row' ? await withWork('Finding the book\u2026', () => FP.book(id, lang), 20000) : await FP.book(id, lang); b = { c: null, runs: [], page: 0, why: null, set: it.kind === 'row' ? { vols: FP.serOf(it.ser), k: it.k - 1, ser: it.ser } : null, fb: B, recipe: frontRecipe(B.id, B.lang) }; let x = null; Object.defineProperty(b, 'content', { get: () => x || (x = strBytes(B.str)) }); }
+    else { const B = it.kind === 'row' || it.kind === 'dict' ? await withWork(it.kind === 'dict' ? 'Fetching the volume\u2026' : 'Finding the book\u2026', () => FP.book(id, lang), 40000) : await FP.book(id, lang); b = { c: null, runs: [], page: 0, why: null, set: it.kind === 'row' ? { vols: FP.serOf(it.ser), k: it.k - 1, ser: it.ser } : null, fb: B, recipe: frontRecipe(B.id, B.lang) }; let x = null; Object.defineProperty(b, 'content', { get: () => x || (x = strBytes(B.str)) }); }
   } catch (e) { if (!e.cancelled) toast('This book could not be opened: ' + e.message, 4000); return; }
   showBook(b, opt); RV.ms = Math.round(performance.now() - t0); placeLater(b, frontCoords(id, lang)); recEvent('front', id);
 }
@@ -240,7 +244,7 @@ $('mCopy').onclick = async () => { const b = st.book; try { if (!b.c && !b.fb) a
 $('mPut').onclick = async () => { const b = st.book; let ref; try { if (!b.c) await b.where; ref = refOf(b); } catch (e) { } if (!ref) { toast('Its place is not known yet.'); return; } const first = b.name || b.fb && b.fb.title || (b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40)).replace(/\s+/g, ' ').trim() : '') || 'Book ' + BM.fmtInt(b.c.vol + 1);
   goBack(); const name = await ask({ head: 'Put with the books worth reading', text: 'It gets a slip among the curiosities, on this device. What should the slip say?', value: first.slice(0, 40), yes: 'Put it there' }); if (!name) return; const f = { id: 'find' + Date.now().toString(36), name, ref, note: (b.runs.length || b.fb || b.name ? '' : 'You put it here. ') + 'It opens at page ' + (ref.page + 1) + '.', at: Date.now() }; MyB.addFind(f); };
 $('mWalk').onclick = () => { const b = st.book; if (!b) return; const n = b.name || (b.fb ? b.fb.title : ''); Promise.all([b.c ? b.c : withWork('Finding its place\u2026', () => b.where, 20000), b.fb ? otherVolumes(b.fb.id) : b.set ? b.set.vols.filter((_, i) => i !== b.set.k).map(v => v.coords) : []]).then(([c, more]) => standBefore(Object.assign({}, c, { r: b.recipe || c.r }), n, more)).catch(e => { if (!e.cancelled) toast('Its place could not be found.'); }); };
-$('mText').onclick = () => { const b = st.book, p = readerPage(b); goBack(); copyText(BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE).match(/.{80}/g).join('\n'), 'Page ' + (p + 1)); };
+$('mText').onclick = () => { const b = st.book, p = readerPage(b); goBack(); copyText(BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE).match(/.{80}/g).map(l => SCRIPTS.show() ? SCRIPTS.text(l) : l).join('\n'), 'Page ' + (p + 1)); };
 $('mToc').onclick = () => { const b = st.book; $('tocList').innerHTML = b.fb.toc.map(e => `<button type="button" data-p="${e.p}"><span>${esc(typo(e.t, '', b.fb.lang))}</span><b>${e.p + 1}</b></button>`).join(''); goBack(); openSheet('rToc'); };
 $('tocList').onclick = e => { const t = e.target.closest('[data-p]'); if (!t) return; goBack(); followRef(+t.dataset.p); };
 
@@ -308,6 +312,7 @@ async function frontCheck(say) {
 // dev: a book opened straight into easy read. 'shelf' is a book of noise from a shelf, else one of the front page
 async function devEasy(what) { LS.set('easyread', true); closeAll(); if (what !== 'shelf') { await frontRead('bottle', 'en', { start: true }); return; } await workerUp; const q = (await call('addr', { kind: 'rand', seed: 7 })).coords; await openBookAt({ side: q.side, shelf: q.shelf, vol: q.vol, floor: BM.sNorm(q.floor), seg: BM.sNorm(q.seg) }, { page: 0 }); }
 $('dEasy').onclick = () => devEasy(); $('dSpread').onclick = () => devEasy('shelf').then(() => levelSet(1)); $('dWhole').onclick = () => devEasy('shelf').then(() => levelSet(2)); $('dEasyShelf').onclick = () => devEasy('shelf');
+$('dSeek').onclick = () => devEasy().then(() => skOpen('the bottle')); $('dSeekSet').onclick = async () => { closeAll(); $('fText').value = Array.from({ length: 42000 }, (_, i) => 'Line ' + (i + 1) + ' of a long text that needs three volumes, and in line ' + (i % 997) + ' a sea bird cries.').join(' '); $('fPage').value = 1; openSheet('finder'); await runFind(false); await goFound(); skOpen('sea bird'); SK.all = true; skRun(0); };
 $('dFront').onclick = async () => { const o = $('testOut'); const r = await frontCheck(n => { o.textContent = 'Opening ' + n + '\u2026'; }); o.innerHTML = `<b>${r.filter(x => x.pass).length}/${r.length} books are right</b><br>` + r.map(x => (x.pass ? 'PASS ' : 'FAIL ') + esc(x.name) + (x.info ? ' (' + esc(x.info) + ')' : '')).join('<br>'); };
 window.BabelFront = { FP, RV, WH, get SP() { return SP; }, get WB() { return WB; }, spreadSet, levelSet, easySet, easyBook, t: { openBookAt: (c, o) => openBookAt(c, o), call: (...a) => call(...a), flowMake, showPage, ownPut, closeAll: () => closeAll(), immApply: () => immApply(), sNorm: v => BM.sNorm(v) }, frontCoords, frontRead, frontWalk, frontKnow, frontCheck, frontShow, frontIn, frontAct, codeOf, codeOpen, codeGo, refOf, followRef, flowPage, flowAt, flowWhere, typo, pageRefs, ask, standBefore, get prevPlace() { return prevPlace; } };   // dev and tests
 /*@/dev*/
