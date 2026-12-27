@@ -282,7 +282,7 @@ function frame(now) {
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
   fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
   if (now - aimT > 150 && scene3 && !LATER.names.includes('aim') && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
-  if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else if (!goodRests(now)) { render(); goodDrawn(now); shotTick(now); } }
+  if (!sheetCovers() || mnBare()) { if (sheetOpen() && !ed.on) renderBehind(now); else if (!goodRests(now)) { render(); goodDrawn(now); shotTick(now); } }
   SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;
 }
 // Behind a half-open panel (shelf, note, kiosk) the view may use about a fifth of the graphics chip's time. At full rate a
@@ -467,7 +467,7 @@ function openSheet(id) {
   navStack.push(id); $(id).classList.remove('hidden'); recEvent('open', id);
   if (navStack.length === 1) { try { history.pushState({ babel: 1 }, ''); } catch (e) { } }
   if (input.mouseLook) stopMouseLook();
-  updateHud(false); syncBack();
+  updateHud(false); syncBack(); mnShown(id);
 }
 function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { wdShut(); WD.page = false; skClose(); if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
 function goBack() {
@@ -475,13 +475,13 @@ function goBack() {
   if (navStack[navStack.length - 1] === 'guide' && gdUpOne()) return true;   // the guide: one of its pages up (guide.js)
   const id = navStack.pop(); if (!id) return false; hideSheet(id);
   const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden');
-  updateHud(false); syncBack(); if (prev === 'map') requestAnimationFrame(drawMapAny); return true;
+  updateHud(false); syncBack(); if (prev === 'map') requestAnimationFrame(drawMapAny); if (prev) mnShown(prev, true); return true;
 }
 function closeSheet(id) { // close one panel (and everything above it)
   const i = navStack.indexOf(id);
   if (i < 0) { hideSheet(id); return; }
   while (navStack.length > i) hideSheet(navStack.pop());
-  const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden'); updateHud(false); syncBack();
+  const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden'); updateHud(false); syncBack(); if (prev) mnShown(prev, true);
 }
 function closeAll() { while (navStack.length) hideSheet(navStack.pop()); updateHud(false); }
 function syncBack() { document.querySelectorAll('[data-back]').forEach(b => b.classList.toggle('hidden', navStack.length < 2)); }

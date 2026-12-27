@@ -245,6 +245,14 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 <symbol id="i-guide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.4c-.8.4-1.2 1-1.2 2M12 16.9h.1"/></symbol>
 <symbol id="i-start" viewBox="0 0 24 24"><path d="M5 5v14M19 12H9M13 7.5 8.5 12l4.5 4.5"/></symbol>
 <symbol id="i-use" viewBox="0 0 24 24"><path d="M9.2 13.4V5.3a1.55 1.55 0 0 1 3.1 0v5.2l4.7.9a2.2 2.2 0 0 1 1.8 2.5l-.5 3.4a4 4 0 0 1-4 3.4h-1.7a4.2 4.2 0 0 1-3.3-1.6l-3.6-4.5a1.45 1.45 0 0 1 2.1-2z"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.6h3.6L12.4 5v14l-4.8-4.6H4zM15.6 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></symbol>
+<symbol id="i-me" viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 19.6c.7-4 3.5-5.9 7.2-5.9s6.5 1.9 7.2 5.9"/></symbol>
+<symbol id="i-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 11.2v5M12 7.8v.1"/></symbol>
+<symbol id="i-dials" viewBox="0 0 24 24"><path d="M4 7.5h8.5M17 7.5h3M4 16.5h3M11.5 16.5H20"/><circle cx="14.7" cy="7.5" r="2.2"/><circle cx="9.2" cy="16.5" r="2.2"/></symbol>
+<symbol id="i-net" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4M12 3.8c-4.6 4.7-4.6 11.7 0 16.4M12 3.8c4.6 4.7 4.6 11.7 0 16.4"/></symbol>
+<symbol id="i-go" viewBox="0 0 24 24"><path d="M8 5.5 18.5 12 8 18.5z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5l1.2-4.6L16.3 4.3l3.4 3.4L9.1 18.3zM14 6.6l3.4 3.4"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M5 11.5v8h14v-8M12 15V4.5M8 8.2l4-3.8 4 3.8"/></symbol>
 </defs></svg>
 
 <style>
@@ -471,7 +479,6 @@ body.infront .sheet{z-index:55}
 #tocList button{flex-direction:row;align-items:center;justify-content:space-between;gap:14px;min-height:48px}#tocList button span{font-size:16px;color:var(--ink)}#tocList button b{color:var(--mute)}
 .row.two button{flex:1 1 0;min-height:50px;font-size:17px}.wide{width:100%;min-height:52px;font-size:18px;margin-top:10px}label.f input,label.f textarea{margin-top:5px;color:var(--ink)}
 .lq{display:block;margin:0 0 17px}.lq span{display:block;margin:0 0 6px;font:500 18px/1.3 var(--cond);color:var(--ink)}.lq input,.lq textarea{min-height:52px;font:18px/1.4 var(--mono)}
-#bFront{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:62px;margin:0 0 13px;padding:9px 14px;text-align:left;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 30%,rgba(0,0,0,.16)),#8f5145;border-color:#6b3930;color:#fff}#bFront b{font:500 19px/1.2 var(--cond)}#bFront span{font:400 14px/1.3 var(--cond);color:#ffe9e2}#bFront:active{background:#6f3d34}
 /* ---------- the reading view: paper from edge to edge, the gilt edge of the leaves at the right ---------- */
 #reader{--pp:#fbfaf6;--pt:#1c1b1a;--pm:#7c776c;--pl:#8f3f30;--serif:"Noto Serif",Georgia,"Times New Roman",serif}#reader.dim{--pp:#1b1c21;--pt:#cfc8b9;--pm:#8d8779;--pl:#dda091}
 .sheet>#flow{flex:1;margin:0;overflow:hidden auto;overscroll-behavior:contain;background:linear-gradient(90deg,rgba(40,40,42,.16),rgba(60,60,62,.05) 9px,rgba(0,0,0,0) 26px),var(--pp);color:var(--pt);-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom;outline:0;position:relative}
@@ -808,6 +815,133 @@ body.infront #toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0p
 #gdGhost.thumbR i{animation:gdswipe 2.4s ease-in-out infinite alternate}#gdGhost.thumbL i{animation:gdpush 2.2s ease-in-out infinite alternate}#gdGhost.pinch i{animation:gdapart 1.9s ease-in-out infinite alternate}#gdGhost.pinch i+i{animation-name:gdapart2}
 @keyframes gdswipe{from{transform:translateX(-34px)}to{transform:translateX(30px)}}@keyframes gdpush{from{transform:translateY(16px)}to{transform:translateY(-24px)}}@keyframes gdapart{from{transform:translate(-9px,9px)}to{transform:translate(-30px,30px)}}@keyframes gdapart2{from{transform:translate(9px,-9px)}to{transform:translate(30px,-30px)}}
 body.gdline #hint{display:none}body:is(.falling,.photo,.hanging,.editing) :is(#gdLine,#gdRing,#gdGhost),body:has(:is(#speedShade,#slowBox)) :is(#gdLine,#gdRing,#gdGhost){visibility:hidden}
+/* The escape menu (menu.js): one structure, two looks. The card cabinet is the one it comes with; cards: <html data-menu="cards"> */
+:root{--mnG:url("data:image/webp;base64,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");--mnW:var(--mnG) 0 0/420px 236px,linear-gradient(180deg,#6b2b1d,#53200f 60%,#471a0d);--mnB:linear-gradient(178deg,#f3dcab,#cfa565 26%,#b98f50 60%,#8f6a37)}
+/* ---------- the same in both ---------- */
+.sheet.mn{left:0;right:0;top:0;bottom:0;width:auto;height:auto;margin:0;border-radius:0;overflow:hidden}
+.mn .sh-head{margin:0;gap:4px}.mn .sh-head button>.i{width:22px;height:22px}.mn>.sh-head h2>.i{color:var(--ox)}
+.mn>.sh-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;margin:0;overflow:hidden}.mn>.sh-body>*{flex:none}
+.mn>.sh-body>.mnIn{flex:1 1 auto;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,272px),1fr));gap:18px 26px;align-content:start;padding:5px;margin:0 -5px}
+.mn.rolls .mnIn{overflow:hidden auto}.mn.tight .mnIn{gap:10px 18px}.mn.tight .opt,.mn .off,.mn.tight.solo .mnB h3{display:none}
+.mn.tight .mnAs{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mn.tight .mnA span{display:none}.mn.tight .mnA .i{grid-row:1}.mn.tight .mnA b{font-size:16px}
+/* the library is seen behind the menu, but not its signs and buttons */
+body:has(>.mn:not(.hidden))>:is(#hud,#ctrl,#cross,#aim,#hint,.bar,#stairs,#backBox,#fallBox,#joy,#sleeves,#keepBox,#gdLine,#gdRing,#immHint,#speedBox){visibility:hidden}
+#menu .sh-head [data-back]{display:none}#mnTop{display:flex;align-items:center;gap:8px}
+#hereFull{font:400 13px/1.2 var(--cond);letter-spacing:.015em;white-space:nowrap}#hereFull .l{display:flex;align-items:baseline;gap:14px}#hereFull .l.long{flex-direction:column;gap:3px}#hereFull .l .num-btn{border:0;font-weight:500;font-size:19px;line-height:1.2}#hereFull .num-btn{padding:0}#hereFull .num-btn::before{content:attr(data-l);font-weight:400;font-size:13px;margin-right:6px}#hereFull .num-btn::after{inset:-9px -6px}#hereFull i{font-style:normal;margin:0 .14em}
+#hereFull .long .num-btn{font-size:15px;line-height:1.1}#hereFull .long .num-btn::after{inset:-3px -6px}#hereFull .lobN{font:500 19px/1.2 var(--cond);color:inherit}#hereFull .s{display:flex;gap:8px;margin-top:2px}#hereFull em{font-style:normal;min-width:2.7em;text-align:center}#hereFull .long+.s{display:none}
+#bmHere{display:flex;align-items:center;justify-content:center;gap:7px}#bmHere i{font-style:normal}
+/* blocks */
+.mnB{min-width:0;display:flex;flex-direction:column;gap:8px}.mnB>*{flex:none;margin:0}.mnB>.hidden{display:none}.mnB h3{font:500 17px/1.25 var(--cond);letter-spacing:.02em;padding-bottom:5px;border-bottom:1px solid rgba(110,26,28,.55);color:var(--ink)}
+.mn.tight .mnB{gap:5px}.mn .now,.mn .qmsg{font:400 14px/1.35 var(--cond);letter-spacing:.015em;color:var(--mute);margin:0;overflow-wrap:anywhere}.mn .now:empty{display:none}
+.mnB[data-own]{height:100%;min-height:0}.mnR{flex:1 1 auto!important;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:8px}.mnR>:first-child{margin-top:0}
+.mn button{padding:2px 7px}.mn .pri{font-size:17px}.mn .wide{display:block;width:100%;min-height:46px;font-size:16px;margin:0}.mn select{font-size:16px}
+.mn label.chk{display:flex;align-items:center;gap:10px;min-height:44px;font:400 15px/1.2 var(--cond);letter-spacing:.015em;color:var(--ink);cursor:pointer;margin:0}
+.mnG,#qualSel,#farSel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.mnG.two{grid-template-columns:repeat(2,minmax(0,1fr))}.mnG button,#qualSel button,#farSel button{min-height:46px;line-height:1.1}#farSel small{display:block;font-size:13px;line-height:14px;opacity:.85}#farSel small:empty{display:none}
+.mnG.two .chk.hidden~#bFirstView{grid-column:1/-1}
+.mnA{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:11px;align-items:center;align-content:center;text-align:left;min-height:52px;padding:4px 10px!important}.mnA .i{color:var(--ox);grid-row:1/3}.mnA b{font:500 17px/1.15 var(--cond);letter-spacing:.015em;color:var(--ink)}.mnA span{font:400 13.5px/1.2 var(--cond);color:var(--mute);letter-spacing:.01em}.mnG .mnA{grid-column:1/-1}
+.mnB.mnAs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr));gap:8px;grid-column:1/-1}
+.mnSet{display:flex;align-items:center;gap:8px;font:400 15px/1.2 var(--cond);color:var(--ink)}.mnSet>span{flex:1}.mnSet select{flex:0 1 60%}.mnSet button{flex:0 1 auto;padding:2px 11px;white-space:nowrap}
+#bPhoto{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px}#bPhoto .i{color:var(--brass2)}
+.sld,#sndBox label{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 12px;align-items:center;min-height:44px;font:400 15px/1.2 var(--cond);color:var(--ink)}#sndBox label{grid-template-columns:9.6em minmax(0,1fr) 3em}#sndBox span{grid-column:3;grid-row:1;text-align:right;font-variant-numeric:tabular-nums}#sndBox input{grid-column:2;grid-row:1;width:100%}
+#timeSet .mnG{grid-template-columns:repeat(5,minmax(0,1fr))}.mn #timeSet .mnG button{padding:2px 1px}#timeSet{display:flex;flex-direction:column;gap:7px}#sTime{width:100%}
+#mnRooms .cols,.mn .cols{gap:6px}.mn .cols button{min-height:46px;line-height:1.1}#qtMenu{display:grid;gap:7px}#qtMenu .seg{display:flex}#qtMenu .seg button{flex:1}#qtMenu .qwall{margin:0}#qtMenu .qcell{min-height:46px}#qtMenu .qcell small{font-size:13px}
+.mn input[type=range]{margin:0}
+.mnLine{display:flex;align-items:center;gap:12px;flex:none;border-top:1px solid rgba(110,26,28,.55);padding-top:5px}.mnLine .chk{flex:1}.mnLine .col{display:flex;align-items:center;gap:8px;font:400 15px/1.2 var(--cond)}.mnLine input[type=color]{width:52px}
+.mnCol .mnIn{display:flex!important;flex-direction:column;gap:0!important}#bmList{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:4px}#bmList .bm-row>div{font-size:13.5px}
+#ruleText b{display:block;font:500 19px/1.3 var(--cond);margin-bottom:6px}#ruleText p{margin:5px 0;font-size:15px}
+.mn #keepLine{margin:0}#countRow{margin:0}
+.mn label.f{display:block;flex:none;font-size:14px;margin:0}.mn label.f input{display:block;margin-top:3px}#pfPwBox{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}#pfPwBox.hidden{display:none}#pfPwBox p{grid-column:1/-1}#pfOut:empty,#pfIn:empty{display:none}#pfPlayers{display:grid;gap:6px;max-height:210px;overflow:auto}#pfWork{display:flex;align-items:center;gap:10px;font:400 15px/1.2 var(--cond);padding-top:6px}#pfWork.hidden{display:none}#pfWork p{margin:0}#pfWork progress{flex:1}#profileSheet #pfMsg{margin:6px 0 0;font-size:15px}
+#pfHow,#pfIn{display:grid;gap:6px}#pfHow p,#pfIn p{margin:0}#pfHas td{font-size:15px;line-height:1.3}
+/* tabs */
+.mn:not(.tabs) .mnTabs{display:none}.mn.solo .mnB:not([data-own]) h3{display:none}
+.mnTabs{display:flex;gap:4px;padding:0 2px 9px}.mnTabs button{flex:1 1 0;min-height:44px;padding:2px 4px;font-size:15px;line-height:1.1}.mnTabs button.on{background:var(--ox);color:var(--ivory);border-color:#4a0f11}
+/* the first screen */
+#menu>.sh-body{gap:9px}#mnGo{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;font-size:20px;letter-spacing:.035em}#mnGo .i{width:19px;height:19px}
+#mnTiles{flex:1 1 auto!important;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:7px}.mnT{min-height:0}.mnL{text-align:left}.mnL b{color:var(--ink);font:500 19px/1.15 var(--cond);letter-spacing:.015em}.mnL small{font:400 13.5px/1.35 var(--cond);color:var(--mute);letter-spacing:.01em}.mnL .i{color:var(--ox)}
+#mnFoot{display:flex;align-items:center;gap:4px 14px;font:400 14px/1.2 var(--cond)}#mnFoot button{display:flex;align-items:center;gap:6px;background:none;border-color:transparent;padding:0 3px;font-size:15px;box-shadow:none;white-space:nowrap}#mnFoot .i{width:21px;height:21px}#mnFoot .keys{margin:0 auto;white-space:nowrap}#seedLine{margin-left:auto;font-size:13px;line-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mnFoot .keys+#seedLine{margin-left:auto}
+.mnT:active{filter:brightness(1.12)}
+/* something else lies in the sheet than its own page: paper under it, and a dark head */
+.mn:has(>.sh-body[style*="none"]){background:var(--grain),#ece2cd!important}
+
+/* ---------- the card cabinet ---------- */
+:root:not([data-menu]) .mn{background:linear-gradient(180deg,rgba(14,10,6,.3),rgba(14,10,6,.55));box-shadow:none;padding:calc(var(--st) + 74px) calc(var(--sr) + 9px) calc(var(--sb) + 10px) calc(var(--sl) + 9px)}
+:root:not([data-menu]) .mn>.sh-head{display:contents}
+:root:not([data-menu]) .mn>.sh-head>[data-close],:root:not([data-menu]) #bmHere,:root:not([data-menu]) #hereFull{position:absolute;top:calc(var(--st) + 8px);height:58px;z-index:2;color:var(--ivory);background:var(--plate) padding-box,var(--edge) border-box;border:1px solid transparent;box-shadow:0 2px 10px rgba(10,8,5,.34);font-family:var(--cond)}
+:root:not([data-menu]) .mn>.sh-head>[data-close]{right:calc(var(--sr) + 9px);width:56px;border-radius:0 4px 4px 0;border-left-color:rgba(201,160,99,.4)}:root:not([data-menu]) #bmHere{right:calc(var(--sr) + 64px);width:64px;border-radius:4px 0 0 4px;border-right:0}
+:root:not([data-menu]) :is(#bmHere,.mn [data-close]){flex-direction:column;gap:3px;font-size:13px;line-height:1.1;padding:0}:root:not([data-menu]) :is(#bmHere,.mn [data-close])>.i{color:var(--brass2)}:root:not([data-menu]) #bmHere i{display:none}
+:root:not([data-menu]) #hereFull{left:calc(var(--sl) + 9px);border-radius:4px;padding:0 12px 0 11px;display:flex;flex-direction:column;justify-content:center}:root:not([data-menu]) #hereFull :is(.num-btn,.lobN){color:var(--ivory)}:root:not([data-menu]) #hereFull :is(.num-btn::before,.s){color:var(--ivory2)}:root:not([data-menu]) #hereFull em{color:var(--brass2)}
+:root:not([data-menu]) #menu h2{position:absolute;width:1px;height:1px;overflow:hidden;padding:0;opacity:0}
+/* (the cabinet with something else in the sheet: its plates do not float then, they stand on an ordinary dark head) */
+:root:not([data-menu]) #menu:has(>.sh-body[style*="none"]){padding:0}
+:root:not([data-menu]) #menu:has(>.sh-body[style*="none"])>.sh-head{display:flex;flex:none;margin:0;align-items:stretch;padding:calc(var(--st) + 8px) calc(var(--sr) + 9px) 8px calc(var(--sl) + 9px);background:linear-gradient(180deg,#2b2722,#161412 60%,#100f0e);box-shadow:0 2px 0 var(--brass)}
+:root:not([data-menu]) #menu:has(>.sh-body[style*="none"]) #mnTop{flex:1;justify-content:space-between;align-items:stretch;gap:0}
+:root:not([data-menu]) #menu:has(>.sh-body[style*="none"]) :is(#hereFull,#bmHere,.sh-head>[data-close]){position:static;flex:none;height:54px;margin:0}
+/* the cabinet: cornice, eight drawers, plinth */
+:root:not([data-menu]) #menu>.sh-body{margin:9px 4px 0;padding:10px 9px 0;background:var(--mnW);border-radius:3px;box-shadow:3px 0 3px -1px rgba(255,190,150,.16) inset,-3px 0 4px -1px rgba(0,0,0,.4) inset,0 12px 26px rgba(10,5,2,.6);overflow:visible;position:relative}
+:root:not([data-menu]) #menu>.sh-body::before{content:"";position:absolute;left:-4px;right:-4px;top:-9px;height:13px;border-radius:3px 3px 0 0;background:var(--mnW);box-shadow:0 1px 0 rgba(255,205,160,.4) inset,0 -4px 5px rgba(0,0,0,.35) inset,0 6px 6px -3px rgba(0,0,0,.6)}
+:root:not([data-menu]) #mnGo{position:relative;background:var(--mnB);color:#24170a;border:1px solid #5b4020;box-shadow:0 1px 0 rgba(255,246,216,.8) inset,0 2px 4px rgba(0,0,0,.5)}:root:not([data-menu]) #mnGo .i{fill:#24170a}
+:root:not([data-menu]) #mnGo::before,:root:not([data-menu]) #mnGo::after{content:"";position:absolute;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:linear-gradient(135deg,transparent 44%,#4b3416 44% 56%,transparent 56%),radial-gradient(circle at 35% 30%,#f7e3b4,#9a7440);box-shadow:0 1px 1px rgba(0,0,0,.5)}:root:not([data-menu]) #mnGo::before{left:12px}:root:not([data-menu]) #mnGo::after{right:12px}
+:root:not([data-menu]) #mnTiles{background:#1d0904;padding:4px;margin:0 -2px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,190,150,.12)}
+:root:not([data-menu]) .mnT{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;border:0;border-radius:2px;padding:0 9px;background:var(--mnW);box-shadow:0 1px 0 rgba(255,205,165,.42) inset,1px 0 0 rgba(255,205,165,.16) inset,0 -2px 0 rgba(0,0,0,.45) inset,0 3px 5px rgba(0,0,0,.6);transition:transform .12s}
+:root:not([data-menu]) .mnT:nth-child(3n+2){background-position:-130px -60px,0 0}:root:not([data-menu]) .mnT:nth-child(3n){background-position:-260px -140px,0 0}
+:root:not([data-menu]) .mnT::before{content:"";position:absolute;inset:6px;border-radius:1px;box-shadow:0 0 0 1px rgba(20,5,0,.5),0 1px 0 1px rgba(255,200,160,.13);pointer-events:none}
+:root:not([data-menu]) .mnT::after{content:"";width:58px;height:21px;flex:none;border-radius:5px 5px 29px 29px/4px 4px 17px 17px;background:linear-gradient(180deg,#8c6733 0 4px,#f0d6a0 5px,#c89c5a 42%,#7e5b2c);box-shadow:0 1px 0 rgba(255,246,216,.6) inset,0 6px 6px rgba(0,0,0,.55),0 0 0 1px rgba(50,30,10,.6)}
+:root:not([data-menu]) .mnL{position:relative;width:100%;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;align-items:center;border:5px solid #c29957;border-color:#dcb97c #b98f50 #94703c #cfa565;border-radius:3px;padding:5px 7px 6px 8px;background:linear-gradient(180deg,#e9dfc6,#fbf5e5 22%,#f5edda);box-shadow:0 1px 3px rgba(40,20,0,.6) inset,0 0 0 1px #5b4020,0 2px 4px rgba(0,0,0,.5)}:root:not([data-menu]) .mnL .i{width:25px;height:25px;grid-row:1/3}:root:not([data-menu]) .mnL small{white-space:nowrap}
+:root:not([data-menu]) #mnFoot{min-height:52px;margin:0 -14px -1px;padding:0 12px;border-radius:0 0 3px 3px;background:var(--mnW);box-shadow:0 1px 0 rgba(255,205,160,.35) inset,0 -6px 9px rgba(0,0,0,.4) inset,0 -4px 6px -2px rgba(0,0,0,.45);color:#f0dcb6}:root:not([data-menu]) #mnFoot button{color:#f7e6c4}:root:not([data-menu]) #mnFoot .i{color:var(--brass2)}
+:root:not([data-menu]) #menu :focus-visible{outline-color:var(--brass2);box-shadow:none}:root:not([data-menu]) .mnT:focus-visible{transform:translateY(3px) scale(1.03);z-index:3;box-shadow:0 1px 0 rgba(255,205,165,.55) inset,0 14px 18px rgba(0,0,0,.75)!important}
+@media (hover:hover) and (pointer:fine){:root:not([data-menu]) .mnT:hover:not(:disabled):not(.on):not(.pri){background-color:transparent;transform:translateY(3px) scale(1.02);z-index:2;box-shadow:0 1px 0 rgba(255,205,165,.55) inset,0 14px 18px rgba(0,0,0,.7),0 0 0 1px var(--brass2)}}
+/* a drawer that is open: its cards, and its front at the bottom with the way back */
+:root:not([data-menu]) .mn:not(#menu)>.sh-head>h2{flex:none;align-self:flex-start;position:relative;z-index:2;display:flex;align-items:center;gap:9px;height:42px;margin:0 0 0 13px;padding:0 18px 0 13px;border-radius:8px 8px 0 0;background:var(--grain),#f8f2e4;color:var(--ink);font:500 20px/1 var(--cond);letter-spacing:.02em;box-shadow:0 -2px 6px rgba(40,20,0,.35);clip-path:inset(-8px -8px 0 -8px);overflow:visible}
+:root:not([data-menu]) .mn:not(#menu)>.sh-body{position:relative;z-index:1;margin:0;padding:14px 14px 10px;border:solid transparent;border-width:0 10px;background:var(--grain) padding-box,linear-gradient(#f8f2e4,#f8f2e4) padding-box,linear-gradient(180deg,#6b2b1d,#471a0d) border-box;box-shadow:0 -4px 0 -14px #e3d7ba,inset 0 1px 0 #fff,0 14px 24px rgba(10,5,2,.5)}
+:root:not([data-menu]) .mn:not(#menu)>.sh-body::before{content:"";position:absolute;z-index:-1;left:200px;right:3px;top:-6px;height:6px;border-radius:7px 7px 0 0;background:linear-gradient(#d8cba9 0 2px,#a8966c 2px 3px,#e3d7ba 3px)}
+:root:not([data-menu]) .mn:not(#menu)::after{content:"";order:3;flex:none;height:58px;margin:0 -4px;border-radius:3px;position:relative;z-index:2;background:var(--mnW);box-shadow:0 1px 0 rgba(255,205,165,.55) inset,0 -3px 0 rgba(0,0,0,.45) inset,0 -7px 12px rgba(20,8,0,.35)}
+:root:not([data-menu]) .mn:not(#menu)>.sh-head>[data-back]{order:4;align-self:center;z-index:3;width:158px;height:46px;margin:-52px 0 6px;padding:0 10px 0 4px;color:var(--ink);font:500 17px/1 var(--cond);border:5px solid #c29957;border-color:#dcb97c #b98f50 #94703c #cfa565;border-radius:3px;background:linear-gradient(180deg,#e9dfc6,#fbf5e5 22%,#f5edda);box-shadow:0 0 0 1px #5b4020,0 2px 4px rgba(0,0,0,.5)}:root:not([data-menu]) .mn>.sh-head>[data-back]>.i{color:var(--ox)}
+:root:not([data-menu]) .mn>.sh-head :focus-visible{outline-color:var(--brass2)}
+:root:not([data-menu]) .mn:has(>.sh-body[style*="none"])>.sh-head{display:flex;margin:-60px 0 6px}
+
+/* ---------- cards ---------- */
+:root[data-menu] .mn{background:var(--grain),linear-gradient(180deg,#f0e7d4,#e9dec7) #ece2cd;padding:0 0 var(--sb)}
+:root[data-menu] .mn>.sh-head{flex-wrap:wrap}:root[data-menu] .mn [data-close]>span{display:none}:root[data-menu] .mn>.sh-head h2>.i{display:none}
+:root[data-menu] .mn:not(#menu) #mnTop{display:none}
+:root[data-menu] #menu{padding-top:58px}:root[data-menu] #menu>.sh-head{position:static}
+:root[data-menu] .mn>.sh-body{padding:12px calc(var(--sr) + 11px) 8px calc(var(--sl) + 11px)}:root[data-menu] .mn .sh-body:last-child{margin-bottom:0}
+:root[data-menu] #menu{padding-top:0}:root[data-menu] #menu>.sh-head>[data-close]{order:1}:root[data-menu] #mnTop{order:2;flex:1 0 100%;margin:6px calc(-6px - var(--sr)) -5px calc(-6px - var(--sl));padding:11px calc(var(--sr) + 11px) 0 calc(var(--sl) + 13px);color:var(--ink);background:var(--grain),#f0e7d4}
+:root[data-menu] #menu>.sh-head{padding-bottom:0;margin-bottom:0;box-shadow:none;background:linear-gradient(180deg,#2b2722,#161412 42px,#100f0e)}:root[data-menu] #mnTop{box-shadow:0 1px 0 var(--brassd) inset,0 -2px 0 var(--brass);padding-bottom:0;max-width:none}
+:root[data-menu] #hereFull{flex:1;color:var(--ink)}:root[data-menu] #hereFull .num-btn{color:var(--ink)}:root[data-menu] #hereFull .s{color:var(--mute);font-size:14px}:root[data-menu] #bmHere{color:var(--ink);background:var(--cardc);border-color:#b7a47c;min-height:46px;padding:2px 13px 2px 9px}:root[data-menu] #bmHere .i{color:var(--ox)}
+:root[data-menu] .mnT{display:flex;padding:7px 13px;border:0;border-radius:3px;background:var(--cardc);box-shadow:0 0 0 1px rgba(150,120,70,.3),0 1px 4px rgba(70,45,15,.24)}:root[data-menu] .mnL{width:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}:root[data-menu] .mnT{align-items:center}
+:root[data-menu] .mnL .i{width:29px;height:29px;margin-bottom:8px}:root[data-menu] .mnL b{width:100%;padding-bottom:5px;margin-bottom:5px;border-bottom:1px solid rgba(110,26,28,.5);font-size:20px}
+:root[data-menu] #mnGo .i{color:var(--brass2)}:root[data-menu] #mnFoot{color:var(--mute)}:root[data-menu] #mnFoot button{color:var(--ink)}:root[data-menu] #mnFoot .i{color:var(--ox)}
+:root[data-menu] .mnB:not(.mnAs){padding:11px 13px 12px;border-radius:3px;background:var(--cardc);box-shadow:0 0 0 1px rgba(150,120,70,.26),0 1px 4px rgba(70,45,15,.2)}:root[data-menu] .mn .mnIn{gap:12px 14px}:root[data-menu] .mnCol #bmList{padding:4px 12px;border-radius:3px;background:var(--cardc);box-shadow:0 0 0 1px rgba(150,120,70,.26),0 1px 4px rgba(70,45,15,.2)}:root[data-menu] .mnLine{border:0}
+:root[data-menu] .mn.tight .mnIn{gap:8px 10px}:root[data-menu] .mn.tight .mnB:not(.mnAs){padding:7px 10px 8px}
+
+/* ---------- less room ---------- */
+@media (max-height:760px){:root:not([data-menu]) .mnT::after{display:none}:root:not([data-menu]) #menu>.sh-body{padding-top:8px;gap:7px}#mnGo{min-height:46px;font-size:18px}:root:not([data-menu]) #mnFoot{min-height:46px}
+:root[data-menu] .mnL{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-content:center}:root[data-menu] .mnL .i{grid-row:1/3;width:25px;height:25px;margin:0}:root[data-menu] .mnL b{border:0;padding:0;margin:0;font-size:18px}:root[data-menu] .mnT{padding:2px 10px}:root[data-menu] #menu>.sh-body{gap:8px;padding-top:9px}}
+@media (max-height:620px){.mnL small{display:none}.mn .mnL .i{grid-row:1!important}:root:not([data-menu]) .mn{padding-top:calc(var(--st) + 60px);padding-bottom:calc(var(--sb) + 4px)}:root:not([data-menu]) :is(#hereFull,#bmHere,.mn>.sh-head>[data-close]){top:calc(var(--st) + 4px);height:50px}:root:not([data-menu]) #menu>.sh-body{gap:6px;padding-top:7px}:root:not([data-menu]) #mnTiles{gap:4px}#mnGo{min-height:44px}:root:not([data-menu]) #mnFoot{min-height:44px}
+/* an open drawer: the way back, its name and Close in one line */
+:root:not([data-menu]) .mn:not(#menu){padding-top:calc(var(--st) + 4px)}:root:not([data-menu]) .mn:not(#menu)::after{display:none}:root:not([data-menu]) .mn:not(#menu)>.sh-head{display:flex;flex:none;gap:6px;min-height:50px;padding:0;background:none;box-shadow:none;margin:0}:root:not([data-menu]) .mn:not(#menu)>.sh-head>[data-back]{order:0;width:auto;margin:0 0 4px;padding:0 9px 0 2px}:root:not([data-menu]) .mn:not(#menu)>.sh-head>h2{margin:0;align-self:flex-end;font-size:18px;height:44px}
+:root:not([data-menu]) .mn:not(#menu)>.sh-head>#mnTop{margin-left:auto;gap:0}:root:not([data-menu]) .mn:not(#menu) :is(#hereFull,#bmHere,[data-close]){position:static;flex:none;height:46px;margin-bottom:4px}:root:not([data-menu]) .mn:not(#menu) #hereFull{display:none}:root:not([data-menu]) .mn:not(#menu)>.sh-body::before{display:none}:root:not([data-menu]) .mn:not(#menu)>.sh-body{padding:9px 9px 7px;border-width:0 5px 5px}.mnTabs{padding-bottom:7px}}
+@media (max-height:620px) and (max-width:360px){:root:not([data-menu]) .mn:not(#menu) #bmHere{display:none}:root:not([data-menu]) .mn:not(#menu) [data-close]{margin-left:auto;border-radius:4px;border-left-color:transparent}:root:not([data-menu]) .mn:not(#menu)>.sh-head>#mnTop{margin:0}}
+@media (max-width:370px){.mn button{padding:2px 5px}#mnFoot{gap:4px 4px}#mnFoot button{font-size:14px;gap:4px}#seedLine{letter-spacing:0}#hereFull .l{gap:10px}#hereFull .l .num-btn{font-size:17px}#hereFull .long .num-btn{font-size:14px;letter-spacing:0}#hereFull .long .num-btn::before{margin-right:4px}#bmHere i{display:none}.mnTabs button{font-size:14px}:root:not([data-menu]) .mnT{padding:0 6px}:root:not([data-menu]) .mnL{padding-left:6px;column-gap:7px;border-width:4px}.mnL b{font-size:17px}.mnL small{font-size:13px;letter-spacing:0}:root:not([data-menu]) .mnL .i{width:22px;height:22px}:root:not([data-menu]) #hereFull{padding:0 7px}:root:not([data-menu]) .mn>.sh-head>[data-close]{width:46px}:root:not([data-menu]) #bmHere{width:55px;right:calc(var(--sr) + 54px)}:root:not([data-menu]) #hereFull .s{gap:5px}}
+@media (max-width:340px){#hereFull .s span:first-child{display:none}#hereFull .l{gap:8px}#hereFull .l:not(.long) .num-btn{font-size:16px;letter-spacing:0}#hereFull .num-btn::before{margin-right:4px;letter-spacing:0}:root[data-menu] #bmHere{padding:2px 7px 2px 5px;gap:4px}}
+/* a phone held sideways: four drawers beside each other, tabs at the left */
+@media (max-height:520px) and (min-width:470px){#mnTiles{grid-template-columns:repeat(4,minmax(0,1fr))}:root:not([data-menu]) .mnT{padding:0 5px}:root:not([data-menu]) .mnL{border-width:4px;padding:5px 5px 6px 6px;column-gap:6px}.mnL b{font-size:17px}:root:not([data-menu]) .mnL .i{width:21px;height:21px}:root[data-menu] .mnT{padding:2px 8px}
+.mn.tabs:not(#menu)>.sh-body{flex-direction:row;flex-wrap:wrap;gap:0 10px}.mn.tabs .mnTabs{flex-direction:column;width:104px;padding:0;gap:5px;max-height:100%}.mn.tabs .mnTabs button{flex:0 1 52px}.mn.tabs .mnTabs:has(>:nth-child(6)){display:grid;grid-template-columns:1fr 1fr;align-content:start;width:148px}.mn.tabs>.sh-body>.mnIn{flex:1 1 300px;height:100%}.mn .mnIn{gap:10px 18px}.mn.solo .mnB h3{display:none}
+.mn.tabs #qtMenu{grid-template-columns:minmax(0,1fr) minmax(130px,32%);grid-template-rows:auto auto 1fr;gap:5px 9px}#qtMenu .qwall{grid-column:1;grid-row:1/3}.mn.tabs #qtMenu .seg{grid-column:2;grid-row:1}.mn.tabs #qtMenu .cols{grid-column:2;grid-row:2/4;grid-template-columns:none!important;align-content:start;gap:5px}.mn.tabs #qtMenu .cols button{min-height:44px}.mn.tabs #qtMenu .qmsg{grid-column:1;grid-row:3}#pfHas tbody{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}#pfHas tr{display:flex;justify-content:space-between}.mn.tabs #tourList{grid-template-columns:repeat(4,minmax(0,1fr))}.mn.tabs #tourList button{min-height:44px}
+:root[data-menu] #menu>.sh-head{flex-wrap:nowrap;padding-bottom:2px}:root[data-menu] #menu>.sh-head{box-shadow:0 2px 0 var(--brass)}:root[data-menu] #mnTop{order:0;flex:none;margin:0;padding:0;background:none;box-shadow:none}:root[data-menu] #menu #hereFull,:root[data-menu] #menu #hereFull .num-btn,:root[data-menu] #menu #hereFull .s{color:var(--ivory)}:root[data-menu] #menu #bmHere{min-height:44px;color:var(--ivory);background:none;border-color:rgba(201,160,99,.6)}:root[data-menu] #menu #bmHere .i{color:var(--brass2)}}
+@media (max-width:519px) and (max-height:520px) and (min-width:470px){:root[data-menu] #menu #hereFull .s,:root[data-menu] #menu h2{display:none}}
+/* a tablet, a PC: the cabinet in the middle, larger letters */
+@media (min-width:700px) and (min-height:521px){.mn{align-items:stretch}.mn>*{width:min(1040px,100%);margin-left:auto!important;margin-right:auto!important}
+.mn:not(.tabs):not(.mnCol):not(#menu)>.sh-body{flex:0 1 auto}.mn>.sh-body>.mnIn{gap:22px 34px}@media (min-height:621px){:root:not([data-menu]) .mn:not(#menu)>.sh-body{padding:20px 24px 16px}}
+#sndBox,.mnB>.chk:first-child+#sndBox{max-width:640px;width:100%}
+:root[data-menu] .mn{left:50%;right:auto;top:50%;bottom:auto;width:min(860px,calc(100vw - 48px));height:auto;max-height:calc(100vh - 48px);transform:translate(-50%,-50%);animation:none;border-radius:6px;box-shadow:0 0 0 1px #0b0a09,0 18px 60px rgba(8,6,3,.6),0 0 0 100vmax rgba(12,11,10,.5);padding-bottom:4px}:root[data-menu] .mn>.sh-head{border-radius:5px 5px 0 0}:root[data-menu] .mn>*{width:100%}:root[data-menu] :is(.mn.tabs,.mnCol){height:min(660px,calc(100vh - 48px))}:root[data-menu] .mn>.sh-body{padding:16px 20px 8px}:root[data-menu] #mnTop{padding-left:22px;padding-right:20px}:root[data-menu] #mnTiles{gap:11px}}
+@media (min-width:700px) and (min-height:621px){:root:not([data-menu]) .mn:not(#menu)::after{width:min(1048px,100%);margin:0 auto;align-self:center}:root:not([data-menu]) .mn:not(#menu)>.sh-body{min-height:min(400px,56vh)}:root:not([data-menu]) .mn{padding:calc(var(--st) + 84px) calc(var(--sr) + 24px) calc(var(--sb) + 22px) calc(var(--sl) + 24px);justify-content:center}:root:not([data-menu]) :is(#hereFull,#bmHere,.mn>.sh-head>[data-close]){top:calc(var(--st) + 12px)}
+:root:not([data-menu]) .mn:not(#menu)>.sh-head>h2{align-self:center;width:min(1040px,100%);background:none;box-shadow:none;clip-path:none;padding-left:24px;margin:0 auto;isolation:isolate}:root:not([data-menu]) .mn:not(#menu)>.sh-head>h2::before{content:"";position:absolute;z-index:-1;left:10px;top:0;bottom:0;width:190px;border-radius:8px 8px 0 0;background:var(--grain),#f8f2e4;box-shadow:0 -2px 6px rgba(40,20,0,.35);clip-path:inset(-8px -8px 0 -8px)}
+:root:not([data-menu]) .mn:not(#menu)>.sh-head>[data-back]{width:180px}}
+@media (min-width:900px) and (min-height:521px){#mnTiles{grid-template-columns:repeat(4,minmax(0,1fr))}:root:not([data-menu]) #menu>.sh-body{flex:0 1 640px;padding:14px 14px 0;gap:13px}:root:not([data-menu]) #mnTiles{gap:9px}:root:not([data-menu]) .mnT{gap:17px}:root:not([data-menu]) .mnT::after{display:block;width:70px;height:25px}:root:not([data-menu]) #mnFoot{margin:0 -19px -1px;padding:0 18px;min-height:52px}:root[data-menu] #mnTiles{grid-auto-rows:132px;flex:0 1 auto!important}:root[data-menu] .mnL{display:flex}:root[data-menu] .mnL b{width:100%;padding-bottom:5px;margin:7px 0 5px;border-bottom:1px solid rgba(110,26,28,.5)}}
+@media (min-width:1100px) and (min-height:700px){:root:not([data-menu]) .mnL b{font-size:22px}:root:not([data-menu]) .mnL small{font-size:15px}:root:not([data-menu]) .mnL{padding:9px 9px 10px 11px;column-gap:11px}:root:not([data-menu]) .mnL .i{width:30px;height:30px}#mnGo{min-height:56px;font-size:21px}}
+@media (min-width:900px) and (min-height:521px) and (max-height:620px){:root:not([data-menu]) .mnT::after{display:none}:root[data-menu] #mnTiles{grid-auto-rows:84px}}
+@media (min-width:1800px) and (min-height:1000px){.mn>*{width:min(1280px,100%)}:root:not([data-menu]) #menu>.sh-body{flex-basis:800px}:root:not([data-menu]) .mnL b{font-size:26px}:root:not([data-menu]) .mnL small{font-size:17px}:root:not([data-menu]) .mn:not(#menu)>.sh-head>h2{width:min(1280px,100%)}:root:not([data-menu]) .mn:not(#menu)::after{width:min(1288px,100%)}}
 /* the lobby (lobby.js) */
 #lobFade{position:fixed;inset:0;background:#f3efe6;z-index:14;pointer-events:none;opacity:0;transition:opacity .22s}
 #bList{display:none!important}body.inlobby #bList{display:flex!important}
@@ -884,7 +1018,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "1b412f5af0", "ver": "181a0f0841"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "1b412f5af0", "ver": "488faa874c"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -900,7 +1034,7 @@ window.BabelKeys = (function () {
     'giver', 'collas',   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
     'myNames'];   // the names given to books (names-app.js), each with the secret that lets this player change it
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
-  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'ahead', 'aheadNo', 'waits', 'err', 'voice', 'found', 'ruleboard', 'nums', 'lobbyHint', 'immHint', 'steps', 'hints', 'last', 'timeSaid', 'shotSmall',
+  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'softShadow', 'softLight', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'ahead', 'aheadNo', 'waits', 'err', 'voice', 'found', 'ruleboard', 'nums', 'lobbyHint', 'immHint', 'steps', 'hints', 'last', 'timeSaid', 'shotSmall',
     'stored', 'unsaved', 'filed', 'nudged',
     'count', 'noCount',   // the visit count (visits.js): his own switch, and the owner's "do not count this device"
     'keepOff', 'keepBad', 'lastFull'];   // the game kept on the device (keep.js): taken away by hand, and a version that could not be kept. lastFull: the last picture of his place (first-app.js)
@@ -3797,31 +3931,77 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 <!-- menu -->
 <style>
 .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px}
-#hereFull{font:400 15px/1.75 var(--cond);letter-spacing:.015em}#hereFull .small{font:inherit}
 .bm-row{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.bm-row:first-child{border-top:0}.bm-row>div{flex:1;font-size:13px;line-height:1.4;color:var(--mute);overflow-wrap:anywhere}.bm-row.sub{padding-left:14px}.bm-row .ib{padding:0;display:grid;place-items:center}.bm-row .ib .i{width:19px;height:19px}.bm-row b{font:500 16px/1.3 var(--cond);color:var(--ink)}
 .dims,.dims tbody{display:block}.dims tr{display:block;padding:9px 0;border-top:1px solid var(--line)}.dims tr:first-child{border-top:0;padding-top:0}.dims td{display:block}.dims td:first-child{font:500 16px/1.3 var(--cond);color:var(--ink)}.dims td:nth-child(2){color:var(--ink)}.dims td:last-child:not(:first-child){font-style:italic;font-size:13px}
-#qualSel,#farSel{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#qualSel button,#farSel button{padding:2px 6px}#farSel button{min-height:50px}#farSel small{display:block;font-size:12px;line-height:14px;opacity:.8}#farSel small:empty{display:none}
-#bPhoto{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:11px}#bPhoto .i{color:var(--ox)}
 @media (min-width:700px){.dims tr{display:grid;grid-template-columns:150px 1fr;column-gap:16px}.dims td:first-child{grid-row:1/3}.dims td:last-child:not(:first-child){grid-column:2}}
 </style>
-<section id="menu" class="sheet hidden" aria-label="Menu">
-  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2 id="menuTitle">Library of Babel</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+<section id="menu" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Menu">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2 id="menuTitle">Library of Babel</h2><div id="mnTop"><div id="hereFull"></div><button type="button" id="bmHere" aria-label="Bookmark this place"><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg><span>Bookmark<i> here</i></span></button></div><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
   <div class="sh-body">
-    <button type="button" id="bFront"><b>First screen</b><span>Where you were, the books worth reading, and a line to write in</span></button>
-    <div class="card"><div class="big">You are here</div><div id="hereFull"></div>
-      <div class="row"><button type="button" id="bmHere">Bookmark</button><button type="button" id="cpFloor">Copy floor</button><button type="button" id="cpSeg">Copy segment</button></div></div>
-    <div class="card" id="lookCard"><div class="big">See the library</div><div id="tourBox"><p class="small" style="margin-top:0">Go to the best views.</p><div id="tourList" class="cols"></div></div>
-      <div id="qualBox"><p class="small" style="margin:14px 0 6px">Picture quality</p><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="small" id="qualNow" style="margin:7px 0 0"></p><p class="small" id="qualNote" style="margin:3px 0 0"></p><p class="small" style="margin:10px 0 6px">Far view (the other side of the chasm)</p><div id="farSel" role="group" aria-label="Far view"></div><p class="small" id="farNow" style="margin:7px 0 0" role="status"></p><div class="row"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button><button type="button" id="bFirstView">First view</button></div><p class="small" style="margin:6px 0 0">First view: the picture as at the first start, with Auto for everything. <span id="verNow"></span></p></div>
-      <button type="button" id="bPhoto"><svg class="i"><use href="#i-photo"/></svg>Hide everything for a picture</button><p class="small" style="margin-top:6px">You can still walk and look. Tap once to bring the buttons back.</p></div>
-    <div class="card"><div class="big">Bookmarks</div><div id="bmList"></div></div>
-    <div class="card"><div class="big">Settings</div>
-      <div class="row"><label style="flex:2 1 200px">Open with <select id="sOpen"></select></label></div>
-      <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label><label class="chk"><input type="checkbox" id="sPeople"> People in the library</label></div>
-      <div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="small hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p>
-      <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
-    <details class="card hidden" id="ruleCard"><summary>The rule board<svg class="i"><use href="#i-down"/></svg></summary><div class="in" id="ruleText"></div></details>
-    <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
-      <ol class="small">
+    <button type="button" id="mnGo" class="pri"><svg class="i" aria-hidden="true"><use href="#i-go"/></svg>Continue</button>
+    <div id="mnTiles">
+      <button type="button" class="mnT" data-mn="mnMarks"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg><b>Bookmarks</b><small id="mnSayMarks"></small></span></button>
+      <button type="button" class="mnT" data-mn="mnBooks"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-books"/></svg><b>Books</b><small id="mnSayBooks">Find, paint, add</small></span></button>
+      <button type="button" class="mnT" data-mn="mnPlaces"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><b>Places</b><small id="mnSayPlaces">Lobby, map, views</small></span></button>
+      <button type="button" class="mnT" data-mn="mnPicture"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-photo"/></svg><b>Picture</b><small id="mnSayPic"></small></span></button>
+      <button type="button" class="mnT" data-mn="mnSound"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-sound"/></svg><b>Sound</b><small id="mnSaySound"></small></span></button>
+      <button type="button" class="mnT" data-mn="mnPlay"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-dials"/></svg><b>Controls</b><small id="mnSayPlay">Looking, time</small></span></button>
+      <button type="button" class="mnT" id="bProfile"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg><b>Profile</b><small id="mnSayMe">Your name, your file</small></span></button>
+      <button type="button" class="mnT" data-mn="mnAbout"><span class="mnL"><svg class="i" aria-hidden="true"><use href="#i-about"/></svg><b>About</b><small id="mnSayAbout">Order, sizes, credits</small></span></button>
+    </div>
+    <div id="mnFoot"><button type="button" id="bFront"><svg class="i" aria-hidden="true"><use href="#i-start"/></svg>First screen</button><button type="button" id="bGuide"><svg class="i" aria-hidden="true"><use href="#i-guide"/></svg>Guide</button><span class="keys">Arrow keys and Enter. Esc goes back.</span><span id="seedLine"></span></div>
+  </div>
+</section>
+<section id="mnMarks" class="sheet mn mnCol hidden" role="dialog" aria-modal="true" aria-label="Bookmarks">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg>Bookmarks</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div id="bmList"></div>
+    <div class="mnLine"><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label><label class="col">Colour <input type="color" id="sGlowC" value="#6fd3ff" aria-label="Colour of the glow"></label></div>
+  </div></div>
+</section>
+<section id="mnBooks" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Books">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-books"/></svg>Books</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB mnAs"><button type="button" id="mnFind" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-find"/></svg><b>Find a book</b><span>Your words, somewhere</span></button><button type="button" id="mnReal" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-net"/></svg><b>Real books</b><span>From free collections</span></button><button type="button" id="mnWorth" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-books"/></svg><b>Books worth reading</b><span>Tales, and your own</span></button><button type="button" id="mnOwn" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><b>A text of your own</b><span>Paste it, or a file</span></button><button type="button" id="mPaint" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg><b>Paint a page</b><span>Find the book that holds it</span></button><button type="button" id="mnFound" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg><b>Found by visitors</b><span>Books that players sent in</span></button><button type="button" id="mnNames" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg><b>My names for books</b><span>Give one to a friend</span></button><button type="button" id="mnShare" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-share"/></svg><b>Share a collection</b><span>Some of your books, together</span></button></div>
+  </div></div>
+</section>
+<section id="mnPlaces" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Places">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>Places</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB" data-t="Go"><h3>Go</h3><div class="mnG"><button type="button" id="bLobby" class="mnA"><svg class="i" aria-hidden="true"><use href="#i-start"/></svg><b>Lobby</b><span>Bookcases, doors, gallery</span></button><button type="button" id="mnMap">Map</button><button type="button" id="mnType">Type numbers</button><button type="button" id="bReset">Back to the start</button><button type="button" id="cpFloor">Copy floor</button><button type="button" id="cpSeg">Copy segment</button></div></div>
+    <div class="mnB" data-t="Rooms"><h3>Rooms</h3><div id="mnRooms"></div></div>
+    <div class="mnB" data-t="Views"><h3>Views</h3><div id="tourBox"><div id="tourList" class="mnG"></div></div></div>
+    <div class="mnB" data-t="Edges"><h3>Edges</h3><div id="qtMenu"></div></div>
+  </div></div>
+</section>
+<section id="mnPicture" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Picture">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-photo"/></svg>Picture</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB" id="qualBox" data-t="Quality"><h3>Quality</h3><div id="qualSel" role="group" aria-label="Picture quality"></div><p class="now" id="qualNow"></p><p class="now opt" id="qualNote"></p><div class="mnG two"><label class="chk"><input type="checkbox" id="sSoft"> Soft shadows</label><label class="chk"><input type="checkbox" id="sThin"> Light through paper and cloth</label></div><p class="now hidden" id="shadeNote"></p></div>
+    <div class="mnB" data-t="Far view"><h3>Far view, the other side of the chasm</h3><div id="farSel" role="group" aria-label="Far view"></div><p class="now" id="farNow" role="status"></p></div>
+    <div class="mnB" data-t="Speed"><h3>Speed</h3><div class="mnG two"><label class="chk hidden" id="fullBox"><input type="checkbox" id="sFull"> Full sharpness (slower)</label><label class="chk"><input type="checkbox" id="sSpeed"> Show the speed</label><button type="button" id="bSpeed">Speed test</button><button type="button" id="bFirstView">First view</button></div><p class="now">First view: everything on Auto again.</p></div>
+    <div class="mnB" data-t="Look"><h3>Look</h3><button type="button" id="bPhoto" class="pri"><svg class="i" aria-hidden="true"><use href="#i-photo"/></svg>Hide everything for a picture</button><p class="now opt">You can still walk and look. Tap once to bring the buttons back.</p><div class="mnSet" id="mnLook" role="group" aria-label="Menu look"><span>Menu look</span><button type="button" data-look="cabinet">Card cabinet</button><button type="button" data-look="cards">Cards</button></div></div>
+  </div></div>
+</section>
+<section id="mnSound" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Sound">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-sound"/></svg>Sound</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB" data-t="Sound"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><div id="sndBox"></div></div>
+  </div></div>
+</section>
+<section id="mnPlay" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Controls">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-dials"/></svg>Controls</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB" data-t="Time"><h3>Speed of time, playing alone</h3><div id="timeBox"></div></div>
+    <div class="mnB" data-t="Looking"><h3>Looking</h3><label class="sld">Look speed<input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label></div>
+    <div class="mnB" data-t="Playing"><h3>Playing</h3><label class="mnSet"><span>Open with</span><select id="sOpen"></select></label><label class="chk"><input type="checkbox" id="sImm"> Immersive mode: nothing on the screen, a ledger in your hands</label><label class="chk"><input type="checkbox" id="sPeople"> People in the library</label></div>
+  </div></div>
+</section>
+<section id="mnAbout" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="About">
+  <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-about"/></svg>About</h2><button type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close</span></button></div>
+  <div class="sh-body"><div class="mnIn">
+    <div class="mnB hidden" data-t="Rule board" id="ruleCard" data-own><h3>Rule board</h3><div class="mnR" id="ruleText" tabindex="0"></div></div>
+    <div class="mnB" data-t="Order" data-own><h3>How the library is ordered</h3><div class="mnR" tabindex="0"><ol class="small">
         <li>Each book: 410 pages × 40 lines × 80 characters = 1,312,000 characters, from the 95 printable ASCII symbols (space to ~). That makes 95<sup>1,312,000</sup> books, about 10<sup id="totExp">2,594,773</sup>. Each exists exactly once.</li>
         <li>A place is a number A with 1,312,000 base-95 digits. The text is a keyed, reversible scramble of A: 4 Feistel rounds. Each round hashes one half of the digits and adds a pseudo-random stream (seeded by that hash) to the other half, digit by digit, mod 95. Run the rounds backwards and any text gives back its A.</li>
         <li>A = Q × <span class="lPer">25,600</span> + r. From r: book = r mod <span class="lBooks">1,600</span>, shelf = (r ÷ <span class="lBooks">1,600</span>) mod <span class="lShelves">8</span>, gallery = r ÷ <span class="lSide">12,800</span> (0 left, 1 right).</li>
@@ -3829,9 +4009,8 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
         <li>Q's base-95 digits are dealt out in turn: digits 0, 2, 4… form the floor code, digits 1, 3, 5… the segment code. The top 8 digits are laid out in rows instead, so many to a floor that the library comes out as tall as it is wide. Codes 0, 1, 2, 3, 4… mean 0, −1, 1, −2, 2…</li>
         <li id="edgeFacts"></li>
         <li>So the next book on a shelf is A + 1, yet its text is completely different. Floor 0, segment 0 holds the smallest addresses. A typical text lives about 1.3 million digits away.</li>
-      </ol></div></details>
-    <details class="card"><summary>Sizes<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
-      <table class="small dims"><tbody>
+      </ol></div></div>
+    <div class="mnB" data-t="Sizes" data-own><h3>Sizes</h3><div class="mnR" tabindex="0"><table class="small dims"><tbody>
         <tr><td>Book</td><td>410 pages, 40 lines, 80 characters, 95 symbols</td><td>novella</td></tr>
         <tr><td>Book thickness</td><td>1.5 in (3.81 cm)</td><td>novella appendix</td></tr>
         <tr><td>Shelf height</td><td>1.5 ft (45.7 cm) each; 8 shelves = 12 ft (3.66 m)</td><td>novella appendix</td></tr>
@@ -3849,10 +4028,9 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
         <tr><td>Bridges</td><td>none</td><td>the novella has none: the other gallery is reached by falling, or with Go to / the map</td></tr>
         <tr><td>Room, beds, fountain, carpet colour, marble look</td><td>sizes and colours chosen here</td><td>look from your picture</td></tr>
       </tbody></table>
-      <p class="small">The novella's text also says the breaks come about every 300 yards; this library uses the appendix numbers.</p></div></details>
-    <div class="card"><div class="big">Workshop</div><div class="row"><button type="button" id="bReset">Back to the start</button></div><p class="small" id="seedLine"></p></div>
-    <p class="small" style="text-align:center"><a href="licences.txt" target="_blank" rel="noopener" style="color:inherit">Licences</a></p>
-  </div>
+      <p class="small">The novella's text also says the breaks come about every 300 yards; this library uses the appendix numbers.</p></div></div>
+    <div class="mnB" data-t="This page" data-own><h3>This page</h3><div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="now hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p><div id="keepBoxLine"></div><p class="now"><span id="verNow"></span></p><p class="small" style="text-align:center"><a href="licences.txt" target="_blank" rel="noopener" style="color:inherit">Licences</a></p></div>
+  </div></div>
 </section>
 
 
@@ -4609,6 +4787,6 @@ self.onmessage = function (e) {
 })();
 </script>
 
-<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.03bee8606e.js"], "a/art.2e59599d0b.js");</script>
+<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.af24232883.js"], "a/art.2e59599d0b.js");</script>
 </body>
 </html>
