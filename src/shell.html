@@ -87,6 +87,7 @@ try { window.FONTS_READY = Promise.all(['400 16px "Xanh Mono"', 'italic 400 16px
 <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M10.4 9.2V6.1a1.4 1.4 0 0 0-1.4-1.4H7.3a1.4 1.4 0 0 0-1.4 1.2L3.3 16M13.6 9.2V6.1A1.4 1.4 0 0 1 15 4.7h1.7a1.4 1.4 0 0 1 1.4 1.2L20.7 16M10.4 9.2h3.2M10.4 13.4h3.2M10.4 9.2v7.2M13.6 9.2v7.2"/><circle cx="6.8" cy="16.4" r="3.6"/><circle cx="17.2" cy="16.4" r="3.6"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.2A7.8 7.8 0 0 1 9.8 4.5a7.8 7.8 0 1 0 9.7 9.7z"/></symbol>
 <symbol id="i-frame" viewBox="0 0 24 24"><path d="M4.5 9.5h15v10h-15zM12 4.6 8 9.5M12 4.6l4 4.9M7.5 12.5h9v4h-9z"/></symbol>
+<symbol id="i-guide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.4c-.8.4-1.2 1-1.2 2M12 16.9h.1"/></symbol>
 <symbol id="i-start" viewBox="0 0 24 24"><path d="M5 5v14M19 12H9M13 7.5 8.5 12l4.5 4.5"/></symbol>
 <symbol id="i-use" viewBox="0 0 24 24"><path d="M9.2 13.4V5.3a1.55 1.55 0 0 1 3.1 0v5.2l4.7.9a2.2 2.2 0 0 1 1.8 2.5l-.5 3.4a4 4 0 0 1-4 3.4h-1.7a4.2 4.2 0 0 1-3.3-1.6l-3.6-4.5a1.45 1.45 0 0 1 2.1-2z"/></symbol>
 </defs></svg>
@@ -228,11 +229,11 @@ body.photo #hud,body.photo #ctrl button,body.photo #ctrl,body.photo #cross,body.
 <div id="fhTop"><h1>Library of Babel</h1><p>Every possible book. Each one exists once.</p></div>
 <button type="button" id="fpIn"><span id="fhShot"><img id="fhLast" alt=""></span><span id="fhSign"><i id="fpFill"></i><span id="fpInT" role="status">Opening the library…</span><small id="fpInS"></small><svg class="i"><use href="#i-next"/></svg></span></button>
 <button type="button" id="fpLobby" class="fcard"><span class="fpic"><img id="fhLob" alt=""></span><span class="fsign"><b>The lobby</b><small>Doors, gallery, other players</small></span></button>
-<button type="button" id="fpBooks" class="fcard read"><span class="fpic" id="fhSlips" aria-hidden="true"></span><span class="fsign"><b>Books worth reading</b><small>Somebody found these</small></span></button>
+<button type="button" id="fpBooks" class="fcard read" aria-label="Books worth reading"><span class="fpic" id="fhSlips" aria-hidden="true"></span><span class="fsign"><b>Books<span> worth reading</span></b><small>Somebody found these</small></span></button>
 <div id="fhSide">
 <form id="fhWrite"><label for="fhText">Write anything. <span>It is already in one of the books.</span></label><div><input id="fhText" type="text" maxlength="2000" autocomplete="off" enterkeyhint="search" placeholder="once upon a time"><i></i><button type="submit" id="fhGo">Find</button></div></form>
 <button type="button" id="fhFound" class="hidden"><span class="fpic" aria-hidden="true"><span class="slip"><span id="fhFoundT"></span></span></span><span class="ftxt"><b>Found by visitors</b><small>Books that players sent in</small></span><svg class="i"><use href="#i-next"/></svg></button>
-<nav id="fhNav" aria-label="More"><button type="button" id="fhStart" class="hidden"><svg class="i"><use href="#i-start"/></svg>Start</button><button type="button" id="fpMap"><svg class="i"><use href="#i-map"/></svg>Map</button><button type="button" id="fhGal"><svg class="i"><use href="#i-frame"/></svg>Gallery</button><button type="button" id="fhAdd"><svg class="i"><use href="#i-plus"/></svg>Add a book</button></nav>
+<nav id="fhNav" aria-label="More"><button type="button" id="fhStart" class="hidden"><svg class="i"><use href="#i-start"/></svg>Start</button><button type="button" id="fpMap"><svg class="i"><use href="#i-map"/></svg>Map</button><button type="button" id="fhGal"><svg class="i"><use href="#i-frame"/></svg>Gallery</button><button type="button" id="fhGuide"><svg class="i"><use href="#i-guide"/></svg>Guide</button><button type="button" id="fhAdd"><svg class="i"><use href="#i-plus"/></svg>Add a book</button></nav>
 <label id="fhOpen">Always open with <select id="fhWith"></select></label>
 </div>
 </main>
@@ -331,7 +332,8 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 .leaf .rh,.leaf .ft{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:12px/1 var(--mono);color:#454547;white-space:nowrap}
 .leaf .rh{padding:11px 0 6px;margin-bottom:9px;border-bottom:1px solid rgba(60,60,62,.38)}.leaf .rh span{overflow:hidden;text-overflow:ellipsis}.leaf .rh span:first-child{font-style:italic}
 .leaf .ft{justify-content:center;padding:9px 0 12px;font-size:14px}
-.leaf .pb{position:relative}
+.leaf .pb{position:relative}.og{display:inline-block;white-space:pre}.ow{line-height:0;font-family:var(--mono),system-ui,"Noto Sans","Noto Serif",sans-serif;font-style:normal}.ow:not(.ol){font-family:system-ui,"Noto Sans","Noto Serif",sans-serif}#flowText .ow{font-family:inherit;line-height:inherit}
+.leaf .ft{position:relative}#rOwn{position:absolute;right:-8px;top:-6px;min-height:40px;padding:0 8px;border:0;background:none;box-shadow:none;color:#7a2d25;font:500 13px/1 var(--cond);text-decoration:underline;text-underline-offset:3px}
 .leaf pre{position:absolute;left:0;top:0;transform-origin:0 0;-webkit-text-size-adjust:none;text-size-adjust:none;font-family:var(--mono);white-space:pre;margin:0;line-height:1.32;color:#121213;-webkit-text-stroke:.012em rgba(18,18,19,.75);letter-spacing:0}
 .leaf mark{color:#141005;padding:.16em 0;border-radius:.7em .3em .6em .25em;background:linear-gradient(94deg,rgba(247,200,30,.35),rgba(250,211,58,.96) 2%,rgba(250,214,70,.82) 50%,rgba(249,206,44,.95) 98%,rgba(247,200,30,.4));-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #ribbon{position:absolute;top:-8px;right:30px;width:14px;height:86px;z-index:3;background:linear-gradient(90deg,#6b3930,#a5665a 42%,#8f5145 70%,#6b3930);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 8px),0 100%);transform-origin:50% 0;animation:ribbon .32s cubic-bezier(.2,.8,.3,1.15);pointer-events:none}#book.verso #ribbon{right:auto;left:30px}#book:not(.marked) #ribbon{display:none}@keyframes ribbon{from{transform:scaleY(.1)}to{transform:none}}
@@ -340,7 +342,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 #whole,#rLevels{display:none}#reader.whole>#whole{display:block;flex:1;min-height:0;position:relative;margin:0}#wbCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #reader.out>#rLevels{display:flex;flex:none;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:0;margin-bottom:0;padding:4px 6px;background:#1d1a17;color:var(--ivory);font:400 15px/1 var(--cond)}
 #rLevels div{display:flex;align-items:center;gap:4px}#rLevels button{min-width:44px;min-height:44px;background:none;box-shadow:none;color:var(--ivory);border-color:rgba(201,160,99,.55);padding:0 10px}#rLevels button.on{background:var(--brass);color:#1c140a;font-weight:500}#rLevels b{min-width:2em;text-align:center}#reader:not(.whole) #rLevels .ac{display:none}
-#reader.whole>#page,#reader.whole>#flow,#reader.whole>#rThin,#reader.whole>#rType,#reader.whole>#rTrail,#reader.whole>#rWhere,#reader.whole>#why,#reader.whole #rCtl>:not(#rMoreB){display:none!important}#reader.whole #rCtl{justify-content:flex-end}
+#reader.whole>#page,#reader.whole>#flow,#reader.whole>#rThin,#reader.whole>#rType,#reader.whole>#rTrail,#reader.whole>#rWhere,#reader.whole>#why,#reader.whole #rCtl>:not(#rMoreB,#rSeekB){display:none!important}#reader.whole #rCtl{justify-content:flex-end}
 #reader.out>#rWhole{display:none}
 #spread{display:none}#reader.spread>#spread{display:block;flex:1;min-height:0;position:relative;overflow:hidden;margin:0;touch-action:none;cursor:zoom-in}#spBook{position:absolute;left:50%;top:50%;display:flex;transform-origin:50% 50%}#spBook .leaf{flex:none;padding-top:1px}
 #reader.spread>#page,#reader.spread>#flow,#reader.spread>#rThin,#reader.spread>#rType,#reader.spread>#rTrail,#reader.spread>#rWhere,#reader.spread>#why,#reader.spread #rZoom,#reader.spread #rView,#reader.spread #rAa{display:none!important}#reader.spread.flow #rPrev,#reader.spread.flow #rNext{display:flex}
@@ -357,7 +359,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
 <section id="reader" class="sheet hidden" aria-label="Book">
   <div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2 id="rTitle">Book</h2><button type="button" id="rEasy" aria-pressed="false">Easy read</button><button type="button" id="rSpread" aria-pressed="false">Both pages</button><button type="button" id="rBook" aria-label="Bookmark this book"><svg class="i"><use href="#i-mark"/></svg><span>Bookmark</span></button><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
   <div id="rWhere"></div>
-  <div id="page"><div id="book"><i id="cover"></i><article id="leaf" class="leaf"><div class="rh"><span id="rHeadL"></span><span id="rHeadR"></span></div><div class="pb" id="pageBox"><pre id="pageText"></pre></div><div class="ft"><span id="rFoot"></span></div></article><i id="ribbon"></i></div></div>
+  <div id="page"><div id="book"><i id="cover"></i><article id="leaf" class="leaf"><div class="rh"><span id="rHeadL"></span><span id="rHeadR"></span></div><div class="pb" id="pageBox"><pre id="pageText"></pre></div><div class="ft"><span id="rFoot"></span><button type="button" id="rOwn" class="hidden"></button></div></article><i id="ribbon"></i></div></div>
   <div id="flow" class="hidden" tabindex="-1"><div id="fHead"></div><article id="flowText"></article></div>
   <div id="spread"><div id="spBook"></div></div>
   <div id="whole"><canvas id="wbCanvas" aria-label="Every page of the book at once"></canvas></div>
@@ -373,6 +375,7 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <input id="rPage" type="number" inputmode="numeric" min="1" max="410" value="1" aria-label="Page"><span class="of">of 410</span>
     <button type="button" id="rNext" aria-label="Next page"><svg class="i"><use href="#i-next"/></svg></button>
     <span class="sp"></span>
+    <button type="button" id="rSeekB" aria-label="Search in this book"><svg class="i"><use href="#i-find"/></svg></button>
     <button type="button" id="rZoom">Zoom</button>
     <button type="button" id="rView" class="hidden">Real page</button>
     <button type="button" id="rMoreB" aria-haspopup="dialog">More</button></div>
@@ -509,9 +512,10 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
     <div class="card"><div class="big">Bookmarks</div><div id="bmList"></div></div>
     <div class="card"><div class="big">Settings</div>
       <div class="row"><label style="flex:2 1 200px">Open with <select id="sOpen"></select></label></div>
-      <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label><label class="chk"><input type="checkbox" id="sPeople"> People in the library</label></div>
       <div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="small hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p>
       <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
+    <details class="card hidden" id="ruleCard"><summary>The rule board<svg class="i"><use href="#i-down"/></svg></summary><div class="in" id="ruleText"></div></details>
     <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
       <ol class="small">
         <li>Each book: 410 pages × 40 lines × 80 characters = 1,312,000 characters, from the 95 printable ASCII symbols (space to ~). That makes 95<sup>1,312,000</sup> books, about 10<sup id="totExp">2,594,773</sup>. Each exists exactly once.</li>
@@ -581,7 +585,7 @@ textarea.out{font:13px/1.35 var(--mono);height:150px}
       <div class="row"><button type="button" id="dExport">Export notes + captures</button><button type="button" id="dRecExp">Export recording</button><button type="button" id="dReplay">Replay recording</button><button type="button" id="dLog">Error log</button></div>
       <textarea class="out hidden" id="dOut" aria-label="Output"></textarea>
       <div class="row"><button type="button" id="dCopyOut" class="hidden">Copy</button><button type="button" id="dApply" class="hidden">Load this state</button></div></div>
-    <div class="card"><b>Self-tests</b><div class="row"><button type="button" id="dTest">Run self-tests</button><button type="button" id="dFront">Check the books of the front page</button><button type="button" id="dEasy">A book in easy read</button><button type="button" id="dEasyShelf">A shelf book in easy read</button><button type="button" id="dSpread">A shelf book, both pages</button><button type="button" id="dWhole">A shelf book, every page</button></div><div id="testOut" class="small"></div></div>
+    <div class="card"><b>Self-tests</b><div class="row"><button type="button" id="dTest">Run self-tests</button><button type="button" id="dFront">Check the books of the front page</button><button type="button" id="dEasy">A book in easy read</button><button type="button" id="dEasyShelf">A shelf book in easy read</button><button type="button" id="dSpread">A shelf book, both pages</button><button type="button" id="dWhole">A shelf book, every page</button><button type="button" id="dSeek">Search in a book</button><button type="button" id="dSeekSet">Search in three volumes</button></div><div id="testOut" class="small"></div></div>
   </div>
 </section>
 <div id="markLayer" class="hidden"><div id="markTip" class="enamel">Drag a box around the problem</div><div id="markBox" class="hidden"></div></div>
