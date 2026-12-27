@@ -57,7 +57,7 @@ const route = live => r => { const u = r.request().url(); if (u === APP + '/') {
     const steps = tr.slice(1).map((v, i) => Math.hypot(v[1] - tr[i][1], v[2] - tr[i][2])), moving = steps.filter(v => v > 0.01).length;
     ok('B walks, A sees it arrive at the same place', Math.hypot(o.x - bm[0], o.z - bm[1]) < 0.15 && o.x > -1.5, [o.x, o.z, bm]);
     ok('it glides, in many small steps', moving >= 6 && Math.max(...steps) < 1, [moving, +Math.max(...steps).toFixed(2)]); ok('with walking legs', tr.some(v => v[3] > 0.5));
-    await B.at(9, 0, 0); ok('the gallery is within the server\u2019s room', await A.until(() => Math.abs([...BabelMP.MP.players.values()][0].x - 9) < 0.1, 15000), await A.others());
+    await B.at(9, 3, 0); ok('the gallery is within the server\u2019s room', await A.until(() => Math.abs([...BabelMP.MP.players.values()][0].x - 9) < 0.1, 15000), await A.others());
     const n0 = await A.E(() => BabelMP.MP.msgs.filter(m => m[1]).length); await A.wait(2500); ok('standing still sends nothing', await A.E(() => BabelMP.MP.msgs.filter(m => m[1]).length) - n0 <= 0);
     await B.at(0.4, 3.4, Math.PI);
     // the panel, Play alone

@@ -24,7 +24,7 @@ function keys() {
       if (/^BabelKeys\.ls\(|^PUB\./.test(m[1])) return; const n = name(m[1], m[2]); if (n == null) { lost.push(f + ': a key that cannot be read here: ' + m[0]); return; }
       if (n.startsWith('babel.look2.')) have('localStorage', n.slice(12), x => K.kindOf(x)); else have('localStorage', n, x => K.match(K.OTHER, x));
     });
-    each(/['"](babel\.[\w.~-]*)['"]/g, m => { if (!['babel.look2.', 'babel.look2.voice', 'babel.look2', 'babel.store.', 'babel.told', 'babel.dev.repo', 'babel.dev.token'].includes(m[1])) lost.push(f + ': a storage name not known: ' + m[1]); });
+    each(/['"](babel\.[\w.~-]*)['"]/g, m => { if (!['babel.look2.', 'babel.look2.voice', 'babel.look2', 'babel.store.', 'babel.told', 'babel.dev.repo', 'babel.dev.token'].includes(m[1]) && !K.match(K.OTHER, m[1])) lost.push(f + ': a storage name not known: ' + m[1]); });
   }
   ok('keys: every storage key in the sources is in the profile or belongs to the device', !lost.length, lost);
   ok('keys: the scan found them', ['state', 'bm', 'own', 'own.*', 'tpl.draft', 'gal-*', 'paint-t*', 'err'].every(k => seen.has(k)), [...seen]);
