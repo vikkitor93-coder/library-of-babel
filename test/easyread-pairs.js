@@ -26,10 +26,10 @@ async function pairs({ E, ok, press, open, shut }) {
   const openB = async (n, p) => { await E(async ([n, p]) => { await window.__B[n](p); }, [n, p]); await open(); await settle(); };
   const goTo = async p => { await E(p => { const i = document.getElementById('rPage'); i.value = p + 1; i.dispatchEvent(new Event('change')); }, p); await settle(); };
   const info = {};
-  for (const n of names) { await openB(n, 0); info[n] = await E(() => { const b = BabelTests.st.book, P = BabelFront.t.flowMake(BabelFront.easyBook(b)).pages; return { title: document.getElementById('rTitle').textContent, first: P[0].p, later: P[Math.min(2, P.length - 1)].p, vol: b.c && b.c.vol }; }); await shut(); }
+  for (const n of names) { await openB(n, 0); info[n] = await E(() => { const b = BabelTests.st.book, P = BabelFront.t.flowMake(BabelFront.easyBook(b)).pages; return { title: document.getElementById('rTitle').textContent, first: P[0].p, later: P[Math.min(2, P.length - 1)].p, vol: b.c && b.c.vol, own: BabelTests.BM.textOf(b.content, P[0].p * BabelTests.BM.PAGE, (P[0].p + 1) * BabelTests.BM.PAGE).match(/.{80}/g).flatMap(l => SCRIPTS.line(l)).slice(0, 3) }; }); await shut(); }
   console.log('books: ' + JSON.stringify(info));
   const screen = p => E(p => {
-    const b = BabelTests.st.book, $ = id => document.getElementById(id), BM = BabelTests.BM, flow = !$('flow').classList.contains('hidden'), raw = !b.fb, norm = s => raw ? s.replace(/\s+/g, '') : s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const b = BabelTests.st.book, $ = id => document.getElementById(id), BM = BabelTests.BM, flow = !$('flow').classList.contains('hidden'), raw = !b.fb, norm = s => { s = SCRIPTS.text(s); return raw ? s.replace(/\s+/g, '') : s.toLowerCase().replace(/[^a-z0-9]/g, ''); };   // a book of noise can hold a word in other letters by chance: drawn or not, it is the same word
     const out = { flow, title: $('rTitle').textContent, page: null, bad: [] }, want = norm(BabelVoice.bookText(p + 1)).slice(0, 60);
     if (flow) {
       const F = BabelFront.t.flowMake(BabelFront.easyBook(b)), box = $('flowText').cloneNode(true); box.querySelectorAll('.pm').forEach(x => x.remove());
@@ -37,7 +37,7 @@ async function pairs({ E, ok, press, open, shut }) {
       if (!norm(box.textContent).includes(want)) out.bad.push('page ' + (p + 1) + ' is not there: ' + want.slice(0, 30));
       const m = $('pm' + p), v = $('flow').getBoundingClientRect(), y = m && m.getBoundingClientRect().top - v.top; if (!m || y < -40 || y > v.height) out.bad.push('page ' + (p + 1) + ' is not on the screen');
       out.page = BabelFront.RV.p;
-    } else { if (norm($('pageText').textContent) !== norm(BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE))) out.bad.push('the page is not this book\u2019s page'); out.page = b.page; }
+    } else { if (norm($('pageText').textContent) !== BM.textOf(b.content, p * BM.PAGE, (p + 1) * BM.PAGE).match(/.{80}/g).map(norm).join('')) out.bad.push('the page is not this book\u2019s page'); out.page = b.page; }
     const r = BabelFront.refOf(b); out.share = r && r.page; if (!r || (r.w ? r.w[0] !== b.recipe.b.id : r.vol !== b.c.vol || r.shelf !== b.c.shelf)) out.bad.push('Share is about another book');
     $('rBook').click(); const bm = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /\.bm$/.test(k)))).at(-1); out.mark = bm.page; localStorage.setItem(Object.keys(localStorage).find(k => /\.bm$/.test(k)), '[]'); if (bm.vol !== b.c.vol || !(b.fb || b.name ? bm.name.startsWith(b.name || b.fb.title) : bm.name.startsWith('Book ' + (b.c.vol + 1) + ','))) out.bad.push('the bookmark is about another book: ' + bm.name);
     return out;

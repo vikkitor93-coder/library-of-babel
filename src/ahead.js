@@ -24,7 +24,7 @@ async function breath(job) {
   for (;;) {
     aheadMarks(); const w = waited(), b = veiled(); if (PACE.lost !== lost) throw LOSTPIC; /*@dev*/ if (window.__hold === job) { await nap(40); continue; } /*@/dev*/      // __hold: a test wants to see what it is like meanwhile
     if (w === job) { if (PACE.n % 3 && !document.hidden) await nextTask(); else await startPause(); break; }
-    if (w || job === 'lobby' && !b || b && (document.hidden || performance.now() - PACE.tap < 120 && ++PACE.held < 12)) { await nap(w ? 60 : document.hidden || !b ? 400 : 40); continue; }
+    if (w || job === 'lobby' && !b || b && (document.hidden || performance.now() - PACE.tap < 120 && ++PACE.held < 12)) { await nap(w ? 60 : document.hidden ? 400 : !b ? 100 : 40); continue; }
     PACE.held = 0; if (b) await whenIdle(); else await framePause(); if (waited() && waited() !== job) continue; break;
   }
   if (PACE.lost !== lost) throw LOSTPIC; return performance.now();
