@@ -23,7 +23,8 @@ async function fill() {
   await c.put(MARK, new Response(JSON.stringify({ v: VER, no: NO, bytes: FILES.reduce((a, f) => a + f[1], 0), at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }));
 }
 // what is out there now, also asked for from here: so the emergency switch and a newer version reach a copy whose page does not run any more. No answer means: go on
-async function out() { try { const r = await fetch('version.json', { cache: 'no-store' }), j = r.ok ? await r.json() : null; return j && typeof j === 'object' ? j : {}; } catch (e) { return {}; } }
+// The version file and this file both gone: a page without a store was put online in this one's place. A browser keeps a service worker whose file is gone, so it has to leave by itself.
+async function out() { try { const r = await fetch('version.json', { cache: 'no-store' }); if (r.status === 404 && (await fetch('sw.js', { cache: 'no-store' })).status === 404) return { keep: false }; const j = r.ok ? await r.json() : null; return j && typeof j === 'object' ? j : {}; } catch (e) { return {}; } }
 async function leave() { await clear(); self.registration.unregister().catch(() => { }); }      // not waited for: the browser takes it up only after the installing, and that would wait for it in turn
 const clear = async keep => { for (const n of await names()) if (!keep || !keep.includes(n)) await caches.delete(n); };
 self.addEventListener('install', e => e.waitUntil((async () => {
