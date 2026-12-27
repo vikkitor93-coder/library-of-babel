@@ -404,7 +404,7 @@ let qSide = 0;
 function quickHTML() {
   return `<div class="seg"><button type="button" data-qside="0" class="${qSide ? '' : 'on'}">Left gallery</button><button type="button" data-qside="1" class="${qSide ? 'on' : ''}">Right gallery</button></div>
   <div class="qwall" role="group" aria-label="The library wall. Tap a place to go there.">${QCELLS.map(([r, c, t, u]) => `<button type="button" class="qcell" data-q="${r}|${c}">${t}${u ? `<small>${u}</small>` : ''}</button>`).join('')}</div>
-  <div class="cols" style="grid-template-columns:repeat(3,1fr);margin-top:9px"><button type="button" data-qb="first" style="padding:2px">First book</button><button type="button" data-qb="mid" style="padding:2px">Middle book</button><button type="button" data-qb="last" style="padding:2px">Last book</button></div><p class="small qmsg" role="status" style="margin:6px 0 0">The whole wall of one gallery, as on the map: left is the lowest segment, right the highest.</p>`;
+  <div class="cols" style="grid-template-columns:repeat(3,1fr)"><button type="button" data-qb="first" style="padding:2px">First book</button><button type="button" data-qb="mid" style="padding:2px">Middle book</button><button type="button" data-qb="last" style="padding:2px">Last book</button></div><p class="small qmsg" role="status">One gallery\u2019s whole wall: lowest segment left, highest right.</p>`;
 }
 function renderQuick(el) {
   el.innerHTML = quickHTML();
@@ -435,8 +435,6 @@ async function quickBook(kind, side, el) {
   } catch (e) { if (msg) msg.textContent = e.cancelled ? 'Cancelled.' : 'Could not go there: ' + e.message; if (!e.cancelled) logError('Quick teleport: ' + e.message); }
 }
 (function quickUI() {
-  const card = document.createElement('div'); card.className = 'card'; card.innerHTML = '<div class="big">Quick teleport</div><div id="qtMenu"></div>';
-  const menuBody = document.querySelector('#menu .sh-body'); if (menuBody) menuBody.insertBefore(card, menuBody.children[1] || null);
   const sh = document.createElement('section'); sh.id = 'quick'; sh.className = 'sheet hidden'; sh.setAttribute('aria-label', 'Quick teleport');
   sh.innerHTML = $('goto').querySelector('.sh-head').outerHTML.replace(/<h2>.*?<\/h2>/, '<h2>Quick teleport</h2>') + '<div class="sh-body"><div class="card" id="qtMap"></div></div>';
   document.body.appendChild(sh); sh.querySelector('[data-close]').onclick = () => closeAll(); sh.querySelector('[data-back]').onclick = () => goBack();

@@ -121,7 +121,7 @@ def quick(a):
             names, why = k.select(files)
             names = ['comments', 'smoke'] + ([] if 'freeze' in names else ['freeze-short']) + names
         names = list(dict.fromkeys(names))
-        here = [n for n in names if n in HERE_ONLY or n.startswith('pop-')]; there = [n for n in names if n not in here]
+        here = []; there = list(names)
         most = plan['most'] = min(int(opt.get('--most') or 99), runners(len(there), q, o))
         plan.update(there=there, here=here, why=why, parts=0, mins=0)
         if not there: return
