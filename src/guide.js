@@ -82,9 +82,9 @@ function gdBefore(kind) {
   [st.x, st.y, st.z, st.yaw, st.pitch] = keep; return false;
 }
 async function gdLobby(id, gal) { // in the lobby, before one of its things
-  const t = id && LOBBY.THINGS.find(q => q.id === id), a = t ? t.r * Math.PI / 180 : 0, d = !t ? 0 : t.kind === 'door' ? 2.6 : t.kind === 'case' ? 2.4 : 1.7, at = gal ? LOBGAL : t ? [t.x + Math.sin(a) * d, t.z + Math.cos(a) * d, a] : null;
+  const t = id && LOBBY.THINGS.find(q => q.id === id), a = t ? t.r * Math.PI / 180 : 0, d = !t ? 0 : t.kind === 'door' ? 2.6 : t.kind === 'case' ? 2.4 : 1.7, at = gal ? LOBGAL : t && t.kind !== 'bench' ? [t.x + Math.sin(a) * d, t.z + Math.cos(a) * d, a] : null;
   if (!LOB.on) { if (FP.on && !FP.ready) { toast(GUIDE.words.wait, 2500); if (!await gdWait(() => FP.ready, 40000)) return false; } if (FP.on) FP.goal = 'lobby'; closeAll(); await lobGo(at || undefined); } else { closeAll(); if (at) lobGlide(at[0], at[1], at[2], t && t.kind === 'table' ? -0.4 : -0.1); }
-  if (!await gdWait(() => LOB.on && !LOB.glide, 60000)) return false; if (t && LOB.me) LOB.me.pitch = t.kind === 'bench' || t.kind === 'table' ? -0.45 : t.kind === 'desk' ? -0.3 : -0.05; return true;
+  if (!await gdWait(() => LOB.on && !LOB.glide, 60000)) return false; const p = id && (!t || t.kind === 'bench') && LOB.B.picks.find(q => q.id === id); if (p) { lobFront(p, p.what === 'bench' ? 1.5 : 1.9, p.what === 'mirror' ? 1.5 : null); return !!await gdWait(() => !LOB.glide, 5000); } if (t && LOB.me) LOB.me.pitch = t.kind === 'bench' || t.kind === 'table' ? -0.45 : t.kind === 'desk' ? -0.3 : -0.05; return true;
 }
 async function gdGo(ch, it) {
   const q = gdItem(ch, it), g = q && q[1].go; if (!g || !gdCan(q[1])) return false; const me = ++GD.go, e = q[1], front = FP.on; lineOff(); let ok = true, ring = null;
@@ -98,7 +98,7 @@ async function gdGo(ch, it) {
   else if (g.paint) { BabelPaint.open(); ring = g.paint; }
   else if (g.book) { ok = !!(st.book || await gdBook()); if (ok && g.book === '#rNext' && RV.on) easySet(false); if (ok && g.then) { await click(g.book); ring = g.then; } else ring = g.book; if (ok) await gdWait(() => gdSeen(ring), 4000); }
   else if (g.press) { if (front && g.press === '#bMap') openMap(); else if (g.press === '#bFind') openSheet('finder'); else $(g.press.slice(1)).click(); if (g.then) await click(g.then); ring = g.see; }
-  else if (g.on) { closeAll(); ring = g.on; }
+  else if (g.on) { if (FP.on) ok = await gdLibrary(); else closeAll(); ring = g.on; }
   if (me !== GD.go) return false; if (!ok) { toast(GUIDE.words.fail, 3000); return false; }
   const el = ring && ring !== 'thing' ? await gdWait(() => gdSeen(ring), 3000) : null; if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
   lineShow({ text: gdText(e, hasKeys(), IMM.on), acts: [[GUIDE.words.title, () => gdOpen(ch, it), 1], ['\u2715', lineOff]], ring, ms: 14000 }); return true;

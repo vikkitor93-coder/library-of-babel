@@ -22126,9 +22126,9 @@ const GUIDE = {
       { id: 'whole', t: 'The whole book at once', s: 'grid', x: 'More, then Whole book, shows all 410 pages in one picture. Tap a page to read it.', w: 'more', q: 'every page overview picture', go: { book: '#rMoreB', then: '#mWhole' } },
       { id: 'easy', t: 'Easy read', s: 'easy', keys: ['V'], p: 'Easy read sets the same words in large letters, in one long column. Aa sets their size and the paper.', k: 'V, or Easy read, sets the same words in one long column. Aa sets their size and the paper.', w: 'reader', q: 'big letters font size dark paper comfortable', go: { book: '#rEasy' } },
       { id: 'listen', t: 'Have it read aloud', s: 'ear', x: 'More, then Listen: a voice reads from this page on.', w: 'more', q: 'voice speak hear audio listen', go: { book: '#rMoreB', then: '#mListen' } },
-      { id: 'toc', t: 'Contents', s: 'list', x: 'More, then Contents, for books that have chapters. Page numbers in the text can be tapped, too.', w: 'more', q: 'chapter index table', go: { book: '#rMoreB', then: '#mToc' } },
+      { id: 'toc', t: 'Contents', s: 'list', x: 'More, then Contents, for books that have chapters. Page numbers in the text can be tapped, too.', w: 'more', q: 'chapter index table', go: { book: '#rMoreB' } },
       { id: 'mark', t: 'Bookmark a book', s: 'i-mark', x: 'Bookmark keeps the book and its page. From then on it glows on its shelf. Your list is in the menu.', w: 'reader', q: 'save remember glow ribbon keep', go: { book: '#rBook' } },
-      { id: 'walkto', t: 'Go to its shelf', s: 'pin', x: 'More, then Walk to it, puts you in front of the shelf where this book stands. It glows.', w: 'more', q: 'where stands place shelf find', go: { book: '#rMoreB', then: '#mWalk' } },
+      { id: 'walkto', t: 'Go to its shelf', s: 'pin', x: 'In a book you opened from the first screen: More, then Walk to it. You stand in front of its shelf, and it glows.', w: 'more', q: 'where stands place shelf find', go: { front: 'books' } },
       { id: 'carry', t: 'Carry books', s: 'i-books', keys: ['B'], p: 'You can carry eight. The bar shows the one in your hand. Tap the number at its left to see them all.', k: 'You can carry eight. The bar shows the one in your hand. B shows them all.', im: 'You can carry eight. The ledger, page Carry, shows them.', w: 'hand', q: 'arms bag hold eight' },
       { id: 'put', t: 'Put down or throw', s: 'throw', keys: ['Q', 'T'], p: 'Drop and Throw are in the bar. To lay a thing down with care, point at a flat place and press Use.', k: 'Q drops, T throws. To lay a thing down with care, look at a flat place and press E.', w: 'hand', q: 'drop throw chasm lay back shelf return' },
       { id: 'play', t: 'Play a book as a film', s: 'play', x: 'Any book can play, page after page, like a flipbook. A GIF that was turned into books moves again.', w: 'more', q: 'flipbook film animation gif frames', go: { book: '#rMoreB', then: '#mFlip' } },
@@ -22355,9 +22355,9 @@ function gdBefore(kind) {
   [st.x, st.y, st.z, st.yaw, st.pitch] = keep; return false;
 }
 async function gdLobby(id, gal) { // in the lobby, before one of its things
-  const t = id && LOBBY.THINGS.find(q => q.id === id), a = t ? t.r * Math.PI / 180 : 0, d = !t ? 0 : t.kind === 'door' ? 2.6 : t.kind === 'case' ? 2.4 : 1.7, at = gal ? LOBGAL : t ? [t.x + Math.sin(a) * d, t.z + Math.cos(a) * d, a] : null;
+  const t = id && LOBBY.THINGS.find(q => q.id === id), a = t ? t.r * Math.PI / 180 : 0, d = !t ? 0 : t.kind === 'door' ? 2.6 : t.kind === 'case' ? 2.4 : 1.7, at = gal ? LOBGAL : t && t.kind !== 'bench' ? [t.x + Math.sin(a) * d, t.z + Math.cos(a) * d, a] : null;
   if (!LOB.on) { if (FP.on && !FP.ready) { toast(GUIDE.words.wait, 2500); if (!await gdWait(() => FP.ready, 40000)) return false; } if (FP.on) FP.goal = 'lobby'; closeAll(); await lobGo(at || undefined); } else { closeAll(); if (at) lobGlide(at[0], at[1], at[2], t && t.kind === 'table' ? -0.4 : -0.1); }
-  if (!await gdWait(() => LOB.on && !LOB.glide, 60000)) return false; if (t && LOB.me) LOB.me.pitch = t.kind === 'bench' || t.kind === 'table' ? -0.45 : t.kind === 'desk' ? -0.3 : -0.05; return true;
+  if (!await gdWait(() => LOB.on && !LOB.glide, 60000)) return false; const p = id && (!t || t.kind === 'bench') && LOB.B.picks.find(q => q.id === id); if (p) { lobFront(p, p.what === 'bench' ? 1.5 : 1.9, p.what === 'mirror' ? 1.5 : null); return !!await gdWait(() => !LOB.glide, 5000); } if (t && LOB.me) LOB.me.pitch = t.kind === 'bench' || t.kind === 'table' ? -0.45 : t.kind === 'desk' ? -0.3 : -0.05; return true;
 }
 async function gdGo(ch, it) {
   const q = gdItem(ch, it), g = q && q[1].go; if (!g || !gdCan(q[1])) return false; const me = ++GD.go, e = q[1], front = FP.on; lineOff(); let ok = true, ring = null;
@@ -22371,7 +22371,7 @@ async function gdGo(ch, it) {
   else if (g.paint) { BabelPaint.open(); ring = g.paint; }
   else if (g.book) { ok = !!(st.book || await gdBook()); if (ok && g.book === '#rNext' && RV.on) easySet(false); if (ok && g.then) { await click(g.book); ring = g.then; } else ring = g.book; if (ok) await gdWait(() => gdSeen(ring), 4000); }
   else if (g.press) { if (front && g.press === '#bMap') openMap(); else if (g.press === '#bFind') openSheet('finder'); else $(g.press.slice(1)).click(); if (g.then) await click(g.then); ring = g.see; }
-  else if (g.on) { closeAll(); ring = g.on; }
+  else if (g.on) { if (FP.on) ok = await gdLibrary(); else closeAll(); ring = g.on; }
   if (me !== GD.go) return false; if (!ok) { toast(GUIDE.words.fail, 3000); return false; }
   const el = ring && ring !== 'thing' ? await gdWait(() => gdSeen(ring), 3000) : null; if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
   lineShow({ text: gdText(e, hasKeys(), IMM.on), acts: [[GUIDE.words.title, () => gdOpen(ch, it), 1], ['\u2715', lineOff]], ring, ms: 14000 }); return true;
