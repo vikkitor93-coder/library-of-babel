@@ -92,7 +92,7 @@ function itemMesh(it) {
 function heldName(h) { return h.kind === 'book' ? bookNo(h.book) + ', shelf ' + (h.book.shelf + 1) : h.kind === 'food' ? h.name : (TPL.objects.find(o => o.id === h.oid) || { name: 'something' }).name.toLowerCase(); }
 function fwd() { return new THREE.Vector3(-Math.sin(st.yaw) * Math.cos(st.pitch), Math.sin(st.pitch), -Math.cos(st.yaw) * Math.cos(st.pitch)); }
 function eatHeld() { if (!held || held.kind !== 'food') return; toast((held.drink ? 'You drink the ' : 'You eat the ') + held.name + '. It is exactly as you wanted.'); setHeld(null); }
-function readHeld() { if (held && held.kind === 'book') openBookAt(held.book, { page: 0 }); }
+function readHeld() { if (held && held.kind === 'book') openBookAt(held.book, { page: leafPage(held.book) }); }
 $('hDrop').onclick = () => dropHeld(false); $('hThrow').onclick = () => dropHeld(true); $('hEat').onclick = eatHeld; $('hRead').onclick = readHeld;
 // ---------- poses: lying in bed, sitting, leaning on the railing ----------
 function setPose(p) { pose = p; $('poseBox').classList.toggle('hidden', !p); if (p) $('poseName').textContent = { lie: 'Lying in bed', sit: 'Sitting', lean: 'Leaning on the railing' }[p.kind]; recEvent('pose', p ? p.kind : 'none'); }
@@ -163,7 +163,7 @@ function preRender() {
       const far = typeof FAR !== 'undefined' && FAR.mesh, fv = far && far.visible, still = singlesOf(TPL.objects.find(o => o.inter === 'mirror')); if (body) body.visible = true; if (far) far.visible = false; still.forEach(m => m.visible = false); handScale(1); draw.call(this, r, sc, cam); handScale(HAND.K); if (body) body.visible = false; if (far) far.visible = fv; still.forEach(m => m.visible = true); };
   }
   if (mirrorR) { mirrorR.visible = want; if (want) { const side = sideOf(st.z); mirrorR.matrix.multiplyMatrices(cellMatrix(0, 0, side), objMatrix(mo, TPL)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.004)); mirrorR.matrixWorldNeedsUpdate = true; } }
-  if (body) body.visible = false; if (want) selfPose(); heldPlace(); if (LOOSE.dirty) looseDraw(); slotGlow(performance.now());
+  if (body) body.visible = false; if (want) selfPose(); heldPlace(); ragTick(); if (LOOSE.dirty) looseDraw(); pagesOffer(); slotGlow(performance.now());
 }
 // the body you see in the mirror: one more person made of the people's own shapes, standing or walking where you are.
 // It is drawn only inside the mirror (see mirrorR.onBeforeRender). You wear the same smock as everybody.
@@ -221,7 +221,7 @@ function aimActions(r, A) {
   if (r.person) { A.push(['Greet ' + r.person.name, () => npcGreet(r.person)]); return; }
   if (r.item) {
     const it = r.item, e = r.entry;
-    if (it.kind === 'book') { const b = it.left ? it.left : it.book; A.push(['Pick up ' + bookNo(b), () => it.left ? pickLeft(it.left) : pickUp(it, e)], ['Read ' + bookNo(b), () => openBookAt(it.left ? bookAt(b.si, b.fi, b.side, b.shelf, b.vol) : b, { page: 0 })]); return; }
+    if (it.kind === 'book') { const b = it.left ? it.left : it.book; A.push(['Pick up ' + bookNo(b), () => it.left ? pickLeft(it.left) : pickUp(it, e)], ['Read ' + bookNo(b), () => openBookAt(it.left ? bookAt(b.si, b.fi, b.side, b.shelf, b.vol) : b, { page: leafPage(it.left ? { leaf: leftLeaf(b) } : b) })]); return; }
     A.push(['Pick up ' + (it.kind === 'food' ? 'the ' + it.name : 'it'), () => { e.items.splice(e.items.indexOf(it), 1); MOV.delete(it); changed(); pickThing(it); }]);
     if (it.kind === 'food') A.push([it.drink ? 'Drink it' : 'Eat it', () => { e.items.splice(e.items.indexOf(it), 1); MOV.delete(it); changed(); toast((it.drink ? 'You drink the ' : 'You eat the ') + it.name + '.'); }]);
     return;
@@ -324,11 +324,13 @@ function aimedText(r) {
 const SHORT_ACTS = [[/^Read book /, 'Read'], [/^Take book .* with you$/, 'Take', 'Take with you'], [/^Browse shelf /, 'Browse', 'Browse this shelf'], [/^Pick up (book |the )/, 'Pick up'],
   [/^Put book .* back$/, 'Put back'], [/^Put it here on the shelf$/, 'Put here', 'Put it here on the shelf'], [/^Greet /, 'Greet']];
 function shortAct(full, list) { const s = SHORT_ACTS.find(x => x[0].test(full)); return s ? list && s[2] || s[1] : full; }
+// a book that lies there with its pages up says where it is open
+function openAt(it) { const n = it && it.left, o = n ? n.c && n.c.K && n.c.lies === 'open' && n.c.leaf : it && it.o && RAG.kind(it.o) === 'open' && it.leaf; return o ? esc('Open at page ' + 2 * o) + '\n' : ''; }
 // the lines above what you can do (HTML). Of a book: how its text begins, shelf and book, number (the floor is on the sign at the top)
 function aimHead(r) {
   const a = aimedText(r); if (!a) return esc(aimTitle(r)) + '\n';
   const t = headOf(a.b, a.key), gap = t === '' ? '' : `<span class="tx">${t == null ? '\u2026' : esc(t)}</span>\n`, stray = r.books && slotState(r.cell.si, r.cell.fi, r.cell.side, r.shelf, r.slot).stray;
-  return gap + esc('Shelf ' + (a.b.shelf + 1) + ' \u00b7 Book ' + BM.fmtInt(a.b.vol + 1) + (stray ? ' \u00b7 stray' : '')) + '\n<span class="no">' + esc('No. ' + bookNumText(a.b)) + '</span>\n' + (r.item && r.item.left ? esc('Left by ' + r.item.left.p.name) + '\n' : '');
+  return gap + esc('Shelf ' + (a.b.shelf + 1) + ' \u00b7 Book ' + BM.fmtInt(a.b.vol + 1) + (stray ? ' \u00b7 stray' : '')) + '\n<span class="no">' + esc('No. ' + bookNumText(a.b)) + '</span>\n' + (r.item && r.item.left ? esc('Left by ' + r.item.left.p.name) + '\n' : '') + openAt(r.item);
 }
 // The label of a book, or of a place on a shelf: those lines, then what can be done, in one row. For every room that has books
 // (the lobby calls it with { item: { kind: 'book', book } }). A: [what it says, what it does] each, may be empty
