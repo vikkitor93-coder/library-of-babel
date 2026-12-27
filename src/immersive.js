@@ -1,5 +1,5 @@
 // =====================================================================
-// Immersive mode (Menu, Settings; saved on this device, off at first). Nothing on the screen while you walk. What the buttons did is in
+// Immersive mode (Menu, Controls; saved on this device, off at first). Nothing on the screen while you walk. What the buttons did is in
 // the ledger you carry (ledger.js): map, doors, bookmarks, the finder, what you carry, letters, drawings. The time is on a watch.
 // Phone: left thumb walks, right thumb looks, a tap uses what is under it; a swipe up from the bottom edge (or a tap on the ledger when
 // you look down) takes the ledger out, a swipe down puts it away. PC: mouse look as before, Tab for the ledger. Esc, or the phone's
@@ -26,9 +26,7 @@ function immSet(on) { LS.set('imm', !!on); immApply(); if (on) toast(IMM.touchDe
     '#ldInput{position:fixed;z-index:5;display:none;background:transparent;border:0;outline:0;color:transparent;caret-color:transparent;font-size:16px;padding:0;margin:0;min-height:0}';
   document.head.appendChild(css);
   const h = document.createElement('div'); h.id = 'immHint'; h.setAttribute('role', 'note'); document.body.appendChild(h);
-  // the switch, in the menu's Settings
-  const row = $('sGlow') && $('sGlow').closest('.row');
-  if (row) { const l = document.createElement('label'); l.className = 'chk'; l.innerHTML = '<input type="checkbox" id="sImm"> Immersive mode: nothing on the screen, a ledger in your hands'; row.prepend(l); $('sImm').onchange = () => immSet($('sImm').checked); }
+  $('sImm').onchange = () => immSet($('sImm').checked);   // the switch: the menu, Controls
   $('bMenu').addEventListener('click', () => { const s = $('sImm'); if (s) s.checked = immWanted(); });
   /*@dev*/
   const body = document.querySelector('#dev .sh-body');

@@ -261,25 +261,21 @@ const BabelProfile = (function () {
 
   // ---------- the menu's page ----------
   const esc_ = esc;
-  $('finder').insertAdjacentHTML('beforebegin', '<section id="profileSheet" class="sheet hidden" aria-label="Your profile"><div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2>Your profile</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body">'
-    + '<div class="card"><label class="f">Your name<input id="pfName" maxlength="40" autocomplete="off"></label><p class="small">Used in the lobby and when you send something in.</p><button type="button" class="wide" id="pfLook">How you look: to the mirror in the lobby</button></div>'
-    + '<div class="card"><div class="big">What is in it</div><div id="pfHas"></div></div>'
-    + '<div class="card"><div class="big">Save to a file</div><p class="small" style="margin-top:0">One file with all of it. Keep it somewhere safe.</p><label class="chk"><input type="checkbox" id="pfLock"> Lock it with a password</label>'
-    + '<div id="pfPwBox" class="hidden"><label class="f">Password<input type="password" id="pfPw" autocomplete="new-password"></label><label class="f">The same again<input type="password" id="pfPw2" autocomplete="new-password"></label><p class="small"><b>A forgotten password cannot be recovered.</b> Without it the file cannot be opened.</p></div>'
+  $('finder').insertAdjacentHTML('beforebegin', '<section id="profileSheet" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Your profile"><div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-me"/></svg>Profile</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg><span>Close</span></button></div><div class="sh-body"><div class="mnIn">'
+    + '<div class="mnB" data-t="You"><h3>You</h3><label class="f">Your name<input id="pfName" maxlength="40" autocomplete="off"></label><p class="now opt">Used in the lobby and when you send something in.</p><button type="button" class="wide" id="pfLook">How you look: the mirror in the lobby</button></div>'
+    + '<div class="mnB" data-t="Save"><h3>Save to a file</h3><p class="now">One file with all of it. Keep it somewhere safe.</p><label class="chk"><input type="checkbox" id="pfLock"> Lock it with a password</label>'
+    + '<div id="pfPwBox" class="hidden"><label class="f">Password<input type="password" id="pfPw" autocomplete="new-password"></label><label class="f">The same again<input type="password" id="pfPw2" autocomplete="new-password"></label><p class="now"><b>A forgotten password cannot be recovered.</b></p></div>'
     + '<button type="button" class="wide pri" id="pfSave">Save to a file</button><div id="pfOut"></div></div>'
-    + '<div class="card"><div class="big">Restore from a file</div><button type="button" class="wide" id="pfPick">Choose a file</button><input type="file" id="pfFile" class="hidden"><div id="pfIn"></div></div>'
-    + '<div id="pfWork" class="card hidden" role="status"><p id="pfDoing"></p><progress id="pfProg" max="1" value="0" style="width:100%"></progress><button type="button" id="pfStop">Cancel</button></div>'
-    + '<p id="pfMsg" role="status"></p>'
-    + '<div class="card"><div class="big">Players on this device</div><div id="pfPlayers"></div><button type="button" class="wide" id="pfNew">New player</button></div>'
-    + '<div class="card"><label class="chk"><input type="checkbox" id="pfNudge"> Remind me to save a file</label><button type="button" class="wide" id="pfFresh">Start afresh</button></div></div></section>');
-  $('bFront').insertAdjacentHTML('afterend', '<button type="button" id="bProfile"><b>Your profile</b><span>Your name and your things, saved to a file</span></button>');
-  document.head.insertAdjacentHTML('beforeend', '<style>#bProfile{display:block;width:100%;text-align:left;margin:0 0 12px;padding:9px 14px;min-height:48px}#bProfile b{display:block;font-weight:500}#bProfile span{display:block;font-size:14px;color:var(--mute)}'
-    + '#profileSheet label.f{display:block;margin:8px 0}#profileSheet .wide{display:block;width:100%;min-height:48px;margin-top:9px}#profileSheet label.chk{display:flex;margin:6px 0}#profileSheet a.save{display:block;margin-top:9px}'
+    + '<div class="mnB" data-t="Restore"><h3>Restore from a file</h3><button type="button" class="wide" id="pfPick">Choose a file</button><input type="file" id="pfFile" class="hidden"><div id="pfIn"></div></div>'
+    + '<div class="mnB" data-t="Players"><h3>Players on this device</h3><div id="pfPlayers"></div><button type="button" class="wide" id="pfNew">New player</button></div>'
+    + '<div class="mnB" data-t="Contents"><h3>What is in it</h3><div id="pfHas"></div></div>'
+    + '<div class="mnB" data-t="More"><h3>More</h3><label class="chk"><input type="checkbox" id="pfNudge"> Remind me to save a file</label><button type="button" class="wide" id="pfFresh">Start afresh</button></div></div>'
+    + '<div id="pfWork" class="hidden" role="status"><p id="pfDoing"></p><progress id="pfProg" max="1" value="0"></progress><button type="button" id="pfStop">Cancel</button></div><p id="pfMsg" role="status"></p></div></section>');
+  document.head.insertAdjacentHTML('beforeend', '<style>#profileSheet a.save{display:block;margin-top:9px}'
     + '#pfHas table{width:100%;border-collapse:collapse}#pfHas td{padding:2px 0;font:400 16px/1.35 var(--cond);vertical-align:top}#pfHas td+td{text-align:right;color:var(--mute);white-space:nowrap;padding-left:10px}#pfHas li{margin:3px 0;overflow-wrap:anywhere}#pfHas li span{color:var(--mute)}#pfMsg{font:500 17px/1.35 var(--cond)}#pfMsg:empty{display:none}'
     + '.pf-mark{font-style:italic}.pf-mark::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;border:1.5px solid currentColor}.pf-mark:not([data-s=private])::before{background:currentColor}'
     + '#fpNudge{margin:0;padding:10px var(--pad);background:var(--night);color:#f4ecdb;font:400 15px/1.4 var(--cond)}#loading #fpNudge button{margin:6px 8px 0 0;min-height:44px;padding:0 16px;color:#2a1d0e;background:#f4ecdb;border:1px solid #b7a47c}'
-    // the main buttons here wear what the menu\u2019s way to the first screen wears, not the black plate
-    + '#profileSheet button.pri{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 30%,rgba(0,0,0,.16)),#8f5145;border-color:#6b3930;color:#fdf6e6}</style>');
+    + '</style>');
   $('profileSheet').querySelector('[data-back]').onclick = () => goBack(); $('profileSheet').querySelector('[data-close]').onclick = () => closeAll();
   const say = t => { $('pfMsg').textContent = t; if (t) $('pfMsg').scrollIntoView({ block: 'nearest' }); };
   const size = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
@@ -303,7 +299,7 @@ const BabelProfile = (function () {
     $('pfPlayers').innerHTML = P.list.map(x => '<button type="button" class="wide' + (x.id === P.now ? ' on' : '') + '" data-p="' + x.id + '"' + (x.id === P.now ? ' aria-current="true"' : '') + '>' + esc_(nameOf(x, P)) + (x.id === P.now ? ' (playing)' : '') + '</button>').join('');
   }
   function show() {
-    openSheet('profileSheet'); $('profileSheet').querySelector('.sh-body').scrollTop = 0; say('');
+    openSheet('profileSheet'); say('');
     $('pfName').value = myName(); $('pfNudge').checked = !LS.get('nonudge', false); drawPlayers(); drawHas().catch(e => { $('pfHas').textContent = 'It could not be read: ' + e.message; });
   }
   $('bProfile').onclick = show;
@@ -408,7 +404,6 @@ const BabelProfile = (function () {
   const told = lsJSON('babel.told'); try { localStorage.removeItem('babel.told'); } catch (e) { }
   (function ready() {
     if (!FP.ready) { setTimeout(ready, 250); return; }
-    $('bFront').after($('bProfile'));   // right under the front page, above what the map adds there
     if (told && told.say) toast(String(told.say), 4000);
     if (told && /^s[a-z0-9]+$/.test(told.slot) && !K.players().list.some(x => x.slot === told.slot)) wipe(told.slot);
     // the reminder waits for the page of books: the first screen stays as it is

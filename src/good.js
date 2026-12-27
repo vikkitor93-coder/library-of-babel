@@ -84,7 +84,7 @@ function goodAsk() {
   const a = START.ask; START.ask = null; const far = a.k === 'far', own = farPick() === 'full', name = far ? own ? 'Full' : 'the full far view' : a.name; if (far ? farPick() === 'simple' : !HELD.qual) return;
   const safe = far ? own ? 'Start with the simple view' : 'Go on without it' : 'Start with Auto', later = far ? 'Simple far view for now. ' : 'On Auto for now. '; let left = 10;
   const b = goodBox(a.fps == null ? 'Last time ' + name + ' stopped the game.' : 'Last time the game ran at ' + goodSay(a.fps) + ' with ' + name + '.', [[safe, () => { if (!far) LK.setQuality('Auto'); else if (own) farChoose('simple'); goodBox(far ? 'Simple far view.' : 'Now on Auto.', null, 1800); }, true], ['Try ' + (far && !own ? 'it' : name) + ' again', () => { goodBox(null); if (far) farChoose('full'); else LK.setQuality(name); }]]);
-  const q = b.querySelector('button'), s = document.createElement('small'); q.append(' ', s); s.textContent = left; GOOD.count = setInterval(() => { if (sheetOpen() || document.hidden) return; s.textContent = --left; if (left <= 0) goodBox(later + (far ? 'Full' : name) + ' is under Menu, Picture quality.', null, 4500); }, 1000);
+  const q = b.querySelector('button'), s = document.createElement('small'); q.append(' ', s); s.textContent = left; GOOD.count = setInterval(() => { if (sheetOpen() || document.hidden) return; s.textContent = --left; if (left <= 0) goodBox(later + (far ? 'Full' : name) + ' is under Menu, Picture.', null, 4500); }, 1000);
 }
 // ---------- drawing less while the box is up ----------
 function goodRests(now) { // true: no picture this time
