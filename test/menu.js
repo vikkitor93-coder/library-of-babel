@@ -5,18 +5,18 @@
 //   node test/menu.js [html]      V=1 says every size; SHOTS=dir: pictures; ONLYSIZE=360x640,...
 const { chromium } = require('./node_modules/playwright'), fs = require('fs'), path = require('path'), HTML = process.argv[2] || process.env.HTML || path.join(__dirname, '../build/index.html'), SHOTS = process.env.SHOTS, want = (process.env.ONLY || 'fit,keys,looks').split(','), part = n => want.includes(n);
 let fails = 0; const ok = (n, c, i) => { if (!c) fails++; if (!c || process.env.V || !/^\d+x/.test(n)) console.log((c ? 'PASS ' : 'FAIL ') + n + (i != null && (!c || typeof i !== 'object') ? '  (' + (typeof i === 'string' ? i : JSON.stringify(i)) + ')' : '')); };
-const route = r => { const u = r.request().url(); if (u.startsWith('http://app.test/')) return r.fulfill({ body: fs.readFileSync(HTML), contentType: 'text/html' }); if (u.includes('three.min.js')) return r.fulfill({ body: fs.readFileSync(path.join(__dirname, 'node_modules/three/build/three.min.js')), contentType: 'text/javascript' }); return /^(blob|data):/.test(u) ? r.continue() : r.abort(); };
+const route = r => { const u = r.request().url(); if (u.startsWith('https://app.test/')) return r.fulfill({ body: fs.readFileSync(HTML), contentType: 'text/html' }); if (u.includes('three.min.js')) return r.fulfill({ body: fs.readFileSync(path.join(__dirname, 'node_modules/three/build/three.min.js')), contentType: 'text/javascript' }); return /^(blob|data):/.test(u) ? r.continue() : r.abort(); };
 // the sizes of test/first-fit.js from 320x480 to 1920x1080: [width, height, touch, notch [top, right, bottom, left]]
 const S = { low: [[320, 480], [320, 568], [360, 560], [360, 584], [412, 480], [320, 568, 1, [30, 0, 20, 0]], [480, 320], [568, 320], [640, 360], [740, 360], [844, 390], [915, 354], [915, 412], [915, 412, 1, [0, 44, 16, 44]]],
   high: [[360, 640], [360, 740], [390, 844], [412, 786], [412, 915], [412, 915, 1, [44, 0, 24, 0]], [600, 960], [768, 1024], [800, 1280], [876, 1400], [1400, 876]], pc: [[911, 512, 0], [1024, 600, 0], [1280, 720, 0], [1280, 800, 0], [1366, 768, 0], [1920, 1080, 0]] };
 const LOOKS = ['cabinet', 'cards'], KEEP = ['mnGo', 'bmHere', 'hereFull', 'bFront', 'bGuide', 'seedLine', 'bProfile', 'bmList', 'sGlow', 'sGlowC', 'mnFind', 'mnReal', 'mnWorth', 'mnOwn', 'mPaint', 'mnFound', 'mnNames', 'mnShare', 'bLobby', 'mnMap', 'mnType', 'bReset', 'cpFloor', 'cpSeg', 'tourList', 'qtMenu', 'qualSel', 'qualNow', 'farSel', 'farNow', 'sSpeed', 'bSpeed', 'bFirstView', 'bPhoto', 'mnLook', 'sSound', 'sndBox', 'timeSet', 'sTime', 'sSens', 'sGyro', 'sLines', 'sOpen', 'sImm', 'sPeople', 'verNow', 'pfName', 'pfLook', 'bNames', 'pfLock', 'pfSave', 'pfPick', 'pfPlayers', 'pfNew', 'pfHas', 'pfColl', 'pfNudge', 'pfFresh'];
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errs = [];
-  const open = async (w, h, touch, q = '') => { const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, timezoneId: 'UTC' }), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route('**/*', route); await p.addInitScript(() => { window.__noLobby = true; window.__forcePR = 0.5; }); await p.goto('http://app.test/?seed=7' + q); await inside(p); return p; };
+  const open = async (w, h, touch, q = '') => { const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, timezoneId: 'UTC' }), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route('**/*', route); await p.addInitScript(() => { window.__noLobby = true; window.__forcePR = 0.5; }); await p.goto('https://app.test/?seed=7' + q); await inside(p); return p; };
   const inside = async p => { await p.waitForFunction(() => window.BabelMenu && window.BabelTests && BabelStart.done && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 180000 }); await p.waitForTimeout(500); };
   const top = p => p.evaluate(() => BabelTests.navStack.slice(-1)[0] || '');
   if (part('fit')) {
-    const sizes = Object.keys(S).filter(k => !process.env.SIZE || process.env.SIZE === k).flatMap(k => S[k]).filter(s => !process.env.ONLYSIZE || process.env.ONLYSIZE.split(',').includes(s[0] + 'x' + s[1])), table = [];
+    const sizes = Object.keys(S).filter(k => !process.env.SIZE || process.env.SIZE === k).flatMap(k => S[k]).filter(s => !process.env.ONLYSIZE || process.env.ONLYSIZE.split(',').includes(s[0] + 'x' + s[1])), table = [], sums = new Map();
     for (const touch of [1, 0]) {
       const L = sizes.filter(s => (s[2] == null ? 1 : s[2]) === touch); if (!L.length) continue; const p = await open(L[0][0], L[0][1], !!touch);
       // a full menu: long numbers in the sign, many bookmarks, a rule board, two players, all quiet
@@ -33,11 +33,12 @@ const LOOKS = ['cabinet', 'cards'], KEEP = ['mnGo', 'bmHere', 'hereFull', 'bFron
             B.goBack(); if (B.navStack.slice(-1)[0] !== 'menu') out.push(id + ': Back does not lead to the menu'); }
           return { out, tabs, gone: ids.filter(i => !seen.has(i)) };
         }, [look, KEEP]);
-        if (r.gone.length) r.out.push('never to be seen: ' + r.gone.join(' ')); ok(n, !r.out.length, r.out.slice(0, +process.env.N || 7).join('; ') + (r.out.length > 7 ? ' +' + (r.out.length - 7) : '')); table.push(n + ' ' + Object.entries(r.tabs).filter(x => x[1] > 1).map(x => x[0].replace(/^mn|Sheet$/g, '') + x[1]).join(' '));
+        if (r.gone.length) r.out.push('never to be seen: ' + r.gone.join(' ')); for (const t of r.out) { const k = t.replace(/[-\d.,]+(?= ?px)|\([\dx]+\)|: [-\d,]+$/g, '#'); sums.set(k, (sums.get(k) || []).concat(n.replace('cabinet', 'B').replace('cards', 'A').replace(' notch', 'n').replace(' ', ''))); } ok(n, !r.out.length, r.out.slice(0, +process.env.N || 7).join('; ') + (r.out.length > 7 ? ' +' + (r.out.length - 7) : '')); table.push(n + ' ' + Object.entries(r.tabs).filter(x => x[1] > 1).map(x => x[0].replace(/^mn|Sheet$/g, '') + x[1]).join(' '));
       }
       await p.context().close();
     }
-    if (process.env.V) console.log('tabs: ' + table.join(' | '));
+    if (sums.size) console.log('in short: ' + [...sums].map(([k, v]) => k + ' [' + (v.length > 5 ? v.slice(0, 4).join(' ') + ' +' + (v.length - 4) : v.join(' ')) + ']').join('; ').slice(0, 9000));
+    console.log('tabs: ' + table.join(' | '));
   }
   if (part('keys')) {
     let p = await open(1366, 768, false); const E = (f, a) => p.evaluate(f, a), at = () => E(() => { const e = document.activeElement; return e.dataset.mn || e.id || e.textContent.trim() || e.tagName; }), key = async k => { await p.keyboard.press(k); await p.waitForTimeout(60); };
@@ -60,7 +61,7 @@ const LOOKS = ['cabinet', 'cards'], KEEP = ['mnGo', 'bmHere', 'hereFull', 'bFron
   }
   if (part('looks')) {
     const p = await open(412, 915, true), E = (f, a) => p.evaluate(f, a); await E(() => { window.__noRender = true; }); await E(() => document.getElementById('bMenu').click());
-    const which = () => E(() => [document.documentElement.dataset.menu || 'cabinet', document.querySelector('#mnLook .on').dataset.look]), list = () => E(() => [...document.querySelectorAll('.mn button,.mn input,.mn select')].map(e => e.id || e.textContent.trim()).join('|')), a = await list();
+    const which = () => E(() => [document.documentElement.dataset.menu || 'cabinet', document.querySelector('#mnLook .on').dataset.look]), list = () => E(() => [...document.querySelectorAll('.mn button,.mn input,.mn select')].map(e => e.id || JSON.stringify(e.dataset)).join('|')), a = await list();
     ok('the card cabinet is the one it comes with', (await which()).join() === 'cabinet,cabinet', await which()); await E(() => BabelMenu.see('#mnLook')); const bg = await E(() => getComputedStyle(document.getElementById('mnPicture')).backgroundImage); await p.tap('#mnLook [data-look=cards]'); ok('Cards: at once', (await which()).join() === 'cards,cards' && await E(() => getComputedStyle(document.getElementById('mnPicture')).backgroundImage) !== bg, await which()); ok('the same things in both', await list() === a);
     await p.reload(); await inside(p); ok('kept after a reload', (await which()).join() === 'cards,cards', await which()); ok('it goes into the profile file, too', await E(() => JSON.parse(localStorage.getItem(BabelKeys.ls('tweaks'))).menuLook === 'cards'));
     const file = await E(async () => { const P = BabelProfile, J = P.job(), f = await P.makeFile('', J); const got = await P.read(f, '', P.job(), null, true); window.__f = f; return !!got; }); ok('a profile file can be made with it', file);

@@ -14,7 +14,7 @@ const mnBlocks = s => [...s.querySelectorAll('.mnIn>.mnB')].filter(b => !b.class
 function mnFit(s) {
   const IN = s.querySelector('.mnIn'); if (!IN || s.classList.contains('mnCol') || !IN.clientWidth) return; MN.busy = true;
   const all = mnBlocks(s), over = () => IN.scrollHeight > IN.clientHeight + 1, focus = document.activeElement; let bar = s.querySelector('.mnTabs');
-  s.classList.remove('tabs', 'tight', 'rolls'); all.forEach(b => b.classList.remove('off'));
+  s.classList.remove('tabs', 'tight', 'rolls', 'solo'); all.forEach(b => b.classList.remove('off'));
   let pages = null; const own = all.some(b => 'own' in b.dataset);
   if (!own && over()) { s.classList.add('tight'); if (over()) { s.classList.remove('tight'); pages = 1; } }
   if (own || pages) {
@@ -33,7 +33,7 @@ function mnFit(s) {
   if (MN.eye) MN.eye.takeRecords(); MN.busy = false;
 }
 function mnPage(s, n, still) {
-  const p = MN.pages[n], IN = s.querySelector('.mnIn'); s.classList.remove('rolls'); mnBlocks(s).forEach(b => b.classList.toggle('off', !p.includes(b)));
+  const p = MN.pages[n], IN = s.querySelector('.mnIn'); s.classList.remove('rolls'); s.classList.toggle('solo', p.length === 1); mnBlocks(s).forEach(b => b.classList.toggle('off', !p.includes(b)));
   s.querySelectorAll('[role=tab]').forEach((b, i) => { b.setAttribute('aria-selected', i === n); b.classList.toggle('on', i === n); b.tabIndex = i === n ? 0 : -1; });
   if (!p[0].hasAttribute('data-own') && IN.scrollHeight > IN.clientHeight + 1) s.classList.add('rolls');   // nothing is ever cut: should one block alone be too high (a very small window, very large letters), it scrolls
   if (!still && MN.eye) MN.eye.takeRecords();
