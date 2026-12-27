@@ -58,7 +58,7 @@ function noteColumn(w, h, o) {
 }
 
 // ---------- the page ----------
-const NOTEFIXED = '#where,#hudbtns,#ctrl button,#sayB,#bHang,.bar:not(.hidden),#stairs,#backBox button,#fallBox button,#speedBox,#hint,#lobEd' + /*@dev*/ ',#devbtn,#devhud' + /*@/dev*/ '';
+const NOTEFIXED = '#where,#hudbtns,#ctrl button,#sayB,#bHang,.bar:not(.hidden),#stairs,#backBox button,#fallBox button,#speedBox,#hint,#gdLine,#lobEd' + /*@dev*/ ',#devbtn,#devhud' + /*@/dev*/ '';
 function noteFixed() { // the buttons and signs that stand where they stand
   const now = performance.now(); if (now - NOTES.fixedT < 240) return NOTES.fixed; NOTES.fixedT = now; const L = []; let top = 0, box = null;
   for (const e of document.querySelectorAll(NOTEFIXED)) { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < 0.05 && e.id !== 'bHang') continue; if (e.id === 'speedBox') { box = e; continue; } L.push([r.left, r.top, r.right, r.bottom]); if (e.id === 'where' || e.id === 'hudbtns') top = Math.max(top, r.bottom); }
