@@ -31,7 +31,8 @@ const BabelFound = (function () {
     if (loading) return loading; if (!force && Date.now() - asked < 60000) return Promise.resolve(); asked = Date.now();
     return loading = (async () => {
       try {
-        const r = await net('/f');
+        const r = await net('/f'); if (!fake && (r.status === 200 && r.j || r.status === 404)) BabelRuleBoard.take(r.status === 200 ? r.j.rule : null);   // (the owner's rule board comes along)
+       
         if (r.status === 404) keep(null);   // a store that does not have the collection
         else if (r.status === 200 && r.j && Array.isArray(r.j.list)) keep({ once: r.j.once || {}, list: r.j.list.filter(good) });
       } catch (e) { }   // not reached: what was kept stays
@@ -153,7 +154,7 @@ const BabelFound = (function () {
   // ---------- "Show it to everyone" ----------
   sheet('fnSend', 'Show it to everyone', '<div id="fnForm"><p id="fnWhat"></p><label class="f" id="fnUrlL">Web address<input id="fnUrl" type="url" maxlength="300" autocomplete="off" placeholder="https://"></label><label class="f">Title<input id="fnTitle" maxlength="80" autocomplete="off"></label><label class="f">One line on why it is worth a look<textarea id="fnLine" rows="3" maxlength="200"></textarea></label><label class="f">Your name (may be left empty)<input id="fnName" maxlength="24" autocomplete="off"></label><label class="f" id="fnPageL">It opens at page<input id="fnPage" type="number" inputmode="numeric" min="1" max="410"></label><p id="fnAll"><b>Everyone will see it.</b> <span></span></p><button type="button" class="pri wide" id="fnGo">Show it to everyone</button></div><p id="fnMsg" role="status"></p><button type="button" class="pri wide hidden" id="fnSee">See it there</button>', true);
   let draft = null, busy = false;
-  const titleOf = b => b.name || b.fb && b.fb.title || (b.runs && b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 60)).replace(/\s+/g, ' ').trim() : '') || (b.c ? 'Book ' + BM.fmtInt(b.c.vol + 1) : 'A book');
+  const titleOf = b => b.name || b.fb && b.fb.title || (b.runs && b.runs.length ? SCRIPTS.head(BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 60))).replace(/\s+/g, ' ').trim() : '') || (b.c ? 'Book ' + BM.fmtInt(b.c.vol + 1) : 'A book');
   async function send(x) {
     if (!can()) { toast(inClaude() ? 'Books can be sent in from the public page only.' : 'The collection cannot be reached now.', 4000); return; }
     const kind = x.kind === 'link' || x.kind === 'source' ? x.kind : 'book';
