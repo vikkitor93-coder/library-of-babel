@@ -66,7 +66,10 @@ async function aheadGo() { // called when the first screen has the game behind i
   if (Object.values(JOBS).every(j => j.there() || j.bad())) { AHEAD.state = 'done'; return; }
   AHEAD.state = 'run'; AHEAD.t0 = performance.now(); const lost = PACE.lost;
   try {
-    LK.load(); await nap(350); for (const job of aheadFirst() === 'lobby' ? ['lobby', 'world'] : ['world', 'lobby']) {
+    LK.load(); await nap(350);
+    // The lobby's shapes, light and letters first, where he may well go there (who has never been inside): the page that is out has made them by the time he reads on, and the door may not be slower than there
+    if (!START.been && aheadFirst() !== 'lobby' && !LOB.failed && !window.__noLobby && !aheadNot('lobby')) { AHEAD.job = 'lobby'; await lobPrep(); }
+    for (const job of aheadFirst() === 'lobby' ? ['lobby', 'world'] : ['world', 'lobby']) {
       const J = JOBS[job]; if (J.there() || J.bad() || aheadNot(job)) continue; AHEAD.job = job;
       while (!veiled() || document.hidden) { if (!FP.on) return; await nap(300); }      // he has gone in meanwhile: this goes on when he comes back
       const at = performance.now(); if (job === 'world') await breath(job); await J.make(); if (J.there()) AHEAD.t[job] = [Math.round(at - AHEAD.t0), Math.round(performance.now() - AHEAD.t0)];

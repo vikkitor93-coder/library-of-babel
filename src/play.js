@@ -264,8 +264,8 @@ function updateFallHud() { if (!BM.isSmall(st.floor)) return; const t = fallFloo
 // the loop rests while the front page is up (front.js)
 let looping = false;
 // He stands waiting for the lobby, which is not made yet (lobGo): the library's picture stays as it is and nothing moves, so that all the time goes to the lobby. A screen turned meanwhile is drawn once
-let heldAt = '';
-function doorHolds() { if (!LOB.opening || LOB.built) { heldAt = ''; return false; } const s = innerWidth + 'x' + innerHeight; if (heldAt && heldAt !== s) { heldAt = ''; return false; } heldAt = s; acc = 0; return true; }
+let doorTurned = false; window.addEventListener('resize', () => { doorTurned = true; });
+function doorHolds() { if (!LOB.opening || LOB.built) { doorTurned = false; return false; } if (doorTurned) { doorTurned = false; return false; } acc = 0; return true; }      // (no size is asked for here: that would make the browser lay the page out in every frame)
 function startLoop() { if (looping) return; looping = true; lastT = performance.now(); acc = 0; requestAnimationFrame(frame); }
 function frame(now) {
   if (FP.on) { looping = false; return; }
