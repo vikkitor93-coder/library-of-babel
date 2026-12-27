@@ -1,4 +1,4 @@
-// look 3
+// look 4
 import { createHash } from "node:crypto";
 const STORE = "https://babel-share.vikkitor93.workers.dev", LIVE = "https://babel-live.vikkitor93.workers.dev", WEB = "https://vikkitor93-coder.github.io";
 const sum = (b) => createHash("sha256").update(b).digest("hex").slice(0, 12);
