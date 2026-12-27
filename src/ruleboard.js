@@ -67,6 +67,7 @@ const BabelRuleBoard = window.BabelRuleBoard = (function () {
   }
   // ---------- in the menu: the same words, and no such card while the board is empty ----------
   function card() {
+    const say = $('mnSayAbout'); if (say) say.textContent = cur ? 'Rules, order, sizes' : 'Order, sizes, credits';   // (rules are named only while a text hangs on the board)
     const box = $('ruleCard'); if (!box) return; box.classList.toggle('hidden', !cur); const t = $('ruleText'); t.textContent = ''; if (!cur) return;
     if (cur.h) { const b = document.createElement('b'); b.textContent = cur.h; t.appendChild(b); }
     for (const s of cur.l) { const p = document.createElement('p'); p.className = 'small'; p.dir = 'auto'; p.textContent = s; t.appendChild(p); }
