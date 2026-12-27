@@ -787,7 +787,7 @@ window.BabelKeys = (function () {
     'giver', 'collas',   // for collections of books (coll-app.js): a random number that names this giver's books, and what was last written on one
     'myNames'];   // the names given to books (names-app.js), each with the secret that lets this player change it
   // belongs to the device: the picture that suits this machine, start-up flags, error logs, caches, hints already seen, when it was last saved
-  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
+  const DEVICE = ['dev', 'quality', 'autoLevel', 'autoLevel3', 'fullSharp', 'farView', 'farNo', 'farPick', 'held', 'tryNow', 'goodSets', 'kept', 'views', 'speedOn', 'starting', 'ahead', 'aheadNo', 'waits', 'err', 'voice', 'found', 'nums', 'lobbyHint', 'immHint', 'last', 'timeSaid', 'shotSmall',
     'stored', 'unsaved', 'filed', 'nudged',
     'count', 'noCount'];   // the visit count (visits.js): his own switch, and the owner's "do not count this device"
   const EACH = ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last'];   // of the device, but about one player's things: one for each
@@ -2797,6 +2797,7 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
     if (/^(last|library|lobby)$/.test(own) && !(own === 'last' && !fp.isBack)) { fp.direct = own; $('plFirst').classList.remove('hidden'); }
     else if (wait) { fp.late = setTimeout(() => { fp.late = 0; fp.show(); }, 700); fp.on = true; } else fp.show();
   }
+  fp.upAt = performance.now();      // from here on it answers
 }
 
 })();
@@ -5402,11 +5403,11 @@ var LOBBY = (function () {
       const oF = open('far'), oN = open('near');
       wall(surf('far', [MAIN.x0, 0, MAIN.z0], [1, 0, 0], [0, 1, 0], W0, H), W0, oF); wall(surf('near', [MAIN.x1, 0, MAIN.z1], [-1, 0, 0], [0, 1, 0], W0, H), W0, oN);
       wall(surf('left', [MAIN.x0, 0, MAIN.z1], [0, 0, -1], [0, 1, 0], D0, H), D0, []); wall(surf('right', [MAIN.x1, 0, MAIN.z0], [0, 0, 1], [0, 1, 0], D0, H), D0, aR);
-      yield; M = M4(0, 0, MAIN.z0, 0); dress(W0, oF); yield; for (const x of [-2.15, 2.15]) { pilaster(x, 0.5, true); yield; } for (const x of [-5.72, 5.72]) pilaster(x, 0.5);   // (the first one in pieces: here the code runs for the first time, and slowly)
-      yield; M = M4(0, 0, MAIN.z1, 180); dress(W0, oN); for (const x of [-1.6, 1.6]) pilaster(x, 0.5, true); for (const x of [-5.72, 5.72]) pilaster(x, 0.5);
-      yield; M = M4(MAIN.x0, 0, 0, 90); dress(D0, []); for (const x of [-2.0, 2.0]) pilaster(x, 0.5, true); for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
-      yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); for (const x of [-2.0, 2.0]) pilaster(x, 0.5, true); for (const x of [-6.72, 6.72]) pilaster(x, 0.5);
-      yield; M = null; for (const z of [-3.5, 0, 3.5]) beamX(z, MAIN.x0, MAIN.x1); yield; for (const x of [-2, 2]) beamZ(x, MAIN.z0, MAIN.z1); yield; for (const x of [-4, 4]) strip(x, -6.5, 6.5); for (const z of [-5.25, -1.75, 1.75, 5.25]) pendant(0, 3.8, z);
+      yield; M = M4(0, 0, MAIN.z0, 0); dress(W0, oF); yield; for (const x of [-2.15, 2.15]) { pilaster(x, 0.5, true); yield; } for (const x of [-5.72, 5.72]) { pilaster(x, 0.5); yield; }
+      yield; M = M4(0, 0, MAIN.z1, 180); dress(W0, oN); yield; for (const x of [-1.6, 1.6]) { pilaster(x, 0.5, true); yield; } for (const x of [-5.72, 5.72]) { pilaster(x, 0.5); yield; }
+      yield; M = M4(MAIN.x0, 0, 0, 90); dress(D0, []); yield; for (const x of [-2.0, 2.0]) { pilaster(x, 0.5, true); yield; } for (const x of [-6.72, 6.72]) { pilaster(x, 0.5); yield; }
+      yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); yield; for (const x of [-2.0, 2.0]) { pilaster(x, 0.5, true); yield; } for (const x of [-6.72, 6.72]) { pilaster(x, 0.5); yield; }
+      M = null; for (const z of [-3.5, 0, 3.5]) { beamX(z, MAIN.x0, MAIN.x1); yield; } for (const x of [-2, 2]) beamZ(x, MAIN.z0, MAIN.z1); yield; for (const x of [-4, 4]) strip(x, -6.5, 6.5); for (const z of [-5.25, -1.75, 1.75, 5.25]) pendant(0, 3.8, z);
       yield;   // the clock and the day over the bench
       M = M4(MAIN.x0, 0, 0, 90); id = 'clock'; { const q = GEO.types.clock({ params: {} }, [0.72, 0.72, 0.05]); for (const p of q) { p.geo.translate(0, 2.62, 0.055); if (p.finish === 'clock') { const g = soup(p.geo), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] = 0.25 + U[i + 1] * 0.75; add(g, 'clock', { keep: true }); } else if (p.finish === 'steel') add(p.geo, 'steel'); } }
       add(cbox(1.02, 0.17, 0.03, 0.004, 0, 1.98, 0.02), 'steel'); { const g = quad(1.0, 0.15, 0, 1.98, 0.0365), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] *= 0.15; add(g, 'clock', { keep: true }); }
@@ -5426,12 +5427,12 @@ var LOBBY = (function () {
       const dN = [{ u: W1 / 2, w: DOOR.w, spring: DOOR.spring }];
       wall(surf('gfar', [GAL.x0, 0, GAL.z0], [1, 0, 0], [0, 1, 0], W1, H), W1, []); wall(surf('gnear', [GAL.x1, 0, GAL.z1], [-1, 0, 0], [0, 1, 0], W1, H), W1, dN);
       wall(surf('gwest', [GAL.x0, 0, GAL.z1], [0, 0, -1], [0, 1, 0], D1, H), D1, aW); wall(surf('geast', [GAL.x1, 0, GAL.z0], [0, 0, 1], [0, 1, 0], D1, H), D1, []);
-      M = M4(xc, 0, GAL.z0, 0); dress(W1, []); frames([[-1.25, 0], [1.25, 1]]);
-      yield; id = 'gallery'; M = M4(GAL.x1, 0, 0, -90); dress(D1, []); frames([[-5.6, 2], [-3.36, 3], [-1.12, 4], [1.12, 5], [3.36, 6], [5.6, 7]]);
-      yield; id = 'gallery'; M = M4(xc, 0, GAL.z1, 180); dress(W1, dN); M = M4(GAL.x0, 0, 0, 90); dress(D1, aW); frames([[-5.55, 8], [-3.05, 9], [3.05, 10], [5.55, 11]]);
+      M = M4(xc, 0, GAL.z0, 0); dress(W1, []); yield* frames([[-1.25, 0], [1.25, 1]]);
+      yield; id = 'gallery'; M = M4(GAL.x1, 0, 0, -90); dress(D1, []); yield* frames([[-5.6, 2], [-3.36, 3], [-1.12, 4], [1.12, 5], [3.36, 6], [5.6, 7]]);
+      yield; id = 'gallery'; M = M4(xc, 0, GAL.z1, 180); dress(W1, dN); yield; M = M4(GAL.x0, 0, 0, 90); dress(D1, aW); yield* frames([[-5.55, 8], [-3.05, 9], [3.05, 10], [5.55, 11]]);
       yield; id = 'gallery'; M = null; for (const z of [-4.2, -1.4, 1.4, 4.2]) beamX(z, GAL.x0, GAL.x1); strip(xc, -6.4, 6.4);
       id = 'next'; M = M4(xc, 0, GAL.z1, 180); doorway('next'); M = null; }
-    function frames(list) { for (const [x0, i] of list) { id = 'pic' + i; const x = x0 + (T.find(t => t.id === id) || { x: 0 }).x; const y = PICY, w = PIC;
+    function* frames(list) { for (const [x0, i] of list) { yield; id = 'pic' + i; const x = x0 + (T.find(t => t.id === id) || { x: 0 }).x; const y = PICY, w = PIC;
       add(mould(rect(w, w, x, y), [[-0.004, 0.012], [-0.004, 0.03], [0.004, 0.036], [0.03, 0.036], [0.036, 0.03], [0.036, 0.0]], { closed: true }), 'steel'); const g = new THREE.PlaneGeometry(w, w, 6, 6).toNonIndexed().translate(x, y, 0.014); add(g, 'art', { keep: true, art: i });
       add(cbox(1.08, 0.21, 0.012, 0.002, x, y - w / 2 - 0.2, 0.006, 'k'), 'white'); add(quad(1.06, 0.199, x, y - w / 2 - 0.2, 0.0128), 'art', { keep: true, art: i, label: true });
       const ly = y + w / 2 + 0.2; add([tube(bend([[x, ly - 0.02, 0], [x, ly + 0.08, 0.1], [x, ly + 0.05, 0.27]], 0.06, 3), 0.007, 6), tube([[x - 0.27, ly + 0.045, 0.28], [x + 0.27, ly + 0.045, 0.28]], 0.021, 8, { cap: 1 }), cbox(0.07, 0.05, 0.012, 0.003, x, ly - 0.02, 0.006, 'k')], 'steel'); add(flat([x - 0.25, ly + 0.021, 0.292], [0.5, 0, 0], [0, 0, -0.026]).applyMatrix4(new THREE.Matrix4()), 'lamp'); faceDown(parts[parts.length - 1].g); lamp(x, ly + 0.012, 0.285, 0.05, 0.62, { spot: true, w: 0.5, n: M ? new THREE.Vector3(0, -0.80, -0.60).transformDirection(M).toArray() : null, along: new THREE.Vector3(1, 0, 0).transformDirection(M).toArray() });
@@ -5848,7 +5849,8 @@ function faceMM(g, w, h, mw, mh, draw) { g.save(); g.setTransform(w / mw, 0, 0, 
 // honed marble under engraved letters: a piece of the real marble picture once it is loaded, else a soft plain ground
 function faceMarble(g, mw, mh, ox, oy) {
   g.fillStyle = '#ece9e3'; g.fillRect(0, 0, mw, mh); const t = typeof LK !== 'undefined' && LK.TEX && LK.TEX.marble, im = t && t.image; if (!im || !im.width) return;
-  const k = im.width / 3200, sw = mw * k, sh = mh * k; try { g.drawImage(im, ox * im.width % Math.max(1, im.width - sw), oy * im.height % Math.max(1, im.height - sh), sw, sh, 0, 0, mw, mh); } catch (e) { }
+  const k = im.width / 3200, sw = mw * k, sh = mh * k, sx = ox * im.width % Math.max(1, im.width - sw), sy = oy * im.height % Math.max(1, im.height - sh); g.save();
+  try { if (t.flipY) g.drawImage(im, sx, sy, sw, sh, 0, 0, mw, mh); else { g.translate(0, mh); g.scale(1, -1); g.drawImage(im, sx, im.height - sy - sh, sw, sh, 0, 0, mw, mh); } } catch (e) { } g.restore();      // it may be kept upside down (look.js)
 }
 // letters cut into stone and painted: dark inside, darker under the upper edge, a thin light line on the lower one. align: left, center
 let faceTmp = null;
@@ -5948,19 +5950,23 @@ function lkTexture(name) {
   const t = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.name = name; t.anisotropy = 8;
   LK.TEX[name] = t; return t;
 }
+const picBlob = async url => { const m = /^data:([^;,]*);base64,/.exec(url); return m ? new Blob([b64u8(url.slice(m[0].length))], { type: m[1] }) : (await fetch(url)).blob(); };
 function lkLoadImages() {
-  const has = typeof ART_IMG !== 'undefined' ? ART_IMG : {};
-  return Promise.all(Object.keys(LKIMG).map(n => new Promise(res => {
-    const t = lkTexture(n), done = im => { t.image = n === 'leather' ? lkSlopes(im) : im; t.needsUpdate = true; res(); };
+  const has = typeof ART_IMG !== 'undefined' ? ART_IMG : {}, one = (n, i) => new Promise(r => setTimeout(r, i * 3)).then(() => new Promise(res => {      // one after the other: unpacking the text they are written in is work, too
+    const t = lkTexture(n), done = im => { t.image = im; t.needsUpdate = true; res(); };
     if (!has[n]) { done(lkStandIn(n)); return; }
-    const im = new Image(); im.onload = () => { (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => done(im)); }; im.onerror = () => done(lkStandIn(n)); im.src = has[n];
-  })));
+    const plain = () => { const im = new Image(); im.onload = () => { (im.decode ? im.decode().catch(() => { }) : Promise.resolve()).then(() => n === 'leather' ? lkSlopes(im) : im).then(done); }; im.onerror = () => done(lkStandIn(n)); im.src = has[n]; };
+    if (n === 'leather' || typeof createImageBitmap === 'undefined' || window.__plainPics) { plain(); return; }
+    // unpacked away from the page's own thread, and upside down already, as the chip wants it: handing it over is then a mere copy (an <img> is unpacked once more while it is handed over)
+    picBlob(has[n]).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' })).then(im => { if (!im.width) throw 0; t.flipY = false; done(im); }).catch(plain);
+  }));
+  return Promise.all(Object.keys(LKIMG).map(one));
 }
-// the leather comes as a height picture (grey, small). Worked out once here: R, G = how the surface tilts across and up, B = how high it lies
-function lkSlopes(im) {
+// the leather comes as a height picture (grey, small). Worked out once here, some rows at a time: R, G = how the surface tilts across and up, B = how high it lies
+async function lkSlopes(im) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const id = g.getImageData(0, 0, w, h), d = id.data, z = new Uint8Array(w * h);
   for (let i = 0; i < z.length; i++) z[i] = d[i * 4]; const cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
-  for (let y = 0; y < h; y++) { const u = (y ? y - 1 : h - 1) * w, l = (y < h - 1 ? y + 1 : 0) * w, r = y * w; for (let x = 0; x < w; x++) { const i = (r + x) * 4; d[i] = cl(128 - (z[r + (x < w - 1 ? x + 1 : 0)] - z[r + (x ? x - 1 : w - 1)]) * 0.55); d[i + 1] = cl(128 - (z[u + x] - z[l + x]) * 0.55); d[i + 2] = z[r + x]; } }
+  for (let y = 0; y < h; y++) { if (y % 48 === 47) await startPause(); const u = (y ? y - 1 : h - 1) * w, l = (y < h - 1 ? y + 1 : 0) * w, r = y * w; for (let x = 0; x < w; x++) { const i = (r + x) * 4; d[i] = cl(128 - (z[r + (x < w - 1 ? x + 1 : 0)] - z[r + (x ? x - 1 : w - 1)]) * 0.55); d[i + 1] = cl(128 - (z[u + x] - z[l + x]) * 0.55); d[i + 2] = z[r + x]; } }
   g.putImageData(id, 0, 0); return c;
 }
 
@@ -6053,7 +6059,7 @@ if (typeof THREE !== 'undefined') Object.assign(LK.U, {
   uEmA: { value: new THREE.Vector4(0, 0, 1, 1) }, uEmD: { value: new THREE.Vector4() }, uLast: { value: new THREE.Vector4() },   // where the books end (edges.js, edgeUniforms)
   tLeather: { value: LKX.flat }, tGap: { value: LKX.black },          // leather grain; which places on the shelves near by are empty
   // people come and go softly (npc.js): where you stand (x, feet), [x: gone, 1 / fade length, y: gone, 1 / fade length], the clock for those who appear
-  uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 },
+  uPRef: { value: new THREE.Vector2() }, uPFade: { value: new THREE.Vector4(1e9, 1, 1e9, 1) }, uPT: { value: 0 }, uPAll: { value: 1 },
   uLowY: { value: -1e9 },   // the ground of the library, when it is near: nothing of the building goes below it (world.js, render)
   uRealK: { value: new THREE.Vector4(1, 0, 0, 0) }   // how much of the real gallery around you is drawn (world.js, render): x out over the chasm it gives way to the far view, as a fine dither; y your height in floors, z beside your own gallery the floors over and under you fade by their distance
 });
@@ -6157,7 +6163,7 @@ varying vec3 vRp, vRn;
 attribute vec4 gi; attribute float occ;
 uniform vec4 uG; uniform vec4 uFin2; uniform float uLowY;
 #ifdef FADES
-uniform vec2 uPRef; uniform vec4 uPFade; uniform float uPT; varying float vFade;
+uniform vec2 uPRef; uniform vec4 uPFade; uniform float uPT, uPAll; varying float vFade;
 #endif
 void main() {
   vec3 p = position, n = normal; vec3 mx = modelMatrix[3].xyz; float turned = modelMatrix[0][0];
@@ -6186,7 +6192,7 @@ void main() {
       born = instanceMatrix[0][3];   // npcFill: when this one appeared (0 = long ago); no other use is made of this place
     #endif
     vFade = clamp((uPFade.x - abs(mx.x - uPRef.x)) * uPFade.y, 0.0, 1.0) * clamp((uPFade.z - abs(floor((mx.y + 0.31) / uG.y) * uG.y - uPRef.y)) * uPFade.w, 0.0, 1.0);
-    if (born > 0.0) vFade *= clamp((uPT - born) * 2.0, 0.0, 1.0);
+    if (born > 0.0) vFade *= clamp((uPT - born) * 2.0, 0.0, 1.0); vFade *= uPAll;      // uPAll: when he did not wait for them, all of them come in together (npc.js, npcLater)
   #endif
   vec4 w = modelMatrix * vec4(p, 1.0);
   #if defined(USE_INSTANCING) && !defined(PEOPLE)
@@ -6789,7 +6795,7 @@ function postSize(w, h, ms) {
 }
 function postPass(mat, src, dst, src2) { const u = mat.uniforms; u.t.value = src.texture; if (u.px) u.px.value.set(1 / src.width, 1 / src.height); if (src2) u.t2.value = src2.texture; POST.quad.material = mat; renderer.setRenderTarget(dst); renderer.render(POST.scn, POST.cam); }
 // where a finished picture goes: to the screen, or, while something else is on it (the lobby) and the library is made ready behind it, into a small picture nobody sees
-const lkOut = () => typeof LOB !== 'undefined' && (LOB.on || LOB.opening) ? LK.out0 || (LK.out0 = new THREE.WebGLRenderTarget(64, 64)) : null;
+const lkOut = () => typeof LOB !== 'undefined' && (LOB.on || LOB.opening || veiled() && !LK.toCanvas) ? LK.out0 || (LK.out0 = new THREE.WebGLRenderTarget(64, 64)) : null;
 const lkSizeV = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
 function lkRender(scn, cam) {
   const Q = LK.q; LK.U.uQ.value = Q.uq; if (SAFE.on) { renderer.setClearColor(0x15171d, 1); renderer.setRenderTarget(lkOut()); renderer.render(scn, cam); LK.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, kind: 'full' }; return; } LK.sizeOf(T.pr, lkSizeV); renderer.setClearColor(0x000000, 1); const grown = renderer.domElement.width > lkSizeV.x + 1, fine = grown && LK.big();      // enlarged with crisp edges on a large screen; for a phone nine reads for every pixel of the screen are too much
@@ -6811,7 +6817,7 @@ function lkRender(scn, cam) {
 // once and kept with its depth. Every later picture is that one, plus what can move: people, railings in front of them, clocks, dust, things in the hand.
 // Nothing at all moving in sight: no drawing. The first picture after a stop is made exactly like one in motion, so stopping never shows.
 const STILL = LK.still = { on: true, key: new Float64Array(0), n: 0, kept: false, rt: null, calls: 0, tris: 0, dyn: '' };
-const stillOwn = new Set(['uPT', 'uPRef', 'uPFade', 'uTab', 'uRes', 'uRot', 'uTan', 'uOn']);   // these belong to the people, or follow from the camera
+const stillOwn = new Set(['uPT', 'uPAll', 'uPRef', 'uPFade', 'uTab', 'uRes', 'uRot', 'uTan', 'uOn']);   // these belong to the people, or follow from the camera
 function stillKey(scn, cam) { // true: all numbers behind the building's picture are those of the picture before
   let k = STILL.key, n = 0, same = true; const put = v => { if (n >= k.length) { const q = new Float64Array(n * 2 + 64); q.set(k); k = STILL.key = q; same = false; } if (k[n] !== v) { k[n] = v; same = false; } n++; };
   const val = v => { if (v == null) put(-1); else if (typeof v === 'number') put(v); else if (typeof v === 'boolean') put(v ? 1 : 0); else if (v.isTexture) { put(v.id); put(v.version); } else if (v.elements) v.elements.forEach(put); else if (Array.isArray(v)) v.forEach(val); else if (v.x != null) { put(v.x); put(v.y); if (v.z != null) put(v.z); if (v.w != null) put(v.w); } };
@@ -6896,7 +6902,7 @@ LK.setQuality = (name, quiet) => {
 // settles on is remembered for the next visit.
 function lkAutoTick() {
   const A = LK.auto, now = performance.now(), dt = (now - (A.last || now)) / 1000; A.last = now;
-  if (LK.quality !== 'Auto' || SAFE.on || document.hidden || dt > 1.2 || dt <= 0 || ed.on || sheetOpen() || START.hold3D) { A.n = A.sum = 0; return; }   // (hold3D: the last picture stands while shaders are made, nothing is drawn) with a panel open the view draws less often, so frame times say nothing about the phone
+  if (LK.quality !== 'Auto' || SAFE.on || document.hidden || dt > 1.2 || dt <= 0 || ed.on || sheetOpen() || START.hold3D || LATER.list.length) { A.n = A.sum = 0; return; }   // (hold3D: the last picture stands while shaders are made, nothing is drawn) with a panel open the view draws less often, so frame times say nothing about the phone
   if (LK.stats && LK.stats.kind && LK.stats.kind !== 'full') return;       // a kept picture costs next to nothing: only pictures in motion say how fast the phone is
   if (A.wait > 0) { A.wait -= dt; return; }                                // the first frames after a change do not count
   if (A.n === 0) A.m1 = A.m2 = 0; A.n++; A.sum += dt; A.capT -= dt; if (dt > A.m1) { A.m2 = A.m1; A.m1 = dt; } else if (dt > A.m2) A.m2 = dt;
@@ -7027,6 +7033,14 @@ function partsFor(o, t, raw) {
     return { geo, mat: mm.m, key: mm.key, books: p.books, collide: p.collide, repeat: p.repeat, look };
   });
 }
+// How large the shapes of an object are is asked for many times while the library is made: is it behind the wall, what does the far view see of it, where does one bump into it, where are
+// the ends of the library. Making them again for each question took a fifth of the whole building. So libSteps, which makes all of them anyway, notes the sizes here (for this very
+// template, until the next building) and keeps the finished shapes themselves for the pictures of the far view, until those are taken
+const PART = { t: null, box: new Map(), geo: null };
+function partBoxes(ps, keep) { // [{ lo, hi, repeat, collide }], each shape's own box
+  return ps.map(p => { const a = p.geo.attributes.position, A = a.array, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0, n = a.count * 3; i < n; i += 3) for (let k = 0; k < 3; k++) { const v = A[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } if (!keep) p.geo.dispose(); return { lo, hi, repeat: p.repeat, collide: p.collide }; });
+}
+const partSizes = (o, t) => { let l = PART.t === t && PART.box.get(o); if (!l) { l = partBoxes(partsFor(o, t, true)); if (PART.t === t) PART.box.set(o, l); } return l; };
 // `ao` (1 open .. 0 shaded) becomes `occ` (0 open): geometry without it then simply reads 0
 function occOf(g) { const a = g.attributes.ao; if (a) { const n = a.array.length, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = 1 - a.array[i]; g.setAttribute('occ', new THREE.BufferAttribute(o, 1)); g.deleteAttribute('ao'); } return g; }
 function spread(g, r) { // copies of one piece along x, as one geometry
@@ -7052,7 +7066,11 @@ function solidBoxes(t) {
   t.objects.forEach(o => {
     if (!o.solid || o.inter === 'door') return; const M = objMatrix(o, t), s = eff(o, t).s;
     if (o.type === 'stairs') { const n = stepCount(s), h = s[1] / n, d = s[2] / n; for (let i = 0; i < n; i++) { const zc = s[2] / 2 - (i + 0.5) * d; addBox(M, [-s[0] / 2, -s[1] / 2, zc - d / 2], [s[0] / 2, -s[1] / 2 + (i + 1) * h, zc + d / 2]); } }
-    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); const b = out[out.length - 1]; if (o.type === 'rail') b.rail = b.narrow = 1; if (o.type === 'slab' && o.anchor !== 'rail' && b[5] > -t.g.chasm / 2) b.narrow = 1; if (isRailing(o)) b.railing = 1; p.geo.dispose(); }); }
+    else for (const p of partSizes(o, t)) {
+      const r = p.repeat, lo = p.lo.slice(), hi = p.hi.slice(); if (p.collide === false || r && r.max) continue;      // max: the close-up version of a repeated piece
+      if (r) { let i0 = 0, i1 = r.n - 1; if (r.skip) { while (r.skip.includes(i0)) i0++; while (r.skip.includes(i1)) i1--; } const a = r.x0 + i0 * r.dx, b = r.x0 + i1 * r.dx; lo[0] = Math.fround(p.lo[0] + Math.min(a, b)); hi[0] = Math.fround(p.hi[0] + Math.max(a, b)); }      // from the first to the last of them, as spread() sets them out
+      addBox(M, lo, hi); const b = out[out.length - 1]; if (o.type === 'rail') b.rail = b.narrow = 1; if (o.type === 'slab' && o.anchor !== 'rail' && b[5] > -t.g.chasm / 2) b.narrow = 1; if (isRailing(o)) b.railing = 1;
+    }
   });
   return out;
 }
@@ -7126,20 +7144,21 @@ function repTick() {
 // build the whole visible library from the applied template: one instanced mesh per look (batched)
 function buildLibrary() { runAll(libSteps()); }
 function* libSteps(first) {
-  if (!scene3) return; let nth = 0;
+  if (!scene3) return; PART.t = TPL; PART.box = new Map(); const kept = PART.geo = new Map();
   disposeGroup(lib); lib = new THREE.Group(); ROOM.out = false; ROOM.side = -1; ROOM.seg = roomSeg(sideOf(st.z)); ROOM.side = sideOf(st.z); ROOM.near = roomNear(ROOM.side, ROOM.seg);
   const { SR, FR } = radii(); const cells = [];
   for (let si = -SR; si <= SR; si++) for (let fi = -FR; fi <= FR; fi++) for (let side = 0; side < 2; side++) cells.push({ si, fi, side, M: cellMatrix(si, fi, side) });
   const inner = innerCells(), real = []; for (let side = 0; side < 2; side++) for (let si = -REAL.SR; si <= REAL.SR; si++) for (let fi = -REAL.FR; fi <= REAL.FR; fi++) real.push({ si, fi, side, M: cellMatrix(si, fi, side) });
   lib.userData.cells = cells; lib.userData.inner = inner; lib.userData.real = real; roomSort(); let tris = 0, calls = 0;
   const batches = new Map(), singles = []; REP.list = []; REP.key = '';
+  if (first) for (const n of ['rules', 'kiosk', 'clock', 'daysign']) { yield; baseTex(n); }      // the printed faces are drawn one by one before the things that carry them
   for (const o of TPL.objects) {
-    if (++nth % 4 === 0) yield; const om = objMatrix(o, TPL), inside = isInterior(o, TPL), stairs = o.tag === 'stairs';
-    lkBaked(o, SEGT.matSrc(o, TPL), partsFor(o, TPL, true)).forEach(p => {
-      if (p.repeat) { REP.list.push({ geo: p.geo.applyMatrix4(om), mat: p.mat, repeat: p.repeat, o, px: om.elements[12], railing: isRailing(o) }); return; }
+    yield; const om = objMatrix(o, TPL), ps = partsFor(o, TPL, true); PART.box.set(o, partBoxes(ps, true)); const inside = isInterior(o, TPL), stairs = o.tag === 'stairs', mine = []; kept.set(o, mine); if (first) matAsk(ps);
+    lkBaked(o, SEGT.matSrc(o, TPL), ps).forEach(p => {
+      if (p.repeat) { mine.push({ geo: p.geo.clone(), mat: p.mat, repeat: p.repeat }); REP.list.push({ geo: p.geo.applyMatrix4(om), mat: p.mat, repeat: p.repeat, o, px: om.elements[12], railing: isRailing(o) }); return; }
       if (p.books) { singles.push({ geo: p.geo, mat: lkShelfMaterial(), ud: { obj: o, books: true, om } }); return; }
       if (isStateful(o)) { singles.push({ geo: p.geo, mat: p.mat, ud: { obj: o, om, single: true, interior: inside, stairs } }); return; }
-      p.geo.applyMatrix4(om);
+      p.geo.applyMatrix4(om); mine.push({ geo: p.geo, mat: p.mat, done: true });
       const railing = isRailing(o), key = p.key + (inside ? stairs ? '|st' : '|in' : railing ? '|rail' : '');      // the railing by itself: the lowest floor has none
       let b = batches.get(key); if (!b) batches.set(key, b = { mat: p.mat, geos: [], items: [], inside, stairs, railing });
       b.geos.push(p.geo); b.items.push({ o, box: aabbOf(p.geo), n: triCount(p.geo) * 3 });
@@ -7151,20 +7170,22 @@ function* libSteps(first) {
     roomFill(m); lib.add(m); tris += triCount(geo) * m.count; calls++; return m;
   };
   // books: picking needs the object's own frame. Stateful things keep one instance per cell so their state can hide or move them
-  singles.forEach(sg => { const g = sg.geo.clone().applyMatrix4(sg.ud.om); sg.geo.dispose(); add(g, sg.mat, sg.ud, sg.ud.interior ? inner : real); });
-  batches.forEach(b => { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs, railing: b.railing }, b.inside ? inner : real); b.geos.forEach(g => g.dispose()); });
+  for (const sg of singles) { const g = sg.geo.clone().applyMatrix4(sg.ud.om); if (!sg.ud.books) kept.get(sg.ud.obj).push({ geo: g, mat: sg.mat, done: true, live: true }); add(g, sg.mat, sg.ud, sg.ud.interior ? inner : real); yield; }
+  for (const b of batches.values()) { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs, railing: b.railing }, b.inside ? inner : real); yield; }
   REP.list.forEach(q => { q.cap = Math.min(4000, q.repeat.n * 9); q.mesh = new THREE.InstancedMesh(q.geo, q.mat, q.cap); q.mesh.count = 0; q.mesh.frustumCulled = false; q.mesh.userData = { rep: true, obj: q.o, cells: [] }; q.mesh.raycast = () => { }; lib.add(q.mesh); calls++; tris += triCount(q.geo) * Math.min(q.cap, 60); });
   lib.matrixAutoUpdate = false; lib.children.forEach(m => { m.matrixAutoUpdate = false; });   // nothing in it ever moves as a whole
   scene.add(lib); lib.userData.tris = tris; lib.userData.calls = calls; applySky(TPL, scene);
-  lkUniforms(TPL); if (first) yield* first(); yield* farSteps(); yield;
+  lkUniforms(TPL); yield* farSteps(first); PART.geo = null; yield;
   COL.boxes = solidBoxes(TPL); COL.doors = doorBoxes(TPL); COL.key = '';
   EDGE.key = '';
-  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); if (typeof npcRebuild === 'function') npcRebuild(); yield 'draw';
-  yield* mirrorSteps();
+  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); yield; if (!first || !later('aim', () => inPieces(sphereSteps(), 'world', null, 'aim'))) yield* sphereSteps(); if (first && later('people', npcLater)) NPC.hold = true; else if (typeof npcRebuild === 'function') { NPC.hold = false; yield* npcShapes(); npcRebuild(); } yield 'draw';
+  if (!first || Math.abs(st.z) > wallZ() || !later('mirror', () => inPieces(mirrorSteps(true), 'world', null, 'mirror'))) yield* mirrorSteps();
 }
+// how far each shape reaches, before the first look at what he aims at asks for all of them at once
+function* sphereSteps() { for (const m of lib.children) if (m.geometry && !m.geometry.boundingSphere) { m.geometry.computeBoundingSphere(); yield; } }
 // the mirror reflects a snapshot of the bathroom (one small cube render per rebuild) until you are in the room (then it is live)
 function bakeMirror() { runAll(mirrorSteps()); }
-function* mirrorSteps() {
+function* mirrorSteps(soft) { // soft: he is in the library already: the shaders with a mirrored picture are asked for before they are needed
   const mo = TPL.objects.find(o => o.params.mirror); if (!mo || !renderer) return;
   try {
     const rt = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -7174,6 +7195,7 @@ function* mirrorSteps() {
       const z = st.z, away = sideOf(z) !== 0, was = renderer.getRenderTarget(); if (away) { st.z = -1; roomTick(); } if (i === 5) rt.texture.generateMipmaps = true;
       renderer.setRenderTarget(rt, i); renderer.render(scene, cc.children[i]); renderer.setRenderTarget(was); if (away) { st.z = z; roomTick(); } yield;
     }
+    if (soft) { const l = []; for (const m of lib.children) if (m.material.userData && m.material.userData.mirror) { const q = Object.create(m); Object.defineProperty(q, 'material', { value: Object.create(m.material, { envMap: { value: rt.texture } }) }); l.push(q); } let on = true; shaderAsk(l).then(() => { on = false; }, () => { on = false; }); while (on) yield 'wait'; }
     if (mirrorEnv && mirrorEnv !== rt.texture) mirrorEnv.dispose();
     mirrorEnv = rt.texture; MATC.forEach(m => { if (m.userData.mirror) { m.envMap = mirrorEnv; m.needsUpdate = true; } });
   } catch (e) { logError('Mirror: ' + e.message); }
@@ -7220,6 +7242,7 @@ function leanIn(m) {
   if (!k || k.p !== renderer.properties || CULL.plain || Array.isArray(t) || t.transparent || k.m !== m.instanceMatrix || k.c !== m.instanceColor || k.mat !== t || k.v !== t.version || CULL.twice.has(m.geometry) || renderer.properties.get(t).instancing !== true) return; m.isInstancedMesh = 1; CULL.lean.push(m);
 }
 function leanShared() { const seen = new Set(); CULL.twice = new Set(); scene.traverse(m => { if (!m.isInstancedMesh || NPC.parts && NPC.parts.includes(m)) return; if (seen.has(m.geometry)) CULL.twice.add(m.geometry); seen.add(m.geometry); }); }   // one shape in two meshes: always described anew
+const GLWANTS = { alpha: false, depth: true, stencil: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false };      // as three.js asks for it
 function init3D() {
   if (typeof THREE === 'undefined') { toast('3D could not load. Map, finder and books still work.', 5000); return false; }
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
@@ -7232,8 +7255,8 @@ function init3D() {
 }
 // the editor's own scene: same materials, its draft's sizes and lamps (three.js lights are not used any more)
 function makeLights(t) { LK.lampTpl = null; return []; }
-function resize() {
-  LK.sized(); if (!renderer) return; const w = LK.vw(), h = LK.vh(); if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
+function resize(e) {
+  if (e || !LK.area0) LK.sized(); if (!renderer) return; const w = LK.vw(), h = LK.vh(); if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
   if (!LOB.on) { const c = LK.sizeOf(LK.outFor(T.pr), new THREE.Vector2()), k = (c.x + 0.02) / w; renderer.setDrawingBufferSize(w, (c.y + 0.02) / k, k); STILL.kept = false; STILL.dyn = ''; /* exactly c.x x c.y pixels */ } camera.aspect = w / h; camera.updateProjectionMatrix();
   if (typeof ed !== 'undefined' && ed.cam) { ed.cam.aspect = w / h; ed.cam.updateProjectionMatrix(); }
 }
@@ -7286,19 +7309,20 @@ const FAR = { crop: true, level: 0, mesh: null, mat: null, on: true, pics: null,
 const REAL = { SR: 1, FR: 1 };                     // real cells: own side, this many segments and floors each way
 function aabbLocal(o, t) { // object AABB in segment-local frame (side 0)
   const M = objMatrix(o, t), b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], v = new THREE.Vector3();
-  partsFor(o, t, true).forEach(p => {
-    p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; if (p.repeat) { const r = p.repeat, e = r.x0 + (r.n - 1) * r.dx; bb.max.x += Math.max(r.x0, e); bb.min.x += Math.min(r.x0, e); }
-    for (let i = 0; i < 8; i++) { v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(M); b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.min(b[2], v.z); b[3] = Math.max(b[3], v.x); b[4] = Math.max(b[4], v.y); b[5] = Math.max(b[5], v.z); } p.geo.dispose();
-  });
+  for (const p of partSizes(o, t)) {
+    let x0 = p.lo[0], x1 = p.hi[0]; if (p.repeat) { const r = p.repeat, e = r.x0 + (r.n - 1) * r.dx; x1 += Math.max(r.x0, e); x0 += Math.min(r.x0, e); }
+    for (let i = 0; i < 8; i++) { v.set(i & 1 ? x1 : x0, i & 2 ? p.hi[1] : p.lo[1], i & 4 ? p.hi[2] : p.lo[2]).applyMatrix4(M); b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.min(b[2], v.z); b[3] = Math.max(b[3], v.x); b[4] = Math.max(b[4], v.y); b[5] = Math.max(b[5], v.z); }
+  }
   return b;
 }
 // behind the gallery wall (rooms, stairwell): real only near the player
 function isInterior(o, t, bb) { bb = bb || aabbLocal(o, t); return bb[5] <= -(t.g.chasm / 2 + t.g.walkway) - 0.05; }
 // what the far view needs to know about the segment: openings, the rooms behind them, beds
-function farLayout(t) {
+const farLayout = t => runAll(farLayoutSteps(t));
+function* farLayoutSteps(t) {
   const g = t.g, R = g.chasm / 2, W = g.chasm / 2 + g.walkway, L = g.segLen;
   const objs = t.objects.map(o => ({ o, b: aabbLocal(o, t) }));
-  const sh = SEGT.shelvesOf(t), se = eff(sh, t), shX0 = se.p[0] - se.s[0] / 2, shX1 = se.p[0] + se.s[0] / 2, shZ = -(se.p[2] + se.s[2] / 2);
+  yield; const sh = SEGT.shelvesOf(t), se = eff(sh, t), shX0 = se.p[0] - se.s[0] / 2, shX1 = se.p[0] + se.s[0] / 2, shZ = -(se.p[2] + se.s[2] / 2);
   const wallFace = objs.filter(x => x.o.solid && !isInterior(x.o, t, x.b) && x.b[2] < -W + 0.05 && x.b[5] > -W - 0.05 && x.o.fit !== 'segwalk');
   const covered = (x, y) => wallFace.some(w => x > w.b[0] && x < w.b[3] && y > w.b[1] && y < w.b[4]);
   const openings = []; let cur = null;
@@ -7306,7 +7330,7 @@ function farLayout(t) {
     const open = !covered(x, 1.0) && !(x > shX0 && x < shX1);
     if (open && !cur) cur = { x0: x - 0.025, x1: x + 0.025 }; else if (open) cur.x1 = x + 0.025; else if (cur) { openings.push(cur); cur = null; }
   }
-  if (cur) openings.push(cur);
+  if (cur) openings.push(cur); yield;
   const inner = objs.filter(x => x.b[2] < -W - 0.3 && x.b[5] <= -W + 0.05);
   openings.forEach(op => {
     let top = 2.2; for (let y = 1.0; y < g.floorH; y += 0.05) if (covered((op.x0 + op.x1) / 2, y)) { top = y; break; } op.top = top;
@@ -7327,14 +7351,15 @@ function farLayout(t) {
 // ---------- pictures of the real geometry ----------
 // straight-on view of a piece of the segment. box: [x0, x1, a0, a1] across (a = y, or z for the ceiling); depth from zn to zf.
 // dir: 'wall' looks at the wall, 'back' looks out over the chasm, 'up' looks at the ceiling. Written as linear light, square-root coded.
-function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to the pieces and return a function that takes the picture again (clock, day sign)
+function* farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to the pieces and return a function that takes the picture again (clock, day sign)
   const scn = farPicture.scn || (farPicture.scn = new THREE.Scene()), made = [];
   for (const o of objs) {
-    const om = objMatrix(o, t), px = om.elements[12];
-    lkBaked(o, SEGT.matSrc(o, t), partsFor(o, t, true)).forEach(p => {
-      let geo = p.geo; if (p.books || p.mat.opacity < 0.5) { geo.dispose(); return; }   // clear glass would be written into the picture as solid: it hid the face of the clock
-      if (p.repeat) { const r = p.repeat, i0 = Math.max(0, Math.ceil((box[0] - 0.6 - px - r.x0) / r.dx)), i1 = Math.min(r.n - 1, Math.floor((box[1] + 0.6 - px - r.x0) / r.dx)); if (i1 < i0) { geo.dispose(); return; } geo = spread(geo, { x0: r.x0 + i0 * r.dx, dx: r.dx, n: i1 - i0 + 1, skip: r.skip && r.skip.map(i => i - i0) }); }
-      geo.applyMatrix4(om); const m = new THREE.Mesh(geo, p.mat); m.frustumCulled = false; made.push(m);
+    yield; const om = objMatrix(o, t), px = om.elements[12];
+    const have = PART.t === t && PART.geo && PART.geo.get(o);      // while the library is being built its shapes are there already (libSteps), else they are made for this
+    (have || lkBaked(o, SEGT.matSrc(o, t), partsFor(o, t, true))).forEach(p => {
+      let geo = p.geo; if (p.books || p.mat.opacity < 0.5) return;   // clear glass would be written into the picture as solid: it hid the face of the clock
+      if (p.repeat) { const r = p.repeat, i0 = Math.max(0, Math.ceil((box[0] - 0.6 - px - r.x0) / r.dx)), i1 = Math.min(r.n - 1, Math.floor((box[1] + 0.6 - px - r.x0) / r.dx)); if (i1 < i0) return; geo = spread(geo, { x0: r.x0 + i0 * r.dx, dx: r.dx, n: i1 - i0 + 1, skip: r.skip && r.skip.map(i => i - i0) }); }
+      if (!p.done) geo.applyMatrix4(om); else if (p.live && keep) geo = geo.clone(); const m = new THREE.Mesh(geo, p.mat); m.frustumCulled = false; if (p.live && !keep) m.userData.live = true; made.push(m);
     });
   }
   const w = box[1] - box[0], h = box[3] - box[2], cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.001, Math.abs(zf - zn));
@@ -7346,22 +7371,26 @@ function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to t
   renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scn, cam); renderer.setRenderTarget(prt); renderer.setClearColor(cc, ca);
   U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd; U.uLowY.value = was.y; U.uQ.value = was.q;
   made.forEach(m => scn.remove(m)); };
-  FAR.shots = (FAR.shots || 0) + 1; shoot(); if (keep) { if (keep.old) keep.old.forEach(m => m.geometry.dispose()); keep.old = made; return shoot; } made.forEach(m => m.geometry.dispose()); return null;
+  yield; if (!START.done && !waited()) for (const m of made) { // the first use of a shader and large shapes take the driver long: one after the other, each into a tiny picture, before the picture itself
+    if (farPicture.used.has(m.material) && m.geometry.attributes.position.count < 2500) continue; farPicture.used.add(m.material); drawOnce(m, farPicture.rt || (farPicture.rt = new THREE.WebGLRenderTarget(16, 16)), cam); yield; }
+  FAR.shots = (FAR.shots || 0) + 1; shoot(); const away = l => l.forEach(m => { if (!m.userData.live) m.geometry.dispose(); }); if (keep) { if (keep.old) away(keep.old); keep.old = made; return shoot; } away(made); return null;
 }
+farPicture.used = new WeakSet();
 const farRT = (w, h) => new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: 8, stencilBuffer: false });
 const PIC = { rail: [4.92, 16, -0.47, 1.93], rest: [-0.2, 3.45, 0, 4.0], bay: [0, 3.048, 0, 4.0], ceil: [4.92, 3.2, 0, 0] };   // x from, width, y from, height
+const farPics = () => FAR.pics || (FAR.pics = { rail: farRT(2048, 256), back: farRT(2048, 256), rest: farRT(512, 576), bay: farRT(512, 672), ceil: farRT(512, 512) });
 const runAll = g => { let r; do r = g.next(); while (!r.done); return r.value; };   // building in steps: at the start with pauses in between (LK.boot3D), otherwise in one go
 function farPictures(t, lay) { runAll(farPicSteps(t, lay)); }
 function* farPicSteps(t, lay) {
-  const g = t.g, H = g.floorH, R = lay.R, W = lay.W, P = FAR.pics || (FAR.pics = { rail: farRT(2048, 256), back: farRT(2048, 256), rest: farRT(512, 576), bay: farRT(512, 672), ceil: farRT(512, 512) });
+  const g = t.g, H = g.floorH, R = lay.R, W = lay.W, P = farPics();
   PIC.rest[3] = PIC.bay[3] = H - 0.3; PIC.bay[0] = lay.shX0 + 3.048;
   const has = (b, x0, x1, y0, y1, z0, z1) => b[3] > x0 && b[0] < x1 && b[4] > y0 && b[1] < y1 && b[5] > z0 && b[2] < z1, pick = (x0, x1, y0, y1, z0, z1) => lay.objs.filter(x => has(x.b, x0, x1, y0, y1, z0, z1) && x.o.inter !== 'mirror').map(x => x.o), along = o => o.fit === 'seg' || o.fit === 'segwalk';
   const rr = PIC.rail, rb = [rr[0], rr[0] + rr[1], rr[2], rr[2] + rr[3]], railO = pick(rb[0], rb[1], rb[2], rb[3], -R - 0.3, -R + 0.5).filter(along);
-  farPicture(P.rail, railO, t, rb, -R + 0.6, -R - 0.28); yield;
-  farPicture(P.back, railO.filter(o => o.fit !== 'segwalk'), t, rb, -R - 0.28, -R + 0.6, 'back'); yield;
-  const re = PIC.rest, eb = [re[0], re[0] + re[1], 0, H - 0.3]; FAR.restAgain = farPicture(P.rest, pick(eb[0], eb[1], 0.02, H - 0.3, -W - 0.06, -W + 1.1).filter(o => !along(o)), t, eb, -W + 1.1, -W - 0.05, 'wall', FAR.restKeep = FAR.restKeep || {}); FAR.restMin = Math.floor(st.time / 5); yield;
-  const ba = PIC.bay, bb = [ba[0], ba[0] + ba[1], 0, H - 0.3]; farPicture(P.bay, pick(bb[0], bb[1], 0, H - 0.3, -lay.shZ - 0.05, -W + 1.1).filter(o => !along(o)), t, bb, -W + 1.1, -lay.shZ - 0.045); yield;
-  const ce = PIC.ceil, cb = [ce[0], ce[0] + ce[1], -W, -R]; farPicture(P.ceil, pick(cb[0], cb[1], H - 0.7, H - 0.29, -W, -R + 0.05).filter(o => along(o) && o.fit !== 'segwalk').concat(t.objects.filter(o => o.fit === 'segwalk' && o.solid).map(o => Object.assign({}, o, { pos: [o.pos[0], o.pos[1] + H, o.pos[2]] }))), t, cb, H - 0.62, H + 0.05, 'up');
+  yield* farPicture(P.rail, railO, t, rb, -R + 0.6, -R - 0.28); yield;
+  yield* farPicture(P.back, railO.filter(o => o.fit !== 'segwalk'), t, rb, -R - 0.28, -R + 0.6, 'back'); yield;
+  const re = PIC.rest, eb = [re[0], re[0] + re[1], 0, H - 0.3]; FAR.restAgain = yield* farPicture(P.rest, pick(eb[0], eb[1], 0.02, H - 0.3, -W - 0.06, -W + 1.1).filter(o => !along(o)), t, eb, -W + 1.1, -W - 0.05, 'wall', FAR.restKeep = FAR.restKeep || {}); FAR.restMin = Math.floor(st.time / 5); yield;
+  const ba = PIC.bay, bb = [ba[0], ba[0] + ba[1], 0, H - 0.3]; yield* farPicture(P.bay, pick(bb[0], bb[1], 0, H - 0.3, -lay.shZ - 0.05, -W + 1.1).filter(o => !along(o)), t, bb, -W + 1.1, -lay.shZ - 0.045); yield;
+  const ce = PIC.ceil, cb = [ce[0], ce[0] + ce[1], -W, -R]; yield* farPicture(P.ceil, pick(cb[0], cb[1], H - 0.7, H - 0.29, -W, -R + 0.05).filter(o => along(o) && o.fit !== 'segwalk').concat(t.objects.filter(o => o.fit === 'segwalk' && o.solid).map(o => Object.assign({}, o, { pos: [o.pos[0], o.pos[1] + H, o.pos[2]] }))), t, cb, H - 0.62, H + 0.05, 'up');
 }
 
 // the lowest floor has no railing (edges.js, edgeLow). uEdge.zw: from where on, and which way, the floor above it is the lowest
@@ -7987,19 +8016,20 @@ void main() {
 // the unseen solids: everywhere but where the real building stands. In the real cells beside you they begin where that gives way to the far view (mark in the matrix, farTick)
 const OCC_VS = `varying float vD; uniform vec4 uRep; void main() { vec4 w = vec4((instanceMatrix * vec4(position, 1.0)).xyz, 1.0); vD = instanceMatrix[0][3] > 0.5 ? abs(w.x - uRep.x) : 1e9; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const OCC_FS = `varying float vD; uniform vec4 uRepF; void main() { if ((uRepF.z - vD) * uRepF.w > 1.0) discard; gl_FragColor = vec4(0.0); }`;
+const farRailMat = () => new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: RAIL_VS, fragmentShader: RAIL_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true, fragDepth: true } }), farOccMat = () => new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: OCC_VS, fragmentShader: OCC_FS, colorWrite: false });
 function buildFar() { runAll(farSteps()); }
-function* farSteps() {
-  if (!scene3) return; const t = TPL, g = t.g, lay = FAR.lay = farLayout(t), first = !FAR.mesh, V4 = () => new THREE.Vector4();
+function* farSteps(ask) { // ask: at the start: the shaders for what follows are asked for as soon as they are known, and only the ones for the pictures are waited for
+  if (!scene3) return; const t = TPL, g = t.g, lay = FAR.lay = yield* farLayoutSteps(t), first = !FAR.mesh, V4 = () => new THREE.Vector4();
   if (first) FAR.pics = null;
-  yield; LK.U.tBack.value = LKX.black; yield* farPicSteps(t, lay); LK.U.tBack.value = FAR.pics.back.texture; yield; FAR.ver = (FAR.ver || 0) + 1;
+  yield; farPics(); yield;
   const col = (id, d) => { const o = t.objects.find(x => x.id === id), s = o && SEGT.matSrc(o, t), F = s && LK.FINISH[s.tex]; return lkLinCol(s ? (F && s.color === '#ffffff' && (F.base || F.far) || s.color) : d, 1, new THREE.Vector3()); };
   if (first) {
     Object.assign(LK.U, { tRail: { value: FAR.pics.rail.texture }, tRest: { value: FAR.pics.rest.texture }, tBay: { value: FAR.pics.bay.texture }, tCeil: { value: FAR.pics.ceil.texture }, tMarble: { value: lkTexture('marble') }, tCarpet: { value: lkTexture('carpet') }, uPRest: { value: V4() }, uPBay: { value: V4() }, uPCeil: { value: V4() }, uReal: { value: new THREE.Vector4(REAL.SR, REAL.FR, 0, 1) }, uRun: { value: V4() }, uSign: { value: V4() }, uKio: { value: V4() }, uPost: { value: V4() } });
     FAR.U = Object.assign({ uRot: { value: new THREE.Matrix3() }, uTan: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) }, uOpen: { value: [V4(), V4(), V4(), V4()] }, uRoom: { value: [V4(), V4(), V4(), V4()] }, uNOpen: { value: 0 }, uFli: { value: V4() }, uFliH: { value: 0 }, uPil: { value: V4() }, tKio: { value: TX.kiosk ? TX.kiosk.t : LKX.white }, uBed: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(V4) }, uNBed: { value: 0 }, uBedTop: { value: 0.6 },
       cRoomWall: { value: new THREE.Vector3() }, cRoomFloor: { value: new THREE.Vector3() }, cRoomCeil: { value: new THREE.Vector3() }, cBed: { value: new THREE.Vector3() }, cBlanket: { value: new THREE.Vector3() }, uBnd: { value: new THREE.Vector4(-1e30, 1e30, -1e30, 1e30) }, tFac: { value: LKX.white }, uTab: { value: new THREE.Vector4(0, 1, 0.6, 1) }, uEdge: { value: new THREE.Vector4() }, uOn: { value: 1 }, uFade: { value: 1 }, uSeam: { value: 0 } }, LK.U);
-    FAR.mat = farMat({});
+    yield; FAR.mat = farMat({}); yield;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-    FAR.lite = farMat({ FARLITE: '' });      // the same without what is only seen zoomed in, at the ends of the library or mirrored in the floor: half the work for the driver
+    FAR.lite = farMat({ FARLITE: '' }); yield;      // the same without what is only seen zoomed in, at the ends of the library or mirrored in the floor: half the work for the driver
     FAR.easy = new THREE.ShaderMaterial({ uniforms: FAR.U, vertexShader: FAR_VS, fragmentShader: farSource(FAR_EASY_FS, {}), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } });   // stands in until the driver has finished the real one (farFull)
     FAR.mesh = new THREE.Mesh(geo, FAR.easy); FAR.mesh.frustumCulled = false; FAR.mesh.renderOrder = -10; FAR.mesh.raycast = () => { }; FAR.mesh.userData.far = true;
     const v = new THREE.Vector2(), U = FAR.U;
@@ -8015,6 +8045,8 @@ function* farSteps() {
     };
     scene.add(FAR.mesh);
   }
+  if (ask) { const g1 = new THREE.PlaneGeometry(1, 1); FAR.railMat = FAR.railMat || farRailMat(); FAR.occMat = FAR.occMat || farOccMat(); shaderAsk(postList().concat([FAR.mesh, new THREE.InstancedMesh(g1, FAR.railMat, 1), new THREE.InstancedMesh(g1, FAR.occMat, 1)])).catch(() => { }); yield* ask(); }
+  LK.U.tBack.value = LKX.black; yield* farPicSteps(t, lay); LK.U.tBack.value = FAR.pics.back.texture; yield; FAR.ver = (FAR.ver || 0) + 1;
   const U = FAR.U, set4 = (u, p) => u.value.set(p[0], 1 / p[1], p[2], 1 / p[3]);
   set4(U.uPRail, PIC.rail); set4(U.uPRest, PIC.rest); set4(U.uPBay, [0, 3.048, 0, PIC.bay[3]]); set4(U.uPCeil, [PIC.ceil[0], PIC.ceil[1], 0, g.walkway]);
   const R = lay.R, ru = t.objects.find(o => o.id === 'carpet'), re = ru && eff(ru, t); if (re) U.uRun.value.set(-re.p[2] - re.s[2] / 2 - R, -re.p[2] + re.s[2] / 2 - R, 0, 0); else U.uRun.value.set(-9, -8, 0, 0);
@@ -8034,13 +8066,13 @@ function* farSteps() {
   [FAR.rails, FAR.occ].forEach(m => { if (m) { scene.remove(m); m.geometry.dispose(); } });
   const cells = lib.userData.cells.slice(), far = c => Math.hypot(c.si * g.segLen, c.fi * g.floorH, c.side === ROOM.side ? 0 : 30); cells.sort((a, b) => far(b) - far(a));
   const pr = PIC.rail, rg = new THREE.PlaneGeometry(g.segLen, pr[3]); rg.translate(g.segLen / 2, pr[2] + pr[3] / 2, -R);
-  FAR.railMat = FAR.railMat || new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: RAIL_VS, fragmentShader: RAIL_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true, fragDepth: true } });
+  FAR.railMat = FAR.railMat || farRailMat();
   yield; const im = (geo, mat, order) => { const m = new THREE.InstancedMesh(geo, mat, cells.length); cells.forEach((c, i) => m.setMatrixAt(i, c.M)); m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; m.renderOrder = order; m.raycast = () => { }; m.userData = { far: true, cells }; scene.add(m); return m; };
   FAR.rails = im(rg, FAR.railMat, 30);
   const solids = [boxG(g.segLen, 0.42, g.walkway + 0.2, g.segLen / 2, -0.2, -(R + g.walkway / 2)), boxG(lay.shX1 - lay.shX0 + 0.3, g.floorH - 0.3, 0.3, (lay.shX0 + lay.shX1) / 2, (g.floorH - 0.3) / 2, -lay.shZ - 0.24)];
   lay.wallFace.forEach(w => { if (w.o.type !== 'shelves' && w.b[3] - w.b[0] < 6) solids.push(boxG(w.b[3] - w.b[0], w.b[4] - w.b[1], w.b[5] - w.b[2], (w.b[0] + w.b[3]) / 2, (w.b[1] + w.b[4]) / 2, (w.b[2] + w.b[5]) / 2)); });
   if (ke) solids.push(boxG(ke.s[0], ke.s[1], ke.s[2], ke.p[0], ke.p[1], ke.p[2]));   // somebody behind the kiosk stands behind it
-  FAR.occMat = FAR.occMat || new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: OCC_VS, fragmentShader: OCC_FS, colorWrite: false }); FAR.occ = im(merge(solids), FAR.occMat, -8); FAR.key = '';
+  FAR.occMat = FAR.occMat || farOccMat(); FAR.occ = im(merge(solids), FAR.occMat, -8); FAR.key = '';
   FAR.mesh.visible = FAR.on;
 }
 // take the pictures again (light or graphics memory changed)
@@ -8192,13 +8224,17 @@ function leaveSafe() {
 // Without that a shader once built wrong stays, and every way out of Safe leads back into it. The far view begins with the simple one and is made ready again (farFull). lost: the pictures taken at the start are gone, too
 function lookFresh(lost, say) {
   farDrop(); FAR.made = {}; if (FAR.mesh) { farPut(0); if (FAR.old) FAR.old.visible = false; FAR.shown = FAR.easy; } LK.farCap = START.easyCap;
+  lookForget(lost); shadersAgain(() => { farRefresh(); if (lost) picturesAgain(); if (say) toast(say, 8000); farFull(); });
+}
+// everything that three.js and we know about the old picture is forgotten
+function lookForget(lost) {
   const S = new Set(), add = m => { if (Array.isArray(m)) m.forEach(add); else if (m && m.isMaterial) S.add(m); }; scene.traverse(o => { add(o.material); if (o.geometry) delete o.geometry.userData.last; }); MATC.forEach(add); add(lkShelfMat); for (const o of [FAR, POST]) for (const k in o) add(o[k]); if (FAR.U) for (const k of ['unseen', 'end']) add(edgeMat(k)); S.forEach(m => m.dispose());
-  if (lost) { POST.w = 0; POST.okPx = 0; POST.other = null; STILL.whole = false; if (LKGAP.t) LKGAP.t.needsUpdate = true; behind.sync = null; GOOD.r.sync = null; } STILL.kept = false; STILL.dyn = ''; SAFE.seen = 0; FAR.key = FAR.tkey = '';
-  shadersAgain(() => { farRefresh(); if (lost) picturesAgain(); if (say) toast(say, 8000); farFull(); });
+  if (lost) { POST.w = 0; POST.okPx = 0; POST.other = null; STILL.whole = false; if (LKGAP.t) LKGAP.t.needsUpdate = true; behind.sync = null; GOOD.r.sync = null; } STILL.kept = false; STILL.dyn = ''; SAFE.seen = 0; FAR.key = FAR.tkey = ''; ASK.had = new WeakMap(); ASK.seen = new WeakSet(); useSteps.had = new WeakSet();
 }
 // the pictures that are taken once and kept: what the mirror of the bathroom shows from afar, and what the lobby's stone and its mirror show
+const lobAgain = () => { LOB.env = LD.day; LOB.envT = ldMirror(); MIR.day = -9; LOB.bust++; };
 async function picturesAgain() {
-  if (LOB.built) { LOB.env = LD.day; LOB.envT = ldMirror(); MIR.day = -9; LOB.bust++; } const k = START.holdN; for (const s of mirrorSteps()) { await startPause(); if (k !== START.holdN || s) return; }
+  if (LOB.built) lobAgain(); const k = START.holdN; for (const s of mirrorSteps()) { await startPause(); if (k !== START.holdN || s) return; }
 }
 // looks at every shader that has been built since the last look, and asks the driver for errors. Returns the first problem or ''
 const shaderDone = p => { const gl = renderer.getContext(), x = gl.getExtension('KHR_parallel_shader_compile'); return !x || gl.getProgramParameter(p.program, x.COMPLETION_STATUS_KHR); };   // asking whether it works would wait for the driver: only once it has finished
@@ -8210,18 +8246,19 @@ function safeLook(all) {
 }
 // before the first step: build all shaders behind the loading picture, draw once, check, and fall back if need be
 LK.warm = async say => {
-  if (!scene3) return; const gl = renderer.getContext(), wait = () => new Promise(r => setTimeout(r, 30)), t0 = performance.now(); while (gl.isContextLost() && performance.now() - t0 < 20000) await wait();   // the chip has just dropped everything: it knows no limits now
+  if (!scene3) return; const gl = renderer.getContext(), wait = () => breath('world'), t0 = performance.now(); while (gl.isContextLost() && performance.now() - t0 < 20000) await wait();   // the chip has just dropped everything: it knows no limits now
   SAFE.lim = { tex: gl.getParameter(gl.MAX_TEXTURE_SIZE), units: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), vary: gl.getParameter(gl.MAX_VARYING_VECTORS), samples: renderer.capabilities.isWebGL2 ? gl.getParameter(gl.MAX_SAMPLES) : 0 };
   if (/[?&]safe=1/.test(location.search) || LK.quality === 'Safe') goSafe('asked for', true); else if (!renderer.capabilities.isWebGL2) goSafe('no WebGL 2'); else if (SAFE.lim.units < 16 || SAFE.lim.tex < 4096) goSafe('small limits: ' + JSON.stringify(SAFE.lim));
-  const pr = T.pr; T.pr = 0.3; resize();                                   // small pictures: this is about the shaders, not the pixels
+  const pr = T.pr; T.pr = 0.3; resize(); try {                                   // small pictures: this is about the shaders, not the pixels
   // no call that waits for the driver may follow a heavy picture, or the page stands still until that is done: so first all shaders, then the table of the far view alone
-  if (!SAFE.on) { await shadersFirst(warmList(), say); START.log.push(['programs', renderer.info.programs.length]); }
+  if (!SAFE.on && !LATER.names.includes('mirror')) { await shaderAsk(await inPieces(warmSteps(true, !LATER.list.length), 'world', null, 'warmSteps')); START.log.push(['programs', renderer.info.programs.length]); }
+  if (waited() !== 'world') { await inPieces(npcSteps(), 'world', null, 'npcSteps'); await inPieces(useSteps(), 'world', null, 'useSteps'); }      // who is near, and every shape to the chip: a few at a time, so that the first picture finds all of it there
   for (let go = 0; go < 2; go++) {
     if (say) say('Lighting the lamps…'); await wait(); while (gl.getError()) if (gl.isContextLost()) break;
-    try { render(); if (say) say('Filling the shelves…'); await wait(); START.log.push(['programs', renderer.info.programs.length]); await chipDone(60000); render(); await chipDone(60000); if (!SAFE.on && POST.rt && !STILL.whole && !stillStore()) STILL.on = false; renderer.setRenderTarget(null); } catch (e) { goSafe('drawing failed: ' + e.message); continue; }
+    try { render(); if (say) say('Filling the shelves…'); await wait(); START.log.push(['programs', renderer.info.programs.length]); await chipDone(60000); if (waited() !== 'world') { render(); await chipDone(60000); } if (!SAFE.on && POST.rt && !STILL.whole && !stillStore()) STILL.on = false; renderer.setRenderTarget(null); } catch (e) { if (e === LOSTPIC) throw e; goSafe('drawing failed: ' + e.message); continue; }
     const bad = safeLook(true); if (!bad) break; if (SAFE.on) { safeLog('the simple look has a problem too: ' + bad); break; } goSafe(bad);
   }
-  T.pr = pr; LK.warmed = true; resize(); LK.warmMs = Math.round(performance.now() - t0); LK.auto.last = 0;
+  LK.warmed = true; } finally { T.pr = pr; } resize(); LK.warmMs = Math.round(performance.now() - t0); LK.auto.last = 0;
 };
 // while playing: a new shader (a person, the editor, a book in hand) is checked when it turns up
 function safeTick(dt) { if (!scene3 || (SAFE.t += dt) < 1) return; SAFE.t = 0; SAFE.n++; const bad = safeLook(SAFE.n < 4); if (!bad || SAFE.on) return; if (SAFE.fresh || START.hold3D) { if (!START.hold3D) goSafe(bad); return; } SAFE.fresh = 1; safeLog('built afresh: ' + bad); lookFresh(); }
@@ -8229,13 +8266,114 @@ function safeTick(dt) { if (!scene3 || (SAFE.t += dt) < 1) return; SAFE.t = 0; S
 // Only losses in front of him count against a setting: a phone also takes the memory of a page that lies behind another one
 function safeContext(cv) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) SAFE.seenAt = performance.now(); });
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); const seen = !document.hidden && performance.now() - SAFE.seenAt > 3000; SAFE.lost++; if (seen) { SAFE.hard++; SAFE.at = SAFE.at.filter(t => performance.now() - t < 180000).concat(performance.now()); } SAFE.n = 99; SAFE.fresh = 0; START.holdN = (START.holdN || 0) + 1; START.hold3D = true; farLost(seen);      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
-    safeLog('the phone took the graphics memory away (' + SAFE.lost + ')'); clearTimeout(SAFE.lt); SAFE.lt = setTimeout(() => toast('The picture is gone for the moment. If it does not come back, open the page again.', 6000), 5000); }, false);
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); const seen = !document.hidden && performance.now() - SAFE.seenAt > 3000; SAFE.lost++; aheadLost(!document.hidden && (seen || !SAFE.seenAt)); if (seen && !veiled()) { SAFE.hard++; SAFE.at = SAFE.at.filter(t => performance.now() - t < 180000).concat(performance.now()); } SAFE.n = 99; SAFE.fresh = 0; START.holdN = (START.holdN || 0) + 1; START.hold3D = true; farLost(seen && !veiled());      // from now on only the shaders are checked: clearing away the lost objects leaves harmless driver errors
+    safeLog('the phone took the graphics memory away (' + SAFE.lost + ')'); clearTimeout(SAFE.lt); SAFE.lt = setTimeout(() => { if (!FP.on) toast('The picture is gone for the moment. If it does not come back, open the page again.', 6000); }, 5000); }, false);
   cv.addEventListener('webglcontextrestored', () => { clearTimeout(SAFE.lt); setTimeout(() => { try {
+    if (!START.done) { lookForget(true); if (LOB.built) lobAgain(); START.hold3D = false; return; }      // the library is still being built: whoever builds it begins again (worldGo; the lobby: lobReady)
     const often = SAFE.at.length, q = LK.quality; if (!SAFE.on && !farBefore() && q === 'Auto' && often > 3) { LK.auto.i = 0; lkApplyQ(LKA[0]); }      // up to three times: everything as it was. A fourth time within three minutes, with nothing else to blame: the lightest picture, and then Safe
     if (often > 4) goSafe('graphics memory lost ' + often + ' times'); else if (often > 3 && !SAFE.on && q !== 'Auto' && q !== 'Safe' && !HELD.far) { hold('qual', { why: 'lost', as: 'Auto', name: q }); START.as = 'Auto'; LK.setQuality('Auto', true); START.lostSay = 'The graphics chip dropped the picture again and again with ' + q + ', so Auto is used. Menu, Picture quality, ' + q + ' tries it again.'; }
     lookFresh(true, START.lostSay); START.lostSay = ''; safeLog('the picture is back'); const gl = renderer.getContext(); let n = 0; while (gl.getError() && n++ < 20); } catch (err) { goSafe('after the picture was lost: ' + err.message); } }, 60); }, false);
 }
+
+// ---------- ready behind the door ----------
+// While he looks at the first screen, what he will want next is made behind it: first where the way in leads (the library or the lobby), then the other one. A tap then opens it at once.
+// THE RULE. It used to be that nothing in 3D is built while the first screen is up. Now:
+//  1. The first screen comes first. Nothing of the 3D view is touched before it stands and answers (FP.ready) and has been left alone for a moment.
+//  2. It stays smooth: everything is made in small pieces, with a breath after each, and they get out of the way while he taps, types or scrolls. A page that is put away waits altogether.
+//  3. Nothing is made ahead where that is not wanted or not wise (aheadNot): the device saves data or battery, has little memory, he came for a book from a link, the last start broke off, he uses Safe,
+//     or making things ahead once hung this device or lost its picture (kept on the device as 'aheadNo'). Then the way in works as it always did: things are made when he goes there.
+//  4. When both are there, it is over: nothing is drawn or worked out behind the first screen from then on. The real far view, which can hang a device, is never tried there.
+//  5. What he waits for goes first and in long pieces; the other one stands still meanwhile (breath). Nothing that has been made is made twice.
+const AHEAD = { state: '', why: null, job: '', t: {}, t0: 0, marked: false, on: !/[?&]ahead=0/.test(location.search), worst: 0, slow: [], link: !!(window.BabelShare && BabelShare.pending || $('shNote')) };
+const PACE = { busy: -1e9, tap: -1e9, lost: 0, n: 0, held: 0, gap: 16, gaps: [16, 16, 16, 16] };      // busy: when something last moved under his hand, tap: when he last tapped or typed. lost: how often the chip has dropped the picture. gap: how long one picture takes at the moment, ms (the quickest of the last four: one that stood still does not count)
+for (const k of ['pointerdown', 'keydown', 'pointermove', 'touchmove', 'wheel', 'scroll']) window.addEventListener(k, () => { PACE.busy = performance.now(); if (/down/.test(k)) PACE.tap = PACE.busy; }, { capture: true, passive: true });
+const LOSTPIC = new Error('the picture was lost while it was being built'), nap = ms => new Promise(r => setTimeout(r, ms));
+const veiled = () => FP.on && !LOB.on && !LOB.opening;      // nothing of the 3D view can be seen
+const waited = () => LOB.opening ? 'lobby' : START.want && !START.done && !FP.on ? 'world' : '';      // what somebody is waiting for right now
+const pieceMs = job => waited() === job ? 40 : veiled() ? (performance.now() - PACE.busy < 700 ? 5 : 12) : LOB.leaving ? 24 : Math.max(10, Math.min(60, PACE.gap * 0.4));      // so many ms of work before the next breath. Inside: a part of what a picture takes, or where pictures take long the rest would never be done
+// after the next picture, and how long that took
+async function framePause() { const t = performance.now(); await startPause(); PACE.gaps.push(performance.now() - t); PACE.gaps.shift(); PACE.gap = Math.min(...PACE.gaps); }
+const nextTask = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+const whenIdle = () => new Promise(r => { if (window.requestIdleCallback) requestIdleCallback(r, { timeout: performance.now() - PACE.busy < 700 ? 40 : 150 }); else setTimeout(r, 16); });
+// the breath between two pieces of work on 'world' (the library) or 'lobby'. It ends when that work may go on
+async function breath(job) {
+  const lost = PACE.lost; PACE.n++;
+  for (;;) {
+    aheadMarks(); const w = waited(), b = veiled(); if (PACE.lost !== lost) throw LOSTPIC; /*@dev*/ if (window.__hold === job) { await nap(40); continue; } /*@/dev*/      // __hold: a test wants to see what it is like meanwhile
+    if (w === job) { if (PACE.n % 3 && !document.hidden) await nextTask(); else await startPause(); break; }
+    if (w || job === 'lobby' && !b || b && (document.hidden || performance.now() - PACE.tap < 120 && ++PACE.held < 12)) { await nap(w ? 60 : document.hidden || !b ? 400 : 40); continue; }
+    PACE.held = 0; if (b) await whenIdle(); else await framePause(); if (waited() && waited() !== job) continue; break;
+  }
+  if (PACE.lost !== lost) throw LOSTPIC; return performance.now();
+}
+// steps of a generator, pieces as long as they may be. each: what to do with a step that asks for something (bootWorld). what: a name for the notes on slow steps (dev)
+async function inPieces(gen, job, each, what) {
+  let t = performance.now(), r, n = 0; for (;;) { n++;
+    const a = performance.now(), was = scene3; if (job === 'world') scene3 = true; try { r = gen.next(); } finally { if (job === 'world') scene3 = was; } const b = performance.now();      // outside the steps the rest of the game sees no 3D view (scene3), as before it was built
+    /*@dev*/ if (b - a > 15) AHEAD.slow.push([Math.round(a), Math.round(b - a), what || START.step, n]); /*@/dev*/ if (veiled() && b - a > AHEAD.worst) { AHEAD.worst = Math.round(b - a); AHEAD.worstAt = job + ' ' + (START.steps || 0); } if (job === 'world') { START.steps = (START.steps || 0) + 1; if (b - a > (START.worst || 0)) { START.worst = Math.round(b - a); START.worstAt = START.steps; } }
+    if (r.done) return r.value; if (r.value === 'wait') t = await breath(job); else if (r.value && each) { await each(r.value); t = performance.now(); } if (performance.now() - t > pieceMs(job)) t = await breath(job);
+  }
+}
+// ---------- the mark ----------
+// Whoever opens the page and does not go in must not find his next start called broken off. So what is made behind the first screen has a mark of its own (LS 'ahead'): a page that is put away, closed or
+// finished takes it back; one that hung cannot, and the next start knows it. The moment he goes in, the ordinary mark (LS 'starting') takes over: that one makes the next start a careful one
+function aheadMarks() {
+  const b = AHEAD.state === 'run' && veiled() && !document.hidden; if (b === AHEAD.marked) return; AHEAD.marked = b; clearInterval(AHEAD.iv);
+  if (b) { aheadStep(); if (START.busy && !START.done) LS.set('starting', null); AHEAD.beat = performance.now(); AHEAD.iv = setInterval(aheadBeat, 500); } else { LS.set('ahead', null); if (START.busy && !START.done && START.step && !document.hidden) startMark(START.step); }
+}
+const aheadStep = () => LS.set('ahead', { at: Date.now(), job: AHEAD.job, step: START.step || '' });
+function aheadBeat() { const n = performance.now(); if (n - AHEAD.beat > 8000) { safeLog('making things ready behind the first screen held the page up for ' + Math.round((n - AHEAD.beat) / 1000) + ' s'); LS.set('aheadNo', { why: 'stood', at: Date.now(), step: AHEAD.job + ', ' + START.step }); } AHEAD.beat = n; }
+const aheadHide = () => { if (AHEAD.marked) { AHEAD.marked = false; clearInterval(AHEAD.iv); LS.set('ahead', null); } };
+window.addEventListener('pagehide', aheadHide); document.addEventListener('visibilitychange', () => { if (document.hidden) aheadHide(); });
+{ const m = LS.get('ahead', null); if (m) { LS.set('ahead', null); LS.set('aheadNo', { why: 'hung', at: Date.now(), step: m.job + ', ' + m.step }); } }      // for good: only the dev tools forget it
+// ---------- may it? ----------
+const PLUG = { low: false, p: null };      // the battery, if the browser tells: under a fifth and not being charged
+if (navigator.getBattery) PLUG.p = navigator.getBattery().then(b => { const f = () => { PLUG.low = !b.charging && b.level <= 0.2; }; f(); b.addEventListener('levelchange', f); b.addEventListener('chargingchange', f); }).catch(() => { });
+function aheadNot(job) { // '' or why nothing is made ahead
+  const no = LS.get('aheadNo', null), c = navigator.connection, mem = navigator.deviceMemory;
+  if (!AHEAD.on || window.__noAhead) return 'off'; if (no) return no.why; if (START.tries) return 'broken off'; if (LK.quality === 'Safe' || SAFE.on || START.as === 'Safe' || LS.get('quality', 'Auto') === 'Safe' || /[?&]safe=1/.test(location.search)) return 'safe';
+  if (c && c.saveData || window.matchMedia && matchMedia('(prefers-reduced-data: reduce)').matches) return 'data'; if (PLUG.low) return 'battery'; if (mem && (mem < 2 || mem < 4 && job && job !== aheadFirst())) return 'memory';
+  if (AHEAD.link && !START.went) return 'link'; return '';      // went: he has been inside since the page was opened
+}
+const aheadFirst = () => FP.goal === 'lobby' ? 'lobby' : 'world';
+// ---------- making it ----------
+const JOBS = { world: { there: () => START.done && !LATER.list.length, bad: () => START.failed, make: async () => { await worldGo(true); if (START.done) await laterRun(); } }, lobby: { there: () => LOB.built, bad: () => LOB.failed || !!window.__noLobby, make: () => lobReady() } };
+async function aheadGo() { // called when the first screen has the game behind it, and whenever he comes back to it
+  if (AHEAD.state === 'run') return; if (PLUG.p) await Promise.race([PLUG.p, nap(1000)]); if (AHEAD.state === 'run') return; AHEAD.why = aheadNot(); if (AHEAD.why) { AHEAD.state = 'no'; return; }
+  if (Object.values(JOBS).every(j => j.there() || j.bad())) { AHEAD.state = 'done'; return; }
+  AHEAD.state = 'run'; AHEAD.t0 = performance.now(); const lost = PACE.lost;
+  try {
+    LK.load(); await nap(350); for (const job of aheadFirst() === 'lobby' ? ['lobby', 'world'] : ['world', 'lobby']) {
+      const J = JOBS[job]; if (J.there() || J.bad() || aheadNot(job)) continue; AHEAD.job = job;
+      while (!veiled() || document.hidden) { if (!FP.on) return; await nap(300); }      // he has gone in meanwhile: this goes on when he comes back
+      const at = performance.now(); if (job === 'world') await breath(job); await J.make(); if (J.there()) AHEAD.t[job] = [Math.round(at - AHEAD.t0), Math.round(performance.now() - AHEAD.t0)];
+    }
+  } catch (e) { if (e !== LOSTPIC) safeLog('ahead: ' + e.message); }
+  finally { AHEAD.state = 'done'; aheadMarks(); if (Object.values(JOBS).some(j => !j.there() && !j.bad()) || PACE.lost !== lost) AHEAD.state = 'part'; }
+}
+// the chip dropped the picture (safe.js). While things are made behind the first screen, or lie there ready before he has been inside, that counts: not again on this device
+function aheadLost(seen) { PACE.lost++; ASK.out.clear(); for (const b of ASK.q.splice(0)) b.rej(LOSTPIC); if ((AHEAD.state === 'run' || AHEAD.t.world && !START.went) && veiled() && seen) { AHEAD.why = 'lost'; LS.set('aheadNo', { why: 'lost', at: Date.now(), step: AHEAD.job + ', ' + (START.step || '') }); } }
+window.BabelAhead = AHEAD;
+/*@dev*/
+(function () { // dev: what was made ready behind the first screen, when, and which steps took long; and to let the device try again after a hang or a lost picture
+  const ref = typeof document !== 'undefined' && document.getElementById('dNpcFreeze'); if (!ref) return; const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<button type="button" id="dAhead">Ready ahead: what happened</button><button type="button" id="dAheadNew">Forget why it was left out</button><button type="button" id="dAheadOff">Leave it out now (reloads)</button>'; ref.parentNode.parentNode.appendChild(row);
+  const $$ = id => document.getElementById(id), sec = v => (v / 1000).toFixed(v < 995 ? 2 : 1) + ' s';
+  $$('dAhead').onclick = () => showOut(JSON.stringify({ state: AHEAD.state, 'left out because': AHEAD.why || undefined, kept: LS.get('aheadNo', null) || undefined, 'library ready from, to': AHEAD.t.world && AHEAD.t.world.map(sec), 'lobby ready from, to': AHEAD.t.lobby && AHEAD.t.lobby.map(sec), 'longest step behind the first screen, ms': [AHEAD.worst, AHEAD.worstAt], 'steps over 15 ms (when, how long, what, which)': AHEAD.slow, marks: START.marks, shaders: START.log, times: LK.times }, null, 1), 'What was made ready, and when');
+  $$('dAheadNew').onclick = () => { LS.set('aheadNo', null); toast('The next time the page is opened, the library is made ready ahead again.', 3500); };
+  $$('dAheadOff').onclick = () => { const u = new URL(location.href); if (AHEAD.on) u.searchParams.set('ahead', '0'); else u.searchParams.delete('ahead'); location.href = u.href; };
+  // The measured waits as a small line at the lower edge (a test version switches it on by itself: window.__waits): the first picture, when the first screen answers a tap, when both places are ready
+  // behind it, and how long the last way took from the tap (or the door) until the other place stood there
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'dWaits'; b.textContent = 'Show the measured waits'; row.appendChild(b); const W = AHEAD.waits = { on: !!window.__waits || LS.get('waits', 0), tap: 0, place: '', way: '' }, box = document.createElement('div'); box.id = 'waitsLine'; box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = 'position:fixed;z-index:60;left:0;right:0;bottom:0;pointer-events:none;text-align:center;font:11px/1.35 Oswald,sans-serif;letter-spacing:.02em;color:#ffe9bd;background:rgba(10,8,6,.72);padding:1px 6px calc(1px + env(safe-area-inset-bottom,0px))'; const paint = () => { const e = performance.getEntriesByType('paint').find(x => x.name === 'first-contentful-paint'); return e ? e.startTime : 0; };
+  window.addEventListener('click', () => { W.tap = performance.now(); }, true); const ended = () => !!$('loading') && $('loading').classList.contains('hidden') && !(parseFloat(($('lobFade') || { style: {} }).style.opacity) > 0);
+  const where = () => FP.on ? 'the first screen' : LOB.on && ended() && !LOB.leaving ? 'the lobby' : START.done && !LOB.on && !LOB.opening && ended() ? 'the library' : '';
+  const look = () => { if (LOB.leaving && !W.door) { W.door = 1; if (performance.now() - W.tap > 400) W.tap = performance.now(); }      // walked through the door: from then on
+    const p = where(); if (p && p !== W.place) { if (W.place && p !== 'the first screen' && W.tap) W.way = 'Into ' + p + ': ' + sec(performance.now() - W.tap); W.place = p; W.door = 0; } if (W.on) requestAnimationFrame(look); };
+  const draw = () => { if (!W.on) { box.remove(); return; } if (!box.parentNode) document.body.appendChild(box); const t = (k, n) => { const v = AHEAD.t[k]; return v ? n + ' ready ' + sec(AHEAD.t0 + v[1]) : AHEAD.state === 'run' ? n + ' \u2026' : ''; };
+    const s = [['First picture ' + sec(paint()), 'answers a tap ' + sec(Math.max(paint(), W.answers || 0)), t('world', 'library'), t('lobby', 'lobby'), AHEAD.state === 'no' ? 'nothing made ready: ' + AHEAD.why : ''].filter(Boolean).join(' \u00b7 '), W.way].filter(Boolean).join('<br>'); if (box._html !== s) box.innerHTML = box._html = s; setTimeout(draw, 300); };
+  W.answers = FP.upAt || 0; const go = () => { if (W.on) { look(); draw(); } }; b.onclick = () => { W.on = !W.on; LS.set('waits', W.on ? 1 : 0); b.classList.toggle('on', !!W.on); go(); }; b.classList.toggle('on', !!W.on); setTimeout(go, 0);
+})();
+/*@/dev*/
 
 // ---------- a start that cannot freeze the page ----------
 // 1. The world is built in short steps with pauses, so the front page can be used meanwhile (bootWorld).
@@ -8258,33 +8396,44 @@ const startPause = () => new Promise(r => { const c = new MessageChannel(); if (
   if (HELD.qual && q !== 'Safe') START.as = HELD.qual.as;
   LK.setLight = () => { LS.set('quality', 'Safe'); hold('qual', null); LS.set('starting', null); location.reload(); };
 }
-START.hold3D = false; START.done = false; START.busy = false;
-const startMark = step => { LS.set('starting', { n: START.tries + 1, at: Date.now(), step }); };
-// run steps: at most about 12 ms at a time, then a pause. Outside the steps the rest of the game sees no 3D view (scene3), as before it was built
+START.hold3D = false; START.done = false; START.busy = false; START.step = ''; START.marks = [];
+const startMark = step => { if (step !== START.step) START.marks.push([step, Math.round(performance.now())]); START.step = step; if (AHEAD.state === 'run' && veiled()) { if (AHEAD.marked) aheadStep(); } else LS.set('starting', { n: START.tries + 1, at: Date.now(), step }); };      // behind the first screen: ahead.js
 async function bootWorld() {
-  startMark('building'); const gen = libSteps(function* () { yield 'shaders'; }); let r, t = performance.now(), worst = 0;
-  do {
-    scene3 = true; const a = performance.now(); try { r = gen.next(); } finally { scene3 = null; } { const d = performance.now() - a; START.steps = (START.steps || 0) + 1; if (d > worst) { worst = d; START.worstAt = START.steps; } }
-    if (r.value === 'shaders') { startMark('shaders'); await shadersFirst(matList(), startSay); startMark('pictures'); t = 0; }
-    if (r.value === 'draw') { startMark('first use'); await shadersFirst(warmList(), startSay); await drawEach(); t = 0; }
-    if (performance.now() - t > 12) { await startPause(); t = performance.now(); }
-  } while (!r.done);
-  scene3 = true; START.worst = Math.round(worst); window.addEventListener('resize', resize); resize();
+  startMark('building');
+  await inPieces(libSteps(function* () { yield 'shaders'; }), 'world', async ask => {
+    if (ask === 'shaders') { startMark('shaders'); const there = shaderAsk(matList(), true); there.catch(() => { }); if (waited() === 'world') await inPieces(npcPlans(true), 'world', null, 'npcPlans'); await there; await chipDone(20000); await breath('world'); startMark('pictures'); }
+    if (ask === 'draw') { startMark('first use'); const rest = !later('things', async () => { await shaderAsk(await inPieces(warmSteps(false, true), 'world', null, 'warmSteps')); await drawEach(); }), there = shaderAsk(await inPieces(warmSteps(true, rest), 'world', null, 'warmSteps')); there.catch(() => { }); if (!NPC.hold) await inPieces(npcPlans(), 'world', null, 'npcPlans'); await there; await drawEach(); await breath('world'); if (rest) await inPieces(useSteps(), 'world', null, 'useSteps'); }      // while the driver works: what the people do today
+  });
+  scene3 = true; if (!START.sized) { START.sized = true; window.addEventListener('resize', resize); } resize();
 }
 const startSay = m => { const t = $('loadMsg'); if (t) t.textContent = m; };
 // Going in. The first time the library has to be built: only now, and in small pieces, with a way back to the front page while it goes on
 let worldP = null;
 // quiet: only make it ready, behind the lobby (lobby.js), and do not go in
 function worldGo(quiet) {
-  if (!quiet) { START.want = true; document.body.classList.remove('infront'); if (START.done) return worldShow(); startWay(); } if (worldP) return worldP; START.busy = true;
+  if (!quiet) { START.want = START.went = true; document.body.classList.remove('infront'); if (START.done) return worldShow(); startWay(); } if (worldP) return worldP; START.busy = true; START.failed = false;
   return worldP = (async () => {
-    const tm = LK.times; startSay('Building the galleries…'); await startPause(); LK.load(); await Promise.race([LK.ready, new Promise(r => setTimeout(r, 6000))]); tm.images = Math.round(performance.now());
-    startMark('starting 3D'); if (!renderer && !init3D()) { START.done = true; START.busy = false; LS.set('starting', null); worldShow(); return; }
-    if (LK.quality === 'Safe' || /[?&]safe=1/.test(location.search)) goSafe('asked for', true); await bootWorld(); tm.world = Math.round(performance.now());
-    setPlace(st.floor, st.seg, st.recipe); ensureSafe(); syncHeld(); booksChanged(); await LK.warm(startSay); await bootDone(); tm.in = Math.round(performance.now()); redrawAllTex();
-    START.done = true; START.busy = false; if (START.want) worldShow();
-  })().catch(e => { logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
+    for (let go = 0; ; go++) { // from the start again if the chip has dropped the picture meanwhile: what lay on it is gone
+      const lost = PACE.lost; try { await worldMake(); if (PACE.lost === lost) break; throw LOSTPIC; } catch (e) { scene3 = null; LATER.list = []; LATER.names = []; if (PACE.lost === lost || go > 1) throw e; await picBack(); if (!START.want && !LOB.on) { worldNone(); return; } }
+    }
+    START.done = true; START.busy = false; if (START.want) worldShow(); laterRun();
+  })().catch(e => { if (veiled() && !START.want) { safeLog('the library could not be made ready ahead: ' + e.message); LS.set('aheadNo', { why: 'failed', at: Date.now(), step: START.step }); worldNone(); return; } logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
 }
+const worldNone = () => { worldP = null; START.busy = false; LS.set('starting', null); aheadMarks(); };      // as if nothing had been begun: his tap builds it, as it always did
+async function worldMake() {
+  const tm = LK.times; startSay('Building the galleries…'); await breath('world'); LK.load();
+  startMark('starting 3D'); if (!await init3DSoon('world')) { LS.set('starting', null); return; } await Promise.race([LK.ready, nap(6000)]); tm.images = Math.round(performance.now());
+  for (const k in LK.TEX) { const x = LK.TEX[k]; if (x.image && x.image.width) { renderer.initTexture(x); await breath('world'); } }      // the pictures go to the chip one at a time
+  if (LK.quality === 'Safe' || /[?&]safe=1/.test(location.search)) goSafe('asked for', true); await bootWorld(); tm.world = Math.round(performance.now());
+  setPlace(st.floor, st.seg, st.recipe); await breath('world'); ensureSafe(); syncHeld(); booksChanged(); await breath('world'); await LK.warm(startSay); await bootDone(); tm.in = Math.round(performance.now()); redrawAllTex();
+}
+// the graphics chip gets its page of the canvas and the engine is started: two pieces, once, whoever needs it first
+let glP = null;
+function init3DSoon(job) {
+  if (renderer) return Promise.resolve(true);
+  return glP || (glP = (async () => { try { if (typeof THREE !== 'undefined') $('gl').getContext('webgl2', GLWANTS); } catch (e) { } await breath(job); const ok = init3D(); await breath(job); return ok; })().finally(() => { glP = null; }));
+}
+async function picBack() { const t = performance.now(); while (renderer && renderer.getContext().isContextLost() && performance.now() - t < 20000) await nap(100); await nap(150); }      // until the browser has given the lost picture back (safe.js)
 function worldShow() { startWay(null); if (FP.on || !START.want) return; if (LOB.on) { lobOut(); return; } START.been = true; $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); if (scene3) startGoing(); startLoop(); }
 // the two buttons under the picture while he waits: back to the front page, and the simplest picture
 function startWay(now) {
@@ -8398,7 +8547,7 @@ async function farQuiet(off) {
   }
 }
 async function farFull() {
-  if (FAR.asked || !FAR.mesh || SPEED.run) return; FAR.asked = true;
+  if (FAR.asked || !FAR.mesh || SPEED.run || FP.on) return; FAR.asked = true;      // never behind the first screen: it can hang a device (farSoon: when he is inside)
   try { while (!SAFE.on && !SPEED.run && FAR.level < START.farTop) { const gen = FARTRY.gen; if (!await farStep(START.farTop > 1 && FAR.made[2] != null ? 2 : FAR.level + 1) && gen === FARTRY.gen) break; } } catch (e) { safeLog('the far view: ' + e.message); START.farTop = FAR.level; }
   FAR.asked = false; START.prep = null; if (START.farTold && FAR.level > 1) { START.farTold = false; if (!FP.on) toast('The full view is on.', 3000); }
 }
@@ -8409,7 +8558,7 @@ async function farCost(M) {
   const cam = new THREE.PerspectiveCamera(T.fov, w / h, 0.05, 900); cam.rotation.order = 'YXZ'; const s = st.z > 0 ? 1 : -1; cam.position.set(12, 1.62, s * (railZ() + 0.4)); cam.rotation.set(0.1, s > 0 ? 0.35 : Math.PI + 0.35, 0);
   START.testing = true; await useOnce(M, rt, cam); let best = 1e9, n = 4; const run = async () => { const t = performance.now(); for (let k = 0; k < n; k++) drawOnce(M, rt, cam); await chipDone(60000); return (performance.now() - t) / n; };
   n = 1; const one = await run(); if (one < 25) n = 4; else best = one;      // four at once only where one is quick: a chip has a time limit for one job, and drops the picture when it is over
-  for (let i = n > 1 ? 0 : 1; i < 3; i++) { best = Math.min(best, await run()); if (best > 400) break; if (LOB.on) await new Promise(r => setTimeout(r, 60)); } rt.dispose(); START.testing = false; return best / (w * h / 1e6);
+  for (let i = n > 1 ? 0 : 1; i < 3; i++) { best = Math.min(best, await run()); if (best > 400) break; if (LOB.on || FP.on || START.done) await new Promise(r => setTimeout(r, 60)); } rt.dispose(); START.testing = false; return best / (w * h / 1e6);
 }
 const farRays = i => { const q = i < 0 ? LK.q : LKA[i], p = LK.prFor(q.pr); return LK.vw() * LK.vh() * p * p / 1e6 * (q.ns || 1); };      // rays of a full picture at a step of Auto, in millions
 const farCapOf = c => { let i = 0; while (i + 1 < LKA.length && c * farRays(i + 1) < 14) i++; return window.__farMax ? LKA.length - 1 : i; };      // the finest step at which looking across stays quick: Auto may not climb above it while he looks at the wall beside him
@@ -8450,10 +8599,37 @@ async function farStep(to) {
 async function shadersAgain(then) { const k = START.holdN = (START.holdN || 0) + 1; START.hold3D = true; try { await shadersFirst(warmList(), null, 60000); if (then && k === START.holdN) then(); } catch (e) { safeLog('shaders again: ' + e.message); } if (k !== START.holdN) return; START.hold3D = false; LK.auto.wait = Math.max(LK.auto.wait, 1.5);      // as after the start: the first pictures with new shaders say nothing about the device
   if (STILL) STILL.kept = false; }      // another change meanwhile: the last one lets go
 // ---------- shaders without waiting ----------
+// Shaders are asked for while the shapes are still being made, in the order in which they come up: the driver works on them beside us. One queue for all of it: so many are with the driver at once
+// (two of them; eight when somebody is waiting), the next one is asked for as soon as there is room. The promise of a list ends when all of that list is there (or after a minute and a half)
+const ASK = { q: [], on: false, out: new Set(), had: new WeakMap(), seen: new WeakSet(), last: 0 };      // had: what has been asked for already: a material (as it was then) for these kinds of objects
+const askKind = o => (o.isInstancedMesh ? 1 : 0) + (o.instanceColor ? 2 : 0) + (o.isSkinnedMesh ? 4 : 0) + (o.isPoints ? 8 : 0), askedFor = mat => { const l = renderer.properties.get(mat).programs; return l ? [...l.values()] : []; };
+function shaderAsk(list, soon) { return new Promise((res, rej) => { const l = []; for (const o of list) for (const mat of Array.isArray(o.material) ? o.material : [o.material]) l.push([o, mat]); ASK.q[soon ? 'unshift' : 'push']({ l, n: l.length, mine: new Set(), res, rej, at: performance.now() }); if (!ASK.on) askPump().catch(e => { ASK.on = false; for (const b of ASK.q.splice(0)) b.rej(e); }); }); }
+// one material for one kind of object: its shader is handed to the driver, and nobody waits for it. three.js asks for the uniforms right after linking, and that would wait: we stop it there; it asks again at the first use
+function shaderStart(o, mat) {
+  const gl = renderer.getContext(), real = gl.getProgramParameter, stop = {}, scn = shaderStart.scn || (shaderStart.scn = new THREE.Scene()), m = Object.create(o), n0 = renderer.info.programs.length;
+  Object.defineProperties(m, { material: { value: mat }, children: { value: [] }, traverse: { value(f) { f(m); } }, traverseVisible: { value() { } } }); scn.traverse = f => f(m); scn.traverseVisible = () => { };
+  gl.getProgramParameter = function (p, k) { if (k === gl.ACTIVE_UNIFORMS) throw stop; return real.call(gl, p, k); }; try { renderer.compile(scn, camera); } catch (e) { if (e !== stop) throw e; } finally { delete gl.getProgramParameter; }
+  const fresh = renderer.info.programs.slice(n0); for (const p of fresh) { p.asked = performance.now(); p.trial = false; ASK.out.add(p); }
+}
+async function askPump() {
+  ASK.on = true; const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), t0 = performance.now(); let n = 0, k = 0, t = t0;
+  const seen = p => { const now = performance.now(); if (!LK.warmed) START.link = Math.max(START.link || 0, now - Math.max(p.asked, ASK.last)); ASK.last = now; ASK.out.delete(p); k++; };      // how long the slowest one takes the driver (farQuick): counted from when the one before it was done, for they may stand in line there
+  while (ASK.q.length) {
+    for (const p of [...ASK.out]) if (gl.isContextLost() || ext && gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) seen(p); else if (!ext) { await startPause(); p.asked = performance.now(); gl.getProgramParameter(p.program, gl.LINK_STATUS); seen(p); }      // no way to look without waiting: then one at a time, with a breath in between
+    for (const b of ASK.q.slice()) { for (const p of b.mine) if (!ASK.out.has(p)) b.mine.delete(p); if (!b.l.length && !b.mine.size || performance.now() - b.at > 90000) { ASK.q.splice(ASK.q.indexOf(b), 1); START.log.push([b.n, Math.round(performance.now() - b.at), !!ext]); b.res(); } }
+    const b = ASK.q.find(x => x.l.length); if (b && ASK.out.size < (waited() === 'world' ? 8 : waited() ? 0 : 2)) { const [o, mat] = b.l.shift(), was = ASK.out.size, kind = askKind(o); let h = ASK.had.get(mat); if (!h || h.v !== mat.version) ASK.had.set(mat, h = { v: mat.version, k: new Set() }); if (!h.k.has(kind)) { shaderStart(o, mat); h.k.add(kind); } for (const p of askedFor(mat)) if (ASK.out.has(p)) b.mine.add(p); n += ASK.out.size - was; if (performance.now() - t > 8) { await (waited() ? nextTask() : nap(1)); t = performance.now(); } continue; }
+    if (!ASK.q.length) break; if (n > k && waited() === 'world' && performance.now() - t0 > 4000) startSay('Preparing the light, ' + k + ' of ' + n + '\u2026'); await nap(8); t = performance.now();
+  }
+  ASK.on = false;
+}
+function matAsk(ps) { const l = []; for (const p of ps) { if (p.books || ASK.seen.has(p.mat)) continue; ASK.seen.add(p.mat); const g = matAsk.g || (matAsk.g = new THREE.PlaneGeometry(1, 1)); l.push(new THREE.Mesh(g, p.mat), new THREE.InstancedMesh(g, p.mat, 1)); } if (l.length) shaderAsk(l).catch(() => { }); }
 const matList = () => { const g = new THREE.PlaneGeometry(1, 1), l = []; MATC.forEach(m => l.push(new THREE.Mesh(g, m))); return l.concat(lib.children); };      // the pictures of the far view draw single pieces, the library many at once: two programs each
+const postList = () => { if (!POST.scn) postInit(); return ['down0', 'down', 'up', 'out', 'copy', 'put', LK.big() ? 'fine' : 'out'].map(k => new THREE.Mesh(POST.quad.geometry, POST[k])); };      // the finishing of the picture
 // the edge shader ('unseen') is in it too: first needed at the edge of the library, where a jump must not wait for it
-function warmList() { const l = []; if (PN.ready) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { heldPlace(); if (typeof ledWarm === 'function') ledWarm(); streaks(0, 0); ffInit(); const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } if (!POST.scn) postInit(); for (const k of ['down0', 'down', 'up', 'out', 'copy', 'put', LK.big() ? 'fine' : 'out']) l.push(new THREE.Mesh(POST.quad.geometry, POST[k])); l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); if (FAR.U && !SAFE.on) l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('end'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
-async function shadersFirst(list, say, limit, side) { // true: every one is ready. side: how many may be asked for at once (two of the big ones; the lobby's few small ones all together)
+// soon: what the first picture needs. rest: what is only seen when he does something
+function warmList() { return runAll(warmSteps(true, true)); }
+function* warmSteps(soon, rest) { const l = []; if (PN.ready && NPC.group) { const q = nearSlot(), g = new THREE.BufferGeometry(); if (q) { for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } } try { yield; heldPlace(); if (rest) { if (typeof ledWarm === 'function') yield* ledWarm(); streaks(0, 0); yield; ffInit(); yield; const q = LK.q; LK.q = LKQ.High; lkDust(0); LK.q = q; } lkDust(0); } catch (e) { safeLog('hand: ' + e.message); } yield; l.push(...postList()); if (rest) l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('unseen'))); if (rest && FAR.U && !SAFE.on) l.push(new THREE.Mesh(POST.quad.geometry, edgeMat('end'))); scene.traverse(m => { if (m.material && m.material !== FAR.mat && m.material !== FAR.lite) l.push(m); }); return l; }
+async function shadersFirst(list, say, limit, side) { // true: every one is ready. side: how many may be asked for at once (two of the big ones, eight when somebody is waiting; the lobby's few small ones all together)
   limit = limit || 90000;
   const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), real = gl.getProgramParameter, stop = {}, scn = new THREE.Scene(), t0 = performance.now(), seen = new Set(); let waiting = [], n = 0;
   const old = renderer.info.programs.slice(); old.forEach(p => seen.add(p));
@@ -8466,7 +8642,7 @@ async function shadersFirst(list, say, limit, side) { // true: every one is read
     try { renderer.compile(scn, camera); } catch (e) { if (e !== stop) { delete gl.getProgramParameter; throw e; } } finally { delete gl.getProgramParameter; }
     for (const p of renderer.info.programs) if (!seen.has(p)) { seen.add(p); waiting.push(p); p.asked = performance.now(); p.trial = !!START.prep; n++; }
     if (!ext && waiting.length) { for (const p of waiting) { await startPause(); const a = performance.now(); real.call(gl, p.program, gl.LINK_STATUS); if (!LK.warmed) START.link = Math.max(START.link || 0, performance.now() - a); } waiting = []; continue; }   // no way to look without waiting: then at least one at a time, with a breath in between
-    while (waiting.length >= (side || 2)) { await new Promise(r => setTimeout(r, 8)); waiting = waiting.filter(p => !done(p)); if (performance.now() - t0 > limit) return false; }
+    while (waiting.length >= (side || (waited() ? 8 : 2))) { await new Promise(r => setTimeout(r, 8)); waiting = waiting.filter(p => !done(p)); if (performance.now() - t0 > limit) return false; }
   }
   while (waiting.length && performance.now() - t0 < limit) { await new Promise(r => setTimeout(r, 15)); waiting = waiting.filter(p => !done(p)); if (say && performance.now() - t0 > 4000) say('Preparing the light, ' + (n - waiting.length) + ' of ' + n + '…'); }
   START.log.push([n, Math.round(performance.now() - t0), !!ext]); return !waiting.length;
@@ -8479,25 +8655,44 @@ async function chipDone(max) {
 // the first use of a shader makes many drivers finish it: so every one is used once by itself, on a tiny picture, with a pause after it
 function drawOnce(m, rt, cam) {
   const was = renderer.getRenderTarget(), one = new THREE.Scene(), o = Object.create(m); if (!cam) { cam = drawOnce.cam || (drawOnce.cam = new THREE.PerspectiveCamera(70, 1, 0.05, 900)); cam.position.set(9, 1.6, -16.9); cam.rotation.set(0, -Math.PI / 2, 0); } cam.updateMatrixWorld();
-  Object.defineProperties(o, { parent: { value: null, writable: true }, visible: { value: true }, frustumCulled: { value: false }, children: { value: [] }, count: { value: 1, writable: true } }); if (m.geometry === FAR.mesh.geometry) o.onBeforeRender = FAR.mesh.onBeforeRender; one.children.push(o); one.autoUpdate = false; renderer.setRenderTarget(rt); try { renderer.render(one, cam); } catch (e) { safeLog('first use: ' + e.message); } renderer.setRenderTarget(was);
+  Object.defineProperties(o, { parent: { value: null, writable: true }, visible: { value: true }, frustumCulled: { value: false }, children: { value: [] }, count: { value: 1, writable: true } }); if (FAR.mesh && m.geometry === FAR.mesh.geometry) o.onBeforeRender = FAR.mesh.onBeforeRender; one.children.push(o); one.autoUpdate = false; renderer.setRenderTarget(rt); try { renderer.render(one, cam); } catch (e) { safeLog('first use: ' + e.message); } renderer.setRenderTarget(was);
 }
 async function useOnce(m, rt, cam) { const own = !rt; if (own) rt = new THREE.WebGLRenderTarget(16, 16); drawOnce(m, rt, cam); await chipDone(60000); if (own) rt.dispose(); }
+function* useSteps(of) { // every shape is drawn once by itself into a tiny picture: that hands it to the chip
+  const rt = new THREE.WebGLRenderTarget(16, 16), all = []; (of || scene).traverse(m => { if ((m.isMesh || m.isPoints) && m.geometry && m.material && !Array.isArray(m.material) && !(m.isInstancedMesh && !m.count) && m.material !== FAR.mat && m.material !== FAR.lite && m.visible) all.push(m); });
+  try { for (const m of all) { if (useSteps.had.has(m.geometry)) continue; useSteps.had.add(m.geometry); drawOnce(m, rt); yield; } } finally { rt.dispose(); }
+}
+useSteps.had = new WeakSet();
+// ---------- what comes after the first picture ----------
+// Somebody stands waiting for the library: what is not in the first picture, or comes in softly, is made after it, in small steps between the pictures: the people, the snapshot in the bathroom mirror,
+// the shaders of things that are only seen when he does something, and how much the simple far view costs. When nobody waits (behind the first screen) all of it is made before the library counts as ready
+const LATER = { list: [], p: null, names: [] };
+const ALLATONCE = /[?&]seed=/.test(location.search);      // the address of the tests, straight into the library: they look at everything right away
+function later(name, f) { if (waited() !== 'world' || SAFE.on || ALLATONCE) return false; LATER.list.push(f); LATER.names.push(name); return true; }
+function laterRun() {
+  return LATER.p || (LATER.p = (async () => { await nap(60); for (let bad = 0; LATER.list.length;) { const lost = PACE.lost; try { await LATER.list[0](); } catch (e) { if (PACE.lost !== lost && bad++ < 3) { await picBack(); continue; } safeLog('after the first picture: ' + e.message); } LATER.list.shift(); START.marks.push([LATER.names.shift() + ' made', Math.round(performance.now())]); } })().finally(() => { LATER.p = null; NPC.hold = false; if (!NPC.fadeT) LK.U.uPAll.value = 1; }));
+}
 async function drawEach() {
-  const rt = new THREE.WebGLRenderTarget(16, 16), all = [], used = new Set(); scene.traverse(m => { if ((m.isMesh || m.isPoints) && m.material && !Array.isArray(m.material)) all.push(m); });
+  const rt = new THREE.WebGLRenderTarget(16, 16), all = [], used = new Set(); let t = performance.now(); scene.traverse(m => { if ((m.isMesh || m.isPoints) && m.material && !Array.isArray(m.material)) all.push(m); });
   for (const m of all) { // same shader, same kind of object: once is enough
-    const p = renderer.properties.get(m.material).programs, k = p ? [...p.values()].map(q => q.id).join() + (m.isInstancedMesh ? 'i' : '') : m.material.uuid; if (used.has(k) || (m.isInstancedMesh && !m.count)) continue; used.add(k); await useOnce(m, rt);
+    const p = renderer.properties.get(m.material).programs, k = p ? [...p.values()].map(q => q.id).join() + (m.isInstancedMesh ? 'i' : '') : m.material.uuid; if (used.has(k) || (m.isInstancedMesh && !m.count)) continue; used.add(k); if (waited() === 'world') { drawOnce(m, rt); if (performance.now() - t > 40) t = await breath('world'); } else { await breath('world'); await useOnce(m, rt); }
   }
-  rt.dispose(); START.log.push(['first use', used.size]);
+  await chipDone(60000); rt.dispose(); START.log.push(['first use', used.size]);
 }
 // ---------- when the library is ready, and when he goes in ----------
 async function bootDone() {
   viewNote('start, version ' + RELEASE + (START.tries ? ', the last start did not finish' : ''));   lightFirst(); if (START.note) setTimeout(() => { if (!FP.on) toast(START.note, 7000); }, 1500);
   // how long does one small picture take here?
-  let ms = 0; if (!SAFE.on) { const pr = T.pr, q = LK.q; T.pr = Math.min(pr, 0.5); LK.outPlain = true; resize(); const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; T.pr = pr; LK.outPlain = false; resize(); }
-  if (!SAFE.on) { START.easyCost = await farCost(new THREE.Mesh(FAR.mesh.geometry, FAR.easy)); LK.farCap = START.easyCap = farCapOf(START.easyCost); setTimeout(farFull, 1500); }
+  let ms = 0; const cost = async () => { if (SAFE.on) return; START.easyCost = await farCost(new THREE.Mesh(FAR.mesh.geometry, FAR.easy)); START.easyCap = farCapOf(START.easyCost); if (!FAR.level) LK.farCap = START.easyCap; farSoon(); };
+  if (later('cost', cost)) { LK.farCap = 0; LS.set('starting', null); START.tries = 0; return; }
+  if (!SAFE.on) { const pr = T.pr; T.pr = Math.min(pr, 0.5); LK.outPlain = true; resize(); try { const t = performance.now(); st.yaw += 1e-4; render(); await chipDone(); ms = performance.now() - t; } finally { T.pr = pr; LK.outPlain = false; resize(); } }
+  await cost();
+  if (veiled()) { LK.toCanvas = true; try { STILL.dyn = ''; render(); await chipDone(); } finally { LK.toCanvas = false; } }      // the picture he will see first, once in its real size: everything it needs is on the chip then
   LS.set('starting', null); START.tries = 0; START.ms = Math.round(ms); START.quick = !SAFE.on && ms < 60;
 }
-function startGoing() { startMark('first pictures'); START.left = 6; START.slow = 0; START.t = 0; }      // from the front page into the library
+// the real far view is prepared once he is inside, never behind the first screen
+function farSoon() { clearTimeout(START.farT); START.farT = setTimeout(() => { if (LATER.list.length) farSoon(); else if (!FP.on && START.done) farFull(); }, 1500); }
+function startGoing() { farSoon(); startMark('first pictures'); START.left = 6; START.slow = 0; START.t = 0; }      // from the front page into the library
 // Every start begins with the lightest step. A quality he has chosen himself comes on once pictures in motion have been quick enough for it
 LK.stillLight = () => LK.q === LKA[0]; const lightFirst = () => { START.up = LK.quality === 'Auto' || LK.quality === 'Safe' || SAFE.on ? null : { n: 0, t: 0 }; if (LK.quality === 'Auto') LK.auto.i = 0; if (LK.quality !== 'Safe' && !SAFE.on) lkApplyQ(LKA[0]); };
 const farAcross = () => { const z = camera.position.z; return Math.abs(z) < railZ() || -Math.cos(st.yaw) * (z > 0 ? 1 : -1) < -0.25; };      // does he look towards the other side?
@@ -8545,7 +8740,7 @@ function goodReset(now) { GOOD.from = now; GOOD.n = 0; GOOD.ring.length = 0; GOO
 // after every picture of the game loop in the library
 function goodTick() {
   const G = GOOD, now = performance.now(), dt = now - G.t, S = LK.stats, over = sheetOpen(); G.t = now; if (G.mark && !over && !document.hidden && --G.mark === 0) goodTried(); if (START.ask && !G.box && START.done && START.left <= 0 && !over && !document.hidden) goodAsk();
-  if (G.slow || over || document.hidden || !START.done || START.left > 0 || START.up || START.prep || START.hold3D || ed.on || FF.on || FF.k > 0 || pl.dead || SPEED.run || SAFE.on || window.__noRender || window.__forcePR || window.__farMax) { goodReset(now); return; }
+  if (G.slow || over || document.hidden || !START.done || LATER.list.length || START.left > 0 || START.up || START.prep || START.hold3D || ed.on || FF.on || FF.k > 0 || pl.dead || SPEED.run || SAFE.on || window.__noRender || window.__forcePR || window.__farMax) { goodReset(now); return; }
   const key = [LK.quality, LK.auto.i, FAR.level, LK.full, POST.w, POST.h].join(); if (key !== G.key) { G.key = key; viewNote('Auto', true); goodReset(now); return; }
   // dt is the time of the picture before: this function runs first in a frame. 'keep' is a whole picture as well, the first one after a stop
   if (!S || S.kind !== 'full' && S.kind !== 'keep') { G.prev = false; return; } G.drawn++; if (FAR.level && farAcross()) START.farN = (START.farN || 0) + 1;
@@ -10710,7 +10905,7 @@ function bookOf(p, e, id, si, fi, side, out) {
   b = { shelf: b.shelf, vol: v }; NB.slots.set(id, b); return b;
 }
 function npcBooks(force) {
-  if (!NPC.parts) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = !!NPC.off || !!(NPC.demo && NPC.demo.only), sig = npcSig();
+  if (!NPC.parts && !NPC.hold) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = !!NPC.off || !!(NPC.demo && NPC.demo.only), sig = npcSig();
   if (!force && time >= NB.from && time < NB.next && K[0] === EDGE.ver && K[1] === sig && K[2] === all && K[3] === NPC.extra.size) return;
   NB.key = [EDGE.ver, sig, all, NPC.extra.size]; NB.from = time; NB.t = performance.now(); NB.late = false; const day = Math.floor((time - 360) / 1440), m = time - 360 - day * 1440, out = []; let next = 1440;
   if (!all) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) { if (edgeStatA(fi, si) !== 1) continue; for (let side = 0; side < 2; side++) for (const p of peopleAt(fi, si, side)) {
@@ -10747,20 +10942,22 @@ const PI_ = {}; PARTS.forEach((k, i) => PI_[k] = i);
 const PICK = new Set(['torso', 'head', 'thighL', 'thighR']);
 const HANDB = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0)), CBOOK = [-.036, .001 - GEO.BOOK.W / 2, 0]; // a carried book in the hand's frame: its spine in the palm
 let _npcG = null;
-function npcGeo() { // shapes and materials, made once
-  if (_npcG) return _npcG; const L = PG.light(), M = (rough, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: 0xffffff, roughness: rough, metalness: 0, vertexColors: true }, o || {})); m.defines = Object.assign({}, m.defines, { PEOPLE: '', FADES: '' }); return m; };
-  const two_ = { side: THREE.DoubleSide }, skin = M(.55, two_), cloth = M(.95, two_), hair = M(.6, two_), paper = M(.85, { map: PG.printTex() }), page = M(.85, { side: THREE.DoubleSide, map: PG.printTex() }), ware = M(.35), hide = lkFinish(M(.42), 'leather'), gilt = lkFinish(M(.34, { metalness: 1 }), 'gilt'), g = {}; hide.color.set(LK.FINISH.leather.base); gilt.color.set(LK.FINISH.gilt.base);
+const npcGeo = () => _npcG || runAll(npcGeoSteps());
+function* npcGeoSteps() { // shapes and materials, made once
+  const L = npcGeo.L || PG.light(), M = (rough, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: 0xffffff, roughness: rough, metalness: 0, vertexColors: true }, o || {})); m.defines = Object.assign({}, m.defines, { PEOPLE: '', FADES: '' }); return m; };
+  yield; const two_ = { side: THREE.DoubleSide }, skin = M(.55, two_), cloth = M(.95, two_), hair = M(.6, two_), paper = M(.85, { map: PG.printTex() }), page = M(.85, { side: THREE.DoubleSide, map: PG.printTex() }), ware = M(.35), hide = lkFinish(M(.42), 'leather'), gilt = lkFinish(M(.34, { metalness: 1 }), 'gilt'), g = {}; hide.color.set(LK.FINISH.leather.base); gilt.color.set(LK.FINISH.gilt.base);
   for (const k of ['torsoM', 'torsoF', 'robeM', 'robeF', 'headM', 'headF']) if (PN.light(k)) L[k] = PN.light(k);
-  const cb = PG.closedBook().applyMatrix4(HANDB), D = (name, part, geo, mat, per) => { g[name] = { name, part: [].concat(part).map(k => PI_[k]), geo, mat, per: per || 1 }; };
+  yield; const cb = PG.closedBook().applyMatrix4(HANDB), D = (name, part, geo, mat, per) => { g[name] = { name, part: [].concat(part).map(k => PI_[k]), geo, mat, per: per || 1 }; };
   ['torsoM', 'torsoF', 'robeM', 'robeF'].forEach(k => D(k, 'torso', L[k], cloth)); D('headM', 'head', L.headM, skin); D('headF', 'head', L.headF, skin);
   HAIRS.forEach(k => { const z = PN.light('hair' + k), q = z && z.index.count < 330 ? z : L['hair' + k]; if (q) D('hair' + k, 'hair', q, hair); }); if (PN.light('beard')) D('beard', 'hair', PN.light('beard'), hair);
+  yield;
   // limbs come from the detailed bodies (right side, mirrored for the left); the simple lofts stand in if those are missing
   const limbs = (name, a, b, piece, alt, mat) => { const q = PN.light(piece); if (!q) { D(name, [a, b], alt, mat, 2); return; } D(name + 'R', b, q, mat); D(name + 'L', a, PN.light(piece, true), mat); };
-  for (const F of ['M', 'F', 'S']) { limbs('uarm' + F, 'uArmL', 'uArmR', 'uarm' + F, L.uarm, cloth); limbs('fslv' + F, 'fArmL', 'fArmR', 'fslv' + F, L.fsleeve, cloth); } limbs('farm', 'fArmL', 'fArmR', 'farm', L.farm, skin); limbs('hand', 'handL', 'handR', 'hand', L.hand, skin);
-  limbs('thigh', 'thighL', 'thighR', 'thigh', L.thigh, cloth); for (const s of [-1, 1]) { const e = s < 0 ? 'L' : 'R'; D('bare' + e, 'bare' + e, L.shinB, skin); D('skirt' + e, 'thigh' + e, L.skirt(s, .2)[0], cloth); for (const [n, hem] of [['smockM', .252], ['smockF', .300], ['tunicM', .075], ['tunicF', .085], ['skirt', .158]]) D(n + 'low' + e, 'low' + e, L.skirt(s, hem)[1], cloth); } /* as long as the detailed ones */ D('shin', ['shinL', 'shinR'], L.shin, cloth, 2); limbs('shinB', 'shinL', 'shinR', 'shinB', L.shinB, skin); limbs('foot', 'footL', 'footR', 'foot', L.foot, skin);
-  D('book', 'book', PG.openBook(4, 'pages'), [paper, gilt]); D('bookC', 'book', PG.openBook(4, 'cover'), hide); D('spoon', 'spoon', PG.spoon(), ware);
-  { const sh = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: PG.shadowTex(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '', FADES: '' }); D('shadow', 'shadow', sh, mt); } D('page', 'page', PG.turningPage(), page); D('cbook', 'cbook', cb.clone().translate(CBOOK[0], CBOOK[1], CBOOK[2]), [hide, gilt]); D('item', 'item', PG.bowl(12), ware); const bc = (TPL.objects.find(o => /Blanket$/.test(o.id)) || {}).color; D('cover', 'cover', PN.blanket('coverL', bc) || PG.lightBlanket(), cloth); if (PN.ready) { D('coverN', 'cover', PN.blanket('cover', bc), lkFinish(M(.95), 'wool')); D('bookN', 'book', PG.openBook(9, 'pages'), [paper, gilt]); }
-  _npcG = { L, g, M, mats: { skin, cloth, hair, paper, page, ware, hide, gilt } }; return _npcG;
+  yield; for (const F of ['M', 'F', 'S']) { limbs('uarm' + F, 'uArmL', 'uArmR', 'uarm' + F, L.uarm, cloth); limbs('fslv' + F, 'fArmL', 'fArmR', 'fslv' + F, L.fsleeve, cloth); } limbs('farm', 'fArmL', 'fArmR', 'farm', L.farm, skin); limbs('hand', 'handL', 'handR', 'hand', L.hand, skin);
+  yield; limbs('thigh', 'thighL', 'thighR', 'thigh', L.thigh, cloth); for (const s of [-1, 1]) { const e = s < 0 ? 'L' : 'R'; D('bare' + e, 'bare' + e, L.shinB, skin); D('skirt' + e, 'thigh' + e, L.skirt(s, .2)[0], cloth); for (const [n, hem] of [['smockM', .252], ['smockF', .300], ['tunicM', .075], ['tunicF', .085], ['skirt', .158]]) D(n + 'low' + e, 'low' + e, L.skirt(s, hem)[1], cloth); } /* as long as the detailed ones */ D('shin', ['shinL', 'shinR'], L.shin, cloth, 2); limbs('shinB', 'shinL', 'shinR', 'shinB', L.shinB, skin); limbs('foot', 'footL', 'footR', 'foot', L.foot, skin);
+  yield; D('book', 'book', PG.openBook(4, 'pages'), [paper, gilt]); D('bookC', 'book', PG.openBook(4, 'cover'), hide); D('spoon', 'spoon', PG.spoon(), ware);
+  yield; { const sh = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: PG.shadowTex(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '', FADES: '' }); D('shadow', 'shadow', sh, mt); } yield; D('page', 'page', PG.turningPage(), page); D('cbook', 'cbook', cb.clone().translate(CBOOK[0], CBOOK[1], CBOOK[2]), [hide, gilt]); D('item', 'item', PG.bowl(12), ware); const bc = (TPL.objects.find(o => /Blanket$/.test(o.id)) || {}).color; yield; D('cover', 'cover', PN.blanket('coverL', bc) || PG.lightBlanket(), cloth); yield; if (PN.ready) { D('coverN', 'cover', PN.blanket('cover', bc), lkFinish(M(.95), 'wool')); D('bookN', 'book', PG.openBook(9, 'pages'), [paper, gilt]); }
+  if (_npcG) return _npcG; _npcG = { L, g, M, mats: { skin, cloth, hair, paper, page, ware, hide, gilt } }; return _npcG;
 }
 const PROXY = { torso: 'torsoM', head: 'headM', hair: 'hairShort', uArm: 'uarm', fArm: 'farm', hand: 'hand', thigh: 'thigh', shin: 'shin', low: 'shin', bare: 'shin', foot: 'foot' };   // plain shapes for the crosshair
 function npcRebuild() {
@@ -10810,7 +11007,7 @@ function npcNear(time) { // who gets a detailed body this frame
   const C = NEAR.pick || (NEAR.pick = []), z = LENS.k, zz = z * z; C.length = 0; for (const e of NPC.list) { const r = e.near2 ? NEAR.out : NEAR.in; if (e.posed && e.d3 < r * r * zz && (z < 1.05 || e.vis) && !(e.born && npcClock() - e.born < 0.55)) C.push(e); }
   C.sort((a, b) => a.d3 - b.d3); if (C.length > NEAR.max) C.length = NEAR.max; NEAR.tag = (NEAR.tag || 0) + 1; for (const e of C) e.nt = NEAR.tag;
   for (const q of NEAR.slots) if (q.e && q.e.nt !== NEAR.tag) npcNearDrop(q.e);
-  let built = 0; for (const e of C) { if (e.near2) continue; const have = NEAR.cache.has(e.p); if (!have && built && !NEAR.first) continue; const q = nearSlot(); if (!q) break; if (!have) built++;   // new bodies one per frame, all at once after a teleport
+  let built = 0; NEAR.more = false; for (const e of C) { if (e.near2) continue; const have = NEAR.cache.has(e.p); if (!have && built && (!NEAR.first || NEAR.one)) { NEAR.more = true; continue; } const q = nearSlot(); if (!q) break; if (!have) built++;   // new bodies one per frame, all at once after a teleport
     const b = npcBody(e.p); b.used = true; q.e = e; q.body = b; q.m.geometry = b.geo; q.m.visible = true; q.fresh = true; e.near2 = true; e.slot = q; poseEntry(e, time, true); }
   NEAR.first = false; NPC.nearTris = 0; for (const q of NEAR.slots) if (q.e) { NPC.nearTris += q.body.tris; }
 }
@@ -11028,7 +11225,7 @@ function pushFor(e, s, R) {
 }
 function poseEntry(e, time, detail) {
   const s = poseAt(e.p, time, _js, detail); e.state = s;
-  drawPerson(e, _js, s); e.t = time; e.posed = true; e.fresh = true;
+  drawPerson(e, _js, s); e.t = time; e.posed = true; e.fresh = true; e.stale = false;
   const p = e.p; p.doing = DOING[s.pose === 'walk' && s.act !== 'stand' ? 'walk' : s.pose] || s.act; p.goal = s.act; NPC.posed++;
 }
 // rough place of a person without posing them (for the in-view test of people not drawn yet)
@@ -11077,8 +11274,37 @@ function npcSync(time) { // which rest areas are drawn, after a step or a change
   NPC.list = list; NPC.count = list.length;
   NPC.parts.forEach(m => { m.count = NPC.top; });
 }
+// Everything about the people near you that takes long the first time, in steps: their shapes, who lives in the rest areas around, what they do today, how they look, and one by one the detailed bodies
+// of those who are close. npcRender finds it all made
+function* npcPlans(near) { // near: only what one needs to know about the books they have taken out
+  if (NPC.off || NPC.demo) return; const time = npcTime(), { SR, FR } = radii(), m = (time - 360) % 1440;
+  for (const [si, fi] of roomOrder(SR, FR)) for (let side = 0; side < 2; side++) {
+    if (edgeStatA(fi, si) !== 1 || near && (Math.abs(si) > 1 || Math.abs(fi) > 1)) continue; for (const p of peopleAt(fi, si, side)) { const { d } = npcFind(p, time); npcLook(p); if (Math.abs(si) <= 1 && Math.abs(fi) <= 1) for (const q of dayPlan(p, d)) if (ACTS[q.act].toss != null && q.tA <= m) { bookTimes(p, q); if (!q.bk) q.bk = handSlot(p, q); } if (!near && Math.abs(si) + Math.abs(fi) < 2) poseAt(p, time, _js, true); yield; }
+  }
+}
+function* npcSteps() {
+  if (!NPC.parts || !lib || NPC.off || NPC.demo) return; yield* npcPlans(); camera.position.set(st.x, st.y + pl.eye, st.z); camera.rotation.set(st.pitch, st.yaw, 0);
+  const time = npcTime(); npcReset(false); NPC.blank = true; NPC.dirty = false; NPC.lastSync = performance.now(); yield; npcSync(time); yield;      // as npcRender does it after a jump, but one person at a time
+  yield* npcPoses(time);
+  const was = NEAR.first; for (let i = 0; i < 40; i++) { NEAR.one = true; try { npcRender(); } finally { NEAR.one = false; } if (NPC.hold) NPC.group.visible = false; yield; if (!NEAR.more) break; } NEAR.first = was;
+}
+// Somebody waited for the library, so it was shown without its people: they are made now, and when everything of theirs is there they come in together, softly
+async function npcLater() {
+  NPC.hold = true; LK.U.uPAll.value = 0; await inPieces(npcShapes(), 'world', null, 'npcShapes'); npcRebuild(); NPC.group.visible = false; const l = []; { const q = PN.ready && nearSlot(); if (q && !q.e) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } }
+  NPC.group.traverse(m => { if (m.material) l.push(m); }); l.push(FARP.mesh); await shaderAsk(l); await breath('world'); await inPieces(npcSteps(), 'world', null, 'npcSteps'); await inPieces(useSteps(NPC.group), 'world', null, 'useSteps'); NPC.hold = false; NPC.fadeT = performance.now();
+}
+function* npcPoses(time) { for (const e of NPC.list) e.stale = true; NPC.lastTime = time; for (const e of NPC.list) { const dx = e.wx - st.x, dy = e.wy - st.y, dz = e.wz - st.z; if (!e.stale || npcFloorGone(e, st.y)) continue; poseEntry(e, time, dx * dx + 4 * dy * dy + dz * dz < 900); yield; } }
+// He comes back into the library after a while elsewhere (through the lobby's door): everybody has gone on meanwhile. Worked out while the picture goes dark; what is left then comes in the first pictures
+function* npcAgain() {
+  if (!NPC.parts || !lib || NPC.off || NPC.demo || NPC.hold) return; if (!NPC.cur || NPC.cur.segRef !== st.seg || NPC.cur.floorRef !== st.floor || !NPC.built || NPC.dirty || NPC.full) { yield* npcSteps(); return; }
+  const time = npcTime(); for (const e of NPC.list) { npcFind(e.p, time); approxPos(e, time); } yield; yield* npcPoses(time); for (let i = 0; i < 14; i++) { NEAR.one = true; NEAR.first = false; try { npcRender(); } finally { NEAR.one = false; } yield; if (!NEAR.more) break; }
+}
+function* npcShapes() { // the pieces everybody is made of (npcGeo): kept once they are made
+  if (_npcG) return; PN.pieces(); yield; const S = ['torsoM', 'torsoF', 'robeM', 'robeF', 'headM', 'headF', 'beard'].concat(HAIRS.map(k => 'hair' + k)); for (const k of S) { PN.light(k); yield; }
+  for (const k of ['uarmM', 'uarmF', 'uarmS', 'fslvM', 'fslvF', 'fslvS', 'farm', 'hand', 'thigh', 'shinB', 'foot']) { PN.light(k); PN.light(k, true); yield; } npcGeo.L = PG.light(); yield; PG.printTex(); yield; yield* npcGeoSteps();
+}
 function npcRender() {
-  if (!NPC.parts || !lib) return; NPC.frame++;
+  if (!NPC.parts || !lib || NPC.hold && !NEAR.one) return; NPC.frame++; if (NPC.fadeT) { const u = Math.min(1, (performance.now() - NPC.fadeT) / 600); LK.U.uPAll.value = u; if (u === 1) NPC.fadeT = 0; }
   if (NPC.off) { NPC.parts.forEach(m => m.count = 0); NPC.group.visible = false; NPC.list = []; NPC.count = 0; NPC.cur = null; farpTick(0); return; }
   const t0 = performance.now(), time = npcTime(); NPC.posed = 0; NPC.group.visible = true;
   const { SR, FR } = radii(), B = NPC.built, step = cellStep();
@@ -11094,6 +11320,7 @@ function npcRender() {
   LK.U.uPRef.value.set(st.x, st.y); LK.U.uPFade.value.set(x1, 1 / (x1 - x0), (FR + 1) * H - 0.1, 1 / (H - 0.2)); LK.U.uPT.value = npcClock();
   const px = st.x - ox, py = st.y - oy, pz = st.z, side = sideOf(st.z), jump = NPC.lastTime == null || Math.abs(time - NPC.lastTime) > 0.5; let bath = false; NPC.lastTime = time;
   for (const e of NPC.list) {
+    if (jump) e.stale = true; if (jump || !e.posed && (NPC.frame + e.idx) % 32 === 0) approxPos(e, time);      // another hour (sleep, a long look elsewhere): where everyone is now
     const dx = e.wx - px, dy = e.wy - py, dz = e.wz - pz, d2 = dx * dx + dy * dy * 4 + dz * dz;
     _sph.center.set(e.wx + ox, e.wy + oy, e.wz); _sph.radius = 1.6; const vis = !camera || _frus.intersectsSphere(_sph);
     const close = d2 < 30 * 30 || (vis && e.near2); e.near = close; e.vis = vis; e.d2 = d2; e.d3 = dx * dx + dy * dy + dz * dz;
@@ -11101,7 +11328,8 @@ function npcRender() {
     // close: every frame; in view: every 3rd; out of view: every 8th (so nobody is far from where they should be when they come into view).
     // someone who keeps their place (reading, sitting, asleep) and is 10 m away or out of view: a third of that, until the moment they get up
     const q = e.state && e.state.until > e.state.m + time - e.t && (e.d3 > 100 * LENS.k * LENS.k || !vis) ? 3 : 1, turn = NPC.frame + e.idx;
-    if (jump || (close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) poseEntry(e, time, close); // after a time jump (sleep, skip) everyone at once
+    if (e.stale) { e.stale = false; if (vis || close) poseEntry(e, time, close); else if (e.posed) { hidePerson(e.idx); e.posed = false; } }      // after such a jump whoever can be seen or is close is worked out at once, the others when they come into view
+    else if ((close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) poseEntry(e, time, close);
     if (e.state && e.state.pose === 'toilet' && e.si === 0 && e.fi === 0 && e.side === side) bath = true;
   }
   npcNear(time); npcFill(); farpTick(time);
@@ -11417,7 +11645,7 @@ function farpTick(time) {
   if (off) { if (m.visible) { m.visible = false; FARP.list = []; FARP.n = 0; } FARP.ms = 0; return; }
   m.visible = true; FARP.frame++; m.position.copy(NPC.group.position); m.updateMatrix();
   const U = FARP.U.uSil.value; U.x = time; U.y = npcClock(); U.z = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, SAFE.on ? renderer.domElement.height : POST.h || renderer.domElement.height); U.w = FARP.seams ? 1 : 0;
-  if (NPC.cur !== FARP.cur) { FARP.cur = NPC.cur; FARP.list = []; FARP.roomMap.clear(); FARP.dirty = true; FARP.fresh = !NPC.had; }   // a jump: everything anew
+  if (NPC.cur !== FARP.cur) { FARP.cur = NPC.cur; FARP.list = []; FARP.roomMap.clear(); FARP.dirty = true; FARP.fresh = !NPC.had && !NPC.hold; }   // a jump: everything anew
   const c = camera.position, gp = m.position, pos = Math.round((c.x - gp.x) * 1.5) * 1e8 + Math.round((c.y - gp.y) * 1.5) * 1e4 + Math.round((c.z - gp.z) * 1.5), key = Math.round(st.yaw * 12) * 1e3 + Math.round(st.pitch * 12) + camera.fov * 1e-3, K = FARP.nk || (FARP.nk = [0, 0, 0, 0]);
   if (K[0] !== NPC.dsi || K[1] !== NPC.dfi || K[2] !== NPC.count || K[3] !== (NPC.lastSync || 0)) { K[0] = NPC.dsi; K[1] = NPC.dfi; K[2] = NPC.count; K[3] = NPC.lastSync || 0; FARP.nearKey = (FARP.nearKey || 0) + 1; FARP.dirty = true; }   // the real people changed (a step, a refill): at once, or a figure and a body would both be missing or both be there for a picture
   farpPlans(time);
@@ -11726,7 +11954,7 @@ function frame(now) {
   /*@/dev*/
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
   fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
-  if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
+  if (now - aimT > 150 && scene3 && !LATER.names.includes('aim') && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
   if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else if (!goodRests(now)) { render(); goodDrawn(now); shotTick(now); } }
   SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;
 }
@@ -14039,17 +14267,17 @@ function frontAct(what, id) {
   else if (what === 'life') lifeOpen(); else if (what === 'number') frontNumber(id); else if (what === 'gal') BabelGal.kept(id); else if (what === 'show') BabelFound.front(id); else MyB.act(what, id);
 }
 function frontDone(saved) { // the library is ready: the way in answers
-  FP.ready = true; FP.work = frontSpot; FP.spots(); START.been = !!saved && saved.been !== false; FP.used = START.been; $('loading').classList.add('still'); frontGoal(!!(saved && saved.lob)); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else if (w) frontAct(w[0], w[1]);
+  FP.ready = true; FP.work = frontSpot; FP.spots(); START.been = !!saved && saved.been !== false; FP.used = START.been; $('loading').classList.add('still'); frontGoal(!!(saved && saved.lob)); const w = FP.wait; FP.wait = null; if (FP.wantIn) { FP.wantIn = false; frontIn(); } else if (w) frontAct(w[0], w[1]); aheadGo();
 }
 // where the way in leads: back to where he was, in the library or in the lobby; the first time to the start of the library
-function frontGoal(lobby) { if (window.__noLobby || LOB.failed) lobby = false; FP.goal = lobby ? 'lobby' : 'library'; FP.isBack = START.been || LOB.built || !!lobby; FP.setIn(FP.isBack ? 'Go on where you were' : 'Walk in', FP.isBack ? lastLine() : ''); FP.home(); if (FP.after) FP.after(); }
+function frontGoal(lobby) { if (window.__noLobby || LOB.failed) lobby = false; FP.goal = lobby ? 'lobby' : 'library'; FP.isBack = START.been || !!LOB.seen || !!lobby; FP.setIn(FP.isBack ? 'Go on where you were' : 'Walk in', FP.isBack ? lastLine() : ''); FP.home(); if (FP.after) FP.after(); }
 function frontIn() { if (FP.goal === 'lobby') { lobGo(); return; } closeAll(); frontGone(); const p = FP.pend; FP.pend = null; if (p) bookBack(p); }   // back to where he was; the book he had open there opens again
 function frontGone() {
   if (!FP.on || !FP.ready) return; FP.used = true; if (!START.done) { FP.skip(); $('loading').classList.remove('gone', 'hidden', 'still'); updateHud(true); worldGo(); return; }     // the first time: the library is built now, behind the drawing of the galleries
-  FP.on = false; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop();
+  FP.on = false; NEAR.first = false; START.been = START.want = START.went = true; document.body.classList.remove('infront'); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); startGoing(); startLoop();
 }
 function frontShow(view) { // from the menu, or on coming back. view: 'books' for that page
-  const was = !!(LOB.on || LOB.opening || !START.been && LOB.built); placeShot(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); if (LOB.on) { LOB.kept = true; lobClose(); START.want = false; } document.body.classList.add('infront'); FP.show(view || 'home'); $('loading').classList.add('still'); frontGoal(was); saveSoon();
+  const was = !!(LOB.on || LOB.opening || !START.been && LOB.seen); placeShot(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook(); if (LOB.on) { LOB.kept = true; lobClose(); START.want = false; } document.body.classList.add('infront'); FP.show(view || 'home'); $('loading').classList.add('still'); frontGoal(was); saveSoon(); aheadGo();
 }
 $('bFront').onclick = () => frontShow();
 FP.act = frontAct; if (FP.on) document.body.classList.add('infront');
@@ -18295,7 +18523,7 @@ void main() {
 
 // ---------- the light: taken out of its packed form ----------
 async function ldLight(gi, B) { // -> { V: 2 a corner, L: 2 a dot }
-  const open = async (s, n, w) => { const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)), d = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), o = new Uint8Array(n * 2); for (let c = 0; c < 2; c++) { let v = 0; for (let i = 0; i < n; i++) { v = i % w ? (v + d[c * n + i]) & 255 : d[c * n + i]; o[i * 2 + c] = v; } } return o; };
+  const open = async (s, n, w) => { const u = b64u8(s); await lobBreath(); const d = new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), o = new Uint8Array(n * 2); for (let c = 0; c < 2; c++) { let v = 0; for (let i = 0; i < n; i++) { if ((i & 32767) === 32767) await lobBreath(); v = i % w ? (v + d[c * n + i]) & 255 : d[c * n + i]; o[i * 2 + c] = v; } } return o; };
   if (!gi || gi.nv !== B.nv || typeof DecompressionStream === 'undefined') return { V: new Uint8Array(B.nv * 2).fill(120), L: new Uint8Array(B.LM.W * B.LM.H * 2).fill(120) };
   return { V: await open(gi.V, B.nv, 3), L: await open(gi.L, B.LM.W * B.LM.H, B.LM.W) };
 }
@@ -18418,7 +18646,7 @@ const WALL = { page: 1, pages: 1, total: 0, list: new Array(12).fill(null), stat
 const WALLORD = [4, 5, 3, 6, 2, 7, 1, 0, 10, 9, 11, 8];      // the frame opposite the arch gets the first picture
 const wallStore = () => String(BUILD.store || '').replace(/\/+$/, '');
 const wallHung = () => LS.get('hung', []).filter(x => x && x.title != null && x.preview), wallNope = () => LS.get('reported', []);
-function wallInit() { const A = LOBBY.ART; WALL.d = new Uint8Array(A.W * A.H).fill(236); const t = LD.tex.art = new THREE.DataTexture(WALL.d, A.W, A.H, THREE.LuminanceFormat), full = renderer.capabilities.isWebGL2; Object.assign(t, { magFilter: THREE.LinearFilter, minFilter: full ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: full, unpackAlignment: 1, anisotropy: 4 }); for (let i = 0; i < 12; i++) wallPut(i, null); t.needsUpdate = true; }
+function* wallInit() { const A = LOBBY.ART; WALL.d = new Uint8Array(A.W * A.H).fill(236); const t = LD.tex.art = new THREE.DataTexture(WALL.d, A.W, A.H, THREE.LuminanceFormat), full = renderer.capabilities.isWebGL2; Object.assign(t, { magFilter: THREE.LinearFilter, minFilter: full ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: full, unpackAlignment: 1, anisotropy: 4 }); for (let i = 0; i < 12; i++) { yield; wallPut(i, null); } t.needsUpdate = true; }
 const wallMore = () => WALL.pages > 1, wallNext = () => WALL.pages > 1 ? 'The next 12' : 'More pictures';
 const wallMemory = new Map();   // a GIF of your own where the device keeps nothing: until the page is closed
 const wallKeptGif = async id => wallMemory.get(id) || await IDB.get('gal-' + id);
@@ -19304,15 +19532,17 @@ const lobEyes = () => LOB.on ? LOB.me : st;   // whose head a swipe turns (play.
 const lobEl = (tag, id, html, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; if (tag === 'button') e.type = 'button'; e.innerHTML = html || ''; return e; };
 
 // ---------- getting it ready. First what needs no graphics chip (this may run while the front page is up), then the rest ----------
-async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } if (performance.now() - t > (LOB.opening ? 40 : 9)) { await startPause(); t = performance.now(); }   /* somebody stands waiting: longer pieces, fewer waits between them */ } while (!r.done); return r.value; }
+// (while one is in the lobby, the light of a changed room is made in the same way: lobby-edit.js)
+const lobBreath = async () => { if (LOB.on) await framePause(); else await breath('lobby'); return performance.now(); };
+async function lobRun(gen, part) { let t = performance.now(), r; do { const a = performance.now(); r = gen.next(); const d = performance.now() - a; if (d > (LOB.times.worst || 0)) { LOB.times.worst = Math.round(d); LOB.times.worstAt = part; } /*@dev*/ if (d > 15) AHEAD.slow.push([Math.round(a), Math.round(d), 'lobby ' + part, 0]); /*@/dev*/ if (veiled() && d > AHEAD.worst) { AHEAD.worst = Math.round(d); AHEAD.worstAt = 'lobby, ' + part; } if (performance.now() - t > pieceMs('lobby')) t = await lobBreath(); } while (!r.done); return r.value; }
 function lobPrep() { // shapes, light, letters
   if (LOB.prep) return LOB.prep; const t0 = performance.now();
   return LOB.prep = (async () => {
     const lay = await lobLayout(), things = lay.things, pics = Promise.all([['marble', 1024], ['carpet', 512]].map(async ([n, s]) => { try { return typeof ART_IMG !== 'undefined' && ART_IMG[n] ? await ldImage(ART_IMG[n], s) : lkStandIn(n); } catch (e) { return lkStandIn(n); } })), fonts = Promise.all(['500 20px Oswald', '600 20px Cinzel', '600 20px Slip', '20px "Xanh Mono"'].map(f => document.fonts.load(f))).catch(() => { });
-    if (LOB.opening) await startPause();   // what the tap itself did is one stop, the building starts after a breath
-    const B = await lobRun(LOBBY.steps(things), 'shapes'), light = await ldLight(lay.gi, B); await fonts; await startPause();
-    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, paper = cv(LOBBY.PAPER.S, LOBBY.PAPER.S), signs = cv(B.SG.W, B.SG.H), clock = cv(256, 341); ldPaper(paper.getContext('2d')); await startPause();
-    mirPut(B); Object.assign(LOB, { B, light, paper, signs, clock, pics: await pics, lay }); LOB.sign = {}; LOB.put.clear(); lobShelves(); await startPause(); lobSigns(true); LOB.times.prep = Math.round(performance.now() - t0);
+    await lobBreath();   // what the tap itself did is one stop, the building starts after a breath
+    const B = await lobRun(LOBBY.steps(things), 'shapes'), light = await ldLight(lay.gi, B); await fonts; await lobBreath();
+    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, paper = cv(LOBBY.PAPER.S, LOBBY.PAPER.S), signs = cv(B.SG.W, B.SG.H), clock = cv(256, 341); ldPaper(paper.getContext('2d')); await lobBreath();
+    mirPut(B); Object.assign(LOB, { B, light, paper, signs, clock, pics: await pics, lay }); LOB.sign = {}; LOB.put.clear(); lobShelves(); await lobBreath(); await lobRun(lobSignSteps(true), 'signs'); LOB.times.prep = Math.round(performance.now() - t0);
   })().catch(e => { LOB.prep = null; throw e; });
 }
 async function lobLayout() { let d = null; try { d = window.BabelStore ? await Promise.race([BabelStore.get('lobby'), new Promise(r => setTimeout(r, 1800))]) : null; } catch (e) { } return lobMerge(d); }
@@ -19320,15 +19550,19 @@ function lobMerge(d) { // the standard room with what the site's author changed 
   const S = LOBBY.THINGS.map(t => Object.assign({}, t)), set = d && d.v === 1 && d.set || {}; for (const t of S) { const c = set[t.id]; if (!c) continue; for (const k of ['x', 'z', 'r']) if (typeof c[k] === 'number' && isFinite(c[k])) t[k] = c[k]; if (typeof c.name === 'string' && c.name) t.name = c.name.slice(0, 40); if (c.hide) t.hide = true; }
   const sig = LOBBY.sig(S), std = typeof LOBBY_GI !== 'undefined' ? LOBBY_GI : null; const own = d && d.gi && d.gi.sig === sig ? d.gi : null; return { things: S, set, sig, own, gi: std && std.sig === sig ? std : own || std };      // no light of its own yet: the usual one, where it fits
 }
-async function lobReady(say) { // everything, up to the first picture
-  await lobPrep(); if (LOB.built) return; const t0 = performance.now(); if (say) say('Opening the lobby\u2026');
-  if (!renderer) { LK.load(); await startPause(); if (!init3D()) throw new Error('no 3D here'); await startPause(); }
+let lobP = null;
+function lobReady() { return lobP || (lobP = (async () => { // everything, up to the first picture. Once, whoever asks for it first: the first screen (ahead.js) or his tap
+  for (let go = 0; ; go++) { const lost = PACE.lost; try { await lobMake(); return; } catch (e) { if (PACE.lost === lost || go > 1) throw e; await picBack(); if (!LOB.opening) throw e; } }      // the chip dropped the picture meanwhile: once more
+})().catch(e => { lobP = null; throw e; })); }
+async function lobMake() {
+  await lobPrep(); if (LOB.built) return; const t0 = performance.now(); if (!START.busy || START.done) START.step = 'the lobby';
+  if (!renderer) { LK.load(); if (!await init3DSoon('lobby')) throw new Error('no 3D here'); }
   LOB.times.gl = Math.round(performance.now() - t0); const B = LOB.B, low = !renderer.capabilities.isWebGL2, small = low ? { generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping } : null;
-  LD.tex.marble = ldTexture(LOB.pics[0], { flipY: false }); LD.tex.carpet = ldTexture(LOB.pics[1], { flipY: false }); LD.tex.paper = ldTexture(LOB.paper); LD.tex.signs = ldTexture(LOB.signs); LD.tex.clock = ldTexture(LOB.clock, Object.assign({ generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }, small)); wallInit();
-  await lobRun(ldSteps(B, LOB.light), 'buffers'); ldBooks([...LOB.put.keys()]); LD.cam = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 60); LD.cam.rotation.order = 'YXZ'; await lobRun(mirBuild(), 'the glass'); lobClock(true); LOB.times.buffers = Math.round(performance.now() - t0);
-  const one = LD.batches[0]; if (!await shadersFirst([one, LD.halo, lobSkinWarm(), MIR.glass].concat(mirSimple() ? [MIR.still] : []), null, 60000, 8)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
-  const gl = renderer.getContext(); for (const p of renderer.info.programs) if (gl.getProgramParameter(p.program, gl.LINK_STATUS) === false && !gl.isContextLost()) throw new Error('the shader of the lobby does not work here: ' + gl.getProgramInfoLog(p.program));
-  await lobRun(lobWarm(), 'first use'); ldTime(LOB.env = lkDayLevel(st.time)); await lobRun(ldMirror(), 'mirror'); await chipDone(20000); LOB.built = true; LOB.times.ready = Math.round(performance.now() - t0);
+  LD.tex.marble = ldTexture(LOB.pics[0], { flipY: false }); LD.tex.carpet = ldTexture(LOB.pics[1], { flipY: false }); LD.tex.paper = ldTexture(LOB.paper); LD.tex.signs = ldTexture(LOB.signs); LD.tex.clock = ldTexture(LOB.clock, Object.assign({ generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }, small)); await lobRun(wallInit(), 'pictures');
+  await lobRun(ldSteps(B, LOB.light), 'buffers'); await lobBreath(); ldBooks([...LOB.put.keys()]); await lobBreath(); LD.cam = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 60); LD.cam.rotation.order = 'YXZ'; await lobRun(mirBuild(), 'the glass'); await lobBreath(); lobClock(true); await lobBreath(); LOB.times.buffers = Math.round(performance.now() - t0);
+  const own = [LD.batches[0], LD.halo, lobSkinWarm(), MIR.glass].concat(mirSimple() ? [MIR.still] : []); if (!await shadersFirst(own, null, 60000, 8)) throw new Error('the shader of the lobby was not ready after a minute'); LOB.times.shader = Math.round(performance.now() - t0);
+  const gl = renderer.getContext(); for (const o of own) for (const p of askedFor(o.material)) if (gl.getProgramParameter(p.program, gl.LINK_STATUS) === false && !gl.isContextLost()) throw new Error('the shader of the lobby does not work here: ' + gl.getProgramInfoLog(p.program));
+  await lobBreath(); await lobRun(lobWarm(), 'first use'); await lobBreath(); ldTime(LOB.env = lkDayLevel(st.time)); await lobRun(ldMirror(), 'mirror'); await chipDone(20000); LOB.built = true; LOB.times.ready = Math.round(performance.now() - t0);
 }
 function* lobWarm() { // each picture goes to the chip by itself, with a breath between
   for (const k of ['light', 'marble', 'carpet', 'paper', 'signs', 'art', 'clock']) { if (LD.tex[k]) renderer.initTexture(LD.tex[k]); yield; }
@@ -19339,9 +19573,9 @@ async function lobGo(at) {   // at: where to stand (x, z, turned to), else at th
   if (LOB.on || LOB.opening) return; const direct = !!FP.direct, front = FP.on || direct, t0 = performance.now(); closeAll(); lensTo(1, true); if (input.mouseLook) stopMouseLook();
   LOB.opening = true; START.want = false;
   if (front) { FP.skip(); document.body.classList.remove('infront'); const l = $('loading'); l.classList.remove('gone', 'hidden', 'still'); startSay('Opening the lobby\u2026'); if (!LOB.built) startWay(); } else { settleAnchor(); if (!LOB.built) toast('Opening the lobby\u2026', 4000); }
-  try { await lobReady(startSay); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; if (!direct) toast('The lobby cannot be shown on this device. Its books are on the page Books worth reading.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
+  try { await lobReady(); } catch (e) { safeLog('the lobby: ' + e.message); LOB.opening = null; LOB.failed = true; if (FP.on) return; if (!direct) toast('The lobby cannot be shown on this device. Its books are on the page Books worth reading.', 6000); startWay(null); if (front) { START.want = false; frontShow(); } return; }
   LOB.opening = null; if (FP.on) return;   // he went back to the front page meanwhile
-  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = true; BabelTime.here(true); LOB.going = null; LOB.glide = null; if (at) lobSpawn(at); else if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
+  if (!front) await lobFade(1); pl.falling = false; pl.vx = pl.vy = pl.vz = 0; pl.fallT = 0; pl.fallFrom = null; LOB.on = LOB.seen = true; BabelTime.here(true); LOB.going = null; LOB.glide = null; if (at) lobSpawn(at); else if (!LOB.kept) lobSpawn(); LOB.kept = false; document.body.classList.add('inlobby'); lobSize(); lobContents(); LOB.key = '';
   lobFrame(performance.now(), 0); mpEnter(); startWay(null); $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && LOB.on) $('loading').classList.add('gone'); }, 900); updateHud(true); lobFade(0); startLoop(); LOB.times.shown = Math.round(performance.now() - t0); saveSoon(); recEvent('lobby', 'in');
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks. A mirror hangs behind you.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks. A mirror hangs behind you.', 6500, true); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
@@ -19358,7 +19592,7 @@ function lobStay() { // he does not want to wait for the library after all
   if (!LOB.going) return; LOB.going = null; START.want = false; $('lobWait').classList.add('hidden'); const b = LOB.before; LOB.before = null; if (b) { setPlace(b.floor, b.seg, b.recipe); Object.assign(st, b.pose); updateHud(true); }
 }
 async function lobOut() { // called when the library is ready, too (worldShow, start.js)
-  if (!LOB.on || LOB.leaving) return; LOB.leaving = true; $('lobWait').classList.add('hidden'); closeAll(); await lobFade(1); lobClose(); LOB.leaving = false; LOB.before = null; START.want = true; START.been = FP.used = true; FP.goal = 'library';
+  if (!LOB.on || LOB.leaving) return; LOB.leaving = true; $('lobWait').classList.add('hidden'); closeAll(); const p = npcAgain(); inPieces({ next: () => LOB.leaving ? p.next() : { done: true } }, 'world', null, 'npcAgain').catch(() => { }); await lobFade(1); LOB.leaving = false; lobClose(); LOB.before = null; START.want = true; START.been = FP.used = true; FP.goal = 'library';
   $('loading').classList.add('gone', 'hidden'); LK.snapTime(); updateHud(true); startGoing(); if (typeof NEAR !== 'undefined') NEAR.first = false; lastT = performance.now(); acc = 0; startLoop(); render(); saveSoon(); requestAnimationFrame(() => requestAnimationFrame(() => lobFade(0))); recEvent('lobby', 'out');   // the people near the door get their detailed bodies one a frame, not all in the first picture
 }
 function lobClose() { // the room is put away (its shapes and pictures stay in memory; the large picture it is drawn into does not)
@@ -19422,8 +19656,9 @@ function lobDrawing() { // the page on the easel: rings, drawn with letters
   if (lobFace) return lobFace; const S = ' .:-=+*#%@'; return lobFace = Array.from({ length: 40 }, (_, y) => Array.from({ length: 80 }, (_, x) => { const u = (x - 39.5) / 40, v = (y - 19.5) / 20, r = Math.hypot(u, v), a = Math.atan2(v, u); if (r > 0.97) return ' '; const k = 0.5 + 0.5 * Math.sin(r * 15 - a * 3); return S[Math.max(0, Math.min(9, Math.round(k * k * (1.1 - 0.5 * r) * 9)))]; }).join(''));
 }
 function lobText(q) { const k = q.key, t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
-function lobSigns(all) { // draws again what has changed
-  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
+const lobSigns = all => { runAll(lobSignSteps(all)); };
+function* lobSignSteps(all) { // draws again what has changed
+  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; yield; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
 function lobClock(force) { // the wall clock and the day under it, once a minute of the library's time
   const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
@@ -19583,8 +19818,8 @@ function lobMarks() { $('lobMarkList').innerHTML = $('bmList') ? '' : ''; render
   FP.after = (old => () => { if (old) old(); if (LOB.on || LOB.built) LOBAT.clear(); })(FP.after);
   window.addEventListener('pagehide', () => { if (LOB.on && !START.done && !START.want) LS.set('starting', null); });   // closed while the library was being built behind the lobby: that is no start that broke off
 }
-// the shapes and letters are made while the front page is up and nothing else goes on: then the room is there soon after the tap
-setTimeout(function idle() { if (!FP.on || LOB.prep || LOB.failed) return; if (!FP.ready || document.hidden || sheetOpen()) { setTimeout(idle, 600); return; } if (FP.goal !== 'lobby' && START.been) return; lobPrep().catch(e => safeLog('the lobby: ' + e.message)); }, 1500);
+// where nothing is made ready ahead (ahead.js), at least the shapes and letters are made while the front page is up and nothing else goes on: then the room is there soon after the tap
+setTimeout(function idle() { if (!FP.on || LOB.prep || LOB.failed || AHEAD.state === 'run' || /^(data|battery|memory|link)$/.test(AHEAD.why)) return; if (!FP.ready || document.hidden || sheetOpen()) { setTimeout(idle, 600); return; } if (FP.goal !== 'lobby' && START.been) return; lobPrep().catch(e => safeLog('the lobby: ' + e.message)); }, 1500);
 window.BabelLobby = { get on() { return LOB.on; }, get ready() { return LOB.built; }, go: () => lobGo(), hang: (...a) => wallHang(...a), figure: p => lobFigure(p), me: () => lobMe(), look: { pack: lookPack, open: lookOpen, from: lookFrom, person: lookPerson, random: lookRandom, fix: lookFix } };
 /*@dev*/
 // dev: buttons of the dev tools
@@ -21237,7 +21472,7 @@ function ledClose(now) {
 function ledToggle() { if (LEDG.want) { ledClose(); immLookAgain(); } else ledOpen(); }
 function ledRefresh(page) { if (!LEDG.rig) return; if (page == null) { LEDG.stamp++; LEDG.rig.stale = LEDG.stamp; } else LEDG.dirty.add(page); }
 function ledBuild() { if (LEDG.rig || !scene3) return; LEDG.rig = ledRig({ W: LEDG.W, H: LEDG.H, T: LEDG.T, B: LEDG.B, G: LEDG.G, tab: LEDG.TAB, tabs: LD_TABS.length, ribbon: true, mark: true }); camera.add(LEDG.rig.root); }
-function ledWarm() { try { ledBuild(); bookBuild(); watchBuild(); } catch (e) { logError('Ledger: ' + e.message); } }   // start.js: made before the shaders are prepared (its materials are the carried books' own)
+function* ledWarm() { try { ledBuild(); yield; bookBuild(); yield; watchBuild(); yield; } catch (e) { logError('Ledger: ' + e.message); } }   // start.js: made before the shaders are prepared (its materials are the carried books' own)
 function ledFrame(dt) {
   if (!LEDG.rig) { if (IMM.on && scene3 && !FP.on) ledBuild(); if (!LEDG.rig) return; }
   const r = LEDG.rig, sp = ledCalm() ? 1 : dt / 0.38; LEDG.open += Math.max(-sp, Math.min(sp, LEDG.want - LEDG.open)); if (LEDG.open < 0.001) LEDG.open = 0;
@@ -22970,7 +23205,7 @@ async function boot(hot) {
   if (FP.late) { clearTimeout(FP.late); FP.late = 0; if (!again) FP.show(); } else if (!again && !FP.on && hot && hot.recipe && START.tries) { FP.show(); document.body.classList.add('infront'); } if (again && FP.on) { FP.skip(); document.body.classList.remove('infront'); }
   if (FP.direct && (START.tries || again)) { FP.direct = null; $('plFirst').classList.add('hidden'); if (!again) { FP.show('home'); document.body.classList.add('infront'); } }   // the last start broke off: not straight into the next one
   if (BUILD.kind !== 'app') try { const t = BabelStore.layout.unpack(await BabelStore.get('layout')); if (t) { TPL = t; G = TPL.g; } } catch (e) { logError('The saved room layout could not be used: ' + e.message); }   // before anything is built from it
-  startWorker(); workerGo();
+  startWorker(); workerGo(); if (FP.wantIn || FP.direct) LK.load();      // the pictures are unpacked beside the page's own thread while the rest of this goes on
   const tm = LK.times = {}; LS.set('autoLevel', 1);   // nothing of the 3D view is touched here: that begins when he goes in (worldGo, start.js)
   /*@dev*/ if (devOn) setDev(true); /*@/dev*/
   const saved = (hot && hot.recipe) ? hot : LS.get('state', null);

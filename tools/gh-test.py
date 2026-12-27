@@ -16,7 +16,7 @@ import importlib.util, json, math, os, pathlib, re, subprocess, sys, tempfile, t
 
 HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parent; API = 'https://api.github.com/repos/vikkitor93-coder/library-of-babel'
 OVERLAY = ('test/', '.github/', 'tools/')
-HERE_ONLY = ('speed', 'freeze', 'freeze-short', 'turn', 'lod', 'lobby-freeze', 'start', 'gif')   # and pop-*: what depends on time on this computer stays here
+HERE_ONLY = ('speed', 'freeze', 'freeze-short', 'turn', 'lod', 'lobby-freeze', 'start', 'gif', 'ahead-time')   # and pop-*: what depends on time on this computer stays here
 KEPT = ROOT.parent / '.gh-quick'      # what each quick push was asked to run
 SLOTS, FULL_PARTS = 20, 12            # jobs GitHub runs at once on the free plan; the runners of a full run
 SMALL = 25                            # a quick selection of more entries than this may take as many runners as a full run
