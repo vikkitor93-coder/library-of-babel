@@ -3,7 +3,7 @@
 // swing with a little friction. Slabs meet boxes (floor, stairs, bed, bench, railing, shelves, walls), books that lie there already, and people (upright rounds).
 // Position based, fixed steps, no dice but the seed: the same throw always ends the same way. It knows nothing of three.js, so node can test it.
 //   RAG.make({ p: middle, q: turn, v, w, leaf: leaves on the left, seed, open: how fast it is let go open }) -> a book in the air
-//   RAG.step(b, W)      a sixtieth of a second in the world W = { boxes: [x0, y0, z0, x1, y1, z1, ...], books: [...], men: [[x, z, r, y0, y1]] }; b.rest when it lies still
+//   RAG.step(b, W)      a sixtieth of a second in the world W = { boxes: [x0, y0, z0, x1, y1, z1, ...], ridges: [...], books: [...], men: [[x, z, r, y0, y1]] }; b.rest when it lies still
 //   RAG.track(b, W, T)  all of it at once, as a list of states (RAG.at reads it at any time)
 // A state is eight numbers: the middle of the gutter, how the back half is turned (four), the angle between the halves (0 shut, about PI open flat).
 // The back half in its own frame: gutter along z (the head at -z) at x = 0, the leaves' open side is +y, its board lies under it. The front half is the same with the leaves
@@ -47,16 +47,21 @@ const RAG = (function () {
   function gather(B, Wd) {
     const x = (B.a.x[0] + B.b.x[0]) / 2, y = (B.a.x[1] + B.b.x[1]) / 2, z = (B.a.x[2] + B.b.x[2]) / 2, r = 0.36 + 0.07 + Math.hypot(...B.b.v) * 0.05, q = Wd.boxes, l = []; if (q) for (let i = 0; i < q.length; i += 6) if (x + r > q[i] && x - r < q[i + 3] && y + r > q[i + 1] && y - r < q[i + 4] && z + r > q[i + 2] && z - r < q[i + 5]) l.push(i);
     const k = []; for (const o of Wd.books || []) if (Math.hypot(o.x - x, o.z - z) < r + 0.24 && Math.abs(o.top - y) < r + 0.1) k.push(o);
-    const m = (Wd.men || []).filter(c => Math.hypot(c[0] - x, c[1] - z) < r + c[2] && y - r < c[4] && y + r > c[3]); B.near = { l, k, m, n: l.length + k.length + m.length };
+    const m = (Wd.men || []).filter(c => Math.hypot(c[0] - x, c[1] - z) < r + c[2] && y - r < c[4] && y + r > c[3]); const g = (Wd.ridges || []).filter(o => x + r > o[0] && x - r < o[1] && Math.abs(z - o[2]) < r + o[3] && y + r > o[4] && y - r < o[5] + 0.2); B.near = { l, k, m, g, n: l.length + k.length + m.length + g.length };
   }
+  let slip = false;      // the point is on the ridge of the railing: no friction there, and all of the book goes to the side on which its weight is
   // a point p that was at p0: how deep it is in something; the way out goes to _n
   function deep(p, p0, Wd, near, B) {
-    let best = 0; const q = Wd.boxes;
+    let best = 0; const q = Wd.boxes; slip = false;
     for (const i of near.l) {
       const x = p[0], y = p[1], z = p[2]; if (x <= q[i] || x >= q[i + 3] || y <= q[i + 1] || y >= q[i + 4] || z <= q[i + 2] || z >= q[i + 5]) continue;
       let d = Infinity, k = 0, out = false; const E = 2e-3; // out through the face it came in by; if it was inside before, the nearest one
       for (let f = 0; f < 6; f++) { const a = f % 3, e = f < 3 ? p[a] - q[i + a] : q[i + f] - p[a], was = f < 3 ? p0[a] - q[i + a] : q[i + f] - p0[a], o = was <= E; if (o && !out) { out = true; d = e; k = f; } else if (o === out && e < d) { d = e; k = f; } }
       if (d > best) { best = d; _n[0] = _n[1] = _n[2] = 0; _n[k % 3] = k < 3 ? -1 : 1; }
+    }
+    for (const o of near.g) { // the railing: nothing stays on it, its top is a ridge [x from, to, z, half its width, floor, top at the sides]
+      const dz = p[2] - o[2], e = o[3] - Math.abs(dz); if (e <= 0 || p[0] <= o[0] || p[0] >= o[1] || p[1] <= o[4]) continue; const y = o[5] + 0.9 * e - p[1]; if (y <= 0) continue; const m = (B.a.x[2] * B.a.m + B.b.x[2] * B.b.m) / KG - o[2], sg = Math.abs(p0[2] - o[2]) >= o[3] ? Math.sign(p0[2] - o[2]) : Math.sign(p[1] < o[5] ? dz : m) || 1;
+      if (p[1] < o[5]) { const xl = Math.min(p[0] - o[0], o[1] - p[0]), side = o[1] - o[0] < 1 && xl < e, d = side ? xl : e; if (d > best) { best = d; slip = p[1] > o[5] - 0.2; _n[0] = side ? (p[0] - o[0] < o[1] - p[0] ? -1 : 1) : 0; _n[1] = 0; _n[2] = side ? 0 : sg; } } else { const d = y * 0.743; if (d > best) { best = d; slip = true; _n[0] = 0; _n[1] = 0.743; _n[2] = 0.669 * sg; } }
     }
     for (const o of near.k) { const dx = p[0] - o.x, dz = p[2] - o.z, u = o.c * dx - o.s * dz, w = o.s * dx + o.c * dz, y = o.top + (o.tilt || 0) * u; if (Math.abs(u) > o.hw || Math.abs(w) > o.hl || p[1] >= y || p[1] < y - 0.05) continue; const d = y - p[1]; if (d > best) { best = d; _n[0] = _n[2] = 0; _n[1] = 1; if (B && o.id != null && !B.on.includes(o.id)) B.on.push(o.id); } }
     for (const c of near.m) { const dx = p[0] - c[0], dz = p[2] - c[1], l = Math.hypot(dx, dz); if (l >= c[2] || p[1] > c[4] || p[1] < c[3]) continue; let d = c[2] - l; if (Math.hypot(p0[0] - c[0], p0[2] - c[1]) < c[2]) d = Math.min(d, 0.002); if (d > best) { best = d; _n[0] = l > 1e-4 ? dx / l : 1; _n[1] = 0; _n[2] = l > 1e-4 ? dz / l : 0; } }
@@ -79,10 +84,10 @@ const RAG = (function () {
       th = angle(B); const over = th < 0 ? -th : th > B.wide ? B.wide - th : 0;
       if (over) { const z = [(a.R[2] + b.R[2]) / 2, (a.R[5] + b.R[5]) / 2, (a.R[8] + b.R[8]) / 2]; inv(a, z, _r); const wa = dot(z, _r), ra = _r.slice(); inv(b, z, _s); const wb = dot(z, _s), k = over / (wa + wb); spin(a, ra, k); spin(b, _s, -k); }
       if (touch) for (const s of S) for (let j = 0; j < s.pts.length; j++) {
-        rot(s.R, s.pts[j], _r); const p = s.a[j]; for (let i = 0; i < 3; i++) p[i] = s.x[i] + _r[i]; let d = deep(p, s.p0[j], Wd, B.near, B); if (d <= 0) continue; d = Math.min(d, 0.012);
-        const n = [_n[0], _n[1], _n[2]], r = _r.slice(), k = d / weight(s, r, n); push(s, r, n, k); s.hit[j] += d; const m = s.n[j]; m[0] = n[0]; m[1] = n[1]; m[2] = n[2];
+        rot(s.R, s.pts[j], _r); const p = s.a[j]; for (let i = 0; i < 3; i++) p[i] = s.x[i] + _r[i]; let d = deep(p, s.p0[j], Wd, B.near, B); if (d <= 0) continue; if (slip) B.top = _n[2] || 1; d = Math.min(d, 0.012);
+        const mu = slip ? 0 : MU, n = [_n[0], _n[1], _n[2]], r = _r.slice(), k = d / weight(s, r, n); push(s, r, n, k); s.hit[j] += d; const m = s.n[j]; m[0] = n[0]; m[1] = n[1]; m[2] = n[2];
         // friction: what the point has slipped in this step is taken back, as far as the press allows
-        rot(s.R, s.pts[j], _r); for (let i = 0; i < 3; i++) _e[i] = s.x[i] + _r[i] - s.p0[j][i]; const q = dot(_e, n); for (let i = 0; i < 3; i++) _e[i] -= q * n[i]; const l = Math.hypot(_e[0], _e[1], _e[2]); if (l > 1e-8) { const u = [_e[0] / l, _e[1] / l, _e[2] / l], r2 = _r.slice(), wt = weight(s, r2, u); push(s, r2, u, -Math.min(l / wt, MU * k)); }
+        rot(s.R, s.pts[j], _r); for (let i = 0; i < 3; i++) _e[i] = s.x[i] + _r[i] - s.p0[j][i]; const q = dot(_e, n); for (let i = 0; i < 3; i++) _e[i] -= q * n[i]; const l = Math.hypot(_e[0], _e[1], _e[2]); if (l > 1e-8) { const u = [_e[0] / l, _e[1] / l, _e[2] / l], r2 = _r.slice(), wt = weight(s, r2, u); push(s, r2, u, -Math.min(l / wt, mu * k)); }
       }
     }
     for (const s of S) { // speeds from what has moved; a knock gives a little back
@@ -96,8 +101,9 @@ const RAG = (function () {
     const E = energy(B), K = energy(B, true); if (E > E0 && K > 1e-9) { const k = Math.sqrt(Math.max(0, 1 - (E - E0) / K)); for (const s of S) for (let i = 0; i < 3; i++) { s.v[i] *= k; s.w[i] *= k; } }
   }
   function step(B, Wd) { // a sixtieth of a second
-    if (B.rest) return B; B.on.length = 0; gather(B, Wd); const n = B.near.n ? 4 : 2; for (let i = 0; i < n; i++) { sub(B, Wd, H * 4 / n); B.t += H * 4 / n; }
-    let m = 0; for (const s of [B.a, B.b]) m = Math.max(m, Math.hypot(...s.v), Math.hypot(...s.w) * 0.12); B.speed = m; if (B.near.n && m < 0.035 + (B.t > 4 ? 0.05 : 0)) { if (++B.still >= 12) B.rest = true; } else B.still = 0; if (B.t >= 5.8 && B.near.n && !(B.fell)) B.rest = true; if (B.rest) for (const s of [B.a, B.b]) { s.v.fill(0); s.w.fill(0); } return B;
+    if (B.rest) return B; B.on.length = 0; B.top = 0; gather(B, Wd); const n = B.near.n ? 4 : 2; for (let i = 0; i < n; i++) { sub(B, Wd, H * 4 / n); B.t += H * 4 / n; }
+    let m = 0; for (const s of [B.a, B.b]) m = Math.max(m, Math.hypot(...s.v), Math.hypot(...s.w) * 0.12); B.speed = m; if (B.top && m < 0.12) { m = 1; for (const s of [B.a, B.b]) s.v[2] += Math.sign(B.top) * 0.1; }      // balanced on the railing: it tips over
+    if (B.near.n && m < 0.035 + (B.t > 4 ? 0.05 : 0)) { if (++B.still >= 12) B.rest = true; } else B.still = 0; if (B.t >= 5.8 && B.near.n && !(B.fell)) B.rest = true; if (B.rest) for (const s of [B.a, B.b]) { s.v.fill(0); s.w.fill(0); } return B;
   }
   function* tracking(B, Wd, sec) { const l = state(B); let k = 1; while (!B.rest && k < sec * 60) { step(B, Wd); state(B, l, k * N); if (!(++k % 4)) yield; } return { l: new Float32Array(l), n: k, t: (k - 1) / 60, leaf: B.leaf, rest: B.rest, hits: B.hits.slice(), on: B.on.slice() }; }
   function track(B, Wd, sec) { const g = tracking(B, Wd, sec); let r; do r = g.next(); while (!r.done); return r.value; }

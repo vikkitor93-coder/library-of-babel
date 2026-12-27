@@ -102,7 +102,7 @@ function putOnShelf(si, fi, side, shelf, vol) { // the book in your hand into an
 function pickUp(it, e) { // a loose book from the floor, a bed, a counter
   if (!armsFree()) return; e.items.splice(e.items.indexOf(it), 1); MOV.delete(it); wakeAbove(it, e); addBook(it.book); booksChanged(); toast('You pick up ' + bookNo(it.book) + ' of shelf ' + (it.book.shelf + 1) + '.');
 }
-const leftLeaf = n => n.c && n.c.K && n.c.end[7] > 0.5 ? n.c.fold : 0;      // where a book that somebody threw lies open
+const leftLeaf = n => n.c && n.c.K && n.c.lie[7] > 0.5 ? n.c.fold : 0;      // where a book that somebody threw lies open
 function pickLeft(n) { // a book that somebody left on the floor: from now on it is yours to carry about, and no longer theirs
   if (!armsFree()) return; const b = bookAt(n.si, n.fi, n.side, n.shelf, n.vol), e = entryAt(b.floor, b.seg, b.side, true, b.r); NB.taken.add(n.id); NB.slots.delete(n.id); e.out.push({ side: n.side, shelf: n.shelf, vol: n.vol }); holes(e); relIndex(); b.leaf = leftLeaf(n);
   wakeAbove({ p: n.at }, { df: 0, ds: 0 }); addBook(b); npcBooks(true); booksChanged(); toast('You pick up ' + bookNo(b) + ' of shelf ' + (b.shelf + 1) + '. ' + n.p.name + ' left it here.', 3000);
@@ -219,7 +219,7 @@ function looseDraw() { // the books lying about near here, and those in the air
   for (const e of CELLS.values()) if (Math.abs(e.ds) <= 1 && Math.abs(e.df) <= 14) for (const it of e.items) if (it.kind === 'book' && (Math.abs(e.df) <= 6 || !it.rest)) { const s = itemState(it, e); if (s) add(s, it.leaf, 'L' + it.uid, it.rest, it.rag ? it.rag.B.speed : 0, () => it.book); else L.push([it.p[0] + e.ds * G.segLen, it.p[1] + e.df * G.floorH, it.p[2], it.ry || 0, it.up || 1]); }
   for (const b of NB.out) { // those that people threw or left
     if (b.fell || b.c && !b.c.K) continue; const c = b.c, t = c && !b.lying ? thrownSec(b) : 1e9; if (!b.lying && !(c && t >= 0)) continue; if (!c) { L.push([b.at[0], b.at[1], b.at[2], b.ry, 1]); continue; }
-    if (b.lying && c.lies === 'shut') { L.push([b.at[0], b.at[1], b.at[2], thrownState(b, 1e9)]); LOOSE.floor.push(L[L.length - 1]); continue; } const s = b.lying ? leftState(b) : thrownState(b, t), rest = t > c.K.t && !c.fix; let act = 0; if (!rest) { const p = RAG.at(c.K, t - 1 / 30), q = RAG.at(c.K, t); act = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) * 30; } add(s, c.fold, 'N' + b.id, rest, act, () => bookAt(b.si, b.fi, b.side, b.shelf, b.vol));
+    if (b.lying && c.lies === 'shut') { const s = thrownState(b, 1e9), m = RAG.mid(s, c.fold); L.push([m[0], m[1], m[2], s]); LOOSE.floor.push(L[L.length - 1]); continue; } const s = b.lying ? leftState(b) : thrownState(b, t), rest = t > c.K.t && !c.fix; let act = 0; if (!rest) { const p = RAG.at(c.K, t - 1 / 30), q = RAG.at(c.K, t); act = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) * 30; } add(s, c.fold, 'N' + b.id, rest, act, () => bookAt(b.si, b.fi, b.side, b.shelf, b.vol));
   }
   const n = L.length; obDraw(O); if (!n && !O.length && !LOOSE.set && !LOOSE.warm) return; if (!LOOSE.set || LOOSE.set.cap < n) { if (LOOSE.set && LOOSE.set.g.parent) LOOSE.set.g.parent.remove(LOOSE.set.g); if (LOOSE.shade) LOOSE.shade.geometry.dispose(); LOOSE.set = bookSet(Math.max(64, n * 2)); LOOSE.shade = shadeMesh(LOOSE.set.cap + 2 * OB.cap); LOOSE.set.g.add(LOOSE.shade); }
   LOOSE.shade.count = 0; if (n || O.length) LOOSE.warm = 0;

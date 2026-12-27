@@ -45,7 +45,7 @@ function bookFlight(c, t, o) { const s = o.s = RAG.at(c.K, t); o.p.fromArray(RAG
 // a reader who lets the book fall at the end (e.toss): one throw, near where they stood
 function tossRound(p, e, day) {
   if (e.tc) return e.tc; const js = newJS(), at = e.tRel; poseAt(p, 360 + day * 1440 + at - 0.02 * e.k, js); const from = bookInHand(p, js), a = e.tossAt, S = spots();
-  return e.tc = { j: 0, seed: (p.seed ^ Math.imul(Math.floor(e.tA * 64) + 5, 0x3c6ef35f)) | 0, from, aim: [a[0], a[1]], vy: 0.9, floor: e.A.y || 0, rel: (at - e.tA) / e.k, land: (e.tLand - e.tA) / e.k, fly: 0.6, over: false, at: [a[0], floorTop(a[1]) + BH, a[1]], ry: e.tossR, mates: [], man: [0, 0], toss: true };
+  return e.tc = { j: 0, seed: (p.seed ^ Math.imul(Math.floor(e.tA * 64) + 5, 0x3c6ef35f)) | 0, from, aim: [a[0], a[1]], vy: 0.9, floor: e.A.y || 0, rel: (at - e.tA) / e.k, land: (e.tLand - e.tA) / e.k, fly: 0.6, over: false, at: [a[0], floorTop(a[1]) + BH, a[1]], ry: e.tossR, mates: [], man: [0, 0], reader: true };
 }
 // the pose u game minutes into the stay
 function searchPose(p, e, js, u, st0, day) {
