@@ -579,7 +579,7 @@ ${FAR_LOW}${FAR_END}#define GLOWMARK ${POST.glow}
 ${FAR_LAMP}void main() {
   if (uOn < 0.5) discard;
   if (uFade < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= uFade) discard;
-  vec3 o = cameraPosition; gD = uRot * vec3(vNdc * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0); gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0); if (abs(gD.z) < 1e-6) gD.z = 1e-6; shx = slt = 0.0;
+  vec3 o = cameraPosition; gD = uRot * vec3(vNdc * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0); gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0); if (abs(gD.z) < 1e-4) gD.z = gD.z < 0.0 ? -1e-4 : 1e-4; shx = slt = 0.0;      // the smallest sideways part: beyond some hundred kilometres a place in 32 bits is metres off, and this view reads its light there
   // where the library ends along this ray: the plain bottom (1), the plain top (2), an end wall (3). Nothing of it is drawn past that
   float tB = 1e30, bk = 0.0;
   if (gD.x < 0.0 && uBnd.x > -1e29) { float u = (uBnd.x - o.x) / gD.x; if (u > 0.0 && u < tB) { tB = u; bk = 3.0; } }

@@ -2,7 +2,7 @@
 //   tools/locked.sh node test/vanish.js [html]
 // The view is turned so that in the middle of the picture a ray's sideways part is 0, and a hair more or less above and below it (even and odd widths, for the middle of a pixel and for one of its four
 // rays). (Beside the others only from over the chasm and not at the vanishing point itself: from a walkway that column is where its wall ends.) The far view and the last pass are drawn once more as floating point numbers: none may be NaN or endless, and the column may not stand out from those beside it by more than they differ from one to the next.
-// (Single far lamps are dots of one pixel in the simple view at night, in every column: only what the middle one has more than twice as many of as those five pixels beside it counts.)
+// (Single far lamps are dots of one pixel in the simple view at night, in every column: only what the middle one has more than twice as many of as those five pixels beside it, and three more rows, counts.)
 // Every shader is tried twice: as it is, and with mix(a, b, t) worked out as a + t * (b - a), as many graphics chips do it and the one drawing here may not: there .5 was lost beside a very large number.
 const kit = require('./moirekit.js'), path = require('path'), HTML = process.argv.slice(2).find(a => a.endsWith('.html')) || process.env.HTML || path.join(__dirname, '../build/index.html');
 let bad = 0; const ok = (n, c, i) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (i != null ? '  ' + i : '')); if (!c) bad++; };
