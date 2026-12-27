@@ -161,7 +161,7 @@ const LDP = {
     pgHot(P, area.x, area.y, area.w, area.h, () => ledWrite(P.page, area, LEDG.findText || '', ledFind, 'Words to find'));
     const f = LEDG.found;
     if (LEDG.finding) { pgSlip(g, 34, 184, 236, 60, -1); pgT(g, P, 'Looking\u2026', 60, 222, 22, { c: LDI.soft }); return; }
-    if (!f) { if (!txt) pgWrap(g, P, 'Every book is here, so some book holds any words at all. The slip tells you where.', 28, 222, 19, 244, 25, { c: LDI.soft }); return; }
+    if (!f) { if (!txt) pgWrap(g, P, 'Every book is here, so some book holds any words at all. The slip tells you where.', 28, 222, 19, 244, 25, { c: LDI.soft }); if (window.BabelDict) { pgWrap(g, P, 'And to know what a word means:', 28, 330, 19, 244, 25, { c: LDI.soft }); pgBox(g, P, 28, 346, 150, 28, 'Dictionaries', () => { ledClose(true); BabelDict.list(); }, -1, 15); } return; }
     const v = f.vols[0], c = v.coords, pg = Math.floor(f.start / BM.PAGE) + 1, rot = -1.2; pgSlip(g, 30, 176, 246, 212, rot);
     g.save(); g.translate(30 + 123, 176 + 106); g.rotate(rot * Math.PI / 180); g.translate(-123, -106);
     pgT(g, P, 'BOOK SLIP', 14, 24, 16, { f: 'sign', w: 500 }); pgT(g, P, sideName(c.side), 232, 24, 13, { f: 'sign', w: 400, a: 'right' }); g.fillStyle = '#6f5f50'; g.fillRect(12, 34, 222, 1);
@@ -181,7 +181,7 @@ const LDP = {
     if (L.some(b => b.head == null)) heads().then(() => ledRefresh(P.page)).catch(() => { });
     L.slice(0, 5).forEach((b, i) => { const y = 66 + i * 64, hand = held && held.book === b;
       pgT(g, P, cap1(bookNo(b)) + ', shelf ' + (b.shelf + 1), 26, y + 22, 21, { max: hand ? 180 : 250 }); if (hand) pgT(g, P, 'in my hand', 280, y + 20, 14, { a: 'right', c: LDI.red });
-      pgT(g, P, b.head == null ? '\u2026' : (b.head || ' ').slice(0, 34), 26, y + 39, 12.5, { f: 'print', c: LDI.soft, max: 250 });
+      pgT(g, P, b.head == null ? '\u2026' : (SCRIPTS.head(b.head) || ' ').slice(0, 34), 26, y + 39, 12.5, { f: 'print', c: LDI.soft, max: 250 });
       pgHot(P, 20, y + 2, 262, 40, () => bookFromCarry(b));
       [['hold', () => { handThing = null; CARRY.cur = CARRY.list.indexOf(b); syncHeld(); saveBooksSoon(); ledRefresh(P.page); }], ['read', () => openBookAt(b, { page: 0 })], ['put down', () => { ledClose(true); putAtFeet(b); toast(cap1(bookNo(b)) + ' lies in front of you.'); }], ['its place', () => ledJump(() => goToPlace(b))]]
         .forEach(([w, fn], k) => pgBox(g, P, 26 + k * 64, y + 44, 58, 19, w, fn, 0, 12.5)); });

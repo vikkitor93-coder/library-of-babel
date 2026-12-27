@@ -1,6 +1,9 @@
 # Which tests a changed file needs in the quick check:   pattern (regular expression on the path) : tests
 # A test name stands for itself and its parts (lobby = every lobby-phone-*, lobby-pc-*). "full" = everything. "-" = none beyond the usual.
 # A file that no line matches gets everything. Every line that matches counts. Made from what each test loads and uses; keep it up to date.
+^src/dict.*\.js$                      : dict front-type profile
+^src/ownletters\.js$                   : ownletters dict front-read immersive smoke
+^tools/dict/                           : dict
 ^src/(profile|keys)\.js$                  : profile found front-read site
 ^src/(app|front|front-page|mybooks|store|found|lobby-mp)\.js$ : profile
 ^src/notes\.js$                         : notes titles lobbyclick body-say mp-first lens ui hover
@@ -36,6 +39,10 @@
 ^src/play\.js$                         : ui run lens pinch jumpcurve
 ^src/sound\.js$                        : sound
 ^src/(books|voice)\.js$                : ui easyread titles pinch
+^src/(search|word)\.(js|css)$           : seek search word easyread ui
+^src/(books|front|front-type)\.js$      : search word
+^src/play\.js$                          : search-pc word-phone
+^src/worker\.js$                        : seek
 ^src/(front|front-page|front-life)\.js$|^src/front\.css$ : front-read front-codes hover first
 ^src/first(-app)?\.(js|css)$|^src/first/ : first first-fit front-read hover start freeze found
 ^src/front-(type|books)\.js$|^books/   : front-type front-tales front-read

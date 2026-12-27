@@ -1,4 +1,4 @@
-// The printed and engraved faces: rule board, kiosk lettering, clock dial, year/day sign, text signs.
+// The printed and engraved faces: rules plaque, kiosk lettering, clock dial, year/day sign, text signs.
 // Each draws on a 2D canvas: FACES.name(g, w, h, templateObject, text). FACES.sizes[name] = [w, h] in pixels.
 // Inside, drawing is in millimetres of the real thing (faceMM), so the canvas can have any size and shape.
 const FACES = { sizes: { rules: [1024, 1024], kiosk: [1024, 128], clock: [512, 512], daysign: [1024, 128], hatch: [64, 128] } };
@@ -21,8 +21,16 @@ function groove(g, pts, wd, closed) { // an engraved line
   const line = (col, d, w2) => { g.strokeStyle = col; g.lineWidth = w2; g.lineJoin = 'miter'; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0] + d, p[1] + d) : g.moveTo(p[0] + d, p[1] + d))); if (closed) g.closePath(); g.stroke(); };
   line('rgba(255,253,246,.9)', wd * 0.55, wd); line('#333333', 0, wd);
 }
-// the board beside the clock hangs empty: bare honed marble in its frame
-FACES.rules = function (g, w, h) { faceMM(g, w, h, 878, 1090, (W, H) => faceMarble(g, W, H, 0.31, 0.12)); };
+FACES.rules = function (g, w, h) {
+  faceMM(g, w, h, 878, 1090, (W, H) => {
+    faceMarble(g, W, H, 0.31, 0.12);
+    let fs = 80; g.font = `700 ${fs}px ${ROMAN}`; const tw = g.measureText('THE LIBRARY RULES').width; fs = Math.min(80, fs * 730 / tw);
+    const L = [['THE LIBRARY RULES', W / 2, 150, fs, 700, 0, 'center']], X = 92, IN = 74; let s2 = 60; g.font = `600 ${s2}px ${ROMAN}`; s2 = Math.min(60, s2 * (W - X - IN - 62) / g.measureText('No books removed').width);
+    [[1, ['No talking']], [2, ['No running']], [3, ['No books removed', 'from shelves']], [4, ['No writing']], [5, ['No leaving your', 'assigned area.']]].reduce((y, [n, t]) => { L.push([n + '.', X, y, s2, 600]); t.forEach((s, i) => L.push([s, X + IN, y + i * 80, s2, 600])); return y + 124 + (t.length - 1) * 80; }, 300);
+    groove(g, [[W * 0.14, 204], [W * 0.86, 204]], 3);
+    engrave(g, L, W, H);
+  });
+};
 FACES.kiosk = function (g, w, h) {
   faceMM(g, w, h, 800, 100, (W, H) => { faceMarble(g, W, H, 0.62, 0.55); g.fillStyle = '#222426'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `500 68px ${BLOCKY}`; g.fillText('FOOD KIOSK', W / 2, 74); });
 };

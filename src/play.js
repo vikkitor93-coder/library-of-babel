@@ -1,7 +1,7 @@
 // =====================================================================
 // input: phone joystick + swipe look + buttons; desktop pointer-lock mouse look + keys. Interact with the centre crosshair.
 // =====================================================================
-const input = { mx: 0, my: 0, joyId: null, joyX: 0, joyY: 0, lookId: null, lx: 0, ly: 0, restId: null, keys: new Set(), mouseLook: false, gyro: false };
+const input = { mx: 0, my: 0, joyId: null, joyX: 0, joyY: 0, lookId: null, lx: 0, ly: 0, restId: null, keys: new Set(), runT: 0, mouseLook: false, gyro: false };
 const gl = $('gl');
 const lookK = () => 0.0038 * (T.sens || 1) / LENS.k;   // zoomed in, the same swipe moves the picture by the same number of pixels
 // ---------- zoom: looking through a glass (the button, Z, the mouse wheel, two fingers) ----------
@@ -192,7 +192,7 @@ function rayLib(rc) {
 }
 function isHiddenInst(m, i) { return hiddenInst.some(x => x[0] === m && x[1] === i); }
 function overlayEntryOf(obj) { let x = obj; while (x && !x.userData.entry) x = x.parent; return x ? x.userData.entry : null; }
-const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => 'The board is empty.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
+const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => 'THE LIBRARY RULES: 1. No talking. 2. No running. 3. No books removed from shelves. 4. No writing. 5. No leaving your assigned area.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
 
 // =====================================================================
 // loop: fixed time step
@@ -216,6 +216,7 @@ function update(dt) {
   const K = input.keys; if (K.has('w') || K.has('arrowup')) my = -1; if (K.has('s') || K.has('arrowdown')) my = 1; if (K.has('a')) mx = -1; if (K.has('d')) mx = 1;
   if (K.has('arrowleft')) st.yaw += 1.8 * dt / LENS.k; if (K.has('arrowright')) st.yaw -= 1.8 * dt / LENS.k;
   const mag = Math.min(1, Math.hypot(mx, my));
+  if (pl.sprint && mag > 0.3 && pl.ground) { input.runT += dt; if (input.runT > 4) { input.runT = -60; toast('Rule 2: No running.'); } } else if (input.runT > 0) input.runT = 0;
   if (pose) { if (mag > 0.35) endPose(); else { stepItems(dt); npcTick(dt); return; } }
   stepItems(dt); npcTick(dt);
   if (st.fly) {
@@ -465,8 +466,9 @@ function openSheet(id) {
   if (input.mouseLook) stopMouseLook();
   updateHud(false); syncBack();
 }
-function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
+function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { wdShut(); WD.page = false; skClose(); if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
 function goBack() {
+  if (navStack[navStack.length - 1] === 'reader' && (wdShut() || skBackKey())) return true;   // the card of a word goes first, then a search in the open book
   const id = navStack.pop(); if (!id) return false; hideSheet(id);
   const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden');
   updateHud(false); syncBack(); if (prev === 'map') requestAnimationFrame(drawMapAny); return true;
