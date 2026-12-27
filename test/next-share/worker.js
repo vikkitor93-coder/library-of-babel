@@ -3025,7 +3025,7 @@ function fload() {
 var bsec = el("div", "sec"), bnow = el("div", "info"), bhead = el("input"), btext = el("textarea"), bcount = el("div", "info"), bpic = el("canvas"), bnone = el("div", "info", "No picture: this page is older than the board."), brow = el("div", "row"), bput = btn("Put it up"), bblank = btn("Make it blank");
 var RULE = window.BabelRuleBoard, bmax = { head: 30, line: 40, lines: 10 }, bhung = null, btouched = false;
 bsec.dataset.sec = "board"; bnow.setAttribute("role", "status"); bhead.placeholder = "Heading"; bhead.setAttribute("aria-label", "Heading of the board"); bhead.autocomplete = "off";
-btext.placeholder = "One rule on each line"; btext.setAttribute("aria-label", "Lines of the board"); btext.rows = 8;
+btext.placeholder = "One rule on each line"; btext.setAttribute("aria-label", "Lines of the board"); btext.rows = 5;
 bpic.className = "board"; bpic.setAttribute("role", "img"); bpic.setAttribute("aria-label", "The board as it will look"); bpic.hidden = !RULE; bnone.hidden = !!RULE;
 brow.append(bput, bblank);
 bsec.append(el("h3", "", "Rule board"), bnow, bhead, btext, bcount, bpic, bnone, brow);

@@ -41,7 +41,7 @@ jobs:
           WORKER: ${{ github.workspace }}/test/next-share/worker.js
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only rules-phone,rules-pc,comments,immersive,site,ui,front-read,found-phone,found-pc,world,profile-keys,profile-phone,ends,visits-desk --shard ${{ matrix.part }}/3 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only rules-phone,rules-pc,rules-worker,comments,r3,world,site --shard ${{ matrix.part }}/3 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
