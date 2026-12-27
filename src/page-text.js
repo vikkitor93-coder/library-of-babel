@@ -43,6 +43,9 @@ const pageText = (function () {
     const ox = Math.max(x0, Math.min(0, x1)), oy = Math.max(y0, Math.min(0, y1)); if (Math.abs(ox) > SEE.mid || Math.abs(oy) > SEE.mid) return null;
     const x = (x0 + x1) / 2, y = (y0 + y1) / 2; return { x, y, off: Math.hypot(ox, oy) * 4 + Math.hypot(x, y), px };
   }
+  function hidden(o) { // a floor, a wall or a shelf between his eye and the pages: asked once, before anything is worked out
+    const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), rc = new THREE.Raycaster(); rc.camera = camera; for (const x of [0, -0.1, 0.1]) { const v = new THREE.Vector3(x, PG.BK.y0 + PG.BK.h / 2, 0.07).applyMatrix4(o.M).sub(eye), d = v.length(); if (d < 0.7) return false; rc.set(eye, v.multiplyScalar(1 / d)); rc.far = d - 0.12; if (!rayLib(rc).length) return false; } return true;
+  }
   const finest = () => LK.q.uq ? FINE.length - 1 : 0;   // Low: the coarsest
   function stepFor(px, was) { /*@dev*/ if (S.fine != null) return S.fine; /*@/dev*/ let i = 0; while (i < finest() && FINE[i] < px * 1.15) i++; return was != null && i > was && px < FINE[was] * 1.25 ? was : i; }
 
@@ -113,7 +116,7 @@ const pageText = (function () {
       const looked = mine && mine.w && best === mine.o; q.away = looked ? 0 : q.away + dt; const leave = q.away > SEE.leave || rests && !looked || q.gone > 0.3;
       q.alpha = Math.max(0, Math.min(1, q.alpha + (leave ? -dt / 0.35 : dt / 0.45))); if (leave && (!q.alpha || !mine)) end(); else { if (mine) place(q); else hide(); for (const p of q.pages.values()) p.alpha = p.seen === S.frame ? Math.min(1, p.alpha + dt / 0.45) || 0.001 : 1; pump(); }
     }
-    if (!S.cur && rests) begin(best, bw); S.stats.tick = Math.max(S.stats.tick, performance.now() - t0);
+    if (!S.cur && rests) { if (hidden(best)) C.t = -0.5; else begin(best, bw); } S.stats.tick = Math.max(S.stats.tick, performance.now() - t0);
   }
   const memory = () => { let n = 0; const q = S.cur; if (q) for (const p of [...q.pages.values(), q.job]) if (p) n += p.W * p.H * 4 / 3; return Math.round(n); };
   return { offer: o => { S.L.push(o); }, tick, build, free: id => { if (S.cur && S.cur.id === id) end(); }, at: () => S.cur ? { id: S.cur.id, left: S.cur.left, state: !S.cur.text ? 'reading' : S.cur.job ? 'drawing' : 'ready', alpha: S.cur.alpha } : null, memory, get on() { return !S.none; }, set on(v) { S.none = !v; if (!v) end(); }, /*@dev*/ S, SEE, FINE, step, end, sight, shapes, own: () => own, bytes, THICK, pattern: () => PG.printTex() /*@/dev*/ };
