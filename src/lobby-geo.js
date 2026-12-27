@@ -31,7 +31,7 @@ var LOBBY = (function () {
     { id: 'paint', kind: 'easel', name: 'Paint a page', x: 3.5, z: -1.2, r: -26 },
     { id: 'table', kind: 'table', name: 'Shared with you', x: 0, z: -2.4, r: 0 },
     { id: 'dicts', kind: 'dicts', name: 'Dictionaries', x: -6, z: 0, r: 90 },
-    { id: 'bench', kind: 'bench', name: 'Bench', x: 8.86, z: -2.24, r: -90 }
+    { id: 'bench', kind: 'bench', name: 'Bench', x: 8.81, z: 0, r: 90 }
   ].concat(Array.from({ length: 12 }, (_, i) => ({ id: 'pic' + i, kind: 'frame', name: 'Frame ' + (i + 1), x: 0, z: 0, r: 0 })));      // a frame of the gallery: x is how far it hangs from its usual place, along its wall
 
   // ---------- finishes. t: which picture (marble, carpet, paper = the sheet with slips, covers, spines and a white spot, signs, art, clock); g: gloss, r: roughness, m: metal ----------
@@ -131,9 +131,9 @@ var LOBBY = (function () {
       yield; M = M4(MAIN.x0, 0, 0, 90); dress(D0, []); yield; for (const x of [-2.0, 2.0]) { pilaster(x, 0.5, true); yield; } for (const x of [-6.72, 6.72]) { pilaster(x, 0.5); yield; }
       yield; M = M4(MAIN.x1, 0, 0, -90); dress(D0, aR); yield; for (const x of [-2.0, 2.0]) { pilaster(x, 0.5, true); yield; } for (const x of [-6.72, 6.72]) { pilaster(x, 0.5); yield; }
       M = null; for (const z of [-3.5, 0, 3.5]) { beamX(z, MAIN.x0, MAIN.x1); yield; } for (const x of [-2, 2]) beamZ(x, MAIN.z0, MAIN.z1); yield; for (const x of [-4, 4]) strip(x, -6.5, 6.5); for (const z of [-5.25, -1.75, 1.75, 5.25]) pendant(0, 3.8, z);
-      yield;   // the clock and the day over the bench
-      M = M4(MAIN.x0, 0, 0, 90); id = 'clock'; { const q = GEO.types.clock({ params: {} }, [0.72, 0.72, 0.05]); for (const p of q) { p.geo.translate(0, 2.97, 0.055); if (p.finish === 'clock') { const g = soup(p.geo), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] = 0.25 + U[i + 1] * 0.75; add(g, 'clock', { keep: true }); } else if (p.finish === 'steel') add(p.geo, 'steel'); } }
-      add(cbox(1.02, 0.17, 0.03, 0.004, 0, 3.46, 0.02), 'steel'); { const g = quad(1.0, 0.15, 0, 3.46, 0.0365), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] *= 0.15; add(g, 'clock', { keep: true }); }
+      yield;   // the clock and the day, high enough for the case of dictionaries under it
+      M = M4(MAIN.x0, 0, 0, 90); id = 'clock'; { const q = GEO.types.clock({ params: {} }, [0.72, 0.72, 0.05]); for (const p of q) { p.geo.translate(0, 3.23, 0.055); if (p.finish === 'clock') { const g = soup(p.geo), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] = 0.25 + U[i + 1] * 0.75; add(g, 'clock', { keep: true }); } else if (p.finish === 'steel') add(p.geo, 'steel'); } }
+      add(cbox(1.02, 0.17, 0.03, 0.004, 0, 3.72, 0.02), 'steel'); { const g = quad(1.0, 0.15, 0, 3.72, 0.0365), U = g.attributes.uv.array; for (let i = 0; i < U.length; i += 2) U[i + 1] *= 0.15; add(g, 'clock', { keep: true }); }
       M = null; }
     // the arch to the gallery
     { id = 'arch'; const path = [[ARCH.w / 2, 0]].concat(arcOf(0, ARCH.w, ARCH.spring, 18), [[-ARCH.w / 2, 0]]); for (const [x, r, rm] of [[MAIN.x1, -90, 'main'], [GAL.x0, 90, 'gal']]) { room = rm; M = M4(x, 0, ARCH.z, r); casing(path, ARCH.w, ARCH.spring); if (rm === 'main') plate('arch', 1.7, 0.42, 0, 3.61, 0.02, 250); }

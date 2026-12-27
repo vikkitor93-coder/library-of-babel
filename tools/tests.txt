@@ -139,6 +139,7 @@ time-lobby        shared  150  ONLY=lobby,old node test/time-speed.js $HTML
 time-speed        shared   90  ONLY=speed node test/time-speed.js $HTML
 hover             shared   11  node test/hover.js
 npc               shared   31  node test/npc.js
+neck              node      15  node test/neck.js
 npc-throw         shared  120  node test/npc-throw.js $HTML
 people-off        shared   90  node test/people-off.js $HTML
 world             shared   72  node test/world.js

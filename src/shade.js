@@ -14,8 +14,8 @@ const SHADE = LK.shade = { soft: false, thin: false, pick: { soft: LS.get('softS
   LAMPS: null, DAYR: 1.3, on() { return this.soft; } };
 
 // ---------- the switches ----------
-// null: not chosen by him: on, but not at Low quality and not in Safe. held: Auto has taken them away for a while because the pictures came too slowly (1: the shadows, 2: both)
-const shadeWant = k => { const p = SHADE.pick[k]; return p != null ? !!p : !(SAFE.on || LK.quality === 'Low' || LK.quality === 'Safe'); };
+// null: not chosen by him: the shadows on, but not at Low quality and not in Safe; the light through paper and cloth off until it is chosen. held: Auto has taken them away for a while because the pictures came too slowly (1: the shadows, 2: both)
+const shadeWant = k => { const p = SHADE.pick[k]; return p != null ? !!p : k === 'soft' && !(SAFE.on || LK.quality === 'Low' || LK.quality === 'Safe'); };
 SHADE.want = shadeWant;
 const shadeCan = () => !SHADE.cannot && (typeof renderer === 'undefined' || !renderer || renderer.capabilities.isWebGL2);     // (an old driver without WebGL 2 does not take its shaders)
 function shadeApply() {
