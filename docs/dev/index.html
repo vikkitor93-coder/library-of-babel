@@ -771,7 +771,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "79471e1b07"};
+window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "1b412f5af0"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -3072,7 +3072,6 @@ background-size:100% 100%,100% 100%,100% 100%,100% 14px,100% 14px,100% 14px,100%
       <div class="row"><label class="chk"><input type="checkbox" id="sSound"> Sound (wind, water)</label><label class="chk"><input type="checkbox" id="sLines"> Speed lines when falling</label><label class="chk"><input type="checkbox" id="sGyro"> Look by tilting the phone (if allowed)</label><label class="chk"><input type="checkbox" id="sGlow"> Bookmarked books glow</label></div>
       <div class="row hidden" id="countRow"><label class="chk"><input type="checkbox" id="sCount"> Count my visit: country and time played, no cookies, nothing about you</label></div><p class="small hidden" id="countNote">Your browser asks sites not to track you, so this stays off.</p>
       <div class="row"><label>Glow colour <input type="color" id="sGlowC" value="#6fd3ff"></label><label style="flex:2 1 170px">Look speed <input type="range" id="sSens" min="0.3" max="3" step="0.1" value="1"></label></div><div id="sndBox"></div></div>
-    <details class="card"><summary>The rules<svg class="i"><use href="#i-down"/></svg></summary><div class="in"><ol class="small"><li>No talking</li><li>No running</li><li>No books removed from shelves</li><li>No writing</li><li>No leaving your assigned area</li></ol></div></details>
     <details class="card"><summary>How the library is ordered<svg class="i"><use href="#i-down"/></svg></summary><div class="in">
       <ol class="small">
         <li>Each book: 410 pages × 40 lines × 80 characters = 1,312,000 characters, from the 95 printable ASCII symbols (space to ~). That makes 95<sup>1,312,000</sup> books, about 10<sup id="totExp">2,594,773</sup>. Each exists exactly once.</li>
@@ -5840,7 +5839,7 @@ function recEvent(type, data) { if (window.BabelVisits) window.BabelVisits.ev(ty
   addEventListener('paste', e => { if (!mine()) return; e.stopImmediatePropagation(); e.preventDefault(); on.text += (e.clipboardData && e.clipboardData.getData('text/plain') || '').trim(); beat(); }, true);
 })();
 
-// The printed and engraved faces: rules plaque, kiosk lettering, clock dial, year/day sign, text signs.
+// The printed and engraved faces: rule board, kiosk lettering, clock dial, year/day sign, text signs.
 // Each draws on a 2D canvas: FACES.name(g, w, h, templateObject, text). FACES.sizes[name] = [w, h] in pixels.
 // Inside, drawing is in millimetres of the real thing (faceMM), so the canvas can have any size and shape.
 const FACES = { sizes: { rules: [1024, 1024], kiosk: [1024, 128], clock: [512, 512], daysign: [1024, 128], hatch: [64, 128] } };
@@ -5863,16 +5862,8 @@ function groove(g, pts, wd, closed) { // an engraved line
   const line = (col, d, w2) => { g.strokeStyle = col; g.lineWidth = w2; g.lineJoin = 'miter'; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0] + d, p[1] + d) : g.moveTo(p[0] + d, p[1] + d))); if (closed) g.closePath(); g.stroke(); };
   line('rgba(255,253,246,.9)', wd * 0.55, wd); line('#333333', 0, wd);
 }
-FACES.rules = function (g, w, h) {
-  faceMM(g, w, h, 878, 1090, (W, H) => {
-    faceMarble(g, W, H, 0.31, 0.12);
-    let fs = 80; g.font = `700 ${fs}px ${ROMAN}`; const tw = g.measureText('THE LIBRARY RULES').width; fs = Math.min(80, fs * 730 / tw);
-    const L = [['THE LIBRARY RULES', W / 2, 150, fs, 700, 0, 'center']], X = 92, IN = 74; let s2 = 60; g.font = `600 ${s2}px ${ROMAN}`; s2 = Math.min(60, s2 * (W - X - IN - 62) / g.measureText('No books removed').width);
-    [[1, ['No talking']], [2, ['No running']], [3, ['No books removed', 'from shelves']], [4, ['No writing']], [5, ['No leaving your', 'assigned area.']]].reduce((y, [n, t]) => { L.push([n + '.', X, y, s2, 600]); t.forEach((s, i) => L.push([s, X + IN, y + i * 80, s2, 600])); return y + 124 + (t.length - 1) * 80; }, 300);
-    groove(g, [[W * 0.14, 204], [W * 0.86, 204]], 3);
-    engrave(g, L, W, H);
-  });
-};
+// the board beside the clock hangs empty: bare honed marble in its frame
+FACES.rules = function (g, w, h) { faceMM(g, w, h, 878, 1090, (W, H) => faceMarble(g, W, H, 0.31, 0.12)); };
 FACES.kiosk = function (g, w, h) {
   faceMM(g, w, h, 800, 100, (W, H) => { faceMarble(g, W, H, 0.62, 0.55); g.fillStyle = '#222426'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `500 68px ${BLOCKY}`; g.fillText('FOOD KIOSK', W / 2, 74); });
 };
@@ -7384,7 +7375,7 @@ uniform float uSee;      // from dusk to dawn through the glass (from 1.3x on: 1
 // How far behind the railing lies what a ray of slope m shows that comes in at height yy over the floor: ceiling, wall or floor. fy: floors to a pixel, for small ones the mean. The front of the floor edge: 0
 float seenAt(float yy, float m, float fy) { float D = uG.w - uG.z, t = uG.y - 0.36, M = max(abs(m), 1e-3), w = max(0.0, t - M * D) / t; return mix(clamp((m > 0.0 ? t - yy : yy) / M, 0.0, D), w * D + (1.0 - w) * 0.5 * min(D, t / M), smoothstep(0.15, 0.4, fy)); }
 float lines(float n) { return 1.0 - smoothstep(0.42, 0.52, n); }                                      // how much of the lines is left
-float wideAs(float n) { return mix(n, 0.5, smoothstep(0.18, 0.34, n)); }                                    // how wide the filter is, measured in what repeats
+float wideAs(float n) { return mix(min(n, 1.0), 0.5, smoothstep(0.18, 0.34, n)); }                                    // how wide the filter is, measured in what repeats. Never from more than 1: beside the line of the vanishing points n has no end, many chips work out mix(a, b, 1) as a + (b - a), and from 2^23 on that is 0 instead of .5: a filter of no width, 0 / 0, a black pixel
 float colI(float x) { return 0.5 * (x / (1.0 + x * x) + atan(x)); }                                                     // the profile across a column of light, 1 / (1 + x x)^2, added up from its middle
 float zoneC(float x) { float i = floor(x + 0.5), e = 0.5 * uG.x / 1.9; return (2.0 * i * colI(e) + colI((x - i) * 2.0 * e)) / (2.0 * e); }       // the light of all columns, added up along the gallery
 float zoneI(float x, float w) { float i = floor(x); return i * w + min(x - i, w); }
@@ -7404,7 +7395,7 @@ vec3 facade(float yy, float xl, float k, float X, float sx, float m, float fy, f
   float r = clamp((m < 0.0 ? -1.0 : 1.0) * log(abs(m) + sqrt(m * m + 1.0)) / 4.78756 * 63.5 + 64.0, 0.5, 127.5), ph = yy / uG.y, D = uG.w - uG.z, xw = (xl + sx * D) / uG.x, x0 = (xl - mix(0.5 * uShelf.z, uLampP[0].x, uSee)) / uG.x, z = zoneS(xw, x0 + sx * mix(D, seenAt(yy, m, fy), uSee) / uG.x, fx), cv = clamp(yy / max(fy * uG.y, 1e-3) + 0.5, 0.0, 1.0);      // the true slope: held at 4 (as it was) the floors near the line of the vanishing points were much too pale looking up and too grey looking down, and that looked like haze
   if (uSee > 0.0 && cv < 1.0 && fy < 0.4) z = mix(zoneS(xw, x0 + sx * mix(D, 0.0, uSee) / uG.x, fx), z, max(cv, smoothstep(0.15, 0.4, fy)));      // at the edge of the floor the light of both, before it and behind it, each by its share of the pixel. Looked up at a depth between them, the edge met the light of the lamp somewhere, and there stood a single bright dot
   // the table holds tents, as wide as 1/32 .. 1 floor to each side. 3/4 of a pixel is as sharp as a pixel itself, half a floor leaves only the lines (LINES), a whole one the mean
-  float w = smoothstep(0.18, 0.34, fy), lv = clamp(log2(max(mix(0.75 * fy, 0.5, w), 1e-4)) + 5.0, 0.0, 4.0), g = lines(fy) * (1.0 + 0.57 * w), e = uEmD.z > 0.5 ? emShare(vec2(X, k + uEmD.w + (yy - uPRail.z) / uG.y), vec2(max(0.5 * fx, 1e-4), max(0.5 * fy, 1e-3))) : 0.0;
+  float w = smoothstep(0.18, 0.34, fy), lv = clamp(log2(max(mix(0.75 * min(fy, 1.0), 0.5, w), 1e-4)) + 5.0, 0.0, 4.0), g = lines(fy) * (1.0 + 0.57 * w), e = uEmD.z > 0.5 ? emShare(vec2(X, k + uEmD.w + (yy - uPRail.z) / uG.y), vec2(max(0.5 * fx, 1e-4), max(0.5 * fy, 1e-3))) : 0.0;
   if (g < 0.01) return facMix(ph, r, 5.0, z, e); vec3 c = facMix(ph, r, lv, z, e); if (w < 0.01) return c; vec3 a = facMix(ph, r, 5.0, z, e); return max(a + g * (c - a), 0.0);
 }
 // the whole way to it, for the last pass. d: the ray, dx, dy: its change from one pixel to the next
@@ -7576,6 +7567,7 @@ vec3 endRoof(vec3 p, vec3 gx, vec3 gy) {
 // What the floors cut off is worked out from the eye: over the edge of its own floor (seen from below) and under the edge of the floor above. A lamp large in the picture is cut there pixel by pixel; of
 // one smaller than a pixel just as much is left as shows, or it would come and go with the pixels.
 // o: the eye, side, y0: which gallery, ta: from where on the ray is in it, te: where the library ends, chasm: it came in over the chasm, real: along our own gallery, where the real lamps hang near by. They give way to these as all of the building does, as a dither and by their distance alone (look.js, uRepF), whatever the anchor is; as long as some of one is there, this one is as small as it, hp: half a pixel up and down where it came in.
+// Through the glass a near one has its true size, a far one is at least 2.4 pixels wide to each side: with 1.8 the halo of a lamp at 2x was a sixth dimmer and jumped half as much again while the zoom moved.
 // Gives how much of the pixel is globe, how much rod and rose, how far from the middle (0 .. 1), and the size of a pixel there in metres
 const FAR_LAMP = `
 uniform vec4 uRepF;
@@ -7583,7 +7575,7 @@ vec2 place;      // at a slant a lamp stands in the middle of its column of ligh
 float unhid(float ray, float mid, float r, float h) { return clamp(0.5 + 0.5 * mix(mid, ray, smoothstep(0.5, 2.5, r / h)) / min(r, h), 0.0, 1.0); }      // ray, mid: how far the ray and the middle of the lamp pass clear of an edge, r: the lamp's radius, h: half a pixel, all at that edge
 vec4 farGlobe(vec3 o, float side, float y0, float ta, float te, bool chasm, bool real, float hp) {
   vec2 u = vec2(y0 + uLampP[0].y - o.y, -side * uLampP[0].z - o.z), v = gD.yz; float v2 = dot(v, v), g2 = v2 + gD.x * gD.x, t = dot(u, v) / v2, px = max(t * length(gDX), 1e-4); if (t < ta || t > te || uLampP[0].w <= 0.0) return vec4(0.0);
-  vec3 q = o + gD * t; float x = mod(q.x, uG.x), r = mix(max(1.13 * clamp(0.05 + 2.0 * px, 0.092, mix(0.15, clamp(1.8 * px, 0.092, 0.15), uTab.z)), 0.85 * px), 0.104, real ? clamp((uRepF.z - abs(q.x - uRep.x)) * uRepF.w, 0.0, 1.0) : 0.0), tn = side > 0.0 ? -1.0 : 1.0; if (side > 0.0) x = uG.x - x;
+  vec3 q = o + gD * t; float x = mod(q.x, uG.x), r = mix(max(1.13 * clamp(0.05 + 2.0 * px, 0.092, mix(0.15, clamp(2.4 * px, 0.092, 0.15), uTab.z)), 0.85 * px), 0.104, real ? clamp((uRepF.z - abs(q.x - uRep.x)) * uRepF.w, 0.0, 1.0) : 0.0), tn = side > 0.0 ? -1.0 : 1.0; if (side > 0.0) x = uG.x - x;
   x += place.x * (uG.w + uLampP[0].z) + place.y * (uLampP[0].x - 0.5 * uShelf.z) - uLampP[0].x; x -= uG.x * floor(x / uG.x + 0.5); x *= sqrt(v2 / g2);
   float y = (u.y * v.x - u.x * v.y) / sqrt(v2) * sign(v.y), d = length(vec2(x, y)), R = r + 0.85 * px; if (d > max(R, 0.3)) return vec4(0.0);      // nearly every pixel ends here
   float c = smoothstep(R, r - 0.85 * px, d) * (1.0 - 0.115 * px * px / (r * r)) / sqrt(1.0 + px * px * px * px * 82.0), rod = 0.0;
@@ -7842,7 +7834,7 @@ void main() {
     if (second) { if (mir < 0.01) continue; k = mir; t0 = tB; o.y = 2.0 * uBnd.z - o.y; gD.y = -gD.y; gDX.y = -gDX.y; gDY.y = -gDY.y; soft = 3.0; gDX *= soft; gDY *= soft; }   // honed, not polished: a soft picture
     else if (inTab) { o = vec3(zone > 0.5 && zone < 1.5 ? (i + 0.5) / 8.0 * uShelf.z : 14.0 + 4.8 * i + 0.4 * i, y - m * 25.25, 25.25 - uG.z); gD = vec3(0.0, m, -1.0); gDX = vec3(0.4 / 25.25, 0.0, 0.0); gDY = vec3(0.0, uG.y / 128.0 / 25.25, 0.0); }
     else { vec2 off = N < 1.5 ? vec2(0.0) : N < 2.5 ? (i < 0.5 ? vec2(0.25, 0.25) : vec2(-0.25)) : (i < 0.5 ? vec2(0.125, 0.375) : i < 1.5 ? vec2(-0.375, 0.125) : i < 2.5 ? vec2(-0.125, -0.375) : vec2(0.375, -0.125));
-      o = cameraPosition; gD = uRot * vec3((vNdc + off * 2.0 / uRes) * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0) * f1; gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0) * f1; }
+      o = cameraPosition; gD = uRot * vec3((vNdc + off * 2.0 / uRes) * uTan, -1.0); if (abs(gD.z) < 1e-6) gD.z = gD.z < 0.0 ? -1e-6 : 1e-6; gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0) * f1; gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0) * f1; }
     if (inTab) slt = zone > 0.5 && zone < 1.5 ? 2.0 : 0.0; trace(t0); if (!inTab) acc /= max(1.0 - T, 0.05);   // the last hair of a pixel
     sum += acc * k; sg += glow * k; if (second) mir = 0.0; else { sp += part; st += tab; }
   }
@@ -7863,7 +7855,7 @@ ${FAR_LOW}${FAR_END}#define GLOWMARK ${POST.glow}
 ${FAR_LAMP}void main() {
   if (uOn < 0.5) discard;
   if (uFade < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= uFade) discard;
-  vec3 o = cameraPosition; gD = uRot * vec3(vNdc * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0); gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0); if (abs(gD.z) < 1e-6) gD.z = 1e-6; shx = slt = 0.0;
+  vec3 o = cameraPosition; gD = uRot * vec3(vNdc * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0); gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0); if (abs(gD.z) < 1e-4) gD.z = gD.z < 0.0 ? -1e-4 : 1e-4; shx = slt = 0.0;      // the smallest sideways part: beyond some hundred kilometres a place in 32 bits is metres off, and this view reads its light there
   // where the library ends along this ray: the plain bottom (1), the plain top (2), an end wall (3). Nothing of it is drawn past that
   float tB = 1e30, bk = 0.0;
   if (gD.x < 0.0 && uBnd.x > -1e29) { float u = (uBnd.x - o.x) / gD.x; if (u > 0.0 && u < tB) { tB = u; bk = 3.0; } }
@@ -9590,7 +9582,7 @@ function aimActions(r, A) {
   if (r.books) { shelfActions(r, A); return; }
   const o = r.o; if (!o) return; const now = cellEntry(r.cell, false), s0 = objState(now, o) || {}, e = () => cellEntry(r.cell, true), s = () => objState(e(), o, true);   // s0: how it is; s(): the same, to change it
   switch (o.inter) {
-    case 'read': A.push(['Read', () => readPanel(o)]); break;
+    case 'read': A.push(o.tag === 'rules' ? ['Look at the board', () => toast(TAGMSG.rules())] : ['Read', () => readPanel(o)]); break;
     case 'lie': A.push(['Lie down', () => lieDown(r)], ['Sleep until dawn', () => { lieDown(r); sleepUntilDawn(); }]);
       if (st.smock) A.push(['Take off the smock and leave it here', takeOffSmock]); break;
     case 'sit': A.push(['Sit down', () => setPose({ kind: 'sit', back: { x: st.x, y: st.y, z: st.z } })]); break;
@@ -9615,7 +9607,7 @@ function lieDown(r) {
 }
 function takeOffSmock() { const sm = st.smock; if (!sm) return; const e = CELLS.get(sm.k); if (e && e.o[sm.id]) { e.o[sm.id].hidden = false; } st.smock = null; $('sleeves').classList.add('hidden'); changed(); toast('You fold the smock and leave it on the bed.'); }
 function readPanel(o) {
-  const txt = o.tag === 'rules' ? 'THE LIBRARY RULES\n\n1. No talking\n2. No running\n3. No books removed from shelves\n4. No writing\n5. No leaving your assigned area' : o.tag === 'clock' ? 'The clock says ' + clockStr(st.time) + '.\n' + dayStr(st.time) + '.' : o.tag === 'sign' ? dayStr(st.time) + '.' : o.tag === 'stairs' ? 'The stairs go up and down, to the same place on every floor.' : o.text || o.name;
+  const txt = o.tag === 'clock' ? 'The clock says ' + clockStr(st.time) + '.\n' + dayStr(st.time) + '.' : o.tag === 'sign' ? dayStr(st.time) + '.' : o.tag === 'stairs' ? 'The stairs go up and down, to the same place on every floor.' : o.text || o.name;
   $('readText').textContent = txt; openSheet('readSheet');
 }
 // the kiosk: name any food or drink and it is there
@@ -11458,7 +11450,7 @@ window.BabelFarPeople = FARP;
 // =====================================================================
 // input: phone joystick + swipe look + buttons; desktop pointer-lock mouse look + keys. Interact with the centre crosshair.
 // =====================================================================
-const input = { mx: 0, my: 0, joyId: null, joyX: 0, joyY: 0, lookId: null, lx: 0, ly: 0, restId: null, keys: new Set(), runT: 0, mouseLook: false, gyro: false };
+const input = { mx: 0, my: 0, joyId: null, joyX: 0, joyY: 0, lookId: null, lx: 0, ly: 0, restId: null, keys: new Set(), mouseLook: false, gyro: false };
 const gl = $('gl');
 const lookK = () => 0.0038 * (T.sens || 1) / LENS.k;   // zoomed in, the same swipe moves the picture by the same number of pixels
 // ---------- zoom: looking through a glass (the button, Z, the mouse wheel, two fingers) ----------
@@ -11649,7 +11641,7 @@ function rayLib(rc) {
 }
 function isHiddenInst(m, i) { return hiddenInst.some(x => x[0] === m && x[1] === i); }
 function overlayEntryOf(obj) { let x = obj; while (x && !x.userData.entry) x = x.parent; return x ? x.userData.entry : null; }
-const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => 'THE LIBRARY RULES: 1. No talking. 2. No running. 3. No books removed from shelves. 4. No writing. 5. No leaving your assigned area.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
+const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => 'The board is empty.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
 
 // =====================================================================
 // loop: fixed time step
@@ -11673,7 +11665,6 @@ function update(dt) {
   const K = input.keys; if (K.has('w') || K.has('arrowup')) my = -1; if (K.has('s') || K.has('arrowdown')) my = 1; if (K.has('a')) mx = -1; if (K.has('d')) mx = 1;
   if (K.has('arrowleft')) st.yaw += 1.8 * dt / LENS.k; if (K.has('arrowright')) st.yaw -= 1.8 * dt / LENS.k;
   const mag = Math.min(1, Math.hypot(mx, my));
-  if (pl.sprint && mag > 0.3 && pl.ground) { input.runT += dt; if (input.runT > 4) { input.runT = -60; toast('Rule 2: No running.'); } } else if (input.runT > 0) input.runT = 0;
   if (pose) { if (mag > 0.35) endPose(); else { stepItems(dt); npcTick(dt); return; } }
   stepItems(dt); npcTick(dt);
   if (st.fly) {

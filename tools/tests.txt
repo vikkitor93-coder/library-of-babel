@@ -119,6 +119,7 @@ lamps-phone       shared  180  node test/lamps.js $HTML phone
 lamps-pc          shared  240  node test/lamps.js $HTML pc
 nightzoom-phone   shared   90  node test/nightzoom.js $HTML phone straight,steps,dots,rail
 nightzoom-pc      shared  120  node test/nightzoom.js $HTML pc
+vanish            shared  180  node test/vanish.js $HTML
 fallfast-ways     shared  150  node test/fallfast.js stop,near,pc
 
 fallfast-timed    solo    200  node test/fallfast.js phone,top,chip
