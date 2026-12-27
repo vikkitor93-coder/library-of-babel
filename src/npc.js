@@ -343,7 +343,7 @@ function bookTimes(p, e) { // minutes of the day's plan: on = pulled from the sh
 function handM(p, js) { // the right hand of a pose (the arms as drawPerson() draws them), in the segment
   const d = p.d, L = npcLook(p), [R, , , , , SR, ER, HR] = _M, q = R.elements, x = L.shX, y = d.shY * .936;
   R.compose(_P.set(js.x, js.y, js.z), _Q.setFromEuler(_eu.set(js.pitch, js.yaw, 0, 'YXZ')), ONE); child(SR, R, d.shX, d.shY, 0, js.q[3]); child(ER, SR, 0, -d.ua, 0, js.q[4]); child(HR, ER, 0, -d.fa, 0, _qq[2].identity()); const E = ER.elements, H = HR.elements;
-  hinge(q[0] * x + q[4] * y + q[12], q[1] * x + q[5] * y + q[13], q[2] * x + q[6] * y + q[14], E[12], E[13], E[14], H[12], H[13], H[14], SR, 1); return limbBone(_B[2], E[12], E[13], E[14], H[12], H[13], H[14], _hg[0], _hg[1], _hg[2], d.h, .25);
+  hinge(q[0] * x + q[4] * y + q[12], q[1] * x + q[5] * y + q[13], q[2] * x + q[6] * y + q[14], E[12], E[13], E[14], H[12], H[13], H[14], SR, 1); const o = limbBone(_B[2], E[12], E[13], E[14], H[12], H[13], H[14], _hg[0], _hg[1], _hg[2], d.h, .25); o.elements[12] = H[12]; o.elements[13] = H[13]; o.elements[14] = H[14]; return o;
 }
 function handSlot(p, js) { // shelf and place of the book that is in the right hand when it pulls
   const m = handM(p, js).elements, X = m[12] + m[0] * CBOOK[0] + m[4] * CBOOK[1], Y = m[13] + m[1] * CBOOK[0] + m[5] * CBOOK[1], s = SEGT.shelvesOf(TPL), f = eff(s, TPL), n = G.layout.shelves, pitch = s.params.pitch || 0.457, cl = (v, a) => Math.max(0, Math.min(a - 1, Math.floor(v)));

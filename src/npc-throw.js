@@ -31,7 +31,7 @@ function rounds(p, e) {
     const h = k => hash01(base + j * 131, 7310 + k), c = { j, t0: t, v: Math.floor(h(0) * SPOT.length), leaf: e.quick && !j ? 2 : 8 + 14 * h(1), page: 1.1 + 1.3 * h(2), no: h(3) < 0.5, over: !p.room.low && h(4) < THROW.over, from };
     c.reach = t + (e.quick && !j ? 0.2 : 0.8 + 1.4 * h(5)); c.pull = c.reach + SR_T.reach; c.on = c.pull + unSmooth(0.04) * SR_T.pull; c.open = c.pull + SR_T.pull; c.read = c.open + SR_T.open; c.shake = c.read + c.leaf; c.wind = c.shake + SR_T.shake; c.toss = c.wind + SR_T.wind; c.rel = c.toss + REL_AT * SR_T.toss; c.lower = c.toss + SR_T.toss; c.rest = c.lower + SR_T.lower;
     c.ry = h(6) * 6.283; c.turns = h(7) < 0.3 ? 2 : 1; c.wob = h(8) * 6.283;
-    if (c.over) { c.v0 = [0.5 * (h(9) - 0.3), 2.5 + 0.5 * h(10), 4.1 + 0.6 * h(11)]; c.touch = Infinity; c.land = c.rel + 3.6; }
+    if (c.over) { c.v0 = [0.5 * (h(9) - 0.3), 2.8 + 0.5 * h(10), 4.1 + 0.6 * h(11)]; c.touch = Infinity; c.land = c.rel + 3.6; }
     else { // where it comes to lie: twelve places behind them, one after the other, so that no two of the last twelve lie in each other
       const n = j * 5 % 12, x = e.A.x + 0.12 + (n % 4 - 1.5) * 0.42 + 0.08 * (h(9) - 0.5), z = Math.min(S.R - 0.42, e.A.z + 0.72 + (n >> 2) * 0.42 + 0.08 * (h(10) - 0.5)), y = floorTop(z) + BH, vy = 0.9 + 0.9 * h(11);
       const dx = x - from.c.x, dz = z - from.c.z, l = Math.hypot(dx, dz) || 1, sl = Math.min(0.3, 0.12 + 0.2 * h(12)); c.at = [x, y, z]; c.dir = [dx / l, dz / l]; c.sl = sl; c.vy = vy; c.fly = (vy + Math.sqrt(vy * vy + 2 * THROW.g * (from.c.y - y - 0.04))) / THROW.g; c.touch = c.rel + c.fly; c.land = c.touch + THROW.slide; }

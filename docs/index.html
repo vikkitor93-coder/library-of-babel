@@ -10414,7 +10414,7 @@ function bookTimes(p, e) { // minutes of the day's plan: on = pulled from the sh
 function handM(p, js) { // the right hand of a pose (the arms as drawPerson() draws them), in the segment
   const d = p.d, L = npcLook(p), [R, , , , , SR, ER, HR] = _M, q = R.elements, x = L.shX, y = d.shY * .936;
   R.compose(_P.set(js.x, js.y, js.z), _Q.setFromEuler(_eu.set(js.pitch, js.yaw, 0, 'YXZ')), ONE); child(SR, R, d.shX, d.shY, 0, js.q[3]); child(ER, SR, 0, -d.ua, 0, js.q[4]); child(HR, ER, 0, -d.fa, 0, _qq[2].identity()); const E = ER.elements, H = HR.elements;
-  hinge(q[0] * x + q[4] * y + q[12], q[1] * x + q[5] * y + q[13], q[2] * x + q[6] * y + q[14], E[12], E[13], E[14], H[12], H[13], H[14], SR, 1); return limbBone(_B[2], E[12], E[13], E[14], H[12], H[13], H[14], _hg[0], _hg[1], _hg[2], d.h, .25);
+  hinge(q[0] * x + q[4] * y + q[12], q[1] * x + q[5] * y + q[13], q[2] * x + q[6] * y + q[14], E[12], E[13], E[14], H[12], H[13], H[14], SR, 1); const o = limbBone(_B[2], E[12], E[13], E[14], H[12], H[13], H[14], _hg[0], _hg[1], _hg[2], d.h, .25); o.elements[12] = H[12]; o.elements[13] = H[13]; o.elements[14] = H[14]; return o;
 }
 function handSlot(p, js) { // shelf and place of the book that is in the right hand when it pulls
   const m = handM(p, js).elements, X = m[12] + m[0] * CBOOK[0] + m[4] * CBOOK[1], Y = m[13] + m[1] * CBOOK[0] + m[5] * CBOOK[1], s = SEGT.shelvesOf(TPL), f = eff(s, TPL), n = G.layout.shelves, pitch = s.params.pitch || 0.457, cl = (v, a) => Math.max(0, Math.min(a - 1, Math.floor(v)));
@@ -10917,7 +10917,7 @@ function rounds(p, e) {
     const h = k => hash01(base + j * 131, 7310 + k), c = { j, t0: t, v: Math.floor(h(0) * SPOT.length), leaf: e.quick && !j ? 2 : 8 + 14 * h(1), page: 1.1 + 1.3 * h(2), no: h(3) < 0.5, over: !p.room.low && h(4) < THROW.over, from };
     c.reach = t + (e.quick && !j ? 0.2 : 0.8 + 1.4 * h(5)); c.pull = c.reach + SR_T.reach; c.on = c.pull + unSmooth(0.04) * SR_T.pull; c.open = c.pull + SR_T.pull; c.read = c.open + SR_T.open; c.shake = c.read + c.leaf; c.wind = c.shake + SR_T.shake; c.toss = c.wind + SR_T.wind; c.rel = c.toss + REL_AT * SR_T.toss; c.lower = c.toss + SR_T.toss; c.rest = c.lower + SR_T.lower;
     c.ry = h(6) * 6.283; c.turns = h(7) < 0.3 ? 2 : 1; c.wob = h(8) * 6.283;
-    if (c.over) { c.v0 = [0.5 * (h(9) - 0.3), 2.5 + 0.5 * h(10), 4.1 + 0.6 * h(11)]; c.touch = Infinity; c.land = c.rel + 3.6; }
+    if (c.over) { c.v0 = [0.5 * (h(9) - 0.3), 2.8 + 0.5 * h(10), 4.1 + 0.6 * h(11)]; c.touch = Infinity; c.land = c.rel + 3.6; }
     else { // where it comes to lie: twelve places behind them, one after the other, so that no two of the last twelve lie in each other
       const n = j * 5 % 12, x = e.A.x + 0.12 + (n % 4 - 1.5) * 0.42 + 0.08 * (h(9) - 0.5), z = Math.min(S.R - 0.42, e.A.z + 0.72 + (n >> 2) * 0.42 + 0.08 * (h(10) - 0.5)), y = floorTop(z) + BH, vy = 0.9 + 0.9 * h(11);
       const dx = x - from.c.x, dz = z - from.c.z, l = Math.hypot(dx, dz) || 1, sl = Math.min(0.3, 0.12 + 0.2 * h(12)); c.at = [x, y, z]; c.dir = [dx / l, dz / l]; c.sl = sl; c.vy = vy; c.fly = (vy + Math.sqrt(vy * vy + 2 * THROW.g * (from.c.y - y - 0.04))) / THROW.g; c.touch = c.rel + c.fly; c.land = c.touch + THROW.slide; }
