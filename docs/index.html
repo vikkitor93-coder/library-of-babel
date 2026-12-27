@@ -8891,7 +8891,7 @@ function worldGo(quiet) {
       const lost = PACE.lost; try { await worldMake(); if (PACE.lost === lost) break; throw LOSTPIC; } catch (e) { scene3 = null; LATER.list = []; LATER.names = []; if (PACE.lost === lost || go > 1) throw e; await picBack(); if (!START.want && !LOB.on) { worldNone(); return; } }
     }
     START.done = true; START.busy = false; if (START.want) worldShow(); laterRun();
-  })().catch(e => { if (veiled() && !START.want) { safeLog('the library could not be made ready ahead: ' + e.message); LS.set('aheadNo', { why: 'failed', at: Date.now(), step: START.step }); worldNone(); return; } logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
+  })().catch(e => { if (veiled() && !START.want) { safeLog('the library could not be made ready ahead: ' + e.message); LS.set('aheadNo', { why: 'failed', at: Date.now(), step: START.step }); worldNone(); return; } logError('The library could not be built: ' + e.message + ' @ ' + String(e.stack).split('\n').slice(1, 7).map(l => l.trim().replace(/\(.*:(\d+):\d+\)/, '$1')).join(' < ')); START.busy = false; START.failed = true; if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
 }
 const worldNone = () => { worldP = null; START.busy = false; LS.set('starting', null); aheadMarks(); };      // as if nothing had been begun: his tap builds it, as it always did
 async function worldMake() {
