@@ -182,7 +182,7 @@ function farpSeen(r, c, gp, R, H) {
 function farpTick(time) {
   LOD.seams = FARP.seams;   // one switch for the seams of people and of the far view (world-far.js)
   if (!FARP.mesh) return; const t0 = performance.now(), m = FARP.mesh;
-  const off = !FARP.on || NPC.off || !NPC.group || (NPC.demo && NPC.demo.only) || SAFE.on || ed.on;
+  const off = !FARP.on || npcGone() || !NPC.group || (NPC.demo && NPC.demo.only) || SAFE.on || ed.on;
   if (off) { if (m.visible) { m.visible = false; FARP.list = []; FARP.n = 0; } FARP.ms = 0; return; }
   m.visible = true; FARP.frame++; m.position.copy(NPC.group.position); m.updateMatrix();
   const U = FARP.U.uSil.value; U.x = time; U.y = npcClock(); U.z = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, SAFE.on ? renderer.domElement.height : POST.h || renderer.domElement.height); U.w = FARP.seams ? 1 : 0;

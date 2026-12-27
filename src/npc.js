@@ -34,6 +34,10 @@ function valSeedRaw(s, k) {
 function strSeed(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); return h >>> 0; }
 function hash01(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; }
 let _sigMemo = null;
+// the setting "People in the library". Off: nobody is there, near or far, and no book is out because of them (those you picked up stay yours).
+// NPC.off is for the moment only (the fast fall, a measurement). The dev tools can still show a single person
+const npcGone = () => !!NPC.off || (T.people === false && !NPC.demo);
+function setPeople(on) { T.people = !!on; LS.set('tweaks', T); const s = $('sPeople'); if (s) s.checked = T.people; NPC.dirty = true; npcBooks(true); if (window.FP && FP.hall) FP.hall(); }
 const NPC_MAX = 4;
 function npcRate() { return Math.min(BabelTime.rate, NPC_MAX); }   // game minutes a real second, for people
 function npcScale() { const r = npcRate(); if (r > 0) NPC.scale = Math.max(1 / 60, r); return NPC.scale || 1; }   // (time standing still: as they last were)
@@ -349,7 +353,7 @@ function bookOf(p, e, id, si, fi, side, out) {
   b = { shelf: b.shelf, vol: v }; NB.slots.set(id, b); return b;
 }
 function npcBooks(force) {
-  if (!NPC.parts) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = !!NPC.off || !!(NPC.demo && NPC.demo.only), sig = npcSig();
+  if (!NPC.parts) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = npcGone() || !!(NPC.demo && NPC.demo.only), sig = npcSig();
   if (!force && time >= NB.from && time < NB.next && K[0] === EDGE.ver && K[1] === sig && K[2] === all && K[3] === NPC.extra.size) return;
   NB.key = [EDGE.ver, sig, all, NPC.extra.size]; NB.from = time; NB.t = performance.now(); NB.late = false; const day = Math.floor((time - 360) / 1440), m = time - 360 - day * 1440, out = []; let next = 1440;
   if (!all) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) { if (edgeStatA(fi, si) !== 1) continue; for (let side = 0; side < 2; side++) for (const p of peopleAt(fi, si, side)) {
@@ -718,7 +722,7 @@ function npcSync(time) { // which rest areas are drawn, after a step or a change
 }
 function npcRender() {
   if (!NPC.parts || !lib) return; NPC.frame++;
-  if (NPC.off) { NPC.parts.forEach(m => m.count = 0); NPC.group.visible = false; NPC.list = []; NPC.count = 0; NPC.cur = null; farpTick(0); return; }
+  if (npcGone()) { if (NPC.group.visible || NPC.cur) { NPC.parts.forEach(m => m.count = 0); NPC.group.visible = false; NPC.list = []; NPC.count = 0; NPC.cur = null; if (NPC.bathBusy) { NPC.bathBusy = false; changed(); } } farpTick(0); NPC.ms = 0; NPC.posed = 0; return; }
   const t0 = performance.now(), time = npcTime(); NPC.posed = 0; NPC.group.visible = true;
   const { SR, FR } = radii(), B = NPC.built, step = cellStep();
   if (!step || !B || NPC.full || B.sr !== SR || B.fr !== FR || B.sig !== npcSig() || B.demo !== NPC.demo || Math.abs(NPC.dsi + step[0]) > 40 || Math.abs(NPC.dfi + step[1]) > 40) { const same = !!step && NPC.demo === (B && B.demo); npcReset(same); NPC.blank = !same; NPC.dirty = true; }
@@ -771,6 +775,7 @@ const NPCDev = {
     for (let b = B.SFL; b < B.N; b++) for (const x of [-.17, .17]) for (const z of [-.13, .13]) { const p = at(b, x, -.45, z), l = Math.hypot(p[0] - hip[0], p[1] - hip[1], p[2] - hip[2]) / q.e.p.d.h; if (!(l <= d)) d = l; } r.push({ d: +d.toFixed(3), name: q.e.p.name }); } return r.sort((a, b) => b.d - a.d); },
   // the detailed body of the demo person, once they are near enough to have one (for the skin test)
   body() { const q = NEAR.slots.find(q => q.e && NPC.demo && q.e.p === NPC.demo.p); return q ? { mesh: q.m, bones: q.sk.boneMatrices, B: PN.B } : null; },
+  gone: () => npcGone(), books: () => NB.out, gaps: () => GAPS.list.length, far: () => ({ n: FARP.n, shown: !!(FARP.mesh && FARP.mesh.visible) }),
   clear() { NPC.demo = null; NPC._demoPlan = null; NPC.frozen = false; NPC.full = true; },
   bodyBoxes() { // world-space corners of every drawn body part of the demo person (for clipping checks)
     const out = []; const de = NPC.list.find(e => NPC.demo && e.p === NPC.demo.p); if (!de) return out; const i = de.idx, m = new THREE.Matrix4(), v = new THREE.Vector3();
