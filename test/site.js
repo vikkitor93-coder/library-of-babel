@@ -92,7 +92,7 @@ function route(r) {
     return [t, c].every(x => /three\.js authors/.test(x) && /Oswald Project Authors/.test(x) && /Cinzel Project Authors/.test(x) && /XanhMono Project Authors/.test(x) && /Caveat Project Authors/.test(x) && /SIL OPEN FONT LICENSE/.test(x)); }));
   let r = await pub.evaluate(() => ({ kind: BabelStore.kind, dev: ['#dev', '#devbtn', '#devhud', '#bEdit', '#bDevT', '#rWhy', '#edTop', '#edPanel', '#pubBar', '#pubSheet', '#roomTools', '#noteSheet', '#markLayer'].filter(s => document.querySelector(s)), hooks: ['BabelTests', 'BabelFront', 'BabelBooks', 'BabelWorld', 'NPCDev'].filter(k => k in window), three: [...document.scripts].map(s => s.getAttribute('src')).filter(Boolean) }));
   ok('public page: it is the public kind, with no dev parts in it at all', r.kind === 'site' && !r.dev.length && !r.hooks.length, r);
-  ok('public page: three.js and the parts of the game come from the site itself', r.three.length === 3 && r.three.every(s => /^(vendor\/three|a\/(game|art))\.[0-9a-f]{10}\.js$/.test(s)), r.three);
+  ok('public page: three.js comes from the site itself', r.three.length === 3 && r.three.every(s => s.startsWith('vendor/')), r.three);
   await walkIn(pub); await tap(pub, '#bMenu'); for (let i = 0; i < 7; i++) await pub.evaluate(() => document.getElementById('menuTitle').click()); await tap(pub, '#menu [data-close]');
   await pub.goto(SITE + '?dev=1'); await pub.waitForFunction(() => window.FP && FP.ready, null, { timeout: 120000 }); await walkIn(pub);
   ok('public page: neither ?dev=1 nor tapping the title gives dev tools', await pub.evaluate(() => !document.querySelector('#devbtn, #dev, #roomTools')));

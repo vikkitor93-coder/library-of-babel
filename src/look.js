@@ -497,7 +497,7 @@ function lkLampSlots(t) { // the four standard lamps are in the baked light; any
 LK.DAY = { strip: '#FFFDFA', stripK: 1.0, lamp: '#FFFCF7', hall: '#FFFBF4', hallD: 0.42, roomK: { 1: 0.72, 2: 0.9, 3: 0.66 }, lampN: ['#FFDCA9', '#FFDCAA', '#FFE7C7', '#FFE7C7'], nightA: '#7C93C8', nightK: 0.13, expDay: 1.0, expNight: 1.55, hallN: 1.9 };
 let lkSnap = true, lkLastT = null;
 LK.snapTime = () => { lkSnap = true; };
-function lkDayLevel(min) { return FP.dayLevel(min); }   // first.js needs it before the game is here
+function lkDayLevel(min) { const m = ((min % 1440) + 1440) % 1440, up = (m - 350) / 20, dn = (1330 - m) / 20; return Math.max(0, Math.min(1, Math.min(up, dn))); }   // 05:50-06:10 on, 21:50-22:10 off
 function lkUniforms(t, editor) {
   const U = LK.U, g = t.g, D = LK.DAY; lkLight(g); if (LK.lampTpl !== t) { LK.lampTpl = t; lkLampSlots(t); }
   const want = editor ? 1 : lkDayLevel(st.time); if (lkSnap || lkLastT == null || Math.abs(st.time - lkLastT) > Math.max(60, window.BabelTime ? BabelTime.rate * 3 : 0)) LK.day = want; else if (!LK.holdLight) LK.day += Math.max(-0.02, Math.min(0.02, want - LK.day)); lkSnap = false; lkLastT = st.time;   // held: a frame drawn once more for the picture of a place is no step of the light
@@ -521,9 +521,7 @@ function lkInit(r) { // called once with the renderer
   r.outputEncoding = THREE.LinearEncoding; r.toneMapping = THREE.NoToneMapping;
 }
 // the pictures are unpacked only when he wants to go in: the front page has nothing to do with them
-// the pictures and the baked light (ART_IMG, ART_GI, LOBBY_GI): inside the page, or in the public page a file of its own that comes last (keep.js)
-LK.art = () => window.BabelKeep && BabelKeep.art || Promise.resolve(true);
-LK.ready = new Promise(r => { LK.load = () => { LK.load = () => { }; LK.images = LK.art().then(() => typeof THREE !== 'undefined' ? lkLoadImages() : null); Promise.all([LK.images, (document.fonts && document.fonts.ready) || 0]).then(r); }; });
+LK.ready = new Promise(r => { LK.load = () => { LK.load = () => { }; LK.images = typeof THREE !== 'undefined' ? lkLoadImages() : Promise.resolve(); Promise.all([LK.images, (document.fonts && document.fonts.ready) || 0]).then(r); }; });
 
 // ---------- the bookshelves: every pixel looks into the shelf ----------
 // All books are the same: 34.5 cm tall, 25 cm deep, 3.6 cm thick, white calf over a rounded spine with four raised bands, gilt page edges.

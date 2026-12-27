@@ -13,7 +13,6 @@ async function lobRun(gen, part) { let t = performance.now(), r; do { const a = 
 function lobPrep() { // shapes, light, letters
   if (LOB.prep) return LOB.prep; const t0 = performance.now();
   return LOB.prep = (async () => {
-    await LK.art();
     const lay = await lobLayout(), things = lay.things, pics = Promise.all([['marble', 1024], ['carpet', 512]].map(async ([n, s]) => { try { return typeof ART_IMG !== 'undefined' && ART_IMG[n] ? await ldImage(ART_IMG[n], s) : lkStandIn(n); } catch (e) { return lkStandIn(n); } })), fonts = Promise.all(['500 20px Oswald', '600 20px Cinzel', '600 20px Slip', '20px "Xanh Mono"'].map(f => document.fonts.load(f))).catch(() => { });
     if (LOB.opening) await startPause();   // what the tap itself did is one stop, the building starts after a breath
     const B = await lobRun(LOBBY.steps(things), 'shapes'), light = await ldLight(lay.gi, B); await fonts; await startPause();
@@ -52,10 +51,7 @@ async function lobGo(at) {   // at: where to stand (x, z, turned to), else at th
   if (!LS.get('lobbyHint', 0)) { LS.set('lobbyHint', 1); toast(matchMedia('(pointer:coarse)').matches ? 'Tap a book, a door or a picture. Left thumb walks, right thumb looks. A mirror hangs behind you.' : 'Click to look around. Walk up to a book, a door or a picture, then click it or press E. WASD walks. A mirror hangs behind you.', 6500, true); }
   setTimeout(worldQuiet, 350);   // the library is built from here on, in small steps
 }
-function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: near && near[3] != null ? near[3] : -0.02 }); lobStill(); }
-// where he stands, for the saved state: on the floor and by himself. Back in again he stands there (front.js, first-app.js)
-const lobHere = () => (LOB.on || LOB.kept) && LOB.me.y < 0.02 && !LOB.sit ? [LOB.me.x, LOB.me.z, LOB.me.yaw, LOB.me.pitch].map(v => +v.toFixed(3)) : undefined;
-const lobAgain = s => { const a = s && s.lobAt, B = LOBBY.BOUNDS; return !LOB.built && Array.isArray(a) && a.length === 4 && a.every(Number.isFinite) && a[0] * 100 > B.x0 && a[0] * 100 < B.x1 && a[1] * 100 > B.z0 && a[1] * 100 < B.z1 ? a : undefined; };
+function lobSpawn(near) { const s = near || LOBBY.SPAWN[0]; Object.assign(LOB.me, { x: s[0], y: 0, z: s[1], yaw: near ? near[2] || 0 : 0, pitch: -0.02 }); lobStill(); }
 function worldQuiet() { if (START.done || worldP || !LOB.on) return; worldGo(true); }
 const lobFade = v => { const f = $('lobFade'); f.style.opacity = v; return new Promise(r => setTimeout(r, v ? 230 : 0)); };
 // ---------- leaving: something sets a place in the library (teleport), or a door leads back to where st still is ----------
@@ -130,9 +126,18 @@ let lobFace = null;
 function lobDrawing() { // the page on the easel: rings, drawn with letters
   if (lobFace) return lobFace; const S = ' .:-=+*#%@'; return lobFace = Array.from({ length: 40 }, (_, y) => Array.from({ length: 80 }, (_, x) => { const u = (x - 39.5) / 40, v = (y - 19.5) / 20, r = Math.hypot(u, v), a = Math.atan2(v, u); if (r > 0.97) return ' '; const k = 0.5 + 0.5 * Math.sin(r * 15 - a * 3); return S[Math.max(0, Math.min(9, Math.round(k * k * (1.1 - 0.5 * r) * 9)))]; }).join(''));
 }
-function lobText(q) { const k = q.key, t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
+// ---------- the dictionaries: which language stands in which place of their case. Every continent begins on a shelf of its own where there is room for that, its name on the shelf's edge ----------
+const LOBDICT = { at: null, edges: null };
+function lobDicts() { // place -> language
+  if (LOBDICT.at) return LOBDICT.at; const { ROWS, PER } = LOBBY.DICTS, N = ROWS * PER, L = DICT.langs(), of = p => L.filter(l => l.part === p).sort((a, b) => a.name.localeCompare(b.name)), G = [['Europe', 'North America'], ['Asia', 'South America'], ['Africa', 'Oceania', 'Old languages']], at = new Array(N).fill(null), begins = [], rows = G.reduce((n, g) => n + Math.ceil(g.reduce((m, p) => m + of(p).length, 0) / PER), 0) <= ROWS; let i = 0;
+  for (const g of G) { if (rows) i = Math.ceil(i / PER) * PER; for (const p of g) { const M = of(p); if (!M.length) continue; if (i < N) begins.push([i, p]); for (const l of M) { if (i < N) at[i] = l; i++; } } } if (i > N) at[N - 1] = { more: true, name: 'All languages' };
+  LOBDICT.edges = Array.from({ length: ROWS }, (_, k) => { const E = begins.filter(b => b[0] >= k * PER && b[0] < (k + 1) * PER).map(b => [b[0] - k * PER, b[1]]), before = begins.filter(b => b[0] < k * PER).pop(); if (before && at[k * PER] && (!E.length || E[0][0] > 3)) E.unshift([0, before[1]]); return E; }); return LOBDICT.at = at;
+}
+function lobDictName(n) { const l = lobDicts()[n]; if (!l) return {}; const m = /^(.+?) \((.+)\)$/.exec(l.name) || (l.name.length > 11 && /^(\S+) (\S+)$/.exec(l.name)); return m ? { a: m[1], a2: m[2] } : { a: l.name }; }
+function lobDictEdge(k) { lobDicts(); const i = +k[2], half = k[3] === 'b' ? 1 : 0, P = LOBBY.DICTS.PER / 2; return { names: LOBDICT.edges[i].filter(e => (e[0] >= P) === !!half).map(e => [(e[0] - half * P) / P, e[1]]) }; }
+function lobText(q) { const k = q.key; if (/^dn\d+$/.test(k)) return lobDictName(+k.slice(2)); if (/^de\d[ab]$/.test(k)) return lobDictEdge(k); const t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
 function lobSigns(all) { // draws again what has changed
-  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
+  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows, x.a2, x.names]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
 function lobClock(force) { // the wall clock and the day under it, once a minute of the library's time
   const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
@@ -219,6 +224,8 @@ function lobHit(nx, ny) { // the box a line of sight meets first. nx, ny: a poin
 function lobWhat(r) { // { title, acts, x }
   if (!r) return null; const p = r.p, t = LOB.B.things.find(q => q.id === p.id);
   if (p.what === 'book') { const x = LOB.put.get(p.slot.no); return x && { title: x.slip, x, acts: lobBook(x), near: 3.0, d: p.slot.lie ? 0.95 : 0.95 }; }
+  if (p.what === 'dict') { const l = lobDicts()[p.n], D = BabelDict; if (!l) return { title: t.name, acts: [], near: 0, d: 1.5, walk: true }; if (l.more) return { title: 'All languages', acts: [['See them', () => D.list()]], near: 2.4, d: 1.1 };
+    return { title: D.title(l), sub: BM.fmtInt(l.words) + ' words', acts: [['Open', () => DICT.canOpen(l.code) ? D.read(l.code) : D.lang(l.code)], ['Find a word, volumes', () => D.lang(l.code)], ['Go there', () => D.walk(l.code)], ['All languages', () => D.list(l.part)]], near: 2.4, d: 1.1 }; }
   if (p.what === 'door') { const k = p.key, name = k === 'next' ? wallNext() : t ? t.name : k; return { title: name, sub: lobSub(k), acts: k === 'last' && !START.been || k === 'next' && !wallMore() ? [] : [[k === 'marks' ? 'Show them' : 'Go through', () => lobDoor(k)]], door: k }; }
   if (p.what === 'edge') { return { title: p.text, sub: START.done ? '' : 'Getting ready', acts: [['Go there', () => { lobKeep(); if (p.book) quickBook(p.book, 0); else quickGo(p.row, p.col, 0); }]], near: 4.2, d: 2.6 }; }
   if (p.what === 'desk') return { title: t.name, acts: [['Use', () => { if (p.key === 'find') openSheet('finder'); else lobType(); }]] };

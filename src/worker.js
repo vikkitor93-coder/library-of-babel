@@ -140,6 +140,47 @@ function oldPlace(m) {
   return { f: now.floor, s: now.seg, steps, plain: plainSteps };
 }
 
+// ---------- search inside a book ----------
+// The letters of the book in one long string, without its blanks, and the place of each letter. A passage is looked for in the same form, and only then are the blanks between its letters
+// compared: at the end of a line (a page, too) a word may go on or a new one begin, so both count there. So one rule serves a book of noise, a found text whose lines are cut anywhere, and a
+// text set in lines. how: 0 = small letters, 1 = the letters as they are, 2 = small letters without the second one of ae, oe, ue, aa where the text itself has a single letter (soft: the places
+// of those, in order)
+// own: words that stand on the page as marks in other letters (ownletters.js): from A[i] to B[i], to be read as W[i], or as V[i] with the bare letters. Such a word is found as a whole
+const seekBooks = new Map(); let seekIdx = [];
+const LOW = Uint8Array.from({ length: 95 }, (_, c) => c >= 33 && c <= 58 ? c + 64 : c + 32), PLAIN = Uint8Array.from({ length: 95 }, (_, c) => c + 32);
+function seekIndex(key, how) {
+  const id = key + '|' + how, had = seekIdx.find(x => x.id === id); if (had) return had;
+  const B = seekBooks.get(key), C = B.C, soft = how === 2 && B.soft || [], own = how !== 1 && B.own || { A: [] }, low = how === 1 ? PLAIN : LOW, L = new Uint8Array(N), P = new Uint32Array(N), G = new Uint8Array(N), E = new Map(), edge = B.cut ? 1 : 2;
+  // G: what stands between a letter and the next: 0 = nothing, 1 = blanks, 2 = the end of a line, which may be either (not in a book whose lines end where words end: cut; after a double dash also
+  // when the line stops short: such words are cut there). E: where a letter ends that is more than one place long
+  let n = 0, k = 0, w = 0, end = -1, i = 0, nextSoft = soft.length ? soft[0] : -1, nextOwn = own.A.length ? own.A[0] : -1;
+  while (i < N) for (let col = i % BM.COLS; col < BM.COLS; col++, i++) {
+    const c = C[i]; if (c === 0) continue; if (i === nextSoft) { k++; nextSoft = k < soft.length ? soft[k] : -1; if (n) E.set(n - 1, i + 1); end = i + 1; continue; }
+    if (n) G[n - 1] = i === end ? col === 0 ? edge : 0 : n > 1 && L[n - 1] === 45 && L[n - 2] === 45 && end - 1 - (end - 1) % BM.COLS !== i - col ? 2 : 1;
+    if (i !== nextOwn) { P[n] = i; L[n++] = low[c]; end = i + 1; continue; }
+    const e = own.B[w], q = how === 2 ? own.V[w] : own.W[w]; w++; nextOwn = w < own.A.length ? own.A[w] : -1; for (let j = 0, m = 0; j < q.length; j++) { let x = q.charCodeAt(j); if (x === 32) { G[n - 1] = 1; continue; } if (x >= 65 && x <= 90) x += 32; if (m++ && q.charCodeAt(j - 1) !== 32) G[n - 1] = 0; E.set(n, e); P[n] = i; L[n++] = x; } end = e; col += e - i - 1; i = e - 1;
+  }
+  const x = { id, n, G, E, P: n < N / 2 ? P.slice(0, n) : P, s: new TextDecoder('latin1').decode(L.subarray(0, n)) }; seekIdx = [x].concat(seekIdx).slice(0, 2); return x;
+}
+const seekWord = c => c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122;
+// f: { q: the letters, gap: after which of them (numbers from 0, in order) a blank stands }
+function seekIn(x, f, words, out) {
+  const q = f.q, m = q.length, W = new Uint8Array(m), G = x.G; let last = -1; for (const g of f.gap) W[g] = 1;
+  for (let i = x.s.indexOf(q); i >= 0;) {
+    let ok = true; for (let j = 0; ok && j < m - 1; j++) { const g = G[i + j]; ok = g === 2 || g === W[j]; }
+    if (ok && words) ok = !(i > 0 && seekWord(x.s.charCodeAt(i)) && seekWord(x.s.charCodeAt(i - 1)) && G[i - 1] === 0) && !(i + m < x.n && seekWord(x.s.charCodeAt(i + m - 1)) && seekWord(x.s.charCodeAt(i + m)) && G[i + m - 1] === 0);
+    if (ok && x.P[i] >= last) { last = x.E.get(i + m - 1) || x.P[i + m - 1] + 1; out.push(x.P[i], last); } i = x.s.indexOf(q, ok ? i + m : i + 1);
+  }
+}
+function seekAll(m) {
+  const all = [], one = []; for (const f of m.forms) { if (!f.q) continue; const o = []; seekIn(seekIndex(m.key, m.exact ? 1 : f.soft ? 2 : 0), f, m.words, o); if (o.length) one.push(o); }
+  if (one.length < 2) return Uint32Array.from(one[0] || []);
+  for (const o of one) for (let i = 0; i < o.length; i += 2) all.push([o[i], o[i + 1]]); all.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const out = []; let end = -1; for (const [s, e] of all) if (s >= end) { out.push(s, e); end = e; } return Uint32Array.from(out);
+}
+// the words around a hit: [before, itself, after]
+function seekAround(C, s, e) { const t = (a, b) => BM.textOf(C, Math.max(0, a), Math.min(N, b)).replace(/ +/g, ' '); return [t(s - 60, s), t(s, Math.min(e, s + 160)), t(e, e + 120)]; }
+
 let LAY = BM.DEF; // current library layout (shelves, books per shelf)
 function setLayout(L) { if (L && L.shelves > 0 && L.perShelf > 0) LAY = { shelves: L.shelves | 0, perShelf: L.perShelf | 0 }; }
 function coordsOk(c) { return c && Number.isInteger(c.side) && c.side >= 0 && c.side < 2 && c.shelf >= 0 && c.shelf < LAY.shelves && c.vol >= 0 && c.vol < LAY.perShelf; }
@@ -226,6 +267,12 @@ self.onmessage = function (e) {
       case 'pow10': post({ id, ok: true, v: p10(m.k) }); return;
       case 'occ': { // every place a passage occurs in a book
         const s = BM.textOf(m.content, 0, N), out = []; let i = s.indexOf(m.p); while (i >= 0 && out.length < 200) { out.push([i, i + m.p.length]); i = s.indexOf(m.p, i + 1); } post({ id, ok: true, runs: out }); return; }
+      case 'seek': { // search in a book: m.key names it; the first time also content (or c, its place); forms: see seekIn. Without forms: only get ready. snips: for so many hits also the words around them; around: only the words around these places
+        if (m.content || m.c) { let C = m.content; if (!C) { const A = BM.coordsToAddr(m.c, LAY); if (!A) { post({ id, ok: false, beyond: true, error: 'Beyond the end of the library' }); return; } C = BM.scramble(A); } seekBooks.delete(m.key); seekBooks.set(m.key, { C, soft: m.soft || null, cut: !!m.cut, own: m.own || null }); while (seekBooks.size > 12) seekBooks.delete(seekBooks.keys().next().value); seekIdx = seekIdx.filter(x => x.id.split('|')[0] !== m.key); }
+        const B = seekBooks.get(m.key); if (!B) { post({ id, ok: true, need: true }); return; } if (m.around) { post({ id, ok: true, snip: m.around.map(q => seekAround(B.C, q[0], q[1])) }); return; } if (!m.forms) { seekIndex(m.key, 0); post({ id, ok: true }); return; }
+        const t0 = performance.now(), hits = seekAll(m), snip = []; for (let i = 0; i < Math.min(m.snips || 0, hits.length / 2); i++) snip.push(seekAround(B.C, hits[2 * i], hits[2 * i + 1])); post({ id, ok: true, hits, snip, ms: performance.now() - t0 }, [hits.buffer]); return;
+      }
+      case 'seekEnd': seekBooks.clear(); seekIdx = []; post({ id, ok: true }); return;   // the search is shut: its strings go
       case 'goto': { // the exact place for a wanted floor and segment: snapped to the library's edge (snapF, snapS: +1 / -1) or, when it does not exist, moved to the nearest edge
         let f = BM.sNorm(m.f), sg = BM.sNorm(m.s), moved = '';
         const has = (a, b) => !!a && !!b && !!BM.coordsToAddr({ side: 0, shelf: 0, vol: 0, floor: a, seg: b }, LAY), huge = n => ({ neg: n < 0, d: new Uint8Array(N).fill(94) });
