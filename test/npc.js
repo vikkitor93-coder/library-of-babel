@@ -39,7 +39,7 @@ const perfOnly = process.argv.includes('--perf');
           last.set(k, [ax, ay, wz, near]); seen++;
           if (near && e.state && e.state.pose !== 'walk') { // books stay in the hands
             const bk = P[15]; bk.getMatrixAt(e.idx, mb); if (Math.abs(mb.determinant()) > 1e-9) { bookN++; const hl = new THREE.Matrix4(), hr = new THREE.Matrix4(); P[7].getMatrixAt(e.idx, hl); P[8].getMatrixAt(e.idx, hr); const mid = new THREE.Vector3().setFromMatrixPosition(hl).add(new THREE.Vector3().setFromMatrixPosition(hr)).multiplyScalar(0.5); if (mid.distanceTo(new THREE.Vector3().setFromMatrixPosition(mb)) > 0.12) bookBad++; }
-            const cb = P[17]; cb.getMatrixAt(e.idx, mb); if (Math.abs(mb.determinant()) > 1e-9 && !e.state.thrown && !(e.state.s && e.state.s.toss && e.state.m >= e.state.s.tRel)) { const hr = new THREE.Matrix4(); P[8].getMatrixAt(e.idx, hr); if (new THREE.Vector3().setFromMatrixPosition(hr).distanceTo(new THREE.Vector3().setFromMatrixPosition(mb)) > 0.01) cbookBad++; }
+            const cb = P[17]; cb.getMatrixAt(e.idx, mb); if (Math.abs(mb.determinant()) > 1e-9 && !(e.state.s && e.state.s.toss && e.state.m >= e.state.s.tRel)) { const hr = new THREE.Matrix4(); P[8].getMatrixAt(e.idx, hr); if (new THREE.Vector3().setFromMatrixPosition(hr).distanceTo(new THREE.Vector3().setFromMatrixPosition(mb)) > 0.01) cbookBad++; }
           } } } };
     const fallWin = async (t0, nf) => { B.teleport(B.BM.S(0), B.BM.S(0), 0, null, t0); await ready(); s.x = 30; s.z = -(B.railZ() - 3); s.y = 1; s.time = t0; const last = new Map();
       for (let f = 0; f < nf; f++) { s.time = t0 + f / 60; B.sim(1, 0, 0); const cam = NPCDev.cam; cam.position.set(s.x, s.y + 1.62, s.z); cam.rotation.set(-1.0, s.yaw, 0); B.npcRender(); frames++;

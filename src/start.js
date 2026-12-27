@@ -39,12 +39,12 @@ let worldP = null;
 function worldGo(quiet) {
   if (!quiet) { START.want = true; document.body.classList.remove('infront'); if (START.done) return worldShow(); startWay(); } if (worldP) return worldP; START.busy = true;
   return worldP = (async () => {
-    const tm = LK.times; startSay('Building the galleries…'); await startPause(); LK.load(); await Promise.race([LK.ready, new Promise(r => setTimeout(r, 6000))]); tm.images = Math.round(performance.now());
+    const tm = LK.times; startSay('Building the galleries…'); await startPause(); LK.load(); if (window.BabelKeep && !BabelKeep.here) startSay('Fetching the pictures…'); await LK.art(); startSay('Building the galleries…'); await Promise.race([LK.ready, new Promise(r => setTimeout(r, 6000))]); tm.images = Math.round(performance.now());
     startMark('starting 3D'); if (!renderer && !init3D()) { START.done = true; START.busy = false; LS.set('starting', null); worldShow(); return; }
     if (LK.quality === 'Safe' || /[?&]safe=1/.test(location.search)) goSafe('asked for', true); await bootWorld(); tm.world = Math.round(performance.now());
     setPlace(st.floor, st.seg, st.recipe); ensureSafe(); syncHeld(); booksChanged(); await LK.warm(startSay); await bootDone(); tm.in = Math.round(performance.now()); redrawAllTex();
     START.done = true; START.busy = false; if (START.want) worldShow();
-  })().catch(e => { logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
+  })().catch(e => { logError('The library could not be built: ' + e.message); START.busy = false; START.failed = true; FP.placeDown(); if (LOB.on) toast('The library could not be built: ' + e.message, 6000); startSay('Something went wrong while building. Try the simplest picture.'); startWay(true); });
 }
 function worldShow() { startWay(null); if (FP.on || !START.want) return; if (LOB.on) { lobOut(); return; } START.been = true; $('loading').classList.add('hidden'); setTimeout(() => { if (!FP.on && START.done) $('loading').classList.add('gone'); }, 900); updateHud(true); if (scene3) startGoing(); startLoop(); }
 // the two buttons under the picture while he waits: back to the front page, and the simplest picture

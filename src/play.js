@@ -192,7 +192,7 @@ function rayLib(rc) {
 }
 function isHiddenInst(m, i) { return hiddenInst.some(x => x[0] === m && x[1] === i); }
 function overlayEntryOf(obj) { let x = obj; while (x && !x.userData.entry) x = x.parent; return x ? x.userData.entry : null; }
-const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => BabelRuleBoard.words() || 'The board is empty.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
+const TAGMSG = { clock: () => 'The clock says ' + clockStr(st.time) + '. ' + dayStr(st.time) + '.', sign: () => dayStr(st.time) + '.', rules: () => 'The board is empty.', kiosk: () => 'Food kiosk. Think of any food and it appears.', fountain: () => 'A drinking fountain. The water is cold.', bed: () => 'A neatly made bed: mattress, fitted sheet, pillow, blanket and a folded smock.', bath: () => 'The bathroom: shower, sink, toilet, and a full-length mirror opposite the sink.', stairs: () => 'The stairwell. Up and down to the same place on every floor.', door: () => 'The bedroom: seven beds along the right-hand wall.' };
 
 // =====================================================================
 // loop: fixed time step
@@ -465,10 +465,8 @@ function openSheet(id) {
   if (input.mouseLook) stopMouseLook();
   updateHud(false); syncBack();
 }
-function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { wdShut(); WD.page = false; skClose(); if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
+function hideSheet(id) { $(id).classList.add('hidden'); if (id === 'shelf') call('stopPeek', {}).catch(() => {}); if (id === 'reader') { if (RV.on) flowWhere(); flowForget(); st.book = null; saveSoon(); frontAfterRead(); } }
 function goBack() {
-  if (navStack[navStack.length - 1] === 'reader' && (wdShut() || skBackKey())) return true;   // the card of a word goes first, then a search in the open book
-  if (navStack[navStack.length - 1] === 'guide' && gdUpOne()) return true;   // the guide: one of its pages up (guide.js)
   const id = navStack.pop(); if (!id) return false; hideSheet(id);
   const prev = navStack[navStack.length - 1]; if (prev) $(prev).classList.remove('hidden');
   updateHud(false); syncBack(); if (prev === 'map') requestAnimationFrame(drawMapAny); return true;

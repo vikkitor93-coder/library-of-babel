@@ -1,7 +1,7 @@
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0', RELEASE = '36';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
+const VERSION = '1.0.0', RELEASE = '35';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,7 +42,7 @@ let seed = Number(params.get('seed')) || LS.get('seed', 0) || ((Math.random() * 
 LS.set('seed', seed);
 let uiRand = BM.mulberry(seed ^ 0x5eed);
 const nextSeed = () => (uiRand() * 2 ** 32) >>> 0;
-const T = Object.assign({ speed: 1.5, fov: 72, pr: 1.25, segR: 3, floorR: 4, timeScale: 60, segRAuto: true, glowOn: true, glowColor: '#6fd3ff', sound: true, speedLines: true, people: true, sens: 1, gyro: false, maxBooks: 8, bookKg: 2 }, LS.get('tweaks', {}));
+const T = Object.assign({ speed: 1.5, fov: 72, pr: 1.25, segR: 3, floorR: 4, timeScale: 60, segRAuto: true, glowOn: true, glowColor: '#6fd3ff', sound: true, speedLines: true, sens: 1, gyro: false, maxBooks: 8, bookKg: 2 }, LS.get('tweaks', {}));
 if (T.segR > 16) T.segR = 4; if (T.floorR > 16) T.floorR = 6;
 
 // ---------- state ----------
@@ -145,7 +145,7 @@ function stepPlace(df, ds) {
 // ---------- persistence ----------
 let saveT = 0;
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 600); }
-function snapshotState(own) { const P = SPEED.keep ? SPEED.keep.st : st; /* the speed test stands elsewhere, at another hour */ return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: FF.on && !FF.anchored ? ffPlaceNow().rec : st.recipe, pose: { x: +P.x.toFixed(3), y: +P.y.toFixed(3), z: +P.z.toFixed(3), yaw: +P.yaw.toFixed(4), pitch: +P.pitch.toFixed(4) }, time: Math.floor((SPEED.keep ? P.time : BabelTime.own()) * 100) / 100, fly: st.fly, been: !!START.been, lob: LOB.on || FP.on && FP.goal === 'lobby', ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
+function snapshotState(own) { const P = SPEED.keep ? SPEED.keep.st : st; /* the speed test stands elsewhere, at another hour */ return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: FF.on && !FF.anchored ? ffPlaceNow().rec : st.recipe, pose: { x: +P.x.toFixed(3), y: +P.y.toFixed(3), z: +P.z.toFixed(3), yaw: +P.yaw.toFixed(4), pitch: +P.pitch.toFixed(4) }, time: Math.floor((SPEED.keep ? P.time : BabelTime.own()) * 100) / 100, fly: st.fly, been: !!START.been, lob: LOB.on || FP.on && FP.goal === 'lobby', lobAt: lobHere(), ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
 function elsewhere(c) { if (c.floor === st.floor && c.seg === st.seg) return undefined; const [df, ds] = offsetOf(c); return !df && !ds ? undefined : c.r || (isFinite(df) && isFinite(ds) ? recipeAt(df, ds) : undefined); }   // the place of a book that does not belong here
 function saveNow() { LS.set('state', snapshotState(true)); }   // the books you carry have their own entry (carry.js)
 window.addEventListener('pagehide', saveNow);
@@ -229,7 +229,7 @@ $('bMenu').onclick = () => {
   $('seedLine').textContent = 'Seed ' + seed + ' · version ' + VERSION;
   $('totExp').textContent = BM.fmtInt(Math.floor(BM.N * BM.LOG10_95));
   const L = G.layout; document.querySelectorAll('.lPer').forEach(e => e.textContent = BM.fmtInt(2 * L.shelves * L.perShelf)); document.querySelectorAll('.lBooks').forEach(e => e.textContent = BM.fmtInt(L.perShelf)); document.querySelectorAll('.lShelves').forEach(e => e.textContent = L.shelves); document.querySelectorAll('.lSide').forEach(e => e.textContent = BM.fmtInt(L.shelves * L.perShelf)); $('edgeFacts').textContent = edgeFacts();
-  $('sGlow').checked = !!T.glowOn; $('sGlowC').value = T.glowColor; $('sSound').checked = !!T.sound; $('sLines').checked = !!T.speedLines; $('sPeople').checked = T.people !== false; $('sGyro').checked = !!T.gyro; $('sSens').value = T.sens || 1;
+  $('sGlow').checked = !!T.glowOn; $('sGlowC').value = T.glowColor; $('sSound').checked = !!T.sound; $('sLines').checked = !!T.speedLines; $('sGyro').checked = !!T.gyro; $('sSens').value = T.sens || 1;
   renderBookmarks(); openSheet('menu');
 };
 async function copyBig(s, what) {
@@ -247,7 +247,6 @@ $('copySheet').querySelector('[data-close]').onclick = () => goBack();
 function setGlow(on, colr) { if (on != null) T.glowOn = on; if (colr) T.glowColor = colr; LS.set('tweaks', T); refreshGlows(); }
 $('sGlow').onchange = () => setGlow($('sGlow').checked); $('sGlowC').onchange = () => setGlow(null, $('sGlowC').value);
 $('sLines').onchange = () => { T.speedLines = $('sLines').checked; LS.set('tweaks', T); };
-$('sPeople').onchange = () => setPeople($('sPeople').checked);
 $('sSound').onchange = () => { T.sound = $('sSound').checked; LS.set('tweaks', T); if (T.sound) audioWake(); soundApply(); };
 $('sGyro').onchange = () => setGyro($('sGyro').checked);
 $('sSens').oninput = () => { T.sens = +$('sSens').value; LS.set('tweaks', T); };
@@ -413,8 +412,9 @@ async function boot(hot) {
   tm.place = Math.round(performance.now());
   if (FP.on && saved && saved.book) FP.pend = saved.book;
   tm.ready = Math.round(performance.now()); updateHud(true);
-  if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; if (FP.direct) directGo(saved); else worldGo(); }
+  if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; if (again && saved.lob) FP.direct = 'last'; if (FP.direct) directGo(saved); else worldGo(); }
   window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => snapshotState());
 }
-if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(d => boot(d)); else boot(window.claude && window.claude.hot && window.claude.hot.data || null);
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(d => boot(d)); else boot(window.claude && window.claude.hot && window.claude.hot.data || window.BabelKeep && BabelKeep.carried && BabelKeep.carried.state || null);
+if (window.BabelKeep) BabelKeep.game = true;   // the last line: all of this script has run (keep.js)
 })();

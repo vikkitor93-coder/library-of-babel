@@ -41,11 +41,8 @@ const look = ([min, tap]) => {
       z = document.getElementById('fhWrite').getBoundingClientRect(), share = (z.right - a.left) / W; if (share < 0.62) bad.push('the group is only ' + px(share * 100) + ' % of the width'); }
   return bad;
 };
-// how much of a card its label leaves to the picture, in per cent: the two cards, and the way back with the picture of the last place
-const LEAST = 58, shares = () => { const out = {}; for (const [id, l] of [['fpLobby', '.fsign'], ['fpBooks', '.fsign'], ['fpIn', '#fhSign']]) { const c = document.getElementById(id), s = c.querySelector(l); if (id === 'fpIn' && !document.getElementById('loading').classList.contains('back')) continue;
-  const a = c.getBoundingClientRect(), r = s.getBoundingClientRect(); out[id] = Math.round((1 - Math.min(r.height, a.height) / a.height) * 100); const lines = [...s.querySelectorAll('b,small')].filter(e => e.offsetWidth).map(e => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.bottom))).size; }); if (id !== 'fpIn' && Math.max(...lines) > 1) out[id + ' lines'] = lines; } return out; };
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errs = [], table = [], why = [], scrolls = [], scrolled = [];
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errs = [], scrolls = [], scrolled = [];
   for (const touch of [true, false]) {
     const c = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, timezoneId: 'UTC' }), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route('**/*', route);
     await p.addInitScript(() => { window.__forcePR = 0.5; localStorage.setItem('babel.look2.quality', '"Low"'); }); await p.goto('http://app.test/'); await p.waitForFunction(() => window.FP && FP.ready, null, { timeout: 150000 });
@@ -61,15 +58,12 @@ const LEAST = 58, shares = () => { const out = {}; for (const [id, l] of [['fpLo
         if (o.text) await p.evaluate(bigger, o.text); await p.waitForTimeout(60);
         // a very small screen (or very large letters on a small one): the smaller limits
         const k = o.text || 1, tiny = w <= 300 || h <= 420 || h / k < 420, bad = await p.evaluate(look, [tiny ? 12 : h >= 1000 && w >= 1600 ? 16 : 13, tiny ? 36 : 44]), far = await p.evaluate(() => { const e = document.getElementById('fh'); return [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]; }); if (far[0] > 1 || far[1] > 1) scrolled.push(n + ' (' + Math.max(...far) + ')');
-        const sh = await p.evaluate(shares); table.push([Math.min(sh.fpLobby, sh.fpBooks, sh.fpIn || 100), n + ' ' + ['fpLobby', 'fpBooks', 'fpIn'].filter(i => i in sh).map(i => sh[i]).join('/')]); for (const id of ['fpLobby', 'fpBooks', 'fpIn']) { if (sh[id] < LEAST) bad.push(id + ': its picture keeps only ' + sh[id] + ' %'); if (sh[id + ' lines']) bad.push(id + ' has a name of two lines'); }
-        ok(n, !bad.length, bad.slice(0, +process.env.N || 6).join('; ') + (bad.length > (+process.env.N || 6) ? ' +' + (bad.length - (+process.env.N || 6)) : '')); if (bad.length) { scrolls.push(n); why.push(n + ': ' + bad[0]); }
+        ok(n, !bad.length, bad.slice(0, +process.env.N || 6).join('; ') + (bad.length > (+process.env.N || 6) ? ' +' + (bad.length - (+process.env.N || 6)) : '')); if (bad.length) scrolls.push(n);
         if (SHOTS && PICS.includes(name(s))) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, (back ? 'back ' : 'first ') + name(s) + '.png'), scale: 'css' }); }
       }
     }
     await c.close();
   }
-  if (process.env.V) console.log('the picture\u2019s share of a card in %, lobby/books/way back: ' + table.map(x => x[1]).join(', ')); else console.log('least share of the picture, lobby/books/way back in %: ' + table.sort((a, b) => a[0] - b[0]).slice(0, 7).map(x => x[1]).join(', '));
   ok('no errors', !errs.length, errs.slice(0, 3).join(' / '));
-  for (let i = 0, w = why.join(' | '); i < Math.min(w.length, 760); i += 190) console.log(w.slice(i, i + 190));   // the end of a log is all that a run on GitHub shows
   await b.close(); console.log('the page scrolls at ' + scrolled.length + (scrolled.length ? ', by px: ' + scrolled.join(', ') : '')); console.log(scrolls.length ? 'sizes that do not fit (' + scrolls.length + '): ' + scrolls.join(', ') : 'every size fits'); console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error('FAILED', e); process.exit(2); });

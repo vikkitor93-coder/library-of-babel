@@ -60,7 +60,7 @@ function slotState(si, fi, side, shelf, vol) {
 }
 // the same for a place given by its floor and segment (the shelf panel)
 function slotOf(c, vol) { const [df, ds] = offsetOf(c); return Math.abs(df) <= 1 && Math.abs(ds) <= 1 ? slotState(ds, df, c.side, c.shelf, vol) : {}; }
-const gapText = (q, vol) => 'Empty. Book ' + BM.fmtInt(vol + 1) + ' is out.' + (q.who ? q.who.fell ? ' ' + q.who.p.name + ' threw it into the chasm.' : q.who.thrown && q.who.lying ? ' ' + q.who.p.name + ' threw it on the floor.' : q.who.lying ? ' ' + q.who.p.name + ' left it on the floor.' : ' ' + q.who.p.name + ' is reading it.' : '');
+const gapText = (q, vol) => 'Empty. Book ' + BM.fmtInt(vol + 1) + ' is out.' + (q.who ? q.who.lying ? ' ' + q.who.p.name + ' left it on the floor.' : ' ' + q.who.p.name + ' is reading it.' : '');
 
 // ---------- the books you carry ----------
 const CARRY = { list: [], cur: 0 };   // cur: the one in your hand (food or another thing goes in the hand instead: then all books are on your arm)
@@ -88,7 +88,7 @@ function takeBook(c) { // off the shelf into your arms: the book that belongs th
   const e = entryAt(b0.floor, b0.seg, b0.side, true, b0.r), at = isSlot(b0.shelf, b0.vol), i = e.strays.findIndex(at); let b = b0;
   if (i >= 0) b = e.strays.splice(i, 1)[0].book; else e.out.push({ side: b0.side, shelf: b0.shelf, vol: b0.vol });
   holes(e); relIndex(); addBook(b); booksChanged(); recEvent('take', b.vol);
-  toast(CARRY.list.length > 1 ? 'You take ' + bookNo(b) + '. You carry ' + CARRY.list.length + ' books.' : 'You take ' + bookNo(b) + '.'); return true;
+  toast(CARRY.list.length > 1 ? 'You take ' + bookNo(b) + '. You carry ' + CARRY.list.length + ' books.' : 'You take ' + bookNo(b) + '. (Rule 3 says not to.)'); return true;
 }
 function putBookBack(b) { // into its own place, which is empty
   const e = entryAt(b.floor, b.seg, b.side, false); if (e) { e.out = e.out.filter(g => !isSlot(b.shelf, b.vol)(g)); holes(e); }
@@ -203,7 +203,7 @@ function putAtFeet(b, i) { // one of your books on the floor (or the counter) in
 }
 
 // ---------- books as things you see: one shape for all of them, one draw per material ----------
-let BKP = null; const LOOSE = { set: null, dirty: true, n: 0, warm: 3 }, HAND = { g: null, set: null, thing: null, of: null, n: 0, warm: 3, K: 0.25 };
+let BKP = null; const LOOSE = { set: null, dirty: true, n: 0 }, HAND = { g: null, set: null, thing: null, of: null, n: 0, warm: 3, K: 0.25 };
 function bookParts() { return BKP || (BKP = GEO.items.book().map(p => ({ geo: occOf(p.geo), mat: matFor({ color: p.color, tex: p.finish, text: '', params: {}, mat: { rough: p.rough, metal: p.metal, emissive: p.emissive, emi: p.emi, opacity: p.opacity } }, { flat: p.flat, loose: true }).m }))); }
 function bookSet(cap) { // up to cap books; the parts share one list of places
   const g = new THREE.Group(), at = new THREE.BufferAttribute(new Float32Array(cap * 16), 16); at.setUsage(THREE.DynamicDrawUsage);
@@ -222,11 +222,9 @@ function shadeMesh(cap) {
 function shadeAt(x, y, z, ry) { const b = y - BH, H = G.floorH, up = b - Math.round(b / H) * H, m = LOOSE.shade; if (Math.abs(up) > 0.05 || m.count >= LOOSE.set.cap) return; m.setMatrixAt(m.count++, _bm.compose(_c1.set(x, b + 0.003, z), flatQ(ry, 1, _q1), _one)); }
 function looseDraw() { // the books lying about near here, and those in the air
   if (!overlay || !scene3) return; LOOSE.dirty = false; const L = []; for (const e of CELLS.values()) if (Math.abs(e.ds) <= 1 && Math.abs(e.df) <= 14) for (const it of e.items) if (it.kind === 'book' && (Math.abs(e.df) <= 6 || !it.rest)) L.push(it, e);
-  const left = NB.out.filter(b => b.lying), m = L.length / 2, n = m + left.length; if (!n && !LOOSE.set && !LOOSE.warm) return; if (!LOOSE.set || LOOSE.set.cap < n) { if (LOOSE.set && LOOSE.set.g.parent) LOOSE.set.g.parent.remove(LOOSE.set.g); if (LOOSE.shade) LOOSE.shade.geometry.dispose(); LOOSE.set = bookSet(Math.max(64, n * 2)); LOOSE.shade = shadeMesh(LOOSE.set.cap); LOOSE.set.g.add(LOOSE.shade); }
-  LOOSE.shade.count = 0; if (n) LOOSE.warm = 0;
+  const left = NB.out.filter(b => b.lying), m = L.length / 2, n = m + left.length; if (!n && !LOOSE.set) return; if (!LOOSE.set || LOOSE.set.cap < n) { if (LOOSE.set && LOOSE.set.g.parent) LOOSE.set.g.parent.remove(LOOSE.set.g); if (LOOSE.shade) LOOSE.shade.geometry.dispose(); LOOSE.set = bookSet(Math.max(64, n * 2)); LOOSE.shade = shadeMesh(LOOSE.set.cap); LOOSE.set.g.add(LOOSE.shade); }
+  LOOSE.shade.count = 0;
   if (LOOSE.set.g.parent !== overlay) overlay.add(LOOSE.set.g);
-  LOOSE.set.ms.concat(LOOSE.shade).forEach(m => { m.frustumCulled = false; });
-  if (LOOSE.warm) { LOOSE.warm--; LOOSE.dirty = true; LOOSE.set.at.array.fill(0, 0, 16); LOOSE.n = 0; LOOSE.set.show(LOOSE.warm ? 1 : 0); LOOSE.shade.setMatrixAt(0, _bm.makeScale(0, 0, 0)); LOOSE.shade.count = LOOSE.warm ? 1 : 0; LOOSE.shade.visible = !!LOOSE.warm; LOOSE.shade.instanceMatrix.needsUpdate = true; return; }   // the first pictures (behind the loading screen) draw one of size 0: the first book that lands then stops nothing
   left.forEach((b, i) => { setBook(LOOSE.set, m + i, b.at[0], b.at[1], b.at[2], flatQ(b.ry, 1, _q1)); shadeAt(b.at[0], b.at[1], b.at[2], b.ry); });   // those that people left on the floor
   for (let i = 0; i < m; i++) { const it = L[i * 2], e = L[i * 2 + 1]; setBook(LOOSE.set, i, it.p[0] + e.ds * G.segLen, it.p[1] + e.df * G.floorH, it.p[2], it.q ? _q1.fromArray(it.q) : flatQ(it.ry || 0, it.up || 1, _q1)); if (it.rest) shadeAt(it.p[0] + e.ds * G.segLen, it.p[1] + e.df * G.floorH, it.p[2], it.ry || 0); }
   LOOSE.n = n; LOOSE.set.show(n); LOOSE.shade.visible = LOOSE.shade.count > 0; LOOSE.shade.instanceMatrix.needsUpdate = true;

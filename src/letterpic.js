@@ -399,7 +399,7 @@ void main(){
   // a drawing kept page by page (paint.js), as one stretch of letters
   function flat(s) { const data = new Uint8Array(s.nx * s.ny * PAGE).fill(32); for (const [k, t] of s.tiles) { const x = k & 511, y = k >> 9; if (x < s.nx && y < s.ny) data.set(t.chars, (y * s.nx + x) * PAGE); } return { nx: s.nx, ny: s.ny, data, base: 32, ver: 0 }; }
   document.head.insertAdjacentHTML('beforeend', '<style>.lpv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.lpo{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:1}</style>');
-  const api = { INKS: NAMES, STD, thick: () => INKS[ink], PAPER, INKC, print, printSoon, strip, view, layer, copy, make, warm, kitOf, forget, light, lay, levels, latest, flat, stats, core, watchers, setInk, /*@dev*/ kill: () => { for (const w of hands) if (w) w.terminate(); }, /*@/dev*/ get ink() { return ink; }, get inkVer() { return inkVer; }, get GL() { return GL; }, get alone() { return alone; }, set alone(v) { alone = v; dropHands(); }, set patience(v) { patience = v; },
+  const api = { INKS: NAMES, STD, PAPER, INKC, print, printSoon, strip, view, layer, copy, make, warm, kitOf, forget, light, lay, levels, latest, flat, stats, core, watchers, setInk, /*@dev*/ kill: () => { for (const w of hands) if (w) w.terminate(); }, /*@/dev*/ get ink() { return ink; }, get inkVer() { return inkVer; }, get GL() { return GL; }, get alone() { return alone; }, set alone(v) { alone = v; dropHands(); }, set patience(v) { patience = v; },
     get mode() { return mode; }, set mode(v) { mode = v; if (GL.state === 'off') GL.state = 'none'; for (const f of watchers) f(); } };
   window.BabelLetters = api; return api;
 })();

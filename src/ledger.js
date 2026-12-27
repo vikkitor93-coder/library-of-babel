@@ -12,8 +12,8 @@ const LEDG = {
   drag: null, ptr: new Map(), stamp: 0, mapZoom: 0, write: null, dirty: new Set(), lastDraw: 0, hereKey: '',
   W: 0.26, H: 0.355, T: 0.021, B: 0.004, G: 0.018, TAB: 0.016, K: 0.25, TILT: 0.24
 };
-const LD_PAGES = ['contents', 'here', 'map', 'doors', 'marks', 'find', 'carry', 'letters', 'draw', 'notes', 'guide', 'guide2'];
-const LD_TABS = [['Here', 1], ['Map', 2], ['Doors', 3], ['Marks', 4], ['Find', 5], ['Carry', 6], ['Letters', 7], ['Draw', 8], ['Guide', 10]];
+const LD_PAGES = ['contents', 'here', 'map', 'doors', 'marks', 'find', 'carry', 'letters', 'draw', 'notes'];
+const LD_TABS = [['Here', 1], ['Map', 2], ['Doors', 3], ['Marks', 4], ['Find', 5], ['Carry', 6], ['Letters', 7], ['Draw', 8]];
 const ledIsOpen = () => LEDG.want > 0 || LEDG.open > 0.001;
 const ledCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const ledSmooth = t => t * t * (3 - 2 * t);

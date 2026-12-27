@@ -34,10 +34,6 @@ function valSeedRaw(s, k) {
 function strSeed(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); return h >>> 0; }
 function hash01(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; }
 let _sigMemo = null;
-// the setting "People in the library". Off: nobody is there, near or far, and no book is out because of them (those you picked up stay yours).
-// NPC.off is for the moment only (the fast fall, a measurement). The dev tools can still show a single person
-const npcGone = () => !!NPC.off || (T.people === false && !NPC.demo);
-function setPeople(on) { T.people = !!on; LS.set('tweaks', T); const s = $('sPeople'); if (s) s.checked = T.people; NPC.dirty = true; npcBooks(true); if (window.FP && FP.hall) FP.hall(); }
 const NPC_MAX = 4;
 function npcRate() { return Math.min(BabelTime.rate, NPC_MAX); }   // game minutes a real second, for people
 function npcScale() { const r = npcRate(); if (r > 0) NPC.scale = Math.max(1 / 60, r); return NPC.scale || 1; }   // (time standing still: as they last were)
@@ -109,7 +105,7 @@ function pathAt(e, f, out) { // point at distance f along the entry's path (x, z
 // point the upper arm at a spot (elbow on a rail) and the forearm at another.
 const V3 = () => new THREE.Vector3(), Q4 = () => new THREE.Quaternion();
 const _v = [V3(), V3(), V3(), V3(), V3(), V3(), V3()], _qq = [Q4(), Q4(), Q4(), Q4()], _eu = new THREE.Euler(), DOWN = new THREE.Vector3(0, -1, 0), XAX = new THREE.Vector3(1, 0, 0), ONE = new THREE.Vector3(1, 1, 1);
-function newJS() { return { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, q: Array.from({ length: 11 }, Q4), book: 0, sw: 0.5, cover: 0, item: 0, fly: -1, turn: null }; }
+function newJS() { return { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, q: Array.from({ length: 11 }, Q4), book: 0, sw: 0.5, cover: 0, item: 0, fly: -1 }; }
 function actToLocal(A, x, y, z, out) { const c = Math.cos(A.yaw), s = Math.sin(A.yaw); out.set(A.x + x * c + z * s, (A.y || 0) + y, A.z - x * s + z * c); return out; }
 function resolve(spec, d, A) {
   const js = newJS(), r = spec.root || [0, d.hipH, 0], pv = _v[0];
@@ -149,13 +145,13 @@ function resolve(spec, d, A) {
   }
   return js;
 }
-function copyJS(o, a) { o.x = a.x; o.y = a.y; o.z = a.z; o.yaw = a.yaw; o.pitch = a.pitch; for (let i = 0; i < 11; i++) o.q[i].copy(a.q[i]); o.book = a.book; o.sw = a.sw; o.cover = a.cover; o.item = a.item; o.fly = -1; o.turn = null; return o; }
+function copyJS(o, a) { o.x = a.x; o.y = a.y; o.z = a.z; o.yaw = a.yaw; o.pitch = a.pitch; for (let i = 0; i < 11; i++) o.q[i].copy(a.q[i]); o.book = a.book; o.sw = a.sw; o.cover = a.cover; o.item = a.item; o.fly = -1; return o; }
 function angLerp(a, b, u) { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return a + d * u; }
 function blendJS(o, a, b, u) {
   if (u <= 0) return copyJS(o, a); if (u >= 1) return copyJS(o, b);
   o.x = a.x + (b.x - a.x) * u; o.y = a.y + (b.y - a.y) * u; o.z = a.z + (b.z - a.z) * u; o.yaw = angLerp(a.yaw, b.yaw, u); o.pitch = a.pitch + (b.pitch - a.pitch) * u;
   for (let i = 0; i < 11; i++) o.q[i].copy(a.q[i]).slerp(b.q[i], u);
-  o.book = u < b.sw ? a.book : b.book; o.sw = b.sw; o.cover = a.cover + (b.cover - a.cover) * u; o.item = u < b.sw ? a.item : b.item; o.fly = -1; o.turn = null; return o;
+  o.book = u < b.sw ? a.book : b.book; o.sw = b.sw; o.cover = a.cover + (b.cover - a.cover) * u; o.item = u < b.sw ? a.item : b.item; o.fly = -1; return o;
 }
 const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 // walking (and standing: amplitude 0): legs swing with the distance walked, so feet do not slide
@@ -168,7 +164,7 @@ function walkJS(d, o, x, y, z, yaw, phase, a) {
   o.q[3].setFromEuler(_eu.set(-0.75 * thR, 0, 0.06, 'XYZ')); o.q[4].setFromAxisAngle(XAX, 0.2 + 0.35 * k * Math.max(0, -thR / NK.AMP));
   o.q[5].setFromAxisAngle(XAX, thL); o.q[6].setFromAxisAngle(XAX, kL); o.q[7].setFromAxisAngle(XAX, thR); o.q[8].setFromAxisAngle(XAX, kR);
   o.q[9].setFromAxisAngle(XAX, -(o.pitch + thL + kL) + (c > 0 ? 0.25 * k * c : 0)); o.q[10].setFromAxisAngle(XAX, -(o.pitch + thR + kR) + (c < 0 ? -0.25 * k * c : 0));
-  o.book = 0; o.cover = 0; o.item = 0; o.fly = -1; o.turn = null; return o;
+  o.book = 0; o.cover = 0; o.item = 0; o.fly = -1; return o;
 }
 // ---------- the activities ----------
 const STAND = d => ({ root: [0, d.hipH, 0], armL: { e: [0, 0, -0.06], el: 0.2 }, armR: { e: [0, 0, 0.06], el: 0.2 } });
@@ -239,7 +235,6 @@ function approach(act, S, r, p) {
   const posts = x => { const sp = 3.2, k = Math.round((x - 0.12) / sp - 0.5); return 0.12 + sp * (k + 0.5) + (r() - 0.5) * 1.6; }; // between railing posts
   if (act === 'stand') return { x: bx(), z: S.W + 1.95 + r() * Math.max(0.1, S.R - S.W - 2.75), yaw: r() * 6.283 };
   if (act === 'read') return { x: bx(), z: S.W + 0.75, yaw: 0 };
-  if (act === 'search') return { x: bx(), z: S.W + 0.85, yaw: 0 };   // npc-throw.js
   if (act === 'readSit') return { x: bx(), z: S.W + 0.85, yaw: 0 };
   if (act === 'kiosk') return S.kioskInWall ? { x: S.kiosk[0], z: S.kiosk[1], yaw: Math.PI / 2 } : { x: S.kiosk[0] + (p.i % 2 ? 0.3 : -0.3), z: S.kiosk[1], yaw: Math.PI };
   if (act === 'fountain') return { x: S.fountain[0], z: S.fountainZ + 0.55, yaw: 0 };
@@ -273,7 +268,6 @@ function roomDay(room, day) {
     let t = wakeAt(p, day), pos = [bedA.x, bedA.z, 0, bedA.yaw];
     while (t < 16 * 60 - 10) {
       let u = r() * ACT_TOT, act = ACT_LIST[0]; for (const a of ACT_LIST) { u -= ACTS[a].w; if (u <= 0) { act = a; break; } }
-      if ((act === 'read' || act === 'readSit' || act === 'stand') && throwsBooks(p)) act = 'search';   // npc-throw.js
       if (room.low && (act === 'lean' || act === 'dangle')) act = 'stand';      // no railing there to lean on, no edge to sit on
       const D = ACTS[act]; let A = approach(act, S, r, p), stay = D.stay[0] + r() * (D.stay[1] - D.stay[0]);
       let e = mkEntry(p, act, pos, A, t, stay, r);
@@ -304,7 +298,7 @@ function keyJS(p, e, K, i) { const c = e.js, id = (K === ACTS[e.act].in ? 'i' : 
 function holdJS(p, e, alt) { const c = e.js, id = alt ? 'ha' : 'h'; let j = c[id]; if (!j) { const D = ACTS[e.act]; j = c[id] = resolve((alt ? D.alt : D.hold)(p.d), p.d, e.A); } return j; }
 function standJS(p, A, out) { return walkJS(p.d, out, A.x, A.y || 0, A.z, A.yaw, 0, 0); }
 function poseAt(p, time, js, detail) {
-  const { e, m, d: day } = npcFind(p, time), D = ACTS[e.act], d = p.d, st0 = { x: 0, y: 0, z: 0, yaw: 0, pose: D.pose, act: e.act, s: e, speed: 0 };
+  const { e, m } = npcFind(p, time), D = ACTS[e.act], d = p.d, st0 = { x: 0, y: 0, z: 0, yaw: 0, pose: D.pose, act: e.act, s: e, speed: 0 };
   if (m < e.tA) { // walking along the path: speed up, cruise, slow down
     const T = e.tA - e.t0, ta = Math.min(NK.ACC * e.k, T / 2), v = e.L / Math.max(1e-6, T - ta), tau = m - e.t0;
     let f, sp; if (tau < ta) { f = 0.5 * v / ta * tau * tau; sp = v * tau / ta; } else if (tau < T - ta) { f = 0.5 * v * ta + v * (tau - ta); sp = v; } else { const rem = T - tau; f = e.L - 0.5 * v / ta * rem * rem; sp = v * rem / ta; }
@@ -318,7 +312,7 @@ function poseAt(p, time, js, detail) {
     if (js !== _jsS) st0.sec = actSec(e, m);   // seconds, for the movements (npc-acts.js); asking where someone is (npcState) does not touch it
     const u = m - e.tA, K = D.in, O = e.out, hold0 = e.dIn, hold1 = e.t1 - e.tA - e.dOut;
     if (u < hold0) { let a = 0, i = 0; while (i < K.length - 1 && u >= a + K[i][0] * e.k) { a += K[i][0] * e.k; i++; } const from = i ? keyJS(p, e, K, i - 1) : standJS(p, e.A, _jsA); blendJS(js, from, keyJS(p, e, K, i), smooth((u - a) / (K[i][0] * e.k))); }
-    else if (u < hold1 || !O.length) { st0.until = e.t1 - e.dOut; if (D.play) D.play(p, e, js, u, st0, day); else if (D.alt && detail) actHold(p, e, js, st0.sec || 0, secLeft(e, m)); else copyJS(js, holdJS(p, e, false)); }
+    else if (u < hold1 || !O.length) { st0.until = e.t1 - e.dOut; if (D.alt && detail) actHold(p, e, js, st0.sec || 0, secLeft(e, m)); else copyJS(js, holdJS(p, e, false)); }
     else { const v = u - hold1; let a = 0, i = 0; while (i < O.length - 1 && v >= a + O[i][0] * e.k) { a += O[i][0] * e.k; i++; } const from = i ? keyJS(p, e, O, i - 1) : restJS(p, e); const to = keyJS(p, e, O, i); blendJS(js, from, to, smooth((v - a) / (O[i][0] * e.k))); }
     if (e.toss) { if (m >= e.tRel && m < e.tLand + 0.2 * e.k) { js.book = 3; js.fly = Math.min(1, (m - e.tRel) / (NK.FLY * e.k)); } else if (m >= e.tLand) js.book = 0; }
   }
@@ -340,35 +334,31 @@ function bookTimes(p, e) { // minutes of the day's plan: on = pulled from the sh
   if (e.bt) return e.bt; const D = ACTS[e.act], first = (K, want, t) => { for (let i = 0; i < K.length; i++) { const j = keyJS(p, e, K, i); if (j.book > 0 === want) return t + unSmooth(j.sw) * K[i][0] * e.k; t += K[i][0] * e.k; } return Infinity; };
   return e.bt = { on: first(D.in, true, e.tA), off: e.toss ? Infinity : first(e.out, false, e.t1 - e.dOut) };
 }
-function handM(p, js) { // the right hand of a pose (the arms as drawPerson() draws them), in the segment
-  const d = p.d, L = npcLook(p), [R, , , , , SR, ER, HR] = _M, q = R.elements, x = L.shX, y = d.shY * .936;
+function handSlot(p, e) { // shelf and place of the book that is in the right hand when it pulls (the arms as drawPerson() draws them)
+  const d = p.d, js = keyJS(p, e, ACTS[e.act].in, 0), L = npcLook(p), [R, , , , , SR, ER, HR] = _M, q = R.elements, x = L.shX, y = d.shY * .936;
   R.compose(_P.set(js.x, js.y, js.z), _Q.setFromEuler(_eu.set(js.pitch, js.yaw, 0, 'YXZ')), ONE); child(SR, R, d.shX, d.shY, 0, js.q[3]); child(ER, SR, 0, -d.ua, 0, js.q[4]); child(HR, ER, 0, -d.fa, 0, _qq[2].identity()); const E = ER.elements, H = HR.elements;
-  hinge(q[0] * x + q[4] * y + q[12], q[1] * x + q[5] * y + q[13], q[2] * x + q[6] * y + q[14], E[12], E[13], E[14], H[12], H[13], H[14], SR, 1); const o = limbBone(_B[2], E[12], E[13], E[14], H[12], H[13], H[14], _hg[0], _hg[1], _hg[2], d.h, .25); o.elements[12] = H[12]; o.elements[13] = H[13]; o.elements[14] = H[14]; return o;
-}
-function handSlot(p, js) { // shelf and place of the book that is in the right hand when it pulls
-  const m = handM(p, js).elements, X = m[12] + m[0] * CBOOK[0] + m[4] * CBOOK[1], Y = m[13] + m[1] * CBOOK[0] + m[5] * CBOOK[1], s = SEGT.shelvesOf(TPL), f = eff(s, TPL), n = G.layout.shelves, pitch = s.params.pitch || 0.457, cl = (v, a) => Math.max(0, Math.min(a - 1, Math.floor(v)));
+  hinge(q[0] * x + q[4] * y + q[12], q[1] * x + q[5] * y + q[13], q[2] * x + q[6] * y + q[14], E[12], E[13], E[14], H[12], H[13], H[14], SR, 1); const m = limbBone(_B[2], E[12], E[13], E[14], H[12], H[13], H[14], _hg[0], _hg[1], _hg[2], d.h, .25).elements;
+  const X = H[12] + m[0] * CBOOK[0] + m[4] * CBOOK[1], Y = H[13] + m[1] * CBOOK[0] + m[5] * CBOOK[1], s = SEGT.shelvesOf(TPL), f = eff(s, TPL), n = G.layout.shelves, pitch = s.params.pitch || 0.457, cl = (v, a) => Math.max(0, Math.min(a - 1, Math.floor(v)));
   return { shelf: cl((f.p[1] + n * pitch / 2 - Y) / pitch, n), vol: slotAt(X - f.p[0] + f.s[0] / 2, f.s[0]) };
 }
 // which book this reading took: the one at the hand, or the nearest one that is still there (you or somebody else may have had it first)
-function bookOf(p, e, id, si, fi, side, out, round) {
-  let b = NB.slots.get(id); if (b) return b; const bk = round ? 'k' + round.v : 'k'; b = e.js[bk] || (e.js[bk] = handSlot(p, round ? srKey(p, e, 'reach', round.v) : keyJS(p, e, ACTS[e.act].in, 0))); let mine = null; for (const c of CELLS.values()) if (c.ds === si && c.df === fi && c.side === side) mine = c;
+function bookOf(p, e, id, si, fi, side, out) {
+  let b = NB.slots.get(id); if (b) return b; b = e.bk || (e.bk = handSlot(p, e)); let mine = null; for (const c of CELLS.values()) if (c.ds === si && c.df === fi && c.side === side) mine = c;
   const gone = v => (mine && mine.out.some(g => g.shelf === b.shelf && g.vol === v)) || out.some(o => o.si === si && o.fi === fi && o.side === side && o.shelf === b.shelf && o.vol === v);
   let v = b.vol; for (let j = 1; gone(v) && j < 60; j++) { v = b.vol + (j & 1 ? 1 : -1) * ((j + 1) >> 1); if (v < 0 || v >= G.layout.perShelf || !edgeBookExists(fi, si, side, b.shelf, v)) v = b.vol; }
   b = { shelf: b.shelf, vol: v }; NB.slots.set(id, b); return b;
 }
 function npcBooks(force) {
-  if (!NPC.parts) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = npcGone() || !!(NPC.demo && NPC.demo.only), sig = npcSig();
+  if (!NPC.parts) return; if (NB.late && !pl.falling) force = true; const time = npcTime(), K = NB.key, all = !!NPC.off || !!(NPC.demo && NPC.demo.only), sig = npcSig();
   if (!force && time >= NB.from && time < NB.next && K[0] === EDGE.ver && K[1] === sig && K[2] === all && K[3] === NPC.extra.size) return;
-  NB.key = [EDGE.ver, sig, all, NPC.extra.size]; NB.from = time; NB.t = performance.now(); NB.late = false; const day = Math.floor((time - 360) / 1440), m = time - 360 - day * 1440, out = [], had = new Set(NB.out.map(b => b.id)); let next = 1440;
-  if (!all) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) { if (edgeStatA(fi, si) !== 1) continue; for (let side = 0; side < 2; side++) { const S = []; for (const p of peopleAt(fi, si, side)) {
+  NB.key = [EDGE.ver, sig, all, NPC.extra.size]; NB.from = time; NB.t = performance.now(); NB.late = false; const day = Math.floor((time - 360) / 1440), m = time - 360 - day * 1440, out = []; let next = 1440;
+  if (!all) for (let fi = -1; fi <= 1; fi++) for (let si = -1; si <= 1; si++) { if (edgeStatA(fi, si) !== 1) continue; for (let side = 0; side < 2; side++) for (const p of peopleAt(fi, si, side)) {
     const plan = dayPlan(p, day); for (let k = 0; k < plan.length; k++) {
-      const e = plan[k]; if (e.act === 'search') { next = Math.min(next, m < e.tA ? e.tA : searchBooks(p, e, day, k, m, had, S)); if (m < e.tA) break; continue; } if (ACTS[e.act].toss == null) continue; if (e.tA > m) { next = Math.min(next, bookTimes(p, e).on); break; }
+      const e = plan[k]; if (ACTS[e.act].toss == null) continue; if (e.tA > m) { next = Math.min(next, bookTimes(p, e).on); break; }
       const t = bookTimes(p, e), id = p.key + '|' + p.i + '|' + day + '|' + k; if (m < t.on) { next = Math.min(next, t.on); continue; } if (m >= t.off || NB.taken.has(id)) continue;
       const lying = e.toss && m >= e.tLand; next = Math.min(next, e.toss ? (lying ? 1440 : e.tLand) : t.off); const b = bookOf(p, e, id, si, fi, side, out); if (!edgeBookExists(fi, si, side, b.shelf, b.vol)) continue;
       const a = e.tossAt, L = G.segLen; out.push({ id, p, e, si, fi, side, shelf: b.shelf, vol: b.vol, lying, ry: a ? e.tossR + (side ? Math.PI : 0) : 0, at: a ? [(side ? L - a[0] : a[0]) + si * L, floorTop(a[1]) + BH + fi * G.floorH, side ? -a[1] : a[1]] : null });
-    } }
-    for (const x of searchLeave(S, had, si, fi, side)) { const b = bookOf(x.p, x.e, x.id, si, fi, side, out, x.c); if (edgeBookExists(fi, si, side, b.shelf, b.vol)) out.push({ id: x.id, p: x.p, e: x.e, si, fi, side, shelf: b.shelf, vol: b.vol, lying: x.lying, fell: x.fell, thrown: true, ry: x.c.ry + (side ? Math.PI : 0), at: x.c.at ? lyingAt(x.c.at, si, fi, side) : null }); }   // npc-throw.js
-  } }
+    } } }
   NB.next = 360 + day * 1440 + next; NB.out = out; NB.ver++; LOOSE.dirty = true; gapsBuild();
 }
 function npcBooksMoved(step) { // the anchor moved: the same books, seen from the new place; and those of the rest areas that came near (in a fall at most once a second, like the people)
@@ -567,7 +557,7 @@ function npcFill() { // copy the matrices of the people in view into the draw li
 }
 function npcPickables() { return NPC.parts ? NPC.parts.filter(m => m.userData.npc) : []; }
 function npcFromHit(h) { const e = (NPC.bySlot || [])[h.instanceId]; return e ? e.p : null; }
-function npcGreet(p) { NPC.greet.set(p.key + '|' + p.i, performance.now()); toast(p.name + ' nods at you, and says nothing.'); recEvent('greet', p.name); }
+function npcGreet(p) { NPC.greet.set(p.key + '|' + p.i, performance.now()); toast(p.name + ' nods at you, and says nothing. (Rule 1.)'); recEvent('greet', p.name); }
 let npcT = 0;
 function npcTick(dt) { npcT += dt; if (NPC.own != null && !st.paused) NPC.own += dt * NPC_MAX; }
 function npcTime() { if (NPC.frozen) return NPC.frozenAt; if (!BabelTime.quick) { NPC.own = null; return st.time; } if (NPC.own == null) NPC.own = st.time; return NPC.own; }
@@ -637,14 +627,12 @@ function drawPerson(e, js, s) {
   e.dtp = dtp; if (e.near2) nearPose(e, js, s);
   // book: open between the hands, closed in the right hand, or flying to where it lands
   if (js.book === 2) {
-    setPart('book', i, _bookM); const tp = (((e.state && e.state.sec || 0) + p.i * 3.1) % 9 + 9) % 9, turn = js.turn != null ? (js.turn < 0 ? -1 : smooth(js.turn)) : tp < 0.8 ? smooth(tp / 0.8) : -1; // a page turns every 9 seconds
+    setPart('book', i, _bookM); const tp = (((e.state && e.state.sec || 0) + p.i * 3.1) % 9 + 9) % 9, turn = tp < 0.8 ? smooth(tp / 0.8) : -1; // a page turns every 9 seconds
     if (turn >= 0) { child(_M[12], _bookM, 0, 0, 0.012, _qq[3].setFromAxisAngle(_v[0].set(0, 1, 0), -.40 - (Math.PI - .80) * turn)); _M[12].scale(_S.set(1, 1, 1 - 2 * turn || .01)); setPart('page', i, _M[12]); } else setPart('page', i, _Z);
   } else { setPart('book', i, _Z); setPart('page', i, _Z); }
   const cb = _B[5]; // the right hand
   if (js.book === 1) setPart('cbook', i, cb);
-  else if (js.book === 3 && e.state && e.state.thrown) { // thrown over the shoulder (npc-throw.js)
-    const q = e.state.thrown; bookFlight(q.c, q.t, _tb); setPart('cbook', i, _M[12].multiplyMatrices(e.cM, _M[11].compose(_tb.p, _tb.q, ONE)).multiply(_M[11].makeTranslation(-CBOOK[0], -CBOOK[1], -CBOOK[2])));
-  } else if (js.book === 3) {
+  else if (js.book === 3) {
     const s = e.state && e.state.s; if (s && s.tossAt) {
       const f = Math.max(0, js.fly), land = _M[12].multiplyMatrices(e.cM, _M[11].compose(_P.set(s.tossAt[0], FLOORBK + floorTop(s.tossAt[1]), s.tossAt[1]), _qq[3].setFromEuler(_eu.set(0, s.tossR, Math.PI / 2, 'YXZ')), ONE)).multiply(_M[11].makeTranslation(-CBOOK[0], -CBOOK[1], -CBOOK[2]));
       const pa = _v[0].setFromMatrixPosition(cb), pb = _v[1].setFromMatrixPosition(land), qa = _qq[0].setFromRotationMatrix(_M[11].extractRotation(cb)), qb = _qq[1].setFromRotationMatrix(_M[11].extractRotation(land));
@@ -730,7 +718,7 @@ function npcSync(time) { // which rest areas are drawn, after a step or a change
 }
 function npcRender() {
   if (!NPC.parts || !lib) return; NPC.frame++;
-  if (npcGone()) { if (NPC.group.visible || NPC.cur) { NPC.parts.forEach(m => m.count = 0); NPC.group.visible = false; NPC.list = []; NPC.count = 0; NPC.cur = null; if (NPC.bathBusy) { NPC.bathBusy = false; changed(); } } farpTick(0); NPC.ms = 0; NPC.posed = 0; return; }
+  if (NPC.off) { NPC.parts.forEach(m => m.count = 0); NPC.group.visible = false; NPC.list = []; NPC.count = 0; NPC.cur = null; farpTick(0); return; }
   const t0 = performance.now(), time = npcTime(); NPC.posed = 0; NPC.group.visible = true;
   const { SR, FR } = radii(), B = NPC.built, step = cellStep();
   if (!step || !B || NPC.full || B.sr !== SR || B.fr !== FR || B.sig !== npcSig() || B.demo !== NPC.demo || Math.abs(NPC.dsi + step[0]) > 40 || Math.abs(NPC.dfi + step[1]) > 40) { const same = !!step && NPC.demo === (B && B.demo); npcReset(same); NPC.blank = !same; NPC.dirty = true; }
@@ -752,7 +740,7 @@ function npcRender() {
     // close: every frame; in view: every 3rd; out of view: every 8th (so nobody is far from where they should be when they come into view).
     // someone who keeps their place (reading, sitting, asleep) and is 10 m away or out of view: a third of that, until the moment they get up
     const q = e.state && e.state.until > e.state.m + time - e.t && (e.d3 > 100 * LENS.k * LENS.k || !vis) ? 3 : 1, turn = NPC.frame + e.idx;
-    if (jump || (close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) { poseEntry(e, time, close); if (close && e.state.round) searchTick(e, ox, oy); } // after a time jump (sleep, skip) everyone at once
+    if (jump || (close && turn % q === 0) || (vis && (!e.posed || turn % (3 * q) === 0)) || (e.posed && turn % (8 * q) === 0)) poseEntry(e, time, close); // after a time jump (sleep, skip) everyone at once
     if (e.state && e.state.pose === 'toilet' && e.si === 0 && e.fi === 0 && e.side === side) bath = true;
   }
   npcNear(time); npcFill(); farpTick(time);
@@ -783,7 +771,6 @@ const NPCDev = {
     for (let b = B.SFL; b < B.N; b++) for (const x of [-.17, .17]) for (const z of [-.13, .13]) { const p = at(b, x, -.45, z), l = Math.hypot(p[0] - hip[0], p[1] - hip[1], p[2] - hip[2]) / q.e.p.d.h; if (!(l <= d)) d = l; } r.push({ d: +d.toFixed(3), name: q.e.p.name }); } return r.sort((a, b) => b.d - a.d); },
   // the detailed body of the demo person, once they are near enough to have one (for the skin test)
   body() { const q = NEAR.slots.find(q => q.e && NPC.demo && q.e.p === NPC.demo.p); return q ? { mesh: q.m, bones: q.sk.boneMatrices, B: PN.B } : null; },
-  gone: () => npcGone(), books: () => NB.out, gaps: () => GAPS.list.length, far: () => ({ n: FARP.n, shown: !!(FARP.mesh && FARP.mesh.visible) }),
   clear() { NPC.demo = null; NPC._demoPlan = null; NPC.frozen = false; NPC.full = true; },
   bodyBoxes() { // world-space corners of every drawn body part of the demo person (for clipping checks)
     const out = []; const de = NPC.list.find(e => NPC.demo && e.p === NPC.demo.p); if (!de) return out; const i = de.idx, m = new THREE.Matrix4(), v = new THREE.Vector3();
