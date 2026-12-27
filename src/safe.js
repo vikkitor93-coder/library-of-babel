@@ -94,7 +94,7 @@ void main() {
 function safeApply() {
   LK.matVer++; if (lkShelfMat) { lkShelfMat.fragmentShader = SAFE.on ? SAFE_SHELF_FS : LK_SHELF_FS + safeBreak(); lkShelfMat.needsUpdate = true; }
   if (FAR.mesh) { if (FAR.easy) { FAR.easy.fragmentShader = SAFE.on ? SAFE_FAR_FS : farSource(FAR_EASY_FS, {}); FAR.easy.needsUpdate = true; } FAR.mesh.material = SAFE.on || !FAR.level ? FAR.easy : FAR.level > 1 ? FAR.mat : FAR.lite; if (!SAFE.on) farFull(); }
-  if (FAR.rails) FAR.rails.visible = !SAFE.on; if (typeof EDGE !== 'undefined') EDGE.key = ''; if (typeof REP !== 'undefined') REP.key = '';
+  shadeApply(); if (FAR.rails) FAR.rails.visible = !SAFE.on; if (typeof EDGE !== 'undefined') EDGE.key = ''; if (typeof REP !== 'undefined') REP.key = '';
 }
 const safeBreak = () => SAFE.brk && !SAFE.on ? '\n this line is broken on purpose (?break=1);' : '';
 // into the error log (Dev tools), without the red bar
@@ -110,7 +110,7 @@ function leaveSafe() {
 // Everything that the chip holds is built anew: after a lost picture, when a shader turns out to be faulty (once; only if it is faulty again, Safe), and on the way out of a Safe that came from a fault.
 // Without that a shader once built wrong stays, and every way out of Safe leads back into it. The far view begins with the simple one and is made ready again (farFull). lost: the pictures taken at the start are gone, too
 function lookFresh(lost, say) {
-  farDrop(); FAR.made = {}; if (FAR.mesh) { farPut(0); if (FAR.old) FAR.old.visible = false; FAR.shown = FAR.easy; } LK.farCap = START.easyCap;
+  farDrop(); shadeFresh(); FAR.made = {}; if (FAR.mesh) { farPut(0); if (FAR.old) FAR.old.visible = false; FAR.shown = FAR.easy; } LK.farCap = START.easyCap;
   lookForget(lost); shadersAgain(() => { farRefresh(); if (lost) picturesAgain(); if (say) toast(say, 8000); farFull(); });
 }
 // everything that three.js and we know about the old picture is forgotten
@@ -127,7 +127,7 @@ async function picturesAgain() {
 const shaderDone = p => { const gl = renderer.getContext(), x = gl.getExtension('KHR_parallel_shader_compile'); return !x || gl.getProgramParameter(p.program, x.COMPLETION_STATUS_KHR); };   // asking whether it works would wait for the driver: only once it has finished
 function safeLook(all) {
   if (!renderer) return ''; const gl = renderer.getContext(), ps = renderer.info.programs || []; if (gl.isContextLost && gl.isContextLost()) return ''; let bad = '';
-  if (all || ps.length !== SAFE.seen) { SAFE.seen = ps.length; for (const p of ps) { if (p.safeOk || (SAFE.on && p.safeOld) || p.name === 'BabelLetters') continue;   /* that one looks after itself: lobby-sharp.js */ if (p.trial && START.prep) { SAFE.seen = -1; continue; } if (!shaderDone(p)) { SAFE.seen = -1; continue; } const d = p.diagnostics, fail = (d && d.runnable === false) || gl.getProgramParameter(p.program, gl.LINK_STATUS) === false; if (fail) { const l = d ? [d.programLog, d.fragmentShader && d.fragmentShader.log, d.vertexShader && d.vertexShader.log].filter(Boolean).join(' | ') : gl.getProgramInfoLog(p.program); if (!bad) bad = 'shader ' + p.name + ': ' + (l || 'no message from the driver'); } else p.safeOk = true; } }
+  if (all || ps.length !== SAFE.seen) { SAFE.seen = ps.length; for (const p of ps) { if (p.safeOk || (SAFE.on && p.safeOld) || p.name === 'BabelLetters') continue;   /* that one looks after itself: lobby-sharp.js */ if (p.trial && START.prep) { SAFE.seen = -1; continue; } if (!shaderDone(p)) { SAFE.seen = -1; continue; } const d = p.diagnostics, fail = (d && d.runnable === false) || gl.getProgramParameter(p.program, gl.LINK_STATUS) === false; if (fail) { const l = d ? [d.programLog, d.fragmentShader && d.fragmentShader.log, d.vertexShader && d.vertexShader.log].filter(Boolean).join(' | ') : gl.getProgramInfoLog(p.program); if (shadeFault(p, l)) { p.safeOk = true; continue; } if (!bad) bad = 'shader ' + p.name + ': ' + (l || 'no message from the driver'); } else p.safeOk = true; } }
   if (all) { let e, n = 0; while ((e = gl.getError()) && n++ < 6) if (!bad && e !== gl.CONTEXT_LOST_WEBGL) bad = 'driver error 0x' + e.toString(16); }
   return bad;
 }

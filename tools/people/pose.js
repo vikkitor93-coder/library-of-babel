@@ -8,6 +8,12 @@ const cv = { width: 0, height: 0, getContext: () => ({ fillRect() { }, drawImage
 const src = [rd('math.js').replace(/^\s*\(function[^]*?$/m, m => m), rd('geo.js'), rd('gallery-geo.js'), rd('props.js'), rd('tpl-gallery.js'), rd('tpl-rest.js'), rd('segment.js')].join('\n');
 const body = `${src}
 const VERSION='x', T={segR:1,floorR:1,segRAuto:false}, devOn=true; let TPL=SEGT.clone(SEGT.DEFAULT), G=TPL.g; const st={floor:BM.S(0),seg:BM.S(0),x:0,y:0,z:-16.8,yaw:0,pitch:0,time:600,paused:true};
+const runAll=it=>{let r;while(!(r=it.next()).done);return r.value;};
+const BabelTime={rate:1,quick:false};
+const LENS={k:1};
+const farpTick=()=>{};
+const farpBuild=()=>{};
+const LK={FINISH:{leather:{base:0x333333},gilt:{base:0xccaa55}},U:{uPRef:{value:{set(){}}},uPFade:{value:{z:1e9,set(){}}},uPT:{value:0},uPAll:{value:0}}};
 const lkFinish=m=>m, sideOf=z=>z<0?0:1, toast=()=>{}, recEvent=()=>{}, changed=()=>{}, edgeStatA=()=>1, pl={falling:false}; let scene3=true, scene=new THREE.Scene(), camera=globalThis.__cam||null, lib={}; const railZ=()=>G.chasm/2, wallZ=()=>G.chasm/2+G.walkway;
 ${(() => { const w = rd('world.js'), cut = (n, e) => { const i = w.indexOf(n); if (i < 0) throw new Error('world.js: ' + n); let d = 0, j = w.indexOf('{', i); for (; j < w.length; j++) { if (w[j] === '{') d++; if (w[j] === '}' && --d === 0) break; } return w.slice(i, j + 1); }; return ['function eff(', 'function objMatrix(', 'function cellMatrix('].map(n => cut(n)).join('\n'); })()}
 function radii(){return globalThis.__radii||{SR:0,FR:0};}
