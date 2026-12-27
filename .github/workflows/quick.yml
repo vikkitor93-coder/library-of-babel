@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1]
+        part: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -40,7 +40,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only ahead-time --shard ${{ matrix.part }}/1 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only mybooks,hover,found-phone,found-pc,front-codes,choice-slow,choice-back,choice-qual,choice-hang,guide-pc,neck,ahead-time,menu-fit-low,menu-fit-high,lobby-freeze,speed,body-say,shade-way,shade-thin,shade-lobby,shade-lost,shade-fault,shade-walk,start,ahead-rule,ahead-not,ahead-lib-a,ahead-lib-b,ahead-lob-a,ahead-lob-b,ahead-both,ahead-lost,ahead-pc --shard ${{ matrix.part }}/7 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
