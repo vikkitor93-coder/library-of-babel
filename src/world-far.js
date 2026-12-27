@@ -10,20 +10,19 @@ const FAR = { crop: true, level: 0, mesh: null, mat: null, on: true, pics: null,
 const REAL = { SR: 1, FR: 1 };                     // real cells: own side, this many segments and floors each way
 function aabbLocal(o, t) { // object AABB in segment-local frame (side 0)
   const M = objMatrix(o, t), b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], v = new THREE.Vector3();
-  for (const p of partSizes(o, t)) {
-    let x0 = p.lo[0], x1 = p.hi[0]; if (p.repeat) { const r = p.repeat, e = r.x0 + (r.n - 1) * r.dx; x1 += Math.max(r.x0, e); x0 += Math.min(r.x0, e); }
-    for (let i = 0; i < 8; i++) { v.set(i & 1 ? x1 : x0, i & 2 ? p.hi[1] : p.lo[1], i & 4 ? p.hi[2] : p.lo[2]).applyMatrix4(M); b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.min(b[2], v.z); b[3] = Math.max(b[3], v.x); b[4] = Math.max(b[4], v.y); b[5] = Math.max(b[5], v.z); }
-  }
+  partsFor(o, t, true).forEach(p => {
+    p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; if (p.repeat) { const r = p.repeat, e = r.x0 + (r.n - 1) * r.dx; bb.max.x += Math.max(r.x0, e); bb.min.x += Math.min(r.x0, e); }
+    for (let i = 0; i < 8; i++) { v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(M); b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.min(b[2], v.z); b[3] = Math.max(b[3], v.x); b[4] = Math.max(b[4], v.y); b[5] = Math.max(b[5], v.z); } p.geo.dispose();
+  });
   return b;
 }
 // behind the gallery wall (rooms, stairwell): real only near the player
 function isInterior(o, t, bb) { bb = bb || aabbLocal(o, t); return bb[5] <= -(t.g.chasm / 2 + t.g.walkway) - 0.05; }
 // what the far view needs to know about the segment: openings, the rooms behind them, beds
-const farLayout = t => runAll(farLayoutSteps(t));
-function* farLayoutSteps(t) {
+function farLayout(t) {
   const g = t.g, R = g.chasm / 2, W = g.chasm / 2 + g.walkway, L = g.segLen;
   const objs = t.objects.map(o => ({ o, b: aabbLocal(o, t) }));
-  yield; const sh = SEGT.shelvesOf(t), se = eff(sh, t), shX0 = se.p[0] - se.s[0] / 2, shX1 = se.p[0] + se.s[0] / 2, shZ = -(se.p[2] + se.s[2] / 2);
+  const sh = SEGT.shelvesOf(t), se = eff(sh, t), shX0 = se.p[0] - se.s[0] / 2, shX1 = se.p[0] + se.s[0] / 2, shZ = -(se.p[2] + se.s[2] / 2);
   const wallFace = objs.filter(x => x.o.solid && !isInterior(x.o, t, x.b) && x.b[2] < -W + 0.05 && x.b[5] > -W - 0.05 && x.o.fit !== 'segwalk');
   const covered = (x, y) => wallFace.some(w => x > w.b[0] && x < w.b[3] && y > w.b[1] && y < w.b[4]);
   const openings = []; let cur = null;
@@ -31,7 +30,7 @@ function* farLayoutSteps(t) {
     const open = !covered(x, 1.0) && !(x > shX0 && x < shX1);
     if (open && !cur) cur = { x0: x - 0.025, x1: x + 0.025 }; else if (open) cur.x1 = x + 0.025; else if (cur) { openings.push(cur); cur = null; }
   }
-  if (cur) openings.push(cur); yield;
+  if (cur) openings.push(cur);
   const inner = objs.filter(x => x.b[2] < -W - 0.3 && x.b[5] <= -W + 0.05);
   openings.forEach(op => {
     let top = 2.2; for (let y = 1.0; y < g.floorH; y += 0.05) if (covered((op.x0 + op.x1) / 2, y)) { top = y; break; } op.top = top;
@@ -52,15 +51,14 @@ function* farLayoutSteps(t) {
 // ---------- pictures of the real geometry ----------
 // straight-on view of a piece of the segment. box: [x0, x1, a0, a1] across (a = y, or z for the ceiling); depth from zn to zf.
 // dir: 'wall' looks at the wall, 'back' looks out over the chasm, 'up' looks at the ceiling. Written as linear light, square-root coded.
-function* farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to the pieces and return a function that takes the picture again (clock, day sign)
+function farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to the pieces and return a function that takes the picture again (clock, day sign)
   const scn = farPicture.scn || (farPicture.scn = new THREE.Scene()), made = [];
   for (const o of objs) {
-    yield; const om = objMatrix(o, t), px = om.elements[12];
-    const have = PART.t === t && PART.geo && PART.geo.get(o);      // while the library is being built its shapes are there already (libSteps), else they are made for this
-    (have || lkBaked(o, SEGT.matSrc(o, t), partsFor(o, t, true))).forEach(p => {
-      let geo = p.geo; if (p.books || p.mat.opacity < 0.5) return;   // clear glass would be written into the picture as solid: it hid the face of the clock
-      if (p.repeat) { const r = p.repeat, i0 = Math.max(0, Math.ceil((box[0] - 0.6 - px - r.x0) / r.dx)), i1 = Math.min(r.n - 1, Math.floor((box[1] + 0.6 - px - r.x0) / r.dx)); if (i1 < i0) return; geo = spread(geo, { x0: r.x0 + i0 * r.dx, dx: r.dx, n: i1 - i0 + 1, skip: r.skip && r.skip.map(i => i - i0) }); }
-      if (!p.done) geo.applyMatrix4(om); else if (p.live && keep) geo = geo.clone(); const m = new THREE.Mesh(geo, p.mat); m.frustumCulled = false; if (p.live && !keep) m.userData.live = true; made.push(m);
+    const om = objMatrix(o, t), px = om.elements[12];
+    lkBaked(o, SEGT.matSrc(o, t), partsFor(o, t, true)).forEach(p => {
+      let geo = p.geo; if (p.books || p.mat.opacity < 0.5) { geo.dispose(); return; }   // clear glass would be written into the picture as solid: it hid the face of the clock
+      if (p.repeat) { const r = p.repeat, i0 = Math.max(0, Math.ceil((box[0] - 0.6 - px - r.x0) / r.dx)), i1 = Math.min(r.n - 1, Math.floor((box[1] + 0.6 - px - r.x0) / r.dx)); if (i1 < i0) { geo.dispose(); return; } geo = spread(geo, { x0: r.x0 + i0 * r.dx, dx: r.dx, n: i1 - i0 + 1, skip: r.skip && r.skip.map(i => i - i0) }); }
+      geo.applyMatrix4(om); const m = new THREE.Mesh(geo, p.mat); m.frustumCulled = false; made.push(m);
     });
   }
   const w = box[1] - box[0], h = box[3] - box[2], cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.001, Math.abs(zf - zn));
@@ -72,26 +70,22 @@ function* farPicture(rt, objs, t, box, zn, zf, dir, keep) { // keep: hold on to 
   renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scn, cam); renderer.setRenderTarget(prt); renderer.setClearColor(cc, ca);
   U.uDay.value.copy(was.d); U.uNight.value.copy(was.n); U.uLampC.value.forEach((v, i) => v.copy(was.l[i])); U.uGS.value.z = was.z; U.uGS.value.w = was.w; U.uNDyn.value = was.nd; U.uLowY.value = was.y; U.uQ.value = was.q;
   made.forEach(m => scn.remove(m)); };
-  yield; if (!START.done && !waited()) for (const m of made) { // the first use of a shader and large shapes take the driver long: one after the other, each into a tiny picture, before the picture itself
-    if (farPicture.used.has(m.material) && m.geometry.attributes.position.count < 2500) continue; farPicture.used.add(m.material); drawOnce(m, farPicture.rt || (farPicture.rt = new THREE.WebGLRenderTarget(16, 16)), cam); yield; }
-  FAR.shots = (FAR.shots || 0) + 1; shoot(); const away = l => l.forEach(m => { if (!m.userData.live) m.geometry.dispose(); }); if (keep) { if (keep.old) away(keep.old); keep.old = made; return shoot; } away(made); return null;
+  FAR.shots = (FAR.shots || 0) + 1; shoot(); if (keep) { if (keep.old) keep.old.forEach(m => m.geometry.dispose()); keep.old = made; return shoot; } made.forEach(m => m.geometry.dispose()); return null;
 }
-farPicture.used = new WeakSet();
 const farRT = (w, h) => new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: 8, stencilBuffer: false });
 const PIC = { rail: [4.92, 16, -0.47, 1.93], rest: [-0.2, 3.45, 0, 4.0], bay: [0, 3.048, 0, 4.0], ceil: [4.92, 3.2, 0, 0] };   // x from, width, y from, height
-const farPics = () => FAR.pics || (FAR.pics = { rail: farRT(2048, 256), back: farRT(2048, 256), rest: farRT(512, 576), bay: farRT(512, 672), ceil: farRT(512, 512) });
 const runAll = g => { let r; do r = g.next(); while (!r.done); return r.value; };   // building in steps: at the start with pauses in between (LK.boot3D), otherwise in one go
 function farPictures(t, lay) { runAll(farPicSteps(t, lay)); }
 function* farPicSteps(t, lay) {
-  const g = t.g, H = g.floorH, R = lay.R, W = lay.W, P = farPics();
+  const g = t.g, H = g.floorH, R = lay.R, W = lay.W, P = FAR.pics || (FAR.pics = { rail: farRT(2048, 256), back: farRT(2048, 256), rest: farRT(512, 576), bay: farRT(512, 672), ceil: farRT(512, 512) });
   PIC.rest[3] = PIC.bay[3] = H - 0.3; PIC.bay[0] = lay.shX0 + 3.048;
   const has = (b, x0, x1, y0, y1, z0, z1) => b[3] > x0 && b[0] < x1 && b[4] > y0 && b[1] < y1 && b[5] > z0 && b[2] < z1, pick = (x0, x1, y0, y1, z0, z1) => lay.objs.filter(x => has(x.b, x0, x1, y0, y1, z0, z1) && x.o.inter !== 'mirror').map(x => x.o), along = o => o.fit === 'seg' || o.fit === 'segwalk';
   const rr = PIC.rail, rb = [rr[0], rr[0] + rr[1], rr[2], rr[2] + rr[3]], railO = pick(rb[0], rb[1], rb[2], rb[3], -R - 0.3, -R + 0.5).filter(along);
-  yield* farPicture(P.rail, railO, t, rb, -R + 0.6, -R - 0.28); yield;
-  yield* farPicture(P.back, railO.filter(o => o.fit !== 'segwalk'), t, rb, -R - 0.28, -R + 0.6, 'back'); yield;
-  const re = PIC.rest, eb = [re[0], re[0] + re[1], 0, H - 0.3]; FAR.restAgain = yield* farPicture(P.rest, pick(eb[0], eb[1], 0.02, H - 0.3, -W - 0.06, -W + 1.1).filter(o => !along(o)), t, eb, -W + 1.1, -W - 0.05, 'wall', FAR.restKeep = FAR.restKeep || {}); FAR.restMin = Math.floor(st.time / 5); yield;
-  const ba = PIC.bay, bb = [ba[0], ba[0] + ba[1], 0, H - 0.3]; yield* farPicture(P.bay, pick(bb[0], bb[1], 0, H - 0.3, -lay.shZ - 0.05, -W + 1.1).filter(o => !along(o)), t, bb, -W + 1.1, -lay.shZ - 0.045); yield;
-  const ce = PIC.ceil, cb = [ce[0], ce[0] + ce[1], -W, -R]; yield* farPicture(P.ceil, pick(cb[0], cb[1], H - 0.7, H - 0.29, -W, -R + 0.05).filter(o => along(o) && o.fit !== 'segwalk').concat(t.objects.filter(o => o.fit === 'segwalk' && o.solid).map(o => Object.assign({}, o, { pos: [o.pos[0], o.pos[1] + H, o.pos[2]] }))), t, cb, H - 0.62, H + 0.05, 'up');
+  farPicture(P.rail, railO, t, rb, -R + 0.6, -R - 0.28); yield;
+  farPicture(P.back, railO.filter(o => o.fit !== 'segwalk'), t, rb, -R - 0.28, -R + 0.6, 'back'); yield;
+  const re = PIC.rest, eb = [re[0], re[0] + re[1], 0, H - 0.3]; FAR.restAgain = farPicture(P.rest, pick(eb[0], eb[1], 0.02, H - 0.3, -W - 0.06, -W + 1.1).filter(o => !along(o)), t, eb, -W + 1.1, -W - 0.05, 'wall', FAR.restKeep = FAR.restKeep || {}); FAR.restMin = Math.floor(st.time / 5); yield;
+  const ba = PIC.bay, bb = [ba[0], ba[0] + ba[1], 0, H - 0.3]; farPicture(P.bay, pick(bb[0], bb[1], 0, H - 0.3, -lay.shZ - 0.05, -W + 1.1).filter(o => !along(o)), t, bb, -W + 1.1, -lay.shZ - 0.045); yield;
+  const ce = PIC.ceil, cb = [ce[0], ce[0] + ce[1], -W, -R]; farPicture(P.ceil, pick(cb[0], cb[1], H - 0.7, H - 0.29, -W, -R + 0.05).filter(o => along(o) && o.fit !== 'segwalk').concat(t.objects.filter(o => o.fit === 'segwalk' && o.solid).map(o => Object.assign({}, o, { pos: [o.pos[0], o.pos[1] + H, o.pos[2]] }))), t, cb, H - 0.62, H + 0.05, 'up');
 }
 
 // the lowest floor has no railing (edges.js, edgeLow). uEdge.zw: from where on, and which way, the floor above it is the lowest
@@ -717,20 +711,19 @@ void main() {
 // the unseen solids: everywhere but where the real building stands. In the real cells beside you they begin where that gives way to the far view (mark in the matrix, farTick)
 const OCC_VS = `varying float vD; uniform vec4 uRep; void main() { vec4 w = vec4((instanceMatrix * vec4(position, 1.0)).xyz, 1.0); vD = instanceMatrix[0][3] > 0.5 ? abs(w.x - uRep.x) : 1e9; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const OCC_FS = `varying float vD; uniform vec4 uRepF; void main() { if ((uRepF.z - vD) * uRepF.w > 1.0) discard; gl_FragColor = vec4(0.0); }`;
-const farRailMat = () => new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: RAIL_VS, fragmentShader: RAIL_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true, fragDepth: true } }), farOccMat = () => new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: OCC_VS, fragmentShader: OCC_FS, colorWrite: false });
 function buildFar() { runAll(farSteps()); }
-function* farSteps(ask) { // ask: at the start: the shaders for what follows are asked for as soon as they are known, and only the ones for the pictures are waited for
-  if (!scene3) return; const t = TPL, g = t.g, lay = FAR.lay = yield* farLayoutSteps(t), first = !FAR.mesh, V4 = () => new THREE.Vector4();
+function* farSteps() {
+  if (!scene3) return; const t = TPL, g = t.g, lay = FAR.lay = farLayout(t), first = !FAR.mesh, V4 = () => new THREE.Vector4();
   if (first) FAR.pics = null;
-  yield; farPics(); yield;
+  yield; LK.U.tBack.value = LKX.black; yield* farPicSteps(t, lay); LK.U.tBack.value = FAR.pics.back.texture; yield; FAR.ver = (FAR.ver || 0) + 1;
   const col = (id, d) => { const o = t.objects.find(x => x.id === id), s = o && SEGT.matSrc(o, t), F = s && LK.FINISH[s.tex]; return lkLinCol(s ? (F && s.color === '#ffffff' && (F.base || F.far) || s.color) : d, 1, new THREE.Vector3()); };
   if (first) {
     Object.assign(LK.U, { tRail: { value: FAR.pics.rail.texture }, tRest: { value: FAR.pics.rest.texture }, tBay: { value: FAR.pics.bay.texture }, tCeil: { value: FAR.pics.ceil.texture }, tMarble: { value: lkTexture('marble') }, tCarpet: { value: lkTexture('carpet') }, uPRest: { value: V4() }, uPBay: { value: V4() }, uPCeil: { value: V4() }, uReal: { value: new THREE.Vector4(REAL.SR, REAL.FR, 0, 1) }, uRun: { value: V4() }, uSign: { value: V4() }, uKio: { value: V4() }, uPost: { value: V4() } });
     FAR.U = Object.assign({ uRot: { value: new THREE.Matrix3() }, uTan: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) }, uOpen: { value: [V4(), V4(), V4(), V4()] }, uRoom: { value: [V4(), V4(), V4(), V4()] }, uNOpen: { value: 0 }, uFli: { value: V4() }, uFliH: { value: 0 }, uPil: { value: V4() }, tKio: { value: TX.kiosk ? TX.kiosk.t : LKX.white }, uBed: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(V4) }, uNBed: { value: 0 }, uBedTop: { value: 0.6 },
       cRoomWall: { value: new THREE.Vector3() }, cRoomFloor: { value: new THREE.Vector3() }, cRoomCeil: { value: new THREE.Vector3() }, cBed: { value: new THREE.Vector3() }, cBlanket: { value: new THREE.Vector3() }, uBnd: { value: new THREE.Vector4(-1e30, 1e30, -1e30, 1e30) }, tFac: { value: LKX.white }, uTab: { value: new THREE.Vector4(0, 1, 0.6, 1) }, uEdge: { value: new THREE.Vector4() }, uOn: { value: 1 }, uFade: { value: 1 }, uSeam: { value: 0 } }, LK.U);
-    yield; FAR.mat = farMat({}); yield;
+    FAR.mat = farMat({});
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-    FAR.lite = farMat({ FARLITE: '' }); yield;      // the same without what is only seen zoomed in, at the ends of the library or mirrored in the floor: half the work for the driver
+    FAR.lite = farMat({ FARLITE: '' });      // the same without what is only seen zoomed in, at the ends of the library or mirrored in the floor: half the work for the driver
     FAR.easy = new THREE.ShaderMaterial({ uniforms: FAR.U, vertexShader: FAR_VS, fragmentShader: farSource(FAR_EASY_FS, {}), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } });   // stands in until the driver has finished the real one (farFull)
     FAR.mesh = new THREE.Mesh(geo, FAR.easy); FAR.mesh.frustumCulled = false; FAR.mesh.renderOrder = -10; FAR.mesh.raycast = () => { }; FAR.mesh.userData.far = true;
     const v = new THREE.Vector2(), U = FAR.U;
@@ -746,8 +739,6 @@ function* farSteps(ask) { // ask: at the start: the shaders for what follows are
     };
     scene.add(FAR.mesh);
   }
-  if (ask) { const g1 = new THREE.PlaneGeometry(1, 1); FAR.railMat = FAR.railMat || farRailMat(); FAR.occMat = FAR.occMat || farOccMat(); shaderAsk(postList().concat([FAR.mesh, new THREE.InstancedMesh(g1, FAR.railMat, 1), new THREE.InstancedMesh(g1, FAR.occMat, 1)])).catch(() => { }); yield* ask(); }
-  LK.U.tBack.value = LKX.black; yield* farPicSteps(t, lay); LK.U.tBack.value = FAR.pics.back.texture; yield; FAR.ver = (FAR.ver || 0) + 1;
   const U = FAR.U, set4 = (u, p) => u.value.set(p[0], 1 / p[1], p[2], 1 / p[3]);
   set4(U.uPRail, PIC.rail); set4(U.uPRest, PIC.rest); set4(U.uPBay, [0, 3.048, 0, PIC.bay[3]]); set4(U.uPCeil, [PIC.ceil[0], PIC.ceil[1], 0, g.walkway]);
   const R = lay.R, ru = t.objects.find(o => o.id === 'carpet'), re = ru && eff(ru, t); if (re) U.uRun.value.set(-re.p[2] - re.s[2] / 2 - R, -re.p[2] + re.s[2] / 2 - R, 0, 0); else U.uRun.value.set(-9, -8, 0, 0);
@@ -767,13 +758,13 @@ function* farSteps(ask) { // ask: at the start: the shaders for what follows are
   [FAR.rails, FAR.occ].forEach(m => { if (m) { scene.remove(m); m.geometry.dispose(); } });
   const cells = lib.userData.cells.slice(), far = c => Math.hypot(c.si * g.segLen, c.fi * g.floorH, c.side === ROOM.side ? 0 : 30); cells.sort((a, b) => far(b) - far(a));
   const pr = PIC.rail, rg = new THREE.PlaneGeometry(g.segLen, pr[3]); rg.translate(g.segLen / 2, pr[2] + pr[3] / 2, -R);
-  FAR.railMat = FAR.railMat || farRailMat();
+  FAR.railMat = FAR.railMat || new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: RAIL_VS, fragmentShader: RAIL_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true, fragDepth: true } });
   yield; const im = (geo, mat, order) => { const m = new THREE.InstancedMesh(geo, mat, cells.length); cells.forEach((c, i) => m.setMatrixAt(i, c.M)); m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; m.renderOrder = order; m.raycast = () => { }; m.userData = { far: true, cells }; scene.add(m); return m; };
   FAR.rails = im(rg, FAR.railMat, 30);
   const solids = [boxG(g.segLen, 0.42, g.walkway + 0.2, g.segLen / 2, -0.2, -(R + g.walkway / 2)), boxG(lay.shX1 - lay.shX0 + 0.3, g.floorH - 0.3, 0.3, (lay.shX0 + lay.shX1) / 2, (g.floorH - 0.3) / 2, -lay.shZ - 0.24)];
   lay.wallFace.forEach(w => { if (w.o.type !== 'shelves' && w.b[3] - w.b[0] < 6) solids.push(boxG(w.b[3] - w.b[0], w.b[4] - w.b[1], w.b[5] - w.b[2], (w.b[0] + w.b[3]) / 2, (w.b[1] + w.b[4]) / 2, (w.b[2] + w.b[5]) / 2)); });
   if (ke) solids.push(boxG(ke.s[0], ke.s[1], ke.s[2], ke.p[0], ke.p[1], ke.p[2]));   // somebody behind the kiosk stands behind it
-  FAR.occMat = FAR.occMat || farOccMat(); FAR.occ = im(merge(solids), FAR.occMat, -8); FAR.key = '';
+  FAR.occMat = FAR.occMat || new THREE.ShaderMaterial({ uniforms: LK.U, vertexShader: OCC_VS, fragmentShader: OCC_FS, colorWrite: false }); FAR.occ = im(merge(solids), FAR.occMat, -8); FAR.key = '';
   FAR.mesh.visible = FAR.on;
 }
 // take the pictures again (light or graphics memory changed)

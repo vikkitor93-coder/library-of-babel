@@ -263,15 +263,11 @@ let fallHudLast = '';
 function updateFallHud() { if (!BM.isSmall(st.floor)) return; const t = fallFloorText(); if (t === fallHudLast) return; fallHudLast = t; const el = $('wLine'); if (el && el.firstElementChild) el.firstElementChild.textContent = t; }
 // the loop rests while the front page is up (front.js)
 let looping = false;
-// He stands waiting for the lobby, which is not made yet (lobGo): the library's picture stays as it is and nothing moves, so that all the time goes to the lobby. A screen turned meanwhile is drawn once
-let doorTurned = false; window.addEventListener('resize', () => { doorTurned = true; });
-function doorHolds() { if (!LOB.opening || LOB.built) { doorTurned = false; return false; } if (doorTurned) { doorTurned = false; return false; } acc = 0; return true; }      // (no size is asked for here: that would make the browser lay the page out in every frame)
 function startLoop() { if (looping) return; looping = true; lastT = performance.now(); acc = 0; requestAnimationFrame(frame); }
 function frame(now) {
   if (FP.on) { looping = false; return; }
   requestAnimationFrame(frame); if (SPEED.run) return; const f0 = performance.now(); if (PAIR) pairTick();
   let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.25) dt = 0.25; if (LOB.on) { lobFrame(now, dt); shotTick(now); SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1; return; }
-  if (doorHolds()) return;
   acc += dt; while (acc >= STEP) { gameStep(STEP); acc -= STEP; }
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   /*@dev*/
@@ -281,7 +277,7 @@ function frame(now) {
   /*@/dev*/
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
   fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
-  if (now - aimT > 150 && scene3 && !LATER.names.includes('aim') && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
+  if (now - aimT > 150 && scene3 && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
   if (!sheetCovers()) { if (sheetOpen() && !ed.on) renderBehind(now); else if (!goodRests(now)) { render(); goodDrawn(now); shotTick(now); } }
   SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;
 }

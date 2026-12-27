@@ -11,7 +11,7 @@ function hideTile() {
   g.putImageData(o, 0, 0); document.documentElement.style.setProperty('--hide', 'url(' + c.toDataURL('image/jpeg', 0.85) + ')');
 }
 // a while after the start: the leather for the panels, and the marble of the galleries for the plaque you read (rules, clock)
-setTimeout(async () => { hideTile(); await LK.art(); if (typeof ART_IMG !== 'undefined' && ART_IMG.marble) { const m = document.createElement('style'); m.textContent = `#readSheet #readText{background:linear-gradient(rgba(250,250,248,.42) 0 0),url(${ART_IMG.marble}) 20% 35%/620px}`; document.head.appendChild(m); } }, 4000);
+setTimeout(() => { hideTile(); if (typeof ART_IMG !== 'undefined' && ART_IMG.marble) { const m = document.createElement('style'); m.textContent = `#readSheet #readText{background:linear-gradient(rgba(250,250,248,.42) 0 0),url(${ART_IMG.marble}) 20% 35%/620px}`; document.head.appendChild(m); } }, 4000);
 // places on this shelf that do not hold their own book: book number -> { gap, who } or { stray: the book that stands there } (carry.js)
 function shelfOdd(c) {
   const m = new Map(), e = entryAt(c.floor, c.seg, c.side, false), [df, ds] = offsetOf(c), near = Math.abs(df) <= 1 && Math.abs(ds) <= 1; if (e) { for (const g of e.out) if (g.shelf === c.shelf) m.set(g.vol, { gap: true }); for (const q of e.strays) if (q.shelf === c.shelf) m.set(q.vol, { stray: q.book }); }
