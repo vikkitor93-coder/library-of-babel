@@ -15,17 +15,18 @@ const TEXSIZE = Object.assign({ books: [1024, 96], balusters: [512, 128], rules:
 function baseTex(name, o) {
   if (TX[name]) return TX[name].t;
   const [w, h] = TEXSIZE[name] || (name.startsWith('text:') ? [512, 128] : [256, 256]);
-  const c = document.createElement('canvas'); c.width = w; c.height = h; drawTex(name, c.getContext('2d'), w, h, o);
-  const t = new THREE.CanvasTexture(c); t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; drawTex(name, keptPen(c), w, h, o);
+  const t = new THREE.CanvasTexture(pixelsOf(c)); t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   TX[name] = { c, t, name }; return t;
 }
+function texAgain(x) { drawTex(x.name, keptPen(x.c), x.c.width, x.c.height); x.t.image = pixelsOf(x.c); x.t.needsUpdate = true; }
 let texMinute = -1;
 let texDay = -1, texT = 0;
 function updateDynamicTex(all) { // the clock once a minute, but only while one is in sight (all: before the far view takes its picture); the sign once a day
-  const m = Math.floor(st.time), d = Math.floor(st.time / 1440), go = n => { const x = TX[n]; if (x) { drawTex(n, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; } };
+  const m = Math.floor(st.time), d = Math.floor(st.time / 1440), go = n => { const x = TX[n]; if (x) texAgain(x); };
   if (d !== texDay && TX.daysign) { texDay = d; go('daysign'); } if (m !== texMinute && (all || CULL.clock || !CULL.on || SAFE.on || (mirrorR && mirrorR.visible)) && !(BabelTime.quick && !all && performance.now() - texT < 100)) { texMinute = m; texT = performance.now(); go('clock'); }
 }
-function redrawAllTex() { texDay = texMinute = -1;  Object.values(TX).forEach(x => { drawTex(x.name, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; }); }
+function redrawAllTex() { texDay = texMinute = -1;  Object.values(TX).forEach(texAgain); }
 // ---------- geometry ----------
 const { boxG, merge, uvScale, stepCount } = GEO;
 // effective size and segment-local position (gallery side 0) after anchor and fit
@@ -80,6 +81,14 @@ function partsFor(o, t, raw) {
     return { geo, mat: mm.m, key: mm.key, books: p.books, collide: p.collide, repeat: p.repeat, look };
   });
 }
+// How large the shapes of an object are is asked for many times while the library is made: is it behind the wall, what does the far view see of it, where does one bump into it, where are
+// the ends of the library. Making them again for each question took a fifth of the whole building. So libSteps, which makes all of them anyway, notes the sizes here (for this very
+// template, until the next building) and keeps the finished shapes themselves for the pictures of the far view, until those are taken
+const PART = { t: null, box: new Map(), geo: null };
+function partBoxes(ps, keep) { // [{ lo, hi, repeat, collide }], each shape's own box
+  return ps.map(p => { const a = p.geo.attributes.position, A = a.array, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0, n = a.count * 3; i < n; i += 3) for (let k = 0; k < 3; k++) { const v = A[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } if (!keep) p.geo.dispose(); return { lo, hi, repeat: p.repeat, collide: p.collide }; });
+}
+const partSizes = (o, t) => { let l = PART.t === t && PART.box.get(o); if (!l) { l = partBoxes(partsFor(o, t, true)); if (PART.t === t) PART.box.set(o, l); } return l; };
 // `ao` (1 open .. 0 shaded) becomes `occ` (0 open): geometry without it then simply reads 0
 function occOf(g) { const a = g.attributes.ao; if (a) { const n = a.array.length, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = 1 - a.array[i]; g.setAttribute('occ', new THREE.BufferAttribute(o, 1)); g.deleteAttribute('ao'); } return g; }
 function spread(g, r) { // copies of one piece along x, as one geometry
@@ -105,7 +114,11 @@ function solidBoxes(t) {
   t.objects.forEach(o => {
     if (!o.solid || o.inter === 'door') return; const M = objMatrix(o, t), s = eff(o, t).s;
     if (o.type === 'stairs') { const n = stepCount(s), h = s[1] / n, d = s[2] / n; for (let i = 0; i < n; i++) { const zc = s[2] / 2 - (i + 0.5) * d; addBox(M, [-s[0] / 2, -s[1] / 2, zc - d / 2], [s[0] / 2, -s[1] / 2 + (i + 1) * h, zc + d / 2]); } }
-    else { const g = partsFor(o, t); g.forEach(p => { if (p.collide === false) { p.geo.dispose(); return; } p.geo.computeBoundingBox(); const bb = p.geo.boundingBox; addBox(M, bb.min.toArray(), bb.max.toArray()); const b = out[out.length - 1]; if (o.type === 'rail') b.rail = 1; if (isRailing(o)) b.railing = 1; p.geo.dispose(); }); }
+    else for (const p of partSizes(o, t)) {
+      const r = p.repeat, lo = p.lo.slice(), hi = p.hi.slice(); if (p.collide === false || r && r.max) continue;      // max: the close-up version of a repeated piece
+      if (r) { let i0 = 0, i1 = r.n - 1; if (r.skip) { while (r.skip.includes(i0)) i0++; while (r.skip.includes(i1)) i1--; } const a = r.x0 + i0 * r.dx, b = r.x0 + i1 * r.dx; lo[0] = Math.fround(p.lo[0] + Math.min(a, b)); hi[0] = Math.fround(p.hi[0] + Math.max(a, b)); }      // from the first to the last of them, as spread() sets them out
+      addBox(M, lo, hi); const b = out[out.length - 1]; if (o.type === 'rail') b.rail = b.narrow = 1; if (o.type === 'slab' && o.anchor !== 'rail' && b[5] > -t.g.chasm / 2) b.narrow = 1; if (isRailing(o)) b.railing = 1;
+    }
   });
   return out;
 }
@@ -162,7 +175,7 @@ const REP_THIN = { thin: 0.08 }, REP_RAIL = { reach: 'rail' };
 function repTick() {
   if (!REP.list.length || !lib) return;
   const L = G.segLen, H = G.floorH, side = sideOf(st.z), rr = LK.repR || REP.R, soft = REP.soft && !SAFE.on, M = soft ? REP.M : 0, NF = soft ? REP.NF : 0;
-  LK.U.uRep.value.set(st.x, ROOM.out ? 0 : rr, side, st.y); LK.U.uRepF.value.set(soft ? 1 / REP.NF : 1e6, soft ? 1 / REP.FF : 1e6, soft ? Math.min(REP.END, REAL.SR * L - 1.5) : 1e9, 1 / REP.EF); { const f = railFrom(rr); LK.U.uRailB.value.set(soft ? f : 1e9, 1 / railOver(f)); }
+  LK.U.uRep.value.set(st.x, ROOM.out ? 0 : rr, side, st.y); LK.U.uRepF.value.set(soft ? 1 / REP.NF : 1e6, soft ? 1 / REP.FF : 1e6, soft ? Math.min(REP.END, REAL.SR * L - 1.5) : 1e9, Math.max(1, camera.zoom || 1) / REP.EF); /* as wide on the screen through the glass as without it: a lamp's light on the ceiling would else be full of the dither's dots */ { const f = railFrom(rr); LK.U.uRailB.value.set(soft ? f : 1e9, 1 / railOver(f)); }
   const key = Math.round(st.x / 0.8) + '|' + Math.round(st.y / 0.8) + '|' + side + '|' + EDGE.key + '|' + rr + ROOM.out + soft + repReach(REP_THIN, 0, rr) + '|' + repReach(REP_RAIL, 0, rr); if (key === REP.key) return; REP.key = key;
   for (const q of REP.list) {
     const a = q.mesh.instanceMatrix.array, r = q.repeat; let n = 0;
@@ -179,20 +192,21 @@ function repTick() {
 // build the whole visible library from the applied template: one instanced mesh per look (batched)
 function buildLibrary() { runAll(libSteps()); }
 function* libSteps(first) {
-  if (!scene3) return; let nth = 0;
+  if (!scene3) return; PART.t = TPL; PART.box = new Map(); const kept = PART.geo = new Map();
   disposeGroup(lib); lib = new THREE.Group(); ROOM.out = false; ROOM.side = -1; ROOM.seg = roomSeg(sideOf(st.z)); ROOM.side = sideOf(st.z); ROOM.near = roomNear(ROOM.side, ROOM.seg);
   const { SR, FR } = radii(); const cells = [];
   for (let si = -SR; si <= SR; si++) for (let fi = -FR; fi <= FR; fi++) for (let side = 0; side < 2; side++) cells.push({ si, fi, side, M: cellMatrix(si, fi, side) });
   const inner = innerCells(), real = []; for (let side = 0; side < 2; side++) for (let si = -REAL.SR; si <= REAL.SR; si++) for (let fi = -REAL.FR; fi <= REAL.FR; fi++) real.push({ si, fi, side, M: cellMatrix(si, fi, side) });
   lib.userData.cells = cells; lib.userData.inner = inner; lib.userData.real = real; roomSort(); let tris = 0, calls = 0;
   const batches = new Map(), singles = []; REP.list = []; REP.key = '';
+  if (first) for (const n of ['rules', 'kiosk', 'clock', 'daysign']) { yield; baseTex(n); }      // the printed faces are drawn one by one before the things that carry them
   for (const o of TPL.objects) {
-    if (++nth % 4 === 0) yield; const om = objMatrix(o, TPL), inside = isInterior(o, TPL), stairs = o.tag === 'stairs';
-    lkBaked(o, SEGT.matSrc(o, TPL), partsFor(o, TPL, true)).forEach(p => {
-      if (p.repeat) { REP.list.push({ geo: p.geo.applyMatrix4(om), mat: p.mat, repeat: p.repeat, o, px: om.elements[12], railing: isRailing(o) }); return; }
+    yield; const om = objMatrix(o, TPL), ps = partsFor(o, TPL, true); PART.box.set(o, partBoxes(ps, true)); const inside = isInterior(o, TPL), stairs = o.tag === 'stairs', mine = []; kept.set(o, mine); if (first) matAsk(ps);
+    lkBaked(o, SEGT.matSrc(o, TPL), ps).forEach(p => {
+      if (p.repeat) { mine.push({ geo: p.geo.clone(), mat: p.mat, repeat: p.repeat }); REP.list.push({ geo: p.geo.applyMatrix4(om), mat: p.mat, repeat: p.repeat, o, px: om.elements[12], railing: isRailing(o) }); return; }
       if (p.books) { singles.push({ geo: p.geo, mat: lkShelfMaterial(), ud: { obj: o, books: true, om } }); return; }
       if (isStateful(o)) { singles.push({ geo: p.geo, mat: p.mat, ud: { obj: o, om, single: true, interior: inside, stairs } }); return; }
-      p.geo.applyMatrix4(om);
+      p.geo.applyMatrix4(om); mine.push({ geo: p.geo, mat: p.mat, done: true });
       const railing = isRailing(o), key = p.key + (inside ? stairs ? '|st' : '|in' : railing ? '|rail' : '');      // the railing by itself: the lowest floor has none
       let b = batches.get(key); if (!b) batches.set(key, b = { mat: p.mat, geos: [], items: [], inside, stairs, railing });
       b.geos.push(p.geo); b.items.push({ o, box: aabbOf(p.geo), n: triCount(p.geo) * 3 });
@@ -204,20 +218,22 @@ function* libSteps(first) {
     roomFill(m); lib.add(m); tris += triCount(geo) * m.count; calls++; return m;
   };
   // books: picking needs the object's own frame. Stateful things keep one instance per cell so their state can hide or move them
-  singles.forEach(sg => { const g = sg.geo.clone().applyMatrix4(sg.ud.om); sg.geo.dispose(); add(g, sg.mat, sg.ud, sg.ud.interior ? inner : real); });
-  batches.forEach(b => { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs, railing: b.railing }, b.inside ? inner : real); b.geos.forEach(g => g.dispose()); });
+  for (const sg of singles) { const g = sg.geo.clone().applyMatrix4(sg.ud.om); if (!sg.ud.books) kept.get(sg.ud.obj).push({ geo: g, mat: sg.mat, done: true, live: true }); add(g, sg.mat, sg.ud, sg.ud.interior ? inner : real); yield; }
+  for (const b of batches.values()) { add(merge(b.geos), b.mat, { items: b.items, interior: b.inside, stairs: b.stairs, railing: b.railing }, b.inside ? inner : real); yield; }
   REP.list.forEach(q => { q.cap = Math.min(4000, q.repeat.n * 9); q.mesh = new THREE.InstancedMesh(q.geo, q.mat, q.cap); q.mesh.count = 0; q.mesh.frustumCulled = false; q.mesh.userData = { rep: true, obj: q.o, cells: [] }; q.mesh.raycast = () => { }; lib.add(q.mesh); calls++; tris += triCount(q.geo) * Math.min(q.cap, 60); });
   lib.matrixAutoUpdate = false; lib.children.forEach(m => { m.matrixAutoUpdate = false; });   // nothing in it ever moves as a whole
   scene.add(lib); lib.userData.tris = tris; lib.userData.calls = calls; applySky(TPL, scene);
-  lkUniforms(TPL); if (first) yield* first(); yield* farSteps(); yield;
+  lkUniforms(TPL); yield* farSteps(first); PART.geo = null; yield;
   COL.boxes = solidBoxes(TPL); COL.doors = doorBoxes(TPL); COL.key = '';
   EDGE.key = '';
-  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); if (typeof npcRebuild === 'function') npcRebuild(); yield 'draw';
-  yield* mirrorSteps();
+  refreshGlows(); if (typeof refreshOverlays === 'function') refreshOverlays(true); yield; if (!first || !later('aim', () => inPieces(sphereSteps(), 'world', null, 'aim'))) yield* sphereSteps(); if (first && later('people', npcLater)) NPC.hold = true; else if (typeof npcRebuild === 'function') { NPC.hold = false; yield* npcShapes(); npcRebuild(); } if (!first || !later('shadows', shadeReady)) shadeWarm(); yield 'draw';
+  if (!first || Math.abs(st.z) > wallZ() || !later('mirror', () => inPieces(mirrorSteps(true), 'world', null, 'mirror'))) yield* mirrorSteps();
 }
+// how far each shape reaches, before the first look at what he aims at asks for all of them at once
+function* sphereSteps() { for (const m of lib.children) if (m.geometry && !m.geometry.boundingSphere) { m.geometry.computeBoundingSphere(); yield; } }
 // the mirror reflects a snapshot of the bathroom (one small cube render per rebuild) until you are in the room (then it is live)
 function bakeMirror() { runAll(mirrorSteps()); }
-function* mirrorSteps() {
+function* mirrorSteps(soft) { // soft: he is in the library already: the shaders with a mirrored picture are asked for before they are needed
   const mo = TPL.objects.find(o => o.params.mirror); if (!mo || !renderer) return;
   try {
     const rt = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -227,6 +243,7 @@ function* mirrorSteps() {
       const z = st.z, away = sideOf(z) !== 0, was = renderer.getRenderTarget(); if (away) { st.z = -1; roomTick(); } if (i === 5) rt.texture.generateMipmaps = true;
       renderer.setRenderTarget(rt, i); renderer.render(scene, cc.children[i]); renderer.setRenderTarget(was); if (away) { st.z = z; roomTick(); } yield;
     }
+    if (soft) { const l = []; for (const m of lib.children) if (m.material.userData && m.material.userData.mirror) { const q = Object.create(m); Object.defineProperty(q, 'material', { value: Object.create(m.material, { envMap: { value: rt.texture } }) }); l.push(q); } let on = true; shaderAsk(l).then(() => { on = false; }, () => { on = false; }); while (on) yield 'wait'; }
     if (mirrorEnv && mirrorEnv !== rt.texture) mirrorEnv.dispose();
     mirrorEnv = rt.texture; MATC.forEach(m => { if (m.userData.mirror) { m.envMap = mirrorEnv; m.needsUpdate = true; } });
   } catch (e) { logError('Mirror: ' + e.message); }
@@ -265,17 +282,22 @@ function cullOut() { const l = CULL.list; for (let i = 0; i < l.length; i += 4) 
 // three.js r128 describes the vertex data of every instanced mesh anew in each picture, because the list of places could be another one: about 15 calls to the
 // driver per mesh, the largest single part of our own work. We know which list was used last (it is noted when the mesh has really been drawn). If it is the
 // same, the mesh says 'yes' in a way three.js reads as instanced but not as changed: 1 instead of true.
-function leanNote(r, sc, cam, geo, mat) { geo.userData.last = { m: this.instanceMatrix, c: this.instanceColor, mat, v: mat.version }; }
+// The note holds only for the memory it was made in: after a lost picture three.js starts with new books (renderer.properties), and what is still to be built must be asked for as 'true',
+// or its shader is built for a single thing, not for many
+// And it holds only as long as three.js need not choose the shader anew. It does after the same finish was drawn in a scene of its own (start.js, drawOnce), which has its own count of the
+// lights: so only the game's scene is noted, with that count
+function leanNote(r, sc, cam, geo, mat) { geo.userData.last = sc === scene ? { m: this.instanceMatrix, c: this.instanceColor, mat, v: mat.version, p: r.properties, l: r.properties.get(mat).lightsStateVersion } : null; }
 function leanIn(m) {
   if (!Object.prototype.hasOwnProperty.call(m, 'onAfterRender')) { m.onAfterRender = leanNote; return; } const k = m.geometry.userData.last, t = m.material;
-  if (!k || CULL.plain || Array.isArray(t) || t.transparent || k.m !== m.instanceMatrix || k.c !== m.instanceColor || k.mat !== t || k.v !== t.version || CULL.twice.has(m.geometry) || renderer.properties.get(t).instancing !== true) return; m.isInstancedMesh = 1; CULL.lean.push(m);
+  if (!k || k.p !== renderer.properties || CULL.plain || Array.isArray(t) || t.transparent || k.m !== m.instanceMatrix || k.c !== m.instanceColor || k.mat !== t || k.v !== t.version || CULL.twice.has(m.geometry) || renderer.properties.get(t).instancing !== true || renderer.properties.get(t).lightsStateVersion !== k.l) return; m.isInstancedMesh = 1; CULL.lean.push(m);
 }
 function leanShared() { const seen = new Set(); CULL.twice = new Set(); scene.traverse(m => { if (!m.isInstancedMesh || NPC.parts && NPC.parts.includes(m)) return; if (seen.has(m.geometry)) CULL.twice.add(m.geometry); seen.add(m.geometry); }); }   // one shape in two meshes: always described anew
+const GLWANTS = { alpha: false, depth: true, stencil: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false };      // as three.js asks for it
 function init3D() {
   if (typeof THREE === 'undefined') { toast('3D could not load. Map, finder and books still work.', 5000); return false; }
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
   renderer.setPixelRatio(T.pr); safeContext($('gl'));
-  lkInit(renderer); LK.setQuality(LS.get('quality', 'Auto'), true); scene = new THREE.Scene();
+  lkInit(renderer); LK.setQuality(START.as || LS.get('quality', 'Auto'), true); scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(T.fov, 1, 0.05, 900); camera.rotation.order = 'YXZ';
   raycaster = new THREE.Raycaster();
   renderer.debug.checkShaderErrors = false;   // asking would make the page wait for the driver; safeLook (safe.js) asks when the shaders are done
@@ -283,8 +305,8 @@ function init3D() {
 }
 // the editor's own scene: same materials, its draft's sizes and lamps (three.js lights are not used any more)
 function makeLights(t) { LK.lampTpl = null; return []; }
-function resize() {
-  LK.sized(); if (!renderer) return; const w = LK.vw(), h = LK.vh(); if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
+function resize(e) {
+  if (e || !LK.area0) LK.sized(); if (!renderer) return; const w = LK.vw(), h = LK.vh(); if (LK.warmed && !window.__forcePR && Math.abs(LK.area0 / (w * h) - 1) > 0.02) T.pr = LK.prFor(LK.q.pr); LK.area0 = w * h;   // a turned tablet keeps its budget, a window that grew gets a new one
   if (!LOB.on) { const c = LK.sizeOf(LK.outFor(T.pr), new THREE.Vector2()), k = (c.x + 0.02) / w; renderer.setDrawingBufferSize(w, (c.y + 0.02) / k, k); STILL.kept = false; STILL.dyn = ''; /* exactly c.x x c.y pixels */ } camera.aspect = w / h; camera.updateProjectionMatrix();
   if (typeof ed !== 'undefined' && ed.cam) { ed.cam.aspect = w / h; ed.cam.updateProjectionMatrix(); }
 }
@@ -293,7 +315,7 @@ function render() {
   if (LK.fit && START.done) { LK.fit = false; if (!LOB.on) resize(); }      // the canvas gets another size right before it is drawn, or it would be empty for a moment
   if (ed.on) { LK.U.uLowY.value = -1e9; edRender(); return; }
   if (FF.k >= 1 && ffDraw()) return;   // a fast fall: the streaks alone (fall-fast.js)
-  const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (LENS.k > 1 && !pc) lensEye(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
+  const pc = poseCamera(); if (pc) camera.position.set(pc.x, pc.y, pc.z); else camera.position.set(st.x, st.y + (st.fly ? PH.EYE_S : pl.eye), st.z); if (!pc && !st.fly) eyeGlide(camera.position); camera.rotation.set(st.pitch, st.yaw, 0);
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
   if (camera.fov !== T.fov) { camera.fov = T.fov; camera.updateProjectionMatrix(); }
   // out over the chasm the real gallery gives way to the far view: over one metre, as a fine dither (it was a switch at once, with a metre of hysteresis: a pop of a quarter of the picture)
@@ -302,7 +324,7 @@ function render() {
   LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, LOD.pops ? 1 : 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
   LK.U.uLowY.value = EDGE.any && EDGE.plain && isFinite(EDGE.far.fLo) ? EDGE.far.fLo * G.floorH : -1e9;
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
-  preRender(); updateWaterFx(); npcRender(); lkDust(performance.now());
+  preRender(); updateWaterFx(); npcRender(); shadeTick(); pageText.tick(performance.now()); lkDust(performance.now());
   lkRender(scene, camera);
   if (FF.k > 0) ffDraw();
 }
@@ -322,5 +344,5 @@ function bookPoint(side, shelf, slot, si, fi) {
 }
 /*@dev*/
 // dev/test handle for the world renderer (perf counters, scene)
-window.BabelWorld = { CULL, REP, ROOM, get mats() { return MATC; }, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, get lib() { return lib; }, render, radii, buildLibrary };
+window.BabelWorld = { CULL, drawOnce, REP, ROOM, get mats() { return MATC; }, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, get lib() { return lib; }, render, radii, buildLibrary };
 /*@/dev*/

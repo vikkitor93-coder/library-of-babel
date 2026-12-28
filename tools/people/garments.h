@@ -12,7 +12,7 @@ static const Cut GAR[] = {
 enum { NG = sizeof(GAR) / sizeof(GAR[0]) };
 //                         hem   chest  length  bend   belt  sleeve
 static const float GD[NG][6] = { { 1.36f, 1.15f, 1.025f, .0005f, 0, 1.16f }, { 1.38f, 1.13f, 1.025f, .0005f, .125f, 1.16f }, { 1.28f, 1.15f, 1.025f, .0006f, 0, 1.14f }, { 1.40f, 1.13f, 1.025f, .0005f, 0, 1.14f }, { 1.24f, 1.17f, 1.060f, .0006f, 0, 1.20f }, { 1.30f, 1.14f, 1.045f, .0006f, 0, 1.15f }, { 1.13f, 1.10f, 1.065f, .0009f, 0, 1 }, { 1.44f, 1.05f, 1.015f, .0005f, 0, 1 } };
-static const int GTRI[NG] = { 1780, 1820, 1560, 1580, 1230, 1100, 960, 940 };
+static const int GTRI[NG] = { 1560, 1580, 1560, 1580, 1230, 1100, 960, 940 };
 static Mesh garment(int g, int sim) {
   CT = &GAR[g]; FEM = CT->fem; fgSet = 0; float h = .0115f; Mesh m = net(cutSd, v3(-.72f, -.98f, -.30f), v3(.72f, .66f, .30f), h); trim(&m, cutKeep); bigParts(&m, 400); cutSnap(&m); smoothBorder(&m, 6); if (!sim) return m;
   Grid G = gridOf(sdBody, v3(-.72f, -.98f, -.30f), v3(.72f, .70f, .30f), .009f); DHEM = GD[g][0]; DCHEST = GD[g][1]; DLONG = GD[g][2]; BELTY = GD[g][4]; DSLV = GD[g][5];

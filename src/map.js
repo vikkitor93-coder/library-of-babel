@@ -342,7 +342,7 @@ $('gGo').onclick = async () => {
     // each number is the picked one, exactly, unless its box was changed; long typed numbers are read in the worker
     const typed = v => withWork('Reading the numbers…', () => call('parse', { str: clean(v) }), 20000).then(r => BM.sNorm(r.s)), picked = v => withWork('Working out the place…', prog => call('frombig', { list: [v] }, m => prog(m.progress)), 20000).then(r => BM.sNorm(r.s[0]));
     if (pf && ps) await teleBig(t.F, t.S, side, shelf, vol, page, t.snap); else await teleAt(pf ? await picked(t.F) : await typed(fs), ps ? await picked(t.S) : await typed(ss), side, shelf, vol, page, null);
-  } catch (e) { $('gMsg').textContent = e.cancelled ? 'Cancelled.' : (/book number|fewer books|book is number|place code/.test(e.message) ? '' : 'Could not teleport: ') + e.message; if (!e.cancelled && !/place code|book number|fewer books|book is number/.test(e.message)) logError('Teleport failed: ' + e.message); }
+  } catch (e) { $('gMsg').textContent = e.cancelled ? 'Cancelled.' : (/book number|fewer books|book is number|place code|the name/.test(e.message) ? '' : 'Could not teleport: ') + e.message; if (!e.cancelled && !/place code|book number|fewer books|book is number|the name/.test(e.message)) logError('Teleport failed: ' + e.message); }
 };
 $('mRand').onclick = async () => { const sd = nextSeed(); let c; try { c = (await withWork('Choosing a place…', () => call('addr', { kind: 'rand', seed: sd }))).coords; } catch (e) { return; } c.floor = BM.sNorm(c.floor); c.seg = BM.sNorm(c.seg); closeAll(); teleport(c.floor, c.seg, c.side, { b: { k: 'r', sd }, df: 0, ds: 0 }, 800); toast('Somewhere at random: ' + fmtPlace(c.floor, c.seg)); };
 
@@ -356,7 +356,7 @@ function map3Init() {
   m3.scene = new THREE.Scene(); m3.scene.background = new THREE.Color(MC.out);
   m3.cam = new THREE.PerspectiveCamera(55, 1, 0.1, 200); m3.cam.position.set(-6.5, 2.2, 2.6); m3.cam.lookAt(0, 0, 0);
   m3.scene.add(new THREE.AmbientLight(0xffffff, 1));
-  [0, 1].forEach(side => { const c = document.createElement('canvas'); c.width = 768; c.height = 768; const t = new THREE.CanvasTexture(c); t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); m.position.z = side ? 2.2 : -2.2; if (side) m.rotation.y = Math.PI; m.userData.side = side; m3.scene.add(m); m3.walls.push(m); m3.tex.push(t); m3.cv.push(c); });
+  [0, 1].forEach(side => { const c = document.createElement('canvas'); c.width = 768; c.height = 768; const t = new THREE.CanvasTexture(pixelsOf(c)); t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); m.position.z = side ? 2.2 : -2.2; if (side) m.rotation.y = Math.PI; m.userData.side = side; m3.scene.add(m); m3.walls.push(m); m3.tex.push(t); m3.cv.push(c); });
   // the chasm floor grid and "you" marker with a vertical line
   const yg = new THREE.Group(); yg.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshBasicMaterial({ color: MC.you })));
   const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -6, 0), new THREE.Vector3(0, 6, 0)]); yg.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: MC.you }))); m3.you = yg; m3.scene.add(yg);
@@ -382,11 +382,11 @@ function map3Draw() {
   const cv = $('map3'), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) { m3.busy = false; return; }
   m3.r.setSize(w, h, false); m3.cam.aspect = w / h; m3.cam.fov = w < h ? 68 : 55; m3.cam.updateProjectionMatrix();
   const step2 = () => {
-    drawMap(m3.cv[1], 1, false); m3.tex[1].needsUpdate = true;
+    drawMap(m3.cv[1], 1, false); m3.tex[1].image = pixelsOf(m3.cv[1]); m3.tex[1].needsUpdate = true;
     if (mp.you) { const W = m3.cv[0].width, pu = W / 8; const x = mPx(mp.you, 'S') / pu, y = mPx(mp.you, 'F') / pu; m3.you.visible = Math.abs(x) < 4.5 && Math.abs(y) < 4.5; m3.you.position.set(mp.you.side ? -x : x, y, mp.you.side ? 2.15 : -2.15); }
     setTimeout(() => { m3Render(); m3.busy = false; if (m3.dirty) map3Draw(); }, 0);
   };
-  drawMap(m3.cv[0], 0, false); m3.tex[0].needsUpdate = true; setTimeout(step2, 0);
+  drawMap(m3.cv[0], 0, false); m3.tex[0].image = pixelsOf(m3.cv[0]); m3.tex[0].needsUpdate = true; setTimeout(step2, 0);
 }
 function m3Render() { if (m3.r) m3.r.render(m3.scene, m3.cam); }
 
@@ -404,7 +404,7 @@ let qSide = 0;
 function quickHTML() {
   return `<div class="seg"><button type="button" data-qside="0" class="${qSide ? '' : 'on'}">Left gallery</button><button type="button" data-qside="1" class="${qSide ? 'on' : ''}">Right gallery</button></div>
   <div class="qwall" role="group" aria-label="The library wall. Tap a place to go there.">${QCELLS.map(([r, c, t, u]) => `<button type="button" class="qcell" data-q="${r}|${c}">${t}${u ? `<small>${u}</small>` : ''}</button>`).join('')}</div>
-  <div class="cols" style="grid-template-columns:repeat(3,1fr);margin-top:9px"><button type="button" data-qb="first" style="padding:2px">First book</button><button type="button" data-qb="mid" style="padding:2px">Middle book</button><button type="button" data-qb="last" style="padding:2px">Last book</button></div><p class="small qmsg" role="status" style="margin:6px 0 0">The whole wall of one gallery, as on the map: left is the lowest segment, right the highest.</p>`;
+  <div class="cols" style="grid-template-columns:repeat(3,1fr)"><button type="button" data-qb="first" style="padding:2px">First book</button><button type="button" data-qb="mid" style="padding:2px">Middle book</button><button type="button" data-qb="last" style="padding:2px">Last book</button></div><p class="small qmsg" role="status">One gallery\u2019s whole wall: lowest segment left, highest right.</p>`;
 }
 function renderQuick(el) {
   el.innerHTML = quickHTML();
@@ -435,8 +435,6 @@ async function quickBook(kind, side, el) {
   } catch (e) { if (msg) msg.textContent = e.cancelled ? 'Cancelled.' : 'Could not go there: ' + e.message; if (!e.cancelled) logError('Quick teleport: ' + e.message); }
 }
 (function quickUI() {
-  const card = document.createElement('div'); card.className = 'card'; card.innerHTML = '<div class="big">Quick teleport</div><div id="qtMenu"></div>';
-  const menuBody = document.querySelector('#menu .sh-body'); if (menuBody) menuBody.insertBefore(card, menuBody.children[1] || null);
   const sh = document.createElement('section'); sh.id = 'quick'; sh.className = 'sheet hidden'; sh.setAttribute('aria-label', 'Quick teleport');
   sh.innerHTML = $('goto').querySelector('.sh-head').outerHTML.replace(/<h2>.*?<\/h2>/, '<h2>Quick teleport</h2>') + '<div class="sh-body"><div class="card" id="qtMap"></div></div>';
   document.body.appendChild(sh); sh.querySelector('[data-close]').onclick = () => closeAll(); sh.querySelector('[data-back]').onclick = () => goBack();

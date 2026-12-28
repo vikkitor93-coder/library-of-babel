@@ -1,5 +1,6 @@
 // The interface, used with real touches on a 412x905 phone: sign, menu (tour, quality, hide everything), shelf, book (turn, zoom, ribbon), finder, map, stairwell, fonts.
 //   HTML=build/index.html tools/locked.sh node test/ui.js
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), HTML = process.env.HTML || path.join(ROOT, 'index.html');
 const route = r => { const u = r.request().url();
@@ -52,7 +53,7 @@ const outside = [];
   await tap(260, 420); await tap(260, 420); await W(150); r = await E(() => ({ z: document.getElementById('page').classList.contains('zoom'), px: +document.getElementById('pageText').dataset.px })); ok('tap twice: zoomed in', r.z && r.px >= 15, r); await tapEl('#rZoom'); ok('and out again', await E(() => !document.getElementById('page').classList.contains('zoom')));
   await tapEl('#rBook'); await W(300); ok('bookmark: a ribbon in the book', await has('#ribbon')); await tapEl('#reader [data-back]'); await W(500); ok('Back: the shelf, with that book marked', await E(() => document.querySelector('#spines [data-v="290"]') && !document.getElementById('shelf').classList.contains('hidden'))); await tapEl('#shelf [data-close]');
   // menu: tour, quality, hide everything
-  await tapEl('#bMenu'); await W(200); r = await E(() => ({ tour: document.querySelectorAll('#tourList button').length, qual: [...document.querySelectorAll('#qualSel button')].map(b => b.textContent), wall: document.querySelector('#qtMenu .qwall').getBoundingClientRect().bottom < innerHeight })); ok('menu: tour and picture quality are listed, the quick-teleport wall is on the first screen', r.tour > 5 && r.qual.length >= 5 && r.wall, r);
+  await tapEl('#bMenu'); await W(200); r = await E(() => ({ tour: document.querySelectorAll('#tourList button').length, qual: [...document.querySelectorAll('#qualSel button')].map(b => b.textContent), wall: BabelMenu.see('#qtMenu .qwall') && document.querySelector('#qtMenu .qwall').getBoundingClientRect().bottom < innerHeight })); ok('menu: tour and picture quality are listed, the quick-teleport wall is whole in its place', r.tour > 5 && r.qual.length >= 5 && r.wall, r);
   await tapEl('#qualSel [data-qual="Medium"]'); ok('picture quality: chosen and marked', await E(() => LOOK.quality === 'Medium' && document.querySelector('#qualSel .on').textContent === 'Medium')); await tapEl('#qualSel [data-qual="Auto"]');
   await quiet(false); await tapEl('#tourList [data-tour="1"]'); await W(900); ok('tour: goes there and closes the menu', await E(() => !document.querySelector('.sheet:not(.hidden)') && Math.abs(BabelTests.st.x - 9) < 0.6), await E(() => BabelTests.st.x.toFixed(2)));
   await tapEl('#bMenu'); await W(150); await tapEl('#bPhoto'); await W(150); ok('hide everything: no buttons, no sign', !(await has('#hudbtns')) && !(await has('#bUse')) && !(await has('#where')));

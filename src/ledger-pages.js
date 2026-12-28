@@ -26,7 +26,7 @@ function pgTitle(g, P, s, note) { pgT(g, P, s, 24, 50, 36, { c: LDI.red, max: no
 // paper: faint rules, a shade towards the gutter, the grain of the paper
 let LDGRAIN = null;
 function ledPaper(g, P) {
-  if (!LDGRAIN) { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'), d = x.createImageData(96, 96), r = BM.mulberry(31); for (let i = 0; i < d.data.length; i += 4) { const v = r(); d.data[i] = 150; d.data[i + 1] = 128; d.data[i + 2] = 98; d.data[i + 3] = v < 0.5 ? v * 30 : 0; } x.putImageData(d, 0, 0); LDGRAIN = c; }
+  if (!LDGRAIN) { const c = document.createElement('canvas'); c.width = c.height = 96; const x = keptPen(c), d = x.createImageData(96, 96), r = BM.mulberry(31); for (let i = 0; i < d.data.length; i += 4) { const v = r(); d.data[i] = 150; d.data[i + 1] = 128; d.data[i + 2] = 98; d.data[i + 3] = v < 0.5 ? v * 30 : 0; } x.putImageData(d, 0, 0); penBack(c, () => x.putImageData(d, 0, 0)); LDGRAIN = c; }
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5; g.fillStyle = g.createPattern(LDGRAIN, 'repeat'); g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore();
   const r = BM.mulberry(P.page * 13 + 7); for (let i = 0; i < 3; i++) { const x = 30 + r() * 240, y = 40 + r() * 360, s = 6 + r() * 18, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(176,140,90,.10)'); q.addColorStop(1, 'rgba(176,140,90,0)'); g.fillStyle = q; g.fillRect(x - s, y - s, 2 * s, 2 * s); }
   if (!P.plain) { g.strokeStyle = LDI.blue; g.lineWidth = 0.7; for (let y = 76; y < P.h - 16; y += 27) { g.beginPath(); g.moveTo(10, y); g.lineTo(290, y); g.stroke(); } }
@@ -76,10 +76,10 @@ function ledHereKey() { return numShort(ledFloor()) + '|' + numShort(st.seg) + '
 const LDP = {
   contents(g, P) {
     pgTitle(g, P, 'Contents');
-    const rows = [['Where I am', 1], ['Map', 2], ['Doors', 3], ['Bookmarks', 4], ['Find', 5], ['What I carry', 6], ['Letters', 7], ['Drawings', 8]];
-    rows.forEach(([t, p], i) => { const y = 102 + i * 40; const w = pgT(g, P, t, 26, y, 27); pgT(g, P, String(p + 1), 276, y, 25, { a: 'right' });
-      g.fillStyle = 'rgba(110,94,74,.7)'; for (let x = 32 + w; x < 256; x += 6) g.fillRect(x, y - 2, 1.4, 1.4); pgHot(P, 20, y - 28, 262, 36, () => ledGo(p)); });
-    pgT(g, P, 'Tap a line, or a tab at the edge.', 70, 102 + 8 * 40 + 2, 15, { c: LDI.soft });
+    const rows = [['Where I am', 1], ['Map', 2], ['Doors', 3], ['Bookmarks', 4], ['Find', 5], ['What I carry', 6], ['Letters', 7], ['Drawings', 8], ['Guide', 10]];
+    rows.forEach(([t, p], i) => { const y = 98 + i * 36; const w = pgT(g, P, t, 26, y, 27); pgT(g, P, String(p + 1), 276, y, 25, { a: 'right' });
+      g.fillStyle = 'rgba(110,94,74,.7)'; for (let x = 32 + w; x < 256; x += 6) g.fillRect(x, y - 2, 1.4, 1.4); pgHot(P, 20, y - 26, 262, 34, () => ledGo(p)); });
+    pgT(g, P, 'Tap a line, or a tab at the edge.', 70, 98 + 9 * 36 + 1, 15, { c: LDI.soft });
   },
   here(g, P) {
     pgTitle(g, P, 'Where I am');
@@ -161,7 +161,7 @@ const LDP = {
     pgHot(P, area.x, area.y, area.w, area.h, () => ledWrite(P.page, area, LEDG.findText || '', ledFind, 'Words to find'));
     const f = LEDG.found;
     if (LEDG.finding) { pgSlip(g, 34, 184, 236, 60, -1); pgT(g, P, 'Looking\u2026', 60, 222, 22, { c: LDI.soft }); return; }
-    if (!f) { if (!txt) pgWrap(g, P, 'Every book is here, so some book holds any words at all. The slip tells you where.', 28, 222, 19, 244, 25, { c: LDI.soft }); return; }
+    if (!f) { if (!txt) pgWrap(g, P, 'Every book is here, so some book holds any words at all. The slip tells you where.', 28, 222, 19, 244, 25, { c: LDI.soft }); if (window.BabelDict) { pgWrap(g, P, 'And to know what a word means:', 28, 330, 19, 244, 25, { c: LDI.soft }); pgBox(g, P, 28, 346, 150, 28, 'Dictionaries', () => { ledClose(true); BabelDict.list(); }, -1, 15); } return; }
     const v = f.vols[0], c = v.coords, pg = Math.floor(f.start / BM.PAGE) + 1, rot = -1.2; pgSlip(g, 30, 176, 246, 212, rot);
     g.save(); g.translate(30 + 123, 176 + 106); g.rotate(rot * Math.PI / 180); g.translate(-123, -106);
     pgT(g, P, 'BOOK SLIP', 14, 24, 16, { f: 'sign', w: 500 }); pgT(g, P, sideName(c.side), 232, 24, 13, { f: 'sign', w: 400, a: 'right' }); g.fillStyle = '#6f5f50'; g.fillRect(12, 34, 222, 1);
@@ -181,7 +181,7 @@ const LDP = {
     if (L.some(b => b.head == null)) heads().then(() => ledRefresh(P.page)).catch(() => { });
     L.slice(0, 5).forEach((b, i) => { const y = 66 + i * 64, hand = held && held.book === b;
       pgT(g, P, cap1(bookNo(b)) + ', shelf ' + (b.shelf + 1), 26, y + 22, 21, { max: hand ? 180 : 250 }); if (hand) pgT(g, P, 'in my hand', 280, y + 20, 14, { a: 'right', c: LDI.red });
-      pgT(g, P, b.head == null ? '\u2026' : (b.head || ' ').slice(0, 34), 26, y + 39, 12.5, { f: 'print', c: LDI.soft, max: 250 });
+      pgT(g, P, b.head == null ? '\u2026' : (SCRIPTS.head(b.head) || ' ').slice(0, 34), 26, y + 39, 12.5, { f: 'print', c: LDI.soft, max: 250 });
       pgHot(P, 20, y + 2, 262, 40, () => bookFromCarry(b));
       [['hold', () => { handThing = null; CARRY.cur = CARRY.list.indexOf(b); syncHeld(); saveBooksSoon(); ledRefresh(P.page); }], ['read', () => openBookAt(b, { page: 0 })], ['put down', () => { ledClose(true); putAtFeet(b); toast(cap1(bookNo(b)) + ' lies in front of you.'); }], ['its place', () => ledJump(() => goToPlace(b))]]
         .forEach(([w, fn], k) => pgBox(g, P, 26 + k * 64, y + 44, 58, 19, w, fn, 0, 12.5)); });
@@ -210,9 +210,14 @@ const LDP = {
     pgStamp(g, P, 52, y + 20, 196, 96, 'PAINT', on ? ['open my', 'drawing book'] : ['not here', 'yet'], -1.4, on ? () => { ledClose(true); BabelPaint.open(); } : null, !on);
   },
   notes(g, P) {
-    pgTitle(g, P, 'Notes');
+    const R = BabelRuleBoard.now(); if (!R) LEDG.rules = false; const turn = on => { LEDG.rules = on; ledRefresh(P.page); };
+    if (LEDG.rules) { // what stands on the rule board
+      pgTitle(g, P, 'Rule board'); if (R.h) pgT(g, P, R.h, 26, 92, 23, { max: 250 }); R.l.forEach((s, i) => pgT(g, P, s, 26, 122 + i * 26, 20, { max: 250, min: 9 }));
+      pgBox(g, P, 172, 392, 104, 24, 'the notes', () => turn(false), 1, 13); return;
+    }
+    pgTitle(g, P, 'Notes'); if (R) pgBox(g, P, 172, 392, 104, 24, 'the rule board', () => turn(true), 1, 13);
     let y = pgWrap(g, P, IMM.touchDev ? 'Swipe left or right to turn a page. Swipe down to put the ledger away; swipe up from the bottom edge to take it out again.' : 'The arrow keys or the wheel turn the pages. Tab puts the ledger away and takes it out again.', 26, 104, 21, 250, 27);
-    y = pgWrap(g, P, 'Esc' + (IMM.touchDev ? ' or the back button' : '') + ' opens the menu. Immersive mode can be turned off there, under Settings.', 26, y + 14, 21, 250, 27);
+    y = pgWrap(g, P, 'Esc' + (IMM.touchDev ? ' or the back button' : '') + ' opens the menu. Immersive mode can be turned off there, under Controls.', 26, y + 14, 21, 250, 27);
     pgWrap(g, P, 'Hold still and press' + (IMM.touchDev ? ' a moment' : ' H') + ' to look at your watch.', 26, y + 14, 21, 250, 27);
   }
 };

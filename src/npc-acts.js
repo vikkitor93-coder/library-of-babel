@@ -67,3 +67,31 @@ NPCDev.live = act => {
   ref.parentNode.appendChild(b);
 })();
 /*@/dev*/
+/*@dev*/
+// dev: beside somebody who reads (the next one with every press; the clock goes on to a time when somebody does), what one is looking at, and the same pages in the reader (page-text.js)
+NPCDev.readsAt = (p, t) => poseAt(p, t, _jsS, false) && _jsS.book === 2;
+NPCDev.findReader = (k, act) => { // the k-th of the readings from now on: { p, t }
+  const t0 = npcTime(); let n = 0; for (let t = t0; t < t0 + 1440; t += 2) for (const side of [0, 1]) for (const p of peopleAt(0, 0, side)) { const { e, m } = npcFind(p, t); if (act ? e.act !== act : !/^(read|readSit|search)$/.test(e.act)) continue; if (e._found === t0 || !NPCDev.readsAt(p, t) || !NPCDev.readsAt(p, t + 3 * npcScale())) continue; if (e.act !== 'search' && e.t1 - e.dOut - m < 25 * npcScale()) continue; e._found = t0; if (n++ === k) return { p, t, e }; } return null;
+};
+NPCDev.beside = (e, o) => { // you, looking at the open book of e (an entry of NPC.list). o.d: the eye alone, that far from the pages, straight before them
+  o = o || {}; const m = new THREE.Matrix4(); NPC.parts[PI_.book].getMatrixAt(e.idx, m); m.premultiply(NPC.group.matrixWorld); const c = new THREE.Vector3(0, PG.BK.y0 + PG.BK.h / 2, 0.05).applyMatrix4(m), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(); m.extractBasis(X, Y, Z);
+  if (o.along) { const n = new THREE.Vector3(Z.x, 0, Z.z).normalize(), q = c.clone().addScaledVector(n, o.along).addScaledVector(X, o.x || 0); q.y = o.y || 1.64; LK.view = { x: q.x, y: q.y, z: q.z, x0: st.x, z0: st.z }; const v = c.clone().sub(q); st.yaw = Math.atan2(-v.x, -v.z); st.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); return c; }   // from so far behind them, at the height of somebody's eyes
+  if (o.d) { const q = c.clone().addScaledVector(Z, o.d).addScaledVector(Y, o.up || 0).addScaledVector(X, o.x || 0); LK.view = { x: q.x, y: q.y, z: q.z, x0: st.x, z0: st.z }; const v = c.clone().sub(q); st.yaw = Math.atan2(-v.x, -v.z); st.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); return c; }
+  LK.view = null; const l = Math.hypot(Z.x, Z.z) || 1, s = Math.sign(c.z) || 1, ok = z => z * s > railZ() + 0.35 && z * s < wallZ() - 0.4, at = (a, b) => [c.x + Z.x / l * a + X.x * b, c.z + Z.z / l * a + X.z * b], q = [[0.5, 0.42], [0.5, -0.42], [0.3, 0.5], [0.3, -0.5], [0.1, 0.55], [0.1, -0.55]].map(([a, b]) => at(a, b)).find(q => ok(q[1])) || at(0.1, 0.6);
+  Object.assign(st, { x: q[0], z: q[1] }); ensureSafe(); const dx = c.x - st.x, dz = c.z - st.z; st.yaw = Math.atan2(-dx, -dz); st.pitch = Math.atan2(c.y - (st.y + pl.eye), Math.hypot(dx, dz)); const k = 4 / (0.00211 * camera.projectionMatrix.elements[5] / camera.zoom * STILL.size() / camera.aspect / 2 / Math.max(0.2, Math.hypot(dx, dz, c.y - st.y - pl.eye))); lensTo([1, 2, 4].find(z => z >= k * 0.8) || 4, true); return c;   // as near as the binoculars must bring it for four dots a letter
+};
+NPCDev.reader = (k, act, o) => {
+  if (npcGone()) return toast('People are switched off'), null; if (NPC.demo) NPCDev.clear(); const r = NPCDev.findReader(k || 0, act); if (!r) return toast('Nobody reads here today'), null; if (r.t > npcTime()) BabelTime.set(r.t);
+  const s = npcState(r.p, npcTime()), v = new THREE.Vector3(s.x, 0, s.z).applyMatrix4(cellMatrix(0, 0, r.p.side)); Object.assign(st, { x: v.x, y: 0.02, z: v.z + (v.z > 0 ? -0.6 : 0.6) }); NPC.lastTime = null; npcRender(); npcBooks(true); const e = NPC.list.find(e => e.p === r.p); if (!e || !e.bookOpen) return null; NPCDev.beside(e, o); return e;
+};
+NPCDev.LK = LK; NPCDev.title = p => aimTitle({ person: p }); NPCDev.bookOf = p => { const b = npcBookOf(p); return b && Object.assign(bookAt(b.si, b.fi, b.side, b.shelf, b.vol), { id: b.id }); }; NPCDev.left = e => npcLeft(e, npcBookOf(e.p).id); window.BabelPageText = pageText;
+NPCDev.lookedAt = () => { const a = pageText.at(), q = pageText.S.cur; return a && { book: q.b, name: bookNo(q.b) + ' of shelf ' + (q.b.shelf + 1) + ', ' + sideName(q.b.side).toLowerCase(), pages: [a.left + 1, a.left + 2], state: a.state, dots: +q.w.px.toFixed(1), fine: pageText.FINE[q.fine], mb: +(pageText.memory() / 1e6).toFixed(1) }; };
+(function () {
+  const ref = typeof document !== 'undefined' && document.getElementById('dNpcFreeze'); if (!ref) return; let k = 0;
+  const b = (id, t, f) => { const x = document.createElement('button'); x.type = 'button'; x.id = id; x.textContent = t; x.onclick = f; ref.parentNode.appendChild(x); return x; }, none = 'Look at the pages of a book that somebody reads';
+  b('dRead', 'Beside a reader', () => { closeSheet('dev'); const e = NPCDev.reader(k++ % 6) || NPCDev.reader(0); if (e) toast(e.p.name + ' reads'); });
+  b('dReadWhat', 'Which pages am I looking at?', () => { closeSheet('dev'); const a = NPCDev.lookedAt(); toast(a ? cap1(a.name) + ', pages ' + a.pages.join(' and ') + ' (' + a.state + ', ' + a.dots + ' dots a letter, drawn with ' + a.fine + ', ' + a.mb + ' MB)' : none, 6000); });
+  b('dReadSame', 'The same pages in the reader', async () => { const a = NPCDev.lookedAt(); if (!a) return toast(none); closeSheet('dev'); await openBookAt(a.book, { page: a.pages[0] - 1 }); spreadSet(true); });
+  const t = b('dReadOff', 'Real pages: on', () => { pageText.on = !pageText.on; t.textContent = 'Real pages: ' + (pageText.on ? 'on' : 'off'); });
+})();
+/*@/dev*/

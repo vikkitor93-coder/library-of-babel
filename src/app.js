@@ -1,7 +1,7 @@
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.0.0', RELEASE = '40';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,7 +23,7 @@ window.addEventListener('unhandledrejection', ev => logError('Promise: ' + (ev.r
 $('errClose').onclick = () => $('errbar').classList.add('hidden');
 
 let toastT = 0;
-function toast(msg, ms, hint) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; document.body.classList.add('said'); document.body.classList.toggle('hinting', !!hint); clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; document.body.classList.remove('said'); }, ms || 2200); }   // while falling a message takes the readout's line (class said); a hint (how to walk) is not shown over an open sheet
+function toast(msg, ms, hint) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; document.body.classList.add('said'); document.body.classList.toggle('hinting', !!hint); clearTimeout(toastT); if (window.notesLay) window.notesLay(); toastT = setTimeout(() => { t.style.opacity = 0; document.body.classList.remove('said'); }, ms || 2200); }   // while falling a message takes the readout's line (class said); a hint (how to walk) is not shown over an open sheet
 async function copyText(s, what, blocked) {
   let ok = false; try { await navigator.clipboard.writeText(s); ok = true; } catch (e) { ok = copyOld(s); }
   if (ok) { toast((what || 'Text') + ' copied'); return true; } if (blocked) blocked(); else showCopy(s); return false;
@@ -42,7 +42,7 @@ let seed = Number(params.get('seed')) || LS.get('seed', 0) || ((Math.random() * 
 LS.set('seed', seed);
 let uiRand = BM.mulberry(seed ^ 0x5eed);
 const nextSeed = () => (uiRand() * 2 ** 32) >>> 0;
-const T = Object.assign({ speed: 1.5, fov: 72, pr: 1.25, segR: 3, floorR: 4, timeScale: 60, segRAuto: true, glowOn: true, glowColor: '#6fd3ff', sound: true, speedLines: true, sens: 1, gyro: false, maxBooks: 8, bookKg: 2 }, LS.get('tweaks', {}));
+const T = Object.assign({ speed: 1.5, fov: 72, pr: 1.25, segR: 3, floorR: 4, timeScale: 60, segRAuto: true, glowOn: true, glowColor: '#6fd3ff', sound: true, speedLines: true, people: true, sens: 1, gyro: false, maxBooks: 8, bookKg: 2 }, LS.get('tweaks', {}));
 if (T.segR > 16) T.segR = 4; if (T.floorR > 16) T.floorR = 6;
 
 // ---------- state ----------
@@ -145,7 +145,7 @@ function stepPlace(df, ds) {
 // ---------- persistence ----------
 let saveT = 0;
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 600); }
-function snapshotState(own) { return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: FF.on && !FF.anchored ? ffPlaceNow().rec : st.recipe, pose: { x: +st.x.toFixed(3), y: +st.y.toFixed(3), z: +st.z.toFixed(3), yaw: +st.yaw.toFixed(4), pitch: +st.pitch.toFixed(4) }, time: Math.floor(BabelTime.own() * 100) / 100, fly: st.fly, been: !!START.been, lob: LOB.on || FP.on && FP.goal === 'lobby', ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
+function snapshotState(own) { const P = SPEED.keep ? SPEED.keep.st : st; /* the speed test stands elsewhere, at another hour */ return { ...(own ? {} : { books: booksState() }), v: VERSION, mv: 2, seed, recipe: FF.on && !FF.anchored ? ffPlaceNow().rec : st.recipe, pose: { x: +P.x.toFixed(3), y: +P.y.toFixed(3), z: +P.z.toFixed(3), yaw: +P.yaw.toFixed(4), pitch: +P.pitch.toFixed(4) }, time: Math.floor((SPEED.keep ? P.time : BabelTime.own()) * 100) / 100, fly: st.fly, been: !!START.been, lob: LOB.on || FP.on && FP.goal === 'lobby', lobAt: lobHere(), ls: layoutSig(), book: st.book && st.book.c && !FP.on ? { c: bookRef(st.book.c), page: readerPage(st.book), r: elsewhere(st.book.c) } : FP.pend || null, front: { up: FP.on, read: FP.on && st.book && st.book.fb ? [st.book.fb.id, st.book.fb.lang] : null } }; }
 function elsewhere(c) { if (c.floor === st.floor && c.seg === st.seg) return undefined; const [df, ds] = offsetOf(c); return !df && !ds ? undefined : c.r || (isFinite(df) && isFinite(ds) ? recipeAt(df, ds) : undefined); }   // the place of a book that does not belong here
 function saveNow() { LS.set('state', snapshotState(true)); }   // the books you carry have their own entry (carry.js)
 window.addEventListener('pagehide', saveNow);
@@ -167,7 +167,7 @@ async function bookBack(k) { try { const q = k.r ? await resolveRecipe(k.r) : { 
 
 // ---------- recorder ----------
 /*@dev*/ const rec = { on: false, t0: 0, frames: [], events: [] }; /*@/dev*/
-function recEvent(type, data) { /*@dev*/ if (rec.on) rec.events.push({ t: Math.round(performance.now() - rec.t0), type, data }); /*@/dev*/ }
+function recEvent(type, data) { if (window.BabelVisits) window.BabelVisits.ev(type, data); /*@dev*/ if (rec.on) rec.events.push({ t: Math.round(performance.now() - rec.t0), type, data }); /*@/dev*/ }
 
 /*@WORLD*/
 
@@ -204,7 +204,7 @@ function renderBookmarks() {
       rows.push(`<div class="bm-row"><div><b>${esc(b.setName)}</b><br>A set of ${all.length} volumes</div><button type="button" class="ib" data-delset="${esc(b.set)}" aria-label="Delete set"><svg class="i"><use href="#i-close"/></svg></button></div>${all.map(([x, j]) => `<div class="bm-row sub"><div>Volume ${x.k + 1}: ${esc(x.where || '')}</div><button type="button" data-go="${j}">Go</button></div>`).join('')}`); return; }
     rows.push(`<div class="bm-row"><div><b>${esc(b.name)}</b><br>${esc(b.where || '')} · ${esc(b.vol != null ? bookPos(b) : sideName(b.side))}${b.vol != null && b._c ? '<br>Book number ' + bookNumHTML(Object.assign({ side: b.side, shelf: b.shelf, vol: b.vol }, b._c)) : ''}${b.r && b.r.b && b.r.b.big ? ' · needs the text again after reload' : ''}</div><button type="button" data-go="${i}">Go</button><button type="button" class="ib" data-del="${i}" aria-label="Delete bookmark"><svg class="i"><use href="#i-close"/></svg></button></div>`);
   });
-  el.innerHTML = rows.length ? rows.join('') : '<p class="small">None yet. Use Bookmark in a book or below.</p>';
+  el.innerHTML = rows.length ? rows.join('') : '<p class="small">None yet. Use Bookmark in a book, or here in the menu.</p>';
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goBookmark(bookmarks[+b.dataset.go]));
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { bookmarks.splice(+b.dataset.del, 1); saveBookmarks(); });
   el.querySelectorAll('[data-delset]').forEach(b => b.onclick = () => { bookmarks = bookmarks.filter(x => x.set !== b.dataset.delset); saveBookmarks(); });
@@ -225,11 +225,10 @@ function edgeFacts() {
     + ' The very last book is book ' + BM.fmtInt(b.vol + 1) + ' on shelf ' + (b.shelf + 1) + ' of the ' + sideName(b.side).toLowerCase() + ' there. After it the last floor goes on, but its shelves are empty: the books ran out before the shelves did.';
 }
 $('bMenu').onclick = () => {
-  $('hereFull').innerHTML = 'Floor ' + numLink(st.floor, 'Floor') + '<br>Segment ' + numLink(st.seg, 'Segment') + '<br>' + esc(sideName(sideOf(st.z))) + '. Tap a number to see every digit.';
-  $('seedLine').textContent = 'Seed ' + seed + ' · version ' + VERSION;
+  $('seedLine').textContent = 'Seed ' + seed + ' · version ' + RELEASE;
   $('totExp').textContent = BM.fmtInt(Math.floor(BM.N * BM.LOG10_95));
   const L = G.layout; document.querySelectorAll('.lPer').forEach(e => e.textContent = BM.fmtInt(2 * L.shelves * L.perShelf)); document.querySelectorAll('.lBooks').forEach(e => e.textContent = BM.fmtInt(L.perShelf)); document.querySelectorAll('.lShelves').forEach(e => e.textContent = L.shelves); document.querySelectorAll('.lSide').forEach(e => e.textContent = BM.fmtInt(L.shelves * L.perShelf)); $('edgeFacts').textContent = edgeFacts();
-  $('sGlow').checked = !!T.glowOn; $('sGlowC').value = T.glowColor; $('sSound').checked = !!T.sound; $('sLines').checked = !!T.speedLines; $('sGyro').checked = !!T.gyro; $('sSens').value = T.sens || 1;
+  $('sGlow').checked = !!T.glowOn; $('sGlowC').value = T.glowColor; $('sSound').checked = !!T.sound; $('sLines').checked = !!T.speedLines; $('sPeople').checked = T.people !== false; $('sGyro').checked = !!T.gyro; $('sSens').value = T.sens || 1;
   renderBookmarks(); openSheet('menu');
 };
 async function copyBig(s, what) {
@@ -247,6 +246,7 @@ $('copySheet').querySelector('[data-close]').onclick = () => goBack();
 function setGlow(on, colr) { if (on != null) T.glowOn = on; if (colr) T.glowColor = colr; LS.set('tweaks', T); refreshGlows(); }
 $('sGlow').onchange = () => setGlow($('sGlow').checked); $('sGlowC').onchange = () => setGlow(null, $('sGlowC').value);
 $('sLines').onchange = () => { T.speedLines = $('sLines').checked; LS.set('tweaks', T); };
+$('sPeople').onchange = () => setPeople($('sPeople').checked);
 $('sSound').onchange = () => { T.sound = $('sSound').checked; LS.set('tweaks', T); if (T.sound) audioWake(); soundApply(); };
 $('sGyro').onchange = () => setGyro($('sGyro').checked);
 $('sSens').oninput = () => { T.sens = +$('sSens').value; LS.set('tweaks', T); };
@@ -263,10 +263,10 @@ function goPlace(i) {
   closeAll(); if (pose) setPose(null); teleport(st.floor, st.seg, side, st.recipe, null);
   st.x = side ? G.segLen - x : x; st.z = m * (off == null ? -(railZ() + 0.4) : -(wallZ() - off)); st.yaw = yaw + (side ? Math.PI : 0); st.pitch = pitch; st.y = 0.03; ensureSafe(); recEvent('place', name); toast(name + '.');
 }
-(function placesUI() { // a row under "Quick teleport", in the menu and on the map's own sheet
-  for (const host of [$('qtMenu'), $('qtMap')]) {
-    if (!host) continue; const row = document.createElement('div'); row.className = 'cols places'; row.style.cssText = 'grid-template-columns:repeat(3,1fr);margin-top:9px';
-    row.innerHTML = PLACES.map((p, i) => `<button type="button" data-place="${i}" style="padding:2px">${p[0]}</button>`).join(''); host.after(row);
+(function placesUI() { // in the menu (Places) and under the wall on the map's own sheet
+  for (const host of [$('mnRooms'), $('qtMap')]) {
+    if (!host) continue; const row = document.createElement('div'); row.className = 'cols places'; row.style.cssText = 'grid-template-columns:repeat(3,1fr)' + (host.id === 'qtMap' ? ';margin-top:9px' : '');
+    row.innerHTML = PLACES.map((p, i) => `<button type="button" data-place="${i}" style="padding:2px">${p[0]}</button>`).join(''); if (host.id === 'qtMap') host.after(row); else host.appendChild(row);
     row.querySelectorAll('[data-place]').forEach(b => b.onclick = () => goPlace(+b.dataset.place));
   }
 })();
@@ -385,7 +385,7 @@ async function selfTests(quick) {
   return rep;
 }
 $('dTest').onclick = async () => { $('testOut').textContent = 'Running…'; const rep = await selfTests(false); $('testOut').innerHTML = `<b>${rep.passed}/${rep.total} passed</b> in ${rep.ms} ms<br>` + rep.tests.map(t => (t.pass ? 'PASS ' : 'FAIL ') + esc(t.name) + (t.info ? ' (' + esc(t.info) + ')' : '')).join('<br>'); };
-window.BabelTests = { lensTo, lensStep, LENS, zoomScene, get EDGE() { return EDGE; }, edgeAt, edgeStat, edgeBookExists, edgeShelfCount, edgeTick, edgeFacts, edgeDims, setPlace, slotXof: slotX, render, quickGo, quickBook, faceEdge, teleAt, get fallQ() { return fallQ; }, get lightDay() { return LK.day; }, npcRender, get held() { return held; }, get pose() { return pose; }, actionsFor, CELLS, NPC, npcState, peopleAt, spots, route, serveFood, openKiosk, takeBook, checkDawn, refreshOverlays, doorOpenAt, cellIndex, inRoomOf, get mirrorR() { return mirrorR; }, setSpeed: v => { T.speed = v; }, COL, withWork, restartWorker, pickAtAsync: async (x, y, s) => { await powReady(mp.z); return pickAt(x, y, s); }, get pl() { return pl; }, sim: (n, mx, my, yaw) => { if (yaw != null) st.yaw = yaw; input.mx = mx || 0; input.my = my || 0; for (let i = 0; i < n; i++) update(1 / 60); input.mx = input.my = 0; }, jump: () => { pl.jumpQ = true; }, interact, centerHit, grabRail, wakeInBed, inStairwell, canGrab, numText, openFullNumber, goBack, get navStack() { return navStack; }, mp, pickAt, teleBig, toBigs, zoomAt, get glow() { return glow; }, get bookmarks() { return bookmarks; }, addBookmark, saveBookmarks, loadGlowList, bookPoint, setCrouch, wallZ, railZ, get G() { return G; }, eff, bmSlotsOn, run: selfTests, get ed() { return ed; }, enterEditor, exitEditor, edSelect, edApply, get TPL() { return TPL; }, SEGT, call, st, BM, teleport, openBookAt, runFind, goFound, scene: scene_, openMap, openShelf };
+window.BabelTests = { touches: () => ({ pair: PAIR && { pinch: !!PAIR.pinch, late: PAIR.late }, n: FINGERS.size, joy: input.joyId, look: input.lookId, rest: input.restId, mx: input.mx, my: input.my }), ledNear: () => LEDZ, get RL() { return RL; }, eyeAt, hitAt, cellBoxes, get CB() { return CB; }, get THIN() { return THIN; }, lensTo, lensStep, LENS, zoomScene, get EDGE() { return EDGE; }, edgeAt, edgeStat, edgeBookExists, edgeShelfCount, edgeTick, edgeFacts, edgeDims, setPlace, slotXof: slotX, render, quickGo, quickBook, faceEdge, teleAt, get fallQ() { return fallQ; }, get lightDay() { return LK.day; }, npcRender, get held() { return held; }, get pose() { return pose; }, actionsFor, CELLS, NPC, npcState, peopleAt, spots, route, serveFood, openKiosk, takeBook, checkDawn, refreshOverlays, doorOpenAt, cellIndex, inRoomOf, get mirrorR() { return mirrorR; }, setSpeed: v => { T.speed = v; }, COL, withWork, restartWorker, pickAtAsync: async (x, y, s) => { await powReady(mp.z); return pickAt(x, y, s); }, get pl() { return pl; }, sim: (n, mx, my, yaw) => { if (yaw != null) st.yaw = yaw; input.mx = mx || 0; input.my = my || 0; for (let i = 0; i < n; i++) update(1 / 60); input.mx = input.my = 0; }, jump: () => { pl.jumpQ = true; }, interact, centerHit, grabRail, wakeInBed, inStairwell, canGrab, numText, openFullNumber, goBack, get navStack() { return navStack; }, mp, pickAt, teleBig, toBigs, zoomAt, get glow() { return glow; }, get bookmarks() { return bookmarks; }, addBookmark, saveBookmarks, loadGlowList, bookPoint, setCrouch, wallZ, railZ, get G() { return G; }, eff, bmSlotsOn, run: selfTests, get ed() { return ed; }, enterEditor, exitEditor, edSelect, edApply, get TPL() { return TPL; }, SEGT, call, st, BM, teleport, openBookAt, runFind, goFound, scene: scene_, openMap, openShelf };
 /*@/dev*/
 
 /*@EDITOR*/
@@ -398,7 +398,7 @@ async function boot(hot) {
   if (FP.late) { clearTimeout(FP.late); FP.late = 0; if (!again) FP.show(); } else if (!again && !FP.on && hot && hot.recipe && START.tries) { FP.show(); document.body.classList.add('infront'); } if (again && FP.on) { FP.skip(); document.body.classList.remove('infront'); }
   if (FP.direct && (START.tries || again)) { FP.direct = null; $('plFirst').classList.add('hidden'); if (!again) { FP.show('home'); document.body.classList.add('infront'); } }   // the last start broke off: not straight into the next one
   if (BUILD.kind !== 'app') try { const t = BabelStore.layout.unpack(await BabelStore.get('layout')); if (t) { TPL = t; G = TPL.g; } } catch (e) { logError('The saved room layout could not be used: ' + e.message); }   // before anything is built from it
-  startWorker(); workerGo();
+  startWorker(); workerGo(); if (FP.wantIn || FP.direct) LK.load();      // the pictures are unpacked beside the page's own thread while the rest of this goes on
   const tm = LK.times = {}; LS.set('autoLevel', 1);   // nothing of the 3D view is touched here: that begins when he goes in (worldGo, start.js)
   /*@dev*/ if (devOn) setDev(true); /*@/dev*/
   const saved = (hot && hot.recipe) ? hot : LS.get('state', null);
@@ -412,8 +412,9 @@ async function boot(hot) {
   tm.place = Math.round(performance.now());
   if (FP.on && saved && saved.book) FP.pend = saved.book;
   tm.ready = Math.round(performance.now()); updateHud(true);
-  if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; if (FP.direct) directGo(saved); else worldGo(); }
+  if (FP.on) { frontDone(saved); if (hot && hot.front && hot.front.read) frontRead(hot.front.read[0], hot.front.read[1]); } else { FP.ready = true; if (again && saved.lob) FP.direct = 'last'; if (FP.direct) directGo(saved); else worldGo(); }
   window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => snapshotState());
 }
-if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(d => boot(d)); else boot(window.claude && window.claude.hot && window.claude.hot.data || null);
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(d => boot(d)); else boot(window.claude && window.claude.hot && window.claude.hot.data || window.BabelKeep && BabelKeep.carried && BabelKeep.carried.state || null);
+if (window.BabelKeep) BabelKeep.game = true;   // the last line: all of this script has run (keep.js)
 })();

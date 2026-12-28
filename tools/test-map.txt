@@ -1,70 +1,108 @@
 # Which tests a changed file needs in the quick check:   pattern (regular expression on the path) : tests
 # A test name stands for itself and its parts (lobby = every lobby-phone-*, lobby-pc-*). "full" = everything. "-" = none beyond the usual.
 # A file that no line matches gets everything. Every line that matches counts. Made from what each test loads and uses; keep it up to date.
+^src/dict.*\.js$                      : dict front-type profile
+^src/ownletters\.js$                   : ownletters dict front-read immersive smoke
+^tools/dict/                           : dict
 ^src/(profile|keys)\.js$                  : profile found front-read site
 ^src/(app|front|front-page|mybooks|store|found|lobby-mp)\.js$ : profile
-^src/lobby\.js$                        : lobby lobbyclick
-^src/lobby-(geo|gi|draw)\.js$          : lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
+^src/(keep|keep-app|sw)\.js$|^build\.py$ : keep site profile-keys immersive-fall
+^src/first(-app)?\.js$|^src/first\.css$ : place first
+^src/(front|lobby)\.js$              : place
+^src/(app|look|start|store)\.js$     : place keep
+^src/guide(-data|-steps)?\.(js|css)$   : guide first first-fit immersive ui notes profile-keys
+^src/menu\.(js|css)$|^test/menu(kit)?\.js$ : menu guide ui first door immersive profile-phone names coll-phone sound time-speed
+^src/(shell\.html|profile|time|sound|map|app|speed|keep-app|ruleboard)(\.js)? : menu
+^test/guide\.js$                       : guide
+^src/(shell\.html|ledger-pages\.js|lobby\.js|play\.js) : guide
+^src/notes\.js$                         : notes titles lobbyclick body-say mp-first lens ui hover
+^src/lobby\.js$                        : lobby lobbyclick notes
+^src/lobby-(geo|gi|draw)\.js$          : sharp-own lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
 ^src/lobby-(bake|edit)\.js$            : lobby-phone-gep lobby-pc-gep lobby-mirror
-^src/lobby-wall\.js$                   : lobby-phone-gep lobby-pc-gep gif-gallery paint-share
-^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp body-cost body-proto
-^src/lobby-mp\.js$                     : mp body-proto body-say
-^src/lobby-body\.js$                   : body mp-first lobby-phone-gep
+^src/hang\.js$                          : sharp-own hang gif-gallery paint-share paint-import
+^src/(lobby-sharp|letterpic|flipbook|gal)\.js$ : sharp
+^src/lobby-wall\.js$                   : sharp lobby-phone-gep lobby-pc-gep gif-gallery paint-share hang
+^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp body-cost body-proto lobby-mirror
+^src/lobby-mp\.js$                     : mp body-proto body-say notes
+^src/lobby-body\.js$                   : body lobby-mirror-pack mp-first lobby-phone-gep
 ^src/lobby-move\.js$                   : body-stand body-proto lobby-phone-a lobby-pc-a lobbyclick
-^src/lobby-say\.js$                    : body-say mp-first
+^src/lobby-say\.js$                    : body-say mp-first notes
 ^src/lobby-show\.js$                   : body-stand body-cost
-^src/lobby\.css$                       : lobby-phone lobbyclick
-^src/(world|world-far)\.js$            : world ends bottom lod turn speed pop moire
-^src/look\.js$                         : world speed turn lod start moire
-^src/far-check\.js$|^test/moirekit\.js$ : moire
+^src/lobby-(mirror|look)\.js$          : lobby-mirror mp lobby lobbyclick lobby-freeze
+^src/(ahead|start|safe)\.js$             : ahead start freeze lobby-freeze first
+^src/lobby\.css$                       : lobby-phone lobbyclick notes
+^src/(keys|people-geo|npc-far|carry|interact|physics|faces|ruleboard|lobby|lobby-draw|npc)\.js$ : lost-canvas
+^src/(world|world-far)\.js$            : lost safe-look world ends bottom lod turn speed pop moire endwall endcap lamps nightzoom vanish
+^src/look\.js$                         : lost safe-look world speed turn lod start moire lamps nightzoom vanish
+^src/far-check\.js$|^test/moirekit\.js$ : moire lamps nightzoom vanish
+^src/(shade|look|npc|lobby-people|lobby-draw|lobby-body)\.js$ : shade
 ^src/(faces|foot)\.js$                 : world ends
 ^src/foot\.js$                          : door
 ^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
 ^test/popkit\.js$                       : pop
-^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc r3 lod
-^src/npc-far\.js$                      : lod
-^src/edges\.js$                        : edges ends bottom
-^src/physics\.js$                      : fall railjump bottom-near edges-walls run
+^src/page-text\.js$                    : npc-text npc npc-throw
+^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc npc-text npc-throw people-off r3 lod lobby-mirror-pack neck people-near
+^src/npc-throw\.js$                    : npc-throw npc-text npc carry book-ragdoll shade-way
+^src/ragbook\.js$                      : book-ragdoll-sum book-ragdoll carry npc-throw
+^src/ragdraw\.js$                      : book-ragdoll carry npc-throw people-off npc-text
+^src/npc-far\.js$                      : lod people-off
+^src/edges\.js$                        : edges ends bottom endwall endcap
+^src/physics\.js$                      : fall railjump jumpcurve bottom-near edges-walls run
 ^src/fall-fast\.js$                    : fallfast bottom-near immersive-fall
-^src/safe\.js$                         : bottom-far moire
-^src/interact\.js$                     : run books-clear lens carry
-^src/carry\.js$                        : carry
-^src/play\.js$                         : ui run lens
+^src/safe\.js$                         : bottom-far moire endwall-phone
+^src/interact\.js$                     : run books-clear lens carry titles notes
+^src/carry\.js$                        : carry npc-throw book-ragdoll
+^src/play\.js$                         : ui run lens pinch jumpcurve
 ^src/sound\.js$                        : sound
-^src/(books|voice)\.js$                : ui easyread titles
+^src/(books|voice)\.js$                : ui easyread titles pinch
+^src/(search|word)\.(js|css)$           : seek search word easyread ui
+^src/(books|front|front-type)\.js$      : search word
+^src/play\.js$                          : search-pc word-phone
+^src/worker\.js$                        : seek
 ^src/(front|front-page|front-life)\.js$|^src/front\.css$ : front-read front-codes hover first
-^src/first(-app)?\.(js|css)$|^src/first/ : first front-read hover start freeze found
+^src/first(-app)?\.(js|css)$|^src/first/ : first first-fit front-read hover start freeze found
 ^src/front-(type|books)\.js$|^books/   : front-type front-tales front-read
 ^src/(front-font|fonts)\.css$          : ui front-read
 ^src/series                            : rows front-read
 ^src/(mybooks|export)\.js$             : mybooks titles
 ^src/realbooks\.js$                      : realbooks-phone realbooks-pc
+^src/pinch\.js$                        : pinch
 ^src/numbers\.js$                      : numbers titles
 ^src/share(-app|-model)?\.js$          : share paint-share found
 ^src/store\.js$                        : site paint-share gif-gallery
-^src/paint\.(js|css)$                  : paint paint-share paint-import
-^src/paint-import\.js$                 : paint-import
+^src/paint\.(js|css)$                  : paint paint-share paint-import hang-photo hang-gif hang-own
+^src/paint-import\.js$                 : paint-import hang-photo
 ^src/letterpic(-ui)?\.(js|css)$        : letterpic gif paint-import
-^src/(flipbook|gif-import)\.js$        : gif gif-gallery
-^src/gal\.js$                          : lobby-phone-gep gif-gallery
+^src/(flipbook|gif-import)\.js$        : gif gif-gallery hang-gif
+^src/gal\.js$                          : lobby-phone-gep gif-gallery hang
 ^src/wholebook\.js$                    : wholebook
 ^src/map\.js$                          : mapfix edges-map
+^src/(share|share-app|names-app)\.js$ : names
+^src/names-app\.js$                     : share profile coll
 ^src/(math|worker|rows-math)\.js$      : address numbers rows share
-^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall
-^src/(start|safe)\.js$                 : start freeze first far-marks
-^src/speed\.js$                        : speed turn start freeze
+^src/(coll|coll-app|babelfile)\.js$           : coll profile share
+^src/(profile|keys|front-page|mybooks|share|share-app|publish)\.js$ : coll
+^src/(immersive|ledger|ledger-pages|ledger-hand)\.js$ : immersive immersive-fall pinch-phone
+^src/(start|safe)\.js$                 : start freeze first far-marks choice speedtest-stop lost safe-look
+^src/good\.js$                         : lost choice far-marks speedtest-quick speedtest-stop turn first notes
+^src/speed\.js$                        : speed speedtest choice-taps start freeze notes
 ^src/time\.js$                           : time mp-first npc lobby-phone-a
 ^src/(app\.js|shell\.html)$            : ui run front-read first site lens
 ^src/(editor|publish)\.js$             : site door
 ^src/art-(gi|img)\.js$                 : world lod lobby-phone-a
 ^build\.py$                            : site door start
-^servers/                              : door-worker books-worker found-worker store-runtime door found
+^servers/                              : rules rules-worker door-worker books-worker found-worker names-worker pictures-worker line-runtime store-runtime door found names visits-worker visits-runtime visits-desk
+^src/visits\.js$                        : visits-page
+^test/(worker-src|wrangler-config)\.js$ : door-worker books-worker found-worker names-worker pictures-worker line-runtime store-runtime door found visits-worker visits-runtime gif-gallery paint-share
 ^vendor/                               : full
-^test/slow\.js$                        : freeze turn lobby-freeze
+^test/slow\.js$                        : freeze turn lobby-freeze choice speedtest
 ^test/fbloop\.js$                      : lobby-phone-a mp-first
-^test/door-kv\.js$                     : door-worker books-worker found-worker door
+^test/door-kv\.js$                     : door-worker books-worker found-worker names-worker door names
 ^test/front-care\.js$                  : front-tales
 ^test/places\.js$                       : door gif-gallery paint-share mp
 ^test/.*\.(txt|json)$|^test/node_modules$ : -
 ^(tools|bake|docs|ci|\.github)/|\.md$|^\.gitignore$ : -
-^src/found\.js$                        : found front-read ui first
+^src/(ruleboard|faces)\.js$             : rules r3 front-read ui edges-misc
+^src/found\.js$                        : rules found front-read ui first hang-own
+^src/(npc|npc-acts|npc-throw|ahead|start)\.js$     : hours
+^src/lobby-look\.js$                         : people-near

@@ -34,10 +34,10 @@ const route = live => r => { const u = r.request().url(); if (u === APP + '/') {
     let A = null;
     if (part('first')) for (const [w, h, touch] of [[360, 644, true], [1280, 800, false]]) { // the first visit ever: one box of words, not two, and joining adds none
       const q = await open('first' + w, { size: [w, h], first: true }); await q.until(() => BabelMP.MP.state === 'on'); await q.wait(1500);
-      const boxes = () => q.E(() => ['hint', 'toast', 'mpB'].filter(id => { const e = document.getElementById(id), s = getComputedStyle(e); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05; }));
+      const boxes = () => q.E(() => ['hint', 'toast'].filter(id => { const e = document.getElementById(id), s = getComputedStyle(e); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05; }));
       const now = await boxes(), said = await q.text('toast'); ok(w + ': first visit, joined: one box, the lobby\u2019s own words', now.join() === 'toast' && /walk/i.test(said), [now, said]);
       if (PICS) await q.p.screenshot({ path: path.join(PICS, 'mp-first-' + w + 'x' + h + '.png') });
-      await q.wait(7000); const after = await boxes(); ok(w + ': then only the button that says who is here', after.join() === 'mpB', after); await q.ctx.close();
+      await q.wait(7000); const after = await boxes(); ok(w + ': then nothing; who is here stands in the sign at the top left', !after.length && await q.E(() => { const b = document.getElementById('mpB'), r = b.getBoundingClientRect(), w = document.getElementById('where').getBoundingClientRect(), line = document.getElementById('wSub').lastElementChild, text = document.createRange(); text.selectNodeContents(document.getElementById('wLine')); return /^1 here$/.test(b.textContent) && /only you/.test(b.getAttribute('aria-label')) && r.width >= 44 && r.height >= 44 && r.left >= w.left && r.right <= w.right + 1 && text.getBoundingClientRect().right <= r.left; }), after); await q.ctx.close();
     }
     if (part('two')) {
     A = await open('A'); ok('entering the lobby joins, without a tap', await joined(0)(A), await A.E(() => BabelMP.MP.state));
@@ -57,12 +57,15 @@ const route = live => r => { const u = r.request().url(); if (u === APP + '/') {
     const steps = tr.slice(1).map((v, i) => Math.hypot(v[1] - tr[i][1], v[2] - tr[i][2])), moving = steps.filter(v => v > 0.01).length;
     ok('B walks, A sees it arrive at the same place', Math.hypot(o.x - bm[0], o.z - bm[1]) < 0.15 && o.x > -1.5, [o.x, o.z, bm]);
     ok('it glides, in many small steps', moving >= 6 && Math.max(...steps) < 1, [moving, +Math.max(...steps).toFixed(2)]); ok('with walking legs', tr.some(v => v[3] > 0.5));
-    await B.at(9, 0, 0); ok('the gallery is within the server\u2019s room', await A.until(() => Math.abs([...BabelMP.MP.players.values()][0].x - 9) < 0.1, 15000), await A.others());
+    await B.at(9, 3, 0); ok('the gallery is within the server\u2019s room', await A.until(() => Math.abs([...BabelMP.MP.players.values()][0].x - 9) < 0.1, 15000), await A.others());
     const n0 = await A.E(() => BabelMP.MP.msgs.filter(m => m[1]).length); await A.wait(2500); ok('standing still sends nothing', await A.E(() => BabelMP.MP.msgs.filter(m => m[1]).length) - n0 <= 0);
     await B.at(0.4, 3.4, Math.PI);
     // the panel, Play alone
     await B.p.click('#mpB'); ok('the panel: join or play alone, and a name', await B.E(() => !document.getElementById('mpSheet').classList.contains('hidden') && !document.getElementById('mpNameRow').classList.contains('hidden') && document.getElementById('mpLink').classList.contains('hidden')));
     await B.p.fill('#mpNameIn', 'Test Binder'); await B.E(() => document.getElementById('mpNameIn').onchange()); ok('a new name reaches the others', await A.until(() => [...BabelMP.MP.players.values()][0].name === 'Test Binder', 10000), await A.others());
+    const LK = { fig: 0, beard: 0, skin: 6, cut: 3, hair: 4, h: 0, sleeve: 1, cloth: 4, glasses: 1, more: 1 }; await B.E(l => BabelLobby.mirSet(BabelLobby.look.pack(l)), LK); const sees = () => A.E(() => { const q = [...BabelMP.MP.players.values()][0], p = q.fig && q.fig.p; return { look: q.look, open: BabelLobby.look.open(q.look), h: p && p.h, wear: p && p.wear, hair: p && p.look.hair, name: q.name, dot: q.tag && q.tag.firstChild.style.background }; });
+    ok('chosen in the mirror, seen by the others: figure, hair, clothes', await A.until(() => { const q = [...BabelMP.MP.players.values()][0]; return q.fig && !q.stale && q.fig.p.wear && q.fig.p.wear.more.join() === 'scarf' && q.fig.p.h === 1.5 && q.fig.p.look.hair === 'Long'; }, 15000), await sees()); { const q = await sees(); ok('the name tag keeps the colour of the seat', !!q.dot && q.name === 'Test Binder', q); }
+    { const mine = await B.E(() => { const me = JSON.parse(localStorage.getItem('babel.look2.mpMe')), p = BabelLobby.look.person(me.look, { name: me.name, id: 'me' }); return [p.seed, p.skin, p.h, p.cloth]; }), theirs = await A.E(() => { const p = [...BabelMP.MP.players.values()][0].fig.p; return [p.seed, p.skin, p.h, p.cloth]; }); ok('the others see the very face of one\u2019s own mirror', mine.join() === theirs.join(), [mine, theirs]); }
     await B.p.click('#mpAlone'); ok('Play alone: gone from the other', await A.until(() => BabelMP.MP.players.size === 0, 15000) && await A.E(() => !document.querySelector('.mpTag')));
     ok('and back on one\u2019s own clock', await B.until(() => BabelTime.mode === 'own' && BabelMP.MP.state === 'off', 5000));
     await B.enter(); await B.wait(1500); ok('the choice is remembered', await B.E(() => BabelMP.MP.state === 'off' && !BabelMP.MP.ws && localStorage.getItem('babel.look2.mpAlone') === 'true'));

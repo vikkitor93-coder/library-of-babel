@@ -1,5 +1,5 @@
 // =====================================================================
-// Immersive mode (Menu, Settings; saved on this device, off at first). Nothing on the screen while you walk. What the buttons did is in
+// Immersive mode (Menu, Controls; saved on this device, off at first). Nothing on the screen while you walk. What the buttons did is in
 // the ledger you carry (ledger.js): map, doors, bookmarks, the finder, what you carry, letters, drawings. The time is on a watch.
 // Phone: left thumb walks, right thumb looks, a tap uses what is under it; a swipe up from the bottom edge (or a tap on the ledger when
 // you look down) takes the ledger out, a swipe down puts it away. PC: mouse look as before, Tab for the ledger. Esc, or the phone's
@@ -26,9 +26,7 @@ function immSet(on) { LS.set('imm', !!on); immApply(); if (on) toast(IMM.touchDe
     '#ldInput{position:fixed;z-index:5;display:none;background:transparent;border:0;outline:0;color:transparent;caret-color:transparent;font-size:16px;padding:0;margin:0;min-height:0}';
   document.head.appendChild(css);
   const h = document.createElement('div'); h.id = 'immHint'; h.setAttribute('role', 'note'); document.body.appendChild(h);
-  // the switch, in the menu's Settings
-  const row = $('sGlow') && $('sGlow').closest('.row');
-  if (row) { const l = document.createElement('label'); l.className = 'chk'; l.innerHTML = '<input type="checkbox" id="sImm"> Immersive mode: nothing on the screen, a ledger in your hands'; row.prepend(l); $('sImm').onchange = () => immSet($('sImm').checked); }
+  $('sImm').onchange = () => immSet($('sImm').checked);   // the switch: the menu, Controls
   $('bMenu').addEventListener('click', () => { const s = $('sImm'); if (s) s.checked = immWanted(); });
   /*@dev*/
   const body = document.querySelector('#dev .sh-body');
@@ -41,12 +39,12 @@ function immSet(on) { LS.set('imm', !!on); immApply(); if (on) toast(IMM.touchDe
 })();
 function immHint() { // the first few times: a faint line about the gestures
   const h = $('immHint'); if (IMM.hintAt || FP.on || !scene3) return; IMM.hintAt = performance.now(); const n = LS.get('immHint', 0); if (n >= 3) return; LS.set('immHint', n + 1);
-  h.textContent = IMM.touchDev ? 'Left thumb walks, right thumb looks, a tap uses. Swipe up from the bottom for your ledger.' : 'Click to look. WASD walks, E uses. Tab opens your ledger, Esc the menu.';
+  h.textContent = IMM.touchDev ? 'Left thumb walks, right thumb looks, a tap uses, two fingers zoom. Swipe up from the bottom for your ledger.' : 'Click to look. WASD walks, E uses. Tab opens your ledger, Esc the menu.';
   h.classList.add('on'); setTimeout(immHintGone, 9000);
 }
 function immHintGone() { const h = $('immHint'); if (h) h.classList.remove('on'); }
 // no walking and no looking while the ledger is open (and the joystick lets go)
-function immInputOff() { input.joyId = null; input.lookId = null; input.pinchId = null; input.mx = input.my = 0; input.keys.clear(); pl.sprint = false; const j = $('joy'); if (j) j.classList.add('hidden'); }
+function immInputOff() { fingersOff(); input.keys.clear(); pl.sprint = false; }
 function immLookAgain() { // PC: back to looking with the mouse after the ledger, without a word
   if (IMM.touchDev || input.mouseLook || sheetOpen()) return; input.mouseLook = true; try { const p = gl.requestPointerLock && gl.requestPointerLock(); if (p && p.catch) p.catch(() => { input.mouseLook = false; }); } catch (e) { input.mouseLook = false; }
 }

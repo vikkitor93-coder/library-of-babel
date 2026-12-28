@@ -1,6 +1,7 @@
 // The front page: shelf, card, reading view, places in the library, languages, page numbers, own texts, Your Life, place codes, finds, reloads, four screen sizes.
 //   HTML=build/index.html tools/locked.sh node test/front.js          (ONLY=codes,own ... runs only those parts)
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), zlib = require('zlib');
+require('./menukit');   // (the escape menu's things stand in sub-menus)
 const ROOT = path.join(__dirname, '..'), HTML = process.env.HTML || path.join(ROOT, 'index.html'), ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, part = n => !ONLY || ONLY.includes(n);
 const outside = [], route = r => { const u = r.request().url();
   if (u.startsWith('http://app.test/')) return r.fulfill({ body: fs.readFileSync(HTML), contentType: 'text/html' });

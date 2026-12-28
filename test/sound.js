@@ -1,5 +1,6 @@
 // The sound levels: sliders that are saved and come back, the master silences all, the wind's level at terminal speed, no jumps.
 //   HTML=<abs>/build/index.html tools/locked.sh node test/sound.js     PICS=dir keeps a picture of the settings
+require('./menukit');
 const { chromium } = require('./node_modules/playwright'), fs = require('fs'), path = require('path');
 const HTML = process.env.HTML || path.join(__dirname, '../build/index.html'), NM = path.join(__dirname, 'node_modules'), PICS = process.env.PICS || path.join(__dirname, 'shots');
 fs.mkdirSync(PICS, { recursive: true });
@@ -11,7 +12,7 @@ const route = r => { const u = r.request().url(); if (u.startsWith('http://app.t
   p.on('pageerror', e => errs.push(e.message)); await p.route('**/*', route);
   const ready = async () => { await p.waitForFunction(() => window.BabelSound && window.BabelFall && window.BabelStart && BabelStart.done && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 300000 }); await p.waitForTimeout(2500); };
   const state = () => p.evaluate(() => BabelSound.state());
-  const menu = () => p.evaluate(() => { document.getElementById('bMenu').click(); document.getElementById('sndBox').scrollIntoView({ block: 'center' }); });
+  const menu = () => p.evaluate(() => { document.getElementById('bMenu').click(); BabelMenu.see('#sndBox'); });
   const set = (k, v) => p.evaluate(([k, v]) => { const r = document.getElementById('sv_in_' + k); r.value = v; r.dispatchEvent(new Event('input')); }, [k, v]);
   await p.goto('http://app.test/?seed=7'); await ready();
   const d = (await state()).set; ok('defaults: everything full, the wind at half its slider', d.master === 1 && d.wind === 0.5 && d.water === 1 && d.voice === 1, d);

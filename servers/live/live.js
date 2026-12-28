@@ -16,6 +16,10 @@ const MAX_SOCKETS = 200;
 const BOUNDS = [-600, 1180, -700, 700]; // x0, x1, z0, z1
 // arrival places, one per seat, for a "hi" that names none
 const SPAWN = Array.from({ length: 20 }, (_, i) => [[0, -85, 85, -170, 170][i % 5], 575 - Math.floor(i / 5) * 80]);
+// Version 2 of the movement: also how high one's feet are, how fast up or down, what one does and where one looks. A page
+// asks for it with v: 2 in "hi"; every other page goes on getting the 7 byte form, whoever sent the movement.
+const HIGHEST = 250; // cm: a jump from the highest thing one can stand on ends below that
+const FASTEST = 60; // 0.1 m/s, up or down
 const PHRASES = 16; // phrase numbers 0..15, the words live in the page
 const GESTURES = 3; // 0 wave, 1 point, 2 nod
 const FLUSH_MS = 200;
@@ -113,14 +117,20 @@ export class Lobby {
     if (this.spent()) return this.shutForToday();
 
     if (typeof msg !== "string") {
-      if (!a.id || msg.byteLength !== 7) return this.strike(ws, 10);
+      const long = msg.byteLength === 11;
+      if (!a.id || (!long && msg.byteLength !== 7)) return this.strike(ws, 10);
       if (!this.allow(ws, "move", 5, 10)) return this.strike(ws, 1);
       const v = new DataView(msg);
-      if (v.getUint8(0) !== 1) return this.strike(ws, 10);
+      if (v.getUint8(0) !== (long ? 3 : 1)) return this.strike(ws, 10);
       a.x = clamp(v.getInt16(1, true), BOUNDS[0], BOUNDS[1]);
       a.z = clamp(v.getInt16(3, true), BOUNDS[2], BOUNDS[3]);
       a.h = v.getUint8(5);
       a.s = v.getUint8(6) & 15;
+      a.b = long ? v.getUint8(9) & 7 : 0; // 0 stand, 1 crouch, 2 sit, 3 in the air; 4 more: running
+      const air = (a.b & 3) === 3;
+      a.y = long ? Math.min(HIGHEST, v.getUint8(7)) : 0;
+      a.v = air ? clamp(v.getInt8(8), -FASTEST, FASTEST) : 0;
+      a.p = long ? clamp(v.getInt8(10), -90, 90) : 0;
       a.seen = Date.now();
       ws.serializeAttachment(a);
       return this.queue(a.room, ws);
@@ -151,7 +161,8 @@ export class Lobby {
         if (arg.name !== undefined) a.name = cleanName(arg.name);
         if (arg.look !== undefined) a.look = cleanLook(arg.look);
         ws.serializeAttachment(a);
-        return this.broadcast(a.room, ["me", a.slot, a.name, a.look]);
+        for (const p of this.players(a.room)) send(p.ws, ["me", a.slot, a.name, lookFor(a, p.a.two)]);
+        return;
       }
       case "tp": return this.tablePut(ws, a, arg);
       case "tt": return this.tableTake(ws, a, arg);
@@ -306,14 +317,17 @@ export class Lobby {
       z: Number.isFinite(hello.z) ? clamp(hello.z, BOUNDS[2], BOUNDS[3]) : SPAWN[slot % SPAWN.length][1],
       h: isInt(hello.h, 0, 255) ? hello.h : 0,
       s: 0,
+      y: 0, v: 0, b: 0, p: 0,
       seen: now,
     };
+    if (isInt(hello.v, 2, 99)) a.two = 1; // this page wants the long form
     if (resumed && old.party) { a.party = old.party; a.dest = old.dest; }
     ws.serializeAttachment(a);
 
     const party = a.party ? this.players(room).filter((p) => p.a.party === a.party).map((p) => p.a.id) : [];
     send(ws, ["c", { now: Date.now(), start: WORLD_START, speed: WORLD_SPEED }]); // before "w"
     send(ws, ["w", {
+      v: 2,
       id: a.id,
       slot,
       key: a.key,
@@ -321,12 +335,12 @@ export class Lobby {
       lobby: room.startsWith("o:") ? Number(room.slice(2)) : 0,
       resumed: !!old,
       bounds: BOUNDS,
-      players: this.players(room).filter((p) => p.ws !== ws).map((p) => row(p.a)),
+      players: this.players(room).filter((p) => p.ws !== ws).map((p) => row(p.a, a.two)),
       table: this.tableRows(room),
       party,
       dest: a.dest || "",
     }]);
-    this.broadcast(room, ["j", row(a)], ws);
+    for (const p of this.players(room)) if (p.ws !== ws) send(p.ws, ["j", row(a, p.a.two)]);
     if (a.party) this.tellParty(room, a.party);
   }
 
@@ -384,21 +398,11 @@ export class Lobby {
       if (a && !a.dead && a.room === room) moved.push({ ws, a });
     }
     if (!moved.length) return;
-    const buf = new ArrayBuffer(2 + moved.length * 7);
-    const v = new DataView(buf);
-    v.setUint8(0, 2);
-    v.setUint8(1, moved.length);
-    moved.forEach(({ a }, i) => {
-      const at = 2 + i * 7;
-      v.setUint8(at, a.slot);
-      v.setInt16(at + 1, a.x, true);
-      v.setInt16(at + 3, a.z, true);
-      v.setUint8(at + 5, a.h);
-      v.setUint8(at + 6, a.s);
-    });
+    const forms = [null, null]; // each form is made once, and only if somebody here wants it
     for (const q of this.players(room)) {
       if (moved.length === 1 && moved[0].ws === q.ws) continue; // no echo of only yourself
-      try { q.ws.send(buf); } catch {}
+      const two = q.a.two ? 1 : 0;
+      try { q.ws.send(forms[two] || (forms[two] = moves(moved, two))); } catch {}
     }
   }
 
@@ -545,7 +549,30 @@ function send(ws, message) {
   try { ws.send(JSON.stringify(message)); } catch {}
 }
 
-const row = (a) => [a.slot, a.id, a.name, a.look, a.x, a.z, a.h, a.s];
+const row = (a, two) => [a.slot, a.id, a.name, lookFor(a, two), a.x, a.z, a.h, a.s, ...(two ? [a.y || 0, a.v || 0, a.b || 0, a.p || 0] : [])];
+
+// one update for a whole lobby: 7 bytes a player, or 11 for the pages of version 2
+function moves(moved, two) {
+  const size = two ? 11 : 7;
+  const buf = new ArrayBuffer(2 + moved.length * size);
+  const v = new DataView(buf);
+  v.setUint8(0, two ? 4 : 2);
+  v.setUint8(1, moved.length);
+  moved.forEach(({ a }, i) => {
+    const at = 2 + i * size;
+    v.setUint8(at, a.slot);
+    v.setInt16(at + 1, a.x, true);
+    v.setInt16(at + 3, a.z, true);
+    v.setUint8(at + 5, a.h);
+    v.setUint8(at + 6, a.s);
+    if (!two) return;
+    v.setUint8(at + 7, a.y || 0);
+    v.setInt8(at + 8, a.v || 0);
+    v.setUint8(at + 9, a.b || 0);
+    v.setInt8(at + 10, a.p || 0);
+  });
+  return buf;
+}
 const isInt = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(n)));
 
@@ -555,8 +582,11 @@ function randomText(length, abc = "abcdefghijkmnpqrstuvwxyz23456789") {
   return out;
 }
 
+// 4 numbers, or 6 from a page of version 2. The first four alone are a whole look: all that older pages know, and get.
+const lookFor = (a, two) => (two ? a.look : a.look.slice(0, 4));
+
 function cleanLook(look) {
-  return Array.from({ length: 4 }, (_, i) => (Array.isArray(look) && isInt(look[i], 0, 31) ? look[i] : 0));
+  return Array.from({ length: Array.isArray(look) && look.length > 4 ? 6 : 4 }, (_, i) => (Array.isArray(look) && isInt(look[i], 0, 31) ? look[i] : 0));
 }
 
 function cleanName(raw) {

@@ -1,6 +1,7 @@
 // "Found by visitors" on the page, on a phone and on a PC, against the real store code (servers/share/worker.js) with a KV in memory: the row, the list,
 // sending a book in, reading and walking to one, reporting, the desk, the lobby's shelf, and a store that is away or does not know the collection.
 //     tools/locked.sh node test/found.js            ONLY=first,page,send,desk,real,lobby,away   SIZE=phone or pc   PICS=<folder>: pictures found-*.png
+require('./menukit');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'build', 'found-site'), PLAIN = path.join(ROOT, 'build', 'found-app.html'), WEB = 'https://vikkitor93-coder.github.io', SITE = WEB + '/library-of-babel/', STORE = 'https://store.test', KEY = 'made-up-key-0123456789', PICS = process.env.PICS || '';
 cp.execFileSync('python3', [path.join(ROOT, 'build.py'), '--site', OUT, '--store', STORE, '--live', ''], { stdio: 'ignore' }); cp.execFileSync('python3', [path.join(ROOT, 'build.py'), PLAIN], { stdio: 'ignore' });
@@ -32,7 +33,7 @@ const place = vol => S.encode({ r: { b: { k: 'r', sd: 100 + vol }, df: 0, ds: 0 
 (async () => {
   // the real store code where it has the collection; where it does not, a stand-in that answers as PROTOCOL says (the desk needs the real one)
   const REAL = fs.existsSync(WORKER) && fs.readFileSync(WORKER, 'utf8').includes('"/f"');
-  const load = async () => REAL ? (await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(WORKER, 'utf8') + '\n// ' + Math.random()).toString('base64'))).default : standIn();
+  const load = async () => REAL ? (await import('data:text/javascript;base64,' + Buffer.from(require('./worker-src.js').source(WORKER) + '\n// ' + Math.random()).toString('base64'))).default : standIn();
   let worker = await load();
   console.log(REAL ? 'with the real store code' : 'with a stand-in store: the store code here does not have the collection yet, so the desk is left out');
   const env = { OWNER_KEY: KEY, SHARES: memory() }; let visitor = 0, mode = 'up', asked = [];

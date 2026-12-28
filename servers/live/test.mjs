@@ -76,6 +76,14 @@ class Player {
     this.bytesOut += b.length + 6; // header plus client mask
     this.ws.send(b);
   }
+  // version 2: o = { y, v, b, p }
+  move2(x, z, h, s, o = {}) {
+    const b = Buffer.alloc(11);
+    b.writeUInt8(3, 0); b.writeInt16LE(x, 1); b.writeInt16LE(z, 3); b.writeUInt8(h, 5); b.writeUInt8(s, 6);
+    b.writeUInt8(o.y || 0, 7); b.writeInt8(o.v || 0, 8); b.writeUInt8(o.b || 0, 9); b.writeInt8(o.p || 0, 10);
+    this.bytesOut += b.length + 6;
+    this.ws.send(b);
+  }
   async until(check, what, ms = 4000) {
     const end = Date.now() + ms;
     for (;;) {
@@ -106,6 +114,14 @@ const records = (buf) => {
   return Array.from({ length: buf[1] }, (_, i) => {
     const at = 2 + i * 7;
     return { slot: buf[at], x: buf.readInt16LE(at + 1), z: buf.readInt16LE(at + 3), h: buf[at + 5], s: buf[at + 6] };
+  });
+};
+const records2 = (buf) => {
+  assert.equal(buf[0], 4);
+  assert.equal(buf.length, 2 + buf[1] * 11);
+  return Array.from({ length: buf[1] }, (_, i) => {
+    const at = 2 + i * 11;
+    return { slot: buf[at], x: buf.readInt16LE(at + 1), z: buf.readInt16LE(at + 3), h: buf[at + 5], s: buf[at + 6], y: buf[at + 7], v: buf.readInt8(at + 8), b: buf[at + 9], p: buf.readInt8(at + 10) };
   });
 };
 const leave = (...list) => Promise.all(list.map((p) => { if (p.closed === null) p.send("bye"); return p.until(() => p.closed !== null, "bye"); }));
@@ -169,6 +185,72 @@ test("movement: combined, clamped, throttled, last change never stuck", async ({
   assert.equal(c.binary.length, 1, "one combined update");
   assert.deepEqual(records(c.binary[0]).map((r) => r.x).sort(), [2, 3]);
   await leave(a, b, c);
+});
+
+test("version 2: height, jump, crouch, seat and look, each page in its own form", async ({ url }) => {
+  const old = await join(url), a = await join(url, { v: 2 }), b = await join(url, { v: 2 });
+  assert.equal(old.me.v, 2); // an old page does not look at it
+  assert.equal(old.me.players.length, 0);
+  assert.deepEqual(a.me.players.map((r) => r.length), [12], "a new page gets long rows");
+  const j = await old.until(() => old.text.find((m) => m[0] === "j" && m[1][1] === b.me.id), "b joins");
+  assert.equal(j[1].length, 8, "an old one the short rows");
+  assert.equal((await a.until(() => a.text.find((m) => m[0] === "j" && m[1][1] === b.me.id), "b joins"))[1].length, 12);
+  // new page moves: the new one gets everything, the old one what it knows
+  a.move2(100, -240, 7, 1 | 4, { y: 84, v: 49, b: 3 | 4, p: -30 });
+  await b.until(() => b.binary.length, "long update"); await old.until(() => old.binary.length, "short update");
+  assert.deepEqual(records2(b.binary[0]), [{ slot: a.me.slot, x: 100, z: -240, h: 7, s: 5, y: 84, v: 49, b: 7, p: -30 }]);
+  assert.deepEqual(records(old.binary[0]), [{ slot: a.me.slot, x: 100, z: -240, h: 7, s: 5 }]);
+  // old page moves: the new one gets it in the long form, on the floor
+  b.binary.length = 0; old.move(5, 6, 8, 1);
+  await b.until(() => b.binary.length, "update of the old page");
+  assert.deepEqual(records2(b.binary[0]), [{ slot: old.me.slot, x: 5, z: 6, h: 8, s: 1, y: 0, v: 0, b: 0, p: 0 }]);
+  // everything is limited: too high, too fast, unknown bits, speed without being in the air
+  b.binary.length = 0; await sleep(250); a.move2(30000, -30000, 255, 255, { y: 255, v: -128, b: 255, p: 127 });
+  await b.until(() => b.binary.length, "update");
+  assert.deepEqual(records2(b.binary[0]), [{ slot: a.me.slot, x: 1180, z: -700, h: 255, s: 15, y: 250, v: -60, b: 7, p: 90 }]);
+  b.binary.length = 0; await sleep(250); a.move2(0, 0, 0, 0, { y: 46, v: 55, b: 2, p: -128 });
+  await b.until(() => b.binary.length, "update");
+  assert.deepEqual(records2(b.binary[0]), [{ slot: a.me.slot, x: 0, z: 0, h: 0, s: 0, y: 46, v: 0, b: 2, p: -90 }]);
+  // who joins later sees how they are now; an old page only the short row
+  const c = await join(url, { v: 2 }), d = await join(url, { v: "2" });
+  assert.deepEqual(c.me.players.find((r) => r[1] === a.me.id).slice(8), [46, 0, 2, -90]);
+  assert.equal(d.me.players.find((r) => r[1] === a.me.id).length, 8, "v must be a number");
+  // a page that sends the short form after the long one stands on the floor again
+  b.binary.length = 0; await sleep(250); a.move(10, 10); await b.until(() => b.binary.length, "update");
+  assert.deepEqual(records2(b.binary[0]).map((r) => [r.y, r.v, r.b, r.p]), [[0, 0, 0, 0]]);
+  await leave(old, a, b, c, d);
+});
+
+test("version 2: a look of six numbers, older pages get the first four", async ({ url }) => {
+  const six = [1, 31, 3, 4, 5, 6];
+  const old = await join(url), a = await join(url, { v: 2, look: six }), b = await join(url, { v: 2, look: [1, 32, "3", 4.5, -1, 6, 7, 8] });
+  const joined = async (who, id) => (await who.until(() => who.text.find((m) => m[0] === "j" && m[1][1] === id), "joins"))[1][3];
+  assert.deepEqual(await joined(old, a.me.id), [1, 31, 3, 4]);
+  assert.deepEqual(await joined(a, b.me.id), [1, 0, 0, 0, 0, 6], "bad numbers are 0, never more than six");
+  assert.deepEqual(b.me.players.find((r) => r[1] === a.me.id)[3], six);
+  assert.deepEqual(b.me.players.find((r) => r[1] === old.me.id)[3], [1, 2, 3, 4], "four stay four");
+  const late = await join(url);
+  assert.deepEqual(late.me.players.find((r) => r[1] === a.me.id)[3], [1, 31, 3, 4]);
+  a.send("me", { look: [9, 8, 7, 6, 5, 4] });
+  for (const [who, want] of [[a, [9, 8, 7, 6, 5, 4]], [b, [9, 8, 7, 6, 5, 4]], [old, [9, 8, 7, 6]], [late, [9, 8, 7, 6]]]) assert.deepEqual((await who.next("me"))[3], want);
+  a.send("me", { look: [2, 2, 2, 2] }); // back to a short one
+  assert.deepEqual((await b.next("me"))[3], [2, 2, 2, 2]);
+  await leave(old, a, b, late);
+});
+
+test("version 2: wrong sizes and marks are refused, the limit is the same", async ({ url }) => {
+  const a = await join(url, { v: 2 }), watch = await join(url, { v: 2 });
+  for (const bytes of [[3, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0, 0, 0], [4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]]) a.ws.send(Buffer.from(bytes));
+  await sleep(400);
+  assert.equal(watch.binary.length, 0);
+  assert.equal(a.closed, null);
+  a.ws.send(Buffer.from([9]));
+  await a.closedWith(4003);
+  const fast = await join(url, { v: 2 });
+  for (let i = 0; i < 100; i++) fast.move2(i, i, 0, 1, { y: i, b: 3 });
+  await fast.closedWith(4004);
+  assert(watch.binary.length <= 3);
+  await leave(watch);
 });
 
 test("lobby bounds and arrival places", async ({ url }) => {
@@ -400,15 +482,15 @@ test("day limit: own budget and Cloudflare refusing are both told plainly", asyn
   } finally { await mf.dispose(); }
 });
 
-test("measure: 20 players all moving 5 times a second", async ({ url }) => {
+for (const two of [false, true]) test("measure: 20 players all moving 5 times a second" + (two ? ", version 2" : ""), async ({ url }) => {
   const all = [];
-  for (let i = 0; i < 20; i++) all.push(await join(url));
+  for (let i = 0; i < 20; i++) all.push(await join(url, two ? { v: 2 } : {}));
   await sleep(300);
   for (const p of all) { p.bytesIn = 0; p.bytesOut = 0; p.binary.length = 0; }
   const seconds = 10, started = Date.now(), timers = [];
   all.forEach((p, i) => timers.push(setTimeout(() => {
     let n = 0;
-    const t = setInterval(() => { p.move((n++ % 900) - 450, i * 20 - 200, n & 255, 1); }, 200);
+    const t = setInterval(() => { const x = (n++ % 900) - 450; two ? p.move2(x, i * 20 - 200, n & 255, 1, { y: n & 127, v: 9, b: 3 }) : p.move(x, i * 20 - 200, n & 255, 1); }, 200);
     timers.push(t);
   }, i * 10)));
   await sleep(seconds * 1000);

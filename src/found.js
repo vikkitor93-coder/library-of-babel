@@ -24,13 +24,15 @@ const BabelFound = (function () {
   // the last list is kept on the device: it shows at once next time, and while the store cannot be reached
   let data = LS.get('found', null), asked = 0, loading = null, sel = '';
   const reported = new Set(LS.get('freported', []));
-  const entries = () => ((online() && data && data.list) || []).filter(good);
+  const keys = ownKeys(L => L ? LS.set('sentBooks', L) : LS.get('sentBooks', [])), taken = new Set(), whatOf = b => b.kind === 'link' ? b.url : b.kind === 'source' ? b.src + '|' + (b.sid || b.id) : b.code;   // the keys to what one has sent in (hang.js); taken back in this visit
+  const entries = () => ((online() && data && data.list) || []).filter(e => good(e) && !taken.has(e.id));
   function load(force) {
     if (!online()) { draw(); return Promise.resolve(); }
     if (loading) return loading; if (!force && Date.now() - asked < 60000) return Promise.resolve(); asked = Date.now();
     return loading = (async () => {
       try {
-        const r = await net('/f');
+        const r = await net('/f'); if (!fake && (r.status === 200 && r.j || r.status === 404)) BabelRuleBoard.take(r.status === 200 ? r.j.rule : null);   // (the owner's rule board comes along)
+       
         if (r.status === 404) keep(null);   // a store that does not have the collection
         else if (r.status === 200 && r.j && Array.isArray(r.j.list)) keep({ once: r.j.once || {}, list: r.j.list.filter(good) });
       } catch (e) { }   // not reached: what was kept stays
@@ -50,7 +52,7 @@ const BabelFound = (function () {
   const walkable = e => e.kind !== 'link';
   const btn = (what, cls, text) => `<button type="button" class="${cls}" data-fn="${what}">${text}</button>`;
   const buttons = (e, cls1, cls2) => btn('read', cls1, e.kind === 'link' ? 'Open the page' : 'Read') + (walkable(e) ? btn('walk', cls2, 'Walk to it') : '');
-  const reportBtn = e => reported.has(e.id) ? '<span class="fn-done">Reported</span>' : btn('report', 'ln', 'Report');
+  const reportBtn = e => keys.find(e.id, whatOf(e)) ? btn('take', 'ln', 'Take it down') : reported.has(e.id) ? '<span class="fn-done">Reported</span>' : btn('report', 'ln', 'Report');
 
   // ---------- the row on the front page ----------
   function draw() {
@@ -132,10 +134,19 @@ const BabelFound = (function () {
     if (r.status !== 200 && r.status !== 404) { toast(r.status === 429 ? 'That is enough reports for one day.' : 'The report was not taken. Try again later.', 4000); return; }
     reported.add(e.id); LS.set('freported', [...reported].slice(-200)); toast('Reported. Thank you.', 3000); draw(); if (!$('fnList').classList.contains('hidden')) drawList();
   }
+  // one's own: off the shelf again
+  let taking = false;
+  async function take(e) {
+    const k = keys.find(e.id, whatOf(e)); if (!k || taking || !await ask({ head: 'Take this down?', text: '\u201c' + e.title + '\u201d goes off the shelf for everyone. The book itself stays where it is.', yes: 'Take it down', no: 'Keep it' })) return;
+    taking = true; let r = { status: 0 }; try { r = await net('/f/take/' + e.id, { key: k.key }); } catch (x) { } taking = false;
+    if (r.status !== 200) { toast(r.status === 403 ? 'The collection does not find this as yours. If you sent it in just now, wait a minute and try again.' : r.status === 429 ? 'That is enough for now. Try again in an hour.' : r.status ? 'It could not be taken down just now. Try again later.' : 'The collection could not be reached. Try again later.', 5000); return; }
+    keys.drop(k.id); taken.add(e.id); const sent = LS.get('sent', {}); for (const x in sent) if (sent[x] && sent[x].id === e.id) delete sent[x]; LS.set('sent', sent);
+    toast('It is off the shelf. Others may see it for a minute more.', 4000); shelve(); draw(); if (FP.on) FP.draw(); if (!$('fnList').classList.contains('hidden')) drawList();
+  }
   function tap(e) {
     const b = e.target.closest('button'); if (!b) return; const box = b.closest('[data-id]'), it = box && entries().find(x => x.id === box.dataset.id);
     if (b.classList.contains('fb')) { if (!b.dataset.id) { list(); return; } sel = b.dataset.id; document.querySelectorAll('#fnRow .fb').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); card(); return; }
-    const what = b.dataset.fn; if (what === 'all') list(it && it.id); else if (!it) return; else if (what === 'report') report(it); else if (what) open(it, what);
+    const what = b.dataset.fn; if (what === 'all') list(it && it.id); else if (!it) return; else if (what === 'report') report(it); else if (what === 'take') take(it); else if (what) open(it, what);
   }
   $('fpRows').addEventListener('click', e => { if (e.target.closest('#fnRow')) tap(e); });
   $('fnItems').addEventListener('click', tap);
@@ -143,7 +154,7 @@ const BabelFound = (function () {
   // ---------- "Show it to everyone" ----------
   sheet('fnSend', 'Show it to everyone', '<div id="fnForm"><p id="fnWhat"></p><label class="f" id="fnUrlL">Web address<input id="fnUrl" type="url" maxlength="300" autocomplete="off" placeholder="https://"></label><label class="f">Title<input id="fnTitle" maxlength="80" autocomplete="off"></label><label class="f">One line on why it is worth a look<textarea id="fnLine" rows="3" maxlength="200"></textarea></label><label class="f">Your name (may be left empty)<input id="fnName" maxlength="24" autocomplete="off"></label><label class="f" id="fnPageL">It opens at page<input id="fnPage" type="number" inputmode="numeric" min="1" max="410"></label><p id="fnAll"><b>Everyone will see it.</b> <span></span></p><button type="button" class="pri wide" id="fnGo">Show it to everyone</button></div><p id="fnMsg" role="status"></p><button type="button" class="pri wide hidden" id="fnSee">See it there</button>', true);
   let draft = null, busy = false;
-  const titleOf = b => b.name || b.fb && b.fb.title || (b.runs && b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 60)).replace(/\s+/g, ' ').trim() : '') || (b.c ? 'Book ' + BM.fmtInt(b.c.vol + 1) : 'A book');
+  const titleOf = b => b.name || b.fb && b.fb.title || (b.runs && b.runs.length ? SCRIPTS.head(BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 60))).replace(/\s+/g, ' ').trim() : '') || (b.c ? 'Book ' + BM.fmtInt(b.c.vol + 1) : 'A book');
   async function send(x) {
     if (!can()) { toast(inClaude() ? 'Books can be sent in from the public page only.' : 'The collection cannot be reached now.', 4000); return; }
     const kind = x.kind === 'link' || x.kind === 'source' ? x.kind : 'book';
@@ -160,7 +171,7 @@ const BabelFound = (function () {
     $('fnUrl').value = ''; $('fnTitle').value = [...title].slice(0, 80).join(''); $('fnLine').value = ''; $('fnName').value = LS.get('fname', '') || LS.get('who', ''); seeAll(kind === 'book' && d.own && x.fb ? x.fb.id : ''); $('fnPage').value = page || 1; d.page = page;
     // (a Wikisource page named with ":" goes by the switch of links as well)
     const by = kind === 'link' ? ['link'] : words ? ['text'] : kind === 'source' ? ['source'].concat(String(x.id).includes(':') ? ['link'] : []) : ['place'], wait = by.some(k => data.once && data.once[k] === false);
-    $('fnAll').querySelector('span').textContent = 'The title, your line, your name and the ' + (kind === 'link' ? 'address' : 'book') + '. Put nothing private in them.' + (wait ? ' This one waits for a look first.' : '');
+    $('fnAll').querySelector('span').textContent = 'The title, your line, your name and the ' + (kind === 'link' ? 'address' : 'book') + '. Put nothing private in them. For friends only, use Share a collection.' + (wait ? ' This one waits for a look first.' : '');
     openSheet('fnSend'); $('fnSend').querySelector('.sh-body').scrollTop = 0;
   }
   // a book of one's own goes in as all of its text: every letter of it can be looked at first
@@ -185,10 +196,13 @@ const BabelFound = (function () {
         const p = await sharePlan(at);
         Object.assign(body, { kind: p.own || p.found || d.words ? 'text' : 'place', page, code: p.code || await shareStore(p) });
       }
-      const r = await net('/f', body), j = r.j || {};
+      const k = keys.begin(whatOf(body)); let r = await net('/f', Object.assign({ key: k.key }, body)), old = false;
+      if (r.status === 400 && r.j && r.j.error === 'bad_data') { old = true; r = await net('/f', body); }   // an older store: no keys there
+      const j = r.j || {}; if (r.status === 200) { keys.end(k, j.id, !old && j.mine); taken.delete(j.id); } else if (old || r.status < 500 && r.status !== 429) keys.undo(k);
       if (r.status !== 200) say(WHY[j.field] || WHY[j.error] || (r.status === 404 ? 'The collection is not there yet.' : 'It was not taken. Try again later.'));
       else {
         LS.set('fname', name); if (window.BabelProfile) BabelProfile.sent(d.kind === 'source' ? x.src + '|' + x.id : d.own && x.fb ? x.fb.id : x.key || '', j); draft = null; $('fnForm').classList.add('hidden');
+        if (j.status === 'shown' && !j.again) recEvent('use', 'shown');
         if (j.status === 'shown') await load(true);   // so that the list and the row hold it already
         say(j.status === 'shown' ? (j.again ? 'It is on the shelf already.' : 'It is on the shelf.') : (j.again ? 'It was sent in before, and waits for a look.' : 'It waits for a look first.'));
         if (j.status === 'shown') { $('fnSee').classList.remove('hidden'); $('fnSee').onclick = () => { goBack(); list(j.id); }; }
@@ -200,10 +214,10 @@ const BabelFound = (function () {
 
   // ---------- from where a book is in hand ----------
   // the reader's "More"
-  $('mPut').insertAdjacentHTML('afterend', '<button type="button" id="mShow" class="hidden"><b>Show it to everyone</b><span>Send it in to \u201cFound by visitors\u201d.</span></button>');
+  $('mPut').insertAdjacentHTML('afterend', '<button type="button" id="mShow" class="hidden"><b>Show it to everyone</b><span>Public: it goes on \u201cFound by visitors\u201d.</span></button>');
   // a real book that was fetched (realbooks.js, 'ownrb...') goes in as what it is, its source, never as its whole text; one from a pasted link has no source to name
   const realRef = id => LS.get('rbref', {})[id] || null, isReal = id => /^ownrb/.test(id);
-  $('rMoreB').addEventListener('click', () => { const id = st.book && st.book.fb && st.book.fb.id; $('mShow').classList.toggle('hidden', !can() || !!id && (!/^own/.test(id) || isReal(id) && !realRef(id))); });   // the books of the front page are there for everybody already
+  $('rMoreB').addEventListener('click', () => { const id = st.book && st.book.fb && st.book.fb.id; $('mShow').classList.toggle('hidden', !can() || !!id && (!/^own/.test(id) || FP.given(id) || isReal(id) && !realRef(id))); });   // the books of the front page are there for everybody already
   $('mShow').onclick = () => { const b = st.book; if (!b) return; const at = Object.create(b), r = b.fb && realRef(b.fb.id); at.page = readerPage(b); goBack(); send(r ? Object.assign({ page: at.page + 1 }, r) : at); };
   // under each result of the real books
   document.addEventListener('rbdraw', () => { if (can()) document.querySelectorAll('#rbOut .rbshow').forEach(box => {
@@ -221,7 +235,7 @@ const BabelFound = (function () {
   }
   // a book the reader put on his own front page
   async function front(id) {
-    const it = FP.item(id); if (!it) return; const f = it.find, w = f && f.ref && f.ref.w, own = /^own/.test(w ? w[0] : id) ? (w ? w[0] : id) : '';
+    const it = FP.item(id); if (!it || FP.given(id)) return; const f = it.find, w = f && f.ref && f.ref.w, own = /^own/.test(w ? w[0] : id) ? (w ? w[0] : id) : '';
     try {
       if (own && isReal(own)) { const r = realRef(own); if (r) send(Object.assign({ page: f && f.ref.page ? f.ref.page + 1 : 0 }, r)); else toast('A book from a pasted link can be sent in as its web address.', 4000); return; }
       if (own) { const o = FP.item(own), lang = FP.ed(o).lang; send({ fb: { id: own, lang, title: it.slip }, recipe: frontRecipe(own, lang), page: f && f.ref.page || 0, c: null, runs: [] }); return; }   // (kept as sent under the text's own id)
@@ -265,10 +279,11 @@ const BabelFound = (function () {
       fake = async (path, body) => {
         if (mode === 'down') throw new Error('down');
         if (path === '/f' && body === undefined) return { status: 200, j: { once: { place: mode !== 'waiting', source: mode !== 'waiting', text: false, link: false }, list: L.filter(e => !hidden.has(e.id)) } };
+        if (path.startsWith('/f/take/')) { hidden.add(path.slice(8)); return { status: 200, j: { ok: true } }; }
         if (path.startsWith('/f/report/')) { if (mode === 'reported') hidden.add(path.slice(10)); return { status: 200, j: { ok: true } }; }
         const waits = mode === 'waiting' || body.kind === 'text' || body.kind === 'link', id = 'DEVSENT' + L.length;
         if (!waits) L = [Object.assign({ id, day: '2026-01-01', chosen: false, sid: body.id }, body, { id })].concat(L);
-        return { status: 200, j: { id, status: waits ? 'waiting' : 'shown' } };
+        return { status: 200, j: { id, status: waits ? 'waiting' : 'shown', mine: true } };
       };
       data = mode === 'down' ? null : { once: {}, list: [] }; reported.clear(); asked = 0; sel = ''; shelve();
       load(true).then(() => { if (FP.on) FP.draw(); toast('Found by visitors: ' + mode + ' (made up, in this page only).', 3500); });

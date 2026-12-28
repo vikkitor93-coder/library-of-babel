@@ -83,17 +83,22 @@ static float sdHead(V p) {
 // ---------- the hand (frame: the arm's; wrist joint at y -.54; fingers -y, palm towards -x, thumb towards -z) ----------
 static V hv(float a, float b, float c) { return v3(c, -.54f - a, b); }                 // along the hand, across it (thumb side minus), back of the hand plus
 typedef struct { V p[4]; float r[4]; } Fing; static Fing FG[5]; static int fgSet = 0;
+// Every finger stands clear of its neighbour (3 mm at the root, 8 at the tips) so that each keeps a surface of its own; the thumb stands half way to its
+// opposite, so that no grip bends it far from here. Joints: p[0] .. p[2], tip p[3]; the page has the same places (PN.R, src/people-geo.js: ./forge joints prints them)
 static void fingers(void) {
-  const float L[4][3] = { { .044f, .0255f, .0195f }, { .0485f, .0300f, .0205f }, { .0450f, .0280f, .0200f }, { .0350f, .0205f, .0180f } }, B[4] = { -.0305f, -.0098f, .0105f, .0290f }, A0[4] = { .0890f, .0920f, .0885f, .0815f }, SP[4] = { -.075f, -.015f, .040f, .110f }, CU[4] = { .20f, .23f, .28f, .34f };
-  for (int f = 0; f < 4; f++) { V p = hv(A0[f], B[f], -.0005f); float c = CU[f]; FG[f].p[0] = p; for (int k = 0; k < 3; k++) { V dir = v3(-sinf(c), -cosf(c) * cosf(SP[f]), cosf(c) * sinf(SP[f])); p = mad(p, dir, L[f][k]); FG[f].p[k + 1] = p; c += .30f - .06f * k; } float w = f == 3 ? .86f : f == 1 ? 1.03f : 1; FG[f].r[0] = .0098f * w; FG[f].r[1] = .0090f * w; FG[f].r[2] = .0080f * w; FG[f].r[3] = .0066f * w; }
-  FG[4].p[0] = hv(.0200f, -.0230f, -.0060f); FG[4].p[1] = hv(.0600f, -.0470f, -.0150f); FG[4].p[2] = hv(.0890f, -.0585f, -.0205f); FG[4].p[3] = hv(.1110f, -.0630f, -.0250f); FG[4].r[0] = .0130f; FG[4].r[1] = .0108f; FG[4].r[2] = .0096f; FG[4].r[3] = .0074f; fgSet = 1;
+  const float L[4][3] = { { .0440f, .0255f, .0200f }, { .0485f, .0300f, .0210f }, { .0450f, .0280f, .0205f }, { .0350f, .0205f, .0185f } }, B[4] = { -.0310f, -.0100f, .0108f, .0302f }, A0[4] = { .0890f, .0920f, .0885f, .0815f }, SP[4] = { -.080f, -.018f, .045f, .120f }, CU[4] = { .16f, .18f, .21f, .25f };
+  for (int f = 0; f < 4; f++) { V p = hv(A0[f], B[f], -.0005f); float c = CU[f]; FG[f].p[0] = p; for (int k = 0; k < 3; k++) { V dir = v3(-sinf(c), -cosf(c) * cosf(SP[f]), cosf(c) * sinf(SP[f])); p = mad(p, dir, L[f][k]); FG[f].p[k + 1] = p; c += k ? .20f : .26f; } float w = f == 3 ? .86f : f == 1 ? 1.03f : 1; FG[f].r[0] = .0094f * w; FG[f].r[1] = .0086f * w; FG[f].r[2] = .0077f * w; FG[f].r[3] = .0062f * w; }
+  FG[4].p[0] = hv(.0180f, -.0200f, -.0070f); FG[4].p[1] = hv(.0560f, -.0430f, -.0230f); FG[4].p[2] = hv(.0835f, -.0545f, -.0345f); FG[4].p[3] = hv(.1035f, -.0580f, -.0455f); FG[4].r[0] = .0130f; FG[4].r[1] = .0106f; FG[4].r[2] = .0096f; FG[4].r[3] = .0076f; fgSet = 1;
 }
 static float sdHandArm(V p) { // forearm, wrist and hand
   if (!fgSet) fingers(); float k = P2(1.f, .90f); V q = v3(p.x / k, p.y, p.z / k), h = v3(q.x, -.54f + (p.y + .54f) / P2(1.f, .94f), q.z); if (p.y > -.54f) h.y = p.y;
   float d = limb(q, ROWS(ARM_R)), m = 1e9f; static const float B0[4] = { -.0165f, -.0055f, .0060f, .0165f };
-  for (int f = 0; f < 4; f++) m = smin(m, cap(h, hv(.004f, B0[f], .001f), add(FG[f].p[0], v3(.0005f, 0, 0)), .0142f, .0112f), .0120f);
-  m = smin(m, cap(h, hv(.0180f, -.0190f, -.0080f), hv(.0520f, -.0320f, -.0130f), .0135f, .0120f), .0120f); m = smin(m, cap(h, hv(.0220f, .0200f, -.0070f), hv(.0620f, .0250f, -.0075f), .0115f, .0100f), .0120f);   // the two pads
-  for (int f = 0; f < 5; f++) { float t = 1e9f; for (int k2 = 0; k2 < 3; k2++) t = fminf(t, cap(h, FG[f].p[k2], FG[f].p[k2 + 1], FG[f].r[k2], FG[f].r[k2 + 1])); m = smin(m, t, f == 4 ? .0100f : .0040f); }
+  for (int f = 0; f < 4; f++) m = smin(m, cap(h, hv(.004f, B0[f], .001f), add(FG[f].p[0], v3(-.0005f, 0, 0)), .0142f, .0108f), .0120f);
+  m = smin(m, cap(h, hv(.0180f, -.0170f, -.0080f), hv(.0500f, -.0330f, -.0165f), .0135f, .0118f), .0140f); m = smin(m, cap(h, hv(.0220f, .0200f, -.0070f), hv(.0620f, .0250f, -.0075f), .0115f, .0100f), .0120f);   // the two pads
+  for (int f = 0; f < 4; f++) m = smin(m, ball(h, add(FG[f].p[0], v3(.0042f, 0, 0)), .0070f), .0060f);   // knuckles
+  for (int f = 0; f < 5; f++) { float t = 1e9f; for (int k2 = 0; k2 < 3; k2++) t = smin(t, cap(h, FG[f].p[k2], FG[f].p[k2 + 1], FG[f].r[k2], FG[f].r[k2 + 1]), .0030f); V u = norm(sub(FG[f].p[3], FG[f].p[2])), in = f == 4 ? norm(v3(-.35f, -.25f, .85f)) : v3(-1, 0, 0); in = norm(mad(in, u, -dot(in, u)));
+    t = smin(t, ball(h, mad(mad(FG[f].p[3], u, -.0050f), in, .0012f), FG[f].r[3] * 1.10f), .0040f);   // the soft end
+    m = smin(m, t, f == 4 ? .0130f : .0036f); }
   return smin(d, m, .0180f) * k;
 }
 // ---------- the foot (frame: the leg's; ankle joint at y -.85, sole at -.92; toes -z; inner side -x) ----------

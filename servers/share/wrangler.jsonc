@@ -6,5 +6,16 @@
   "workers_dev": true,
   "keep_vars": true,
   "kv_namespaces": [{ "binding": "SHARES", "id": "658324daf6f3459d9601272355a15fd7" }],
-  "observability": { "enabled": true, "redact_query_string": true, "logs": { "enabled": true, "invocation_logs": false } }
+  // The visit counter (stats.js). Once this has been deployed, "migrations" and the class VisitCounter have to stay in every
+  // later version, and Cloudflare cannot roll back to a version before it: to go back, deploy older code that still has both.
+  "durable_objects": { "bindings": [{ "name": "VISITS", "class_name": "VisitCounter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VisitCounter"] }],
+  // Nothing about visitors is kept: a log line can carry the address and the browser of whoever asked, a trace does.
+  // The dashboard's live log still works while it is open.
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false },
+    "traces": { "enabled": false },
+    "redact_query_string": true
+  }
 }

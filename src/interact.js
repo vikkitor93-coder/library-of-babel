@@ -74,10 +74,10 @@ function refreshOverlays(rebuilt) {
 const TAGMAT = new Map();   // name -> card, made once (the overlays are rebuilt often)
 function labelSprite(text) {
   const old = TAGMAT.get(text); if (old) { const q = new THREE.Sprite(old.m); q.scale.set(old.w, 0.034, 1); return q; } if (TAGMAT.size > 60) { TAGMAT.forEach(x => { x.m.map.dispose(); x.m.dispose(); }); TAGMAT.clear(); }
-  const c = document.createElement('canvas'), g = c.getContext('2d'), F = '600 34px Cinzel, "Times New Roman", serif', t = text.length > 22 ? text.slice(0, 21) + '…' : text; g.font = F; const w = Math.ceil(g.measureText(t).width) + 56; c.width = w; c.height = 64;
+  const c = document.createElement('canvas'), g = keptPen(c), F = '600 34px Cinzel, "Times New Roman", serif', t = text.length > 22 ? text.slice(0, 21) + '…' : text; g.font = F; const w = Math.ceil(g.measureText(t).width) + 56; c.width = w; c.height = 64;
   const box = (x, r) => { g.beginPath(); g.moveTo(x + r, x); g.arcTo(w - x, x, w - x, 64 - x, r); g.arcTo(w - x, 64 - x, x, 64 - x, r); g.arcTo(x, 64 - x, x, x, r); g.arcTo(x, x, w - x, x, r); g.closePath(); };
   g.fillStyle = '#f7f1e2'; box(2, 10); g.fill(); g.strokeStyle = '#b48f4c'; g.lineWidth = 2; box(7, 6); g.stroke(); g.fillStyle = '#2c241b'; g.font = F; g.textAlign = 'center'; g.fillText(t, w / 2, 44);
-  const tx = new THREE.CanvasTexture(c); tx.minFilter = THREE.LinearFilter; tx.generateMipmaps = false; const e = { m: new THREE.SpriteMaterial({ map: tx, depthWrite: false }), w: 0.034 * w / 64 }, sp = new THREE.Sprite(e.m); TAGMAT.set(text, e); sp.scale.set(e.w, 0.034, 1); return sp;
+  const tx = new THREE.CanvasTexture(pixelsOf(c)); tx.minFilter = THREE.LinearFilter; tx.generateMipmaps = false; const e = { m: new THREE.SpriteMaterial({ map: tx, depthWrite: false }), w: 0.034 * w / 64 }, sp = new THREE.Sprite(e.m); TAGMAT.set(text, e); sp.scale.set(e.w, 0.034, 1); return sp;
 }
 // shapes come from GEO.items (props.js) and the template
 function itemParts(g, parts) { parts.forEach(p => { const m = new THREE.Mesh(occOf(p.geo), matFor({ color: p.color, tex: p.finish, text: '', params: {}, mat: { rough: p.rough, metal: p.metal, emissive: p.emissive, emi: p.emi, opacity: p.opacity } }, { flat: p.flat }).m); m.userData.own = true; g.add(m); }); }
@@ -92,7 +92,7 @@ function itemMesh(it) {
 function heldName(h) { return h.kind === 'book' ? bookNo(h.book) + ', shelf ' + (h.book.shelf + 1) : h.kind === 'food' ? h.name : (TPL.objects.find(o => o.id === h.oid) || { name: 'something' }).name.toLowerCase(); }
 function fwd() { return new THREE.Vector3(-Math.sin(st.yaw) * Math.cos(st.pitch), Math.sin(st.pitch), -Math.cos(st.yaw) * Math.cos(st.pitch)); }
 function eatHeld() { if (!held || held.kind !== 'food') return; toast((held.drink ? 'You drink the ' : 'You eat the ') + held.name + '. It is exactly as you wanted.'); setHeld(null); }
-function readHeld() { if (held && held.kind === 'book') openBookAt(held.book, { page: 0 }); }
+function readHeld() { if (held && held.kind === 'book') openBookAt(held.book, { page: leafPage(held.book) }); }
 $('hDrop').onclick = () => dropHeld(false); $('hThrow').onclick = () => dropHeld(true); $('hEat').onclick = eatHeld; $('hRead').onclick = readHeld;
 // ---------- poses: lying in bed, sitting, leaning on the railing ----------
 function setPose(p) { pose = p; $('poseBox').classList.toggle('hidden', !p); if (p) $('poseName').textContent = { lie: 'Lying in bed', sit: 'Sitting', lean: 'Leaning on the railing' }[p.kind]; recEvent('pose', p ? p.kind : 'none'); }
@@ -163,16 +163,16 @@ function preRender() {
       const far = typeof FAR !== 'undefined' && FAR.mesh, fv = far && far.visible, still = singlesOf(TPL.objects.find(o => o.inter === 'mirror')); if (body) body.visible = true; if (far) far.visible = false; still.forEach(m => m.visible = false); handScale(1); draw.call(this, r, sc, cam); handScale(HAND.K); if (body) body.visible = false; if (far) far.visible = fv; still.forEach(m => m.visible = true); };
   }
   if (mirrorR) { mirrorR.visible = want; if (want) { const side = sideOf(st.z); mirrorR.matrix.multiplyMatrices(cellMatrix(0, 0, side), objMatrix(mo, TPL)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.004)); mirrorR.matrixWorldNeedsUpdate = true; } }
-  if (body) body.visible = false; if (want) selfPose(); heldPlace(); if (LOOSE.dirty) looseDraw(); slotGlow(performance.now());
+  if (body) body.visible = false; if (want) selfPose(); heldPlace(); ragTick(); if (LOOSE.dirty) looseDraw(); pagesOffer(); slotGlow(performance.now());
 }
 // the body you see in the mirror: one more person made of the people's own shapes, standing or walking where you are.
 // It is drawn only inside the mirror (see mirrorR.onBeforeRender). You wear the same smock as everybody.
 const selfB = { p: null, e: null, key: '', ph: 0, lx: 0, lz: 0, kit: [], js: null };
 function selfPose() {
-  if (typeof npcKit !== 'function' || !NPC.parts || NPC.top >= NK.CAP) return; const key = 'smock';
+  if (typeof npcKit !== 'function' || !NPC.parts || NPC.top >= NK.CAP) return; const me = typeof lookPerson === 'function' ? mpMe() : null, key = me ? me.look.join() + me.name : 'smock';   // as you chose to look in the lobby's mirror (what is worn over the smock stays there)
   if (!body || selfB.key !== key) {
     if (body) { scene.remove(body); selfB.kit.forEach(m => m.dispose && m.dispose()); }
-    selfB.key = key; const p = selfB.p = { i: 0, key: 'you', name: 'You', h: 1.72, w: 1, skin: '#d9a98a', hair: '#3b2a1e', cloth: '#efede7', bed: 0, seed: seed >>> 0, side: 0, look: { fem: 0, hair: 'Short' } };
+    selfB.key = key; const p = selfB.p = { i: 0, key: 'you', name: 'You', h: 1.72, w: 1, skin: '#d9a98a', hair: '#3b2a1e', cloth: '#efede7', bed: 0, seed: seed >>> 0, side: 0, look: { fem: 0, hair: 'Short' } }; if (me && lookOpen(me.look)) { const q = lookPerson(me.look, { name: me.name, id: 'me' }); for (const k of ['h', 'skin', 'hair', 'cloth', 'seed', 'look']) p[k] = q[k]; p.wear = { cloth: q.cloth, sleeve: q.wear.sleeve }; }
     p.d = npcDims(p); selfB.js = newJS(); selfB.e = { p, cM: new THREE.Matrix4(), idx: NK.CAP - 1, t: -1, px: 0, pz: 0 };
     body = new THREE.Group(); body.visible = false; const c = new THREE.Color(); selfB.kit = npcKit(p).map(it => { const m = new THREE.InstancedMesh(it.q.geo, it.q.mat, 1); m.setColorAt(0, c.setRGB(it.r, it.g, it.b)); m.frustumCulled = false; m.raycast = () => {}; m.userData.k = it.k; body.add(m); return m; }); scene.add(body);
   }
@@ -221,7 +221,7 @@ function aimActions(r, A) {
   if (r.person) { A.push(['Greet ' + r.person.name, () => npcGreet(r.person)]); return; }
   if (r.item) {
     const it = r.item, e = r.entry;
-    if (it.kind === 'book') { const b = it.left ? it.left : it.book; A.push(['Pick up ' + bookNo(b), () => it.left ? pickLeft(it.left) : pickUp(it, e)], ['Read ' + bookNo(b), () => openBookAt(it.left ? bookAt(b.si, b.fi, b.side, b.shelf, b.vol) : b, { page: 0 })]); return; }
+    if (it.kind === 'book') { const b = it.left ? it.left : it.book; A.push(['Pick up ' + bookNo(b), () => it.left ? pickLeft(it.left) : pickUp(it, e)], ['Read ' + bookNo(b), () => openBookAt(it.left ? bookAt(b.si, b.fi, b.side, b.shelf, b.vol) : b, { page: leafPage(it.left ? { leaf: leftLeaf(b) } : b) })]); return; }
     A.push(['Pick up ' + (it.kind === 'food' ? 'the ' + it.name : 'it'), () => { e.items.splice(e.items.indexOf(it), 1); MOV.delete(it); changed(); pickThing(it); }]);
     if (it.kind === 'food') A.push([it.drink ? 'Drink it' : 'Eat it', () => { e.items.splice(e.items.indexOf(it), 1); MOV.delete(it); changed(); toast((it.drink ? 'You drink the ' : 'You eat the ') + it.name + '.'); }]);
     return;
@@ -230,7 +230,7 @@ function aimActions(r, A) {
   if (r.books) { shelfActions(r, A); return; }
   const o = r.o; if (!o) return; const now = cellEntry(r.cell, false), s0 = objState(now, o) || {}, e = () => cellEntry(r.cell, true), s = () => objState(e(), o, true);   // s0: how it is; s(): the same, to change it
   switch (o.inter) {
-    case 'read': A.push(['Read', () => readPanel(o)]); break;
+    case 'read': A.push(o.tag === 'rules' && !BabelRuleBoard.now() ? ['Look at the board', () => toast(TAGMSG.rules())] : ['Read', () => readPanel(o)]); break;
     case 'lie': A.push(['Lie down', () => lieDown(r)], ['Sleep until dawn', () => { lieDown(r); sleepUntilDawn(); }]);
       if (st.smock) A.push(['Take off the smock and leave it here', takeOffSmock]); break;
     case 'sit': A.push(['Sit down', () => setPose({ kind: 'sit', back: { x: st.x, y: st.y, z: st.z } })]); break;
@@ -243,7 +243,7 @@ function aimActions(r, A) {
     case 'shower': A.push([s0.water ? 'Turn the shower off' : 'Turn the shower on', () => { const q = s(); q.water = !q.water; changed(); waterSoundInit(); }]); break;
     case 'sink': A.push([s0.water ? 'Turn the tap off' : 'Turn the tap on', () => { const q = s(); q.water = !q.water; changed(); waterSoundInit(); }]); break;
     case 'toilet': A.push(['Flush', () => { flushSound(); toast('Flushed.'); }]); break;
-    case 'mirror': A.push(['Look in the mirror', () => toast('You, in a white smock. You look tired.')]); break;
+    case 'mirror': A.push(['Look in the mirror', () => toast('You, in ' + lookSmock() + ' smock. You look tired.')]); break;
     case 'light': A.push(['Switch the lights ' + (now && now.lights[o.params.group] ? 'on' : 'off'), () => { const q = e(); q.lights[o.params.group] = !q.lights[o.params.group]; changed(); }]); break;
     case 'door': { const open = s0.open != null ? s0.open : !!o.params.open; A.push([open ? 'Close the door' : 'Open the door', () => { s().open = !open; changed(); }]); break; }
     default: { const f = TAGMSG[o.tag]; if (f) A.push(['Look', () => toast(f(), 4500)]); }
@@ -255,7 +255,7 @@ function lieDown(r) {
 }
 function takeOffSmock() { const sm = st.smock; if (!sm) return; const e = CELLS.get(sm.k); if (e && e.o[sm.id]) { e.o[sm.id].hidden = false; } st.smock = null; $('sleeves').classList.add('hidden'); changed(); toast('You fold the smock and leave it on the bed.'); }
 function readPanel(o) {
-  const txt = o.tag === 'rules' ? 'THE LIBRARY RULES\n\n1. No talking\n2. No running\n3. No books removed from shelves\n4. No writing\n5. No leaving your assigned area' : o.tag === 'clock' ? 'The clock says ' + clockStr(st.time) + '.\n' + dayStr(st.time) + '.' : o.tag === 'sign' ? dayStr(st.time) + '.' : o.tag === 'stairs' ? 'The stairs go up and down, to the same place on every floor.' : o.text || o.name;
+  const txt = o.tag === 'rules' ? BabelRuleBoard.words() : o.tag === 'clock' ? 'The clock says ' + clockStr(st.time) + '.\n' + dayStr(st.time) + '.' : o.tag === 'sign' ? dayStr(st.time) + '.' : o.tag === 'stairs' ? 'The stairs go up and down, to the same place on every floor.' : o.text || o.name;
   $('readText').textContent = txt; openSheet('readSheet');
 }
 // the kiosk: name any food or drink and it is there
@@ -292,7 +292,7 @@ function quickAct(i) { // the number keys, without opening the list
 }
 const hasKeys = () => !!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches);
 function aimTitle(r) { // the first line of the label: what you aim at
-  if (r.person) { const b = NB.out.find(b => b.p === r.person && !b.lying); return r.person.name + ', ' + (b && /^reading/.test(r.person.doing) ? 'reading ' + bookNo(b) + ' of shelf ' + (b.shelf + 1) : r.person.doing); }
+  if (r.person) { const b = npcBookOf(r.person), e = b && NPC.list.find(e => e.p === r.person && e.bookOpen && e.state), l = e && npcLeft(e, b.id); return r.person.name + ', ' + (b && /^(reading|looking for)/.test(r.person.doing) ? 'reading ' + bookNo(b) + ' of shelf ' + (b.shelf + 1) + (e ? ', pages ' + (l + 1) + ' and ' + (l + 2) : '') : r.person.doing); }
   if (r.item) { const it = r.item; return it.kind === 'food' ? it.name : it.kind === 'book' ? it.left ? 'Book left by ' + it.left.p.name : cap1(bookNo(it.book)) + ', shelf ' + (it.book.shelf + 1) : 'Something'; }
   if (r.books) { if (r.empty) return 'Empty shelf'; const c = r.cell, q = slotState(c.si, c.fi, c.side, r.shelf, r.slot); return q.gap ? gapText(q, r.slot) : 'Shelf ' + (r.shelf + 1) + (q.stray ? ', place ' + BM.fmtInt(r.slot + 1) + ': a stray book' : ', book ' + BM.fmtInt(r.slot + 1)); }
   return r.o ? r.o.name : '';
@@ -324,11 +324,13 @@ function aimedText(r) {
 const SHORT_ACTS = [[/^Read book /, 'Read'], [/^Take book .* with you$/, 'Take', 'Take with you'], [/^Browse shelf /, 'Browse', 'Browse this shelf'], [/^Pick up (book |the )/, 'Pick up'],
   [/^Put book .* back$/, 'Put back'], [/^Put it here on the shelf$/, 'Put here', 'Put it here on the shelf'], [/^Greet /, 'Greet']];
 function shortAct(full, list) { const s = SHORT_ACTS.find(x => x[0].test(full)); return s ? list && s[2] || s[1] : full; }
+// a book that lies there with its pages up says where it is open
+function openAt(it) { const n = it && it.left, o = n ? n.c && n.c.K && n.c.lies === 'open' && n.c.fold : it && it.o && RAG.kind(it.o) === 'open' && it.leaf; return o ? esc('Open at page ' + 2 * o) + '\n' : ''; }
 // the lines above what you can do (HTML). Of a book: how its text begins, shelf and book, number (the floor is on the sign at the top)
 function aimHead(r) {
   const a = aimedText(r); if (!a) return esc(aimTitle(r)) + '\n';
   const t = headOf(a.b, a.key), gap = t === '' ? '' : `<span class="tx">${t == null ? '\u2026' : esc(t)}</span>\n`, stray = r.books && slotState(r.cell.si, r.cell.fi, r.cell.side, r.shelf, r.slot).stray;
-  return gap + esc('Shelf ' + (a.b.shelf + 1) + ' \u00b7 Book ' + BM.fmtInt(a.b.vol + 1) + (stray ? ' \u00b7 stray' : '')) + '\n<span class="no">' + esc('No. ' + bookNumText(a.b)) + '</span>\n' + (r.item && r.item.left ? esc('Left by ' + r.item.left.p.name) + '\n' : '');
+  return gap + esc('Shelf ' + (a.b.shelf + 1) + ' \u00b7 Book ' + BM.fmtInt(a.b.vol + 1) + (stray ? ' \u00b7 stray' : '')) + '\n<span class="no">' + esc('No. ' + bookNumText(a.b)) + '</span>\n' + (r.item && r.item.left ? esc('Left by ' + r.item.left.p.name) + '\n' : '') + openAt(r.item);
 }
 // The label of a book, or of a place on a shelf: those lines, then what can be done, in one row. For every room that has books
 // (the lobby calls it with { item: { kind: 'book', book } }). A: [what it says, what it does] each, may be empty
@@ -349,10 +351,8 @@ function aimShow() { // play.js calls this a few times a second
   const el = $('aim'); let hov = null;
   if (HOVER.on && !input.mouseLook && !pose) { const h = centerHit({ x: HOVER.x / innerWidth * 2 - 1, y: 1 - HOVER.y / innerHeight * 2 }); if (h && aimedBook(h)) hov = h; }
   aim = centerHit(); const html = hov ? bookLabel(hov, []) : aimLabel(aim);
-  aimPut(el, html);
-  el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!hov); $('cross').classList.toggle('hot', !hov && !!html);
-  if (hov) { const w = el.offsetWidth, h = el.offsetHeight; el.style.left = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, HOVER.x)) + 'px'; el.style.top = (HOVER.y + 20 + h > innerHeight - 4 ? HOVER.y - h - 14 : HOVER.y + 20) + 'px'; el.style.bottom = 'auto'; }
-  else if (el.style.left) el.style.left = el.style.top = el.style.bottom = '';
+  aimPut(el, html); el.classList.toggle('hidden', !html); el.classList.toggle('hov', !!hov); $('cross').classList.toggle('hot', !hov && !!html);
+  const r = hov || aim; NOTES.thing = html && !pose ? noteThing(r) : null; NOTES.x = hov ? HOVER.x : null; NOTES.y = HOVER.y; NOTES.picture = false; NOTES.of = hov || !r ? '' : r.o ? r.o.id : 'x'; notesLook(''); notesLay();   // where it stands: notes.js
 }
 // what stands under the crosshair: the thing, then what you can do with it (up to four lines). What is in your hand has its own buttons
 function aimLabel(r) {

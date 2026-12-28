@@ -2,136 +2,21 @@
 // Your profile: the name, what is kept here, one file with all of it (save, restore), several players on one device, start afresh.
 // Which keys are the player's: keys.js. Nothing here sends anything anywhere.
 //
-// The file (.babel):  "BABELPF\n", u32 length, header JSON {v, zip, lock: null | {rounds, salt}}
-//   then one record a part: u32 length, SHA-256 of the payload, payload;   then u32 0xffffffff, u32 number of parts, SHA-256 of header and all those.
-//   A part is  u32 length, JSON {t, k, v}, bytes  -  packed with gzip where the browser can, then (with a password) 12 bytes of nonce and AES-GCM,
-//   bound to the header and to its number. Part 0 says what the file holds. Parts are made and read one at a time: a big profile never sits in memory whole.
+// The file (.babel) and how it is written and checked: babelfile.js. A profile is version 1 of it.
 // Restoring writes into a new, empty place on the device and only then moves the player there: a broken file or a full device changes nothing.
 // =====================================================================
 const BabelProfile = (function () {
   'use strict';
-  const K = window.BabelKeys, FORMAT = 1, MAGIC = 'BABELPF\n', ROUNDS = 600000, PART_MAX = 96 * 1048576, KINDS = ['app', 'site', 'dev'];
-  const enc = new TextEncoder(), dec = new TextDecoder('utf-8', { fatal: true });
-  const BAD = k => k === '__proto__' || k === 'constructor' || k === 'prototype';
-  const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
-  const fail = why => Object.assign(new Error(why), { why });
-  const BROKEN = 'This file is damaged or cut off. Nothing was changed.';
-  const rest = () => new Promise(r => setTimeout(r, 0));
+  const K = window.BabelKeys, F = window.BabelFile, FORMAT = 1, KINDS = ['app', 'site', 'dev'];
+  const { BAD, isObj, fail, BROKEN, rest, parse, job, going, write } = F;
   let testFull = false;   // dev: the next restore meets a full device
-
-  // ---------- values with bytes in them <-> JSON and one run of bytes ----------
-  const VIEWS = { Uint8Array, Uint8ClampedArray, Int8Array, Uint16Array, Int16Array, Uint32Array, Int32Array, Float32Array, Float64Array };
-  async function pack(v, bins, at) {
-    if (v === null || typeof v !== 'object') return v;
-    let type = null, bytes = null, mime;
-    if (ArrayBuffer.isView(v)) { type = Object.keys(VIEWS).find(n => v instanceof VIEWS[n]) || 'Uint8Array'; bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); }
-    else if (v instanceof ArrayBuffer) { type = 'ArrayBuffer'; bytes = new Uint8Array(v); }
-    else if (typeof Blob !== 'undefined' && v instanceof Blob) { type = 'Blob'; mime = v.type; bytes = new Uint8Array(await v.arrayBuffer()); }
-    if (type) { const o = { $bin: [type, at.n, bytes.length].concat(mime != null ? [mime] : []) }; bins.push(bytes); at.n += bytes.length; return o; }
-    if (Array.isArray(v)) { const out = []; for (const x of v) out.push(await pack(x, bins, at)); return out; }
-    const out = {}; for (const k of Object.keys(v)) if (k !== '$bin' && !BAD(k)) out[k] = await pack(v[k], bins, at); return out;
-  }
-  function unpack(v, bin) {
-    if (v === null || typeof v !== 'object') return v;
-    if (Array.isArray(v)) return v.map(x => unpack(x, bin));
-    if (v.$bin) {
-      const [type, off, len, mime] = v.$bin; if (!(Number.isInteger(off) && Number.isInteger(len) && off >= 0 && len >= 0 && off + len <= bin.length)) throw fail(BROKEN);
-      const b = bin.slice(off, off + len);
-      if (type === 'ArrayBuffer') return b.buffer; if (type === 'Blob') return new Blob([b], { type: /^[\w.+-]+\/[\w.+-]+$/.test(mime) && !/html|svg|xml|script/i.test(mime) ? mime : '' });
-      if (!Object.prototype.hasOwnProperty.call(VIEWS, type) || len % VIEWS[type].BYTES_PER_ELEMENT) throw fail(BROKEN);
-      return new VIEWS[type](b.buffer);
-    }
-    const out = {}; for (const k of Object.keys(v)) out[k] = unpack(v[k], bin); return out;
-  }
-  const parse = s => JSON.parse(s, (k, v) => { if (BAD(k)) throw fail('This file has names in it that are not allowed. Nothing was changed.'); return v; });
-  const join = L => { const u = new Uint8Array(L.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of L) { u.set(x, at); at += x.length; } return u; };
-  const u32 = n => { const u = new Uint8Array(4); new DataView(u.buffer).setUint32(0, n >>> 0); return u; };
-  const sha = async u => new Uint8Array(await crypto.subtle.digest('SHA-256', u));
-  async function through(u, stream) { // bytes through gzip and back, never more than PART_MAX out
-    const r = new Blob([u]).stream().pipeThrough(stream).getReader(), out = []; let n = 0;
-    for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > PART_MAX) throw fail(BROKEN); out.push(value); }
-    return join(out);
-  }
-  async function keyFrom(password, salt, rounds) {
-    const base = await crypto.subtle.importKey('raw', enc.encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  }
-  const b64 = u => btoa(String.fromCharCode(...u)), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  const job = () => ({ stop: false, say() { } });
-  const going = async (J, part) => { await rest(); if (J.stop) throw Object.assign(fail('Cancelled. Nothing was changed.'), { cancelled: true }); J.say(part); };
-
-  // ---------- writing a file. parts: [{ t, k, load() }] ----------
-  async function write(parts, about, password, J) {
-    J = J || job();
-    const zip = typeof CompressionStream === 'function' ? 'gzip' : '', head = { v: FORMAT, zip, lock: null }; let key = null;
-    if (password) { const salt = crypto.getRandomValues(new Uint8Array(16)); head.lock = { rounds: ROUNDS, salt: b64(salt) }; J.say(0); key = await keyFrom(password, salt, ROUNDS); }
-    const h = enc.encode(JSON.stringify(head)), start = join([enc.encode(MAGIC), u32(h.length), h]), out = [start], shas = [start];
-    const all = [{ t: 'about', k: '', load: () => Object.assign({ parts: parts.length }, about) }].concat(parts);
-    for (let i = 0; i < all.length; i++) {
-      await going(J, i / all.length);
-      const p = all[i], bins = [], v = await pack(await p.load(), bins, { n: 0 }), j = enc.encode(JSON.stringify({ t: p.t, k: p.k, v }));
-      let body = join([u32(j.length), j].concat(bins));
-      if (zip) body = await through(body, new CompressionStream(zip));
-      if (key) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: join([start, u32(i)]) }, key, body)); body = join([iv, c]); }
-      const d = await sha(body); shas.push(d); out.push(new Blob([u32(body.length), d, body]));
-    }
-    out.push(new Blob([u32(0xffffffff), u32(all.length), await sha(join(shas))])); J.say(1);
-    return new Blob(out, { type: 'application/octet-stream' });
-  }
-
-  // ---------- reading one: every byte is checked; each part is handed to take({ t, k, v }) ----------
-  const read32 = async (f, at) => new DataView(await f.slice(at, at + 4).arrayBuffer()).getUint32(0);
-  const bytes = async (f, at, n) => { if (at + n > f.size) throw fail(BROKEN); return new Uint8Array(await f.slice(at, at + n).arrayBuffer()); };
-  async function header(f) {
-    const m = new Uint8Array(await f.slice(0, 8).arrayBuffer());
-    if (f.size < 12 || String.fromCharCode(...m) !== MAGIC) throw fail('This is not a profile file of the Library of Babel. Nothing was changed.');
-    const n = await read32(f, 8); if (n > 4096) throw fail(BROKEN);
-    const h = await bytes(f, 12, n); let head; try { head = parse(dec.decode(h)); } catch (e) { throw fail(BROKEN); }
-    if (!head || !Number.isInteger(head.v)) throw fail(BROKEN);
-    if (head.v > FORMAT) throw fail('This file was made by a newer version of the library. Load this page again to get the newest one, then restore it. Nothing was changed.');
-    if (head.zip !== '' && head.zip !== 'gzip') throw fail(BROKEN);
-    if (head.zip && typeof DecompressionStream !== 'function') throw fail('This browser cannot unpack the file. Try a newer Chrome. Nothing was changed.');
-    if (head.lock && !(Number.isInteger(head.lock.rounds) && head.lock.rounds >= ROUNDS && head.lock.rounds <= 5000000 && typeof head.lock.salt === 'string' && /^[A-Za-z0-9+/=]{8,64}$/.test(head.lock.salt))) throw fail(BROKEN);
-    return { head, at: 12 + n, start: join([m, u32(n), h]) };
-  }
-  async function read(f, password, J, take, onlyAbout) {
-    J = J || job();
-    const H = await header(f), shas = [H.start]; let at = H.at, i = 0, about = null, key = null;
-    if (H.head.lock) { if (!password) throw Object.assign(fail('This file is locked. Type its password.'), { locked: true }); key = await keyFrom(password, unb64(H.head.lock.salt), H.head.lock.rounds); }
-    for (;;) {
-      await going(J, at / f.size);
-      if (at + 4 > f.size) throw fail(BROKEN);
-      const n = await read32(f, at); at += 4;
-      if (n === 0xffffffff) {
-        const count = await read32(f, at).catch(() => -1), d = await bytes(f, at + 4, 32), want = await sha(join(shas));
-        if (count !== i || at + 36 !== f.size || !about || i !== about.parts + 1 || d.some((x, k) => x !== want[k])) throw fail(BROKEN);
-        return about;
-      }
-      if (n > PART_MAX) throw fail(BROKEN);
-      const d = await bytes(f, at, 32); let body = await bytes(f, at + 32, n); at += 32 + n;
-      if ((await sha(body)).some((x, k) => x !== d[k])) throw fail(BROKEN);
-      shas.push(d);
-      if (key) {
-        try { body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: body.subarray(0, 12), additionalData: join([H.start, u32(i)]) }, key, body.subarray(12))); }
-        catch (e) { throw i ? fail(BROKEN) : Object.assign(fail('That password does not open this file. Nothing was changed.'), { password: true }); }
-      }
-      let part;
-      try {
-        if (H.head.zip) body = await through(body, new DecompressionStream(H.head.zip));
-        const jn = new DataView(body.buffer, body.byteOffset).getUint32(0); if (4 + jn > body.length) throw fail(BROKEN);
-        const o = parse(dec.decode(body.subarray(4, 4 + jn))); part = { t: o.t, k: o.k, v: unpack(o.v, body.subarray(4 + jn)) };
-      } catch (e) { throw e.why ? e : fail(BROKEN); }
-      if (i === 0) { if (part.t !== 'about' || !isObj(part.v) || !Number.isInteger(part.v.parts)) throw fail(BROKEN); about = part.v; about.locked = !!H.head.lock; if (onlyAbout) return about; }
-      else { try { check(part); } catch (e) { e.part = part.t + ' ' + part.k; throw e; } if (take) await take(part); }
-      i++;
-    }
-  }
+  const read = (f, password, J, take, onlyAbout) => F.read(f, password, J, take, onlyAbout, { v: FORMAT, check });
 
   // ---------- is a part what it says it is? Never trusted: it came in a file ----------
   const ID = /^[A-Za-z0-9_:.,|~-]{1,90}$/, id = x => typeof x === 'string' && ID.test(x) && !BAD(x);
   const NUM = ['side', 'shelf', 'vol', 'page', 'words', 'df', 'ds', 'across', 'down', 'frames', 'shots', 'fw', 'fh', 'width', 'height', 'x', 'y', 'z', 'yaw', 'pitch'];
-  const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'shared', 'freported', 'reported'];
-  const MAPS = ['lay', 'life', 'read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks', 'state', 'before-square', 'mpMe'];
+  const LISTS = ['own', 'rbtemp', 'finds', 'bm', 'recent', 'notes', 'caps', 'hung', 'sentPics', 'sentBooks', 'shared', 'freported', 'reported', 'myNames'];
+  const MAPS = ['lay', 'life', 'read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks', 'state', 'before-square', 'mpMe', 'collas'];
   function walk(v, depth, draft) {
     if (depth > 40) throw fail(BROKEN); if (!v || typeof v !== 'object' || ArrayBuffer.isView(v)) return;
     for (const k of Object.keys(v)) {
@@ -156,11 +41,13 @@ const BabelProfile = (function () {
     if (p.t === 'store') { if (!isObj(v)) no(); walk(v, 0, true); return; }
     if (v === null) return;
     if (LISTS.includes(p.k) && !Array.isArray(v) || MAPS.includes(p.k) && !isObj(v)) no();
-    if (['who', 'fname', 'painter', 'paper', 'ink'].includes(p.k) && !(typeof v === 'string' && v.length <= 200)) no();
+    if (['who', 'fname', 'painter', 'paper', 'ink', 'giver'].includes(p.k) && !(typeof v === 'string' && v.length <= 200)) no();
     if ((p.k === 'rsize' || p.k === 'seed' || p.k === 'timeRate') && typeof v !== 'number') no();
     if (p.k === 'open' && !(typeof v === 'string' && v.length <= 20)) no();
-    if (['own', 'rbtemp', 'finds', 'hung'].includes(p.k) && !v.every(x => isObj(x) && id(x.id))) no();
+    if (['own', 'rbtemp', 'finds', 'hung', 'sentPics', 'sentBooks'].includes(p.k) && !v.every(x => isObj(x) && id(x.id))) no();
+    if ((p.k === 'sentPics' || p.k === 'sentBooks') && !v.every(x => (x.key == null || /^[0-9a-f]{32}$/.test(x.key)) && (x.of == null || typeof x.of === 'string' && x.of.length <= 600))) no();
     if (p.k === 'own' || p.k === 'rbtemp') { if (!v.every(x => typeof x.title === 'string')) no(); }
+    if (p.k === 'myNames' && !v.every(x => isObj(x) && typeof x.name === 'string' && /^[a-z0-9-]{3,40}$/.test(x.name) && typeof x.secret === 'string' && /^[0-9a-f]{32}$/.test(x.secret) && typeof x.code === 'string' && x.code.length <= 200)) no();
     if (p.k === 'finds' && !v.every(x => typeof x.name === 'string' && isObj(x.ref))) no();
     if (p.k === 'bm' && !v.every(x => isObj(x) && typeof x.name === 'string' && isObj(x.r) && (x.set == null || id(x.set)))) no();
     if (p.k === 'lay') {
@@ -204,7 +91,7 @@ const BabelProfile = (function () {
   // everything of the player in one slot goes away. The device's own things stay
   async function wipe(slot) {
     const N = K.names(slot);
-    for (const k of lsNames(N.ls)) if (K.kindOf(k) !== 'device' || ['stored', 'unsaved', 'filed', 'nudged', 'nums', 'last'].includes(k)) localStorage.removeItem(N.ls + k);
+    for (const k of lsNames(N.ls)) if (K.kindOf(k) !== 'device' || K.EACH.includes(k)) localStorage.removeItem(N.ls + k);
     const records = KINDS.map(x => x + '.books').concat('app.layout', 'app.lobby');
     for (const k of records) localStorage.removeItem(N.sls + k);
     try { await dbDo(N.db, PL, 'readwrite', s => s.clear()); } catch (e) { }
@@ -247,7 +134,7 @@ const BabelProfile = (function () {
   // two sets of the small things into one: what is here wins, what is only in the file is added
   function merge(mine, theirs, map) { // map: ids of the file's books that are kept under another name here
     const out = Object.assign({}, theirs, mine), both = k => mine[k] != null && theirs[k] != null, to = x => map.get(x) || x;
-    const books = (k) => { const L = (mine[k] || []).slice(), have = new Set(L.map(x => x.id)); for (const b of theirs[k] || []) { const x = Object.assign({}, b, { id: to(b.id) }); if (!have.has(x.id)) { have.add(x.id); L.push(x); } } return L; };
+    const books = (k) => { const L = (mine[k] || []).slice(), have = new Set(L.map(x => x.id)), given = new Set(L.filter(x => x.from).map(x => x.from + ' ' + x.sid)); for (const b of theirs[k] || []) { if (b.from && given.has(b.from + ' ' + b.sid)) continue; const x = Object.assign({}, b, { id: to(b.id) }); if (!have.has(x.id)) { have.add(x.id); L.push(x); } } return L; };
     for (const k of ['own', 'rbtemp']) if (both(k)) out[k] = books(k); else if (theirs[k]) out[k] = theirs[k].map(b => Object.assign({}, b, { id: to(b.id) }));
     if (theirs.finds) {
       const L = (mine.finds || []).slice();
@@ -266,7 +153,11 @@ const BabelProfile = (function () {
       out.lay = { shelves: union(a.shelves || [], b.shelves || [], s => s.id), order, gone: mine.lay ? (a.gone || []) : (b.gone || []), edits };
     }
     if (both('bm')) out.bm = union(mine.bm, theirs.bm, b => JSON.stringify([b.name, b.r, b.side, b.shelf, b.vol, b.page]));
-    for (const [k, max] of [['recent', 8], ['notes', 20], ['caps', 12], ['hung', 12], ['shared', 4], ['freported', 200], ['reported', 200]]) if (both(k)) out[k] = union(mine[k], theirs[k], x => k === 'recent' ? x.t : x && x.id != null ? x.id : JSON.stringify(x), max);
+    if (both('myNames')) {   // one of each name; where this device has lost one and the file has not, the file's
+      const by = new Map(mine.myNames.map(x => [x.name, x])); for (const x of theirs.myNames) { const old = by.get(x.name); if (!old || old.st === 'lost' && x.st !== 'lost') by.set(x.name, x); } out.myNames = [...by.values()];
+    }
+    for (const [k, max] of [['recent', 8], ['notes', 20], ['caps', 12], ['hung', 12], ['sentPics', 100], ['sentBooks', 100], ['shared', 4], ['freported', 200], ['reported', 200]]) if (both(k)) out[k] = union(mine[k], theirs[k], x => k === 'recent' ? x.t : x && x.id != null ? x.id : JSON.stringify(x), max);
+    for (const k of ['sentPics', 'sentBooks']) if (both(k)) out[k] = out[k].map(x => x.key ? x : theirs[k].find(y => y.id === x.id && y.key) || x);   // a key that only one side has is not lost
     for (const k of ['read', 'lang', 'front', 'rbref', 'sent', 'presets', 'tweaks']) if (both(k)) out[k] = Object.assign({}, theirs[k], mine[k]);
     for (const [from, id] of map) for (const k of ['rbref', 'sent']) if (out[k] && theirs[k] && theirs[k][from] && !out[k][id]) out[k][id] = theirs[k][from];
     return out;
@@ -357,6 +248,7 @@ const BabelProfile = (function () {
   }
   function mark(b) {
     if (!b || b.kind !== 'own' && b.kind !== 'find') return '';
+    if (FP.given(b.id)) return '<p class="meta pf-mark" data-s="private">Received. Only on this device</p>';
     const w = b.find && b.find.ref && b.find.ref.w, s = stateOf(w && /^own/.test(w[0]) ? w[0] : b.id);
     return '<p class="meta pf-mark" data-s="' + s + '">' + STATE[s] + '</p>';
   }
@@ -369,32 +261,28 @@ const BabelProfile = (function () {
 
   // ---------- the menu's page ----------
   const esc_ = esc;
-  $('finder').insertAdjacentHTML('beforebegin', '<section id="profileSheet" class="sheet hidden" aria-label="Your profile"><div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2>Your profile</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body">'
-    + '<div class="card"><label class="f">Your name<input id="pfName" maxlength="40" autocomplete="off"></label><p class="small">Used in the lobby and when you send something in.</p></div>'
-    + '<div class="card"><div class="big">What is in it</div><div id="pfHas"></div></div>'
-    + '<div class="card"><div class="big">Save to a file</div><p class="small" style="margin-top:0">One file with all of it. Keep it somewhere safe.</p><label class="chk"><input type="checkbox" id="pfLock"> Lock it with a password</label>'
-    + '<div id="pfPwBox" class="hidden"><label class="f">Password<input type="password" id="pfPw" autocomplete="new-password"></label><label class="f">The same again<input type="password" id="pfPw2" autocomplete="new-password"></label><p class="small"><b>A forgotten password cannot be recovered.</b> Without it the file cannot be opened.</p></div>'
+  $('finder').insertAdjacentHTML('beforebegin', '<section id="profileSheet" class="sheet mn hidden" role="dialog" aria-modal="true" aria-label="Your profile"><div class="sh-head"><button type="button" data-back class="hidden" aria-label="Back"><svg class="i"><use href="#i-back"/></svg>Back</button><h2><svg class="i" aria-hidden="true"><use href="#i-me"/></svg>Profile</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg><span>Close</span></button></div><div class="sh-body"><div class="mnIn">'
+    + '<div class="mnB" data-t="You"><h3>You</h3><label class="f">Your name<input id="pfName" maxlength="40" autocomplete="off"></label><p class="now opt">Used in the lobby and when you send something in.</p><button type="button" class="wide" id="pfLook">How you look: the mirror in the lobby</button></div>'
+    + '<div class="mnB" data-t="Save"><h3>Save to a file</h3><p class="now">One file with all of it. Keep it somewhere safe.</p><label class="chk"><input type="checkbox" id="pfLock"> Lock it with a password</label>'
+    + '<div id="pfPwBox" class="hidden"><label class="f">Password<input type="password" id="pfPw" autocomplete="new-password"></label><label class="f">The same again<input type="password" id="pfPw2" autocomplete="new-password"></label><p class="now"><b>A forgotten password cannot be recovered.</b></p></div>'
     + '<button type="button" class="wide pri" id="pfSave">Save to a file</button><div id="pfOut"></div></div>'
-    + '<div class="card"><div class="big">Restore from a file</div><button type="button" class="wide" id="pfPick">Choose a file</button><input type="file" id="pfFile" class="hidden"><div id="pfIn"></div></div>'
-    + '<div id="pfWork" class="card hidden" role="status"><p id="pfDoing"></p><progress id="pfProg" max="1" value="0" style="width:100%"></progress><button type="button" id="pfStop">Cancel</button></div>'
-    + '<p id="pfMsg" role="status"></p>'
-    + '<div class="card"><div class="big">Players on this device</div><div id="pfPlayers"></div><button type="button" class="wide" id="pfNew">New player</button></div>'
-    + '<div class="card"><label class="chk"><input type="checkbox" id="pfNudge"> Remind me to save a file</label><button type="button" class="wide" id="pfFresh">Start afresh</button></div></div></section>');
-  $('bFront').insertAdjacentHTML('afterend', '<button type="button" id="bProfile"><b>Your profile</b><span>Your name and your things, saved to a file</span></button>');
-  document.head.insertAdjacentHTML('beforeend', '<style>#bProfile{display:block;width:100%;text-align:left;margin:0 0 12px;padding:9px 14px;min-height:48px}#bProfile b{display:block;font-weight:500}#bProfile span{display:block;font-size:14px;color:var(--mute)}'
-    + '#profileSheet label.f{display:block;margin:8px 0}#profileSheet .wide{display:block;width:100%;min-height:48px;margin-top:9px}#profileSheet label.chk{display:flex;margin:6px 0}#profileSheet a.save{display:block;margin-top:9px}'
+    + '<div class="mnB" data-t="Restore"><h3>Restore from a file</h3><button type="button" class="wide" id="pfPick">Choose a file</button><input type="file" id="pfFile" class="hidden"><div id="pfIn"></div></div>'
+    + '<div class="mnB" data-t="Players"><h3>Players on this device</h3><div id="pfPlayers"></div><button type="button" class="wide" id="pfNew">New player</button></div>'
+    + '<div class="mnB" data-t="Contents"><h3>What is in it</h3><div id="pfHas"></div></div>'
+    + '<div class="mnB" data-t="More"><h3>More</h3><label class="chk"><input type="checkbox" id="pfNudge"> Remind me to save a file</label><button type="button" class="wide" id="pfFresh">Start afresh</button></div></div>'
+    + '<div id="pfWork" class="hidden" role="status"><p id="pfDoing"></p><progress id="pfProg" max="1" value="0"></progress><button type="button" id="pfStop">Cancel</button></div><p id="pfMsg" role="status"></p></div></section>');
+  document.head.insertAdjacentHTML('beforeend', '<style>#profileSheet a.save{display:block;margin-top:9px}'
     + '#pfHas table{width:100%;border-collapse:collapse}#pfHas td{padding:2px 0;font:400 16px/1.35 var(--cond);vertical-align:top}#pfHas td+td{text-align:right;color:var(--mute);white-space:nowrap;padding-left:10px}#pfHas li{margin:3px 0;overflow-wrap:anywhere}#pfHas li span{color:var(--mute)}#pfMsg{font:500 17px/1.35 var(--cond)}#pfMsg:empty{display:none}'
     + '.pf-mark{font-style:italic}.pf-mark::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;border:1.5px solid currentColor}.pf-mark:not([data-s=private])::before{background:currentColor}'
     + '#fpNudge{margin:0;padding:10px var(--pad);background:var(--night);color:#f4ecdb;font:400 15px/1.4 var(--cond)}#loading #fpNudge button{margin:6px 8px 0 0;min-height:44px;padding:0 16px;color:#2a1d0e;background:#f4ecdb;border:1px solid #b7a47c}'
-    // the main buttons here wear what the menu\u2019s way to the first screen wears, not the black plate
-    + '#profileSheet button.pri{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 30%,rgba(0,0,0,.16)),#8f5145;border-color:#6b3930;color:#fdf6e6}</style>');
+    + '</style>');
   $('profileSheet').querySelector('[data-back]').onclick = () => goBack(); $('profileSheet').querySelector('[data-close]').onclick = () => closeAll();
   const say = t => { $('pfMsg').textContent = t; if (t) $('pfMsg').scrollIntoView({ block: 'nearest' }); };
   const size = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
   let turn = 0;
   async function drawHas() {
     const me = ++turn; $('pfHas').textContent = 'Looking\u2026'; const parts = await present(); if (me !== turn) return;
-    const n = { books: 0, pictures: 0, finds: 0, bookmarks: 0, life: 0, settings: 0, place: 0, other: 0 }, group = { own: 'books', rbtemp: 'books', rbref: 'books', sent: 'books', lay: 'books', hung: 'pictures', finds: 'finds', bm: 'bookmarks', life: 'life', state: 'place', books: 'place', tweaks: 'settings', rsize: 'settings', paper: 'settings', easyread: 'settings', imm: 'settings', ink: 'settings', open: 'settings', timeRate: 'settings' };
+    const n = { books: 0, pictures: 0, finds: 0, bookmarks: 0, life: 0, settings: 0, place: 0, names: 0, other: 0 }, group = { myNames: 'names', own: 'books', rbtemp: 'books', rbref: 'books', sent: 'books', lay: 'books', hung: 'pictures', finds: 'finds', bm: 'bookmarks', life: 'life', state: 'place', books: 'place', tweaks: 'settings', rsize: 'settings', paper: 'settings', easyread: 'settings', imm: 'settings', ink: 'settings', open: 'settings', timeRate: 'settings' };
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i], g = p.t === 'db' ? (p.k.startsWith('own:') ? 'books' : /^(gal-|paint-)/.test(p.k) ? 'pictures' : 'finds') : group[p.k] || 'other';
       let v; try { v = await p.load(); } catch (e) { continue; }
@@ -403,7 +291,7 @@ const BabelProfile = (function () {
     }
     const c = await counts(parts), row = (name, what, bytes) => '<tr><td>' + name + '</td><td>' + what + (bytes ? ' \u00b7 ' + size(bytes) : '') + '</td></tr>';
     const books = FP.own.map(o => '<li>' + esc_(o.title) + ' <span>\u2013 ' + STATE[stateOf(o.id)] + '</span></li>').join('');
-    $('pfHas').innerHTML = '<table>' + row('Your books', c.books, n.books) + row('Bookmarks', c.bookmarks, n.bookmarks) + row('Finds', c.finds, n.finds) + row('Pictures', c.pictures, n.pictures) + row('Your Life', c.life ? 'answered' : 'not yet', n.life) + row('Settings', c.settings ? 'yours' : 'as they come', n.settings) + row('Last place', c.place ? 'kept' : 'none yet', n.place) + (n.other ? row('Other', 'notes and such', n.other) : '') + '</table>'
+    $('pfHas').innerHTML = '<table>' + row('Your books', c.books, n.books) + row('Bookmarks', c.bookmarks, n.bookmarks) + row('Finds', c.finds, n.finds) + row('Pictures', c.pictures, n.pictures) + row('Your Life', c.life ? 'answered' : 'not yet', n.life) + row('Settings', c.settings ? 'yours' : 'as they come', n.settings) + row('Last place', c.place ? 'kept' : 'none yet', n.place) + (n.names ? row('Names for books', (lsJSON(K.ls('myNames')) || []).length, n.names) : '') + (n.other ? row('Other', 'notes and such', n.other) : '') + '</table>'
       + (books ? '<details><summary>Who can see your books</summary><ul class="small">' + books + '</ul></details>' : '');
   }
   function drawPlayers() {
@@ -411,10 +299,11 @@ const BabelProfile = (function () {
     $('pfPlayers').innerHTML = P.list.map(x => '<button type="button" class="wide' + (x.id === P.now ? ' on' : '') + '" data-p="' + x.id + '"' + (x.id === P.now ? ' aria-current="true"' : '') + '>' + esc_(nameOf(x, P)) + (x.id === P.now ? ' (playing)' : '') + '</button>').join('');
   }
   function show() {
-    openSheet('profileSheet'); $('profileSheet').querySelector('.sh-body').scrollTop = 0; say('');
+    openSheet('profileSheet'); say('');
     $('pfName').value = myName(); $('pfNudge').checked = !LS.get('nonudge', false); drawPlayers(); drawHas().catch(e => { $('pfHas').textContent = 'It could not be read: ' + e.message; });
   }
   $('bProfile').onclick = show;
+  $('pfLook').onclick = async () => { closeAll(); if (typeof LOB === 'undefined') return; if (!LOB.on) { if (FP.on) FP.goal = 'lobby'; await lobGo(); } if (LOB.on) { lobSpawn([0, 4.6, Math.PI]); mirOpen(); } };
   $('pfName').onchange = () => { rename($('pfName').value); $('pfName').value = myName(); drawPlayers(); };
   $('pfNudge').onchange = () => { LS.set('nonudge', !$('pfNudge').checked); if (!$('pfNudge').checked && $('fpNudge')) $('fpNudge').remove(); };
   $('pfLock').onchange = () => $('pfPwBox').classList.toggle('hidden', !$('pfLock').checked);
@@ -441,10 +330,14 @@ const BabelProfile = (function () {
     if (lock && pw !== $('pfPw2').value) { say('The two passwords are not the same.'); $('pfPw2').focus(); return; }
     clearOut(); long('Making the file\u2026', async J => {
       const blob = await makeFile(pw, J), name = fileName(myName()); $('pfPw').value = $('pfPw2').value = '';
-      offer(blob, name, await (dl ? Promise.race([dl, new Promise(r => setTimeout(r, 2000, null))]) : null)); say('The file is ready. Tap to keep it.');
+      await offerIn($('pfOut'), blob, name, say, filed); say('The file is ready. Tap to keep it.');
     });
   };
-  function offer(blob, name, cap) {
+  // the way out for a file that was made, into box: saved (inside the Claude app, its own way), or straight into the phone's share sheet. done(): it went
+  async function offerIn(box, blob, name, say, done) {
+    offer(box, blob, name, await (dl ? Promise.race([dl, new Promise(r => setTimeout(r, 2000, null))]) : null), say, done || (() => { }));
+  }
+  function offer(box, blob, name, cap, say, filed) {
     const a = document.createElement('a'); a.className = 'save'; a.textContent = 'Save ' + name + ' (' + size(blob.size) + ')';
     if (cap) {
       a.href = '#'; a.setAttribute('role', 'button');
@@ -454,9 +347,9 @@ const BabelProfile = (function () {
         catch (e) { try { await cap.save({ filename: name + '.txt', data: blob }); filed(); say('Saved, with .txt at the end of its name. It restores the same.'); } catch (x) { say('This app could not save it. Open the page in Chrome.'); } }
       };
     } else { a.href = URL.createObjectURL(blob); a.download = name; a.addEventListener('click', () => { filed(); say('Look in your downloads.'); }); }
-    $('pfOut').appendChild(a);
+    box.appendChild(a);
     let file = null; try { file = new File([blob], name, { type: 'application/octet-stream' }); if (!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }))) file = null; } catch (e) { file = null; }
-    if (file) { const s = document.createElement('button'); s.type = 'button'; s.className = 'wide'; s.textContent = 'Send it to another app'; s.onclick = async () => { try { await navigator.share({ files: [file] }); filed(); } catch (e) { if (e.name !== 'AbortError') say('It could not be shared. Use Save above.'); } }; $('pfOut').appendChild(s); }
+    if (file) { const s = document.createElement('button'); s.type = 'button'; s.className = 'wide'; s.textContent = 'Send it to another app'; s.onclick = async () => { try { await navigator.share({ files: [file] }); filed(); } catch (e) { if (e.name !== 'AbortError') say('It could not be shared. Use Save above.'); } }; box.appendChild(s); }
     a.scrollIntoView({ block: 'nearest' });
   }
 
@@ -465,6 +358,7 @@ const BabelProfile = (function () {
   $('pfFile').onchange = () => { const f = $('pfFile').files[0]; if (f) look(f); };
   async function look(file, password) {
     const box = $('pfIn'); box.innerHTML = '';
+    const h = await F.header(file).catch(() => null); if (h && h.head.v === 2) { BabelColl.showBlob(file); return; }   // a collection of books: its own screen (coll.js)
     const got = await long('Looking into the file\u2026', async J => {
       try { return { about: await read(file, password, J, null, true) }; }
       catch (e) { if (e.locked || e.password) return { locked: e }; throw e; }
@@ -492,7 +386,7 @@ const BabelProfile = (function () {
   $('pfPlayers').onclick = e => { const b = e.target.closest('[data-p]'); if (b) toPlayer(b.dataset.p); };
   $('pfNew').onclick = async () => { const name = await ask({ head: 'New player', text: 'Each player on this device has their own books, bookmarks and place.', value: '', yes: 'Start' }); if (name) try { addPlayer(name); } catch (e) { say(e.why || FULL); } };
   $('pfFresh').onclick = async () => {
-    if (!await ask({ head: 'Start afresh?', text: 'Your books, bookmarks, pictures, finds and place on this device will be deleted. This cannot be undone. Save them to a file first if you want them.', yes: 'Delete it all', no: 'Keep it' })) return;
+    if (!await ask({ head: 'Start afresh?', text: ((lsJSON(K.ls('myNames')) || []).length ? 'The names you gave books can then no longer be changed. ' : '') + (['sentPics', 'sentBooks'].some(k => (lsJSON(K.ls(k)) || []).length) ? 'What you hung for everyone or sent in can then no longer be changed or taken down by you. ' : '') + 'Your books, bookmarks, pictures, finds and place on this device will be deleted. This cannot be undone. Save them to a file first if you want them.', yes: 'Delete it all', no: 'Keep it' })) return;
     try { await afresh(); } catch (e) { say(e.why || FULL); }
   };
 
@@ -510,7 +404,6 @@ const BabelProfile = (function () {
   const told = lsJSON('babel.told'); try { localStorage.removeItem('babel.told'); } catch (e) { }
   (function ready() {
     if (!FP.ready) { setTimeout(ready, 250); return; }
-    $('bFront').after($('bProfile'));   // right under the front page, above what the map adds there
     if (told && told.say) toast(String(told.say), 4000);
     if (told && /^s[a-z0-9]+$/.test(told.slot) && !K.players().list.some(x => x.slot === told.slot)) wipe(told.slot);
     // the reminder waits for the page of books: the first screen stays as it is
@@ -518,7 +411,7 @@ const BabelProfile = (function () {
     MyB.loaded.then(() => { if (FP.own.length) keepSafe(); if (FP.on) FP.draw(); nudge(); });
   })();
 
-  const api = { makeFile, write, read, restore, check, present, show, look, mark, stateOf, sent, keepSafe, rename, addPlayer, toPlayer, afresh, players: () => K.players(), fileName, stay: false, job,
+  const api = { offer: offerIn, makeFile, write, read, restore, check, present, show, look, mark, stateOf, sent, keepSafe, rename, addPlayer, toPlayer, afresh, players: () => K.players(), fileName, stay: false, job,
     /*@dev*/ set testFull(v) { testFull = !!v; }, /*@/dev*/ FORMAT };
 
   /*@dev*/

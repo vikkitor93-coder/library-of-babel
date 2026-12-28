@@ -1,19 +1,30 @@
-# babel-live protocol (v1)
+# babel-live protocol (v1 and v2)
 
 Connect: `wss://babel-live.<subdomain>.workers.dev/ws` (only from the game's site). The first message must be `hi`.
 
 Room: the lobby of the page (main room and gallery). `x`, `z` = centimetres from the middle of the main room, x -600..1180, z -700..700 (also sent as `bounds` in `w`; a server without `bounds` clamps to -500..500). A `hi` without `x`/`z` gets the arrival place of its seat. `h` = heading, 0..255 = one full turn.
 `s` = pose (0 stand, 1 walk, 2 sit, 3 read) + 4 if carrying a book + 8 if away (gone through a door: do not draw).
 
+## Versions
+
+A page that knows version 2 says `v: 2` in `hi`, and a server that knows it says `v: 2` in `w`. What is different: how high somebody's feet are, jumping, crouching, sitting, running and where they look, and a longer `look`.
+
+| | server v2 | older server (no `v` in `w`) |
+|---|---|---|
+| page v2 | long form both ways | page sends and gets the 7 byte form |
+| older page (no `v` in `hi`) | 7 byte form both ways; what others do in the long form reaches it as x, z, h, s | as before |
+
+Extra fields of the long form: `y` = height of the feet in cm, 0..250. `v` = up (+) or down (-) in 0.1 m/s, -60..60, only in the air. `b` = 0 stand, 1 crouch, 2 sit, 3 in the air, and 4 more when running. `p` = where one looks up (+) or down (-), -90..90 degrees. The server checks and limits all of them; `s` stays what it was. From one `y` and `v` in the air a page knows the whole curve of a jump (it falls with 9.81 m/s2), so nothing has to be sent more often. Who sits where is not decided here: a page looks which seat is nearest to the place, and whoever came later moves over.
+
 ## Page sends
 
-Movement: **7 bytes binary**, little-endian: `u8 1, i16 x, i16 z, u8 h, u8 s`. At most 5 a second, only when something changed.
+Movement: **7 bytes binary**, little-endian: `u8 1, i16 x, i16 z, u8 h, u8 s`. At most 5 a second, only when something changed. Version 2: **11 bytes**: `u8 3, i16 x, i16 z, u8 h, u8 s, u8 y, i8 v, u8 b, i8 p`, the same limit; the beginning and the end of a jump, sitting down and standing up at once.
 
 Everything else is a JSON array as text:
 
 | Message | Meaning |
 |---|---|
-| `["hi",{name,look,code,key,x,z,h}]` | All fields optional. `code`: none = open lobby, `"new"` = new private lobby, 8 characters = join that one. `key`: from the last `w`, to reconnect |
+| `["hi",{v,name,look,code,key,x,z,h}]` | All fields optional. `v`: see Versions. `code`: none = open lobby, `"new"` = new private lobby, 8 characters = join that one. `key`: from the last `w`, to reconnect |
 | `["me",{name,look}]` | change name or look |
 | `["g",n]` | gesture: 0 wave, 1 point, 2 nod |
 | `["f",n]` | phrase 0..15 (the page owns the words) |
@@ -25,14 +36,14 @@ Everything else is a JSON array as text:
 
 ## Page receives
 
-Movement: binary `u8 2, u8 count`, then `count` x `u8 slot, i16 x, i16 z, u8 h, u8 s`. Only players who moved. Ignore your own slot.
+Movement: binary `u8 2, u8 count`, then `count` x `u8 slot, i16 x, i16 z, u8 h, u8 s`. Only players who moved. Ignore your own slot. Version 2: `u8 4, u8 count`, then `count` x `u8 slot, i16 x, i16 z, u8 h, u8 s, u8 y, i8 v, u8 b, i8 p`.
 
-A player row is `[slot,id,name,look,x,z,h,s]`. `look` = 4 numbers 0..31. `slot` = 0..19, used in movement.
+A player row is `[slot,id,name,look,x,z,h,s]`. `look` = 4 numbers 0..31; version 2: 4 or 6. The first four are a whole look by themselves; a page may always send six (an older server keeps four), and an older page gets only the first four, in rows, `j` and `me`. Anything that is not a whole number 0..31 becomes 0. `slot` = 0..19, used in movement. Version 2: four more at the end, `y,v,b,p`.
 
 | Message | Meaning |
 |---|---|
 | `["c",{now,start,speed}]` | the world clock, sent just before every `w` (see below) |
-| `["w",{id,slot,key,code,lobby,resumed,bounds,players,table,party,dest}]` | welcome. `players` = rows of the others. `code` = invite code ("" in an open lobby) |
+| `["w",{v,id,slot,key,code,lobby,resumed,bounds,players,table,party,dest}]` | welcome. `players` = rows of the others. `code` = invite code ("" in an open lobby) |
 | `["j",row]` / `["l",slot]` | joined / left (`j` for a slot you already have replaces it) |
 | `["me",slot,name,look]` | name or look changed (sent to you too: show the cleaned name) |
 | `["g",slot,n]` / `["f",slot,n]` | gesture / phrase |

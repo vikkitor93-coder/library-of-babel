@@ -1,5 +1,6 @@
 // The tour from the menu: real taps on Menu and on every stop, a picture of each, and walking away from a stop.
 //   tools/locked.sh node test/tour.js <html> <outdir> [dpr]
+require('./menukit');
 const { chromium } = require('./node_modules/playwright'); const fs = require('fs'), path = require('path');
 const [HTML, OUT, DPR] = process.argv.slice(2), NM = path.join(__dirname, 'node_modules'); fs.mkdirSync(OUT, { recursive: true });
 let bad = 0; const ok = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x === undefined ? '' : ' : ' + x)); if (!c) bad++; };

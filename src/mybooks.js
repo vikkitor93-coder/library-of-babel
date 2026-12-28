@@ -73,7 +73,7 @@ const MyB = (function () {
     for (const i of ['ownBy', 'ownText', 'ownFile']) lab(i).classList.toggle('hidden', what === 'slip');
     lab('ownSlip').classList.toggle('hidden', what !== 'book' && what !== 'slip'); lab('ownTitle').classList.toggle('hidden', what === 'slip');
     hint.textContent = what === 'new' ? 'Up to 1.3 million letters fit into one book. Text files (.txt) work.' : what === 'slip' ? '' : 'Leave an empty line between paragraphs. # starts a heading, * * * is a break, | keeps a line as it is.';
-    $('ownUndo').classList.toggle('hidden', !(editing && FP.lay.edits[editing.id])); $('ownReal').classList.toggle('hidden', what !== 'new');
+    $('ownUndo').classList.toggle('hidden', !(editing && FP.lay.edits[editing.id])); $('ownReal').classList.toggle('hidden', what !== 'new'); if ($('ownColl')) $('ownColl').classList.toggle('hidden', what !== 'new');
   }
   const guess = () => { if (ownTitled || editing) return; try { $('ownTitle').value = asTitle(frontPlain((ownRaw != null ? ownRaw : $('ownText').value).slice(0, 6000)).title); } catch (e) { } };
   $('ownTitle').oninput = () => { ownTitled = !!$('ownTitle').value.trim(); }; $('ownText').oninput = () => { msg(''); if (!$('ownText').readOnly) { ownRaw = null; guess(); } };
@@ -105,7 +105,7 @@ const MyB = (function () {
     P = { mode, id, title, row, before: after ? after.id : null };
     $('placeSheet').querySelector('h2').textContent = mode === 'add' ? 'Add a book, step 2 of 3' : mode === 'find' || mode === 'real' ? 'Which shelf?' : 'Move'; $('plNext').textContent = mode === 'add' ? 'Next' : 'Put it there';
     $('plShelf1').classList.remove('hidden'); $('plShelf2').classList.add('hidden'); $('plMsg').textContent = ''; $('plNew').value = '';
-    $('plRow').innerHTML = FP.rowList().map(r => `<option value="${r}">${esc(FP.row(r).head)}</option>`).join('') + '<option value="+">A new shelf\u2026</option>'; $('plRow').value = row; listDraw();
+    $('plRow').innerHTML = FP.rowList().filter(r => !(FP.lay.shelves.find(s => s.id === r) || {}).given).map(r => `<option value="${r}">${esc(FP.row(r).head)}</option>`).join('') + '<option value="+">A new shelf\u2026</option>'; $('plRow').value = row; listDraw();
     openSheet('placeSheet'); $('placeSheet').querySelector('.sh-body').scrollTop = 0;
   }
   function listDraw() {
@@ -289,7 +289,7 @@ const MyB = (function () {
   async function fromBook(b) { // the book that is open in the reader
     let c = b.c; if (!c && b.where) c = await b.where.catch(() => null);
     if (b.fb) return { id: b.fb.id, title: b.fb.title, by: b.fb.by, lang: b.fb.lang, B: b.fb, str: b.fb.str, c };
-    const words = b.runs.length ? BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40)).replace(/\s+/g, ' ').trim() : '';
+    const words = b.runs.length ? SCRIPTS.head(BM.textOf(b.content, b.runs[0][0], Math.min(b.runs[0][1], b.runs[0][0] + 40))).replace(/\s+/g, ' ').trim() : '';
     return { id: 'book' + (c ? '-s' + (c.shelf + 1) + '-b' + (c.vol + 1) : ''), title: b.name || words || (c ? 'Shelf ' + (c.shelf + 1) + ', book ' + (c.vol + 1) : 'A book of the library'), content: b.content, c };
   }
   async function docFor(s, what) {
@@ -342,6 +342,6 @@ const MyB = (function () {
     if (what === 'paste') add(false); else if (what === 'file') add(true); else if (what === 'save') save(id); else if (what === 'edit' || what === 'rename') edit(id); else if (what === 'move') move(id); else if (what === 'place') changePlace(id); else if (what === 'remove') remove(id);
   }
   if (FP.on) FP.draw();   // the links on the card that only now lead somewhere
-  return { act, addFind, addReal, loaded, plantedAt, docFor, fromItem, fromBook };
+  return { act, addFind, addReal, loaded, plantedAt, docFor, fromItem, fromBook, changed, showOnShelf };
 })();
 /*@dev*/ window.BabelMyB = Object.assign({ openShelf: (c, slot) => openShelf(c, slot) }, MyB); /*@/dev*/   // tests

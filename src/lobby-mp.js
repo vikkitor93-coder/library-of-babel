@@ -15,7 +15,7 @@ const mpUrl = () => String(BUILD.live || '');
 const MP_WORDS = ['Quiet', 'Patient', 'Curious', 'Gentle', 'Wandering', 'Hopeful', 'Drowsy', 'Careful', 'Bright', 'Humble'], MP_WHO = ['Reader', 'Scholar', 'Clerk', 'Pilgrim', 'Seeker', 'Scribe', 'Visitor', 'Keeper'];
 function mpMe() { // a name and a looks of my own, made up here; nothing about the person
   let m = LS.get('mpMe', null); const r = n => Math.floor(Math.random() * n);
-  if (!m || !m.name) { let name; do name = MP_WORDS[r(MP_WORDS.length)] + ' ' + MP_WHO[r(MP_WHO.length)]; while (name.length > 16); m = { name: String(LS.get('who', '') || name).slice(0, 16), look: [r(2), r(8), r(7), r(5)] }; LS.set('mpMe', m); }
+  if (!m || !m.name) { let name; do name = MP_WORDS[r(MP_WORDS.length)] + ' ' + MP_WHO[r(MP_WHO.length)]; while (name.length > 16); m = { name: String(LS.get('who', '') || name).slice(0, 16), look: lookPack(lookRandom(true)) }; LS.set('mpMe', m); } if (!Array.isArray(m.look)) m.look = lookPack(lookRandom(true));
   return m;
 }
 // twenty colours, one for each seat
@@ -69,7 +69,7 @@ function mpText(m) {
   if (type === 'j') { mpPlayer(a); mpShow(); return; }
   if (type === 'l') { mpGone(a); mpShow(); return; }
   if (type === 'g' || type === 'f') { const p = MP.players.get(a); if (p) sayHear(p, type, b); return; }
-  if (type === 'me') { const p = MP.players.get(a); if (p) { p.name = mpName(b); if (p.tag) p.tag.lastChild.textContent = p.name; } return; }
+  if (type === 'me') { const p = MP.players.get(a); if (p) { const l = Array.isArray(m[3]) ? m[3] : p.look; if (l.join() !== p.look.join() || mpName(b) !== p.name && lookOpen(l)) p.stale = true; p.look = l; p.name = mpName(b); if (p.tag) p.tag.lastChild.textContent = p.name; } return; }
   if (type === 'x') {
     if (a === 'idle') { mpEnd('idle', 'You stood still for 5 minutes and left the others. Move to join them again.'); MP.idleAt = Object.assign({}, LOB.me); MP.sendT = setInterval(mpWake, 500); return; }
     if (a === 'busy' && !MP.busyTried) { MP.busyTried = true; mpDropSocket(); clearInterval(MP.beat); clearInterval(MP.sendT); clearTimeout(MP.guard); MP.state = 'retry'; MP.timer = setTimeout(mpConnect, 30000); mpShow(); return; }
@@ -132,10 +132,7 @@ function mpAt(p, t) { // where and how they were at time t, for f.pose. The corn
 }
 function mpGone(slot) { const p = MP.players.get(slot); if (!p) return; if (p.fig) p.fig.remove(); if (p.tag) p.tag.remove(); if (p.bub) p.bub.remove(); MP.players.delete(slot); }
 function mpClear() { for (const k of [...MP.players.keys()]) if (!MP.players.get(k).fake) mpGone(k); }
-function mpFigure(p) {
-  const l = p.look, n = i => Math.abs(l[i] | 0), person = { i: p.slot + 1, key: 'mp' + p.id, name: p.name, h: 1.62 + (n(3) % 5) * 0.04, w: 1, skin: SKIN[n(1) % SKIN.length], hair: HAIR[n(2) % HAIR.length], cloth: mpColour(p.slot), bed: 0, seed: strSeed(String(p.id)), side: 0, look: { fem: n(0) & 1 } };
-  person.d = npcDims(person); const k = npcLook(person); k.top = k.legs = person.cloth; return lobFigure(person);
-}
+const MP_NEAR = [], mpFigure = p => { const f = lobFigure(lookPerson(p.look, p)); if (f) f.close(false); return f; };   // lobby-look.js
 const _mpV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 function mpSees(x, z) { // is the wall to the gallery in the way?
   const m = LOB.me, w = (LOBBY.MAIN.x1 + LOBBY.GAL.x0) / 2; if ((m.x - w) * (x - w) >= 0) return true; return Math.abs(m.z + (z - m.z) * (w - m.x) / (x - m.x) - LOBBY.ARCH.z) < LOBBY.ARCH.w / 2;
@@ -143,40 +140,49 @@ function mpSees(x, z) { // is the wall to the gallery in the way?
 function mpFrame(now, dt) { // lobby.js, every picture
   if (MP.state === 'on' && MP.v > 1 && MP.last && LOB.on && mpMode(lobMe()) !== (MP.last.b & 3)) mpSend(); if (LOB.on) sayFrame(now); if (!MP.players.size) return; const start = performance.now(), t = now - MP.delay; let built = false; const due = []; lobLook();
   for (const p of MP.players.values()) {
-    if (p.away || p.hidden) { if (p.fig) { p.fig.remove(); p.fig = null; } if (p.tag) p.tag.style.display = 'none'; if (p.bub) p.bub.style.display = 'none'; continue; }
+    if (p.away || p.hidden || hvHides(p)) { if (p.fig) { p.fig.remove(); p.fig = null; } if (p.tag) p.tag.style.display = 'none'; if (p.bub) p.bub.style.display = 'none'; continue; }
     const q = p.fake && p.act ? p.act(now, Math.min(0.5, (now - (p.was || now)) / 1000)) : mpAt(p, t); if (!q) continue; const g = p.ges; q.gesture = g && now >= g.at && now - g.at < 1000 * LBODY.GLEN[g.n] ? { n: g.n, t: (now - g.at) / 1000 } : p.own || null; p.x = q.x; p.y = q.y; p.z = q.z; p.yaw = q.yaw; const slow = MP.slow || 1;
-    if (!p.fig) { if (built || !START.done) continue; built = true; p.fig = mpFigure(p); if (!p.fig) continue; p.fig.pose(q, 0); p.skinT = now; p.was = now; continue; }
+    if (!p.fig || p.stale) { if (!built && START.done) { built = true; const old = p.fig, f = mpFigure(p); if (f) { if (old) old.remove(); p.fig = f; p.stale = false; f.pose(q, 0); p.skinT = now; p.was = now; continue; } } if (!p.fig) continue; }   // stale: he has changed how he looks
     const d = Math.min(0.5, (now - p.was) / 1000) / slow; p.was = now; if (d <= 0) continue; p.d2 = (q.x - LOB.me.x) ** 2 + (q.z - LOB.me.z) ** 2; p.seen = lobSeen(q.x, q.y, q.z) && (LOBPEOPLE.cams.length || mpSees(q.x, q.z)); const f = p.fig, x = f.x, z = f.z;
     f.pose(q, d, false); p.stride = f.b.go; if (!p.seen) continue; if (Math.abs(f.x - x) + Math.abs(f.z - z) > 4e-4) LOB.bust++; const wait = f.idle ? 32 : p.d2 > 144 ? 45 : p.d2 > 64 ? 30 : 0; if (now - p.skinT >= wait) due.push(p);
   }
   // working out a body's bones takes a little: the nearest and those that waited longest first, as many as fit; in between a body only goes along
+  { const N = MP_NEAR; N.length = 0; for (const p of MP.players.values()) if (p.fig && p.d2 < 16) N.push(p); N.sort((a, b) => a.d2 - b.d2); N.forEach((p, i) => { const r = p.fig.fine ? NEAR.fineOut : NEAR.fineIn, on = i < NEAR.fine && p.d2 < r * r; if (on !== p.fig.fine) { p.fig.close(on); LOB.bust++; } }); }   // the nearest few with all their triangles
   due.sort((a, b) => (b.late || 0) - (a.late || 0) || a.d2 - b.d2); const t0 = performance.now(); let n = 0; for (const p of due) { if (n && performance.now() - t0 > 4) { p.late = (p.late || 0) + 1; continue; } p.fig.draw(); p.skinT = now; p.late = 0; n++; } LOBPEOPLE.drawn = n;
   mpTags(now); MP.worst = Math.max(MP.worst, performance.now() - start); LOBPEOPLE.ms += (performance.now() - start - LOBPEOPLE.ms) * 0.05;
 }
-function mpTags(now) {
-  const c = LD.cam; c.updateMatrixWorld();
+function mpTags(now) { // names over the heads; what somebody says over his name. They give way to every box and button (notes.js), and to each other: the nearer one stays
+  const c = LD.cam, L = MP.tagged || (MP.tagged = []); L.length = 0; c.updateMatrixWorld();
   for (const p of MP.players.values()) {
-    if (p.away || p.hidden) continue;
-    if (!p.tag) { p.tag = document.createElement('div'); p.tag.className = 'mpTag'; p.tag.append(document.createElement('i'), document.createElement('span')); p.tag.firstChild.style.background = mpColour(p.slot); p.tag.lastChild.textContent = p.name; MP.tags.appendChild(p.tag); }
-    const v = _mpV.set(p.fig ? p.fig.x : p.x, p.fig ? p.fig.b.p[LBODY.C.py] + 0.90 * p.fig.p.d.h : p.y + 1.8, p.fig ? p.fig.z : p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
-    const show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 14 && mpSees(p.x, p.z); p.tag.style.display = show ? '' : 'none'; const X = (v.x + 1) / 2 * innerWidth, Y = (1 - v.y) / 2 * innerHeight; if (show) p.tag.style.transform = 'translate(' + X.toFixed(1) + 'px,' + Y.toFixed(1) + 'px) translate(-50%,-100%)'; sayBubble(p, show, X, Y, now);
+    if (p.away || p.hidden || HV.wall) continue; const v = _mpV.set(p.fig ? p.fig.x : p.x, p.fig ? p.fig.b.p[LBODY.C.py] + 0.90 * p.fig.p.d.h : p.y + 1.8, p.fig ? p.fig.z : p.z), far = Math.hypot(p.x - c.position.x, p.z - c.position.z); v.project(c);
+    L.push({ p, far, X: (v.x + 1) / 2 * innerWidth, Y: (1 - v.y) / 2 * innerHeight, show: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && far < 14 && mpSees(p.x, p.z) });
   }
+  L.sort((a, b) => a.far - b.far); const top = (NOTES.top || 64) + 6, taken = [];
+  for (const q of L) {
+    const p = q.p; if (!p.tag) { p.tag = document.createElement('div'); p.tag.className = 'mpTag'; p.tag.append(document.createElement('i'), document.createElement('span')); p.tag.firstChild.style.background = mpColour(p.slot); p.tag.lastChild.textContent = p.name; MP.tags.appendChild(p.tag); }
+    if (p.tagOf !== p.name) { p.tagOf = p.name; p.tag.style.display = ''; p.tagW = p.tag.offsetWidth; p.tagH = p.tag.offsetHeight; if (!p.tagW) p.tagOf = null; } const w = (p.tagW || 90) / 2, h = p.tagH || 22;
+    if (q.show) { q.X = Math.max(w + 4, Math.min(innerWidth - w - 4, q.X)); q.Y = Math.max(q.Y, top + h); for (let n = 0; n < 6; n++) { const o = taken.find(o => noteHit([q.X - w, q.Y - h, q.X + w, q.Y], o, 1)); if (!o) break; q.Y = o[1] - 2; } }
+    q.rect = [q.X - w, q.Y - h, q.X + w, q.Y]; const show = q.show && q.Y >= top + h - 0.5 && noteFree(q.rect), d = show ? '' : 'none'; if (p.tag.style.display !== d) p.tag.style.display = d; if (show) { p.tag.style.transform = 'translate(' + q.X.toFixed(1) + 'px,' + q.Y.toFixed(1) + 'px) translate(-50%,-100%)'; taken.push(q.rect); } q.on = show;
+  }
+  for (const q of L) sayBubble(q.p, q.show, q.X, q.on ? q.Y - (q.p.tagH || 22) - 4 : q.Y, now, top, taken);
 }
 
 // ---------- the button in the lobby and its panel ----------
 function mpShow() {
   const n = [...MP.players.values()].filter(p => !p.fake).length + 1, s = MP.state;
-  $('mpB').textContent = s === 'on' ? n + (n === 1 ? ' here: only you' : ' here') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'Reconnecting\u2026' : 'Join others';
+  $('mpB').lastChild.textContent = s === 'on' ? n + ' here' : s === 'connecting' || s === 'retry' ? 'Joining' : 'Alone'; const w = s === 'on' ? n + (n === 1 ? ' here: only you' : ' here') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'Reconnecting\u2026' : 'You are alone. Join others'; $('mpB').title = w; $('mpB').setAttribute('aria-label', w);
   $('mpState').textContent = !mpUrl() ? 'Multiplayer works on the public page:' : s === 'on' ? (n === 1 ? 'You are joined. Nobody else is here just now.' : n + ' here, you among them.') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'The connection broke. Trying again\u2026' : MP.note || 'You are on your own.';
   $('mpJoin').classList.toggle('hidden', !mpUrl()); $('mpJoin').classList.toggle('pri', !mpSolo()); $('mpAlone').classList.toggle('pri', mpSolo()); $('mpAlone').classList.toggle('hidden', !mpUrl()); $('mpNameRow').classList.toggle('hidden', !mpUrl()); $('mpLink').classList.toggle('hidden', !!mpUrl()); if (!$('mpSheet').classList.contains('hidden')) sayList();
 }
 {
-  const b = lobEl('button', 'mpB', 'Join others', 'enamel'); document.body.appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
+  // the count stands in the sign at the top left, like the buttons beside it
+  const b = lobEl('button', 'mpB', '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M3 19.500c0-4 2.500-6.500 6-6.500s6 2.500 6 6.500M15.500 5.200a3.100 3.100 0 0 1 0 5.700M17.500 13.600c2.200.8 3.500 3 3.500 5.900"/></svg><span></span>'); $('where').appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
   const s = document.createElement('section'); s.id = 'mpSheet'; s.className = 'sheet half hidden'; s.setAttribute('aria-label', 'Others in the lobby');
-  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><div id="mpList"></div><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><p class="small">Joined, others see your figure, its name, where it is and what it does, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent. Somebody you hide is hidden from you only.</p></div>';
+  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><div id="mpList"></div><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><div class="row"><button type="button" id="mpLook">Change how you look</button></div><p class="small">Joined, others see your figure, its name, where it is and what it does, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent. Somebody you hide is hidden from you only.</p></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
   b.onclick = () => { $('mpNameIn').value = mpMe().name; openSheet('mpSheet'); mpShow(); };
   $('mpJoin').onclick = () => { closeAll(); LS.set('mpAlone', false); MP.stopped = false; MP.notBefore = 0; if (MP.state !== 'on') mpJoin(); };
+  $('mpLook').onclick = () => { closeAll(); mirOpen(); };
   $('mpAlone').onclick = () => { closeAll(); LS.set('mpAlone', true); mpAlone(); };
   $('mpNameIn').onchange = () => { const me = mpMe(), name = $('mpNameIn').value.trim().slice(0, 16); if (!name) { $('mpNameIn').value = me.name; return; } me.name = name; LS.set('mpMe', me); if (MP.state === 'on') mpSay(['me', { name, look: me.look }]); };
   addEventListener('pagehide', () => { if (MP.state === 'on') mpSay(['bye']); });
