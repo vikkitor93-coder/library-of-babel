@@ -5,7 +5,8 @@
 //   DICT.look(word, lang)  -> { word, lang, name, state: 'ok' | 'none' | 'away' | 'off', say, entries, near, credit, link }    never throws
 //   DICT.near(word, lang)  -> words spelled alike        DICT.langs(), DICT.has(lang)        DICT.kind  'full' | 'sample'
 // A file is text, one entry a line, its parts between tabs:  word, kind, Latin letters, sound, meaning, meaning ...    or, for a word that only points to another:  word, >how, base
-// The lines stand in the order of DICT.key(word): the word as the library's pages spell it (front-type.js), letters and figures only, small.
+// The lines stand in the order of DICT.key(word): the word as the library's pages spell it (front-type.js), letters and figures only, small. That is the order of the files only:
+// the books have the language's own order, made with the data (tools/dict/order.js); the page reads it and never sorts words by itself.
 // =====================================================================
 const DICT = (function () {
   'use strict';
@@ -31,13 +32,14 @@ const DICT = (function () {
   const CACHE = 'babel-dict', REPO = 'vikkitor93-coder/library-of-babel';
   // the data lies in a few parts, refs/dictionaries/<version>-<part> (none over 50 MB, or the second place would not take it). A version that is out never changes. Read from GitHub; when GitHub does not
   // give it, from jsDelivr, which reads GitHub
-  const PLACES = [(at, p) => 'https://raw.githubusercontent.com/' + REPO + '/refs/dictionaries/' + D.name + '-' + at + '/' + p, (at, p) => 'https://cdn.jsdelivr.net/gh/' + REPO + '@refs%2Fdictionaries%2F' + D.name + '-' + at + '/' + p];
+  const PLACES = [(v, at, p) => 'https://raw.githubusercontent.com/' + REPO + '/refs/dictionaries/' + v + '-' + at + '/' + p, (v, at, p) => 'https://cdn.jsdelivr.net/gh/' + REPO + '@refs%2Fdictionaries%2F' + v + '-' + at + '/' + p];
   const partOf = path => { const f = path.split('/'); if (f[0] === 'a') return D.also; const l = byCode.get(f[0] === 'b' ? f[1] : f[0]); return f[0] === 'b' ? l.bat : l.at; };
   const mem = new Map(), KEEP = 24;   // the last pieces read, unpacked
   const off = () => !!(W.claude && typeof W.claude.use === 'function');   // inside the Claude app the page may not reach other sites
   const away = code => Object.assign(new Error(code), { code });
   async function bytes(path) {
-    const from = W.DICT_BASE ? [W.DICT_BASE + path] : PLACES.map(f => f(partOf(path), path)), name = from[0]; let c = null; try { c = await caches.open(CACHE); const r = await c.match(name); if (r) return new Uint8Array(await r.arrayBuffer()); } catch (e) { }
+    // '@b/...': a volume of the version before this one
+    const old = path[0] === '@', p = old ? path.slice(1) : path, from = W.DICT_BASE ? [W.DICT_BASE + path] : PLACES.map(f => f(old ? D.old.name : D.name, old ? D.old.langs[p.split('/')[1]][2] : partOf(p), p)), name = from[0]; let c = null; try { c = await caches.open(CACHE); const r = await c.match(name); if (r) return new Uint8Array(await r.arrayBuffer()); } catch (e) { }
     let why = 'away';
     for (const url of from) {
       const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
@@ -121,29 +123,35 @@ const DICT = (function () {
     const i = t.startsWith(k + '\t') ? 0 : t.indexOf('\n' + k + '\t') + 1; if (!i && !t.startsWith(k + '\t')) return []; const e = t.indexOf('\n', i); return [...t.slice(i + k.length + 1, e < 0 ? undefined : e)].map(c => D.langs[c.charCodeAt(0) - 35]).filter(Boolean).slice(0, 12).map(l => ({ code: l.code, name: l.name }));
   }
   // ---------- as books: a volume of a dictionary is a book like any other, its text decides where it stands (dict-book.js). id: dict<version>-<language>-<c: the common words, v: all><volume> ----------
+  // the volumes of the version before this one (D.old: its name, and for each language [volumes, of common words, part]) stay books of the library: they open and are known by their names
   const item = id => {
-    const m = /^dict([a-z0-9]+)-([a-z]+)-([cv])(\d+)$/.exec(id || ''), l = m && m[1] === String(D.name || '') && byCode.get(m[2]); if (!l) return null; const ed = m[3], k = +m[4], n = ed === 'c' ? l.common || 0 : l.vols || 0; if (k < 1 || k > n) return null;
-    const a = dictMeta(l, ed, k, n, 0); return { id, kind: 'dict', slip: l.name, vol: true, home: '', fill: 'blank', seed: 1, dict: { code: l.code, ed, k, n }, ed: [{ lang: 'en', name: 'English', title: a.title + (a.by ? ', ' + a.by.charAt(0).toLowerCase() + a.by.slice(1) : ''), by: '', year: '', note: l.where, credit: a.credit }] };
+    const m = /^dict([a-z0-9]+)-([a-z]+)-([cv])(\d+)$/.exec(id || ''); let l = m && byCode.get(m[2]), old = false; if (!l) return null;
+    if (m[1] !== String(D.name || '')) { const o = D.old && m[1] === D.old.name && D.old.langs[m[2]]; if (!o) return null; old = true; l = Object.assign({}, l, { vols: o[0], common: o[1] }); }
+    const ed = m[3], k = +m[4], n = ed === 'c' ? l.common || 0 : l.vols || 0; if (k < 1 || k > n) return null;
+    const a = dictMeta(l, ed, k, n, 0); return { id, kind: 'dict', slip: l.name, vol: true, home: '', fill: 'blank', seed: 1, dict: { code: l.code, ed, k, n, old }, ed: [{ lang: 'en', name: 'English', title: a.title + (a.by ? ', ' + a.by.charAt(0).toLowerCase() + a.by.slice(1) : ''), by: '', year: '', note: l.where, credit: a.credit }] };
   };
   const bookId = (code, ed, k) => 'dict' + D.name + '-' + code + '-' + ed + k;
   // the volumes of one language: [{ ed, vols: [id, ...] }], the common words first
   const books = code => { const l = byCode.get(code), ids = (ed, n) => Array.from({ length: n || 0 }, (_, i) => bookId(code, ed, i + 1)); return l ? [{ ed: 'c', vols: ids('c', l.common) }, { ed: 'v', vols: ids('v', l.vols) }].filter(x => x.vols.length) : []; };
   async function volume(id) { // the book, as FP.book gives it
     const it = item(id); if (!it) throw new Error('This page does not have this dictionary.'); if (off()) throw new Error('The dictionaries are on the public page. This app cannot reach them.');
-    const { code, ed, k, n } = it.dict, l = byCode.get(code), e = it.ed[0]; let t; try { t = await file('b/' + code + '/' + ed + k + '.z'); } catch (x) { throw new Error(x.code === 'often' ? 'too many requests from here just now. Try again in a few minutes.' : 'this volume is not on this device yet, and the net cannot be reached.'); }
+    const { code, ed, k, n, old } = it.dict, l = byCode.get(code), e = it.ed[0]; let t; try { t = await file((old ? '@' : '') + 'b/' + code + '/' + ed + k + '.z'); } catch (x) { throw new Error(x.code === 'often' ? 'too many requests from here just now. Try again in a few minutes.' : 'this volume is not on this device yet, and the net cannot be reached.'); }
     const arts = dictArts(t, code), s = dictSet(arts, dictMeta(l, ed, k, n, arts.length)), flow = s.flow; delete s.flow;
     return Object.assign({ key: id + '|en', id, lang: 'en', kind: 'dict', fill: 'blank', ed: e, title: e.title, by: '', src: null, arts, mkFlow: () => flow, code }, s);
   }
-  // where a word stands: { id, page, run: [from, to] }, or null. In the common words first
+  // where a word stands: { id, page, run: [from, to] }, or null. In the common words first. No order is worked out here: the file beside the word's lookup file says in which volume it is
   async function where(code, word) {
-    const l = byCode.get(code); if (!l || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null; const hd = dbHead(a.word, a.latin, code), h = [a.word, hd ? dbKey(hd) : a.word];
-    const I = await index(code); for (const ed of ['c', 'v']) { const V = I.books[ed]; if (!V) continue; const k = Math.max(0, under(V.map(v => v[0]), h[1])) + 1; for (const j of [k, k - 1]) { if (j < 1) continue; const id = bookId(code, ed, j), B = await FP.book(id, 'en'), i = B.arts.findIndex(a => a.word === h[0]); if (i >= 0) { const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] }; } } }
-    return null;
+    if (!byCode.has(code) || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null;
+    const I = await index(code), n = under(I.keys, key(a.word)); if (n < 0) return null; const x = await piece(code, n), words = [...new Set(x.l.map(l => l.split('\t', 2)).filter(q => q[1][0] !== '>').map(q => q[0]))], j = words.indexOf(a.word); if (j < 0) return null;
+    const q = ((await file(code + '/' + n + 'v.z')).split('\n')[j] || '').split(','), ed = q[1] ? 'c' : 'v', k = +(q[1] || q[0]); if (!k) return null;
+    const id = bookId(code, ed, k), B = await FP.book(id, 'en'), i = B.arts.findIndex(y => y.word === a.word); if (i < 0) return null; const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] };
   }
   // a volume that was taken from its shelf in the library: known by its title page
   function byTitle(head) {
     const w = head.replace(/\s+/g, ' ').trim(); for (const l of D.langs) { const t = frontFold(l.name.toUpperCase()) + (l.list ? ' WORD LIST' : ' DICTIONARY'); if (!w.startsWith(t)) continue; const m = /[Vv]olume (\d+) of (\d+)/.exec(w), ed = /common words/.test(w) ? 'c' : 'v'; return bookId(l.code, ed, m ? +m[1] : 1); } return null;
   }
-  return { item, books, volume, where, byTitle, credits: true, look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
+  // every volume that may bear this title page: of this version, and of the one before
+  function byTitles(head) { const id = byTitle(head); if (!id) return []; return [id].concat(D.old ? id.replace('dict' + D.name + '-', 'dict' + D.old.name + '-') : []).filter(item); }
+  return { item, books, volume, where, byTitle, byTitles, credits: true, look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
 })();
 if (typeof module !== 'undefined') module.exports = DICT; else window.DICT = DICT;

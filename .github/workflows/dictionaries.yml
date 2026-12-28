@@ -17,7 +17,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version: 22.23.5
+      - name: the collation is the pinned one
+        run: node tools/dict/order.js --check
       - run: pip install -q orjson==3.10.18 "wordfreq[cjk]==3.1.1" && df -h . && nproc && free -g
       - id: kept
         uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
@@ -43,6 +45,11 @@ jobs:
           key: ${{ steps.kept.outputs.cache-primary-key }}
       - name: pack
         run: node --max-old-space-size=14000 tools/dict/pack.js out simple packed
+      - name: check against the version that is out
+        shell: bash
+        run: |
+          mkdir old; for r in 1 $(git ls-remote origin 'refs/dictionaries/1-*' | sed 's#.*refs/dictionaries/##'); do git fetch -q --depth 1 --no-tags origin "refs/dictionaries/$r" && git archive FETCH_HEAD | tar -x -C old; done
+          node --max-old-space-size=14000 tools/dict/check.js packed old
       - name: put it into commits of its own
         shell: bash
         run: |
