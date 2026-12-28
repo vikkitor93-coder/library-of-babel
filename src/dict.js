@@ -139,12 +139,16 @@ const DICT = (function () {
     const arts = dictArts(t, code), s = dictSet(arts, dictMeta(l, ed, k, n, arts.length)), flow = s.flow; delete s.flow;
     return Object.assign({ key: id + '|en', id, lang: 'en', kind: 'dict', fill: 'blank', ed: e, title: e.title, by: '', src: null, arts, mkFlow: () => flow, code }, s);
   }
-  // where a word stands: { id, page, run: [from, to] }, or null. In the common words first. No order is worked out here: the file beside the word's lookup file says in which volume it is
-  async function where(code, word) {
-    if (!byCode.has(code) || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null;
-    const I = await index(code), n = under(I.keys, key(a.word)); if (n < 0) return null; const x = await piece(code, n), words = [...new Set(x.l.map(l => l.split('\t', 2)).filter(q => q[1][0] !== '>').map(q => q[0]))], j = words.indexOf(a.word); if (j < 0) return null;
-    const q = ((await file(code + '/' + n + 'v.z')).split('\n')[j] || '').split(','), ed = q[1] ? 'c' : 'v', k = +(q[1] || q[0]); if (!k) return null;
-    const id = bookId(code, ed, k), B = await FP.book(id, 'en'), i = B.arts.findIndex(y => y.word === a.word); if (i < 0) return null; const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] };
+  // in which volume of the whole dictionary a word stands, without fetching the volume: { id, ed, k, of, word }, or null. No order is worked out here: the file beside the word's lookup file says
+  // it. In the common words first; ed 'v': in the volumes of all words. a: what look() gave, when the caller has it
+  async function volOf(code, word, a, ed) {
+    const l = byCode.get(code); if (!l || !word) return null; const e = (a || await look(word, code)).entries.find(x => x.mean.length); if (!e) return null;
+    const I = await index(code), n = under(I.keys, key(e.word)); if (n < 0) return null; const x = await piece(code, n), words = [...new Set(x.l.map(q => q.split('\t', 2)).filter(q => q[1][0] !== '>').map(q => q[0]))], j = words.indexOf(e.word); if (j < 0) return null;
+    const q = ((await file(code + '/' + n + 'v.z')).split('\n')[j] || '').split(','), c = q[1] && ed !== 'v' ? 'c' : 'v', k = +(c === 'c' ? q[1] : q[0]); return k ? { id: bookId(code, c, k), ed: c, k, of: c === 'c' ? l.common : l.vols, word: e.word } : null;
+  }
+  // where a word stands: { id, page, run: [from, to] }, or null
+  async function where(code, word, ed) {
+    const v = await volOf(code, word, null, ed); if (!v) return null; const id = v.id, B = await FP.book(id, 'en'), i = B.arts.findIndex(y => y.word === v.word); if (i < 0) return null; const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] };
   }
   // a volume that was taken from its shelf in the library: known by its title page
   function byTitle(head) {
@@ -152,6 +156,6 @@ const DICT = (function () {
   }
   // every volume that may bear this title page: of this version, and of the one before
   function byTitles(head) { const id = byTitle(head); if (!id) return []; return [id].concat(D.old ? id.replace('dict' + D.name + '-', 'dict' + D.old.name + '-') : []).filter(item); }
-  return { item, books, volume, where, byTitle, byTitles, credits: true, look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
+  return { item, books, volume, volOf, where, byTitle, byTitles, credits: true, look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
 })();
 if (typeof module !== 'undefined') module.exports = DICT; else window.DICT = DICT;

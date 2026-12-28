@@ -104,6 +104,32 @@ const BabelStage = (() => {
   // dev mode: how long the last picture took to make and to draw, and by what, in the corner of the preview
   function readout(g, v, more) { if (typeof devOn === 'undefined' || !devOn) return; const s = LP.stats, t = 'made ' + s.make.toFixed(1) + ' ms, drawn ' + s.draw.toFixed(1) + ' ms by ' + (s.by === 'chip' ? 'the chip' : 'hand') + ', letter ' + v.letters.toFixed(1) + ' px' + (more ? ', ' + more : ''); g.font = '11px Oswald,sans-serif'; const w = g.measureText(t).width; g.fillStyle = 'rgba(18,17,16,.82)'; g.fillRect(3, 3, w + 10, 17); g.fillStyle = '#f4eedf'; g.textBaseline = 'middle'; g.fillText(t, 8, 12); g.textBaseline = 'alphabetic'; }
   /*@/dev*/
-  return { zoomWord: window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches ? 'turn the wheel' : 'pinch', tabs, tabRow, step, stepper, sizer, sizeHTML, mover, inkSel, inkTick, tuneHTML, tuner, typing, plural, MOST, /*@dev*/ readout, /*@/dev*/ };
+  // The lists of these screens open large, in the page itself: beside the picture they fill what is free under the settings, else they lie over all above the buttons
+  function lists(sheet) {
+    let box = null, of = null;
+    const shut = focus => { if (!box) return; box.remove(); box = null; if (focus) of.focus(); };
+    function open(sel) {
+      shut(); of = sel; box = document.createElement('div'); box.className = 'lp-list'; box.setAttribute('role', 'listbox'); box.setAttribute('aria-label', sel.getAttribute('aria-label') || '');
+      for (const o of sel.options) { const b = document.createElement('button'), me = o.value === sel.value; b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', me); b.textContent = o.text; if (me) b.className = 'on'; b.disabled = o.disabled;
+        b.onclick = () => { shut(true); if (sel.value !== o.value) { sel.value = o.value; for (const k of ['input', 'change']) sel.dispatchEvent(new Event(k, { bubbles: true })); } }; box.appendChild(b); }
+      sheet.appendChild(box);
+      const all = sheet.getBoundingClientRect(), main = sheet.querySelector('.lp-main').getBoundingClientRect(), side = sheet.querySelector('.lp-side').getBoundingClientRect(), row = sel.closest('.lp-row').getBoundingClientRect(), bar = sheet.querySelector('.lp-bar').getBoundingClientRect();
+      const free = bar.top - row.bottom >= 160, top = free ? row.bottom + 4 : main.top, left = side.left, width = side.width;
+      Object.assign(box.style, { left: left - all.left - sheet.clientLeft + 'px', width: width + 'px', top: top - all.top - sheet.clientTop + 'px', height: bar.top - 4 - top + 'px' });
+      const on = box.querySelector('.on') || box.firstChild; if (on) { on.focus(); on.scrollIntoView({ block: 'nearest' }); }
+    }
+    const list = e => e.target.tagName === 'SELECT' && e.target.closest('.lp-main') ? e.target : null;
+    sheet.addEventListener('mousedown', e => { const s = list(e); if (s) { e.preventDefault(); s.focus(); open(s); } });
+    sheet.addEventListener('keydown', e => {
+      const s = list(e); if (s && ['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); open(s); return; }
+      if (!box || !box.contains(e.target)) return; e.stopPropagation();
+      const all = [...box.children], k = all.indexOf(e.target), to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: all.length - 1 }[e.key];
+      if (to !== undefined) { e.preventDefault(); const b = all[Math.max(0, Math.min(all.length - 1, to))]; b.focus(); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); shut(true); }
+    });
+    document.addEventListener('pointerdown', e => { if (box && !box.contains(e.target)) shut(); }, true);
+    window.addEventListener('resize', () => shut());
+    new MutationObserver(() => { if (sheet.classList.contains('hidden')) shut(); }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+  }
+  return { zoomWord: window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches ? 'turn the wheel' : 'pinch', tabs, tabRow, step, stepper, sizer, sizeHTML, mover, inkSel, inkTick, tuneHTML, tuner, typing, lists, plural, MOST, /*@dev*/ readout, /*@/dev*/ };
 })();
 window.BabelStage = BabelStage;

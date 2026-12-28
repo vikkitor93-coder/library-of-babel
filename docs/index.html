@@ -719,6 +719,7 @@ body.infront #toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0p
 .lp-tune>select{flex:0 0 122px}.lp-tune>output{flex:0 0 36px;min-width:36px;text-align:right;font:400 14px/1 var(--cond)}.lp-tune>button{flex:0 0 52px;font-size:14px}
 .lp-line{display:flex;align-items:center;gap:6px;flex:1 1 0;min-width:0;font:400 14px/1.2 var(--cond)}.lp-line>span{flex:0 0 72px}
 .lp-step{display:flex;align-items:center;gap:2px;min-width:0}.lp-step>span{flex:0 0 28px;font:400 14px/1 var(--cond);color:var(--mute)}.lp-step>button{flex:0 0 44px;min-height:44px;padding:0;font-size:22px}.lp-main .lp-step>input{flex:1 1 0;min-width:44px;width:44px;min-height:44px;padding:2px;text-align:center;font:500 18px/1 var(--cond);appearance:textfield;-moz-appearance:textfield}.lp-step>input::-webkit-inner-spin-button{display:none}
+.sheet.lp>.lp-list{margin:0}.lp-list{position:absolute;z-index:6;display:flex;flex-direction:column;gap:3px;overflow:auto;padding:3px;box-sizing:border-box;background:var(--field);border:1px solid var(--brass);border-radius:4px}.lp-list>button{flex:1 0 44px;max-height:64px;margin:0;font:400 17px/1.2 var(--cond);text-align:left;padding:2px 12px}.lp-list>button.on{background:var(--ox);color:var(--ivory);font-weight:500}
 .lp-says{margin:4px 2px 0;font:400 15px/1.35 var(--cond);color:var(--ink)}.lp-says.one{display:none}
 .lp-bar{display:flex;flex-direction:column;gap:2px}.lp-bar>p{margin:0;font:400 14px/18px var(--cond);min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}.lp-bar progress{width:100%;height:6px}.lp-bar button{min-height:48px}
 .lp-tip{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:3;white-space:nowrap;font:400 13px var(--cond);background:var(--enamel);color:var(--ivory);padding:3px 8px;border-radius:3px;pointer-events:none}.lp-tip:empty{display:none}
@@ -741,6 +742,7 @@ body.infront #toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0p
 #skN{flex:1;min-width:0;padding-left:4px;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ivory)}
 #skBox{display:flex;flex-direction:column;background:var(--grain),linear-gradient(180deg,#f0e7d4,#e9dec7) #ece2cd;color:var(--ink);margin-top:3px;box-shadow:0 10px 26px rgba(10,7,3,.5);overflow:hidden}
 #skOpt{flex:none;display:flex;gap:6px;padding:8px calc(var(--sr) + 10px) 6px calc(var(--sl) + 10px)}#skOpt button{flex:0 1 auto;padding:0 11px;font-size:14px;white-space:nowrap}#rSeek.low #skOpt{display:none}
+#skWord{flex:none;border-top:1px solid var(--line)}#skWord>p{margin:0;padding:10px calc(var(--sr) + 14px) 8px calc(var(--sl) + 14px);font:400 16px/1.4 var(--cond)}#skWord>button{width:100%;min-height:48px;border:0;border-radius:0;display:flex;align-items:center;gap:10px;padding:0 calc(var(--sr) + 12px) 0 calc(var(--sl) + 14px);text-align:left;background:#f8f2e4;color:var(--ink)}#skWord b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 17px/1.3 var(--serif,Georgia,serif)}#skWord span{font:400 15px/1.2 var(--cond)}#skWord i{font:500 15px/1 var(--cond);font-style:normal;color:var(--ox)}
 #skOut{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;outline:0;touch-action:pan-y;border-top:1px solid var(--line)}#skRows{position:relative}
 #skRows>p{margin:0;padding:14px calc(var(--sr) + 14px) 10px calc(var(--sl) + 14px);font:400 16px/1.45 var(--cond);color:var(--mute)}#skRows>#skFinder{margin:0 14px 14px;padding:0 16px}
 #skRows>button[data-i]{position:absolute;left:0;right:0;width:100%;height:58px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;display:flex;align-items:center;gap:10px;padding:0 calc(var(--sr) + 12px) 0 calc(var(--sl) + 14px);text-align:left}#skRows>button:active{background:#e0d3b6}#skRows>button.on{background:#f8f2e4;color:var(--ink);box-shadow:inset 4px 0 0 var(--ox)}
@@ -1018,7 +1020,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "32717570f6", "ver": "ba038dbc5e"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "32717570f6", "ver": "f9355f1272"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -2568,12 +2570,16 @@ const DICT = (function () {
     const arts = dictArts(t, code), s = dictSet(arts, dictMeta(l, ed, k, n, arts.length)), flow = s.flow; delete s.flow;
     return Object.assign({ key: id + '|en', id, lang: 'en', kind: 'dict', fill: 'blank', ed: e, title: e.title, by: '', src: null, arts, mkFlow: () => flow, code }, s);
   }
-  // where a word stands: { id, page, run: [from, to] }, or null. In the common words first. No order is worked out here: the file beside the word's lookup file says in which volume it is
-  async function where(code, word) {
-    if (!byCode.has(code) || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null;
-    const I = await index(code), n = under(I.keys, key(a.word)); if (n < 0) return null; const x = await piece(code, n), words = [...new Set(x.l.map(l => l.split('\t', 2)).filter(q => q[1][0] !== '>').map(q => q[0]))], j = words.indexOf(a.word); if (j < 0) return null;
-    const q = ((await file(code + '/' + n + 'v.z')).split('\n')[j] || '').split(','), ed = q[1] ? 'c' : 'v', k = +(q[1] || q[0]); if (!k) return null;
-    const id = bookId(code, ed, k), B = await FP.book(id, 'en'), i = B.arts.findIndex(y => y.word === a.word); if (i < 0) return null; const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] };
+  // in which volume of the whole dictionary a word stands, without fetching the volume: { id, ed, k, of, word }, or null. No order is worked out here: the file beside the word's lookup file says
+  // it. In the common words first; ed 'v': in the volumes of all words. a: what look() gave, when the caller has it
+  async function volOf(code, word, a, ed) {
+    const l = byCode.get(code); if (!l || !word) return null; const e = (a || await look(word, code)).entries.find(x => x.mean.length); if (!e) return null;
+    const I = await index(code), n = under(I.keys, key(e.word)); if (n < 0) return null; const x = await piece(code, n), words = [...new Set(x.l.map(q => q.split('\t', 2)).filter(q => q[1][0] !== '>').map(q => q[0]))], j = words.indexOf(e.word); if (j < 0) return null;
+    const q = ((await file(code + '/' + n + 'v.z')).split('\n')[j] || '').split(','), c = q[1] && ed !== 'v' ? 'c' : 'v', k = +(c === 'c' ? q[1] : q[0]); return k ? { id: bookId(code, c, k), ed: c, k, of: c === 'c' ? l.common : l.vols, word: e.word } : null;
+  }
+  // where a word stands: { id, page, run: [from, to] }, or null
+  async function where(code, word, ed) {
+    const v = await volOf(code, word, null, ed); if (!v) return null; const id = v.id, B = await FP.book(id, 'en'), i = B.arts.findIndex(y => y.word === v.word); if (i < 0) return null; const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] };
   }
   // a volume that was taken from its shelf in the library: known by its title page
   function byTitle(head) {
@@ -2581,7 +2587,7 @@ const DICT = (function () {
   }
   // every volume that may bear this title page: of this version, and of the one before
   function byTitles(head) { const id = byTitle(head); if (!id) return []; return [id].concat(D.old ? id.replace('dict' + D.name + '-', 'dict' + D.old.name + '-') : []).filter(item); }
-  return { item, books, volume, where, byTitle, byTitles, credits: true, look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
+  return { item, books, volume, volOf, where, byTitle, byTitles, credits: true, look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
 })();
 if (typeof module !== 'undefined') module.exports = DICT; else window.DICT = DICT;
 
@@ -3617,6 +3623,8 @@ if (typeof document !== 'undefined' && document.getElementById('fpTop')) (functi
 // the lobby, the books, a line to write in. Three pages lie in #loading, one at a time (FP.view): 'home' (#fh), 'books' (#fp, front-page.js) and 'words' (#fw, what "Write anything" found).
 // What needs the game (going in, the search, the picture of the last place) is in first-app.js. "Open with" (LS 'open') says what the page shows when it is opened.
 {
+  // a file dropped before the game has come must not be opened by the browser in place of the page (afterwards: dropfile.js)
+  for (const t of ['dragover', 'drop']) window.addEventListener(t, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); if (t === 'dragover') e.dataTransfer.dropEffect = 'none'; } });
   const $ = id => document.getElementById(id), root = $('loading'), fp = FP, PAGES = { home: 'fh', books: 'fp', words: 'fw' }, mouse = !!window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches;
   const saved = fp.get('state', null);
   // back: he has been here before. last: the picture of the place where he stopped, and that place in words (first-app.js). view: the page that is up. direct: where he goes instead of the first screen
@@ -4804,6 +4812,6 @@ self.onmessage = function (e) {
 })();
 </script>
 
-<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.5a0e47517c.js"], "a/art.2e59599d0b.js");</script>
+<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.298f300070.js"], "a/art.2e59599d0b.js");</script>
 </body>
 </html>

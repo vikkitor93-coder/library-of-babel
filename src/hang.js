@@ -91,7 +91,7 @@ const hvReady = () => HV.pic && HV.made && HV.made.ver === HV.ver && (HV.pic.n =
 // ---------- a change of anything ----------
 function hvChanged(still) { // still: only the frame or the edge, the letters stay
   hvClamp(); const was = HV.P; HV.P = hvPlan(); HV.dirty = true; hvShow(); const same = was && HV.made && HV.made.ver === HV.ver && still && was.bare === HV.P.bare && was.gx === HV.P.gx && was.gy === HV.P.gy && was.R.every((v, i) => Math.abs(v - HV.P.R[i]) < 1e-6); if (same && HV.pic.n > 1) return;
-  if (!same) { HV.ver++; HV.still = null; if (HV.pic.n > 1) HV.shots = []; } hvMake.job++; clearTimeout(HV.later); HV.later = setTimeout(hvMakeAll, HV.held ? 260 : 120);
+  if (!same) { HV.ver++; HV.still = null; if (HV.pic.n > 1) HV.shots = []; } hvMake.job++; clearTimeout(HV.later); HV.later = setTimeout(() => hvMakeAll().then(() => PT.galKnow()), HV.held ? 260 : 120);   // when the frames are letters: does it fit the gallery?
 }
 function hvClamp() {
   const S = HV.S, p = HV.pic, L = p.kind === 'letters'; S.zoom = Math.max(L ? Math.max(p.nx, p.ny) / 20 : 0.3, Math.min(L ? Math.max(p.nx, p.ny) : 8, S.zoom)); if (L && Math.abs(Math.max(p.nx, p.ny) / hvAcross() - 1) < 1e-9) S.zoom = 1;
@@ -117,7 +117,7 @@ function hvShow() {
   $('hvSays').textContent = hvSays(P); hvLimit();
 }
 function hvLimit() { // too many pages for the wall?
-  const P = HV.P, max = HV.src.max || 400, over = P.gx * P.gy > max, L = HV.src.limit; if (!HV.sending && !HV.over !== !over) { HV.over = over; hvTell(over ? L ? L.msg : 'That is ' + P.gx * P.gy + ' pages. At most ' + max + ' can hang here.' : ''); PT.galFix(over && L && L.label, over && L ? async () => { hvTell('Changing it\u2026'); await L.fix(); } : null); } $('pgSend').disabled = over || HV.sending;
+  const P = HV.P, max = HV.src.max || 400, over = P.gx * P.gy > max, L = HV.src.limit; if (!HV.sending && !HV.over !== !over) { HV.over = over; hvTell(over ? L ? L.msg : 'That is ' + P.gx * P.gy + ' pages. At most ' + max + ' can hang here.' : ''); const K = HV.known && HV.known.src === HV.src && HV.known.ver === HV.ver ? HV.known.L : null; if (!HV.sending) $('pgSend').textContent = over && L ? L.label : K ? K.label : HV.src.send; } $('pgSend').disabled = over && !L || HV.sending;
 }
 function hvPlate() { // title and name on the plate, live
   const t = $('pgTitle').value.replace(/\s+/g, ' ').trim(), n = $('pgName').value.replace(/\s+/g, ' ').trim(); HV.draft = Object.assign(HV.draft || {}, { title: t, painter: n, mine: !PT.galUp() || !!HV.src.here }); const [a, b] = wallPlate(HV.draft), e = $('hvPlateT'); if (e) { e.textContent = a; $('hvPlateN').textContent = b; }

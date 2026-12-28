@@ -119,6 +119,7 @@ realbooks-pc      shared   90  SIZE=pc node test/realbooks.js
 site              shared  110  node test/site.js
 door              shared  200  node test/door.js
 paint             shared   60  node test/paint.js
+drop              shared   45  node test/drop.js
 paint-share       shared   55  node test/paint-share.js
 gif-gallery       shared   60  node test/gif-gallery.js
 hang-sum          node      1  ONLY=sum node test/hang.js

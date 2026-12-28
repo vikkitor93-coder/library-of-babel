@@ -71,7 +71,9 @@
 ^src/share(-app|-model)?\.js$          : share paint-share found
 ^src/store\.js$                        : site paint-share gif-gallery
 ^src/paint\.(js|css)$                  : paint paint-share paint-import hang-photo hang-gif hang-own
-^src/paint-import\.js$                 : paint-import hang-photo
+^src/paint-import\.js$                 : paint-import hang-photo drop
+^src/(dropfile|gif-import)\.js$       : drop
+^src/first\.js$                        : drop
 ^src/letterpic(-ui)?\.(js|css)$        : letterpic gif paint-import
 ^src/(flipbook|gif-import)\.js$        : gif gif-gallery hang-gif
 ^src/gal\.js$                          : lobby-phone-gep gif-gallery hang

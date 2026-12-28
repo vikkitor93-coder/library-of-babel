@@ -40,7 +40,7 @@ jobs:
           NO_LOCK: '1'
           TEST_GL: vulkan
           TEST_TIMEOUT: '600'
-        run: tools/check.sh full --only smoke,doorview,stairview,lost-simple,lost-full,safe-look,world,ends,vanish,endwall-walk,moire,lamps-phone,nightzoom-phone,bottom-far,keep-first --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
+        run: tools/check.sh full --only smoke,doorview,stairview,lost-simple,lost-full,safe-look,world,ends,vanish,endwall-walk,moire,lamps-phone,nightzoom-phone,bottom-far,keep-first,keep-new --shard ${{ matrix.part }}/4 --jobs 1 --baseline /tmp/released/index.html 2>&1 | tee /tmp/run.out
       - name: last lines of what failed
         if: failure()
         shell: bash
