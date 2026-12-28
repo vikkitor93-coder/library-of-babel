@@ -162,7 +162,7 @@ shade-fault       shared   40  node test/shade.js $HTML fault
 shade-walk        shared   60  SERIES=1 node test/shade.js $HTML walk
 lamps-phone       shared  180  node test/lamps.js $HTML phone
 lamps-pc          shared  240  node test/lamps.js $HTML pc
-nightzoom-phone   shared   90  node test/nightzoom.js $HTML phone straight,steps,dots,rail
+nightzoom-phone   shared   90  node test/nightzoom.js $HTML phone straight,steps,dots,rail,band
 nightzoom-pc      shared  120  node test/nightzoom.js $HTML pc
 vanish            shared  180  node test/vanish.js $HTML
 fallfast-ways     shared  150  node test/fallfast.js stop,near,pc

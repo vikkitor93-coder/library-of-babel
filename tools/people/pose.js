@@ -8,6 +8,7 @@ const cv = { width: 0, height: 0, getContext: () => ({ fillRect() { }, drawImage
 const src = [rd('math.js').replace(/^\s*\(function[^]*?$/m, m => m), rd('geo.js'), rd('gallery-geo.js'), rd('props.js'), rd('tpl-gallery.js'), rd('tpl-rest.js'), rd('segment.js')].join('\n');
 const body = `${src}
 const VERSION='x', T={segR:1,floorR:1,segRAuto:false}, devOn=true; let TPL=SEGT.clone(SEGT.DEFAULT), G=TPL.g; const st={floor:BM.S(0),seg:BM.S(0),x:0,y:0,z:-16.8,yaw:0,pitch:0,time:600,paused:true};
+${rd('keys.js').match(/^const (keptPen|penBack) = .*$/gm).join('\n')}
 const runAll=it=>{let r;while(!(r=it.next()).done);return r.value;};
 const BabelTime={rate:1,quick:false};
 const LENS={k:1};
