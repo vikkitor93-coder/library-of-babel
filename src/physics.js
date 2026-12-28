@@ -170,7 +170,7 @@ function inStairwell() {
 // glowing bookmarked books: one instanced glow mesh plus far markers (no real lights)
 // =====================================================================
 const glow = { list: [], mesh: null, pts: null, find: null, placed: [] };
-function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
+function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = keptPen(c); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(pixelsOf(c)); }
 function refreshGlows() {
   if (!scene3) return;
   if (!glow.mesh) {

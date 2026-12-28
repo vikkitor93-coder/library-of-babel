@@ -6,7 +6,7 @@ function placeLine(c) { return sideName(c.side) + ' · Shelf ' + (c.shelf + 1) +
 function bmSlotsOn(c) { const out = new Set(); glow.list.concat(glow.find ? [glow.find] : [], glow.find && glow.find.more || []).forEach(b => { if (b.side === c.side && b.shelf === c.shelf && BM.sEq(b.floor, c.floor) && BM.sEq(b.seg, c.seg)) out.add(b.vol); }); return out; }
 // every spine is the same white calf (shell.html, #spines). Its grain is the leather picture of the galleries, lit from above and drawn once as a small tile
 function hideTile() {
-  const im = typeof LK !== 'undefined' && LK.TEX.leather && LK.TEX.leather.image; if (!im || !im.getContext) return; const n = im.width, d = im.getContext('2d').getImageData(0, 0, n, n).data, m = n >> 1, c = document.createElement('canvas'); c.width = c.height = m; const g = c.getContext('2d'), o = g.createImageData(m, m);
+  const im = typeof LK !== 'undefined' && LK.TEX.leather && LK.TEX.leather.image; if (!im || !im.data) return; const n = im.width, d = im.data, m = n >> 1, c = document.createElement('canvas'); c.width = c.height = m; const g = c.getContext('2d'), o = g.createImageData(m, m);
   for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { let v = 0; for (let k = 0; k < 4; k++) { const i = ((y * 2 + (k >> 1)) * n + x * 2 + (k & 1)) * 4; v += (d[i + 1] - 128) * 0.24 + (128 - d[i]) * 0.08 + (d[i + 2] - 128) * 0.10; } const q = (y * m + x) * 4, u = Math.max(0, Math.min(255, 243 + v / 4)); o.data[q] = u; o.data[q + 1] = u - 1; o.data[q + 2] = u - 4; o.data[q + 3] = 255; }
   g.putImageData(o, 0, 0); document.documentElement.style.setProperty('--hide', 'url(' + c.toDataURL('image/jpeg', 0.85) + ')');
 }

@@ -66,9 +66,9 @@ async function ldLight(gi, B) { // -> { V: 2 a corner, L: 2 a dot }
   return { V: await open(gi.V, B.nv, 3), L: await open(gi.L, B.LM.W * B.LM.H, B.LM.W) };
 }
 // ---------- pictures ----------
-function ldTexture(img, o) { const t = new THREE.Texture(img); Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }, o); t.needsUpdate = true; return t; }
+function ldTexture(img, o) { const t = new THREE.Texture(img.getContext ? pixelsOf(img) : img); Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }, o); t.needsUpdate = true; return t; }
 async function ldImage(url, size) { // decoded and made smaller away from the page's own thread
-  const b = await (await fetch(url)).blob(); try { return await createImageBitmap(b, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none' }); } catch (e) { const im = new Image(); im.src = url; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.translate(0, size); g.scale(1, -1); g.drawImage(im, 0, 0, size, size); return c; }
+  const b = await (await fetch(url)).blob(); try { return await createImageBitmap(b, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none' }); } catch (e) { const im = new Image(); im.src = url; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = size; const g = keptPen(c); g.translate(0, size); g.scale(1, -1); g.drawImage(im, 0, 0, size, size); return pixelsOf(c); }
 }
 const ldFit = (g, text, w, px, font) => { g.font = font.replace('$', px); const m = g.measureText(text).width; if (m > w) { px = Math.max(6, px * w / m); g.font = font.replace('$', px); } return px; };
 // one sign in its place on the sheet. text: { a: large line, b: small line under it, on: lit }

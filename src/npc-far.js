@@ -13,7 +13,7 @@ const FARP_POSE = { stand: 0, walk: 1, read: 2, lean: 3, dangle: 4, readSit: 5, 
 // the picture of the poses: 8 cells of 64 x 128 px, 64 px a metre, the feet 0.1 m above the bottom (sitting on the edge: the floor 0.75 m above it).
 // R = smock, G = skin, B = hair (each with its shade), A = cover. The shader puts in the colours
 function farpAtlas() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'), K = 64, sm = v => `rgb(${v},0,0)`, sk = v => `rgb(0,${v},0)`, hr = v => `rgb(0,0,${v})`;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = keptPen(c), K = 64, sm = v => `rgb(${v},0,0)`, sk = v => `rgb(0,${v},0)`, hr = v => `rgb(0,0,${v})`;
   const cell = (i, y0, f) => { g.save(); g.translate(i * 64 + 32, 128 + y0 * K); g.scale(K, -K); f(); g.restore(); };   // metres, y up, feet at 0
   const ell = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI); g.fill(); };
   const poly = (col, ...p) => { g.fillStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
@@ -40,7 +40,7 @@ function farpAtlas() {
     limb(sk(206), 0.09, -0.10, 0.48, -0.11, 0.04); limb(sk(206), 0.09, 0.10, 0.48, 0.11, 0.04); smock(0.80, 0.06, 0.40, 0.46); poly(sm(230), -0.18, 0.50, 0.18, 0.50, 0.16, 0.36, -0.16, 0.36);
     limb(sk(214), 0.075, -0.24, 0.74, -0.16, 0.46); limb(sk(214), 0.075, 0.24, 0.74, 0.16, 0.46); poly(sm(250), -0.11, 0.52, 0.11, 0.52, 0.11, 0.42, -0.11, 0.42); head(0, 0.86, true); };
   [[0, -0.1, standing(true)], [1, -0.1, standing(false)], [2, -0.1, walking(1)], [3, -0.1, walking(0.15)], [4, -0.1, reading], [5, -0.1, leaning], [6, -0.75, dangling], [7, -0.1, sitting]].forEach(([i, y, f]) => cell(i, y, f));
-  const t = new THREE.CanvasTexture(c); t.premultiplyAlpha = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+  const t = new THREE.CanvasTexture(pixelsOf(c)); t.premultiplyAlpha = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 const FARP_VS = `
 attribute vec4 iA, iB, iC;              // A: feet (NPC frame), at game minute w; B: velocity x, z (m a game minute), facing (world angle), pose; C: skin + 8 hair, height, 0 or 1 + since when a real body is drawn for this person (it fades the other way), shown since (s)

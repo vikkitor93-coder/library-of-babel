@@ -166,7 +166,7 @@ const BabelLetters = (() => {
     }
     return { name, big, small, raw, dens };
   }
-  function strip(size, colour, name) { printOf(STD); const c = document.createElement('canvas'); c.width = size * 95; c.height = size * 2; const g = c.getContext('2d'); pen(g, size, name); g.fillStyle = g.strokeStyle = colour; for (let i = 1; i < 95; i++) letterAt(g, i, i * size, size, name); return c; }   // the letters side by side, as they are printed here
+  function strip(size, colour, name) { printOf(STD); const c = document.createElement('canvas'); c.width = size * 95; c.height = size * 2; const g = keptPen(c), draw = () => { pen(g, size, name); g.fillStyle = g.strokeStyle = colour; for (let i = 1; i < 95; i++) letterAt(g, i, i * size, size, name); }; draw(); penBack(c, draw); return c; }   // the letters side by side, as they are printed here
   function printOf(name) { const f = face(); if (f !== family) { family = f; prints.clear(); } return prints.get(name); }
   function print(name) { let p = printOf(name); if (p) return p; const it = printing(name); let r; do r = it.next(); while (!r.done); prints.set(name, r.value); return r.value; }
   async function printSoon(name, pause) { for (;;) { const p = printOf(name); if (p) return p; const f = family, it = printing(name); let r; while (!(r = it.next()).done) await pause(); if (f !== face()) continue; if (!prints.has(name)) prints.set(name, r.value); } }
@@ -296,7 +296,7 @@ void main(){
   // ---------- a view: the pages in a box, fitted, zoomed and moved about; one finger or the left button is the caller's if it wants it ----------
   // src(): { nx, ny, data, base, first, count, lead, ver }, or null. opt: down, move, up, cancel, hover (places in dots of the pages), over (g, V) to draw on top, pinch (f, x, y, dx, dy) -> true if taken, margin(): the share of the box left free around the pages
   function view(box, src, opt) {
-    opt = opt || {}; const L = layer(box), over = document.createElement('canvas'); over.className = 'lpv lpo'; L.cv.after(over); const og = over.getContext('2d'), V = { cv: over, k: 0.5, x: 0, y: 0, fit: true, lines: opt.lines !== false, get letters() { return V.k * DOT * (window.devicePixelRatio || 1); } };
+    opt = opt || {}; const L = layer(box), over = document.createElement('canvas'); over.className = 'lpv lpo'; L.cv.after(over); penBack(over, () => V.all()); const og = over.getContext('2d'), V = { cv: over, k: 0.5, x: 0, y: 0, fit: true, lines: opt.lines !== false, get letters() { return V.k * DOT * (window.devicePixelRatio || 1); } };
     let raf = 0; const none = { nx: 1, ny: 1, data: null }, now = () => src() || none, dprOf = () => window.devicePixelRatio || 1, size = () => { const s = now(); return { W: s.nx * COLS * DOT, H: s.ny * LINES * 2 * DOT }; };
     function fitted() { // the whole of the pages, a letter a whole or half number of the screen's dots high where that is possible: then they are all printed alike
       const w = over.clientWidth, h = over.clientHeight, d = dprOf(), { W, H } = size(), m = opt.margin ? opt.margin() : 0; let k = Math.min((w - 6) * (1 - m) / W, (h - 6) * (1 - m) / H); const high = 2 * DOT * k * d; const step = high >= 12 ? 1 : 2; if (high >= 3) k = Math.floor((high + 0.02) * step) / step / (2 * DOT * d); return k;

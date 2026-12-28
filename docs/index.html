@@ -1018,13 +1018,18 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "1b412f5af0", "ver": "5a78ac88ae"};
+window.BABEL_BUILD = {"kind": "site", "repo": "", "series": "series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "9ff60e671c", "ver": "012759ec55"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
 // Several players can share one device: each has a "slot". The first one's slot is '' and uses the old names, so nothing old is moved.
 // This runs first of all (before the front page and the store): all storage names come from here.
 // =====================================================================
+// Canvases. When the graphics chip is taken away (memory, a stop of its driver), every 2D canvas of a browser is empty afterwards, also one with willReadFrequently: a picture made from it is black.
+// Arrays and unpacked pictures stay. So a texture is never made from a canvas but from its pixels (pixelsOf), and a canvas that is kept (a strip of letters, a sheet that is drawn on again and again)
+// is drawn anew when its pen comes back (penBack). keptPen: the pen of a canvas whose pixels are read, so that reading does not have to wait for the chip
+const keptPen = c => c.getContext('2d', { willReadFrequently: true }), pixelsOf = c => { const g = keptPen(c); return g.getImageData ? g.getImageData(0, 0, c.width, c.height) : c; };
+const penBack = (c, again) => { if (c.addEventListener) c.addEventListener('contextrestored', again); };
 window.BabelKeys = (function () {
   'use strict';
   // localStorage, without the 'babel.look2.' in front. A name ending in * stands for every name that begins so
@@ -4787,6 +4792,6 @@ self.onmessage = function (e) {
 })();
 </script>
 
-<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.78ddfde12b.js"], "a/art.2e59599d0b.js");</script>
+<script>BabelKeep.load(["vendor/three.018ae7a581.js", "a/game.d5b5ed82ce.js"], "a/art.2e59599d0b.js");</script>
 </body>
 </html>
