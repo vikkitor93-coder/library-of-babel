@@ -32,7 +32,7 @@
 ^src/(ahead|start|safe)\.js$             : ahead start freeze lobby-freeze first
 ^src/lobby\.css$                       : lobby-phone lobbyclick notes
 ^src/(keys|people-geo|npc-far|carry|interact|physics|faces|ruleboard|lobby|lobby-draw|npc)\.js$ : lost-canvas
-^src/(world|world-far)\.js$            : lost safe-look world ends bottom lod turn speed pop moire endwall endcap lamps nightzoom vanish
+^src/(world|world-far)\.js$            : lost safe-look world ends bottom lod turn speed pop moire endwall endcap lamps nightzoom vanish stairview
 ^src/look\.js$                         : lost safe-look world speed turn lod start moire lamps nightzoom vanish
 ^src/far-check\.js$|^test/moirekit\.js$ : moire lamps nightzoom vanish
 ^src/(shade|look|npc|lobby-people|lobby-draw|lobby-body)\.js$ : shade
