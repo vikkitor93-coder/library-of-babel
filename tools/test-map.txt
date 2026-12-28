@@ -1,9 +1,9 @@
 # Which tests a changed file needs in the quick check:   pattern (regular expression on the path) : tests
 # A test name stands for itself and its parts (lobby = every lobby-phone-*, lobby-pc-*). "full" = everything. "-" = none beyond the usual.
 # A file that no line matches gets everything. Every line that matches counts. Made from what each test loads and uses; keep it up to date.
-^src/dict.*\.js$                      : dict front-type profile
+^src/dict.*\.js$                      : dict dict-order front-type profile
 ^src/ownletters\.js$                   : ownletters dict front-read immersive smoke
-^tools/dict/                           : dict
+^tools/dict/                           : dict dict-order
 ^src/(profile|keys)\.js$                  : profile found front-read site
 ^src/(app|front|front-page|mybooks|store|found|lobby-mp)\.js$ : profile
 ^src/(keep|keep-app|sw)\.js$|^build\.py$ : keep site profile-keys immersive-fall
@@ -41,7 +41,7 @@
 ^src/(segment|geo|props|tpl-gallery|tpl-rest|gallery-geo)\.js$ : books-clear world fall ends lod pop
 ^test/popkit\.js$                       : pop
 ^src/page-text\.js$                    : npc-text npc npc-throw
-^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc npc-text npc-throw people-off r3 lod lobby-mirror-pack neck
+^src/(npc|npc-acts|people-mesh|people-geo)\.js$ : npc npc-text npc-throw people-off r3 lod lobby-mirror-pack neck people-near
 ^src/npc-throw\.js$                    : npc-throw npc-text npc carry book-ragdoll shade-way
 ^src/ragbook\.js$                      : book-ragdoll-sum book-ragdoll carry npc-throw
 ^src/ragdraw\.js$                      : book-ragdoll carry npc-throw people-off npc-text
@@ -105,3 +105,4 @@
 ^src/(ruleboard|faces)\.js$             : rules r3 front-read ui edges-misc
 ^src/found\.js$                        : rules found front-read ui first hang-own
 ^src/(npc|npc-acts|npc-throw|ahead|start)\.js$     : hours
+^src/lobby-look\.js$                         : people-near

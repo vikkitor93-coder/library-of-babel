@@ -28,7 +28,7 @@ function lobSkinWarm() {
   const m = new THREE.SkinnedMesh(g, lobSkinMat(LD.tex.paper)); lobBones(m); m.frustumCulled = false; return LOBPEOPLE.warm = m;
 }
 function lobBones(m) { // the bones are written straight into their picture (nearPose); nothing of three.js's own is asked for them
-  const N = 45, bones = Array.from({ length: N }, () => LOBPEOPLE.bone || (LOBPEOPLE.bone = new THREE.Bone())), sk = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())); sk.update = () => { }; m.bindMode = 'detached'; m.bind(sk, new THREE.Matrix4());
+  const N = PN.B.N, bones = Array.from({ length: N }, () => LOBPEOPLE.bone || (LOBPEOPLE.bone = new THREE.Bone())), sk = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())); sk.update = () => { }; m.bindMode = 'detached'; m.bind(sk, new THREE.Matrix4());
   if (renderer.capabilities.floatVertexTextures) { sk.boneMatrices = new Float32Array(1024); const t = new THREE.DataTexture(sk.boneMatrices, 16, 16, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; sk.boneTexture = t; sk.boneTextureSize = 16; } return sk;
 }
 function lobFigure(p) {
@@ -38,11 +38,12 @@ function lobFigure(p) {
   const g = new THREE.BufferGeometry(), at = (k, d, z, norm) => { const q = new THREE.BufferAttribute(d, z, !!norm); g.setAttribute(k, q); return q; }; at('uv', uv, 2); at('luv', luv, 2); at('col', col, 4, true); at('mat', mat, 4, true); g.setIndex(new THREE.BufferAttribute(g0.index.array, 1));
   // a chip that cannot read such a picture: then the body is bent here, more seldom
   let P = null, N = null, li = null; if (cpu) { P = at('position', new Float32Array(n * 3), 3); N = at('normal', new Float32Array(n * 3), 3); li = at('li', new Uint8Array(n * 4), 4, true); for (const q of [P, N, li]) q.setUsage(THREE.DynamicDrawUsage); } else { at('position', a.position.array, 3); at('normal', a.normal.array, 3); at('skinIndex', a.skinIndex.array, 4); at('skinWeight', a.skinWeight.array, 4, true); }
-  let end = 0; for (const q of g0.groups) if (q.materialIndex < 3) end = Math.max(end, q.start + q.count); if (face) g.addGroup(face.start, face.count, 0); g.addGroup(face ? face.start + face.count : 0, end - (face ? face.start + face.count : 0), 1); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.85, 0), 1.35);
-  const own = () => cpu ? [ldMaterial(PN.faceTex(0), 'main'), LD.matOf('paper', 'main')] : [lobSkinMat(PN.faceTex(0)), lobSkinMat(LD.tex.paper)], m = cpu ? new THREE.Mesh(g, own()) : new THREE.SkinnedMesh(g, own()), sk = cpu ? { boneMatrices: new Float32Array(720) } : lobBones(m); m.renderOrder = 0;
+  // all the triangles, and fewer for whoever is a few steps away (people-geo.js, build): f.close(on)
+  const sets = body.sets.map(l => { const a = l.find(q => q.materialIndex === 0), end = Math.max(...l.map(q => q.materialIndex < 3 ? q.start + q.count : 0)); return [{ start: a.start, count: a.count, materialIndex: 0 }, { start: a.start + a.count, count: end - a.start - a.count, materialIndex: 1 }]; }); g.groups = sets[1]; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.85, 0), 1.35);
+  const own = () => cpu ? [ldMaterial(PN.faceTex(0), 'main'), LD.matOf('paper', 'main')] : [lobSkinMat(PN.faceTex(0)), lobSkinMat(LD.tex.paper)], m = cpu ? new THREE.Mesh(g, own()) : new THREE.SkinnedMesh(g, own()), sk = cpu ? { boneMatrices: new Float32Array(PN.B.N * 16) } : lobBones(m); m.renderOrder = 0;
   // the soft dark patch under the feet, round
   const sh = new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2).toNonIndexed(); const under = new THREE.Mesh(ldGeometry([ldPiece({ n: 6, at: 0, fin: 'shade', g: sh }, new Uint8Array(12).fill(120), [luv[0], luv[1]])]), lobSpotMat()); under.renderOrder = 2; LD.scene.add(m, under);
-  const e = { p, near2: true, chest: new THREE.Matrix4(), breath: 2.2, hands: ['rest', 'rest'], dtp: 1, slot: { sk, body, hq: [new THREE.Quaternion(), new THREE.Quaternion()], hv: [[0, 0, 0, 0], [0, 0, 0, 0]], look: [0, 0], fresh: true, m: { material: null } } }; body.used = true;
+  const e = { p, near2: true, chest: new THREE.Matrix4(), breath: 2.2, hands: ['rest', 'rest'], dtp: 1, slot: { sk, body, hq: [new THREE.Quaternion(), new THREE.Quaternion()], hv: [new Float32Array(PHAND.N + 1), new Float32Array(PHAND.N + 1)], look: [0, 0], fresh: true, m: { material: null } } }; body.used = true;
   const b = LBODY.make(p.d, p.seed), C = LBODY.C; let since = 0, scene = LD.scene, stands = 0;
   const f = {
     p, m, under, b, light: null, q: null, x: 0, y: 0, z: 0, idle: false,
@@ -63,6 +64,7 @@ function lobFigure(p) {
     bend(pos, nor, li, X, Y, Z) { const B = sk.boneMatrices, P0 = a.position.array, N0 = a.normal.array, bi = a.skinIndex.array, bw = a.skinWeight.array, lit = f.light; for (let i = 0; i < n; i++) { const x0 = P0[i * 3], y0 = P0[i * 3 + 1], z0 = P0[i * 3 + 2], u0 = N0[i * 3], u1 = N0[i * 3 + 1], u2 = N0[i * 3 + 2]; let x = 0, y = 0, z = 0, A = 0, C = 0, D = 0, w = 0; for (let k = 0; k < 4; k++) { const t = bw[i * 4 + k]; if (!t) continue; const b = bi[i * 4 + k] * 16; w += t; x += t * (B[b] * x0 + B[b + 4] * y0 + B[b + 8] * z0 + B[b + 12]); y += t * (B[b + 1] * x0 + B[b + 5] * y0 + B[b + 9] * z0 + B[b + 13]); z += t * (B[b + 2] * x0 + B[b + 6] * y0 + B[b + 10] * z0 + B[b + 14]); A += t * (B[b] * u0 + B[b + 4] * u1 + B[b + 8] * u2); C += t * (B[b + 1] * u0 + B[b + 5] * u1 + B[b + 9] * u2); D += t * (B[b + 2] * u0 + B[b + 6] * u1 + B[b + 10] * u2); }
       if (!w) { pos[i * 3] = X; pos[i * 3 + 1] = Y + 1; pos[i * 3 + 2] = Z; continue; }   /* a corner under the clothes, never drawn */ w = 1 / w; pos[i * 3] = X + x * w; pos[i * 3 + 1] = Y + y * w; pos[i * 3 + 2] = Z + z * w; if (!nor) continue; const h = 1 / (Math.hypot(A, C, D) || 1); nor[i * 3] = A * h; nor[i * 3 + 1] = C * h; nor[i * 3 + 2] = D * h; const k = (0.80 + 0.20 * C * h) * (0.86 + 0.14 * Math.min(1, Math.max(0, y * w))) * 255; li[i * 4] = lit[0] * k; li[i * 4 + 1] = lit[1] * k; } },
     show(on) { if (m.visible !== on) { m.visible = on; under.visible = on; LOB.bust++; } return f; },
+    close(on) { g.groups = sets[on ? 0 : 1]; f.fine = !!on; return f; }, fine: false,
     layers(k) { m.layers.set(k); under.layers.set(k); return f; },
     remove() { if (m.parent) m.parent.remove(m, under); g.dispose(); under.geometry.dispose(); if (!cpu) { sk.boneTexture.dispose(); for (const k of m.material) k.dispose(); } body.used = false; const i = LOBPEOPLE.list.indexOf(f); if (i >= 0) LOBPEOPLE.list.splice(i, 1); LOB.bust++; }
   };

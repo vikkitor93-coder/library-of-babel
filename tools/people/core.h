@@ -92,6 +92,7 @@ static void iaPush(IA *a, int v) { if (a->n >= a->cap) { a->cap = a->cap ? a->ca
 static HE *hp_; static int hn_, hc_;
 static void hPush(HE e) { if (hn_ >= hc_) { hc_ = hc_ ? hc_ * 2 : 1 << 16; hp_ = realloc(hp_, hc_ * sizeof(HE)); } int i = hn_++; while (i > 0) { int q = (i - 1) / 2; if (hp_[q].c <= e.c) break; hp_[i] = hp_[q]; i = q; } hp_[i] = e; }
 static HE hPop(void) { HE r = hp_[0], e = hp_[--hn_]; int i = 0; for (;;) { int c = i * 2 + 1; if (c >= hn_) break; if (c + 1 < hn_ && hp_[c + 1].c < hp_[c].c) c++; if (hp_[c].c >= e.c) break; hp_[i] = hp_[c]; i = c; } hp_[i] = e; return r; }
+static int STAY = 0;   // 1: a point only ever moves onto another one, so what is left are points of the finer shape
 static void reduce(Mesh *m, int target, float (*imp)(V), float reg) {
   int nv = m->nv, nt = m->nt; Qd *Q = calloc(nv, sizeof(Qd)); IA *T = calloc(nv, sizeof(IA)); int *st = calloc(nv, sizeof(int)); uint8_t *dead = calloc(nt, 1), *gone = calloc(nv, 1); float *W = malloc(nv * sizeof(float));
   for (int i = 0; i < nv; i++) W[i] = imp ? imp(m->p[i]) : 1;
@@ -104,7 +105,7 @@ static void reduce(Mesh *m, int target, float (*imp)(V), float reg) {
     double det = o[0] * (o[4] * o[7] - o[5] * o[5]) - o[1] * (o[1] * o[7] - o[5] * o[2]) + o[2] * (o[1] * o[5] - o[4] * o[2]), sc = o[0] + o[4] + o[7]; \
     if (fabs(det) > 1e-6 * sc * sc * sc) { V o1 = v3((-o[3] * (o[4] * o[7] - o[5] * o[5]) + o[1] * (o[6] * o[7] - o[5] * o[8]) - o[2] * (o[6] * o[5] - o[4] * o[8])) / det, (-o[0] * (o[6] * o[7] - o[8] * o[5]) + o[3] * (o[1] * o[7] - o[5] * o[2]) - o[2] * (o[1] * o[8] - o[6] * o[2])) / det, (-o[0] * (o[4] * o[8] - o[5] * o[6]) + o[1] * (o[1] * o[8] - o[6] * o[2]) - o[3] * (o[1] * o[5] - o[4] * o[2])) / det); \
       if (len(sub(o1, best)) < 1.2f * len(sub(pa, pb))) { double e_ = qErr(&q, o1); if (e_ < c) { c = e_; best = o1; } } } \
-    double ca = qErr(&q, pa), cb = qErr(&q, pb); if (ca < c) { c = ca; best = pa; } if (cb < c) { c = cb; best = pb; } V d_ = sub(pa, pb); double l2 = dot(d_, d_); HE h_ = { (float)((c < 0 ? 0 : c) + reg * l2 * l2 * 0.5 * (W[u_] + W[v_])), u_, v_, st[u_], st[v_], best }; hPush(h_); }
+    double ca = qErr(&q, pa), cb = qErr(&q, pb); if (STAY || ca < c) { c = ca; best = pa; } if (cb < c) { c = cb; best = pb; } V d_ = sub(pa, pb); double l2 = dot(d_, d_); HE h_ = { (float)((c < 0 ? 0 : c) + reg * l2 * l2 * 0.5 * (W[u_] + W[v_])), u_, v_, st[u_], st[v_], best }; hPush(h_); }
   for (int i = 0; i < nt; i++) for (int k = 0; k < 3; k++) { int a = m->t[i * 3 + k], b = m->t[i * 3 + (k + 1) % 3]; if (a < b) EDGE_(a, b) else { int sh = 0; for (int q = 0; q < T[a].n; q++) { int *s = m->t + T[a].d[q] * 3; for (int z = 0; z < 3; z++) if (s[z] == b && s[(z + 1) % 3] == a) sh = 1; } if (!sh) EDGE_(b, a) } }
   int live = nt; static int mark_[1 << 22]; memset(mark_, 0, nv * sizeof(int)); int mk = 0;
   while (live > target && hn_ > 0) {

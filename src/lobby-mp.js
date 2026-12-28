@@ -132,7 +132,7 @@ function mpAt(p, t) { // where and how they were at time t, for f.pose. The corn
 }
 function mpGone(slot) { const p = MP.players.get(slot); if (!p) return; if (p.fig) p.fig.remove(); if (p.tag) p.tag.remove(); if (p.bub) p.bub.remove(); MP.players.delete(slot); }
 function mpClear() { for (const k of [...MP.players.keys()]) if (!MP.players.get(k).fake) mpGone(k); }
-const mpFigure = p => lobFigure(lookPerson(p.look, p));   // lobby-look.js
+const MP_NEAR = [], mpFigure = p => lobFigure(lookPerson(p.look, p));   // lobby-look.js
 const _mpV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 function mpSees(x, z) { // is the wall to the gallery in the way?
   const m = LOB.me, w = (LOBBY.MAIN.x1 + LOBBY.GAL.x0) / 2; if ((m.x - w) * (x - w) >= 0) return true; return Math.abs(m.z + (z - m.z) * (w - m.x) / (x - m.x) - LOBBY.ARCH.z) < LOBBY.ARCH.w / 2;
@@ -147,6 +147,7 @@ function mpFrame(now, dt) { // lobby.js, every picture
     f.pose(q, d, false); p.stride = f.b.go; if (!p.seen) continue; if (Math.abs(f.x - x) + Math.abs(f.z - z) > 4e-4) LOB.bust++; const wait = f.idle ? 32 : p.d2 > 144 ? 45 : p.d2 > 64 ? 30 : 0; if (now - p.skinT >= wait) due.push(p);
   }
   // working out a body's bones takes a little: the nearest and those that waited longest first, as many as fit; in between a body only goes along
+  { const N = MP_NEAR; N.length = 0; for (const p of MP.players.values()) if (p.fig && p.d2 < 16) N.push(p); N.sort((a, b) => a.d2 - b.d2); N.forEach((p, i) => { const r = p.fig.fine ? NEAR.fineOut : NEAR.fineIn, on = i < NEAR.fine && p.d2 < r * r; if (on !== p.fig.fine) { p.fig.close(on); LOB.bust++; } }); }   // the nearest few with all their triangles
   due.sort((a, b) => (b.late || 0) - (a.late || 0) || a.d2 - b.d2); const t0 = performance.now(); let n = 0; for (const p of due) { if (n && performance.now() - t0 > 4) { p.late = (p.late || 0) + 1; continue; } p.fig.draw(); p.skinT = now; p.late = 0; n++; } LOBPEOPLE.drawn = n;
   mpTags(now); MP.worst = Math.max(MP.worst, performance.now() - start); LOBPEOPLE.ms += (performance.now() - start - LOBPEOPLE.ms) * 0.05;
 }

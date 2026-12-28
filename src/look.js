@@ -261,7 +261,7 @@ attribute vec4 gi; attribute float occ;
 uniform vec4 uG; uniform vec4 uFin2; uniform float uLowY;
 #if defined(PEOPLE) && defined(USE_SKINNING)
 varying float vThin;   // 1 at fingers and ears (bones of the hand, PN.B; ears by their place on the resting body)
-float finger(float b) { return step(9.5, b) * step(b, 12.5) + step(18.5, b) * step(b, 21.5) + 0.35 * (step(abs(b - 9.0), 0.4) + step(abs(b - 18.0), 0.4)); }
+float finger(float b) { return step(9.5, b) * step(b, 12.5) + step(18.5, b) * step(b, 21.5) + step(44.5, b) + 0.35 * (step(abs(b - 9.0), 0.4) + step(abs(b - 18.0), 0.4)); }
 #endif
 #ifdef FADES
 uniform vec2 uPRef; uniform vec4 uPFade; uniform float uPT, uPAll; varying float vFade;
