@@ -42,7 +42,7 @@ function* farLayoutSteps(t) {
     inner.filter(x => x.b[0] < cx && x.b[3] > cx && x.b[4] - x.b[1] < 0.35 && x.b[1] > 2.0 && x.b[1] < 3.6).forEach(c => ceil = Math.min(ceil, c.b[1]));
     const walls = inner.filter(x => x.o.solid && x.b[4] - x.b[1] > 1.5 && x.b[5] - x.b[2] > 2 && x.b[3] - x.b[0] < 0.4);
     walls.forEach(w => { const wx = (w.b[0] + w.b[3]) / 2; if (wx < op.x0 + 0.01 && wx > x0 - 0.3) x0 = Math.max(x0, w.b[3]); if (wx > op.x1 - 0.01 && wx < x1 + 0.3) x1 = Math.min(x1, w.b[0]); });
-    const cross = inner.filter(x => x.o.solid && x.o.inter !== 'door' && x.b[0] < op.x1 + 0.6 && x.b[3] > op.x0 && x.b[5] - x.b[2] < 0.4 && x.b[4] > 1.5 && x.b[1] < 0.3); cross.forEach(p => { depth = Math.min(depth, -W - p.b[5]); });
+    const cross = inner.filter(x => x.o.solid && x.o.inter !== 'door' && x.b[0] < op.x1 + 0.6 && x.b[3] > op.x0 && x.b[5] - x.b[2] < 0.4 && -W - x.b[5] > 0.5 && x.b[4] > 1.5 && x.b[1] < 0.3); cross.forEach(p => { depth = Math.min(depth, -W - p.b[5]); });
     Object.assign(op, { rx0: Math.min(x0, op.x0), rx1: Math.max(x1, op.x1), depth: Math.min(depth, 40), ceil: Math.max(op.top, ceil), stairs: inner.some(x => x.o.type === 'stairs' && x.b[0] < op.x1 + 1 && x.b[3] > op.x0 - 1.5) });
   });
   const beds = objs.filter(x => x.o.tag === 'bed' && x.o.solid && isInterior(x.o, t, x.b)).slice(0, 8).map(x => [x.b[0], x.b[3], -W - x.b[5], -W - x.b[2], x.b[4]]);
@@ -333,12 +333,48 @@ const FAR_VS = `varying vec2 vNdc; void main() { vNdc = position.xy; gl_Position
 // blurred in six widths (1/32 floor .. 1 floor). Where floors get small on screen the picture reads it with the width of a pixel.
 // Behind it, drawn only near the last book, the same for shelves without books.
 const FTAB = { P: 128, S: 128, L: 6 };
+// what is behind a doorway: a box with the beds, or the stairs. One description for the simple view and the full one. P: where the ray comes through the wall, D: its direction
+// (both in the frame of the left gallery), f: half a pixel in metres. Gives the colour, the way the surface faces (n) and where the light is read (Q)
+const FAR_ROOM = `
+uniform vec4 uOpen[4]; uniform vec4 uRoom[4]; uniform int uNOpen; uniform vec4 uBed[8]; uniform float uBedTop; uniform int uNBed;
+uniform vec3 cRoomWall, cRoomFloor, cRoomCeil, cBed, cBlanket;
+uniform vec4 uFli; uniform float uFliH;      // the first flight of the stairs: x from, to, depth from, to, and its rise
+vec3 roomHit(int i, vec3 P, vec3 D, float f, out vec3 n, out vec3 Q) {
+  vec4 rm = uRoom[0]; if (i == 1) rm = uRoom[1]; else if (i == 2) rm = uRoom[2]; else if (i == 3) rm = uRoom[3];
+  bool well = uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y;
+  float dw = max(-D.z, 1e-4), tu = D.x > 1e-6 ? (rm.y - P.x) / D.x : D.x < -1e-6 ? (rm.x - P.x) / D.x : 1e9, ty = D.y > 1e-6 ? (rm.w - P.y) / D.y : D.y < -1e-6 ? -P.y / D.y : 1e9, tw = rm.z / dw, tb = 1e9; vec3 bn = vec3(0.0, 1.0, 0.0), c; float bl = 0.0;
+  if (!well) { float ys = P.y > uBedTop ? (D.y < -1e-6 ? (uBedTop - P.y) / D.y : 1e9) : 0.0, dx = abs(D.x) < 1e-6 ? 1e-6 : D.x;   // the beds: boxes that stand 0.28 m above the floor
+    for (int k = 0; k < 8; k++) { if (k >= uNBed) break; vec4 e = uBed[k]; float x0 = ((dx > 0.0 ? e.x : e.y) - P.x) / dx, x1 = ((dx > 0.0 ? e.y : e.x) - P.x) / dx, z0 = e.z / dw, q = max(max(x0, z0), ys), y = P.y + D.y * q;
+      if (q < tb && q < min(x1, e.w / dw) && y > 0.28 && y < uBedTop + 1e-3) { tb = q; bl = (P.x + D.x * q - e.x) / max(e.y - e.x, 1e-3); bn = ys >= max(x0, z0) ? vec3(0.0, 1.0, 0.0) : z0 > x0 ? vec3(0.0, 0.0, 1.0) : vec3(dx > 0.0 ? -1.0 : 1.0, 0.0, 0.0); } } }
+  float k = 0.0, H = uG.y; bool st = false; float sh = 1.0, ra = 0.0;
+  if (well) { k = uFliH / (uFli.w - uFli.z); if (D.y < -1e-6 && dw * ty > uFli.z && P.x + D.x * ty > uFli.y) ty = 1e9; }      // beside the first flight there is no floor behind its foot: there the stairs go down
+  float t = max(0.0, min(min(tu, ty), min(tw, tb)));
+  if (well) { // a slope with the front of each step (18 cm) and its top; from beside it, its side. The same slope goes on down beside it, and over both is the underside of the next flight
+    float e = dw * k - D.y, q = e > 1e-5 ? (P.y + uFli.z * k) / e : -1.0, a = D.x < -1e-6 ? (uFli.y - P.x) / D.x : -1.0, d = dw * q, x = P.x + D.x * q, da = dw * a, ya = P.y + D.y * a, N = floor(uFliH / 0.18 + 0.5);
+    float qd = D.y + dw * k < -1e-5 ? (k * uFli.z - P.y) / (D.y + dw * k) : -1.0;      // down
+    float ql = D.y - dw * k > 1e-5 ? (H - k * uFli.z - P.y) / (D.y - dw * k) : -1.0, qr = D.y + dw * k > 1e-5 ? (H + k * uFli.z - P.y) / (D.y + dw * k) : -1.0;      // the undersides, left and right
+    bool stair = false; float ds = 0.0;
+    if (a > 0.0 && a < t && da > uFli.z && da < uFli.w && ya > 0.0 && ya < (da - uFli.z) * k) { t = a; st = true; n = vec3(1.0, 0.0, 0.0); sh = 0.8; }
+    else if (q > 0.0 && q < t && d > uFli.z && d < uFli.w && x > uFli.x && x < uFli.y) { t = q; stair = true; ds = d; }
+    else if (qd > 0.0 && qd < t && dw * qd > uFli.z && dw * qd < uFli.w && P.x + D.x * qd > uFli.y) { t = qd; stair = true; ds = dw * qd; }
+    if (stair) { st = true; float u = fract((ds - uFli.z) / (uFli.w - uFli.z) * N), r = 1.0 / (1.0 + 1.5 * max(-D.y / dw, 0.0)), w = f * N / uFliH, front = mix(clamp((r - u) / max(2.0 * w, 0.02) + 0.5, 0.0, 1.0), r, clamp(2.0 * w - 0.5, 0.0, 1.0));      // steps finer than a pixel: their mean
+      n = normalize(mix(vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0), front)); sh = mix(1.0, 0.45, clamp((0.10 - min(u, 1.0 - u)) / max(2.0 * w, 0.04) + 0.5, 0.0, 1.0) * min(1.0, 0.2 / max(2.0 * w, 1e-3))); }
+    float du = dw * ql, dv = dw * qr;
+    if (ql > 0.0 && ql < t && du > uFli.z && du < uFli.w && P.x + D.x * ql < uFli.y) { t = ql; st = true; n = vec3(0.0, -1.0, 0.0); sh = 0.85; }
+    else if (qr > 0.0 && qr < t && dv > uFli.z && dv < uFli.w && P.x + D.x * qr > uFli.y) { t = qr; st = true; n = vec3(0.0, -1.0, 0.0); sh = 0.85; }
+    a = abs(D.x) > 1e-5 ? (uFli.y + 0.025 - P.x) / D.x : -1.0; d = dw * a; if (a > 0.0 && a < t + 1e-3 && d > uFli.z - 0.05 && d < uFli.w) { float hh = P.y + D.y * a, y = hh - max(d - uFli.z, 0.0) * k; vec3 b = vec3(abs(y - 1.0) - 0.03, abs(y - 0.25) - 0.011, y > 0.25 && y < 1.0 ? abs(mod(d - uFli.z, 0.127) - 0.0635) - 0.0075 : 1.0); float g = min(b.x, b.y); ra = max(clamp(0.5 - g / (2.0 * f), 0.0, 1.0) * min(1.0, 0.045 / f), clamp(0.5 - b.z / (2.0 * f), 0.0, 1.0) * min(1.0, 0.0075 / f)); if (d < uFli.z + 0.03 && hh > 0.0 && hh < 1.1) ra = 1.0; }
+    a = D.x > 1e-5 ? (rm.y - 0.09 - P.x) / D.x : -1.0; d = dw * a; if (a > 0.0 && a < t + 1e-3 && d > uFli.z && d < uFli.w) ra = max(ra, clamp(0.5 - (abs(P.y + D.y * a + (d - uFli.z) * k - 0.95) - 0.035) / (2.0 * f), 0.0, 1.0) * min(1.0, 0.07 / f));      // the handrail on the wall, going down with the stairs
+  }
+  Q = P + D * t; if (st) Q += n * 0.1;
+  if (st) c = vec3(0.74) * sh; else if (tb <= t) { n = bn; Q += n * (n.y > 0.5 ? 0.0 : 0.18); c = bl < 0.62 ? cBlanket : cBed; if (n.y < 0.5) c = mix(c, vec3(0.159, 0.061, 0.047), clamp((0.39 - P.y - D.y * tb) / (2.0 * f) + 0.5, 0.0, 1.0)); } else if (ty <= t) { n = vec3(0.0, D.y < 0.0 ? 1.0 : -1.0, 0.0); c = D.y < 0.0 ? (well ? vec3(0.70) : cRoomFloor) : cRoomCeil; } else if (tu <= t) { n = vec3(D.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); c = cRoomWall; } else { n = vec3(0.0, 0.0, 1.0); c = cRoomWall; }
+  Q.x = clamp(Q.x, rm.x + 0.35, rm.y - 0.35); if (n.y > 0.5) Q.y += 0.12;   // the light volume is coarse: right at a wall half of its cell lies in the dark inside of the wall
+  return mix(c, vec3(0.159, 0.061, 0.047), ra);
+}
+`;
 const FAR_FS = `
 varying vec2 vNdc;
 uniform mat3 uRot; uniform vec2 uTan, uRes;
-uniform vec4 uOpen[4]; uniform vec4 uRoom[4]; uniform int uNOpen; uniform vec4 uBed[8]; uniform float uBedTop; uniform int uNBed;
-uniform vec3 cRoomWall, cRoomFloor, cRoomCeil, cBed, cBlanket;
-uniform vec4 uFli, uPil; uniform float uFliH;      // the first flight of the stairs: x from, to, depth from, to, and its rise; the two pilasters: right edge of the left one, left and right edge of the right one, on
+uniform vec4 uPil;      // the two pilasters: right edge of the left one, left and right edge of the right one, on
 uniform vec4 uBnd;                               // the library's edges: x low / high, y low / high
 uniform float uOn, uFade, uSeam;
 uniform sampler2D tKio;                          // the lettering of the kiosk
@@ -350,7 +386,7 @@ uniform vec4 uEdge;                              // y: start of the courses of t
 #else
 #define inTab false
 #endif
-${LK.GLSL}${LK.ENV}${FAR_LIB}${LK.SHELF}
+${LK.GLSL}${LK.ENV}${FAR_LIB}${FAR_ROOM}${LK.SHELF}
 #define TABMARK ${POST.mark}
 #define GLOWMARK ${POST.glow}
 ${FAR_LOW}${FAR_LAMP}#define NOSE 0.235
@@ -398,26 +434,10 @@ void lightOnce() { // the only place where light is worked out
   if (lF > 2.5 && lF < 3.5) c = mix(c * 0.25, max(c, lC * 1.5), lS);
   put(c, lB, lA); lK = -1; lF = 0.0; lB = vec3(0.0);
 }
-// a room seen through an opening: a lit box with beds or stairs in it
-void farRoom(int i, vec3 P, vec3 D, float f) { // f: half a pixel in metres
-  vec4 rm = uRoom[0]; if (i == 1) rm = uRoom[1]; else if (i == 2) rm = uRoom[2]; else if (i == 3) rm = uRoom[3];
-  float dw = max(-D.z, 1e-4), tu = D.x > 1e-6 ? (rm.y - P.x) / D.x : D.x < -1e-6 ? (rm.x - P.x) / D.x : 1e9, ty = D.y > 1e-6 ? (rm.w - P.y) / D.y : D.y < -1e-6 ? -P.y / D.y : 1e9, tw = rm.z / dw, tb = 1e9; vec3 n, c, bn = vec3(0.0, 1.0, 0.0); float bl = 0.0;
-  if (i > 0) { float ys = P.y > uBedTop ? (D.y < -1e-6 ? (uBedTop - P.y) / D.y : 1e9) : 0.0, dx = abs(D.x) < 1e-6 ? 1e-6 : D.x;   // the beds: boxes that stand 0.28 m above the floor
-    for (int k = 0; k < 8; k++) { if (k >= uNBed) break; vec4 e = uBed[k]; float x0 = ((dx > 0.0 ? e.x : e.y) - P.x) / dx, x1 = ((dx > 0.0 ? e.y : e.x) - P.x) / dx, z0 = e.z / dw, q = max(max(x0, z0), ys), y = P.y + D.y * q;
-      if (q < tb && q < min(x1, e.w / dw) && y > 0.28 && y < uBedTop + 1e-3) { tb = q; bl = (P.x + D.x * q - e.x) / max(e.y - e.x, 1e-3); bn = ys >= max(x0, z0) ? vec3(0.0, 1.0, 0.0) : z0 > x0 ? vec3(0.0, 0.0, 1.0) : vec3(dx > 0.0 ? -1.0 : 1.0, 0.0, 0.0); } } }
-  float t = max(0.0, min(min(tu, ty), min(tw, tb))); vec3 Q = P + D * t; bool st = false; float sh = 1.0, ra = 0.0;
-#ifndef FARLITE
-  if (f < 0.018 && uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y) { // the stairs, only where a pixel is finer than 3.6 cm (zoomed in; across the chasm at 1x it is 5 cm on a small phone, and nobody would see them): a slope with the front of each step (18 cm) and its top; from beside it, its side
-    float k = uFliH / (uFli.w - uFli.z), e = dw * k - D.y, q = e > 1e-5 ? (P.y + uFli.z * k) / e : -1.0, a = D.x < -1e-6 ? (uFli.y - P.x) / D.x : -1.0, d = dw * q, x = P.x + D.x * q, da = dw * a, ya = P.y + D.y * a;
-    if (a > 0.0 && a < t && da > uFli.z && da < uFli.w && ya > 0.0 && ya < (da - uFli.z) * k) { t = a; st = true; n = vec3(1.0, 0.0, 0.0); sh = 0.8; }
-    else if (q > 0.0 && q < t && d > uFli.z && d < uFli.w && x > uFli.x && x < uFli.y) { t = q; st = true; float N = floor(uFliH / 0.18 + 0.5), u = fract((d - uFli.z) / (uFli.w - uFli.z) * N), r = 1.0 / (1.0 + 1.5 * max(-D.y / dw, 0.0)), w = f * N / uFliH; n = u < r ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); sh = mix(1.0, 0.45, clamp((0.10 - min(u, 1.0 - u)) / max(2.0 * w, 0.04) + 0.5, 0.0, 1.0) * min(1.0, 0.2 / max(2.0 * w, 1e-3))); }
-    a = abs(D.x) > 1e-5 ? (uFli.y + 0.025 - P.x) / D.x : -1.0; d = dw * a; if (a > 0.0 && a < t + 1e-3 && d > uFli.z - 0.05 && d < uFli.w) { float hh = P.y + D.y * a, y = hh - max(d - uFli.z, 0.0) * k; vec3 b = vec3(abs(y - 1.0) - 0.03, abs(y - 0.25) - 0.011, y > 0.25 && y < 1.0 ? abs(mod(d - uFli.z, 0.127) - 0.0635) - 0.0075 : 1.0); float g = min(b.x, b.y); ra = max(clamp(0.5 - g / (2.0 * f), 0.0, 1.0) * min(1.0, 0.045 / f), clamp(0.5 - b.z / (2.0 * f), 0.0, 1.0) * min(1.0, 0.0075 / f)); if (d < uFli.z + 0.03 && hh > 0.0 && hh < 1.1) ra = 1.0; }
-    Q = P + D * t; if (st) Q += n * 0.1;
-  }
-#endif
-  if (st) c = vec3(0.74) * sh; else if (tb <= t) { n = bn; Q += n * (n.y > 0.5 ? 0.0 : 0.18); c = bl < 0.62 ? cBlanket : cBed; } else if (ty <= t) { n = vec3(0.0, D.y < 0.0 ? 1.0 : -1.0, 0.0); c = D.y < 0.0 ? (uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y ? vec3(0.70) : cRoomFloor) : cRoomCeil; } else if (tu <= t) { n = vec3(D.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); c = cRoomWall; } else { n = vec3(0.0, 0.0, 1.0); c = cRoomWall; }
-  Q.x = clamp(Q.x, rm.x + 0.35, rm.y - 0.35); if (n.y > 0.5) Q.y += 0.12;   // the light volume is coarse: right at a wall half of its cell lies in the dark inside of the wall
-  layer(4, mix(c, vec3(0.159, 0.061, 0.047), ra), n, Q, 1.0); lF = 4.0; lD = vec3(0.5 * (rm.x + rm.y), 1.6, P.z - 0.4 * rm.z);
+// a room seen through an opening (FAR_ROOM says what is in it), lit like the real one
+void farRoom(int i, vec3 P, vec3 D, float f) {
+  vec3 n, Q; vec3 c = roomHit(i, P, D, f, n, Q); vec4 rm = uRoom[0]; if (i == 1) rm = uRoom[1]; else if (i == 2) rm = uRoom[2]; else if (i == 3) rm = uRoom[3];
+  layer(4, c, n, Q, 1.0); lF = 4.0; lD = vec3(0.5 * (rm.x + rm.y), 1.6, P.z - 0.4 * rm.z);
 }
 // what sticks out of the railing plane, seen steeply: from above the floor edge and the pipe of the handrail, from below their undersides
 // One step after the other (q 6, 1, 3, 4), each at most one layer
@@ -581,8 +601,8 @@ void main() {
 // doorways, the ceiling or the floor, from the same pictures as the real one, and the light of the lamps in the same straight columns
 const FAR_EASY_FS = `
 varying vec2 vNdc;
-uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn, uFade, uSeam; uniform vec3 cRoomWall; uniform vec4 uShelf2, uTab;
-${LK.GLSL}${FAR_LIB}
+uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn, uFade, uSeam; uniform vec4 uShelf2, uTab;
+${LK.GLSL}${FAR_LIB}${FAR_ROOM}
 float cov(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
 float lnE(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }
 uniform vec4 uBnd, uEdge;      // the library's ends: x low / high, y low / high (as in the full view), and where the slabs of the end walls begin
@@ -624,8 +644,10 @@ void main() {
   if (flat1 && gD.y > 0.0) { vec2 sc = vec2(uPCeil.y, uPCeil.w); c = ceilPic(vec2((x - uPCeil.x) * sc.x, clamp(-P.z - R, 0.02, uShelf.x - R - 0.3) * sc.y), vec2(tn * gx.x, -tn * gx.z) * sc, vec2(tn * gy.x, -tn * gy.z) * sc); float fz = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; { float ks = cov(-P.z, fz, uStrip.x - uStrip.z, uStrip.x + uStrip.z); add = uDay * 0.7 * ks / (1.02 - ks); if (uSee > 0.0) c = stripOff(c, -P.z, fz); } if (stop) { c *= (uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4); two = ownBeams(x, length(vec2(gx.x, gy.x))); } n = vec3(0.0, -1.0, 0.0); }
   else if (flat1) { float r = -P.z - R, fz = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; c = mix(vec3(0.62), stop ? vec3(0.165, 0.168, 0.158) : vec3(0.17, 0.165, 0.16), cov(r, fz, uRun.x, uRun.y)); n = vec3(0.0, 1.0, 0.0); }
   else if (xs > -0.02 && xs < uShelf.z + 0.02 || xs > uPRest.x && xs <= 0.0) { // the rest area; where the picture is open: a lit room
-    float tw = (side * W - o.z) / gD.z; vec3 w = o + gD * tw; float X = mod(w.x, L); if (side > 0.0) X = L - X; X = X > 0.5 * L ? X - L : X; vec2 sc = vec2(uPRest.y, uPRest.w); vec4 r = pic(tRest, clamp((vec2(X, w.y - y0) - uPRest.xz) * sc, 0.002, 0.998), a * sc, b * sc); float Y = clamp((w.y - y0) / 2.2, 0.0, 1.0);
-    vec3 room = cRoomWall * (uDay * mix(0.03, 0.17, Y) + uNight * 0.4 + (X < 1.55 ? uLampC[1] * 0.60 : uLampC[2] * 0.62) * mix(0.75, 1.15, Y)); c = r.rgb * r.a; add = room * (1.0 - r.a);
+    float tw = (side * W - o.z) / gD.z; vec3 w = o + gD * tw; float X = mod(w.x, L); if (side > 0.0) X = L - X; X = X > 0.5 * L ? X - L : X; vec2 sc = vec2(uPRest.y, uPRest.w); vec4 r = pic(tRest, clamp((vec2(X, w.y - y0) - uPRest.xz) * sc, 0.002, 0.998), a * sc, b * sc);
+    c = r.rgb * r.a;
+    if (r.a < 0.98) { int op = 0; for (int q = 0; q < 4; q++) { if (q >= uNOpen) break; if (X > uOpen[q].x - 0.15 && X < uOpen[q].y + 0.15) op = q; } vec3 n2, Q2, Pw = vec3(X, w.y - y0, -W), col = roomHit(op, Pw, vec3(tn * gD.x, gD.y, tn * gD.z), 0.5 * tw * length(gDY) + 1e-4, n2, Q2); vec4 rm = uRoom[0]; if (op == 1) rm = uRoom[1]; else if (op == 2) rm = uRoom[2];
+      vec3 g = max(giRoom(n2, Q2), 0.25 * giRoom(vec3(0.0, 1.0, 0.0), vec3(0.5 * (rm.x + rm.y), 1.6, -W - 0.4 * rm.z))); add = col * roomLight(g, isBath(Q2)) * (1.0 - r.a); }
   } else { // the shelves: rows of books with a dark gap over each, and the boards
     float pit = uShelf2.y, v = P.y - uShelf.y, y = v - floor(v / pit) * pit, w = smoothstep(0.4, 1.0, 2.0 * fy / pit), g = mix(cov(y, fy, 0.36, pit - 0.02), 0.17, w), S = abs(gD.x / gD.z); c = mix(vec3(0.74, 0.715, 0.665) * mix(1.0, 1.10, clamp(S * 0.05, 0.0, 1.0)), vec3(0.16), g); if (uEmD.z > 0.5) c = mix(c, vec3(0.50, 0.50, 0.49), emShare(vec2(q.x / L, k + uEmD.w + P.y / H), vec2(max(0.5 * length(vec2(gx.x, gy.x)) / L, 1e-4), max(fy / H, 1e-3))));      // after the last book: empty shelves
     if (v < 0.0 || v > pit * uShelf2.x) c = vec3(0.6); vec2 sc = vec2(uPBay.y, uPBay.w); vec4 r = stop ? pic(tBay, vec2(1.524, P.y - uPBay.z) * sc, vec2(0.0, a.y) * sc, vec2(0.0, b.y) * sc) : pic(tBay, vec2(x - uShelf.z, P.y - uPBay.z) * sc, a * sc, b * sc); c = mix(c, r.rgb, r.a);
