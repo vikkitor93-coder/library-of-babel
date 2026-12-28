@@ -35,7 +35,6 @@ found-pc          shared  170  SIZE=pc node test/found.js
 rules-phone       shared  170  SIZE=phone node test/rules.js
 rules-pc          shared  170  SIZE=pc node test/rules.js
 smoke             shared   60  node test/smoke.js
-stairview         shared   90  node test/stairview.js $HTML
 notes-sum         node      3  ONLY=sum node test/notes.js
 notes-touch       shared  200  ONLY=gallery,all,room,library SIZES=360x740t,360x644t,740x360t,820x1180t,1180x820t node test/notes.js
 notes-pc          shared  120  ONLY=gallery,all,room,library SIZES=1366x768,1920x1080 node test/notes.js

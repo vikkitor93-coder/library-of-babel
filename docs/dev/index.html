@@ -742,6 +742,7 @@ body.infront #toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0p
 #skN{flex:1;min-width:0;padding-left:4px;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ivory)}
 #skBox{display:flex;flex-direction:column;background:var(--grain),linear-gradient(180deg,#f0e7d4,#e9dec7) #ece2cd;color:var(--ink);margin-top:3px;box-shadow:0 10px 26px rgba(10,7,3,.5);overflow:hidden}
 #skOpt{flex:none;display:flex;gap:6px;padding:8px calc(var(--sr) + 10px) 6px calc(var(--sl) + 10px)}#skOpt button{flex:0 1 auto;padding:0 11px;font-size:14px;white-space:nowrap}#rSeek.low #skOpt{display:none}
+#skWord{flex:none;border-top:1px solid var(--line)}#skWord>p{margin:0;padding:10px calc(var(--sr) + 14px) 8px calc(var(--sl) + 14px);font:400 16px/1.4 var(--cond)}#skWord>button{width:100%;min-height:48px;border:0;border-radius:0;display:flex;align-items:center;gap:10px;padding:0 calc(var(--sr) + 12px) 0 calc(var(--sl) + 14px);text-align:left;background:#f8f2e4;color:var(--ink)}#skWord b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 17px/1.3 var(--serif,Georgia,serif)}#skWord span{font:400 15px/1.2 var(--cond)}#skWord i{font:500 15px/1 var(--cond);font-style:normal;color:var(--ox)}
 #skOut{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;outline:0;touch-action:pan-y;border-top:1px solid var(--line)}#skRows{position:relative}
 #skRows>p{margin:0;padding:14px calc(var(--sr) + 14px) 10px calc(var(--sl) + 14px);font:400 16px/1.45 var(--cond);color:var(--mute)}#skRows>#skFinder{margin:0 14px 14px;padding:0 16px}
 #skRows>button[data-i]{position:absolute;left:0;right:0;width:100%;height:58px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;display:flex;align-items:center;gap:10px;padding:0 calc(var(--sr) + 12px) 0 calc(var(--sl) + 14px);text-align:left}#skRows>button:active{background:#e0d3b6}#skRows>button.on{background:#f8f2e4;color:var(--ink);box-shadow:inset 4px 0 0 var(--ox)}
@@ -1023,7 +1024,7 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "a358c5bd92"};
+window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "9604a0eb18"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
@@ -2512,12 +2513,16 @@ const DICT = (function () {
     const arts = dictArts(t, code), s = dictSet(arts, dictMeta(l, ed, k, n, arts.length)), flow = s.flow; delete s.flow;
     return Object.assign({ key: id + '|en', id, lang: 'en', kind: 'dict', fill: 'blank', ed: e, title: e.title, by: '', src: null, arts, mkFlow: () => flow, code }, s);
   }
-  // where a word stands: { id, page, run: [from, to] }, or null. In the common words first. No order is worked out here: the file beside the word's lookup file says in which volume it is
-  async function where(code, word) {
-    if (!byCode.has(code) || !word) return null; const a = (await look(word, code)).entries.find(e => e.mean.length); if (!a) return null;
-    const I = await index(code), n = under(I.keys, key(a.word)); if (n < 0) return null; const x = await piece(code, n), words = [...new Set(x.l.map(l => l.split('\t', 2)).filter(q => q[1][0] !== '>').map(q => q[0]))], j = words.indexOf(a.word); if (j < 0) return null;
-    const q = ((await file(code + '/' + n + 'v.z')).split('\n')[j] || '').split(','), ed = q[1] ? 'c' : 'v', k = +(q[1] || q[0]); if (!k) return null;
-    const id = bookId(code, ed, k), B = await FP.book(id, 'en'), i = B.arts.findIndex(y => y.word === a.word); if (i < 0) return null; const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] };
+  // in which volume of the whole dictionary a word stands, without fetching the volume: { id, ed, k, of, word }, or null. No order is worked out here: the file beside the word's lookup file says
+  // it. In the common words first; ed 'v': in the volumes of all words. a: what look() gave, when the caller has it
+  async function volOf(code, word, a, ed) {
+    const l = byCode.get(code); if (!l || !word) return null; const e = (a || await look(word, code)).entries.find(x => x.mean.length); if (!e) return null;
+    const I = await index(code), n = under(I.keys, key(e.word)); if (n < 0) return null; const x = await piece(code, n), words = [...new Set(x.l.map(q => q.split('\t', 2)).filter(q => q[1][0] !== '>').map(q => q[0]))], j = words.indexOf(e.word); if (j < 0) return null;
+    const q = ((await file(code + '/' + n + 'v.z')).split('\n')[j] || '').split(','), c = q[1] && ed !== 'v' ? 'c' : 'v', k = +(c === 'c' ? q[1] : q[0]); return k ? { id: bookId(code, c, k), ed: c, k, of: c === 'c' ? l.common : l.vols, word: e.word } : null;
+  }
+  // where a word stands: { id, page, run: [from, to] }, or null
+  async function where(code, word, ed) {
+    const v = await volOf(code, word, null, ed); if (!v) return null; const id = v.id, B = await FP.book(id, 'en'), i = B.arts.findIndex(y => y.word === v.word); if (i < 0) return null; const [p, at] = B.spots[i]; return { id, i, page: p, run: [p * 3200 + at, p * 3200 + at + Math.min(38, B.arts[i].show.split(' ')[0].length)] };
   }
   // a volume that was taken from its shelf in the library: known by its title page
   function byTitle(head) {
@@ -2525,7 +2530,7 @@ const DICT = (function () {
   }
   // every volume that may bear this title page: of this version, and of the one before
   function byTitles(head) { const id = byTitle(head); if (!id) return []; return [id].concat(D.old ? id.replace('dict' + D.name + '-', 'dict' + D.old.name + '-') : []).filter(item); }
-  return { item, books, volume, where, byTitle, byTitles, credits: true, look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
+  return { item, books, volume, volOf, where, byTitle, byTitles, credits: true, look, near, many, also, hash, spots, ALSO, key, langs: () => D.langs.map(l => Object.assign({}, l)), has: c => byCode.has(c), parts: PARTS, get kind() { return kindOf(); }, credit: CREDIT, KIND, less, file, index, _: { mem, lines, apart, bare } };
 })();
 if (typeof module !== 'undefined') module.exports = DICT; else window.DICT = DICT;
 
@@ -6525,7 +6530,7 @@ const LOBBY_GI = { sig: "10bbhp3", nv: 168621, V: "7LzXk+NWnu/5O+fA0AIESBA06b2t9
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0', RELEASE = '42';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
+const VERSION = '1.0.0', RELEASE = '41';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8654,8 +8659,8 @@ function render() {
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
   if (camera.fov !== T.fov) { camera.fov = T.fov; camera.updateProjectionMatrix(); }
   // out over the chasm the real gallery gives way to the far view: over one metre, as a fine dither (it was a switch at once, with a metre of hysteresis: a pop of a quarter of the picture)
-  // Beside your own gallery (falling, flying) the real floors over and under you fade by their distance, so the next one comes in softly when you pass a floor (it was a switch of a whole floor). Only then: who stands on the railing stays at one height, and the dither stood there as a pattern of dots
-  const az = Math.abs(camera.position.z), free = SAFE.on || ROOM.keep, rk = free ? 1 : Math.min(1, Math.max(0, az - (railZ() - 6.5))), rg = free || !(pl.falling || st.fly) ? 0 : Math.min(1, Math.max(0, (railZ() - az) / 0.8));
+  // Beside your own gallery (falling, flying) the real floors over and under you fade by their distance, so the next one comes in softly when you pass a floor (it was a switch of a whole floor)
+  const az = Math.abs(camera.position.z), free = SAFE.on || ROOM.keep, rk = free ? 1 : Math.min(1, Math.max(0, az - (railZ() - 6.5))), rg = free ? 0 : Math.min(1, Math.max(0, (railZ() - az) / 0.8));
   LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, LOD.pops ? 1 : 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
   LK.U.uLowY.value = EDGE.any && EDGE.plain && isFinite(EDGE.far.fLo) ? EDGE.far.fLo * G.floorH : -1e9;
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
@@ -9287,9 +9292,9 @@ void main() {
   if (gD.x > 0.0 && uBnd.y < 1e29) { float u = (uBnd.y - o.x) / gD.x; if (u > 0.0 && u < tB) { tB = u; bk = 3.0; } }
   if (gD.y < 0.0 && uBnd.z > -1e29) { float u = (uBnd.z - o.y) / gD.y; if (u > 0.0 && u < tB) { tB = u; bk = 1.0; } }
   if (gD.y > 0.0 && uBnd.w < 1e29) { float u = (uBnd.w - o.y) / gD.y; if (u > 0.0 && u < tB) { tB = u; bk = 2.0; } }
-  float R = uG.z, W = uG.w, L = uG.x, H = uG.y, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0, s = gD.z > 0.0 ? 1.0 : -1.0, side = s, t = 0.0, m = gD.y / abs(gD.z); vec4 rail = vec4(0.0); bool stop = false; float oy = o.y;      // oy: the height at which the ray is first in a gallery: from behind the wall (stairs, rest rooms) that is where it comes through the doorway, not where the eye is
+  float R = uG.z, W = uG.w, L = uG.x, H = uG.y, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0, s = gD.z > 0.0 ? 1.0 : -1.0, side = s, t = 0.0, m = gD.y / abs(gD.z); vec4 rail = vec4(0.0); bool stop = false;
   if (az > R) { // from our own gallery: does the ray end in it?
-    side = so; if (az > W && s != so) oy += gD.y * (so * W - o.z) / gD.z; float k = floor(oy / H), y0 = k * H, tz = (s == so ? so * uShelf.x - o.z : so * R - o.z) / gD.z, ty = gD.y > 1e-7 ? (y0 + H - 0.36 - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30; stop = s == so || ty < tz; if (!stop) side = s;
+    side = so; float k = floor(o.y / H), y0 = k * H, tz = (s == so ? so * uShelf.x - o.z : so * R - o.z) / gD.z, ty = gD.y > 1e-7 ? (y0 + H - 0.36 - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30; stop = s == so || ty < tz; if (!stop) side = s;
   }
   float far = 0.0, xr = 0.0, slab = 0.0, glow = 0.0;      // slab: how much of the pixel is the edge of a floor
   float fn = 0.0, yr = 0.0;      // floors in a pixel, and where it lies in its floor
@@ -9302,7 +9307,7 @@ void main() {
     float ed = m < 0.0 ? band(yr, fn, 0.235 * m / H, 0.0) : band(yr, fn, (-0.06 + 0.07 * m) / H, (-0.06 + 0.235 * m) / H); slab = yy < 0.0 ? rail.a : 0.0; if (!real) { ed = min(ed, 1.0); slab += (1.0 - slab) * ed; rail = mix(rail, vec4(vec3(m < 0.0 ? 0.40 : 0.55), 1.0), ed); }      // the edge of the floor from above or below
   }
   // where it ends in the gallery on that side
-  vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0, k = floor((t > 0.0 ? p.y : oy) / H), y0 = k * H, yc = y0 + H - 0.36, ty = gD.y > 1e-7 ? (yc - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30, tz = stop && s != so ? 1e30 : (side * uShelf.x - o.z) / gD.z; if (tz < t) { tz = (side * W - o.z) / gD.z; if (tz <= t) tz = 1e30; } ty = max(ty, t);      // stop && s != so: it ends on our own floor or ceiling before it gets out over the railing. Between the front of the shelves and the wall of the rest area there is only the wall before one; the shelves' plane lies behind
+  vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0, k = floor((t > 0.0 ? p.y : o.y) / H), y0 = k * H, yc = y0 + H - 0.36, ty = gD.y > 1e-7 ? (yc - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30, tz = stop && s != so ? 1e30 : (side * uShelf.x - o.z) / gD.z; if (tz < t) { tz = (side * W - o.z) / gD.z; if (tz <= t) tz = 1e30; } ty = max(ty, t);      // stop && s != so: it ends on our own floor or ceiling before it gets out over the railing. Between the front of the shelves and the wall of the rest area there is only the wall before one; the shelves' plane lies behind
   bool flat1 = ty < tz; float te = min(flat1 ? ty : tz, 1e6), da = flat1 ? gD.y : gD.z; vec3 q = o + gD * te, gx = te * (gDX - gD * ((flat1 ? gDX.y : gDX.z) / da)), gy = te * (gDY - gD * ((flat1 ? gDY.y : gDY.z) / da));
   float x = mod(q.x, L), xs; if (side > 0.0) x = L - x; vec3 P = vec3(x, q.y - y0, q.z * tn), n = vec3(0.0, 0.0, 1.0), c, add = vec3(0.0), two = vec3(0.0, 1.0, 1.0); xs = x > 0.5 * L ? x - L : x; vec2 a = vec2(tn * gx.x, gx.y), b = vec2(tn * gy.x, gy.y); float fy = 0.5 * length(b) + 0.5 * abs(a.y) + 1e-4;
   if (flat1 && gD.y > 0.0) { vec2 sc = vec2(uPCeil.y, uPCeil.w); c = ceilPic(vec2((x - uPCeil.x) * sc.x, clamp(-P.z - R, 0.02, uShelf.x - R - 0.3) * sc.y), vec2(tn * gx.x, -tn * gx.z) * sc, vec2(tn * gy.x, -tn * gy.z) * sc); float fz = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; { float ks = cov(-P.z, fz, uStrip.x - uStrip.z, uStrip.x + uStrip.z); add = uDay * 0.7 * ks / (1.02 - ks); if (uSee > 0.0) c = stripOff(c, -P.z, fz); } if (stop) { c *= (uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4); two = ownBeams(x, length(vec2(gx.x, gy.x))); } n = vec3(0.0, -1.0, 0.0); }
@@ -16521,7 +16526,7 @@ const SK = { on: false, list: false, q: '', n: 0, parts: [], cur: -1, from: null
   const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
   $('reader').insertAdjacentHTML('beforeend', `<div id="rSeek" class="hidden" role="search" aria-label="Search in this book"><div id="skBar"><div class="a">${ic('find')}<input id="skIn" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search in this book" aria-label="Search in this book"><button type="button" id="skX" aria-label="Close the search">${ic('close')}</button></div>
 <div class="b"><button type="button" id="skBack" class="hidden"></button><span id="skN" role="status"></span><button type="button" id="skL" aria-expanded="false" aria-controls="skBox">List</button><button type="button" id="skUp" aria-label="Previous place">${ic('up')}</button><button type="button" id="skDn" aria-label="Next place">${ic('down')}</button></div></div>
-<div id="skBox" class="hidden"><div id="skOpt"><button type="button" id="skExact" aria-pressed="false">Exact letters</button><button type="button" id="skWords" aria-pressed="false">Whole words</button><button type="button" id="skAll" aria-pressed="false">All volumes</button></div><div id="skOut" tabindex="-1"><div id="skRows"></div></div></div></div>`);
+<div id="skBox" class="hidden"><div id="skWord" class="hidden" aria-live="polite"></div><div id="skOpt"><button type="button" id="skExact" aria-pressed="false">Exact letters</button><button type="button" id="skWords" aria-pressed="false">Whole words</button><button type="button" id="skAll" aria-pressed="false">All volumes</button></div><div id="skOut" tabindex="-1"><div id="skRows"></div></div></div></div>`);
   $('whole').insertAdjacentHTML('beforeend', '<canvas id="wbHits" aria-hidden="true"></canvas>');
 }
 const skEl = $('rSeek'), skCount = n => BM.fmtInt(n) + (n === 1 ? ' place' : ' places');
@@ -16660,6 +16665,32 @@ function skClean() { SK.ver++; skStrip($('flowText'), 'sk'); $('flowText').query
 function skAgain() { if (st.book) { skClean(); skDraw(); } }
 
 // ---------- the line, the list ----------
+// ---------- in a dictionary: the word's own entry, looked for in all of its volumes ----------
+// The places that are counted are those of the open volume (to search the text of them all, every volume would have to be fetched). Where the word itself stands is looked up, which takes a
+// few small files, and said in a line over the list; a tap on it, or Enter, opens that volume at the word
+const skWordOf = b => skDict(b) && typeof DICT !== 'undefined' && DICT.canOpen && DICT.canOpen(b.fb.code) ? b.fb.code : null;
+function skWordShow() {
+  const w = SK.dw, el = $('skWord'); el.classList.toggle('hidden', !w); if (!w) { el.innerHTML = ''; return; }
+  const where = w.v && (w.state === 'here' ? 'This volume' : (w.v.ed === 'c' ? 'Common words, volume ' : 'Volume ') + w.v.k + ' of ' + w.v.of);
+  el.innerHTML = w.v ? `<button type="button" id="skWordGo"><b>${esc(w.v.word)}</b><span>${where}</span><i>Open</i></button>` : `<p>${esc(w.say)}</p>`;
+}
+async function skWordFind(b, text) { // once for a text, a little after the typing stops
+  const code = skWordOf(b), t = text.trim(), sig = code ? code + '|' + b.fb.id + '|' + t : ''; if (!code || !t) { SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); return; } if (sig === SK.dsig) return SK.dp;
+  SK.dsig = sig; SK.dw = null; skWordShow(); const on = () => SK.on && SK.dsig === sig && st.book === b;
+  return SK.dp = (async () => {
+    await new Promise(r => setTimeout(r, 350)); if (!on()) return; let w;
+    try {
+      const a = await DICT.look(t, code), v = a.state === 'ok' ? await DICT.volOf(code, t, a, /-v\d+$/.test(b.fb.id) ? 'v' : '') : null;
+      w = v ? { state: v.id === b.fb.id ? 'here' : 'there', v } : a.state === 'none' ? { state: 'none', say: '\u201c' + t + '\u201d is in no volume of the ' + a.name + ' dictionary.' + (a.near.length ? ' Alike: ' + a.near.slice(0, 5).join(', ') + '.' : '') }
+        : { state: 'away', say: a.say || '\u201c' + t + '\u201d is in the dictionary, but it has no place in a volume.' };
+    } catch (e) { w = { state: 'away', say: 'The other volumes could not be looked at: the net cannot be reached.' }; }
+    if (!on()) return; if (w.state === 'away') SK.dsig = ''; SK.dw = w; skWordShow(); skPaint(); skFit(); skRows();
+  })();
+}
+async function skWordGo() { // the volume with the word, opened at it; one tap leads back
+  const w = SK.dw, b = st.book; if (!w || !w.v || !b) return; const p = readerPage(b), at = RV.on ? Object.assign({ flow: 1, sec: RV.sec }, flowAt(paperTop() + 4)) : {}, trail = (b.trail || []).slice(), code = b.fb.code;
+  skClose(); if (await DICT.open(code, w.v.word, w.v.ed) && st.book && st.book !== b) { st.book.trail.push(Object.assign({ book: b, trail, p }, at)); trailShow(); }
+}
 const skVols = b => b.set && !b.set.dict && b.set.vols.length > 1 ? b.set.vols : null;
 function skOpen(text) {
   const b = st.book; if (!b || SK.moving) return; if (navStack[navStack.length - 1] !== 'reader') { if (!navStack.includes('reader')) return; while (navStack[navStack.length - 1] !== 'reader') goBack(); }
@@ -16671,13 +16702,13 @@ function skHead(on) { // the head under the line is made as high as the line, so
   const h = $('reader').querySelector('.sh-head'), was = h.offsetHeight; h.style.minHeight = on ? $('skBar').offsetHeight - 3 + 'px' : ''; const d = h.offsetHeight - was; if (!d) return; if (RV.on) flowEl.scrollTop += d; else fitPage(); if (SP.on) spreadFit();
 }
 function skClose() { // the marks go; where he is now stays, with "Back to page ..." if he has moved
-  if (!SK.on) return; SK.on = false; SK.sig = ''; SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; const b = st.book, o = SK.from; SK.from = null; if (o && b && readerPage(b) === o.p && b.trail[b.trail.length - 1] === o.t) b.trail.pop();   // he is on that page: nothing to go back to
+  if (!SK.on) return; SK.on = false; SK.sig = SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; const b = st.book, o = SK.from; SK.from = null; if (o && b && readerPage(b) === o.p && b.trail[b.trail.length - 1] === o.t) b.trail.pop();   // he is on that page: nothing to go back to
   if (b) { b.skQ = $('skIn').value; b.sk = null; } $('skIn').value = ''; if (!SK.moving) call('seekEnd', {}).catch(() => { }); if (st.book) trailShow();
 }
 function skBackKey() { if (!SK.on) return false; if (SK.list && SK.cur >= 0) skList(false); else skClose(); return true; }   // Esc, and the phone's back button (play.js, goBack): first the list, then the search
-function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; skClean(); skPaint(); skRows(); }
+function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); skClean(); skPaint(); skRows(); }
 function skPaint() {
-  const n = SK.n, more = SK.busy ? '\u2026' : ''; $('skN').textContent = !SK.q ? '' : SK.cur >= 0 ? BM.fmtInt(SK.cur + 1) + ' of ' + BM.fmtInt(n) + more : n ? skCount(n) + more : SK.busy ? 'Looking\u2026' : 'Not here'; $('skUp').disabled = $('skDn').disabled = !n; $('skL').disabled = false;
+  const n = SK.n, more = SK.busy ? '\u2026' : ''; $('skN').textContent = !SK.q ? '' : SK.cur >= 0 ? BM.fmtInt(SK.cur + 1) + ' of ' + BM.fmtInt(n) + more : n ? skCount(n) + more : SK.busy ? 'Looking\u2026' : !SK.dw ? 'Not here' : SK.dw.state === 'there' ? 'In volume ' + SK.dw.v.k : SK.dw.state === 'none' ? 'In no volume' : 'Not here'; $('skUp').disabled = $('skDn').disabled = !n; $('skL').disabled = false;
   const o = SK.from; $('skBack').classList.toggle('hidden', !o); if (o) { $('skBack').innerHTML = '<svg class="i"><use href="#i-back"/></svg>Page ' + (o.p + 1); $('skBack').setAttribute('aria-label', 'Back to page ' + (o.p + 1)); }
   for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) { $(id).classList.toggle('on', SK[k]); $(id).setAttribute('aria-pressed', SK[k]); }
 }
@@ -16698,12 +16729,13 @@ function skSnip(h) {
 function skFar(h) { const p = h.part, A = p.want || (p.want = []); if (p.snip === null || A.includes(h.i)) return; A.push(h.i); if (A.length > 1) return; setTimeout(async () => { const I = p.want.slice(), r = await call('seek', { key: p.key, around: I.map(i => [p.hits[2 * i], p.hits[2 * i + 1]]) }).catch(() => ({})); if (r.snip) I.forEach((i, n) => { p.snip[i] = r.snip[n]; }); p.want = []; if (r.snip && SK.parts.includes(p)) skRows(); }, 40); }
 function skRows() { // only the rows on the screen are there
   const box = $('skRows'), out = $('skOut'); if (!SK.list) return;
-  if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
+  if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${st.book && skDict(st.book) ? 'the text of this volume' : SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
   const R = SK.ROW, a = Math.max(0, Math.floor(out.scrollTop / R) - 4), z = Math.min(SK.n, Math.ceil((out.scrollTop + out.clientHeight) / R) + 4), raw = !(st.book && st.book.fb); box.style.height = SK.n * R + 'px'; let h = '';
   for (let i = a; i < z; i++) { const q = skAt(i), [x, y, w] = skSnip(q), v = SK.all ? 'Vol. ' + (q.part.k + 1) + ', ' : ''; let before = x.length > 26 ? x.slice(-26) : x; if (before !== x) before = '\u2026' + (raw ? before : before.replace(/^\S{0,9}\s/, '')); const after = w.length < 110 ? w : (raw ? w : w.replace(/\s\S*$/, '')) + '\u2026'; h += `<button type="button" data-i="${i}" class="${i === SK.cur ? 'on' : ''}" style="top:${i * R}px"><span class="t${raw ? ' raw' : ''}">${esc(before)}<b>${esc(y)}</b>${esc(after)}</span><span class="p">${v}p. ${Math.floor(q.s / BM.PAGE) + 1}</span></button>`; }
   box.innerHTML = h;
 }
 $('skOut').addEventListener('scroll', skRows, { passive: true });
+$('skWord').onclick = e => { if (e.target.closest('#skWordGo')) { $('skIn').blur(); skWordGo(); } };
 $('skRows').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'skFinder') { const q = $('skIn').value; skClose(); $('fText').value = q; openSheet('finder'); return; } $('skIn').blur(); skGo(+b.dataset.i); };
 
 // ---------- the search itself ----------
@@ -16711,7 +16743,7 @@ function skRun(ms) { clearTimeout(SK.wait); SK.wait = setTimeout(skNow, ms); }
 async function skNow() {
   const b = st.book, text = $('skIn').value, sig = [text, SK.exact, SK.words, SK.all, SK.k].join('|'); if (sig === SK.sig && SK.q) return;   // the same again: what is found stays, and the place he is at
   const me = ++SK.seq, on = () => SK.on && me === SK.seq && st.book === b; if (!SK.on || !b) return; if (!text.trim()) { skNone(); return; }
-  SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
+  skWordFind(b, text); SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
   const put = () => { if (!on()) return false; SK.parts = parts; SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); SK.cur = SK.here = -1; if (SK.n) { skAgain(); } else skClean(); skPaint(); $('skOut').scrollTop = 0; skRows(); return true; };
   try {
     const cant = frontCant(text).filter(c => /[\p{L}\p{N}]/u.test(c)), H = cant.length ? (await skReady(b), skReal(b, text)) : (await skAsk(b, text)).hits; if (!on()) return; SK.none = cant.length && !H.length ? 'This library has no letter for ' + cant.slice(0, 4).join(' ') + '. On its pages it stands as a question mark.' : '';
@@ -16734,7 +16766,7 @@ async function skVolume(b, k, text) { // another volume of the same set: a found
 }
 // the next place after the page he reads: where the arrows begin
 function skNear() { const H = skHits(), me = SK.parts.find(x => x.k === SK.k); if (!H || !H.length) return 0; const p = readerPage(st.book) * BM.PAGE, i = skFind(H.length / 2, m => H[2 * m] < p); return skIndex(me, i < H.length / 2 ? i : 0); }
-function skStep(d) { if (!SK.n) return; skGo(SK.cur >= 0 ? (SK.cur + d + SK.n) % SK.n : d > 0 ? skNear() : (skNear() - 1 + SK.n) % SK.n); }
+function skStep(d) { if (!SK.n) { if (SK.dw && SK.dw.state === 'there') skWordGo(); return; } skGo(SK.cur >= 0 ? (SK.cur + d + SK.n) % SK.n : d > 0 ? skNear() : (skNear() - 1 + SK.n) % SK.n); }
 async function skGo(i) {
   const h = skAt(i), b = st.book; if (!h || !b) return; if (h.part.k !== SK.k) { skMove(h, i); return; }
   if (!SK.from) skLeave(b); SK.cur = i; SK.here = h.i; skList(false); skPaint(); skShow(h.s);
@@ -16770,7 +16802,7 @@ $('skIn').oninput = () => { if (!SK.list) skList(true); skRun(SK.all ? 450 : 110
 for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) $(id).onclick = () => { SK[k] = !SK[k]; if (k !== 'all') LS.set('seek', { exact: SK.exact, words: SK.words }); skPaint(); skRun(0); };
 Object.assign(SK, LS.get('seek', {}));
 $('skIn').onkeydown = e => {
-  if (e.key === 'Enter') { e.preventDefault(); if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else if (SK.q !== $('skIn').value) { clearTimeout(SK.wait); skNow().then(() => skStep(1)); } else skStep(e.shiftKey ? -1 : 1); }   // a phone: the keyboard goes, the list has the whole screen
+  if (e.key === 'Enter') { e.preventDefault(); const text = $('skIn').value, b = st.book; if (b && skWordOf(b)) { clearTimeout(SK.wait); skNow().then(() => SK.dp).then(() => { if (!SK.on || st.book !== b || $('skIn').value !== text) return; if (SK.dw && SK.dw.state === 'there') { $('skIn').blur(); skWordGo(); } else if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else skStep(e.shiftKey ? -1 : 1); }); } else if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else if (SK.q !== $('skIn').value) { clearTimeout(SK.wait); skNow().then(() => skStep(1)); } else skStep(e.shiftKey ? -1 : 1); }   // a phone: the keyboard goes, the list has the whole screen
   else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skBackKey(); }
 };
 // Ctrl+F belongs to the search only while a book is open (or in your hands, in immersive mode); everywhere else it is the browser's own
@@ -18012,8 +18044,8 @@ const BabelDict = (function () {
   }
   const was = [$('rPrevVol').onclick, $('rNextVol').onclick], turn = (d, i) => e => { const x = st.book && st.book.set; return x && x.dict ? read(x.dict[0], x.dict[1], x.k + 1 + d, { start: true }) : was[i](e); }; $('rNextVol').onclick = turn(1, 1); $('rPrevVol').onclick = turn(-1, 0);
   DICT.canOpen = c => full() && !away() && !!of(c);
-  DICT.open = async (code, word) => {
-    if (!DICT.canOpen(code)) return false; let w; try { w = await withWork('Looking for the word\u2026', () => DICT.where(code, word), 60000); } catch (e) { if (!e.cancelled) toast('The dictionary could not be opened: ' + e.message, 4000); return false; } if (!w) return false;
+  DICT.open = async (code, word, ed) => {
+    if (!DICT.canOpen(code)) return false; let w; try { w = await withWork('Looking for the word\u2026', () => DICT.where(code, word, ed), 60000); } catch (e) { if (!e.cancelled) toast('The dictionary could not be opened: ' + e.message, 4000); return false; } if (!w) return false;
     const d = DICT.item(w.id).dict; if (!await read(code, d.ed, d.k, { page: w.page })) return false; const b = st.book; b.runs = [w.run];
     if (RV.on) { const F = flowMake(b.fb), i = F.blocks.findIndex(x => x.a === w.i); if (i >= 0) { flowSure(secOf(F, i), i); flowTo(i, 0); const x = flowBlock(i); if (x) x.classList.add('dc-hit'); } } else showPage(w.page); return true;
   };
