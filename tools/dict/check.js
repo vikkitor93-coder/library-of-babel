@@ -12,7 +12,7 @@ const read = p => { const old = p[0] === '@', f = path.join(old ? OLD : NEW, old
 global.fetch = async u => { const b = read(u.slice(18)); return b ? { ok: true, status: 200, arrayBuffer: async () => b } : { ok: false, status: 404 }; };
 Object.assign(global, require(path.join(ROOT, 'src', 'front-type.js')), require(path.join(ROOT, 'src', 'dict-book.js'))); const BOOK = require(path.join(ROOT, 'src', 'dict-book.js')), DICT = require(path.join(ROOT, 'src', 'dict.js'));
 const kept = new Map(), FP = global.FP = { book: async id => { let b = kept.get(id); if (!b) kept.set(id, b = await DICT.volume(id)); return b; } };
-let fails = 0; const bad = m => { if (++fails < 80) console.log('FAIL ' + m); }, text = f => zlib.inflateRawSync(fs.readFileSync(f)).toString('utf8');
+let fails = 0; const said = {}; const bad = m => { fails++; const k = m.split(' ')[0]; if ((said[k] = (said[k] || 0) + 1) <= 5) console.log('FAIL ' + m); }, text = f => zlib.inflateRawSync(fs.readFileSync(f)).toString('utf8');
 (async () => {
   for (const f of fs.readdirSync(path.join(NEW, 'a'))) if (!fs.readFileSync(path.join(NEW, 'a', f)).equals(fs.readFileSync(path.join(OLD, 'a', f)))) bad('a/' + f + ' differs');
   for (const l of N.langs) {
