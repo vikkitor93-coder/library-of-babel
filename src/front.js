@@ -26,7 +26,7 @@ const strBytes = s => { const x = new Uint8Array(BM.N); for (let i = 0; i < BM.N
 async function frontKnow(content) {
   let n = 0; for (let i = 0; i < BM.PAGE; i++) if (!content[i]) n++; if (n < 2300) return null; const head = BM.textOf(content, 0, BM.PAGE);
   for (const it of FP.all()) { if (!/^(book|life|own)$/.test(it.kind) || it.kind === 'life' && !FP.life) continue; for (const e of it.ed) try { if (FP.titlePage(it, e) !== head) continue; const B = await FP.book(it.id, e.lang); let i = BM.PAGE; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } }
-  const d = DICT.byTitle(head); if (d) try { const B = await FP.book(d, 'en'); let i = 0; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } return null;
+  for (const d of DICT.byTitles(head)) try { const B = await FP.book(d, 'en'); let i = 0; while (i < BM.N && B.str.charCodeAt(i) - 32 === content[i]) i++; if (i === BM.N) return B; } catch (err) { } return null;
 }
 
 // ---------- the reading view: one column of real letters, drawn from the 410 pages; the page view stays one tap away ----------

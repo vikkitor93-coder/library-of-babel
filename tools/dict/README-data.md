@@ -18,6 +18,8 @@ translations left out; words that stand only in the lists of translations given 
 
 ## Files (all packed with raw deflate, UTF-8)
 - `<code>/<n>.z`: words, one entry a line, parts between tabs: word, kind, Latin letters, sound, meaning, meaning ... or: word, `>`how, base word.
-- `b/<code>/v<k>.z`: volume k as a book: word, Latin letters, kind, meanings. `b/<code>/c<k>.z`: the same for the common words.
+- `b/<code>/v<k>.z`: volume k as a book: word, Latin letters, kind, meanings. `b/<code>/c<k>.z`: the same for the common words. From version 2 on, the entries stand in their
+  language's own order (Unicode CLDR's rules through Node's ICU, Unicode licence: `tools/dict/order.js`), and a line that begins with a tab names the letter they stand under.
+- `<code>/<n>v.z`: for each word with a meaning in `<code>/<n>.z`, in that order, the volume where it stands (all words, then the common ones if it is among them).
 - `<code>/i.z`: `{ keys: [the first key of each file], common, books }`, `<code>/w.z`: the commonest words, `<code>/b.z`: a Bloom filter of the words.
 - `a/<n>.z`: in which languages a word is found. `langs.json`: the languages, their numbers of words, and those that fall short.

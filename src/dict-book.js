@@ -2,7 +2,8 @@
 // Dictionaries as books: the words of one volume -> its 410 pages. No DOM; also loaded by Node (tools/dict/pack.js, which cuts a dictionary into volumes with the same code).
 // A volume's text decides where it stands in the library, so what is made here may never change for a version of the data that is out: change nothing below without a new
 // version of the data (DICT_DATA). test/dict.js holds the sums of some volumes.
-//   dictArts(text, code)   the lines of a volume's file (word, Latin letters, kind, meaning ... between tabs) -> the articles, in their order
+//   dictArts(text, code)   the lines of a volume's file (word, Latin letters, kind, meaning ... between tabs) -> the articles, in their order. From version 2 of the data on, a line
+//                          that begins with a tab names the letter that the articles after it stand under; their order is the file's (tools/dict/order.js). Without such lines: version 1
 //   dictSet(arts, meta)    -> { str, first, last, words, toc, flow, spots }: as frontSet gives them. flow: the reading view, with the real letters. spots: where each article begins
 //   dictFit(arts, from)    how many articles from this one on fill a volume
 // The page: the first and the last word of the page and its number at the top, a rule, two columns of 38 letters; what goes on after the first line of an article stands two letters in.
@@ -41,7 +42,7 @@ const dbKey = head => head.toLowerCase().replace(/[^a-z0-9]+/g, '') || head;
 // the same for the words in brackets after a word of another alphabet, inside a meaning
 const dbSay = (t, code) => /^[ -~]*$/.test(t) ? t : t.normalize('NFC').replace(/([^\0-\u024f\u1e00-\u1eff\u2000-\u206f]) \(([^()",;]+)/g, (m, a, b) => a + ' (' + dbRead(b, code));
 function dictArts(text, code) {
-  const out = []; let a = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1], code); out.push(a = { code, word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
+  const out = []; let a = null, sec = null; for (const l of text.split('\n')) { if (!l) continue; const f = l.split('\t'); if (!f[0]) { sec = f[1]; a = null; continue; } if (!a || a.word !== f[0]) { const head = dbHead(f[0], f[1], code); out.push(a = { code, word: f[0], latin: f[1], head, show: dbWord(f[0], head), key: head ? dbKey(head) : f[0], sec, kinds: [] }); } a.kinds.push([f[2], f.slice(3)]); } return out;
 }
 const dbKinds = (a, fold) => a.kinds.map(([k, m]) => { const n = m.map(fold).filter(Boolean), q = DB_KIND[k]; return (q ? q + ' ' : '') + (n.length > 1 ? n.map((x, i) => (i + 1) + '. ' + x.replace(/[.;]$/, '')).join('; ') : (n[0] || '').replace(/[.;]$/, '')); }).join('. -- ') + '.';
 const dbLetter = k => /^[a-z]/.test(k) ? k[0].toUpperCase() : '0-9';
@@ -57,11 +58,11 @@ function dbLines(a) { // an article in lines of one column
 function dbLay(arts, from, pages, put, at) {
   let p = 0, c = 0, y = 0, was = ''; const next = () => { y = 0; if (++c > 1) { c = 0; p++; } };
   for (let i = from; i < arts.length; i++) {
-    const a = arts[i], L = dbLines(a), s = dbLetter(a.key), sign = s !== was && (s > was || !was), S = { p, c, y };
+    const a = arts[i], L = dbLines(a), s = a.sec != null ? a.sec : dbLetter(a.key), sign = s !== was && (a.sec != null || s > was || !was), S = { p, c, y };
     if (sign) { if (y && y + 5 > DB.ROWS) next(); }
     else if (y && DB.ROWS - y < Math.min(2, L.length)) next();
     const h = sign ? (y ? 3 : 2) : 0; let q = p, d = c, r = y + h; const need = L.length - (DB.ROWS - r); if (need > 0) { const more = Math.ceil(need / DB.ROWS); q = p + ((c + more) >> 1); } if (q >= pages) { void S; return i; }
-    if (sign) { was = s; const t = '- ' + s + ' -'; if (put) put(p, c, y + (y ? 1 : 0), ' '.repeat((DB.W - t.length) >> 1) + t); if (at) at(-1, p, c, y, s, i); y += h; }
+    if (sign) { was = s; const t = '- ' + (/^[ -~]*$/.test(s) ? s : DBO.write(s)) + ' -'; if (put) put(p, c, y + (y ? 1 : 0), ' '.repeat((DB.W - 4 - [...s].length) >> 1) + t); if (at) at(-1, p, c, y, s, i); y += h; }
     if (at) at(i, p, c, y); for (const l of L) { if (y >= DB.ROWS) next(); if (put) put(p, c, y, l); y++; } if (y >= DB.ROWS) next(); void d;
   }
   return arts.length;
@@ -75,15 +76,17 @@ function dictSet(arts, meta) {
   }); if (end < arts.length) throw new Error('too many words for one volume');
   // the words at the head of each page
   const on = new Map(); spots.forEach((s, i) => { const q = on.get(s[0]); if (q) q[1] = i; else on.set(s[0], [i, i]); }); let shown = 0; const out = [], line = s => { if (s.length > 80) throw new Error('a line is too long: ' + s); return s.padEnd(80); }, short = a => { const m = DBO.write(a.word); return m.length <= 32 ? m : a.head.length > 30 ? a.head.slice(0, 27) + '...' : a.head || m.slice(0, dbCut(m, 32)); };
-  const T = DBT.ftTitle(meta), H = dbHow(meta);
+  const T = DBT.ftTitle(meta), H = dbHow(meta, arts.length && arts[0].sec != null);
   for (let p = 0; p < P; p++) { const r = page[p]; if (!r) { for (let y = 0; y < 40; y++) out.push(p === 0 ? line(T[y] || '') : p === 1 ? line(H[y] || '') : blank); continue; }
     const q = on.get(p) || [shown, shown], a = short(arts[q[0]]), b = short(arts[q[1]]), n = String(p + 1); shown = q[1]; let top = a.padEnd((80 - n.length) >> 1) + n; top = top.padEnd(80 - b.length) + b; r.forEach((x, y) => out.push(y === 0 ? line(top) : y === 1 ? '-'.repeat(80) : line(x[0].padEnd(DB.W + DB.GAP) + x[1]))); }
   const str = out.join(''); if (str.length !== 1312000) throw new Error('the volume has ' + str.length + ' letters');
   return { str, toc: toc.length > 1 ? toc : [], first: DB.FIRST, last, words: arts.length, flow: { blocks, pages }, spots };
 }
-function dbHow(meta) { // page 2
+function dbHow(meta, own) { // page 2; own: the words stand in their language's own order
   const mid = t => ' '.repeat(Math.max(0, (80 - t.length) >> 1)) + t, o = ['', '', '', '', mid('HOW TO READ THIS BOOK'), ''], par = t => { let c = ''; for (const w of dbFold(t).split(' ')) { if (c.length + w.length + 1 > 60) { o.push(' '.repeat(10) + c); c = ''; } c += (c ? ' ' : '') + w; } o.push(' '.repeat(10) + c, ''); };
-  par('The words stand in the order of the alphabet, as they are spelled here: spaces, hyphens and accents do not count. At the head of each page stand its first and its last word.');
+  const by = !own ? 'the alphabet, as they are spelled here: spaces, hyphens and accents do not count.' : meta.code === 'zh' ? 'Pinyin, the Latin spelling of how they are said; then of the tones.' : meta.code === 'ja' ? 'the kana, as the words are read; words in Latin letters stand first.'
+    : 'the alphabet of their own language: spaces, hyphens and signs do not count, and a mark or a capital that makes no other letter only decides between words that are else alike.';
+  par('The words stand in the order of ' + by + (own ? ' Each letter has a heading of its own.' : '') + ' At the head of each page stand its first and its last word.');
   par('This library has only the letters of the Latin alphabet, without accents. ' + (meta.latin ? 'The words of this language stand here in letters of their own, spelled in a way that can be turned back letter by letter, and after them how they are read. ' : 'A word with other letters is spelled in a way that can be turned back. ') + 'Such a word stands between braces, a letter for its alphabet before it. Whoever knows the rule sees it in its own letters.');
   par('n. noun, v. verb, adj. adjective, adv. adverb, pron. pronoun, prep. preposition, conj. conjunction, interj. interjection, num. number, det. determiner, phr. phrase, abbr. abbreviation, prop. a proper name.');
   if (meta.about) par(meta.about); for (const c of meta.credits || []) par(c); return o;
@@ -91,7 +94,7 @@ function dbHow(meta) { // page 2
 // what stands on the title page and on page 2 of volume k (from 1) of n. ed: 'c' the common words, 'v' all of them. l: the language as DICT_DATA has it
 function dictMeta(l, ed, k, n, words) {
   const vol = n > 1 ? (ed === 'c' ? 'The common words, volume ' : 'Volume ') + k + ' of ' + n : ed === 'c' ? 'The common words' : '', num = String(words).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return { title: l.name + (l.list ? ' Word List' : ' Dictionary'), by: vol, year: '', credit: 'Words and meanings from Wiktionary, the free dictionary. Licence CC BY-SA 4.0. See page 2.', latin: l.latin,
+  return { code: l.code, title: l.name + (l.list ? ' Word List' : ' Dictionary'), by: vol, year: '', credit: 'Words and meanings from Wiktionary, the free dictionary. Licence CC BY-SA 4.0. See page 2.', latin: l.latin,
     about: (l.code === 'en' ? 'English words, explained in English. ' : l.name + ' words, explained in English. ') + (l.list ? 'A short list, not a dictionary: free sources have only ' + num + ' words of this language.' : 'This volume has ' + num + ' of them.'),
     credits: ['Source: Wiktionary, the free dictionary (wiktionary.org), written by its many contributors' + (l.code === 'en' ? ', in its English and its Simple English edition' : '') + '; October 2026, shortened. Licence: Creative Commons Attribution-ShareAlike 4.0 (creativecommons.org/licenses/by-sa/4.0). This book is under the same licence.']
       .concat((l.src || []).includes(1) ? ['Also: The Intercontinental Dictionary Series, edited by Mary Ritchie Key and Bernard Comrie, 2023 (ids.clld.org), CC BY 4.0.'] : [], (l.src || []).includes(2) ? ['Also: World Loanword Database, edited by Martin Haspelmath and Uri Tadmor, 2009 (wold.clld.org), CC BY 4.0.'] : []) };

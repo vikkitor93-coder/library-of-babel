@@ -10,6 +10,7 @@ front-tales       node      5  node test/front-tales.js
 door-worker       node      5  node test/door-worker.js
 books-worker      node      5  node test/books-worker.js
 dict              node     12  node test/dict.js
+dict-order        node     12  node test/dict-order.js
 ownletters        node      4  node test/ownletters.js
 found-worker      node      5  node test/found-worker.js
 rules-worker      node      5  node test/rules-worker.js
@@ -145,6 +146,7 @@ time-speed        shared   90  ONLY=speed node test/time-speed.js $HTML
 hover             shared   11  node test/hover.js
 npc               shared   31  node test/npc.js
 neck              node      15  node test/neck.js
+people-near       node       40  node test/people-near.js
 npc-throw         shared  120  node test/npc-throw.js $HTML
 book-ragdoll-sum  node     25  ONLY=sum node test/book-ragdoll.js
 book-ragdoll      shared  120  node test/book-ragdoll.js $HTML
