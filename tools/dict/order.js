@@ -102,10 +102,13 @@ function order(code) {
     : (x, y) => rank(x) - rank(y) || x.g - y.g || full.compare(x.a, y.a) || full.compare(x.s, y.s) || full.compare(x.w, y.w) || less(x.w, y.w);
   return { of, cmp, letter };
 }
+const SIGN = /^[\u1d00-\u1d7f\u2c60-\u2c7f\ua720-\ua78a\u0276\u0299\u0262\u029c\u029f\u0274\u0280\u028f\u026a\u0277]/;
 // L: the articles' places in their order. Each letter stands once: the rules sort a few signs elsewhere than their first letter tells (a doubled or an old form, a contraction),
 // and such a place takes the letter it stands among. -> the words that took another letter
 function once(L) {
   const moved = [];
+  // small capitals and other signs of phonetics and old manuscripts are no letter of any of these alphabets: no heading of their own
+  L.forEach((o, i) => { if (!SIGN.test(o.sec)) return; let j = i - 1; while (j >= 0 && (SIGN.test(L[j].sec) || L[j].sec === '0-9')) j--; if (j < 0) { j = i + 1; while (j < L.length && SIGN.test(L[j].sec)) j++; } if (j >= 0 && j < L.length) { moved.push(o.w + ' ' + o.sec + ' -> ' + L[j].sec); o.sec = L[j].sec; } });
   for (;;) {
     const R = []; L.forEach((o, i) => { const r = R[R.length - 1]; if (r && r.sec === o.sec) r.n++; else R.push({ sec: o.sec, i, n: 1 }); });
     const last = new Map(); let a = -1, b = -1; R.forEach((r, j) => { const i = last.get(r.sec); if (i !== undefined && (a < 0 || j - i < b - a)) { a = i; b = j; } last.set(r.sec, j); });

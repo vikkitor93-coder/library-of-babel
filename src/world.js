@@ -15,17 +15,18 @@ const TEXSIZE = Object.assign({ books: [1024, 96], balusters: [512, 128], rules:
 function baseTex(name, o) {
   if (TX[name]) return TX[name].t;
   const [w, h] = TEXSIZE[name] || (name.startsWith('text:') ? [512, 128] : [256, 256]);
-  const c = document.createElement('canvas'); c.width = w; c.height = h; drawTex(name, c.getContext('2d'), w, h, o);
-  const t = new THREE.CanvasTexture(c); t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; drawTex(name, keptPen(c), w, h, o);
+  const t = new THREE.CanvasTexture(pixelsOf(c)); t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   TX[name] = { c, t, name }; return t;
 }
+function texAgain(x) { drawTex(x.name, keptPen(x.c), x.c.width, x.c.height); x.t.image = pixelsOf(x.c); x.t.needsUpdate = true; }
 let texMinute = -1;
 let texDay = -1, texT = 0;
 function updateDynamicTex(all) { // the clock once a minute, but only while one is in sight (all: before the far view takes its picture); the sign once a day
-  const m = Math.floor(st.time), d = Math.floor(st.time / 1440), go = n => { const x = TX[n]; if (x) { drawTex(n, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; } };
+  const m = Math.floor(st.time), d = Math.floor(st.time / 1440), go = n => { const x = TX[n]; if (x) texAgain(x); };
   if (d !== texDay && TX.daysign) { texDay = d; go('daysign'); } if (m !== texMinute && (all || CULL.clock || !CULL.on || SAFE.on || (mirrorR && mirrorR.visible)) && !(BabelTime.quick && !all && performance.now() - texT < 100)) { texMinute = m; texT = performance.now(); go('clock'); }
 }
-function redrawAllTex() { texDay = texMinute = -1;  Object.values(TX).forEach(x => { drawTex(x.name, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; }); }
+function redrawAllTex() { texDay = texMinute = -1;  Object.values(TX).forEach(texAgain); }
 // ---------- geometry ----------
 const { boxG, merge, uvScale, stepCount } = GEO;
 // effective size and segment-local position (gallery side 0) after anchor and fit
@@ -174,7 +175,7 @@ const REP_THIN = { thin: 0.08 }, REP_RAIL = { reach: 'rail' };
 function repTick() {
   if (!REP.list.length || !lib) return;
   const L = G.segLen, H = G.floorH, side = sideOf(st.z), rr = LK.repR || REP.R, soft = REP.soft && !SAFE.on, M = soft ? REP.M : 0, NF = soft ? REP.NF : 0;
-  LK.U.uRep.value.set(st.x, ROOM.out ? 0 : rr, side, st.y); LK.U.uRepF.value.set(soft ? 1 / REP.NF : 1e6, soft ? 1 / REP.FF : 1e6, soft ? Math.min(REP.END, REAL.SR * L - 1.5) : 1e9, 1 / REP.EF); { const f = railFrom(rr); LK.U.uRailB.value.set(soft ? f : 1e9, 1 / railOver(f)); }
+  LK.U.uRep.value.set(st.x, ROOM.out ? 0 : rr, side, st.y); LK.U.uRepF.value.set(soft ? 1 / REP.NF : 1e6, soft ? 1 / REP.FF : 1e6, soft ? Math.min(REP.END, REAL.SR * L - 1.5) : 1e9, Math.max(1, camera.zoom || 1) / REP.EF); /* as wide on the screen through the glass as without it: a lamp's light on the ceiling would else be full of the dither's dots */ { const f = railFrom(rr); LK.U.uRailB.value.set(soft ? f : 1e9, 1 / railOver(f)); }
   const key = Math.round(st.x / 0.8) + '|' + Math.round(st.y / 0.8) + '|' + side + '|' + EDGE.key + '|' + rr + ROOM.out + soft + repReach(REP_THIN, 0, rr) + '|' + repReach(REP_RAIL, 0, rr); if (key === REP.key) return; REP.key = key;
   for (const q of REP.list) {
     const a = q.mesh.instanceMatrix.array, r = q.repeat; let n = 0;

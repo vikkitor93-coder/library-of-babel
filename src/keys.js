@@ -4,6 +4,11 @@
 // Several players can share one device: each has a "slot". The first one's slot is '' and uses the old names, so nothing old is moved.
 // This runs first of all (before the front page and the store): all storage names come from here.
 // =====================================================================
+// Canvases. When the graphics chip is taken away (memory, a stop of its driver), every 2D canvas of a browser is empty afterwards, also one with willReadFrequently: a picture made from it is black.
+// Arrays and unpacked pictures stay. So a texture is never made from a canvas but from its pixels (pixelsOf), and a canvas that is kept (a strip of letters, a sheet that is drawn on again and again)
+// is drawn anew when its pen comes back (penBack). keptPen: the pen of a canvas whose pixels are read, so that reading does not have to wait for the chip
+const keptPen = c => c.getContext('2d', { willReadFrequently: true }), pixelsOf = c => { const g = keptPen(c); return g && g.getImageData ? g.getImageData(0, 0, c.width, c.height) : c; };
+const penBack = (c, again) => { if (c.addEventListener) c.addEventListener('contextrestored', again); };
 window.BabelKeys = (function () {
   'use strict';
   // localStorage, without the 'babel.look2.' in front. A name ending in * stands for every name that begins so
