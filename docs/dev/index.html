@@ -13304,7 +13304,7 @@ function* npcPlans(near) { // near: only what one needs to know about the books 
 function* npcSteps() {
   if (!NPC.parts || !lib || npcGone() || NPC.demo) return; yield* npcPlans(); camera.position.set(st.x, st.y + pl.eye, st.z); camera.rotation.set(st.pitch, st.yaw, 0);
   const time = npcTime(); npcReset(false); NPC.blank = true; NPC.dirty = false; NPC.lastSync = performance.now(); yield; yield* npcSyncSteps(time); yield;      // as npcRender does it after a jump, but a room and then a person at a time
-  yield* npcPoses(time);
+  yield* npcPoses(time); yield* npcBodies();
   const was = NEAR.first; for (let i = 0; i < 40; i++) { NEAR.one = true; try { npcRender(); } finally { NEAR.one = false; } if (NPC.hold) NPC.group.visible = false; yield; if (!NEAR.more) break; } NEAR.first = was;
 }
 // Somebody waited for the library, so it was shown without its people: they are made now, and when everything of theirs is there they come in together, softly
@@ -13312,11 +13312,12 @@ async function npcLater() {
   NPC.hold = true; LK.U.uPAll.value = 0; await inPieces(npcShapes(), 'world', null, 'npcShapes'); npcRebuild(); NPC.group.visible = false; FARP.mesh.visible = false;      /* the far figures: out of the picture while their shader is made, or the next frame stands still waiting for it */ const l = []; { const q = PN.ready && nearSlot(); if (q && !q.e) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3)); q.m.geometry = g; } }
   NPC.group.traverse(m => { if (m.material) l.push(m); }); l.push(FARP.mesh); try { await shaderAsk(l); await breath('world'); await useOnce(FARP.mesh); } finally { FARP.mesh.visible = true; } await breath('world'); await inPieces(npcSteps(), 'world', null, 'npcSteps'); await inPieces(useSteps(NPC.group), 'world', null, 'useSteps'); NPC.hold = false; NPC.fadeT = performance.now();
 }
+function* npcBodies() { const l = PN.ready && !NEAR.off ? NPC.list.filter(e => e.posed && (e.wx - st.x) ** 2 + (e.wy - st.y) ** 2 + (e.wz - st.z) ** 2 < NEAR.in * NEAR.in && !NEAR.cache.has(e.p)).slice(0, NEAR.max) : []; for (const e of l) if (!NEAR.cache.has(e.p)) yield* npcBodySteps(e.p); }   // the bodies of those close by, a small piece at a time
 function* npcPoses(time) { for (const e of NPC.list) e.stale = true; NPC.lastTime = time; for (const e of NPC.list) { const dx = e.wx - st.x, dy = e.wy - st.y, dz = e.wz - st.z; if (!e.stale || npcFloorGone(e, st.y)) continue; poseEntry(e, time, dx * dx + 4 * dy * dy + dz * dz < 900); yield; } }
 // He comes back into the library after a while elsewhere (through the lobby's door): everybody has gone on meanwhile. Worked out while the picture goes dark; what is left then comes in the first pictures
 function* npcAgain() {
   if (!NPC.parts || !lib || npcGone() || NPC.demo || NPC.hold) return; if (!NPC.cur || NPC.cur.segRef !== st.seg || NPC.cur.floorRef !== st.floor || !NPC.built || NPC.dirty || NPC.full) { yield* npcSteps(); return; }
-  const time = npcTime(); for (const e of NPC.list) { npcFind(e.p, time); approxPos(e, time); } yield; yield* npcPoses(time); for (let i = 0; i < 14; i++) { NEAR.one = true; NEAR.first = false; try { npcRender(); } finally { NEAR.one = false; } yield; if (!NEAR.more) break; }
+  const time = npcTime(); for (const e of NPC.list) { npcFind(e.p, time); approxPos(e, time); } yield; yield* npcPoses(time); yield* npcBodies(); for (let i = 0; i < 14; i++) { NEAR.one = true; NEAR.first = false; try { npcRender(); } finally { NEAR.one = false; } yield; if (!NEAR.more) break; }
 }
 /*@dev*/ window.BabelPeopleSteps = { today: near => { runAll(npcPlans(near)); }, all: () => { runAll(npcSteps()); }, later: () => npcLater(), at: m => { NPC.frozen = true; NPC.frozenAt = st.time = m; } }; /*@/dev*/      // for test/hours.js
 function* npcShapes() { // the pieces everybody is made of (npcGeo): kept once they are made
@@ -13332,7 +13333,7 @@ function npcRender() {
   if (!step || !B || NPC.full || B.sr !== SR || B.fr !== FR || B.sig !== npcSig() || B.demo !== NPC.demo || Math.abs(NPC.dsi + step[0]) > 40 || Math.abs(NPC.dfi + step[1]) > 40) { const same = !!step && NPC.demo === (B && B.demo); npcReset(same); NPC.blank = !same; NPC.dirty = true; }
   else if (step[0] || step[1]) { NPC.dsi += step[0]; NPC.dfi += step[1]; NPC.dirty = true; }
   // while falling, floors stream past every few frames: refill the rooms at most once a second (the shift keeps the rest in place)
-  if (NPC.dirty && !(pl.falling && performance.now() - (NPC.lastSync || 0) < 1000)) { NPC.dirty = false; NPC.lastSync = performance.now(); if (NPC.blank || NPC.had || NPC.demo || pl.falling) npcSync(time); else NPC.job = npcSyncSteps(time); }   // walking over into the next segment: the new rooms fill one after the other, far from here
+  if (NPC.dirty && !(pl.falling && performance.now() - (NPC.lastSync || 0) < 1000)) { NPC.dirty = false; NPC.lastSync = performance.now(); if (NPC.blank || NPC.had || NPC.demo || pl.falling || !step || !(step[0] || step[1])) npcSync(time); else NPC.job = npcSyncSteps(time); }   // walking over into the next segment: the new rooms fill one after the other, far from here
   if (NPC.job) { const t = performance.now(); do { if (NPC.job.next().done) { NPC.job = null; break; } } while (performance.now() - t < 1.5); }
   // the slots were filled around an earlier segment/floor: shift the meshes instead of re-posing everyone
   // one shift for both reasons: slots filled around an earlier anchor, and a fall that has not moved the anchor yet (play.js fallQ)
