@@ -96,7 +96,7 @@ async function gdGo(ch, it) {
   else if (g.lib) { ok = await gdLibrary(); if (ok) { settleAnchor(); ok = await gdBefore(g.lib); updateHud(true); } ring = 'thing'; }
   else if (g.view) { ok = await gdLibrary(); const v = LK.tour.find(x => x.view === g.view); if (ok && v) { const s = sideOf(st.z), p = v.pos; st.x = s ? G.segLen - p[0] : p[0]; st.z = s ? -p[1] : p[1]; st.y = 0.03; st.yaw = p[2] + (s ? Math.PI : 0); st.pitch = p[3]; ensureSafe(); updateHud(true); } ring = '#stairs'; }
   else if (g.lob != null || g.gal) { ok = await gdLobby(g.lob, g.gal); ring = g.on || 'thing'; }
-  else if (g.menu) { if (front) { if (!await gdLibrary()) ok = false; } if (ok) { $('bMenu').click(); ring = g.menu; } }
+  else if (g.menu) { if (front) { if (!await gdLibrary()) ok = false; } if (ok) { BabelMenu.see(g.menu); ring = g.menu; } }
   else if (g.paint) { BabelPaint.open(); ring = g.paint; }
   else if (g.book) { ok = !!(st.book || await gdBook()); if (ok && g.book === '#rNext' && RV.on) easySet(false); if (ok && g.then) { await click(g.book); ring = g.then; } else ring = g.book; if (ok) await gdWait(() => gdSeen(ring), 4000); }
   else if (g.press) { if (front && g.press === '#bMap') openMap(); else if (g.press === '#bFind') openSheet('finder'); else $(g.press.slice(1)).click(); if (g.then) await click(g.then); ring = g.see; }
@@ -127,6 +127,6 @@ LDP.guide2 = (g, P) => {
   if (gdCan(e)) pgBox(g, P, 26, 402, 100, 26, GUIDE.words.show, () => { ledClose(true); gdGo(C.id, e.id); }, -1, 14); const I = gdList(C), i = I.indexOf(e); if (I[i + 1]) pgBox(g, P, 176, 402, 100, 26, GUIDE.words.next, () => { L.it = I[i + 1].id; ledRefresh(P.page); ledRefresh(P.page - 1); }, 1, 14);
 };
 {
-  const m = document.createElement('button'); m.type = 'button'; m.id = 'bGuide'; m.className = 'big2'; m.innerHTML = '<b>' + GUIDE.words.menu + '</b><span>' + GUIDE.words.menuSay + '</span>'; m.onclick = () => gdOpen(); $('bFront').after(m);   // the one entry in the menu
+  $('bGuide').onclick = () => gdOpen();   // the one entry in the menu
 }
 window.BabelGuide = { open: gdOpen, up: gdUpOne, show: gdGo, steps: () => stepsStart(0), GUIDE, GSIGN, GD, search: gdSearch, can: gdCan };
