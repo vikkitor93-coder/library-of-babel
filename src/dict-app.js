@@ -21,8 +21,8 @@ const BabelDict = (function () {
   }
   const was = [$('rPrevVol').onclick, $('rNextVol').onclick], turn = (d, i) => e => { const x = st.book && st.book.set; return x && x.dict ? read(x.dict[0], x.dict[1], x.k + 1 + d, { start: true }) : was[i](e); }; $('rNextVol').onclick = turn(1, 1); $('rPrevVol').onclick = turn(-1, 0);
   DICT.canOpen = c => full() && !away() && !!of(c);
-  DICT.open = async (code, word, ed) => {
-    if (!DICT.canOpen(code)) return false; let w; try { w = await withWork('Looking for the word\u2026', () => DICT.where(code, word, ed), 60000); } catch (e) { if (!e.cancelled) toast('The dictionary could not be opened: ' + e.message, 4000); return false; } if (!w) return false;
+  DICT.open = async (code, word) => {
+    if (!DICT.canOpen(code)) return false; let w; try { w = await withWork('Looking for the word\u2026', () => DICT.where(code, word), 60000); } catch (e) { if (!e.cancelled) toast('The dictionary could not be opened: ' + e.message, 4000); return false; } if (!w) return false;
     const d = DICT.item(w.id).dict; if (!await read(code, d.ed, d.k, { page: w.page })) return false; const b = st.book; b.runs = [w.run];
     if (RV.on) { const F = flowMake(b.fb), i = F.blocks.findIndex(x => x.a === w.i); if (i >= 0) { flowSure(secOf(F, i), i); flowTo(i, 0); const x = flowBlock(i); if (x) x.classList.add('dc-hit'); } } else showPage(w.page); return true;
   };

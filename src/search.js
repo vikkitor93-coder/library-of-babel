@@ -8,7 +8,7 @@ const SK = { on: false, list: false, q: '', n: 0, parts: [], cur: -1, from: null
   const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
   $('reader').insertAdjacentHTML('beforeend', `<div id="rSeek" class="hidden" role="search" aria-label="Search in this book"><div id="skBar"><div class="a">${ic('find')}<input id="skIn" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search in this book" aria-label="Search in this book"><button type="button" id="skX" aria-label="Close the search">${ic('close')}</button></div>
 <div class="b"><button type="button" id="skBack" class="hidden"></button><span id="skN" role="status"></span><button type="button" id="skL" aria-expanded="false" aria-controls="skBox">List</button><button type="button" id="skUp" aria-label="Previous place">${ic('up')}</button><button type="button" id="skDn" aria-label="Next place">${ic('down')}</button></div></div>
-<div id="skBox" class="hidden"><div id="skWord" class="hidden" aria-live="polite"></div><div id="skOpt"><button type="button" id="skExact" aria-pressed="false">Exact letters</button><button type="button" id="skWords" aria-pressed="false">Whole words</button><button type="button" id="skAll" aria-pressed="false">All volumes</button></div><div id="skOut" tabindex="-1"><div id="skRows"></div></div></div></div>`);
+<div id="skBox" class="hidden"><div id="skOpt"><button type="button" id="skExact" aria-pressed="false">Exact letters</button><button type="button" id="skWords" aria-pressed="false">Whole words</button><button type="button" id="skAll" aria-pressed="false">All volumes</button></div><div id="skOut" tabindex="-1"><div id="skRows"></div></div></div></div>`);
   $('whole').insertAdjacentHTML('beforeend', '<canvas id="wbHits" aria-hidden="true"></canvas>');
 }
 const skEl = $('rSeek'), skCount = n => BM.fmtInt(n) + (n === 1 ? ' place' : ' places');
@@ -147,32 +147,6 @@ function skClean() { SK.ver++; skStrip($('flowText'), 'sk'); $('flowText').query
 function skAgain() { if (st.book) { skClean(); skDraw(); } }
 
 // ---------- the line, the list ----------
-// ---------- in a dictionary: the word's own entry, looked for in all of its volumes ----------
-// The places that are counted are those of the open volume (to search the text of them all, every volume would have to be fetched). Where the word itself stands is looked up, which takes a
-// few small files, and said in a line over the list; a tap on it, or Enter, opens that volume at the word
-const skWordOf = b => skDict(b) && typeof DICT !== 'undefined' && DICT.canOpen && DICT.canOpen(b.fb.code) ? b.fb.code : null;
-function skWordShow() {
-  const w = SK.dw, el = $('skWord'); el.classList.toggle('hidden', !w); if (!w) { el.innerHTML = ''; return; }
-  const where = w.v && (w.state === 'here' ? 'This volume' : (w.v.ed === 'c' ? 'Common words, volume ' : 'Volume ') + w.v.k + ' of ' + w.v.of);
-  el.innerHTML = w.v ? `<button type="button" id="skWordGo"><b>${esc(w.v.word)}</b><span>${where}</span><i>Open</i></button>` : `<p>${esc(w.say)}</p>`;
-}
-async function skWordFind(b, text) { // once for a text, a little after the typing stops
-  const code = skWordOf(b), t = text.trim(), sig = code ? code + '|' + b.fb.id + '|' + t : ''; if (!code || !t) { SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); return; } if (sig === SK.dsig) return SK.dp;
-  SK.dsig = sig; SK.dw = null; skWordShow(); const on = () => SK.on && SK.dsig === sig && st.book === b;
-  return SK.dp = (async () => {
-    await new Promise(r => setTimeout(r, 350)); if (!on()) return; let w;
-    try {
-      const a = await DICT.look(t, code), v = a.state === 'ok' ? await DICT.volOf(code, t, a, /-v\d+$/.test(b.fb.id) ? 'v' : '') : null;
-      w = v ? { state: v.id === b.fb.id ? 'here' : 'there', v } : a.state === 'none' ? { state: 'none', say: '\u201c' + t + '\u201d is in no volume of the ' + a.name + ' dictionary.' + (a.near.length ? ' Alike: ' + a.near.slice(0, 5).join(', ') + '.' : '') }
-        : { state: 'away', say: a.say || '\u201c' + t + '\u201d is in the dictionary, but it has no place in a volume.' };
-    } catch (e) { w = { state: 'away', say: 'The other volumes could not be looked at: the net cannot be reached.' }; }
-    if (!on()) return; if (w.state === 'away') SK.dsig = ''; SK.dw = w; skWordShow(); skPaint(); skFit(); skRows();
-  })();
-}
-async function skWordGo() { // the volume with the word, opened at it; one tap leads back
-  const w = SK.dw, b = st.book; if (!w || !w.v || !b) return; const p = readerPage(b), at = RV.on ? Object.assign({ flow: 1, sec: RV.sec }, flowAt(paperTop() + 4)) : {}, trail = (b.trail || []).slice(), code = b.fb.code;
-  skClose(); if (await DICT.open(code, w.v.word, w.v.ed) && st.book && st.book !== b) { st.book.trail.push(Object.assign({ book: b, trail, p }, at)); trailShow(); }
-}
 const skVols = b => b.set && !b.set.dict && b.set.vols.length > 1 ? b.set.vols : null;
 function skOpen(text) {
   const b = st.book; if (!b || SK.moving) return; if (navStack[navStack.length - 1] !== 'reader') { if (!navStack.includes('reader')) return; while (navStack[navStack.length - 1] !== 'reader') goBack(); }
@@ -184,13 +158,13 @@ function skHead(on) { // the head under the line is made as high as the line, so
   const h = $('reader').querySelector('.sh-head'), was = h.offsetHeight; h.style.minHeight = on ? $('skBar').offsetHeight - 3 + 'px' : ''; const d = h.offsetHeight - was; if (!d) return; if (RV.on) flowEl.scrollTop += d; else fitPage(); if (SP.on) spreadFit();
 }
 function skClose() { // the marks go; where he is now stays, with "Back to page ..." if he has moved
-  if (!SK.on) return; SK.on = false; SK.sig = SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; const b = st.book, o = SK.from; SK.from = null; if (o && b && readerPage(b) === o.p && b.trail[b.trail.length - 1] === o.t) b.trail.pop();   // he is on that page: nothing to go back to
+  if (!SK.on) return; SK.on = false; SK.sig = ''; SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; const b = st.book, o = SK.from; SK.from = null; if (o && b && readerPage(b) === o.p && b.trail[b.trail.length - 1] === o.t) b.trail.pop();   // he is on that page: nothing to go back to
   if (b) { b.skQ = $('skIn').value; b.sk = null; } $('skIn').value = ''; if (!SK.moving) call('seekEnd', {}).catch(() => { }); if (st.book) trailShow();
 }
 function skBackKey() { if (!SK.on) return false; if (SK.list && SK.cur >= 0) skList(false); else skClose(); return true; }   // Esc, and the phone's back button (play.js, goBack): first the list, then the search
-function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); skClean(); skPaint(); skRows(); }
+function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; skClean(); skPaint(); skRows(); }
 function skPaint() {
-  const n = SK.n, more = SK.busy ? '\u2026' : ''; $('skN').textContent = !SK.q ? '' : SK.cur >= 0 ? BM.fmtInt(SK.cur + 1) + ' of ' + BM.fmtInt(n) + more : n ? skCount(n) + more : SK.busy ? 'Looking\u2026' : !SK.dw ? 'Not here' : SK.dw.state === 'there' ? 'In volume ' + SK.dw.v.k : SK.dw.state === 'none' ? 'In no volume' : 'Not here'; $('skUp').disabled = $('skDn').disabled = !n; $('skL').disabled = false;
+  const n = SK.n, more = SK.busy ? '\u2026' : ''; $('skN').textContent = !SK.q ? '' : SK.cur >= 0 ? BM.fmtInt(SK.cur + 1) + ' of ' + BM.fmtInt(n) + more : n ? skCount(n) + more : SK.busy ? 'Looking\u2026' : 'Not here'; $('skUp').disabled = $('skDn').disabled = !n; $('skL').disabled = false;
   const o = SK.from; $('skBack').classList.toggle('hidden', !o); if (o) { $('skBack').innerHTML = '<svg class="i"><use href="#i-back"/></svg>Page ' + (o.p + 1); $('skBack').setAttribute('aria-label', 'Back to page ' + (o.p + 1)); }
   for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) { $(id).classList.toggle('on', SK[k]); $(id).setAttribute('aria-pressed', SK[k]); }
 }
@@ -211,13 +185,12 @@ function skSnip(h) {
 function skFar(h) { const p = h.part, A = p.want || (p.want = []); if (p.snip === null || A.includes(h.i)) return; A.push(h.i); if (A.length > 1) return; setTimeout(async () => { const I = p.want.slice(), r = await call('seek', { key: p.key, around: I.map(i => [p.hits[2 * i], p.hits[2 * i + 1]]) }).catch(() => ({})); if (r.snip) I.forEach((i, n) => { p.snip[i] = r.snip[n]; }); p.want = []; if (r.snip && SK.parts.includes(p)) skRows(); }, 40); }
 function skRows() { // only the rows on the screen are there
   const box = $('skRows'), out = $('skOut'); if (!SK.list) return;
-  if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${st.book && skDict(st.book) ? 'the text of this volume' : SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
+  if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
   const R = SK.ROW, a = Math.max(0, Math.floor(out.scrollTop / R) - 4), z = Math.min(SK.n, Math.ceil((out.scrollTop + out.clientHeight) / R) + 4), raw = !(st.book && st.book.fb); box.style.height = SK.n * R + 'px'; let h = '';
   for (let i = a; i < z; i++) { const q = skAt(i), [x, y, w] = skSnip(q), v = SK.all ? 'Vol. ' + (q.part.k + 1) + ', ' : ''; let before = x.length > 26 ? x.slice(-26) : x; if (before !== x) before = '\u2026' + (raw ? before : before.replace(/^\S{0,9}\s/, '')); const after = w.length < 110 ? w : (raw ? w : w.replace(/\s\S*$/, '')) + '\u2026'; h += `<button type="button" data-i="${i}" class="${i === SK.cur ? 'on' : ''}" style="top:${i * R}px"><span class="t${raw ? ' raw' : ''}">${esc(before)}<b>${esc(y)}</b>${esc(after)}</span><span class="p">${v}p. ${Math.floor(q.s / BM.PAGE) + 1}</span></button>`; }
   box.innerHTML = h;
 }
 $('skOut').addEventListener('scroll', skRows, { passive: true });
-$('skWord').onclick = e => { if (e.target.closest('#skWordGo')) { $('skIn').blur(); skWordGo(); } };
 $('skRows').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'skFinder') { const q = $('skIn').value; skClose(); $('fText').value = q; openSheet('finder'); return; } $('skIn').blur(); skGo(+b.dataset.i); };
 
 // ---------- the search itself ----------
@@ -225,7 +198,7 @@ function skRun(ms) { clearTimeout(SK.wait); SK.wait = setTimeout(skNow, ms); }
 async function skNow() {
   const b = st.book, text = $('skIn').value, sig = [text, SK.exact, SK.words, SK.all, SK.k].join('|'); if (sig === SK.sig && SK.q) return;   // the same again: what is found stays, and the place he is at
   const me = ++SK.seq, on = () => SK.on && me === SK.seq && st.book === b; if (!SK.on || !b) return; if (!text.trim()) { skNone(); return; }
-  skWordFind(b, text); SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
+  SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
   const put = () => { if (!on()) return false; SK.parts = parts; SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); SK.cur = SK.here = -1; if (SK.n) { skAgain(); } else skClean(); skPaint(); $('skOut').scrollTop = 0; skRows(); return true; };
   try {
     const cant = frontCant(text).filter(c => /[\p{L}\p{N}]/u.test(c)), H = cant.length ? (await skReady(b), skReal(b, text)) : (await skAsk(b, text)).hits; if (!on()) return; SK.none = cant.length && !H.length ? 'This library has no letter for ' + cant.slice(0, 4).join(' ') + '. On its pages it stands as a question mark.' : '';
@@ -248,7 +221,7 @@ async function skVolume(b, k, text) { // another volume of the same set: a found
 }
 // the next place after the page he reads: where the arrows begin
 function skNear() { const H = skHits(), me = SK.parts.find(x => x.k === SK.k); if (!H || !H.length) return 0; const p = readerPage(st.book) * BM.PAGE, i = skFind(H.length / 2, m => H[2 * m] < p); return skIndex(me, i < H.length / 2 ? i : 0); }
-function skStep(d) { if (!SK.n) { if (SK.dw && SK.dw.state === 'there') skWordGo(); return; } skGo(SK.cur >= 0 ? (SK.cur + d + SK.n) % SK.n : d > 0 ? skNear() : (skNear() - 1 + SK.n) % SK.n); }
+function skStep(d) { if (!SK.n) return; skGo(SK.cur >= 0 ? (SK.cur + d + SK.n) % SK.n : d > 0 ? skNear() : (skNear() - 1 + SK.n) % SK.n); }
 async function skGo(i) {
   const h = skAt(i), b = st.book; if (!h || !b) return; if (h.part.k !== SK.k) { skMove(h, i); return; }
   if (!SK.from) skLeave(b); SK.cur = i; SK.here = h.i; skList(false); skPaint(); skShow(h.s);
@@ -284,7 +257,7 @@ $('skIn').oninput = () => { if (!SK.list) skList(true); skRun(SK.all ? 450 : 110
 for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) $(id).onclick = () => { SK[k] = !SK[k]; if (k !== 'all') LS.set('seek', { exact: SK.exact, words: SK.words }); skPaint(); skRun(0); };
 Object.assign(SK, LS.get('seek', {}));
 $('skIn').onkeydown = e => {
-  if (e.key === 'Enter') { e.preventDefault(); const text = $('skIn').value, b = st.book; if (b && skWordOf(b)) { clearTimeout(SK.wait); skNow().then(() => SK.dp).then(() => { if (!SK.on || st.book !== b || $('skIn').value !== text) return; if (SK.dw && SK.dw.state === 'there') { $('skIn').blur(); skWordGo(); } else if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else skStep(e.shiftKey ? -1 : 1); }); } else if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else if (SK.q !== $('skIn').value) { clearTimeout(SK.wait); skNow().then(() => skStep(1)); } else skStep(e.shiftKey ? -1 : 1); }   // a phone: the keyboard goes, the list has the whole screen
+  if (e.key === 'Enter') { e.preventDefault(); if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else if (SK.q !== $('skIn').value) { clearTimeout(SK.wait); skNow().then(() => skStep(1)); } else skStep(e.shiftKey ? -1 : 1); }   // a phone: the keyboard goes, the list has the whole screen
   else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skBackKey(); }
 };
 // Ctrl+F belongs to the search only while a book is open (or in your hands, in immersive mode); everywhere else it is the browser's own

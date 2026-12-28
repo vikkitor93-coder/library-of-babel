@@ -17,10 +17,10 @@
 ^src/(shell\.html|ledger-pages\.js|lobby\.js|play\.js) : guide
 ^src/notes\.js$                         : notes titles lobbyclick body-say mp-first lens ui hover
 ^src/lobby\.js$                        : lobby lobbyclick notes
-^src/lobby-(geo|gi|draw)\.js$          : sharp-own lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
+^src/lobby-(geo|gi|draw)\.js$          : sharp-letters sharp-own lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
 ^src/lobby-(bake|edit)\.js$            : lobby-phone-gep lobby-pc-gep lobby-mirror
 ^src/hang\.js$                          : sharp-own hang gif-gallery paint-share paint-import
-^src/(lobby-sharp|letterpic|flipbook|gal)\.js$ : sharp
+^src/(lobby-sharp|letterpic|flipbook|gal)\.js$ : sharp-letters sharp
 ^src/lobby-wall\.js$                   : sharp lobby-phone-gep lobby-pc-gep gif-gallery paint-share hang
 ^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp body-cost body-proto lobby-mirror
 ^src/lobby-mp\.js$                     : mp body-proto body-say notes
