@@ -854,15 +854,20 @@ function cleanCode(value) {
 }
 
 // Plain one-line text, at most max characters. null: not text, too long, or a link.
-function cleanText(value, max) {
+function plainText(value, max, form = "NFKC") {
   if (typeof value !== "string" || value.length > max * 4) return null;
   const text = value
-    .normalize("NFKC")
+    .normalize(form)
     .replace(/\s+/g, " ")
     .replace(/[\p{C}\u115f\u1160\u2800\u3164\uffa0]/gu, "")
     .replace(/(\p{M}{2})\p{M}+/gu, "$1")
     .trim();
-  if ([...text].length > max) return null;
+  return [...text].length > max ? null : text;
+}
+
+function cleanText(value, max) {
+  const text = plainText(value, max);
+  if (text === null) return null;
   if (/:\/\/|www\.|https?:|mailto:|@|[\p{L}\p{N}-]\.\p{L}{2,}|[\p{L}\p{N}-]\u3002[a-z]{2,}|\d{1,3}(\.\d{1,3}){3}/iu.test(text)) return null;
   return text;
 }
@@ -1057,6 +1062,7 @@ async function ownerCall(path, request, env) {
   if (path === "/owner/fact" && method === "POST") return foundAct(request, env);
   if (path === "/owner/fswitch" && method === "POST") return foundSwitch(request, env);
   if (path === "/owner/fadd" && method === "POST") return foundAdd(request, env);
+  if (path === "/owner/board") return ruleBoard(request, env);
   if (path === "/owner/visits") return visitsOwner(request, env);
   if (path === "/owner/names" && method === "GET") return namesDesk(env);
   if (path === "/owner/nact" && method === "POST") return nameAct(request, env);
@@ -1219,7 +1225,7 @@ async function act(request, env) {
 //
 // A second value "fo" is written by the owner only: { v, once: { kind: shown at
 // once }, gone: { id: when it was refused or removed }, block: { a name for books
-// that nobody may use: when } }. A visitor's change made
+// that nobody may use: when }, rule: { h, l, at } }. A visitor's change made
 // from an old copy of "fb" can therefore not bring back what the owner took away,
 // nor turn a switch. What is gone keeps only its id, so that it comes back through
 // the owner. Other changes made at the same moment in two places can lose one (no
@@ -1260,7 +1266,7 @@ const newer = (mine, stored) => (mine && mine.v > stored.v ? mine : stored);
 // What the owner has decided about books sent in and about names.
 async function readOwn(env, maxAge = 0) {
   if (ownerCopy && Date.now() - ownerCopy.read < maxAge) return ownerCopy.own;
-  const stored = { v: 0, once: {}, gone: {}, block: {}, ...(await env.SHARES.get("fo", { type: "json" })) };
+  const stored = { v: 0, once: {}, gone: {}, block: {}, rule: null, ...(await env.SHARES.get("fo", { type: "json" })) };
   const own = newer(ownerCopy && ownerCopy.own, stored);
   ownerCopy = { own, read: Date.now() };
   return own;
@@ -1269,8 +1275,8 @@ async function readOwn(env, maxAge = 0) {
 async function readBoard(env, maxAge = 0) {
   const now = Date.now();
   if (boardCopy && now - boardCopy.read < maxAge) return boardCopy.board;
-  const [list, { v, once, gone, block }] = await Promise.all([env.SHARES.get("fb", { type: "json" }), readOwn(env)]);
-  const board = { ...newer(boardCopy && boardCopy.board, list || { v: 0, day: "", sent: 0, list: [] }), ownerV: v, once, gone, block };
+  const [list, { v, once, gone, block, rule }] = await Promise.all([env.SHARES.get("fb", { type: "json" }), readOwn(env)]);
+  const board = { ...newer(boardCopy && boardCopy.board, list || { v: 0, day: "", sent: 0, list: [] }), ownerV: v, once, gone, block, rule };
   board.list = board.list.filter((e) => !(gone[e.id] >= (e.at || 0)));
   boardCopy = { board, read: now };
   return board;
@@ -1284,13 +1290,13 @@ function changeBoard(env, change) {
     const { answer, save, own } = await change(board);
     if (own) {
       board.ownerV = Math.max(Date.now(), board.ownerV + 1);
-      const mine = { v: board.ownerV, once: board.once, gone: board.gone, block: board.block };
+      const mine = { v: board.ownerV, once: board.once, gone: board.gone, block: board.block, rule: board.rule };
       await patient(() => env.SHARES.put("fo", JSON.stringify(mine)));
       ownerCopy = { own: mine, read: Date.now() };
     }
     if (save) {
       board.v = Math.max(Date.now(), board.v + 1);
-      const { ownerV, once, gone, block, ...kept } = board;
+      const { ownerV, once, gone, block, rule, ...kept } = board;
       await patient(() => env.SHARES.put("fb", JSON.stringify(kept)));
     }
     if (own || save) boardCopy = { board, read: Date.now() };
@@ -1316,7 +1322,10 @@ async function foundList(env, cors) {
   const board = await readBoard(env, 30000);
   const list = inOrder(board.list.filter((e) => e.state === "shown")).map(publicEntry);
   const { name, ...once } = onceFor(board); // (the names' switch is not about books)
-  const response = json(200, { v: board.v, once, list }, cors);
+  // What the owner wrote on the rule board comes along with the list, which every
+  // page asks for once a visit: no call and no reading of the store of its own.
+  const rule = board.rule && (board.rule.h || board.rule.l.length) ? { rule: { h: board.rule.h, l: board.rule.l } } : {};
+  const response = json(200, { v: board.v, once, list, ...rule }, cors);
   response.headers.set("Cache-Control", "public, max-age=60");
   return response;
 }
@@ -1608,6 +1617,32 @@ async function foundAct(request, env) {
       }
     }
     return ok;
+  });
+}
+
+// The rule board in the library: a heading and a few short lines, plain text, from
+// the owner only. It stands in "fo" ("rule": h heading, l lines, at when it was put
+// up or made blank), so it costs one write for each change and nothing to read.
+// The same limits stand in the page (src/ruleboard.js), which draws it.
+const RULE_HEAD = 30;
+const RULE_LINE = 40;
+const RULE_LINES = 10;
+
+async function ruleBoard(request, env) {
+  const limits = { head: RULE_HEAD, line: RULE_LINE, lines: RULE_LINES };
+  if (request.method === "GET") return json(200, { h: "", l: [], at: 0, ...(await readOwn(env)).rule, limits }, {});
+  if (request.method !== "POST") return json(405, { error: "method" }, { Allow: "GET, POST" });
+  const body = await readJson(request, 4000);
+  if (!body || typeof body.h !== "string" || !Array.isArray(body.l) || body.l.length > RULE_LINES) return json(400, { error: "bad_data" }, {});
+  const h = plainText(body.h, RULE_HEAD, "NFC");
+  const lines = body.l.map((x) => plainText(x, RULE_LINE, "NFC"));
+  if (h === null || lines.includes(null)) return json(400, { error: "bad_rule" }, {});
+  const l = lines.filter(Boolean);
+  return changeBoard(env, async (board) => {
+    const was = { h: "", l: [], at: 0, ...board.rule };
+    if (was.h === h && JSON.stringify(was.l) === JSON.stringify(l)) return { answer: json(200, { ...was, limits }, {}) };
+    board.rule = { h, l, at: Date.now() };
+    return { own: true, answer: json(200, { ...board.rule, limits }, {}) };
   });
 }
 
@@ -2888,8 +2923,9 @@ css.textContent = [
   ".top{display:flex;gap:8px;margin:0 0 12px}.top button{flex:1}",
   ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;align-items:start}",
   ".grid .card{margin:0}",
-  "input,select{display:block;width:100%;min-height:44px;margin-top:8px;padding:6px 8px;font:400 16px/1.2 var(--mono);background:#fffcf4;color:var(--ink);border:1px solid #b7a47c;border-radius:2px}",
+  "input,select,textarea{display:block;resize:vertical;width:100%;min-height:44px;margin-top:8px;padding:6px 8px;font:400 16px/1.2 var(--mono);background:#fffcf4;color:var(--ink);border:1px solid #b7a47c;border-radius:2px}",
   "canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#17130f;border-radius:2px}",
+  "canvas.board{max-width:340px;margin:10px auto 0;aspect-ratio:878/1090;object-fit:fill;background:#ece9e3;border:5px solid #9a9b98}",
   ".title{font:500 16px/1.3 var(--cond);margin-top:8px;overflow-wrap:anywhere}",
   ".row{display:flex;gap:8px;margin-top:8px}.row button{flex:1}",
   ".new{display:inline-block;margin-right:6px;padding:0 6px;border-radius:3px;background:var(--ox);color:var(--ivory);font-size:12px}",
@@ -2984,6 +3020,53 @@ function fload() {
   return call("flist").then(function (r) { return r.json(); }).then(floadInto).catch(function () { fsay.textContent = "Not read."; });
 }
 
+// The rule board: what hangs on it in every rest area. The picture is drawn by the
+// page itself (BabelRuleBoard), so it is the board as it will look.
+var bsec = el("div", "sec"), bnow = el("div", "info"), bhead = el("input"), btext = el("textarea"), bcount = el("div", "info"), bpic = el("canvas"), bnone = el("div", "info", "No picture: this page is older than the board."), brow = el("div", "row"), bput = btn("Put it up"), bblank = btn("Make it blank");
+var RULE = window.BabelRuleBoard, bmax = { head: 30, line: 40, lines: 10 }, bhung = null, btouched = false;
+bsec.dataset.sec = "board"; bnow.setAttribute("role", "status"); bhead.placeholder = "Heading"; bhead.setAttribute("aria-label", "Heading of the board"); bhead.autocomplete = "off";
+btext.placeholder = "One rule on each line"; btext.setAttribute("aria-label", "Lines of the board"); btext.rows = 5;
+bpic.className = "board"; bpic.setAttribute("role", "img"); bpic.setAttribute("aria-label", "The board as it will look"); bpic.hidden = !RULE; bnone.hidden = !!RULE;
+brow.append(bput, bblank);
+bsec.append(el("h3", "", "Rule board"), bnow, bhead, btext, bcount, bpic, bnone, brow);
+function btyped() {
+  return { h: bhead.value.replace(/\s+/g, " ").trim(), l: btext.value.split(/\r?\n/).map(function (s) { return s.replace(/\s+/g, " ").trim(); }).filter(Boolean) };
+}
+function bdraw() {
+  var v = btyped(), size = function (s) { return Array.from(s.normalize("NFC")).length; }, bad = "";
+  var long = v.l.findIndex(function (s) { return size(s) > bmax.line; });
+  if (size(v.h) > bmax.head) bad = "The heading is " + (size(v.h) - bmax.head) + " letters too long.";
+  else if (long >= 0) bad = "Line " + (long + 1) + " is " + (size(v.l[long]) - bmax.line) + " letters too long.";
+  else if (v.l.length > bmax.lines) bad = "Too many lines: " + bmax.lines + " at most.";
+  bcount.textContent = bad || "Up to " + bmax.lines + " lines of " + bmax.line + " letters. " + v.l.length + " written.";
+  bcount.className = bad ? "info warn" : "info";
+  bput.dataset.no = bad || !v.h && !v.l.length ? "1" : ""; bput.disabled = busy || !!bput.dataset.no;
+  if (!bad && RULE) RULE.paint(bpic, v);
+}
+bhead.oninput = btext.oninput = function () { btouched = true; bdraw(); };
+function bshow(d) {
+  bhung = d; if (d.limits) bmax = d.limits;
+  var when = d.at ? new Date(d.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "", full = d.h || d.l.length;
+  bnow.textContent = full ? "Hangs now, since " + when + ": " + [d.h].concat(d.l).filter(Boolean).join(" / ") : when ? "The board is blank since " + when + "." : "The board is blank.";
+  if (!btouched) { bhead.value = d.h; btext.value = d.l.join("\n"); }
+  bblank.dataset.no = full ? "" : "1"; bdraw();
+}
+function bsend(v) {
+  run(function () {
+    return call("board", v).then(function (r) { return r.json(); }).then(function (d) {
+      btouched = false; if (RULE) RULE.take(d.h || d.l.length ? { h: d.h, l: d.l } : null);
+    });
+  });
+}
+bput.onclick = function () { bsend(btyped()); };
+bblank.onclick = function () {
+  if (!bblank.dataset.sure) { bblank.dataset.sure = "1"; bblank.textContent = "Tap again"; setTimeout(function () { delete bblank.dataset.sure; bblank.textContent = "Make it blank"; }, 3000); return; }
+  bsend({ h: "", l: [] });
+};
+function bload() {
+  return call("board").then(function (r) { return r.json(); }).then(bshow).catch(function () { bnow.textContent = "Not read."; });
+}
+
 // Names for books: what visitors have called their books.
 var nsec = el("div", "sec"), nsay = el("div", "info"), nswitch = btn("", "wide"), nblock = el("input"), nblockgo = btn("Block this name", "wide"), nlists = el("div"), namesOnce = true;
 nblock.placeholder = "A name to block"; nblock.setAttribute("aria-label", "A name to block"); nblock.autocomplete = "off";
@@ -3039,6 +3122,7 @@ lim.append(el("h3", "", "Free limits today"), reset, source, bars, problems,
 desk.append(top, say, mode, rebuild);
 lists.forEach(function (l) { desk.append(l.h, l.grid); });
 desk.append(el("h4"), fsec, flists, fform);
+desk.append(el("h4"), bsec);
 desk.append(el("h4"), nsec, nlists);
 desk.append(el("h4"), lim);
 rebuild.hidden = true; mark.hidden = true;
@@ -3070,7 +3154,7 @@ sheet.shut = lock;
 lockB.onclick = lock;
 ender = setTimeout(lock, o.lasts);
 
-var WHY = { bad_field: "A field was not accepted. Addresses are not taken in titles, lines or names.", not_shown: "Only for what is shown.", full: "The free daily limit is used up.", busy: "The store is busy. Try again.", wait: "Wait two minutes after the last change, then rebuild.",
+var WHY = { bad_rule: "The heading or a line is too long.", bad_field: "A field was not accepted. Addresses are not taken in titles, lines or names.", not_shown: "Only for what is shown.", full: "The free daily limit is used up.", busy: "The store is busy. Try again.", wait: "Wait two minutes after the last change, then rebuild.",
   gone: "That painting was already refused or removed.", wall_full: "The wall is full. Remove something first." };
 
 function call(path, data) {
@@ -3159,7 +3243,7 @@ function load() {
     mark.textContent = "Mark all " + fresh + " NEW as seen";
     rebuild.hidden = !data.wrong;
     say.textContent = data.wrong ? "The wall does not match the saved paintings (" + data.wrong + "). Rebuild it." : "";
-  }).then(function () { nload(); return fload(); });
+  }).then(function () { nload(); return Promise.all([bload(), fload()]); });
 }
 
 var resetAt = 0, skew = 0, reading = false;
@@ -3215,7 +3299,7 @@ function run(first) {
   say.textContent = "Working...";
   (first ? first().then(load, function (e) { return load().then(function () { throw e; }); }) : load()).catch(function (e) { say.textContent = e.message; }).then(function () {
     busy = false;
-    all().forEach(function (b) { b.disabled = false; });
+    all().forEach(function (b) { b.disabled = !!b.dataset.no; });
   });
 }
 refresh.onclick = function () { run(); };

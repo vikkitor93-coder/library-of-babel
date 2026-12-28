@@ -56,13 +56,13 @@ const BabelRuleBoard = window.BabelRuleBoard = (function () {
 
   // ---------- on the wall ----------
   // the kept picture of a view that stands still, and the picture of the other side of the chasm, are made again
-  const seen = () => { TX.rules.t.needsUpdate = true; STILL.kept = false; STILL.dyn = ''; FAR.restMin = -1; };
+  const seen = () => { TX.rules.t.image = pixelsOf(TX.rules.c); TX.rules.t.needsUpdate = true; STILL.kept = false; STILL.dyn = ''; FAR.restMin = -1; };
   function hang() {
     clearTimeout(fading); TEXSIZE.rules = [side(), side()]; const x = TX.rules; if (!x) return; const c = x.c, g = c.getContext('2d'), n = side();
     const near = scene3 && !FP.on && !LOB.on && document.visibilityState === 'visible' && Math.abs(st.x - 0.8) < 9;   // somebody may be looking: letters come in softly, in a few steps
     if (!near) { c.width = c.height = n; draw(g, n, n, cur); seen(); return; }
     const old = document.createElement('canvas'), neu = document.createElement('canvas'); old.width = old.height = neu.width = neu.height = 1024;
-    old.getContext('2d').drawImage(c, 0, 0, 1024, 1024); draw(neu.getContext('2d'), 1024, 1024, cur); c.width = c.height = 1024; let k = 0;
+    keptPen(old).drawImage(c, 0, 0, 1024, 1024); draw(keptPen(neu), 1024, 1024, cur); c.width = c.height = 1024; let k = 0;
     (function step() { k++; g.globalAlpha = 1; g.drawImage(old, 0, 0); g.globalAlpha = k / 6; g.drawImage(neu, 0, 0); g.globalAlpha = 1; seen(); if (k < 6) fading = setTimeout(step, 110); })();
   }
   // ---------- in the menu: the same words, and no such card while the board is empty ----------

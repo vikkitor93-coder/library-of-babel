@@ -207,9 +207,9 @@ const _bm = new THREE.Matrix4(), _bo = new THREE.Matrix4().makeTranslation(0, -B
 function setBook(set, i, x, y, z, q) { _bm.compose(_c1.set(x, y, z), q, _one).multiply(_bo).toArray(set.at.array, i * 16); }
 // the soft dark edge under a book that lies on the floor (without it the book seems to float)
 function shadeMesh(cap) {
-  const W = BSZ[0] * 2 + 0.12, D = BSZ[2] * 2 + 0.12, c = document.createElement('canvas'), w = c.width = 48, h = c.height = 64, g = c.getContext('2d'), im = g.createImageData(w, h);
+  const W = BSZ[0] * 2 + 0.12, D = BSZ[2] * 2 + 0.12, c = document.createElement('canvas'), w = c.width = 48, h = c.height = 64, g = keptPen(c), im = g.createImageData(w, h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const d = Math.min(1, Math.hypot(Math.max(0, Math.abs((i + 0.5) / w - 0.5) * W - BSZ[0]), Math.max(0, Math.abs((j + 0.5) / h - 0.5) * D - BSZ[2])) / 0.055); im.data[(j * w + i) * 4 + 3] = 150 * (1 - d) * (1 - d); }
-  g.putImageData(im, 0, 0); const mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: new THREE.CanvasTexture(c), polygonOffset: true, polygonOffsetFactor: -0.6, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '' });
+  g.putImageData(im, 0, 0); const mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: new THREE.CanvasTexture(pixelsOf(c)), polygonOffset: true, polygonOffsetFactor: -0.6, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '' });
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), mt, cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.raycast = () => { }; return m;
 }
 function shadeAt(x, y, z, ry, w, d) { const b = y - BH, H = G.floorH, up = b - Math.round(b / H) * H, m = LOOSE.shade; if (Math.abs(up) > 0.05 || m.count >= m.instanceMatrix.count) return; m.setMatrixAt(m.count++, _bm.compose(_c1.set(x, b + 0.003, z), flatQ(ry, 1, _q1), w ? _c2.set(w, 1, d || 1) : _one)); }
@@ -285,8 +285,8 @@ function slotGlow(now) {
     const p = bookPoint(b.side, b.shelf, b.vol, b.ds, b.df), d = Math.hypot(p.x - st.x, p.y - st.y - pl.eye, p.z - st.z); k = Math.max(0, Math.min(1, (8 - d) / 1.5));
     if (k > 0) {
       if (!SLOT.m) { // a warm light deep in the empty place, with a faint shine around it
-        const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'), id = g.createImageData(128, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const X = (x - 63.5) / 128 * 0.27, Y = (y - 63.5) / 128 * 0.54, v = Math.max(0, Math.abs(Y) - 0.11) / 0.05, r = Math.hypot(X / 0.12, Math.max(0, Math.abs(Y) - 0.12) / 0.14), a = Math.exp(-X * X / 1.3e-4 - v * v) + 0.13 * Math.max(0, 1 - r) ** 2, i = (y * 128 + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = 255; id.data[i + 3] = Math.min(1, a) * 255; } g.putImageData(id, 0, 0);
-        SLOT.m = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.54), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0xffdfae, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); SLOT.m.raycast = () => { }; SLOT.m.renderOrder = 4; scene.add(SLOT.m); }
+        const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = keptPen(c), id = g.createImageData(128, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const X = (x - 63.5) / 128 * 0.27, Y = (y - 63.5) / 128 * 0.54, v = Math.max(0, Math.abs(Y) - 0.11) / 0.05, r = Math.hypot(X / 0.12, Math.max(0, Math.abs(Y) - 0.12) / 0.14), a = Math.exp(-X * X / 1.3e-4 - v * v) + 0.13 * Math.max(0, 1 - r) ** 2, i = (y * 128 + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = 255; id.data[i + 3] = Math.min(1, a) * 255; } g.putImageData(id, 0, 0);
+        SLOT.m = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.54), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pixelsOf(c)), color: 0xffdfae, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); SLOT.m.raycast = () => { }; SLOT.m.renderOrder = 4; scene.add(SLOT.m); }
       const s = b.side ? -1 : 1; SLOT.m.position.set(p.x, p.y - 0.005, p.z - s * 0.036); SLOT.m.rotation.y = b.side ? Math.PI : 0; SLOT.m.material.opacity = k * (0.42 + 0.10 * Math.sin(now * 0.0025));
     }
   }

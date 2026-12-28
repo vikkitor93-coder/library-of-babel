@@ -25,7 +25,7 @@ function lkNoiseCanvas(n, seed, oct) { // tileable value noise 0..1
   for (let i = 0; i < out.length; i++) out[i] /= sum; return out;
 }
 function lkStandIn(name) {
-  const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), id = g.createImageData(n, n), d = id.data;
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = keptPen(c), id = g.createImageData(n, n), d = id.data;
   const put = f => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = f(x, y), i = (y * n + x) * 4; d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; d[i + 3] = 255; } g.putImageData(id, 0, 0); };
   if (name === 'marble' || name === 'marbleDark') {
     const a = lkNoiseCanvas(n, 5, 6), b = lkNoiseCanvas(n, 9, 4), dark = name === 'marbleDark';
@@ -36,7 +36,7 @@ function lkStandIn(name) {
   else if (name === 'weave') { const a = lkNoiseCanvas(n, 21, 3); put((x, y) => { const u = Math.sin(x / n * 6.283 * 32), v = Math.sin(y / n * 6.283 * 32); return [128 + u * 60, 128 + v * 60, 205 + (u * v) * 24 + a[y * n + x] * 20]; }); }
   else if (name === 'noise') { const a = lkNoiseCanvas(n, 31, 2), b = lkNoiseCanvas(n, 32, 5), e = lkNoiseCanvas(n, 33, 7); put((x, y) => { const i = y * n + x; return [a[i] * 255, b[i] * 255, e[i] * 255]; }); }
   else put(() => /N$/.test(name) ? [128, 128, 255] : [255, 255, 255]);
-  return c;
+  return id;
 }
 // which images there are, how they repeat
 const LKIMG = { marble: 1, marbleDark: 1, carpet: 1, leather: 1, weave: 1, noise: 1, tiles: 1, tilesN: 1, plasterN: 1, brassN: 1 };
@@ -62,7 +62,7 @@ async function lkSlopes(im) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const id = g.getImageData(0, 0, w, h), d = id.data, z = new Uint8Array(w * h);
   for (let i = 0; i < z.length; i++) z[i] = d[i * 4]; const cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
   for (let y = 0; y < h; y++) { if (y % 48 === 47) await startPause(); const u = (y ? y - 1 : h - 1) * w, l = (y < h - 1 ? y + 1 : 0) * w, r = y * w; for (let x = 0; x < w; x++) { const i = (r + x) * 4; d[i] = cl(128 - (z[r + (x < w - 1 ? x + 1 : 0)] - z[r + (x ? x - 1 : w - 1)]) * 0.55); d[i + 1] = cl(128 - (z[u + x] - z[l + x]) * 0.55); d[i + 2] = z[r + x]; } }
-  g.putImageData(id, 0, 0); return c;
+  return id;
 }
 
 // ---------- finishes ----------
@@ -962,7 +962,7 @@ function stillKey(scn, cam) { // true: all numbers behind the building's picture
   let k = STILL.key, n = 0, same = true; const put = v => { if (n >= k.length) { const q = new Float64Array(n * 2 + 64); q.set(k); k = STILL.key = q; same = false; } if (k[n] !== v) { k[n] = v; same = false; } n++; };
   const val = v => { if (v == null) put(-1); else if (typeof v === 'number') put(v); else if (typeof v === 'boolean') put(v ? 1 : 0); else if (v.isTexture) { put(v.id); put(v.version); } else if (v.elements) v.elements.forEach(put); else if (Array.isArray(v)) v.forEach(val); else if (v.x != null) { put(v.x); put(v.y); if (v.z != null) put(v.z); if (v.w != null) put(v.w); } };
   cam.updateMatrixWorld(); cam.matrixWorld.elements.forEach(put); cam.projectionMatrix.elements.forEach(put); if (!same) return false;   // in motion the rest need not be looked at
-  put(lkSizeV.x); put(lkSizeV.y); put(POST.made); put(LK.q.ns || 1); put(LK.q.uq); put(LK.matVer); put(FAR.shots); put(FAR.mesh ? FAR.mesh.material.id : 0); put(MATC.size); put(lib.id);
+  put(lkSizeV.x); put(lkSizeV.y); put(POST.made); put(Math.min(LK.q.ns || 1, FAR.rays || 99)); put(LK.q.uq); put(LK.matVer); put(FAR.shots); put(FAR.mesh ? FAR.mesh.material.id : 0); put(MATC.size); put(lib.id);
   const U = FAR.U || LK.U; for (const q in U) if (!stillOwn.has(q)) val(U[q].value);
   for (const m of lib.children) { put(m.visible ? m.count : 0); if (m.isInstancedMesh) put(m.instanceMatrix.version); }
   if (FAR.occ) put(FAR.occ.instanceMatrix.version); put(FAR.mesh && FAR.mesh.visible ? 1 : 0); if (n !== STILL.n) { STILL.n = n; same = false; } return same;

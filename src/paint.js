@@ -176,9 +176,9 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     inked();
   }
   // on the screen the characters have the ink of all picture views (letterpic.js), and from afar each is as dark as that ink really is
-  let strip = null; function inked() { const p = BabelLetters.print(BabelLetters.ink), c = document.createElement('canvas'), n = 95 * BW; c.width = n; c.height = BH; const g = c.getContext('2d'), d = g.createImageData(n, BH); for (let i = 0; i < 95; i++) for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const o = (y * n + i * BW + x) * 4; d.data[o] = 35; d.data[o + 1] = 27; d.data[o + 2] = 19; d.data[o + 3] = p.small[(i * BH + y) * BW + x]; } g.putImageData(d, 0, 0); strip = c; dens = Uint8Array.from(p.dens, v => Math.round(v * 255)); atlases.clear(); }
+  let strip = null; function inked() { const p = BabelLetters.print(BabelLetters.ink), c = document.createElement('canvas'), n = 95 * BW; c.width = n; c.height = BH; const g = keptPen(c), d = g.createImageData(n, BH); for (let i = 0; i < 95; i++) for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const o = (y * n + i * BW + x) * 4; d.data[o] = 35; d.data[o + 1] = 27; d.data[o + 2] = 19; d.data[o + 3] = p.small[(i * BH + y) * BW + x]; } g.putImageData(d, 0, 0); penBack(c, () => { g.putImageData(d, 0, 0); atlases.clear(); blockImg = null; }); strip = c; dens = Uint8Array.from(p.dens, v => Math.round(v * 255)); atlases.clear(); }
   BabelLetters.watchers.add(() => { if (!big) return; inked(); for (const t of D.tiles.values()) t.stale = true; if (view) view.all(); });
-  function atlas(w) { let a = atlases.get(w); if (!a) { a = document.createElement('canvas'); a.width = w * 95; a.height = w * 2; const g = a.getContext('2d'); g.imageSmoothingQuality = 'high'; for (let i = 1; i < 95; i++) g.drawImage(strip, i * BW, 0, BW, BH, i * w, 0, w, w * 2); if (atlases.size > 6) atlases.clear(); atlases.set(w, a); } return a; }
+  function atlas(w) { let a = atlases.get(w); if (!a) { a = document.createElement('canvas'); a.width = w * 95; a.height = w * 2; const g = keptPen(a); g.imageSmoothingQuality = 'high'; for (let i = 1; i < 95; i++) g.drawImage(strip, i * BW, 0, BW, BH, i * w, 0, w, w * 2); if (atlases.size > 6) atlases.clear(); atlases.set(w, a); } return a; }
 
   // ---------- a surface: nx x ny pages; a page is made when something is put on it ----------
   const surface = (nx, ny) => ({ nx, ny, tiles: new Map() }), pkey = (px, py) => py * 512 + px;
@@ -197,7 +197,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   function makeView(box, surf, opt) {
     opt = opt || {};
     const cv = document.createElement('canvas'), over = document.createElement('canvas'); cv.className = 'ptv'; over.className = 'ptv pto'; box.prepend(cv, over); const far = BabelLetters.layer(box); let flat = null;   // far: under both
-    const g = cv.getContext('2d'), og = over.getContext('2d'), V = { cv, k: 0.5, x: 0, y: 0, fit: true, lines: true, letters: false };
+    for (const c of [cv, over]) penBack(c, () => V.all()); const g = cv.getContext('2d'), og = over.getContext('2d'), V = { cv, k: 0.5, x: 0, y: 0, fit: true, lines: true, letters: false };
     let raf = 0, all = true; const cells = new Set();
     const size = () => ({ W: surf().nx * PC * CW, H: surf().ny * PL * CH });
     const fitK = () => { const { W, H } = size(); return Math.min((cv.clientWidth - 6) / W, (cv.clientHeight - 6) / H); };
@@ -477,7 +477,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     const x = V.x + place.gx * CW * V.k, y = V.y + place.gy * CH * V.k, cw = CW * V.k, ch = CH * V.k, W = V.cv.clientWidth, H = V.cv.clientHeight, dpr = window.devicePixelRatio || 1;
     g.fillStyle = 'rgba(232,203,147,.35)'; g.fillRect(x, y, place.w * cw, place.h * ch);
     if (cw * dpr >= 4) { const aw = Math.max(4, Math.min(32, Math.ceil(cw * dpr))), a = atlas(aw); for (let r = Math.max(0, Math.floor(-y / ch)); r < Math.min(place.h, Math.ceil((H - y) / ch)); r++) for (let c = Math.max(0, Math.floor(-x / cw)); c < Math.min(place.w, Math.ceil((W - x) / cw)); c++) { const q = place.chars[r * place.w + c]; if (q !== 32) g.drawImage(a, (q - 32) * aw, 0, aw, aw * 2, x + c * cw, y + r * ch, cw, ch); } }
-    else { if (!blockImg || blockImg.p !== place) { const c = document.createElement('canvas'); c.width = place.w; c.height = place.h; const cx = c.getContext('2d'), d = cx.createImageData(place.w, place.h); place.chars.forEach((q, i) => { d.data.set([35, 27, 19, dens[q - 32]], i * 4); }); cx.putImageData(d, 0, 0); blockImg = { p: place, c }; } g.drawImage(blockImg.c, x, y, place.w * cw, place.h * ch); }
+    else { if (!blockImg || blockImg.p !== place) { const c = document.createElement('canvas'); c.width = place.w; c.height = place.h; const cx = keptPen(c), d = cx.createImageData(place.w, place.h); place.chars.forEach((q, i) => { d.data.set([35, 27, 19, dens[q - 32]], i * 4); }); cx.putImageData(d, 0, 0); blockImg = { p: place, c }; } g.drawImage(blockImg.c, x, y, place.w * cw, place.h * ch); }
     g.strokeStyle = 'rgba(110,26,28,.9)'; g.lineWidth = 2; g.setLineDash([5, 4]); g.strokeRect(x, y, place.w * cw, place.h * ch); g.setLineDash([]);
   }
   const placing = on => { $('ptPlaceBar').classList.toggle('hidden', !on); $('ptFind').classList.toggle('hidden', on); $('ptNote').classList.toggle('hidden', !on); };

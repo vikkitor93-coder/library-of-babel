@@ -40,7 +40,7 @@ const route = r => { const u = r.request().url(); if (u.startsWith('http://app.t
   }
   ok('five different places', new Set(readers.map(r => String(r.book))).size >= 4, readers.map(r => r.book));
   // the pattern beside it: about as grey
-  let r = await E(() => { const c = BabelPageText.pattern().image, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, g = new Uint8Array(c.width * c.height); for (let i = 0; i < g.length; i++) g[i] = d[i * 4]; return __grey({ W: c.width, H: c.height, g }, 33, 322); });
+  let r = await E(() => { const c = BabelPageText.pattern().image, d = c.data, g = new Uint8Array(c.width * c.height); for (let i = 0; i < g.length; i++) g[i] = d[i * 4]; return __grey({ W: c.width, H: c.height, g }, 33, 322); });
   ok('as grey as the pattern it lies on', readers.every(q => q.grey.every(g => Math.abs(g - r) < 9)), [r, readers.map(q => q.grey)]);
   // which way round: seen by somebody who stands where the reader's eyes are
   r = await E(async () => {

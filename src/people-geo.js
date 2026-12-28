@@ -70,9 +70,9 @@ const PG = (function () {
   const BK = { w: .22, h: .305, t: GEO.BOOK.T, ang: .34, y0: -.131 };   // the open book, a little smaller than the closed one so that arms can hold it: one page's width and height; t: thickness of the closed book; how far each cover rises from flat; where its lower edge lies from the point between the hands
   // a printed page: 40 lines of 80 marks that look like print from arm's length and are not letters. Bright white paper
   let prt = null; function printTex() {
-    if (prt) return prt; const c = document.createElement('canvas'), W = c.width = 256, H = c.height = 352, g = c.getContext('2d'), r = k => { const v = Math.sin(k * 127.1) * 43758.5453; return v - Math.floor(v); }; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    if (prt) return prt; const c = document.createElement('canvas'), W = c.width = 256, H = c.height = 352, g = keptPen(c), r = k => { const v = Math.sin(k * 127.1) * 43758.5453; return v - Math.floor(v); }; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
     for (let l = 0, k = 1; l < 40; l++) for (let i = 0; i < 80; i++) { k++; if (r(k) < .012) continue; const x = 27 + i * 2.55, y = 33 + l * 7.3, h = 2.2 + 1.9 * r(k + .3), u = r(k + .7); g.fillStyle = 'rgba(26,26,30,' + (.30 + .5 * r(k + .5)).toFixed(2) + ')'; g.fillRect(x, y + 4.2 - h, .9 + u * .8, h); if (u > .45) g.fillRect(x, y + (u > .7 ? 1.2 : 3.4), 1.9, .8); }
-    prt = new THREE.CanvasTexture(c); prt.anisotropy = 4; return prt;
+    prt = new THREE.CanvasTexture(pixelsOf(c)); prt.anisotropy = 4; return prt;
   }
   // two materials in one shape: the triangles of `a` first, then those of `b` (groups 0 and 1)
   function pair(a, b) { const n = (a.geo || a).index.count, g = join([a, b]); g.addGroup(0, n, 0); g.addGroup(n, g.index.count - n, 1); return g; }
@@ -106,7 +106,7 @@ const PG = (function () {
   // a spoon in the right hand (frame: the hand), from the fingers up towards the mouth
   function spoon() { const h = loft([[.075, .0032, .0022, 0, 0], [.02, .0028, .0020, 0, 0], [-.055, .0045, .0024, 0, 0]], 5, { top: .078, bot: -.058 }), b = loft([[.0, .008, .003, 0, 0], [-.012, .0165, .0065, 0, .001], [-.030, .0190, .0085, 0, .002], [-.046, .0120, .0060, 0, .001]], 7, { top: .004, bot: -.053 }); b.translate(0, -.055, 0); return join([h, b]); }
   // soft shadow on the floor under people (alpha picture, drawn on a flat quad)
-  function shadowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); if (g.createRadialGradient) { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, .80], [.25, .62], [.5, .32], [.75, .10], [1, 0]].forEach(([p, a]) => r.addColorStop(p, 'rgba(0,0,0,' + a + ')')); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } const x = new THREE.Texture(c); x.minFilter = x.magFilter = THREE.LinearFilter; x.generateMipmaps = false; x.needsUpdate = true; return x; }
+  function shadowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = keptPen(c); if (g.createRadialGradient) { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, .80], [.25, .62], [.5, .32], [.75, .10], [1, 0]].forEach(([p, a]) => r.addColorStop(p, 'rgba(0,0,0,' + a + ')')); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } const x = new THREE.Texture(pixelsOf(c)); x.minFilter = x.magFilter = THREE.LinearFilter; x.generateMipmaps = false; x.needsUpdate = true; return x; }
   // the closed book of the library (GEO.items.book, props.js), standing: spine along y at the -x side, centred. Groups: 0 leather, 1 gilt
   function closedBook() {
     const q = GEO.items.book().map(p => { const g = p.geo.rotateX(Math.PI / 2).translate(0, 0, -BK.t / 2), n = g.attributes.position.count; g.setIndex(Array.from({ length: n }, (_, i) => i)); return g; }), g = pair(q[0], q[1]), U = []; q.forEach(p => U.push(...p.attributes.uv.array)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g;
@@ -249,8 +249,8 @@ const PN = (function () {
   // the painted part of the faces (lips, lashes, fine shading): one picture for people awake, one for sleepers with their eyes closed
   const faces = [null, null];
   function faceTex(asleep) {
-    if (faces[asleep]) return faces[asleep]; const mk = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 384; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 384); const x = new THREE.Texture(c); x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.anisotropy = 4; x.needsUpdate = true; return x; };
-    faces[0] = mk(); faces[1] = mk(); if (typeof PEOPLE_FACE !== 'undefined') { const im = new Image(); im.onload = () => faces.forEach((x, i) => { x.image.getContext('2d').drawImage(im, i * 512, 0, 512, 384, 0, 0, 512, 384); x.needsUpdate = true; }); im.src = PEOPLE_FACE; } return faces[asleep];
+    if (faces[asleep]) return faces[asleep]; const mk = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 384; const g = keptPen(c); g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 384); const x = new THREE.Texture(pixelsOf(c)); x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.anisotropy = 4; x.needsUpdate = true; return x; };
+    faces[0] = mk(); faces[1] = mk(); if (typeof PEOPLE_FACE !== 'undefined') { const im = new Image(); im.onload = () => faces.forEach((x, i) => { const c = document.createElement('canvas'); c.width = 512; c.height = 384; keptPen(c).drawImage(im, i * 512, 0, 512, 384, 0, 0, 512, 384); x.image = pixelsOf(c); x.needsUpdate = true; }); im.src = PEOPLE_FACE; } return faces[asleep];
   }
   // a part of the light set (pieces named L...), in the frame of its bone; flip = the left-hand one
   const LC = {};

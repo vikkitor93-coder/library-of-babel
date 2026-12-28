@@ -162,7 +162,7 @@ shade-fault       shared   40  node test/shade.js $HTML fault
 shade-walk        shared   60  SERIES=1 node test/shade.js $HTML walk
 lamps-phone       shared  180  node test/lamps.js $HTML phone
 lamps-pc          shared  240  node test/lamps.js $HTML pc
-nightzoom-phone   shared   90  node test/nightzoom.js $HTML phone straight,steps,dots,rail
+nightzoom-phone   shared   90  node test/nightzoom.js $HTML phone straight,steps,dots,rail,band
 nightzoom-pc      shared  120  node test/nightzoom.js $HTML pc
 vanish            shared  180  node test/vanish.js $HTML
 fallfast-ways     shared  150  node test/fallfast.js stop,near,pc
@@ -181,6 +181,7 @@ choice-taps       shared   90  ONLY=taps node test/choice.js $HTML
 choice-auto       shared   70  ONLY=auto node test/choice.js $HTML
 safe-look         shared   60  ONLY=safe node test/lost.js $HTML
 lost-simple       shared  110  ONLY=simple node test/lost.js $HTML
+lost-canvas       shared  110  ONLY=canvas node test/lost.js $HTML
 lost-full         shared  110  ONLY=full node test/lost.js $HTML
 lost-ready        shared  130  ONLY=ready node test/lost.js $HTML
 lost-fault        shared   80  ONLY=fault node test/lost.js $HTML

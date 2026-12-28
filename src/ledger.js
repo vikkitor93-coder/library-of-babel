@@ -140,7 +140,7 @@ function ledPlace(rig, k, ox, fold) { // k: 0 in the left hand at the waist .. 1
 }
 
 // ---------- the ink: canvases over the pages ----------
-function ledCanvas(rig) { const el = document.createElement('canvas'); el.className = 'ldInk'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); const c = { el, g: el.getContext('2d'), page: -1, w: 0, h: 0, k: 1, ver: -1, mat: '', clip: '', on: false, rig }; rig.pool.push(c); return c; }
+function ledCanvas(rig) { const el = document.createElement('canvas'); el.className = 'ldInk'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); penBack(el, () => ledRefresh()); const c = { el, g: el.getContext('2d'), page: -1, w: 0, h: 0, k: 1, ver: -1, mat: '', clip: '', on: false, rig }; rig.pool.push(c); return c; }
 function ledInk(rig, role) { return rig.ink[role] || (rig.ink[role] = ledCanvas(rig)); }
 function ledProject(M, pts) { // points of the rig -> CSS pixels of the screen; null if one is behind the eye
   const out = [], vw = LK.vw(), vh = LK.vh();
