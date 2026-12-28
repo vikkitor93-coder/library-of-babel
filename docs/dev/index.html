@@ -1023,13 +1023,18 @@ body:has(#mirSheet:not(.hidden)) :is(#aim,#cross,#ctrl,#sayB,#bHang,#sayOwn){vis
 <main id="fw" class="hidden" aria-label="Your words"></main>
 </div>
 <script>
-window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "1b412f5af0"};
+window.BABEL_BUILD = {"kind": "dev", "repo": "", "series": "../series/", "store": "https://babel-share.vikkitor93.workers.dev", "live": "wss://babel-live.vikkitor93.workers.dev/ws", "farVer": "9604a0eb18"};
 // =====================================================================
 // Every key the page keeps on a device, and whose it is. test/profile.js reads the sources and fails on a key that is in neither list:
 // a new key goes into PROFILE (it travels in the saved file, profile.js) or DEVICE (it stays with this device).
 // Several players can share one device: each has a "slot". The first one's slot is '' and uses the old names, so nothing old is moved.
 // This runs first of all (before the front page and the store): all storage names come from here.
 // =====================================================================
+// Canvases. When the graphics chip is taken away (memory, a stop of its driver), every 2D canvas of a browser is empty afterwards, also one with willReadFrequently: a picture made from it is black.
+// Arrays and unpacked pictures stay. So a texture is never made from a canvas but from its pixels (pixelsOf), and a canvas that is kept (a strip of letters, a sheet that is drawn on again and again)
+// is drawn anew when its pen comes back (penBack). keptPen: the pen of a canvas whose pixels are read, so that reading does not have to wait for the chip
+const keptPen = c => c.getContext('2d', { willReadFrequently: true }), pixelsOf = c => { const g = keptPen(c); return g && g.getImageData ? g.getImageData(0, 0, c.width, c.height) : c; };
+const penBack = (c, again) => { if (c.addEventListener) c.addEventListener('contextrestored', again); };
 window.BabelKeys = (function () {
   'use strict';
   // localStorage, without the 'babel.look2.' in front. A name ending in * stands for every name that begins so
@@ -6508,7 +6513,7 @@ const LOBBY_GI = { sig: "10bbhp3", nv: 168621, V: "7LzXk+NWnu/5O+fA0AIESBA06b2t9
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0', RELEASE = '39';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
+const VERSION = '1.0.0', RELEASE = '40';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -6786,14 +6791,14 @@ const ROMAN = 'Cinzel, "Times New Roman", serif', BLOCKY = 'Oswald, "Arial Narro
 function faceMM(g, w, h, mw, mh, draw) { g.save(); g.setTransform(w / mw, 0, 0, h / mh, 0, 0); draw(mw, mh); g.restore(); }
 // honed marble under engraved letters: a piece of the real marble picture once it is loaded, else a soft plain ground
 function faceMarble(g, mw, mh, ox, oy) {
-  g.fillStyle = '#ece9e3'; g.fillRect(0, 0, mw, mh); const t = typeof LK !== 'undefined' && LK.TEX && LK.TEX.marble, im = t && t.image; if (!im || !im.width) return;
+  g.fillStyle = '#ece9e3'; g.fillRect(0, 0, mw, mh); const t = typeof LK !== 'undefined' && LK.TEX && LK.TEX.marble, im = t && t.image; if (!im || !im.width || im.data) return;
   const k = im.width / 3200, sw = mw * k, sh = mh * k, sx = ox * im.width % Math.max(1, im.width - sw), sy = oy * im.height % Math.max(1, im.height - sh); g.save();
   try { if (t.flipY) g.drawImage(im, sx, sy, sw, sh, 0, 0, mw, mh); else { g.translate(0, mh); g.scale(1, -1); g.drawImage(im, sx, im.height - sy - sh, sw, sh, 0, 0, mw, mh); } } catch (e) { } g.restore();      // it may be kept upside down (look.js)
 }
 // letters cut into stone and painted: dark inside, darker under the upper edge, a thin light line on the lower one. align: left, center; face: another than the engraved one
 let faceTmp = null;
 function engrave(g, list, mw, mh) { // list: [text, x, y, size, weight, spacing, align, face]
-  const T = g.getTransform(), c = faceTmp || (faceTmp = document.createElement('canvas')); c.width = g.canvas.width; c.height = g.canvas.height; const q = c.getContext('2d');
+  const T = g.getTransform(), c = faceTmp || (faceTmp = document.createElement('canvas')); c.width = g.canvas.width; c.height = g.canvas.height; const q = keptPen(c);
   const put = (x, col, dx, dy) => { x.fillStyle = col; list.forEach(([s, px, py, fs, wt, sp, al, face]) => { x.font = `${wt || 600} ${fs}px ${face || ROMAN}`; x.textBaseline = 'alphabetic'; if (!sp) { x.textAlign = al || 'left'; x.fillText(s, px + dx, py + dy); return; } x.textAlign = 'left'; const W = [...s].map(ch => x.measureText(ch).width + sp), tot = W.reduce((a, b) => a + b, -sp); let u = px - (al === 'center' ? tot / 2 : 0); [...s].forEach((ch, i) => { x.fillText(ch, u + dx, py + dy); u += W[i]; }); }); };
   const k = Math.max(0.9, list[0][3] * 0.022); q.setTransform(T); put(q, '#0b0b0b', 0, 0); q.globalCompositeOperation = 'source-atop'; put(q, '#262626', k * 0.5, k * 1.15); q.globalCompositeOperation = 'source-over';
   put(g, 'rgba(255,253,246,.95)', k * 0.45, k * 1.1); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.restore();
@@ -6867,7 +6872,7 @@ function lkNoiseCanvas(n, seed, oct) { // tileable value noise 0..1
   for (let i = 0; i < out.length; i++) out[i] /= sum; return out;
 }
 function lkStandIn(name) {
-  const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), id = g.createImageData(n, n), d = id.data;
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = keptPen(c), id = g.createImageData(n, n), d = id.data;
   const put = f => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = f(x, y), i = (y * n + x) * 4; d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; d[i + 3] = 255; } g.putImageData(id, 0, 0); };
   if (name === 'marble' || name === 'marbleDark') {
     const a = lkNoiseCanvas(n, 5, 6), b = lkNoiseCanvas(n, 9, 4), dark = name === 'marbleDark';
@@ -6878,7 +6883,7 @@ function lkStandIn(name) {
   else if (name === 'weave') { const a = lkNoiseCanvas(n, 21, 3); put((x, y) => { const u = Math.sin(x / n * 6.283 * 32), v = Math.sin(y / n * 6.283 * 32); return [128 + u * 60, 128 + v * 60, 205 + (u * v) * 24 + a[y * n + x] * 20]; }); }
   else if (name === 'noise') { const a = lkNoiseCanvas(n, 31, 2), b = lkNoiseCanvas(n, 32, 5), e = lkNoiseCanvas(n, 33, 7); put((x, y) => { const i = y * n + x; return [a[i] * 255, b[i] * 255, e[i] * 255]; }); }
   else put(() => /N$/.test(name) ? [128, 128, 255] : [255, 255, 255]);
-  return c;
+  return id;
 }
 // which images there are, how they repeat
 const LKIMG = { marble: 1, marbleDark: 1, carpet: 1, leather: 1, weave: 1, noise: 1, tiles: 1, tilesN: 1, plasterN: 1, brassN: 1 };
@@ -6904,7 +6909,7 @@ async function lkSlopes(im) {
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const id = g.getImageData(0, 0, w, h), d = id.data, z = new Uint8Array(w * h);
   for (let i = 0; i < z.length; i++) z[i] = d[i * 4]; const cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
   for (let y = 0; y < h; y++) { if (y % 48 === 47) await startPause(); const u = (y ? y - 1 : h - 1) * w, l = (y < h - 1 ? y + 1 : 0) * w, r = y * w; for (let x = 0; x < w; x++) { const i = (r + x) * 4; d[i] = cl(128 - (z[r + (x < w - 1 ? x + 1 : 0)] - z[r + (x ? x - 1 : w - 1)]) * 0.55); d[i + 1] = cl(128 - (z[u + x] - z[l + x]) * 0.55); d[i + 2] = z[r + x]; } }
-  g.putImageData(id, 0, 0); return c;
+  return id;
 }
 
 // ---------- finishes ----------
@@ -7804,7 +7809,7 @@ function stillKey(scn, cam) { // true: all numbers behind the building's picture
   let k = STILL.key, n = 0, same = true; const put = v => { if (n >= k.length) { const q = new Float64Array(n * 2 + 64); q.set(k); k = STILL.key = q; same = false; } if (k[n] !== v) { k[n] = v; same = false; } n++; };
   const val = v => { if (v == null) put(-1); else if (typeof v === 'number') put(v); else if (typeof v === 'boolean') put(v ? 1 : 0); else if (v.isTexture) { put(v.id); put(v.version); } else if (v.elements) v.elements.forEach(put); else if (Array.isArray(v)) v.forEach(val); else if (v.x != null) { put(v.x); put(v.y); if (v.z != null) put(v.z); if (v.w != null) put(v.w); } };
   cam.updateMatrixWorld(); cam.matrixWorld.elements.forEach(put); cam.projectionMatrix.elements.forEach(put); if (!same) return false;   // in motion the rest need not be looked at
-  put(lkSizeV.x); put(lkSizeV.y); put(POST.made); put(LK.q.ns || 1); put(LK.q.uq); put(LK.matVer); put(FAR.shots); put(FAR.mesh ? FAR.mesh.material.id : 0); put(MATC.size); put(lib.id);
+  put(lkSizeV.x); put(lkSizeV.y); put(POST.made); put(Math.min(LK.q.ns || 1, FAR.rays || 99)); put(LK.q.uq); put(LK.matVer); put(FAR.shots); put(FAR.mesh ? FAR.mesh.material.id : 0); put(MATC.size); put(lib.id);
   const U = FAR.U || LK.U; for (const q in U) if (!stillOwn.has(q)) val(U[q].value);
   for (const m of lib.children) { put(m.visible ? m.count : 0); if (m.isInstancedMesh) put(m.instanceMatrix.version); }
   if (FAR.occ) put(FAR.occ.instanceMatrix.version); put(FAR.mesh && FAR.mesh.visible ? 1 : 0); if (n !== STILL.n) { STILL.n = n; same = false; } return same;
@@ -8332,17 +8337,18 @@ const TEXSIZE = Object.assign({ books: [1024, 96], balusters: [512, 128], rules:
 function baseTex(name, o) {
   if (TX[name]) return TX[name].t;
   const [w, h] = TEXSIZE[name] || (name.startsWith('text:') ? [512, 128] : [256, 256]);
-  const c = document.createElement('canvas'); c.width = w; c.height = h; drawTex(name, c.getContext('2d'), w, h, o);
-  const t = new THREE.CanvasTexture(c); t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; drawTex(name, keptPen(c), w, h, o);
+  const t = new THREE.CanvasTexture(pixelsOf(c)); t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   TX[name] = { c, t, name }; return t;
 }
+function texAgain(x) { drawTex(x.name, keptPen(x.c), x.c.width, x.c.height); x.t.image = pixelsOf(x.c); x.t.needsUpdate = true; }
 let texMinute = -1;
 let texDay = -1, texT = 0;
 function updateDynamicTex(all) { // the clock once a minute, but only while one is in sight (all: before the far view takes its picture); the sign once a day
-  const m = Math.floor(st.time), d = Math.floor(st.time / 1440), go = n => { const x = TX[n]; if (x) { drawTex(n, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; } };
+  const m = Math.floor(st.time), d = Math.floor(st.time / 1440), go = n => { const x = TX[n]; if (x) texAgain(x); };
   if (d !== texDay && TX.daysign) { texDay = d; go('daysign'); } if (m !== texMinute && (all || CULL.clock || !CULL.on || SAFE.on || (mirrorR && mirrorR.visible)) && !(BabelTime.quick && !all && performance.now() - texT < 100)) { texMinute = m; texT = performance.now(); go('clock'); }
 }
-function redrawAllTex() { texDay = texMinute = -1;  Object.values(TX).forEach(x => { drawTex(x.name, x.c.getContext('2d'), x.c.width, x.c.height); x.t.needsUpdate = true; }); }
+function redrawAllTex() { texDay = texMinute = -1;  Object.values(TX).forEach(texAgain); }
 // ---------- geometry ----------
 const { boxG, merge, uvScale, stepCount } = GEO;
 // effective size and segment-local position (gallery side 0) after anchor and fit
@@ -8491,7 +8497,7 @@ const REP_THIN = { thin: 0.08 }, REP_RAIL = { reach: 'rail' };
 function repTick() {
   if (!REP.list.length || !lib) return;
   const L = G.segLen, H = G.floorH, side = sideOf(st.z), rr = LK.repR || REP.R, soft = REP.soft && !SAFE.on, M = soft ? REP.M : 0, NF = soft ? REP.NF : 0;
-  LK.U.uRep.value.set(st.x, ROOM.out ? 0 : rr, side, st.y); LK.U.uRepF.value.set(soft ? 1 / REP.NF : 1e6, soft ? 1 / REP.FF : 1e6, soft ? Math.min(REP.END, REAL.SR * L - 1.5) : 1e9, 1 / REP.EF); { const f = railFrom(rr); LK.U.uRailB.value.set(soft ? f : 1e9, 1 / railOver(f)); }
+  LK.U.uRep.value.set(st.x, ROOM.out ? 0 : rr, side, st.y); LK.U.uRepF.value.set(soft ? 1 / REP.NF : 1e6, soft ? 1 / REP.FF : 1e6, soft ? Math.min(REP.END, REAL.SR * L - 1.5) : 1e9, Math.max(1, camera.zoom || 1) / REP.EF); /* as wide on the screen through the glass as without it: a lamp's light on the ceiling would else be full of the dither's dots */ { const f = railFrom(rr); LK.U.uRailB.value.set(soft ? f : 1e9, 1 / railOver(f)); }
   const key = Math.round(st.x / 0.8) + '|' + Math.round(st.y / 0.8) + '|' + side + '|' + EDGE.key + '|' + rr + ROOM.out + soft + repReach(REP_THIN, 0, rr) + '|' + repReach(REP_RAIL, 0, rr); if (key === REP.key) return; REP.key = key;
   for (const q of REP.list) {
     const a = q.mesh.instanceMatrix.array, r = q.repeat; let n = 0;
@@ -8773,6 +8779,11 @@ float lines(float n) { return 1.0 - smoothstep(0.42, 0.52, n); }                
 float wideAs(float n) { return mix(min(n, 1.0), 0.5, smoothstep(0.18, 0.34, n)); }                                    // how wide the filter is, measured in what repeats. Never from more than 1: beside the line of the vanishing points n has no end, many chips work out mix(a, b, 1) as a + (b - a), and from 2^23 on that is 0 instead of .5: a filter of no width, 0 / 0, a black pixel
 float colI(float x) { return 0.5 * (x / (1.0 + x * x) + atan(x)); }                                                     // the profile across a column of light, 1 / (1 + x x)^2, added up from its middle
 float zoneC(float x) { float i = floor(x + 0.5), e = 0.5 * uG.x / 1.9; return (2.0 * i * colI(e) + colI((x - i) * 2.0 * e)) / (2.0 * e); }       // the light of all columns, added up along the gallery
+// Rest areas so close together that a pixel holds a good part of one and more: the light of their lamps goes over into the even colour of the distance. p: rest areas to a pixel. The mean of the light itself would
+// be right for a camera, but an eye takes a dark wall with thin bright lines on it for dark: beside them that mean stood as a pale band with an edge. So by night the share of the lit part is taken of the
+// colours as they are seen (their roots), beginning where the lines are still wide apart
+float lampsOff(float p) { return smoothstep(0.12, 0.46, p) * (1.0 - clamp(uGS.w, 0.0, 1.0)); }
+float lampsLeft(float p) { return lines(p) * (1.0 - 0.94 * smoothstep(0.16, 0.48, p) * (1.0 - clamp(uGS.w, 0.0, 1.0))); }      // how much of the single columns is still to be seen: they fade out slowly
 float zoneI(float x, float w) { float i = floor(x); return i * w + min(x - i, w); }
 float band(float x, float n, float a, float b) { float w = clamp(b - a, 0.0, 1.0), h = 0.5 * wideAs(max(n, 1e-4)); x -= a; return mix(w, (zoneI(x + h, w) - zoneI(x - h, w)) / (2.0 * h), lines(n)); }      // how much of a pixel at x is taken by what goes from a to b and comes again at every whole number
 `;
@@ -8781,17 +8792,17 @@ const FAR_LINES = `
 uniform sampler2D tFac;
 // how much of a pixel is rest area (by day), or how much light of their lamps falls into it (at night). x: place in segments, the rest area begins at 0; xc: from the middle of the light, p: segments to a pixel
 float zoneS(float x, float xc, float p) { float w = uShelf.z / uG.x, h = 0.5 * wideAs(max(p, 1e-4)), k = lines(p), z = 0.0, c = 0.0; if (uGS.w > 0.01) z = band(x, p, 0.0, w);
-  if (uGS.w < 0.99) c = mix(zoneC(0.5) * 2.0, (zoneC(xc + h) - zoneC(xc - h)) / (2.0 * h), k); return clamp(mix(c, z, uGS.w), 0.0, 1.0); }
+  if (uGS.w < 0.99) c = mix(zoneC(0.5) * 2.0, (zoneC(xc + h) - zoneC(xc - h)) / (2.0 * h), lampsLeft(p)); return clamp(mix(c, z, uGS.w), 0.0, 1.0); }
 vec3 facRead(float ph, float row, float lv) { float l0 = floor(lv); vec3 q = mix(texture2DLodEXT(tFac, vec2(ph, (l0 * 256.0 + row) / 2304.0), 0.0).rgb, texture2DLodEXT(tFac, vec2(ph, (min(5.0, l0 + 1.0) * 256.0 + row) / 2304.0), 0.0).rgb, lv - l0); return q * q; }
 vec3 facEmpty(float ph, float row, float lv) { float l0 = floor(lv); vec3 q = mix(texture2DLodEXT(tFac, vec2(ph, (1536.0 + l0 * 128.0 + row) / 2304.0), 0.0).rgb, texture2DLodEXT(tFac, vec2(ph, (1536.0 + min(5.0, l0 + 1.0) * 128.0 + row) / 2304.0), 0.0).rgb, lv - l0); return q * q; }
-vec3 facMix(float ph, float r, float lv, float z, float e) { vec3 c = vec3(0.0); if (z < 0.999) { c = facRead(ph, r, lv); if (e > 0.001) c = mix(c, facEmpty(ph, r, lv), e); } return z > 0.001 ? mix(c, facRead(ph, 128.0 + r, lv), z) : c; }      // z: share of the rest areas, e: of galleries without books
+vec3 facMix(float ph, float r, float lv, float z, float e, float s) { vec3 c = vec3(0.0); if (z < 0.999) { c = facRead(ph, r, lv); if (e > 0.001) c = mix(c, facEmpty(ph, r, lv), e); } if (z < 0.001) return c; vec3 a = facRead(ph, 128.0 + r, lv), q = mix(c, a, z); if (s > 0.0) { a = mix(sqrt(max(c, 0.0)), sqrt(max(a, 0.0)), z); q = mix(q, a * a, s); } return q; }      // z: share of the rest areas, e: of galleries without books, s: lampsOff, half of it without a glass, where the columns are even and bright from top to bottom
 // yy, xl: place on floor k of segment si; m: slope of the ray, sx: how far it moves along per metre of depth (shx); fy, fx: floors and segments in a pixel; X: place along the gallery in segments (after the last book)
 vec3 facade(float yy, float xl, float k, float X, float sx, float m, float fy, float fx) {
   float r = clamp((m < 0.0 ? -1.0 : 1.0) * log(abs(m) + sqrt(m * m + 1.0)) / 4.78756 * 63.5 + 64.0, 0.5, 127.5), ph = yy / uG.y, D = uG.w - uG.z, xw = (xl + sx * D) / uG.x, x0 = (xl - mix(0.5 * uShelf.z, uLampP[0].x, uSee)) / uG.x, z = zoneS(xw, x0 + sx * mix(D, seenAt(yy, m, fy), uSee) / uG.x, fx), cv = clamp(yy / max(fy * uG.y, 1e-3) + 0.5, 0.0, 1.0);      // the true slope: held at 4 (as it was) the floors near the line of the vanishing points were much too pale looking up and too grey looking down, and that looked like haze
   if (uSee > 0.0 && cv < 1.0 && fy < 0.4) z = mix(zoneS(xw, x0 + sx * mix(D, 0.0, uSee) / uG.x, fx), z, max(cv, smoothstep(0.15, 0.4, fy)));      // at the edge of the floor the light of both, before it and behind it, each by its share of the pixel. Looked up at a depth between them, the edge met the light of the lamp somewhere, and there stood a single bright dot
   // the table holds tents, as wide as 1/32 .. 1 floor to each side. 3/4 of a pixel is as sharp as a pixel itself, half a floor leaves only the lines (LINES), a whole one the mean
-  float w = smoothstep(0.18, 0.34, fy), lv = clamp(log2(max(mix(0.75 * min(fy, 1.0), 0.5, w), 1e-4)) + 5.0, 0.0, 4.0), g = lines(fy) * (1.0 + 0.57 * w), e = uEmD.z > 0.5 ? emShare(vec2(X, k + uEmD.w + (yy - uPRail.z) / uG.y), vec2(max(0.5 * fx, 1e-4), max(0.5 * fy, 1e-3))) : 0.0;
-  if (g < 0.01) return facMix(ph, r, 5.0, z, e); vec3 c = facMix(ph, r, lv, z, e); if (w < 0.01) return c; vec3 a = facMix(ph, r, 5.0, z, e); return max(a + g * (c - a), 0.0);
+  float w = smoothstep(0.18, 0.34, fy), lv = clamp(log2(max(mix(0.75 * min(fy, 1.0), 0.5, w), 1e-4)) + 5.0, 0.0, 4.0), g = lines(fy) * (1.0 + 0.57 * w), s = lampsOff(fx) * mix(0.55, 1.0, uSee), e = uEmD.z > 0.5 ? emShare(vec2(X, k + uEmD.w + (yy - uPRail.z) / uG.y), vec2(max(0.5 * fx, 1e-4), max(0.5 * fy, 1e-3))) : 0.0;
+  if (g < 0.01) return facMix(ph, r, 5.0, z, e, s); vec3 c = facMix(ph, r, lv, z, e, s); if (w < 0.01) return c; vec3 a = facMix(ph, r, 5.0, z, e, s); return max(a + g * (c - a), 0.0);
 }
 // the whole way to it, for the last pass. d: the ray, dx, dy: its change from one pixel to the next
 uniform vec3 uAEye;
@@ -8825,7 +8836,7 @@ vec3 gD, gDX, gDY;                              // ray and its change per pixel
 // Through the glass (uSee) floors are large in the picture and the column would stand before them like a tube of light: there the light is looked up where it falls. shg, sltg: the slant itself, shm: how steep, colZ, colX: at which
 // depth and where along the gallery the column stands
 float shx, slt, lpH, shg, shm, sltg, colZ, colX;     // lpH: half a pixel, in metres along the gallery wall
-float colK(float d, float h) { h = max(h, 0.05) / uG.x; d /= uG.x; return (zoneC(d + h) - zoneC(d - h)) / (2.0 * h); }       // and averaged over a pixel: d metres from the middle, h half a pixel. The same in the exact part and in the table, so a column has one width from the floor to the vanishing point
+float colK(float d, float h) { h = max(h, 0.05) / uG.x; d /= uG.x; return mix(zoneC(0.5) * 2.0, (zoneC(d + h) - zoneC(d - h)) / (2.0 * h), lampsLeft(2.0 * h)); }       // and averaged over a pixel: d metres from the middle, h half a pixel. The same in the exact part and in the table, so a column has one width from the floor to the vanishing point
 void slant(vec3 D) { float z = max(abs(D.z), 1e-6); shg = D.x / z; shm = D.y / z; sltg = smoothstep(0.7, 2.2, length(D.xy) / z); shx = shg * (1.0 - uSee); slt = sltg * (1.0 - uSee); colZ = uG.w; colX = 0.5 * uShelf.z; }                 // D: the ray in the frame of the gallery it meets
 float lpA(vec3 P) { if (slt > 1.5) return uLampP[0].x; float x = shx == 0.0 ? P.x : mod(P.x + shx * (colZ + P.z), uG.x); return x > 0.5 * uG.x ? x - uG.x : x; }     // place along the gallery (rest area at 0 .. 3) where to look up lamp light
 vec3 farLamp(float A, vec3 lit, vec3 mid) { float s = min(slt, 1.0); return mix(lit, (0.4 * lkSoft(mid) + 0.36 * uLampC[0]) * (slt > 1.5 ? 1.0 : colK(A - mix(uLampP[0].x, colX, s), lpH)), s); }     // lit: true light at this place, mid: in the middle of the column
@@ -9247,7 +9258,13 @@ float cov(float x, float f, float a, float b) { return clamp((min(x + f, b) - ma
 float lnE(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }
 uniform vec4 uBnd, uEdge;      // the library's ends: x low / high, y low / high (as in the full view), and where the slabs of the end walls begin
 ${FAR_LOW}${FAR_END}#define GLOWMARK ${POST.glow}
-${FAR_LAMP}void main() {
+${FAR_LAMP}// the light e of many lamps in one pixel so that a surface of middle grey gets the share of the lit part as it is seen (lampsOff)
+vec3 toneBack(vec3 y) { y = clamp(y, 0.0, 0.98); vec3 a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y; return (sqrt(b * b + 0.56 * a * y) - b) / (2.0 * a); }
+vec3 lampMean(vec3 e, vec3 P) {
+  vec3 d = uDay + uNight * 0.75, l = max(e - d, 0.0); float z = clamp(colK(lpA(P) - mix(uLampP[0].x, colX, min(slt, 1.0)), lpH), 0.004, 1.0); vec3 q = mix(sqrt(lkTone(0.5 * d)), sqrt(lkTone(0.5 * (d + l / z))), z);
+  return toneBack(q * q) / (0.5 * uGS.y);
+}
+void main() {
   if (uOn < 0.5) discard;
   if (uFade < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= uFade) discard;
   vec3 o = cameraPosition; gD = uRot * vec3(vNdc * uTan, -1.0); gDX = uRot * vec3(2.0 * uTan.x / uRes.x, 0.0, 0.0); gDY = uRot * vec3(0.0, 2.0 * uTan.y / uRes.y, 0.0); if (abs(gD.z) < 1e-4) gD.z = gD.z < 0.0 ? -1e-4 : 1e-4; shx = slt = 0.0;      // the smallest sideways part: beyond some hundred kilometres a place in 32 bits is metres off, and this view reads its light there
@@ -9287,7 +9304,7 @@ ${FAR_LAMP}void main() {
     if (stop) c *= 1.0 - 0.32 * min((0.026 + 0.08 * S) / (uShelf2.z * uShelf2.w), 1.0);      // along our own gallery one sees the sides of the uprights between the books, as the full view draws them one by one
   }
   // through the glass at night the light where it truly falls, as in the full view; floors of a few pixels get an even column, at the depth where on the mean it is. And the lamps themselves
-  place = vec2(0.0); if (!stop) { place = (1.0 - uTab.z) * vec2(shg, sltg); if (uSee > 0.0) { float q = mix(1.0, far, uSee); shx = shg * q; slt = sltg * q; colZ = mix(W, R + seenAt(0.0, m, 1.0), uSee); colX = mix(colX, uLampP[0].x, uSee); } }
+  float px = stop || endFirst ? 0.0 : 2.0 * lpH / L, cl = smoothstep(0.04, 0.16, px), off = lampsOff(px); far = max(far, cl); place = vec2(0.0); if (!stop) { place = (1.0 - uTab.z) * vec2(shg, sltg); if (uSee > 0.0) { float q = mix(1.0, max(far, cl), uSee); shx = shg * q; slt = sltg * q; colZ = mix(W, R + seenAt(0.0, m, 1.0), uSee); colX = mix(colX, uLampP[0].x, uSee); } }
   vec4 g = uTab.z > 0.0 ? farGlobe(o, side, y0, t, tB, !stop, stop && side == (uReal.z > 0.5 ? 1.0 : -1.0), 0.5 * fn * H + 1e-4) : vec4(0.0);
   vec3 E;
   if (endFirst || tB * 1.0001 < te) { // past this point there is no library: its plain bottom, top or end wall, lit as the full view lights them (the baked light at the edge of the gallery, without the lamps)
@@ -9297,7 +9314,7 @@ ${FAR_LAMP}void main() {
     if (bk < 1.5) { float X = mod(pB.x, L); if (pB.z > 0.0) X = L - X; if (X > 0.5 * L) X -= L; if (abs(X - uLampP[0].x) < uLampP[0].w) E += lkSoft(lampAt(vec3(X, 0.02, -w), nn, uLampP[0], uLampC[0], 0.25) * 1.6 + uLampC[0] * 0.05 * exp(-abs(X - uLampP[0].x) * 0.35) * smoothstep(R - 8.0, R - 0.3, w)); }      // the lamps of the lowest rest areas shine out onto the ground
     if (bk > 1.5) { c = bk > 2.5 ? endWall(pB, ge, he, gD.x < 0.0 ? 1.0 : -1.0) : endRoof(pB, ge, he); E = vec3(1.0); }
     c *= E * lkDim(tB * length(gD)); far = 0.0; add = vec3(0.0); two = vec3(0.0, 1.0, 1.0);
-  } else { E = relight(vec3(1.0), P, n); c *= E; }
+  } else { E = relight(vec3(1.0), P, n); if (off > 0.0) E = mix(E, lampMean(E, P), off); c *= E; }
   c = tone2(c, add, two);
   if (far > 0.0) { // small floors: how much of the pixel is ceiling, its strip of light, floor, carpet and wall, exactly over its whole height instead of what a single ray meets
     float M = abs(m) / H, D = uShelf.x - R, top = (H - 0.36) / H, z = band((xr + shg * (W - R)) / L, 2.0 * lpH / L, 0.0, uShelf.z / L); vec3 wall = lkTone(mix(vec3(0.55), vec3(0.50), z) * E), flat2;
@@ -9305,7 +9322,7 @@ ${FAR_LAMP}void main() {
     else { float a = min(M * uRun.x, top), b = min(M * uRun.y, top); flat2 = lkTone(vec3(0.62) * E) * (band(yr, fn, 0.0, min(M * D, top)) - band(yr, fn, a, b)) + lkTone(vec3(0.17, 0.165, 0.16) * E) * band(yr, fn, a, b); }
     c = mix(c, flat2 + wall * (1.0 - band(yr, fn, m > 0.0 ? max(0.0, top - M * D) : 0.0, m > 0.0 ? top : min(M * D, top))), far); }
   if (g.x + g.y > 0.0) { float a = g.x + g.y, k = min(1.0, a / max(1.0 - slab, 0.01)) * uTab.z; c = mix(c, lkTone(mix(GLOBEROD, globeCol(g), g.x / a)), k); glow = globeFeed(k * g.x / a * (1.0 - rail.a), g.w); }
-  if (uSee > 0.0 && !stop) { float u = xr > 0.5 * L ? xr - L : xr, v = yr * H; E = mix(E, uDay + uNight * 0.75 + lkSoft(lampAt(vec3(u, v, -R), v > 0.0 ? railN() : vec3(0.0, 0.0, 1.0), uLampP[0], uLampC[0], 0.35) * 1.5 + uLampC[0] * 0.05 * exp(-0.35 * abs(u - uLampP[0].x))), uSee); }      // the floor edge and the railing stand with their backs to the lamp: no light of what lies behind them
+  if (uSee > 0.0 && !stop) { float u = xr > 0.5 * L ? xr - L : xr, v = yr * H; E = mix(E, uDay + uNight * 0.75 + lkSoft(lampAt(vec3(u, v, -R), v > 0.0 ? railN() : vec3(0.0, 0.0, 1.0), uLampP[0], uLampC[0], 0.35) * 1.5 + uLampC[0] * 0.05 * exp(-0.35 * abs(u - uLampP[0].x))), uSee * (1.0 - cl)); }      // the floor edge and the railing stand with their backs to the lamp: no light of what lies behind them
   c = mix(c, lkTone(rail.rgb * E), rail.a); if (uSeam > 0.5) c = mix(c, vec3(0.1, 0.25, 0.9) * lum(c) * 1.6, 0.35); gl_FragColor = vec4(lkSrgb(c), 1.0 - feedCode(glow));
 }`;
 // the table blurred along the height of a floor: a tent of 1/32, 1/16 .. 1 floor half width
@@ -9400,7 +9417,8 @@ function* farSteps(ask) { // ask: at the start: the shaders for what follows are
     FAR.mesh = new THREE.Mesh(geo, FAR.easy); FAR.mesh.frustumCulled = false; FAR.mesh.renderOrder = -10; FAR.mesh.raycast = () => { }; FAR.mesh.userData.far = true;
     const v = new THREE.Vector2(), U = FAR.U;
     FAR.mesh.onBeforeRender = (r, sc, cam) => {
-      U.uTab.value.y = LK.q.ns || 1; U.uTab.value.z = (z => z * z * (3 - 2 * z))(Math.max(0, Math.min(1, ((cam.zoom || 1) - 1) / 0.3))); LK.U.uSee.value = U.uTab.value.z * Math.max(0, Math.min(1, (1 - U.uGS.value.w) / 0.12));      // all of it as soon as the day light goes: a part of it is light at a wrong place
+      FAR.drawn = (FAR.drawn || 0) + 1;
+      U.uTab.value.y = Math.min(LK.q.ns || 1, FAR.rays || 99); U.uTab.value.z = (z => z * z * (3 - 2 * z))(Math.max(0, Math.min(1, ((cam.zoom || 1) - 1) / 0.3))); LK.U.uSee.value = U.uTab.value.z * Math.max(0, Math.min(1, (1 - U.uGS.value.w) / 0.12));      // all of it as soon as the day light goes: a part of it is light at a wrong place
       U.uTab.value.w = Math.max(1, T.pr); cam.updateMatrixWorld(); U.uRot.value.setFromMatrix4(cam.matrixWorld); U.uOn.value = cam.isPerspectiveCamera ? 1 : 0; const P = cam.projectionMatrix.elements; U.uTan.value.set(1 / P[0], 1 / P[5]);
       if (P[8] || P[9]) { const m = U.uRot.value.elements, a = P[8] / P[0], b = P[9] / P[5]; for (let i = 0; i < 3; i++) m[6 + i] -= a * m[i] + b * m[3 + i]; }      // a camera that looks past its middle (a piece of a picture, or one moved by a part of a pixel)
       const E = EDGE.far, LL = G.segLen, HH = G.floorH, ok = n => isFinite(n) && Math.abs(n) < 1e5;
@@ -9868,7 +9886,18 @@ function farLost(seen) {
   if (farPick() === 'full') hold('far', { why: 'lost', v: START.farVer }); START.lostSay = 'The graphics chip dropped the picture with the full view, so you have the view from before it again.';
 }
 START.farLosses = 0; FAR.made = {};      // made: what each step that is ready costs, in ms for a million rays. One that is ready is put in place at once
-function farPut(to) { if (to !== FAR.level) { START.putAt = performance.now(); viewNote('far view: ' + ['simple', 'full without fine detail', 'full'][to]); } FAR.level = to; FAR.full = to > 1; LK.fit = true; FAR.mesh.material = to > 1 ? FAR.mat : to ? FAR.lite : FAR.easy; START.farN = 0; }
+function farPut(to) { if (to !== FAR.level) { START.putAt = performance.now(); viewNote('far view: ' + ['simple', 'full without fine detail', 'full'][to]); } FAR.level = to; FAR.full = to > 1; LK.fit = true; FAR.mesh.material = to > 1 ? FAR.mat : to ? FAR.lite : FAR.easy; START.farN = 0; farMore(to); }
+// Its first pictures are the hardest: a chip has a time limit for one job, and takes the whole picture away when that is over. So a view just put in place begins with one ray a pixel; with two, then four (as
+// the quality has it) it goes on only if the picture before says that this stays well within the limit
+const RAYMAX = 350;      // ms for one picture
+async function farMore(to) {
+  const job = FAR.rayJob = (FAR.rayJob || 0) + 1; if (!to || window.__farMax && !window.__farRamp) { FAR.rays = 0; return; } const gone = () => job !== FAR.rayJob || SAFE.on; FAR.rays = 1; viewNote('far view: 1 ray');
+  for (const n of [2, 4]) {
+    let ms = 1e9; for (let i = 0; i < 3; i++) { const n0 = FAR.drawn || 0; STILL.kept = false; /* also for one who stands still */ STILL.dyn = ''; while ((FAR.drawn || 0) === n0 || document.hidden) { await new Promise(r => setTimeout(r, 30)); if (gone()) return; } const t = performance.now(); await chipDone(5000); if (gone()) return; ms = Math.min(ms, performance.now() - t); }
+    const by = n / FAR.rays; if (ms * by > (window.__farRamp || RAYMAX)) { safeLog('far view: stays at ' + FAR.rays + ' rays a pixel (' + Math.round(ms) + ' ms a picture)'); return; } FAR.rays = n;
+  }
+  FAR.rays = 0;
+}
 function farDrop() { FARTRY.gen++; START.prep = null; if (FARTRY.to) farUnmark(FARTRY.was); }      // whatever is being prepared or tried lets go at its next breath
 const farBusy = () => !SAFE.on && (FAR.level || 0) < START.farTop && (!!START.prep || FAR.asked && farPick() === 'full');
 function farSimple() {
@@ -10872,7 +10901,7 @@ function inStairwell() {
 // glowing bookmarked books: one instanced glow mesh plus far markers (no real lights)
 // =====================================================================
 const glow = { list: [], mesh: null, pts: null, find: null, placed: [] };
-function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
+function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = keptPen(c); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(pixelsOf(c)); }
 function refreshGlows() {
   if (!scene3) return;
   if (!glow.mesh) {
@@ -10991,10 +11020,10 @@ function refreshOverlays(rebuilt) {
 const TAGMAT = new Map();   // name -> card, made once (the overlays are rebuilt often)
 function labelSprite(text) {
   const old = TAGMAT.get(text); if (old) { const q = new THREE.Sprite(old.m); q.scale.set(old.w, 0.034, 1); return q; } if (TAGMAT.size > 60) { TAGMAT.forEach(x => { x.m.map.dispose(); x.m.dispose(); }); TAGMAT.clear(); }
-  const c = document.createElement('canvas'), g = c.getContext('2d'), F = '600 34px Cinzel, "Times New Roman", serif', t = text.length > 22 ? text.slice(0, 21) + '…' : text; g.font = F; const w = Math.ceil(g.measureText(t).width) + 56; c.width = w; c.height = 64;
+  const c = document.createElement('canvas'), g = keptPen(c), F = '600 34px Cinzel, "Times New Roman", serif', t = text.length > 22 ? text.slice(0, 21) + '…' : text; g.font = F; const w = Math.ceil(g.measureText(t).width) + 56; c.width = w; c.height = 64;
   const box = (x, r) => { g.beginPath(); g.moveTo(x + r, x); g.arcTo(w - x, x, w - x, 64 - x, r); g.arcTo(w - x, 64 - x, x, 64 - x, r); g.arcTo(x, 64 - x, x, x, r); g.arcTo(x, x, w - x, x, r); g.closePath(); };
   g.fillStyle = '#f7f1e2'; box(2, 10); g.fill(); g.strokeStyle = '#b48f4c'; g.lineWidth = 2; box(7, 6); g.stroke(); g.fillStyle = '#2c241b'; g.font = F; g.textAlign = 'center'; g.fillText(t, w / 2, 44);
-  const tx = new THREE.CanvasTexture(c); tx.minFilter = THREE.LinearFilter; tx.generateMipmaps = false; const e = { m: new THREE.SpriteMaterial({ map: tx, depthWrite: false }), w: 0.034 * w / 64 }, sp = new THREE.Sprite(e.m); TAGMAT.set(text, e); sp.scale.set(e.w, 0.034, 1); return sp;
+  const tx = new THREE.CanvasTexture(pixelsOf(c)); tx.minFilter = THREE.LinearFilter; tx.generateMipmaps = false; const e = { m: new THREE.SpriteMaterial({ map: tx, depthWrite: false }), w: 0.034 * w / 64 }, sp = new THREE.Sprite(e.m); TAGMAT.set(text, e); sp.scale.set(e.w, 0.034, 1); return sp;
 }
 // shapes come from GEO.items (props.js) and the template
 function itemParts(g, parts) { parts.forEach(p => { const m = new THREE.Mesh(occOf(p.geo), matFor({ color: p.color, tex: p.finish, text: '', params: {}, mat: { rough: p.rough, metal: p.metal, emissive: p.emissive, emi: p.emi, opacity: p.opacity } }, { flat: p.flat }).m); m.userData.own = true; g.add(m); }); }
@@ -11488,9 +11517,9 @@ const _bm = new THREE.Matrix4(), _bo = new THREE.Matrix4().makeTranslation(0, -B
 function setBook(set, i, x, y, z, q) { _bm.compose(_c1.set(x, y, z), q, _one).multiply(_bo).toArray(set.at.array, i * 16); }
 // the soft dark edge under a book that lies on the floor (without it the book seems to float)
 function shadeMesh(cap) {
-  const W = BSZ[0] * 2 + 0.12, D = BSZ[2] * 2 + 0.12, c = document.createElement('canvas'), w = c.width = 48, h = c.height = 64, g = c.getContext('2d'), im = g.createImageData(w, h);
+  const W = BSZ[0] * 2 + 0.12, D = BSZ[2] * 2 + 0.12, c = document.createElement('canvas'), w = c.width = 48, h = c.height = 64, g = keptPen(c), im = g.createImageData(w, h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const d = Math.min(1, Math.hypot(Math.max(0, Math.abs((i + 0.5) / w - 0.5) * W - BSZ[0]), Math.max(0, Math.abs((j + 0.5) / h - 0.5) * D - BSZ[2])) / 0.055); im.data[(j * w + i) * 4 + 3] = 150 * (1 - d) * (1 - d); }
-  g.putImageData(im, 0, 0); const mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: new THREE.CanvasTexture(c), polygonOffset: true, polygonOffsetFactor: -0.6, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '' });
+  g.putImageData(im, 0, 0); const mt = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, map: new THREE.CanvasTexture(pixelsOf(c)), polygonOffset: true, polygonOffsetFactor: -0.6, polygonOffsetUnits: -2 }); mt.defines = Object.assign({}, mt.defines, { PEOPLE: '' });
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), mt, cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.raycast = () => { }; return m;
 }
 function shadeAt(x, y, z, ry, w, d) { const b = y - BH, H = G.floorH, up = b - Math.round(b / H) * H, m = LOOSE.shade; if (Math.abs(up) > 0.05 || m.count >= m.instanceMatrix.count) return; m.setMatrixAt(m.count++, _bm.compose(_c1.set(x, b + 0.003, z), flatQ(ry, 1, _q1), w ? _c2.set(w, 1, d || 1) : _one)); }
@@ -11566,8 +11595,8 @@ function slotGlow(now) {
     const p = bookPoint(b.side, b.shelf, b.vol, b.ds, b.df), d = Math.hypot(p.x - st.x, p.y - st.y - pl.eye, p.z - st.z); k = Math.max(0, Math.min(1, (8 - d) / 1.5));
     if (k > 0) {
       if (!SLOT.m) { // a warm light deep in the empty place, with a faint shine around it
-        const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'), id = g.createImageData(128, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const X = (x - 63.5) / 128 * 0.27, Y = (y - 63.5) / 128 * 0.54, v = Math.max(0, Math.abs(Y) - 0.11) / 0.05, r = Math.hypot(X / 0.12, Math.max(0, Math.abs(Y) - 0.12) / 0.14), a = Math.exp(-X * X / 1.3e-4 - v * v) + 0.13 * Math.max(0, 1 - r) ** 2, i = (y * 128 + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = 255; id.data[i + 3] = Math.min(1, a) * 255; } g.putImageData(id, 0, 0);
-        SLOT.m = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.54), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0xffdfae, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); SLOT.m.raycast = () => { }; SLOT.m.renderOrder = 4; scene.add(SLOT.m); }
+        const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = keptPen(c), id = g.createImageData(128, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const X = (x - 63.5) / 128 * 0.27, Y = (y - 63.5) / 128 * 0.54, v = Math.max(0, Math.abs(Y) - 0.11) / 0.05, r = Math.hypot(X / 0.12, Math.max(0, Math.abs(Y) - 0.12) / 0.14), a = Math.exp(-X * X / 1.3e-4 - v * v) + 0.13 * Math.max(0, 1 - r) ** 2, i = (y * 128 + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = 255; id.data[i + 3] = Math.min(1, a) * 255; } g.putImageData(id, 0, 0);
+        SLOT.m = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.54), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pixelsOf(c)), color: 0xffdfae, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); SLOT.m.raycast = () => { }; SLOT.m.renderOrder = 4; scene.add(SLOT.m); }
       const s = b.side ? -1 : 1; SLOT.m.position.set(p.x, p.y - 0.005, p.z - s * 0.036); SLOT.m.rotation.y = b.side ? Math.PI : 0; SLOT.m.material.opacity = k * (0.42 + 0.10 * Math.sin(now * 0.0025));
     }
   }
@@ -12060,9 +12089,9 @@ const PG = (function () {
   const BK = { w: .22, h: .305, t: GEO.BOOK.T, ang: .34, y0: -.131 };   // the open book, a little smaller than the closed one so that arms can hold it: one page's width and height; t: thickness of the closed book; how far each cover rises from flat; where its lower edge lies from the point between the hands
   // a printed page: 40 lines of 80 marks that look like print from arm's length and are not letters. Bright white paper
   let prt = null; function printTex() {
-    if (prt) return prt; const c = document.createElement('canvas'), W = c.width = 256, H = c.height = 352, g = c.getContext('2d'), r = k => { const v = Math.sin(k * 127.1) * 43758.5453; return v - Math.floor(v); }; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    if (prt) return prt; const c = document.createElement('canvas'), W = c.width = 256, H = c.height = 352, g = keptPen(c), r = k => { const v = Math.sin(k * 127.1) * 43758.5453; return v - Math.floor(v); }; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
     for (let l = 0, k = 1; l < 40; l++) for (let i = 0; i < 80; i++) { k++; if (r(k) < .012) continue; const x = 27 + i * 2.55, y = 33 + l * 7.3, h = 2.2 + 1.9 * r(k + .3), u = r(k + .7); g.fillStyle = 'rgba(26,26,30,' + (.30 + .5 * r(k + .5)).toFixed(2) + ')'; g.fillRect(x, y + 4.2 - h, .9 + u * .8, h); if (u > .45) g.fillRect(x, y + (u > .7 ? 1.2 : 3.4), 1.9, .8); }
-    prt = new THREE.CanvasTexture(c); prt.anisotropy = 4; return prt;
+    prt = new THREE.CanvasTexture(pixelsOf(c)); prt.anisotropy = 4; return prt;
   }
   // two materials in one shape: the triangles of `a` first, then those of `b` (groups 0 and 1)
   function pair(a, b) { const n = (a.geo || a).index.count, g = join([a, b]); g.addGroup(0, n, 0); g.addGroup(n, g.index.count - n, 1); return g; }
@@ -12096,7 +12125,7 @@ const PG = (function () {
   // a spoon in the right hand (frame: the hand), from the fingers up towards the mouth
   function spoon() { const h = loft([[.075, .0032, .0022, 0, 0], [.02, .0028, .0020, 0, 0], [-.055, .0045, .0024, 0, 0]], 5, { top: .078, bot: -.058 }), b = loft([[.0, .008, .003, 0, 0], [-.012, .0165, .0065, 0, .001], [-.030, .0190, .0085, 0, .002], [-.046, .0120, .0060, 0, .001]], 7, { top: .004, bot: -.053 }); b.translate(0, -.055, 0); return join([h, b]); }
   // soft shadow on the floor under people (alpha picture, drawn on a flat quad)
-  function shadowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); if (g.createRadialGradient) { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, .80], [.25, .62], [.5, .32], [.75, .10], [1, 0]].forEach(([p, a]) => r.addColorStop(p, 'rgba(0,0,0,' + a + ')')); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } const x = new THREE.Texture(c); x.minFilter = x.magFilter = THREE.LinearFilter; x.generateMipmaps = false; x.needsUpdate = true; return x; }
+  function shadowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = keptPen(c); if (g.createRadialGradient) { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, .80], [.25, .62], [.5, .32], [.75, .10], [1, 0]].forEach(([p, a]) => r.addColorStop(p, 'rgba(0,0,0,' + a + ')')); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } const x = new THREE.Texture(pixelsOf(c)); x.minFilter = x.magFilter = THREE.LinearFilter; x.generateMipmaps = false; x.needsUpdate = true; return x; }
   // the closed book of the library (GEO.items.book, props.js), standing: spine along y at the -x side, centred. Groups: 0 leather, 1 gilt
   function closedBook() {
     const q = GEO.items.book().map(p => { const g = p.geo.rotateX(Math.PI / 2).translate(0, 0, -BK.t / 2), n = g.attributes.position.count; g.setIndex(Array.from({ length: n }, (_, i) => i)); return g; }), g = pair(q[0], q[1]), U = []; q.forEach(p => U.push(...p.attributes.uv.array)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g;
@@ -12239,8 +12268,8 @@ const PN = (function () {
   // the painted part of the faces (lips, lashes, fine shading): one picture for people awake, one for sleepers with their eyes closed
   const faces = [null, null];
   function faceTex(asleep) {
-    if (faces[asleep]) return faces[asleep]; const mk = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 384; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 384); const x = new THREE.Texture(c); x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.anisotropy = 4; x.needsUpdate = true; return x; };
-    faces[0] = mk(); faces[1] = mk(); if (typeof PEOPLE_FACE !== 'undefined') { const im = new Image(); im.onload = () => faces.forEach((x, i) => { x.image.getContext('2d').drawImage(im, i * 512, 0, 512, 384, 0, 0, 512, 384); x.needsUpdate = true; }); im.src = PEOPLE_FACE; } return faces[asleep];
+    if (faces[asleep]) return faces[asleep]; const mk = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 384; const g = keptPen(c); g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 384); const x = new THREE.Texture(pixelsOf(c)); x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.anisotropy = 4; x.needsUpdate = true; return x; };
+    faces[0] = mk(); faces[1] = mk(); if (typeof PEOPLE_FACE !== 'undefined') { const im = new Image(); im.onload = () => faces.forEach((x, i) => { const c = document.createElement('canvas'); c.width = 512; c.height = 384; keptPen(c).drawImage(im, i * 512, 0, 512, 384, 0, 0, 512, 384); x.image = pixelsOf(c); x.needsUpdate = true; }); im.src = PEOPLE_FACE; } return faces[asleep];
   }
   // a part of the light set (pieces named L...), in the frame of its bone; flip = the left-hand one
   const LC = {};
@@ -13487,7 +13516,7 @@ const FARP_POSE = { stand: 0, walk: 1, read: 2, lean: 3, dangle: 4, readSit: 5, 
 // the picture of the poses: 8 cells of 64 x 128 px, 64 px a metre, the feet 0.1 m above the bottom (sitting on the edge: the floor 0.75 m above it).
 // R = smock, G = skin, B = hair (each with its shade), A = cover. The shader puts in the colours
 function farpAtlas() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'), K = 64, sm = v => `rgb(${v},0,0)`, sk = v => `rgb(0,${v},0)`, hr = v => `rgb(0,0,${v})`;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = keptPen(c), K = 64, sm = v => `rgb(${v},0,0)`, sk = v => `rgb(0,${v},0)`, hr = v => `rgb(0,0,${v})`;
   const cell = (i, y0, f) => { g.save(); g.translate(i * 64 + 32, 128 + y0 * K); g.scale(K, -K); f(); g.restore(); };   // metres, y up, feet at 0
   const ell = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI); g.fill(); };
   const poly = (col, ...p) => { g.fillStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
@@ -13514,7 +13543,7 @@ function farpAtlas() {
     limb(sk(206), 0.09, -0.10, 0.48, -0.11, 0.04); limb(sk(206), 0.09, 0.10, 0.48, 0.11, 0.04); smock(0.80, 0.06, 0.40, 0.46); poly(sm(230), -0.18, 0.50, 0.18, 0.50, 0.16, 0.36, -0.16, 0.36);
     limb(sk(214), 0.075, -0.24, 0.74, -0.16, 0.46); limb(sk(214), 0.075, 0.24, 0.74, 0.16, 0.46); poly(sm(250), -0.11, 0.52, 0.11, 0.52, 0.11, 0.42, -0.11, 0.42); head(0, 0.86, true); };
   [[0, -0.1, standing(true)], [1, -0.1, standing(false)], [2, -0.1, walking(1)], [3, -0.1, walking(0.15)], [4, -0.1, reading], [5, -0.1, leaning], [6, -0.75, dangling], [7, -0.1, sitting]].forEach(([i, y, f]) => cell(i, y, f));
-  const t = new THREE.CanvasTexture(c); t.premultiplyAlpha = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+  const t = new THREE.CanvasTexture(pixelsOf(c)); t.premultiplyAlpha = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 const FARP_VS = `
 attribute vec4 iA, iB, iC;              // A: feet (NPC frame), at game minute w; B: velocity x, z (m a game minute), facing (world angle), pose; C: skin + 8 hair, height, 0 or 1 + since when a real body is drawn for this person (it fades the other way), shown since (s)
@@ -15342,7 +15371,7 @@ const BabelLetters = (() => {
     }
     return { name, big, small, raw, dens };
   }
-  function strip(size, colour, name) { printOf(STD); const c = document.createElement('canvas'); c.width = size * 95; c.height = size * 2; const g = c.getContext('2d'); pen(g, size, name); g.fillStyle = g.strokeStyle = colour; for (let i = 1; i < 95; i++) letterAt(g, i, i * size, size, name); return c; }   // the letters side by side, as they are printed here
+  function strip(size, colour, name) { printOf(STD); const c = document.createElement('canvas'); c.width = size * 95; c.height = size * 2; const g = keptPen(c), draw = () => { pen(g, size, name); g.fillStyle = g.strokeStyle = colour; for (let i = 1; i < 95; i++) letterAt(g, i, i * size, size, name); }; draw(); penBack(c, draw); return c; }   // the letters side by side, as they are printed here
   function printOf(name) { const f = face(); if (f !== family) { family = f; prints.clear(); } return prints.get(name); }
   function print(name) { let p = printOf(name); if (p) return p; const it = printing(name); let r; do r = it.next(); while (!r.done); prints.set(name, r.value); return r.value; }
   async function printSoon(name, pause) { for (;;) { const p = printOf(name); if (p) return p; const f = family, it = printing(name); let r; while (!(r = it.next()).done) await pause(); if (f !== face()) continue; if (!prints.has(name)) prints.set(name, r.value); } }
@@ -15472,7 +15501,7 @@ void main(){
   // ---------- a view: the pages in a box, fitted, zoomed and moved about; one finger or the left button is the caller's if it wants it ----------
   // src(): { nx, ny, data, base, first, count, lead, ver }, or null. opt: down, move, up, cancel, hover (places in dots of the pages), over (g, V) to draw on top, pinch (f, x, y, dx, dy) -> true if taken, margin(): the share of the box left free around the pages
   function view(box, src, opt) {
-    opt = opt || {}; const L = layer(box), over = document.createElement('canvas'); over.className = 'lpv lpo'; L.cv.after(over); const og = over.getContext('2d'), V = { cv: over, k: 0.5, x: 0, y: 0, fit: true, lines: opt.lines !== false, get letters() { return V.k * DOT * (window.devicePixelRatio || 1); } };
+    opt = opt || {}; const L = layer(box), over = document.createElement('canvas'); over.className = 'lpv lpo'; L.cv.after(over); penBack(over, () => V.all()); const og = over.getContext('2d'), V = { cv: over, k: 0.5, x: 0, y: 0, fit: true, lines: opt.lines !== false, get letters() { return V.k * DOT * (window.devicePixelRatio || 1); } };
     let raf = 0; const none = { nx: 1, ny: 1, data: null }, now = () => src() || none, dprOf = () => window.devicePixelRatio || 1, size = () => { const s = now(); return { W: s.nx * COLS * DOT, H: s.ny * LINES * 2 * DOT }; };
     function fitted() { // the whole of the pages, a letter a whole or half number of the screen's dots high where that is possible: then they are all printed alike
       const w = over.clientWidth, h = over.clientHeight, d = dprOf(), { W, H } = size(), m = opt.margin ? opt.margin() : 0; let k = Math.min((w - 6) * (1 - m) / W, (h - 6) * (1 - m) / H); const high = 2 * DOT * k * d; const step = high >= 12 ? 1 : 2; if (high >= 3) k = Math.floor((high + 0.02) * step) / step / (2 * DOT * d); return k;
@@ -15620,7 +15649,7 @@ function placeLine(c) { return sideName(c.side) + ' · Shelf ' + (c.shelf + 1) +
 function bmSlotsOn(c) { const out = new Set(); glow.list.concat(glow.find ? [glow.find] : [], glow.find && glow.find.more || []).forEach(b => { if (b.side === c.side && b.shelf === c.shelf && BM.sEq(b.floor, c.floor) && BM.sEq(b.seg, c.seg)) out.add(b.vol); }); return out; }
 // every spine is the same white calf (shell.html, #spines). Its grain is the leather picture of the galleries, lit from above and drawn once as a small tile
 function hideTile() {
-  const im = typeof LK !== 'undefined' && LK.TEX.leather && LK.TEX.leather.image; if (!im || !im.getContext) return; const n = im.width, d = im.getContext('2d').getImageData(0, 0, n, n).data, m = n >> 1, c = document.createElement('canvas'); c.width = c.height = m; const g = c.getContext('2d'), o = g.createImageData(m, m);
+  const im = typeof LK !== 'undefined' && LK.TEX.leather && LK.TEX.leather.image; if (!im || !im.data) return; const n = im.width, d = im.data, m = n >> 1, c = document.createElement('canvas'); c.width = c.height = m; const g = c.getContext('2d'), o = g.createImageData(m, m);
   for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { let v = 0; for (let k = 0; k < 4; k++) { const i = ((y * 2 + (k >> 1)) * n + x * 2 + (k & 1)) * 4; v += (d[i + 1] - 128) * 0.24 + (128 - d[i]) * 0.08 + (d[i + 2] - 128) * 0.10; } const q = (y * m + x) * 4, u = Math.max(0, Math.min(255, 243 + v / 4)); o.data[q] = u; o.data[q + 1] = u - 1; o.data[q + 2] = u - 4; o.data[q + 3] = 255; }
   g.putImageData(o, 0, 0); document.documentElement.style.setProperty('--hide', 'url(' + c.toDataURL('image/jpeg', 0.85) + ')');
 }
@@ -18330,9 +18359,9 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     inked();
   }
   // on the screen the characters have the ink of all picture views (letterpic.js), and from afar each is as dark as that ink really is
-  let strip = null; function inked() { const p = BabelLetters.print(BabelLetters.ink), c = document.createElement('canvas'), n = 95 * BW; c.width = n; c.height = BH; const g = c.getContext('2d'), d = g.createImageData(n, BH); for (let i = 0; i < 95; i++) for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const o = (y * n + i * BW + x) * 4; d.data[o] = 35; d.data[o + 1] = 27; d.data[o + 2] = 19; d.data[o + 3] = p.small[(i * BH + y) * BW + x]; } g.putImageData(d, 0, 0); strip = c; dens = Uint8Array.from(p.dens, v => Math.round(v * 255)); atlases.clear(); }
+  let strip = null; function inked() { const p = BabelLetters.print(BabelLetters.ink), c = document.createElement('canvas'), n = 95 * BW; c.width = n; c.height = BH; const g = keptPen(c), d = g.createImageData(n, BH); for (let i = 0; i < 95; i++) for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const o = (y * n + i * BW + x) * 4; d.data[o] = 35; d.data[o + 1] = 27; d.data[o + 2] = 19; d.data[o + 3] = p.small[(i * BH + y) * BW + x]; } g.putImageData(d, 0, 0); penBack(c, () => { g.putImageData(d, 0, 0); atlases.clear(); blockImg = null; }); strip = c; dens = Uint8Array.from(p.dens, v => Math.round(v * 255)); atlases.clear(); }
   BabelLetters.watchers.add(() => { if (!big) return; inked(); for (const t of D.tiles.values()) t.stale = true; if (view) view.all(); });
-  function atlas(w) { let a = atlases.get(w); if (!a) { a = document.createElement('canvas'); a.width = w * 95; a.height = w * 2; const g = a.getContext('2d'); g.imageSmoothingQuality = 'high'; for (let i = 1; i < 95; i++) g.drawImage(strip, i * BW, 0, BW, BH, i * w, 0, w, w * 2); if (atlases.size > 6) atlases.clear(); atlases.set(w, a); } return a; }
+  function atlas(w) { let a = atlases.get(w); if (!a) { a = document.createElement('canvas'); a.width = w * 95; a.height = w * 2; const g = keptPen(a); g.imageSmoothingQuality = 'high'; for (let i = 1; i < 95; i++) g.drawImage(strip, i * BW, 0, BW, BH, i * w, 0, w, w * 2); if (atlases.size > 6) atlases.clear(); atlases.set(w, a); } return a; }
 
   // ---------- a surface: nx x ny pages; a page is made when something is put on it ----------
   const surface = (nx, ny) => ({ nx, ny, tiles: new Map() }), pkey = (px, py) => py * 512 + px;
@@ -18351,7 +18380,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   function makeView(box, surf, opt) {
     opt = opt || {};
     const cv = document.createElement('canvas'), over = document.createElement('canvas'); cv.className = 'ptv'; over.className = 'ptv pto'; box.prepend(cv, over); const far = BabelLetters.layer(box); let flat = null;   // far: under both
-    const g = cv.getContext('2d'), og = over.getContext('2d'), V = { cv, k: 0.5, x: 0, y: 0, fit: true, lines: true, letters: false };
+    for (const c of [cv, over]) penBack(c, () => V.all()); const g = cv.getContext('2d'), og = over.getContext('2d'), V = { cv, k: 0.5, x: 0, y: 0, fit: true, lines: true, letters: false };
     let raf = 0, all = true; const cells = new Set();
     const size = () => ({ W: surf().nx * PC * CW, H: surf().ny * PL * CH });
     const fitK = () => { const { W, H } = size(); return Math.min((cv.clientWidth - 6) / W, (cv.clientHeight - 6) / H); };
@@ -18631,7 +18660,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     const x = V.x + place.gx * CW * V.k, y = V.y + place.gy * CH * V.k, cw = CW * V.k, ch = CH * V.k, W = V.cv.clientWidth, H = V.cv.clientHeight, dpr = window.devicePixelRatio || 1;
     g.fillStyle = 'rgba(232,203,147,.35)'; g.fillRect(x, y, place.w * cw, place.h * ch);
     if (cw * dpr >= 4) { const aw = Math.max(4, Math.min(32, Math.ceil(cw * dpr))), a = atlas(aw); for (let r = Math.max(0, Math.floor(-y / ch)); r < Math.min(place.h, Math.ceil((H - y) / ch)); r++) for (let c = Math.max(0, Math.floor(-x / cw)); c < Math.min(place.w, Math.ceil((W - x) / cw)); c++) { const q = place.chars[r * place.w + c]; if (q !== 32) g.drawImage(a, (q - 32) * aw, 0, aw, aw * 2, x + c * cw, y + r * ch, cw, ch); } }
-    else { if (!blockImg || blockImg.p !== place) { const c = document.createElement('canvas'); c.width = place.w; c.height = place.h; const cx = c.getContext('2d'), d = cx.createImageData(place.w, place.h); place.chars.forEach((q, i) => { d.data.set([35, 27, 19, dens[q - 32]], i * 4); }); cx.putImageData(d, 0, 0); blockImg = { p: place, c }; } g.drawImage(blockImg.c, x, y, place.w * cw, place.h * ch); }
+    else { if (!blockImg || blockImg.p !== place) { const c = document.createElement('canvas'); c.width = place.w; c.height = place.h; const cx = keptPen(c), d = cx.createImageData(place.w, place.h); place.chars.forEach((q, i) => { d.data.set([35, 27, 19, dens[q - 32]], i * 4); }); cx.putImageData(d, 0, 0); blockImg = { p: place, c }; } g.drawImage(blockImg.c, x, y, place.w * cw, place.h * ch); }
     g.strokeStyle = 'rgba(110,26,28,.9)'; g.lineWidth = 2; g.setLineDash([5, 4]); g.strokeRect(x, y, place.w * cw, place.h * ch); g.setLineDash([]);
   }
   const placing = on => { $('ptPlaceBar').classList.toggle('hidden', !on); $('ptFind').classList.toggle('hidden', on); $('ptNote').classList.toggle('hidden', !on); };
@@ -19925,13 +19954,13 @@ const BabelRuleBoard = window.BabelRuleBoard = (function () {
 
   // ---------- on the wall ----------
   // the kept picture of a view that stands still, and the picture of the other side of the chasm, are made again
-  const seen = () => { TX.rules.t.needsUpdate = true; STILL.kept = false; STILL.dyn = ''; FAR.restMin = -1; };
+  const seen = () => { TX.rules.t.image = pixelsOf(TX.rules.c); TX.rules.t.needsUpdate = true; STILL.kept = false; STILL.dyn = ''; FAR.restMin = -1; };
   function hang() {
     clearTimeout(fading); TEXSIZE.rules = [side(), side()]; const x = TX.rules; if (!x) return; const c = x.c, g = c.getContext('2d'), n = side();
     const near = scene3 && !FP.on && !LOB.on && document.visibilityState === 'visible' && Math.abs(st.x - 0.8) < 9;   // somebody may be looking: letters come in softly, in a few steps
     if (!near) { c.width = c.height = n; draw(g, n, n, cur); seen(); return; }
     const old = document.createElement('canvas'), neu = document.createElement('canvas'); old.width = old.height = neu.width = neu.height = 1024;
-    old.getContext('2d').drawImage(c, 0, 0, 1024, 1024); draw(neu.getContext('2d'), 1024, 1024, cur); c.width = c.height = 1024; let k = 0;
+    keptPen(old).drawImage(c, 0, 0, 1024, 1024); draw(keptPen(neu), 1024, 1024, cur); c.width = c.height = 1024; let k = 0;
     (function step() { k++; g.globalAlpha = 1; g.drawImage(old, 0, 0); g.globalAlpha = k / 6; g.drawImage(neu, 0, 0); g.globalAlpha = 1; seen(); if (k < 6) fading = setTimeout(step, 110); })();
   }
   // ---------- in the menu: the same words, and no such card while the board is empty ----------
@@ -21278,9 +21307,9 @@ async function ldLight(gi, B) { // -> { V: 2 a corner, L: 2 a dot }
   return { V: await open(gi.V, B.nv, 3), L: await open(gi.L, B.LM.W * B.LM.H, B.LM.W) };
 }
 // ---------- pictures ----------
-function ldTexture(img, o) { const t = new THREE.Texture(img); Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }, o); t.needsUpdate = true; return t; }
+function ldTexture(img, o) { const t = new THREE.Texture(img.getContext ? pixelsOf(img) : img); Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }, o); t.needsUpdate = true; return t; }
 async function ldImage(url, size) { // decoded and made smaller away from the page's own thread
-  const b = await (await fetch(url)).blob(); try { return await createImageBitmap(b, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none' }); } catch (e) { const im = new Image(); im.src = url; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.translate(0, size); g.scale(1, -1); g.drawImage(im, 0, 0, size, size); return c; }
+  const b = await (await fetch(url)).blob(); try { return await createImageBitmap(b, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none' }); } catch (e) { const im = new Image(); im.src = url; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = size; const g = keptPen(c); g.translate(0, size); g.scale(1, -1); g.drawImage(im, 0, 0, size, size); return pixelsOf(c); }
 }
 const ldFit = (g, text, w, px, font) => { g.font = font.replace('$', px); const m = g.measureText(text).width; if (m > w) { px = Math.max(6, px * w / m); g.font = font.replace('$', px); } return px; };
 // one sign in its place on the sheet. text: { a: large line, b: small line under it, on: lit }
@@ -21496,7 +21525,7 @@ function wallSame(w, at) {
   const st2 = v => { const m = v.reduce((s, q) => s + q, 0) / v.length; return [m, Math.sqrt(v.reduce((s, q) => s + (q - m) * (q - m), 0) / v.length)]; }, [ma, sa] = st2(a), [mb, sb] = st2(b); if (sa < 0.012 && sb < 0.012) return Math.abs(ma - mb) < 0.35; if (sa < 0.006 || sb < 0.006) return false; let r = 0; for (let i = 0; i < a.length; i++) r += (a[i] - ma) * (b[i] - mb); return r / (a.length * sa * sb) > 0.4;
 }
 function* wallDraw(cv, at, nx, ny, real) { // the whole picture in letters, as fine as the canvas allows. real: as dark as the player prints them
-  const cols = nx * 80, lines = ny * 40, W = cv.width, H = cv.height, g = cv.getContext('2d'), cw = W / cols, ch = H / lines, k = wallInk(), S = wallShade(at, cols, lines, Math.min(W, cols), Math.min(H, lines)), w = Math.min(W, cols), h = Math.min(H, lines), t = document.createElement('canvas'); t.width = w; t.height = h; yield; const q = t.getContext('2d'), id = q.createImageData(w, h), full = cw < 4 || real ? 1 : 0.55;
+  const cols = nx * 80, lines = ny * 40, W = cv.width, H = cv.height, g = cv.getContext('2d'), cw = W / cols, ch = H / lines, k = wallInk(), S = wallShade(at, cols, lines, Math.min(W, cols), Math.min(H, lines)), w = Math.min(W, cols), h = Math.min(H, lines), t = document.createElement('canvas'); t.width = w; t.height = h; yield; const q = keptPen(t), id = q.createImageData(w, h), full = cw < 4 || real ? 1 : 0.55;
   for (let i = 0; i < S.length; i++) { const c = real ? wallInked(S[i]) : S[i], v = 1 - (real && cw >= 4 ? wallRest(c) : c) * full; id.data[i * 4] = 29 + 226 * v; id.data[i * 4 + 1] = 23 + 229 * v; id.data[i * 4 + 2] = 18 + 226 * v; id.data[i * 4 + 3] = 255; } q.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, W, H); if (cw < 4) return; yield; const strip = real ? wallSlim() : k.a;
   for (let l = 0; l < lines; l++) { for (let c = 0; c < cols; c++) { const v = at(c, l); if (v) g.drawImage(strip, v * 24, 0, 24, 48, c * cw, l * ch, cw, ch); } if (l % 8 === 7) yield; }
 }
@@ -21761,7 +21790,7 @@ function sharpFit(s, now) { // a picture of the right size for it: made when it 
 // a chip that needs long for a frame of a GIF gets smaller ones from now on. The quickest of four counts: the others may have waited for the room itself
 function sharpTime(s) { const rt = s.rt, L = s.slow, t = performance.now(); if (!SHARP.free) chipDone(4000).then(() => { L.push(performance.now() - t); if (L.length !== 4) return; const ms = SHARP.stats.ms = Math.min(...L), long = Math.max(rt.width, rt.height); if (ms > 45 && !s.dead && s.rt === rt && long > 400) SHARP.cap = Math.max(384, Math.round(long * 0.7)); }); }
 async function sharpByHand(s) { // no shader: a drawing is drawn letter by letter as before, a GIF stays as it is
-  if (s.hand) return; const w = s.w, m = Math.max(w.across, w.down), S = renderer.capabilities.maxTextureSize >= 4096 ? 1024 : 512, cv = document.createElement('canvas'), per = w.across; cv.width = Math.round(S * w.across / m); cv.height = Math.round(S * w.down / m); s.hand = { dispose() { } }; const D = s.data;
+  if (s.hand) return; const w = s.w, m = Math.max(w.across, w.down), S = renderer.capabilities.maxTextureSize >= 4096 ? 1024 : 512, cv = document.createElement('canvas'), per = w.across; cv.width = Math.round(S * w.across / m); cv.height = Math.round(S * w.down / m); keptPen(cv); s.hand = { dispose() { } }; const D = s.data;
   await wallSlow(wallDraw(cv, (x, y) => D[((y / 40 | 0) * per + (x / 80 | 0)) * BM.PAGE + (y % 40) * 80 + x % 80], w.across, w.down, true)); if (s.dead || !LOB.on) return; const mip = renderer.capabilities.isWebGL2; s.hand = ldTexture(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter }); s.seen = 1; sharpHang(s, s.hand);
 }
 
@@ -22296,8 +22325,8 @@ function lobPrep() { // shapes, light, letters
     const lay = await lobLayout(), things = lay.things, pics = Promise.all([['marble', 1024], ['carpet', 512]].map(async ([n, s]) => { try { return typeof ART_IMG !== 'undefined' && ART_IMG[n] ? await ldImage(ART_IMG[n], s) : lkStandIn(n); } catch (e) { return lkStandIn(n); } })), fonts = Promise.all(['500 20px Oswald', '600 20px Cinzel', '600 20px Slip', '20px "Xanh Mono"'].map(f => document.fonts.load(f))).catch(() => { });
     await lobBreath();   // what the tap itself did is one stop, the building starts after a breath
     const B = await lobRun(LOBBY.steps(things), 'shapes'), light = await ldLight(lay.gi, B); await fonts; await lobBreath();
-    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, paper = cv(LOBBY.PAPER.S, LOBBY.PAPER.S), signs = cv(B.SG.W, B.SG.H), clock = cv(256, 341); ldPaper(paper.getContext('2d')); await lobBreath();
-    mirPut(B); Object.assign(LOB, { B, light, paper, signs, clock, pics: await pics, lay }); LOB.sign = {}; LOB.put.clear(); lobShelves(); await lobBreath(); await lobRun(lobSignSteps(true), 'signs'); LOB.times.prep = Math.round(performance.now() - t0);
+    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; keptPen(c); return c; }, paper = cv(LOBBY.PAPER.S, LOBBY.PAPER.S), signs = cv(B.SG.W, B.SG.H), clock = cv(256, 341); ldPaper(paper.getContext('2d')); await lobBreath();
+    mirPut(B); Object.assign(LOB, { B, light, paper, signs, clock, pics: await pics, lay }); LOB.sign = {}; LOB.put.clear(); lobShelves(); await lobBreath(); await lobRun(lobSignSteps(true), 'signs'); penBack(paper, () => { ldPaper(keptPen(paper)); LOB.slip = null; lobShelves(); }); penBack(signs, () => lobSigns(true)); LOB.times.prep = Math.round(performance.now() - t0);
   })().catch(e => { LOB.prep = null; throw e; });
 }
 async function lobLayout() { let d = null; try { d = window.BabelStore ? await Promise.race([BabelStore.get('lobby'), new Promise(r => setTimeout(r, 1800))]) : null; } catch (e) { } return lobMerge(d); }
@@ -22426,10 +22455,10 @@ function lobDictEdge(k) { lobDicts(); const i = +k[2], half = k[3] === 'b' ? 1 :
 function lobText(q) { const k = q.key; if (/^dn\d+$/.test(k)) return lobDictName(+k.slice(2)); if (/^de\d[ab]$/.test(k)) return lobDictEdge(k); const t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
 const lobSigns = all => { runAll(lobSignSteps(all)); };
 function* lobSignSteps(all) { // draws again what has changed
-  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows, x.a2, x.names]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; yield; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
+  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows, x.a2, x.names]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; yield; } if (n && LD.tex.signs) { LD.tex.signs.image = pixelsOf(LOB.signs); LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
 function lobClock(force) { // the wall clock and the day under it, once a minute of the library's time
-  const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
+  const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(keptPen(a), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) { LD.tex.clock.image = pixelsOf(c); LD.tex.clock.needsUpdate = true; } LOB.bust++;
 }
 
 // ---------- the books on the shelves: the ones of the front page, as they stand there (front-page.js) ----------
@@ -22447,7 +22476,7 @@ function lobShelves() { // which book stands in which place
   if (by.pairs) L.pairs.slice(0, 4).forEach((s, i) => FP.serOf(s.ser.id).slice(0, 2).forEach((v, k) => put.set(by.pairs[i * 2 + k].no, { item: v, pair: s, slip: v.slip })));
   if (by.table) lobTable().slice(0, 4).forEach((x, i) => put.set(by.table[i].no, { shared: x, slip: x.name }));
   const g = LOB.paper.getContext('2d'), old = LOB.put; let n = 0; for (const [no, x] of put) { const was = LOB.slip && LOB.slip[no]; if (was !== x.slip) { ldSlip(g, no, x.slip); (LOB.slip = LOB.slip || {})[no] = x.slip; n++; } } const same = old.size === put.size && [...put.keys()].every(k => old.has(k)); LOB.put = put;
-  if (LOB.built) { if (n) { LD.tex.paper.needsUpdate = true; LOB.bust++; } if (!same) { ldBooks([...put.keys()]); LOB.bust++; } }
+  if (LOB.built) { if (n) { LD.tex.paper.image = pixelsOf(LOB.paper); LD.tex.paper.needsUpdate = true; LOB.bust++; } if (!same) { ldBooks([...put.keys()]); LOB.bust++; } }
 }
 function lobContents() { lobShelves(); lobSigns(); }
 
@@ -23213,7 +23242,7 @@ function hvToned(k) { // the source of a frame in the greys its letters will hav
   HV.toned.set(k, c); return c;
 }
 function hvPaint(c, P, C, letters) { // the whole inside of the frame: mat, edge, picture. letters: a canvas with the final letters, or null (the source)
-  const f = wallFit(P.gx, P.gy, P.style), m = Math.max(f.fw, f.fh), W = Math.round(C * f.fw / m), H = Math.round(C * f.fh / m), g = c.getContext('2d'); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = Math.round(f.box[0] * W), y = Math.round(f.box[1] * H), w = W - 2 * x, h = H - 2 * y, grey = v => `rgb(${v},${v},${v})`;
+  const f = wallFit(P.gx, P.gy, P.style), m = Math.max(f.fw, f.fh), W = Math.round(C * f.fw / m), H = Math.round(C * f.fh / m), g = keptPen(c); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = Math.round(f.box[0] * W), y = Math.round(f.box[1] * H), w = W - 2 * x, h = H - 2 * y, grey = v => `rgb(${v},${v},${v})`;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = grey(f.mat); g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = true; if (f.line) { const q = C / 320; g.fillStyle = grey(196); g.fillRect(x - q, y - q, w + 2 * q, h + 2 * q); }
   if (letters) { g.imageSmoothingQuality = letters.width > w ? 'high' : 'low'; g.drawImage(letters, x, y, w, h); return f; }
   g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = `rgb(${wallDye(HV.S.mat === 'black' ? wallPrint(WALLBLACK) : 252).slice(0, 3).map(Math.round)})`; g.fillRect(x, y, w, h); const t = hvToned(hvFrameOf(HV.shot)), R = P.R, kx = w / (P.gx * 80), ky = h / (P.gy * 40); g.imageSmoothingQuality = 'low';
@@ -23226,11 +23255,11 @@ const hvMake = { job: 0 }; async function hvMakeAll() {
   const job = ++hvMake.job, ver = HV.ver, P = HV.P, stop = () => job !== hvMake.job || !HV.on, t0 = performance.now(); HV.made = new Map(); HV.made.ver = ver;
   try {
     if (HV.pic.n === 1) {
-      const chars = await hvLetters(0, P, 0, stop); if (!chars || stop()) return; HV.made.set(0, chars); const f = wallFit(P.gx, P.gy, P.style), m = Math.max(f.fw, f.fh), S = 1024, cv = document.createElement('canvas'); cv.width = Math.round(S * f.fw / m * (f.box[2] - f.box[0])); cv.height = Math.round(S * f.fh / m * (f.box[3] - f.box[1]));
+      const chars = await hvLetters(0, P, 0, stop); if (!chars || stop()) return; HV.made.set(0, chars); const f = wallFit(P.gx, P.gy, P.style), m = Math.max(f.fw, f.fh), S = 1024, cv = document.createElement('canvas'); cv.width = Math.round(S * f.fw / m * (f.box[2] - f.box[0])); cv.height = Math.round(S * f.fh / m * (f.box[3] - f.box[1])); keptPen(cv);
       const gen = wallDraw(cv, hvAt(chars, P.gx), P.gx, P.gy, true); let t = performance.now(), r; do { r = gen.next(); if (performance.now() - t > 8) { await startPause(); if (stop()) return; t = performance.now(); } } while (!r.done); HV.still = { ver, cv }; HV.t.sharp = performance.now() - t0; HV.dirty = true; return;
     }
     const F = BabelGal.filmPlan(hvMeta(P)), z = Math.max(1, Math.min(4, P.gx * 80 / F.fw, Math.sqrt(5e6 / (F.fw * F.fh * F.shots)))), fw = Math.round(F.fw * z), fh = Math.round(F.fh * z)   /* finer than what is sent, as it will be seen from close by (lobby-sharp.js) */, L = Array.from({ length: F.shots }, (_, s) => (s + HV.shot) % F.shots);
-    for (let at = 0; at < L.length; at += 2) for (const [s, k, chars] of await Promise.all(L.slice(at, at + 2).map(async (s, h) => { const k = Math.floor(s * HV.pic.n / F.shots); return [s, k, await hvLetters(k, P, h, stop)]; }))) { if (!chars || stop()) return; HV.made.set(k, chars); const o = wallShade(hvAt(chars, P.gx), P.gx * 80, P.gy * 40, fw, fh), c = document.createElement('canvas'); c.width = fw; c.height = fh; const g = c.getContext('2d'), id = g.createImageData(fw, fh); for (let i = 0; i < o.length; i++) id.data.set(wallDye(wallTone(1 - o[i])), i * 4); g.putImageData(id, 0, 0); HV.shots[s] = { ver, cv: c }; HV.dirty = true; await hvRest(); } HV.t.sharp = performance.now() - t0;
+    for (let at = 0; at < L.length; at += 2) for (const [s, k, chars] of await Promise.all(L.slice(at, at + 2).map(async (s, h) => { const k = Math.floor(s * HV.pic.n / F.shots); return [s, k, await hvLetters(k, P, h, stop)]; }))) { if (!chars || stop()) return; HV.made.set(k, chars); const o = wallShade(hvAt(chars, P.gx), P.gx * 80, P.gy * 40, fw, fh), c = document.createElement('canvas'); c.width = fw; c.height = fh; const g = keptPen(c), id = g.createImageData(fw, fh); for (let i = 0; i < o.length; i++) id.data.set(wallDye(wallTone(1 - o[i])), i * 4); g.putImageData(id, 0, 0); HV.shots[s] = { ver, cv: c }; HV.dirty = true; await hvRest(); } HV.t.sharp = performance.now() - t0;
   } catch (e) { if (!stop()) { logError('How it hangs: ' + e.message); hvTell('The picture could not be turned into letters.'); } }
 }
 const hvReady = () => HV.pic && HV.made && HV.made.ver === HV.ver && (HV.pic.n === 1 ? !!HV.still && HV.still.ver === HV.ver : HV.made.size >= Math.min(HV.pic.n, hvShots()));
@@ -23279,8 +23308,8 @@ function hvStand(dt) { // before the frame, so that it fills what the panel leav
   LOB.glide = null; m.x = v.x; m.z = v.z; m.y = 0; m.yaw = Math.atan2(F.s, F.c); m.pitch = 0; mirShift(v.ox, v.oy); HV.px = real * f.fw * (f.box[2] - f.box[0]); HV.py = real * f.fh * (f.box[3] - f.box[1]); const c = LD.cam.view; HV.mid = [innerWidth / 2 - v.ox, H / 2 - v.oy - (LOBBY.PICY - eye) * real]; void c;
 }
 function hvMesh(c, sharp) { // the sheet with the picture, just before the frame's own
-  const f = wallFit(HV.P.gx, HV.P.gy, HV.P.style), size = [f.fw, f.fh].map(v => v.toFixed(4)).join(), k = sharp ? 'sharp' : 'live'; let t = HV.tex[k]; if (t && t.image !== c || t && t.hvSize !== c.width + 'x' + c.height) { t.dispose(); t = null; }
-  if (!t) { const mip = sharp && renderer.capabilities.isWebGL2; t = HV.tex[k] = ldTexture(c, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter }); t.hvSize = c.width + 'x' + c.height; } t.needsUpdate = true;
+  const f = wallFit(HV.P.gx, HV.P.gy, HV.P.style), size = [f.fw, f.fh].map(v => v.toFixed(4)).join(), k = sharp ? 'sharp' : 'live'; let t = HV.tex[k]; if (t && t.hvOf !== c || t && t.hvSize !== c.width + 'x' + c.height) { t.dispose(); t = null; }
+  if (!t) { const mip = sharp && renderer.capabilities.isWebGL2; t = HV.tex[k] = ldTexture(c, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter }); t.hvSize = c.width + 'x' + c.height; t.hvOf = c; } else t.image = pixelsOf(c); t.needsUpdate = true;
   if (!HV.mesh || HV.size !== size) { hvBare(); HV.size = size; HV.mesh = wallPlane(HV.i, f.fw, f.fh, t, (u, v) => [u, v], 0.003); HV.mesh.renderOrder = 2; LD.scene.add(HV.mesh); HV.draft = Object.assign(HV.draft || {}, { across: HV.P.gx, down: HV.P.gy, fit: f }); wallPut(HV.i, HV.draft); LD.tex.art.needsUpdate = true; } HV.mesh.material.uniforms.tA.value = t; LOB.bust++;
 }
 function hvBare() { if (HV.mesh) { LD.scene.remove(HV.mesh); HV.mesh.geometry.dispose(); HV.mesh.material.dispose(); HV.mesh = null; } }
@@ -23291,7 +23320,7 @@ function hvWall() { // stand before the frame, with the panel under or beside it
 // ---------- open, every picture, close ----------
 function hangOpen(src) { // paint.js: the sheet is open
   hvEnd(); if (HV.hold) HV.off(); HV.src = src; HV.pic = src.pic; const s = $('paintGal'), pic = !!src.pic; $('hvBox').classList.toggle('hidden', !pic); s.classList.toggle('hv', pic); (pic ? $('hvBox').querySelector('[data-page="plate"]') : $('hvBox').parentNode).insertBefore($('pgFields'), pic ? null : $('pgMsg')); if (!pic) { $('pgPic').replaceChildren(src.el()); return; }
-  Object.assign(HV, { on: true, S: Object.assign({ frame: 'square', mat: 'white', zoom: 1, x: 0, y: 0, quarter: 0 }, src.set), P: null, made: null, still: null, shots: [], shot: 0, over: false, sending: false, plated: false, toned: new Map(), live: document.createElement('canvas'), sharp: document.createElement('canvas'), t0: performance.now(), last: 0 }); HV.P = hvPlan(); if (!src.set) hvDefault(); hvTab('pic');
+  Object.assign(HV, { on: true, S: Object.assign({ frame: 'square', mat: 'white', zoom: 1, x: 0, y: 0, quarter: 0 }, src.set), P: null, made: null, still: null, shots: [], shot: 0, over: false, sending: false, plated: false, toned: new Map(), live: document.createElement('canvas'), sharp: document.createElement('canvas'), t0: performance.now(), last: 0 }); for (const c of [HV.live, HV.sharp]) penBack(c, () => { HV.toned.clear(); HV.dirty = true; }); HV.P = hvPlan(); if (!src.set) hvDefault(); hvTab('pic');
   if (LOB.on && !LOB.leaving && LOB.built) hvWall(); else hvFlat(); hvPlate(); hvChanged(); $('hvGo').classList.toggle('hidden', HV.wall || LOB.failed || src.at != null); cancelAnimationFrame(HV.raf); HV.raf = requestAnimationFrame(hvLoop); hvDraw();
 }
 function hvFlat() { const b = $('pgPic'); b.innerHTML = '<div class="hvFlat"><div class="hvLamp"></div><div class="hvRail"></div><div class="hvPlate"><b id="hvPlateT"></b><span id="hvPlateN"></span></div></div>'; b.querySelector('.hvRail').appendChild(HV.live); if (typeof ART_IMG !== 'undefined' && ART_IMG.marble) b.firstChild.style.backgroundImage = 'radial-gradient(70% 62% at 50% 34%,rgba(255,253,246,.62),rgba(255,253,246,0) 72%),linear-gradient(rgba(60,58,54,.30),rgba(60,58,54,.30)),url(' + ART_IMG.marble + ')'; }
@@ -23923,7 +23952,7 @@ function map3Init() {
   m3.scene = new THREE.Scene(); m3.scene.background = new THREE.Color(MC.out);
   m3.cam = new THREE.PerspectiveCamera(55, 1, 0.1, 200); m3.cam.position.set(-6.5, 2.2, 2.6); m3.cam.lookAt(0, 0, 0);
   m3.scene.add(new THREE.AmbientLight(0xffffff, 1));
-  [0, 1].forEach(side => { const c = document.createElement('canvas'); c.width = 768; c.height = 768; const t = new THREE.CanvasTexture(c); t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); m.position.z = side ? 2.2 : -2.2; if (side) m.rotation.y = Math.PI; m.userData.side = side; m3.scene.add(m); m3.walls.push(m); m3.tex.push(t); m3.cv.push(c); });
+  [0, 1].forEach(side => { const c = document.createElement('canvas'); c.width = 768; c.height = 768; const t = new THREE.CanvasTexture(pixelsOf(c)); t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); m.position.z = side ? 2.2 : -2.2; if (side) m.rotation.y = Math.PI; m.userData.side = side; m3.scene.add(m); m3.walls.push(m); m3.tex.push(t); m3.cv.push(c); });
   // the chasm floor grid and "you" marker with a vertical line
   const yg = new THREE.Group(); yg.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshBasicMaterial({ color: MC.you })));
   const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -6, 0), new THREE.Vector3(0, 6, 0)]); yg.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: MC.you }))); m3.you = yg; m3.scene.add(yg);
@@ -23949,11 +23978,11 @@ function map3Draw() {
   const cv = $('map3'), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) { m3.busy = false; return; }
   m3.r.setSize(w, h, false); m3.cam.aspect = w / h; m3.cam.fov = w < h ? 68 : 55; m3.cam.updateProjectionMatrix();
   const step2 = () => {
-    drawMap(m3.cv[1], 1, false); m3.tex[1].needsUpdate = true;
+    drawMap(m3.cv[1], 1, false); m3.tex[1].image = pixelsOf(m3.cv[1]); m3.tex[1].needsUpdate = true;
     if (mp.you) { const W = m3.cv[0].width, pu = W / 8; const x = mPx(mp.you, 'S') / pu, y = mPx(mp.you, 'F') / pu; m3.you.visible = Math.abs(x) < 4.5 && Math.abs(y) < 4.5; m3.you.position.set(mp.you.side ? -x : x, y, mp.you.side ? 2.15 : -2.15); }
     setTimeout(() => { m3Render(); m3.busy = false; if (m3.dirty) map3Draw(); }, 0);
   };
-  drawMap(m3.cv[0], 0, false); m3.tex[0].needsUpdate = true; setTimeout(step2, 0);
+  drawMap(m3.cv[0], 0, false); m3.tex[0].image = pixelsOf(m3.cv[0]); m3.tex[0].needsUpdate = true; setTimeout(step2, 0);
 }
 function m3Render() { if (m3.r) m3.r.render(m3.scene, m3.cam); }
 
@@ -24152,7 +24181,7 @@ function ledPlace(rig, k, ox, fold) { // k: 0 in the left hand at the waist .. 1
 }
 
 // ---------- the ink: canvases over the pages ----------
-function ledCanvas(rig) { const el = document.createElement('canvas'); el.className = 'ldInk'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); const c = { el, g: el.getContext('2d'), page: -1, w: 0, h: 0, k: 1, ver: -1, mat: '', clip: '', on: false, rig }; rig.pool.push(c); return c; }
+function ledCanvas(rig) { const el = document.createElement('canvas'); el.className = 'ldInk'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); penBack(el, () => ledRefresh()); const c = { el, g: el.getContext('2d'), page: -1, w: 0, h: 0, k: 1, ver: -1, mat: '', clip: '', on: false, rig }; rig.pool.push(c); return c; }
 function ledInk(rig, role) { return rig.ink[role] || (rig.ink[role] = ledCanvas(rig)); }
 function ledProject(M, pts) { // points of the rig -> CSS pixels of the screen; null if one is behind the eye
   const out = [], vw = LK.vw(), vh = LK.vh();
@@ -24373,7 +24402,7 @@ function pgTitle(g, P, s, note) { pgT(g, P, s, 24, 50, 36, { c: LDI.red, max: no
 // paper: faint rules, a shade towards the gutter, the grain of the paper
 let LDGRAIN = null;
 function ledPaper(g, P) {
-  if (!LDGRAIN) { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'), d = x.createImageData(96, 96), r = BM.mulberry(31); for (let i = 0; i < d.data.length; i += 4) { const v = r(); d.data[i] = 150; d.data[i + 1] = 128; d.data[i + 2] = 98; d.data[i + 3] = v < 0.5 ? v * 30 : 0; } x.putImageData(d, 0, 0); LDGRAIN = c; }
+  if (!LDGRAIN) { const c = document.createElement('canvas'); c.width = c.height = 96; const x = keptPen(c), d = x.createImageData(96, 96), r = BM.mulberry(31); for (let i = 0; i < d.data.length; i += 4) { const v = r(); d.data[i] = 150; d.data[i + 1] = 128; d.data[i + 2] = 98; d.data[i + 3] = v < 0.5 ? v * 30 : 0; } x.putImageData(d, 0, 0); penBack(c, () => x.putImageData(d, 0, 0)); LDGRAIN = c; }
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5; g.fillStyle = g.createPattern(LDGRAIN, 'repeat'); g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore();
   const r = BM.mulberry(P.page * 13 + 7); for (let i = 0; i < 3; i++) { const x = 30 + r() * 240, y = 40 + r() * 360, s = 6 + r() * 18, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(176,140,90,.10)'); q.addColorStop(1, 'rgba(176,140,90,0)'); g.fillStyle = q; g.fillRect(x - s, y - s, 2 * s, 2 * s); }
   if (!P.plain) { g.strokeStyle = LDI.blue; g.lineWidth = 0.7; for (let y = 76; y < P.h - 16; y += 27) { g.beginPath(); g.moveTo(10, y); g.lineTo(290, y); g.stroke(); } }

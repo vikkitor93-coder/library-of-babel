@@ -356,7 +356,7 @@ function map3Init() {
   m3.scene = new THREE.Scene(); m3.scene.background = new THREE.Color(MC.out);
   m3.cam = new THREE.PerspectiveCamera(55, 1, 0.1, 200); m3.cam.position.set(-6.5, 2.2, 2.6); m3.cam.lookAt(0, 0, 0);
   m3.scene.add(new THREE.AmbientLight(0xffffff, 1));
-  [0, 1].forEach(side => { const c = document.createElement('canvas'); c.width = 768; c.height = 768; const t = new THREE.CanvasTexture(c); t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); m.position.z = side ? 2.2 : -2.2; if (side) m.rotation.y = Math.PI; m.userData.side = side; m3.scene.add(m); m3.walls.push(m); m3.tex.push(t); m3.cv.push(c); });
+  [0, 1].forEach(side => { const c = document.createElement('canvas'); c.width = 768; c.height = 768; const t = new THREE.CanvasTexture(pixelsOf(c)); t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); m.position.z = side ? 2.2 : -2.2; if (side) m.rotation.y = Math.PI; m.userData.side = side; m3.scene.add(m); m3.walls.push(m); m3.tex.push(t); m3.cv.push(c); });
   // the chasm floor grid and "you" marker with a vertical line
   const yg = new THREE.Group(); yg.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshBasicMaterial({ color: MC.you })));
   const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -6, 0), new THREE.Vector3(0, 6, 0)]); yg.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: MC.you }))); m3.you = yg; m3.scene.add(yg);
@@ -382,11 +382,11 @@ function map3Draw() {
   const cv = $('map3'), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) { m3.busy = false; return; }
   m3.r.setSize(w, h, false); m3.cam.aspect = w / h; m3.cam.fov = w < h ? 68 : 55; m3.cam.updateProjectionMatrix();
   const step2 = () => {
-    drawMap(m3.cv[1], 1, false); m3.tex[1].needsUpdate = true;
+    drawMap(m3.cv[1], 1, false); m3.tex[1].image = pixelsOf(m3.cv[1]); m3.tex[1].needsUpdate = true;
     if (mp.you) { const W = m3.cv[0].width, pu = W / 8; const x = mPx(mp.you, 'S') / pu, y = mPx(mp.you, 'F') / pu; m3.you.visible = Math.abs(x) < 4.5 && Math.abs(y) < 4.5; m3.you.position.set(mp.you.side ? -x : x, y, mp.you.side ? 2.15 : -2.15); }
     setTimeout(() => { m3Render(); m3.busy = false; if (m3.dirty) map3Draw(); }, 0);
   };
-  drawMap(m3.cv[0], 0, false); m3.tex[0].needsUpdate = true; setTimeout(step2, 0);
+  drawMap(m3.cv[0], 0, false); m3.tex[0].image = pixelsOf(m3.cv[0]); m3.tex[0].needsUpdate = true; setTimeout(step2, 0);
 }
 function m3Render() { if (m3.r) m3.r.render(m3.scene, m3.cam); }
 

@@ -26,7 +26,7 @@ function pgTitle(g, P, s, note) { pgT(g, P, s, 24, 50, 36, { c: LDI.red, max: no
 // paper: faint rules, a shade towards the gutter, the grain of the paper
 let LDGRAIN = null;
 function ledPaper(g, P) {
-  if (!LDGRAIN) { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'), d = x.createImageData(96, 96), r = BM.mulberry(31); for (let i = 0; i < d.data.length; i += 4) { const v = r(); d.data[i] = 150; d.data[i + 1] = 128; d.data[i + 2] = 98; d.data[i + 3] = v < 0.5 ? v * 30 : 0; } x.putImageData(d, 0, 0); LDGRAIN = c; }
+  if (!LDGRAIN) { const c = document.createElement('canvas'); c.width = c.height = 96; const x = keptPen(c), d = x.createImageData(96, 96), r = BM.mulberry(31); for (let i = 0; i < d.data.length; i += 4) { const v = r(); d.data[i] = 150; d.data[i + 1] = 128; d.data[i + 2] = 98; d.data[i + 3] = v < 0.5 ? v * 30 : 0; } x.putImageData(d, 0, 0); penBack(c, () => x.putImageData(d, 0, 0)); LDGRAIN = c; }
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.5; g.fillStyle = g.createPattern(LDGRAIN, 'repeat'); g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore();
   const r = BM.mulberry(P.page * 13 + 7); for (let i = 0; i < 3; i++) { const x = 30 + r() * 240, y = 40 + r() * 360, s = 6 + r() * 18, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(176,140,90,.10)'); q.addColorStop(1, 'rgba(176,140,90,0)'); g.fillStyle = q; g.fillRect(x - s, y - s, 2 * s, 2 * s); }
   if (!P.plain) { g.strokeStyle = LDI.blue; g.lineWidth = 0.7; for (let y = 76; y < P.h - 16; y += 27) { g.beginPath(); g.moveTo(10, y); g.lineTo(290, y); g.stroke(); } }

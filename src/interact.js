@@ -74,10 +74,10 @@ function refreshOverlays(rebuilt) {
 const TAGMAT = new Map();   // name -> card, made once (the overlays are rebuilt often)
 function labelSprite(text) {
   const old = TAGMAT.get(text); if (old) { const q = new THREE.Sprite(old.m); q.scale.set(old.w, 0.034, 1); return q; } if (TAGMAT.size > 60) { TAGMAT.forEach(x => { x.m.map.dispose(); x.m.dispose(); }); TAGMAT.clear(); }
-  const c = document.createElement('canvas'), g = c.getContext('2d'), F = '600 34px Cinzel, "Times New Roman", serif', t = text.length > 22 ? text.slice(0, 21) + '…' : text; g.font = F; const w = Math.ceil(g.measureText(t).width) + 56; c.width = w; c.height = 64;
+  const c = document.createElement('canvas'), g = keptPen(c), F = '600 34px Cinzel, "Times New Roman", serif', t = text.length > 22 ? text.slice(0, 21) + '…' : text; g.font = F; const w = Math.ceil(g.measureText(t).width) + 56; c.width = w; c.height = 64;
   const box = (x, r) => { g.beginPath(); g.moveTo(x + r, x); g.arcTo(w - x, x, w - x, 64 - x, r); g.arcTo(w - x, 64 - x, x, 64 - x, r); g.arcTo(x, 64 - x, x, x, r); g.arcTo(x, x, w - x, x, r); g.closePath(); };
   g.fillStyle = '#f7f1e2'; box(2, 10); g.fill(); g.strokeStyle = '#b48f4c'; g.lineWidth = 2; box(7, 6); g.stroke(); g.fillStyle = '#2c241b'; g.font = F; g.textAlign = 'center'; g.fillText(t, w / 2, 44);
-  const tx = new THREE.CanvasTexture(c); tx.minFilter = THREE.LinearFilter; tx.generateMipmaps = false; const e = { m: new THREE.SpriteMaterial({ map: tx, depthWrite: false }), w: 0.034 * w / 64 }, sp = new THREE.Sprite(e.m); TAGMAT.set(text, e); sp.scale.set(e.w, 0.034, 1); return sp;
+  const tx = new THREE.CanvasTexture(pixelsOf(c)); tx.minFilter = THREE.LinearFilter; tx.generateMipmaps = false; const e = { m: new THREE.SpriteMaterial({ map: tx, depthWrite: false }), w: 0.034 * w / 64 }, sp = new THREE.Sprite(e.m); TAGMAT.set(text, e); sp.scale.set(e.w, 0.034, 1); return sp;
 }
 // shapes come from GEO.items (props.js) and the template
 function itemParts(g, parts) { parts.forEach(p => { const m = new THREE.Mesh(occOf(p.geo), matFor({ color: p.color, tex: p.finish, text: '', params: {}, mat: { rough: p.rough, metal: p.metal, emissive: p.emissive, emi: p.emi, opacity: p.opacity } }, { flat: p.flat }).m); m.userData.own = true; g.add(m); }); }

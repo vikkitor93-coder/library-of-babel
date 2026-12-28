@@ -122,7 +122,18 @@ function farLost(seen) {
   if (farPick() === 'full') hold('far', { why: 'lost', v: START.farVer }); START.lostSay = 'The graphics chip dropped the picture with the full view, so you have the view from before it again.';
 }
 START.farLosses = 0; FAR.made = {};      // made: what each step that is ready costs, in ms for a million rays. One that is ready is put in place at once
-function farPut(to) { if (to !== FAR.level) { START.putAt = performance.now(); viewNote('far view: ' + ['simple', 'full without fine detail', 'full'][to]); } FAR.level = to; FAR.full = to > 1; LK.fit = true; FAR.mesh.material = to > 1 ? FAR.mat : to ? FAR.lite : FAR.easy; START.farN = 0; }
+function farPut(to) { if (to !== FAR.level) { START.putAt = performance.now(); viewNote('far view: ' + ['simple', 'full without fine detail', 'full'][to]); } FAR.level = to; FAR.full = to > 1; LK.fit = true; FAR.mesh.material = to > 1 ? FAR.mat : to ? FAR.lite : FAR.easy; START.farN = 0; farMore(to); }
+// Its first pictures are the hardest: a chip has a time limit for one job, and takes the whole picture away when that is over. So a view just put in place begins with one ray a pixel; with two, then four (as
+// the quality has it) it goes on only if the picture before says that this stays well within the limit
+const RAYMAX = 350;      // ms for one picture
+async function farMore(to) {
+  const job = FAR.rayJob = (FAR.rayJob || 0) + 1; if (!to || window.__farMax && !window.__farRamp) { FAR.rays = 0; return; } const gone = () => job !== FAR.rayJob || SAFE.on; FAR.rays = 1; viewNote('far view: 1 ray');
+  for (const n of [2, 4]) {
+    let ms = 1e9; for (let i = 0; i < 3; i++) { const n0 = FAR.drawn || 0; STILL.kept = false; /* also for one who stands still */ STILL.dyn = ''; while ((FAR.drawn || 0) === n0 || document.hidden) { await new Promise(r => setTimeout(r, 30)); if (gone()) return; } const t = performance.now(); await chipDone(5000); if (gone()) return; ms = Math.min(ms, performance.now() - t); }
+    const by = n / FAR.rays; if (ms * by > (window.__farRamp || RAYMAX)) { safeLog('far view: stays at ' + FAR.rays + ' rays a pixel (' + Math.round(ms) + ' ms a picture)'); return; } FAR.rays = n;
+  }
+  FAR.rays = 0;
+}
 function farDrop() { FARTRY.gen++; START.prep = null; if (FARTRY.to) farUnmark(FARTRY.was); }      // whatever is being prepared or tried lets go at its next breath
 const farBusy = () => !SAFE.on && (FAR.level || 0) < START.farTop && (!!START.prep || FAR.asked && farPick() === 'full');
 function farSimple() {

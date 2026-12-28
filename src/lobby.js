@@ -19,8 +19,8 @@ function lobPrep() { // shapes, light, letters
     const lay = await lobLayout(), things = lay.things, pics = Promise.all([['marble', 1024], ['carpet', 512]].map(async ([n, s]) => { try { return typeof ART_IMG !== 'undefined' && ART_IMG[n] ? await ldImage(ART_IMG[n], s) : lkStandIn(n); } catch (e) { return lkStandIn(n); } })), fonts = Promise.all(['500 20px Oswald', '600 20px Cinzel', '600 20px Slip', '20px "Xanh Mono"'].map(f => document.fonts.load(f))).catch(() => { });
     await lobBreath();   // what the tap itself did is one stop, the building starts after a breath
     const B = await lobRun(LOBBY.steps(things), 'shapes'), light = await ldLight(lay.gi, B); await fonts; await lobBreath();
-    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, paper = cv(LOBBY.PAPER.S, LOBBY.PAPER.S), signs = cv(B.SG.W, B.SG.H), clock = cv(256, 341); ldPaper(paper.getContext('2d')); await lobBreath();
-    mirPut(B); Object.assign(LOB, { B, light, paper, signs, clock, pics: await pics, lay }); LOB.sign = {}; LOB.put.clear(); lobShelves(); await lobBreath(); await lobRun(lobSignSteps(true), 'signs'); LOB.times.prep = Math.round(performance.now() - t0);
+    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; keptPen(c); return c; }, paper = cv(LOBBY.PAPER.S, LOBBY.PAPER.S), signs = cv(B.SG.W, B.SG.H), clock = cv(256, 341); ldPaper(paper.getContext('2d')); await lobBreath();
+    mirPut(B); Object.assign(LOB, { B, light, paper, signs, clock, pics: await pics, lay }); LOB.sign = {}; LOB.put.clear(); lobShelves(); await lobBreath(); await lobRun(lobSignSteps(true), 'signs'); penBack(paper, () => { ldPaper(keptPen(paper)); LOB.slip = null; lobShelves(); }); penBack(signs, () => lobSigns(true)); LOB.times.prep = Math.round(performance.now() - t0);
   })().catch(e => { LOB.prep = null; throw e; });
 }
 async function lobLayout() { let d = null; try { d = window.BabelStore ? await Promise.race([BabelStore.get('lobby'), new Promise(r => setTimeout(r, 1800))]) : null; } catch (e) { } return lobMerge(d); }
@@ -149,10 +149,10 @@ function lobDictEdge(k) { lobDicts(); const i = +k[2], half = k[3] === 'b' ? 1 :
 function lobText(q) { const k = q.key; if (/^dn\d+$/.test(k)) return lobDictName(+k.slice(2)); if (/^de\d[ab]$/.test(k)) return lobDictEdge(k); const t = LOB.B.things.find(x => x.id === k), n = +k.slice(1); if (k === 'shade') return {}; if (k === 'easel') return { rows: lobDrawing() }; if (/^e\d$/.test(k)) return { a: LOBEDGE[n] }; if (/^b\d$/.test(k)) return { a: LOBBOOKS[n] }; if (/^k\d+$/.test(k)) return { a: LOBKEYS[n] }; if (k === 'arch') return { a: 'Gallery', b: 'Pages that players painted' }; if (k === 'next') return { a: wallNext(), b: lobSub(k) }; return { a: k === 'yours' && lobVisitors().length ? 'Your books \u00b7 Found by visitors' : t ? t.name : '', b: t && (t.kind === 'door' || t.kind === 'panel') ? lobSub(k) : '', on: START.done }; }
 const lobSigns = all => { runAll(lobSignSteps(all)); };
 function* lobSignSteps(all) { // draws again what has changed
-  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows, x.a2, x.names]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; yield; } if (n && LD.tex.signs) { LD.tex.signs.needsUpdate = true; LOB.bust++; }
+  const g = LOB.signs.getContext('2d'); let n = 0; for (const q of LOB.B.signs) { const x = lobText(q), s = JSON.stringify([x.a, x.b, x.on, !!x.rows, x.a2, x.names]); if (!all && LOB.sign[q.key] === s) continue; LOB.sign[q.key] = s; ldSign(g, q, x); n++; yield; } if (n && LD.tex.signs) { LD.tex.signs.image = pixelsOf(LOB.signs); LD.tex.signs.needsUpdate = true; LOB.bust++; }
 }
 function lobClock(force) { // the wall clock and the day under it, once a minute of the library's time
-  const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(a.getContext('2d'), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) LD.tex.clock.needsUpdate = true; LOB.bust++;
+  const m = Math.floor(BabelTime.hands()), k = m + '|' + Math.floor(st.time / 1440); if (!force && (k === LOB.min || BabelTime.quick && performance.now() - LOB.minT < 100)) return; LOB.min = k; LOB.minT = performance.now(); const c = LOB.clock, g = c.getContext('2d'), a = document.createElement('canvas'); a.width = a.height = 256; FACES.clock(keptPen(a), 256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 341); g.drawImage(a, 0, 0); a.height = 51; FACES.daysign(a.getContext('2d'), 256, 51); g.drawImage(a, 0, 341 - 51); if (LD.tex.clock) { LD.tex.clock.image = pixelsOf(c); LD.tex.clock.needsUpdate = true; } LOB.bust++;
 }
 
 // ---------- the books on the shelves: the ones of the front page, as they stand there (front-page.js) ----------
@@ -170,7 +170,7 @@ function lobShelves() { // which book stands in which place
   if (by.pairs) L.pairs.slice(0, 4).forEach((s, i) => FP.serOf(s.ser.id).slice(0, 2).forEach((v, k) => put.set(by.pairs[i * 2 + k].no, { item: v, pair: s, slip: v.slip })));
   if (by.table) lobTable().slice(0, 4).forEach((x, i) => put.set(by.table[i].no, { shared: x, slip: x.name }));
   const g = LOB.paper.getContext('2d'), old = LOB.put; let n = 0; for (const [no, x] of put) { const was = LOB.slip && LOB.slip[no]; if (was !== x.slip) { ldSlip(g, no, x.slip); (LOB.slip = LOB.slip || {})[no] = x.slip; n++; } } const same = old.size === put.size && [...put.keys()].every(k => old.has(k)); LOB.put = put;
-  if (LOB.built) { if (n) { LD.tex.paper.needsUpdate = true; LOB.bust++; } if (!same) { ldBooks([...put.keys()]); LOB.bust++; } }
+  if (LOB.built) { if (n) { LD.tex.paper.image = pixelsOf(LOB.paper); LD.tex.paper.needsUpdate = true; LOB.bust++; } if (!same) { ldBooks([...put.keys()]); LOB.bust++; } }
 }
 function lobContents() { lobShelves(); lobSigns(); }
 
