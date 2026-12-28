@@ -250,7 +250,7 @@
     if (!$('gfLook').options.length) $('gfLook').innerHTML = Object.keys(P.photoStyle.LOOKS).map(n => '<option>' + n + '</option>').join(''); UI.inkTick(); if (!G) hello();
     /*@dev*/ $('gfTest').classList.toggle('hidden', !devOn); /*@/dev*/
   }
-  UI.typing($('gifSheet'));
+  UI.typing($('gifSheet')); UI.lists($('gifSheet'));
   $('gfLook').onchange = () => { S.look = $('gfLook').value; S.own = {}; changed(); }; $('gfInvert').onclick = () => { S.invert = !S.invert; changed(); };
   $('gfFit').onclick = () => mover.put({ fill: false, zoom: 1, x: 0, y: 0 }); $('gfFill').onclick = () => mover.put({ fill: true, zoom: 1, x: 0, y: 0 }); $('gfMid').onclick = () => mover.put({ x: 0, y: 0 }); $('gfUndo').onclick = () => mover.undo(); $('gfZoom').oninput = () => mover.slide('zoom', +$('gfZoom').value);
   $('gfSpeed').oninput = () => { S.speed = +$('gfSpeed').value; due = performance.now() + delayAt(cur); changed(false); };
@@ -260,11 +260,12 @@
   $('gfView').querySelectorAll('button[data-see]').forEach(b => b.onclick = () => see(b.dataset.see === $('gfStage').dataset.see ? 'book' : b.dataset.see));
   $('gfGo').onclick = () => go(); $('gfGal').onclick = () => hang(); $('gfStop').onclick = () => { stop(); $('gfMsg').textContent = 'Cancelled.'; };
   $('gfPick').onclick = $('gfOther').onclick = () => $('gfFile').click();
-  $('gfFile').onchange = async () => { const f = $('gfFile').files[0]; $('gfFile').value = ''; if (!f) return; if (f.size > 30e6) { if (G) toast('That file is over 30 MB.'); else hello('That file is over 30 MB.'); return; } stop(); load(await f.arrayBuffer(), f.name); };
+  const take = async f => { if (f.size > 30e6) { if (G) toast('That file is over 30 MB.'); else hello('That file is over 30 MB.'); return; } stop(); load(await f.arrayBuffer(), f.name); };   // from the file button, or dropped (dropfile.js)
+  $('gfFile').onchange = () => { const f = $('gfFile').files[0]; $('gfFile').value = ''; if (f) take(f); };
   const door = document.createElement('button'); door.type = 'button'; door.id = 'ptGif'; door.textContent = 'GIF'; door.onclick = open; $('ptPhoto').after(door);
 
   const str = c => { let t = ''; for (let i = 0; i < c.length; i += PN) t += String.fromCharCode.apply(null, c.subarray(i, i + PN)); return t; };
-  Object.assign(window.BabelPaint, { gif: { open, load: async (buf, name) => { await open(); stop(); return load(buf, name); }, go, hang, from, settings: S, times, set: o => { Object.assign(S, o); changed(); }, mover, tabs, textOf: k => cache.has(k) ? str(cache.get(k)) : null, shownText: () => sight.data ? str(sight.data) : '', get preview() { return { frame: cur, shown: shownAt, fresh: shownGen === gen, playing, gen, ready: G ? ready() : 0, view, see: $('gfStage').dataset.see }; }, decode: buf => decode(buf, () => { }, () => true), get info() { return G && { frames: G.frames.length, delays: G.delays, via: G.via, count: count(), per: per(), pages: pages(), books: books(), busy }; }, get result() { return result; }, frame: i => G.frames[i] } });
+  Object.assign(window.BabelPaint, { gif: { open, take, load: async (buf, name) => { await open(); stop(); return load(buf, name); }, go, hang, from, settings: S, times, set: o => { Object.assign(S, o); changed(); }, mover, tabs, textOf: k => cache.has(k) ? str(cache.get(k)) : null, shownText: () => sight.data ? str(sight.data) : '', get preview() { return { frame: cur, shown: shownAt, fresh: shownGen === gen, playing, gen, ready: G ? ready() : 0, view, see: $('gfStage').dataset.see }; }, decode: buf => decode(buf, () => { }, () => true), get info() { return G && { frames: G.frames.length, delays: G.delays, via: G.via, count: count(), per: per(), pages: pages(), books: books(), busy }; }, get result() { return result; }, frame: i => G.frames[i] } });
 
   /*@dev*/
   // a GIF made here, 16 frames in 16 greys: a head that turns, softly lit, with dark and light parts (paint-import.js draws it). Uncompressed LZW (a clear code before the table grows), which every reader takes
