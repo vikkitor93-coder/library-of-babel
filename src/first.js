@@ -2,6 +2,8 @@
 // the lobby, the books, a line to write in. Three pages lie in #loading, one at a time (FP.view): 'home' (#fh), 'books' (#fp, front-page.js) and 'words' (#fw, what "Write anything" found).
 // What needs the game (going in, the search, the picture of the last place) is in first-app.js. "Open with" (LS 'open') says what the page shows when it is opened.
 {
+  // a file dropped before the game has come must not be opened by the browser in place of the page (afterwards: dropfile.js)
+  for (const t of ['dragover', 'drop']) window.addEventListener(t, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); if (t === 'dragover') e.dataTransfer.dropEffect = 'none'; } });
   const $ = id => document.getElementById(id), root = $('loading'), fp = FP, PAGES = { home: 'fh', books: 'fp', words: 'fw' }, mouse = !!window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches;
   const saved = fp.get('state', null);
   // back: he has been here before. last: the picture of the place where he stopped, and that place in words (first-app.js). view: the page that is up. direct: where he goes instead of the first screen

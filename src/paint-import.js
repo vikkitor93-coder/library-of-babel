@@ -201,7 +201,7 @@
       } });
     if (!tabs.on && !img) tabs.set('photo'); UI.inkTick(); values(); pv.all(); /*@dev*/ $('phTest').classList.toggle('hidden', !devOn); /*@/dev*/
   }
-  UI.typing($('paintPhoto'));
+  UI.typing($('paintPhoto')); UI.lists($('paintPhoto'));
   window.BabelPaint.forgetPhoto = () => { loads++; if (pic) LP.forget([pic.key]); img = src = pic = null; srcKey = ''; grid = [1, 1]; Object.assign(sight, { nx: 1, ny: 1, data: null }); size.own = false; tabs.set('photo'); mover.clear(); change(); values(); };   // Clear on the Paint screen
   $('ptPhoto').onclick = async () => { if (!img) { grid = [Math.min(ACROSS, P.D.nx), Math.min(ACROSS, P.D.ny)]; Object.assign(sight, { nx: grid[0], ny: grid[1], data: null }); } await open(); if (!img) $('phFile').click(); };
   $('phPick').onclick = () => $('phFile').click(); $('phCam').onclick = () => $('phShot').click();
