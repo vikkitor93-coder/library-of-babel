@@ -10,7 +10,7 @@ function pickShow() {
   for (const b of $('farSel').children) { const k = b.dataset.far, on = k === p; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); put(b.querySelector('small'), k === 'full' && farBusy() ? 'preparing\u2026' : ready && k !== 'auto' && (k === 'full') === lv > 0 ? 'drawn now' : ''); }
   put($('farNow'), farSays()); put($('qualNow'), qualSays());
 }
-setInterval(() => { if (!$('menu').classList.contains('hidden')) pickShow(); }, 400);
+setInterval(() => { if (!$('mnPicture').classList.contains('hidden')) pickShow(); }, 400);
 $('bFirstView').onclick = () => { lookFirst(); renderLook(); speedMenu(); }; $('verNow').textContent = 'Version ' + RELEASE;
 $('sFull').onchange = () => { LK.setFull($('sFull').checked); goodTouched('qual'); };
 $('sSpeed').onchange = () => { SPEED.on = $('sSpeed').checked; LS.set('speedOn', SPEED.on); speedShow(); };

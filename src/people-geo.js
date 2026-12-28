@@ -155,6 +155,9 @@ const PN = (function () {
     for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]].map(v => v * 3), ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2]; if ((uy * vz - uz * vy) * N[a] + (uz * vx - ux * vz) * N[a + 1] + (ux * vy - uy * vx) * N[a + 2] < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } }
     return { P, N, C, BI, I };
   }
+  // The baked shade of the neck, nape and upper chest was worked out under a smock whose collar lay just there; the gowns that are worn lie a little elsewhere, and what was under
+  // the cloth then shows now as a brown spot. So no point of that skin is darker than what an open collar gives (y: above the neck joint at .56; over the chin the face keeps its own)
+  const NECK_DARK = .38, neckShade = (o, y) => Math.min(o, NECK_DARK + (1 - NECK_DARK) * S01((y - R.NY - .005) / .025));
   const hemOf = q => { if (!q) return 0; if (q.hem == null) { q.hem = 0; for (let i = 1; i < q.nv * 3; i += 3) q.hem = Math.min(q.hem, q.p[i]); } return q.hem; };   // what a skirt hides of the legs is kept thin, so it cannot show through the cloth
   // one person's body: pieces joined, fitted to their proportions, coloured. look: see npcLook()
   function build(k) {
@@ -211,6 +214,7 @@ const PN = (function () {
           if (g === 0 && !p.head) { if (p.hem) occ[o] = k.tuck ? occ[o] * .5 : Math.max(occ[o], .45 * S01((y0 - p.hem - .05) / .12)); else if (p.start) { const t = p.start < .6 ? Math.hypot(Math.abs(X0) - sx0, y0 - R.SY) : -y0; occ[o] = Math.max(occ[o], 1 - S01((t - p.start) / .05)); } const tip = y0 < -.80 ? S01((-y0 - .84) / .06) : Math.abs(X0) > .4 ? S01((-y0 - .02) / .12) : 0; cr *= 1 - .01 * tip; cgn *= 1 - .055 * tip; cb *= 1 - .065 * tip; }   // hands and feet a little redder
           if (p.plain) { const m = 1 + .03 * Math.sin(X0 * 41 + y0 * 17) * Math.sin(Z0 * 37 + y0 * 9); cr *= m; cgn *= m; cb *= m; } else if (g === 1) { const wear = p.skirt ? .10 * S01((-y0 - .38) / .22) : 0, m = 1 + .035 * Math.sin(X0 * 41 + y0 * 17 + k.ph) * Math.sin(Z0 * 37 + y0 * 9); cr *= m * (1 - wear * .7); cgn *= m * (1 - wear); cb *= m * (1 - wear * 1.25); }
           else if (g === 2) { const m = 1 + .09 * Math.sin(Math.atan2(X0, Z0 - .02) * 23 + y0 * 14) + .05 * Math.sin(X0 * 310 + Z0 * 170); cr *= m; cgn *= m; cb *= m; }
+          if (p.head) occ[o] = neckShade(occ[o], y0);
           if (p.head && fc.age && z < -.04) { const m = Math.abs(X0), e = y0 - R.NY, on = S01((e - .046) / .010) * S01((.092 - e) / .010); occ[o] = Math.min(1, occ[o] + fc.age * (.40 * G2((m - .018 - (.088 - e) * .42) / .0055) * on + .32 * G2((m - .031) / .012) * G2((e - .1075) / .0050))); }   // older: a line from the nose to the mouth, shade under the eyes
           if (p.fin) for (let j = 0; j < 3; j++) fin[o * 3 + j] = p.fin[j] * 255; col[o * 3] = cr; col[o * 3 + 1] = cgn; col[o * 3 + 2] = cb; if (q.uv) { uv[o * 2] = (Math.min(.992, .003 + q.uv[i * 2] / 65535 * .994) + k.fem) / 2; uv[o * 2 + 1] = q.uv[i * 2 + 1] / 65535 * .994 + .003; } else { uv[o * 2] = white; uv[o * 2 + 1] = .98; }
         }
@@ -223,6 +227,10 @@ const PN = (function () {
       if (g === 0) { const base = o; for (let i = 0; i < ey.P.length / 3; i++, o++) { for (let j = 0; j < 3; j++) { pos[o * 3 + j] = ey.P[i * 3 + j]; nor[o * 3 + j] = ey.N[i * 3 + j]; col[o * 3 + j] = ey.C[i * 3 + j]; } occ[o] = ey.BI[i] < B.LDL ? .22 : .05; uv[o * 2] = white; uv[o * 2 + 1] = .98; bi[o * 4] = ey.BI[i]; bw[o * 4] = 255; } for (const i of ey.I) idx[io++] = i + base; }
       grp[g] = [start, io - start]; }
     if (up.length) { idx.set(up, io); grp[3] = [io, up.length]; }
+    { // and no point of that skin stands out darker than the skin around it: none is more than a step above the middle one of its neighbours (three times over, for the neighbour of a neighbour)
+      const near = new Map(), join = (a, b) => { let l = near.get(a); if (!l) near.set(a, l = new Set()); l.add(b); };
+      for (let t = grp[0][0], end = t + grp[0][1]; t < end; t += 3) for (let j = 0; j < 3; j++) { const a = idx[t + j], b = idx[t + (j + 1) % 3]; join(a, b); join(b, a); }
+      for (let pass = 0; pass < 3; pass++) for (const [v, l] of near) { const y = pos[v * 3 + 1]; if (y < .43 || y > .575 || Math.abs(pos[v * 3]) > .22) continue; const o = [...l].map(u => occ[u]).sort((a, b) => a - b); occ[v] = Math.min(occ[v], o[o.length >> 1] + .18); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('occ', new THREE.BufferAttribute(occ, 1)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('skinIndex', new THREE.BufferAttribute(bi, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(bw, 4, true)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); if (fin) geo.setAttribute('fin', new THREE.BufferAttribute(fin, 3, true)); grp.forEach((g, i) => { if (g[1]) geo.addGroup(g[0], g[1], i); });
     return { geo, tris: ni / 3, inv: restInverse(k), k };
   }
@@ -249,6 +257,7 @@ const PN = (function () {
   function light(name, flip) {
     const key = name + (flip ? '-' : ''); if (LC[key]) return LC[key]; const q = pieces()['L' + name]; if (!q) return null; const P = Array.from(q.p), I = Array.from(q.idx), A = Array.from(q.ao, v => v / 255), s = flip ? -1 : 1; if (flip) { for (let i = 0; i < P.length; i += 3) P[i] *= -1; for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } }
     const C = []; if (/^head/.test(name)) for (let i = 0; i < q.nv; i++) { const x = Math.abs(P[i * 3]), y = P[i * 3 + 1], z = P[i * 3 + 2], ey = G2((x - .031) / .013) * G2((y - .123) / .010) * (z < -.05), li = G2(x / .020) * G2((y - .055) / .008) * (z < -.06); C.push(1 - .55 * ey - .08 * li, 1 - .62 * ey - .30 * li, 1 - .62 * ey - .32 * li); } else for (let i = 0; i < q.nv * 3; i++) C.push(1);
+    if (/^head/.test(name)) for (let i = 0; i < q.nv; i++) A[i] = 1 - neckShade(1 - A[i], P[i * 3 + 1] + R.NY);   // (the far heads are in the frame of the neck joint)
     const ge = PG.geo(P, I, A, C), n = ge.attributes.normal; for (let i = 0; i < q.nv; i++) n.setXYZ(i, s * q.n[i * 3] / 127, q.n[i * 3 + 1] / 127, q.n[i * 3 + 2] / 127); return LC[key] = ge;
   }
   // the blanket over a sleeper, with a turned-down linen edge; y runs from the foot end (0) to the chest (1)

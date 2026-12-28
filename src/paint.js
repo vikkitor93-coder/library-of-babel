@@ -756,7 +756,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   }
   const door = (id, html) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'paintDoor'; b.innerHTML = html; b.onclick = open; return b; };
   $('finder').querySelector('.sh-body').prepend(door('fPaint', '<b>Paint a page</b><span>Draw, paste a text drawing or use a photo; find the book that holds it.</span>'));
-  $('bFront').after(door('mPaint', '<b>Paint a page</b><span>Draw, and find the book that holds your drawing.</span>'));
+  $('mPaint').onclick = $('fPaint').onclick;
 
   Object.assign(PT, {
     C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view, galShow: galOpen, galBook, galUp, galFix, galSource, galLetters
