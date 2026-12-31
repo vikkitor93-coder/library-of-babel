@@ -36,6 +36,7 @@ rules-phone       shared  170  SIZE=phone node test/rules.js
 rules-pc          shared  170  SIZE=pc node test/rules.js
 smoke             shared   60  node test/smoke.js
 stairview         shared   90  node test/stairview.js $HTML
+doorview          shared   60  node test/doorview.js $HTML
 notes-sum         node      3  ONLY=sum node test/notes.js
 notes-touch       shared  200  ONLY=gallery,all,room,library SIZES=360x740t,360x644t,740x360t,820x1180t,1180x820t node test/notes.js
 notes-pc          shared  120  ONLY=gallery,all,room,library SIZES=1366x768,1920x1080 node test/notes.js
@@ -127,6 +128,7 @@ hang-pc           shared   50  ONLY=view SIZES=1366x768 node test/hang.js
 hang-photo        shared  120  ONLY=photo,change node test/hang.js
 hang-gif          shared  100  ONLY=gif,change,letters node test/hang.js
 hang-own          shared  110  node test/hang-own.js
+sharp-letters     shared   90  ONLY=letters node test/sharp.js
 sharp-own         shared  110  ONLY=own node test/sharp.js
 sharp-wall        shared  130  ONLY=shared,thrift,walk node test/sharp.js
 sharp-lost        shared   90  ONLY=lost,broken node test/sharp.js
@@ -222,3 +224,4 @@ sound             solo     36  node test/sound.js
 # only in the quick check: the freeze test on one size (the full list has all three)
 freeze-short      quick    70  node test/freeze.js $HTML pc
 hours             shared   90  node test/hours.js $HTML
+friends           shared  150  node test/friends.js

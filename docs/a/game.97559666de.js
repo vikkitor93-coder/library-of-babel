@@ -1581,7 +1581,7 @@ if (typeof module !== 'undefined') module.exports = LOBBY;
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0', RELEASE = '41';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
+const VERSION = '1.0.0', RELEASE = '45';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3682,8 +3682,8 @@ function render() {
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
   if (camera.fov !== T.fov) { camera.fov = T.fov; camera.updateProjectionMatrix(); }
   // out over the chasm the real gallery gives way to the far view: over one metre, as a fine dither (it was a switch at once, with a metre of hysteresis: a pop of a quarter of the picture)
-  // Beside your own gallery (falling, flying) the real floors over and under you fade by their distance, so the next one comes in softly when you pass a floor (it was a switch of a whole floor)
-  const az = Math.abs(camera.position.z), free = SAFE.on || ROOM.keep, rk = free ? 1 : Math.min(1, Math.max(0, az - (railZ() - 6.5))), rg = free ? 0 : Math.min(1, Math.max(0, (railZ() - az) / 0.8));
+  // Beside your own gallery (falling, flying) the real floors over and under you fade by their distance, so the next one comes in softly when you pass a floor (it was a switch of a whole floor). Only then: who stands on the railing stays at one height, and the dither stood there as a pattern of dots
+  const az = Math.abs(camera.position.z), free = SAFE.on || ROOM.keep, rk = free ? 1 : Math.min(1, Math.max(0, az - (railZ() - 6.5))), rg = free || !(pl.falling || st.fly) ? 0 : Math.min(1, Math.max(0, (railZ() - az) / 0.8));
   LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, LOD.pops ? 1 : 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
   LK.U.uLowY.value = EDGE.any && EDGE.plain && isFinite(EDGE.far.fLo) ? EDGE.far.fLo * G.floorH : -1e9;
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
@@ -3751,7 +3751,7 @@ function* farLayoutSteps(t) {
     inner.filter(x => x.b[0] < cx && x.b[3] > cx && x.b[4] - x.b[1] < 0.35 && x.b[1] > 2.0 && x.b[1] < 3.6).forEach(c => ceil = Math.min(ceil, c.b[1]));
     const walls = inner.filter(x => x.o.solid && x.b[4] - x.b[1] > 1.5 && x.b[5] - x.b[2] > 2 && x.b[3] - x.b[0] < 0.4);
     walls.forEach(w => { const wx = (w.b[0] + w.b[3]) / 2; if (wx < op.x0 + 0.01 && wx > x0 - 0.3) x0 = Math.max(x0, w.b[3]); if (wx > op.x1 - 0.01 && wx < x1 + 0.3) x1 = Math.min(x1, w.b[0]); });
-    const cross = inner.filter(x => x.o.solid && x.o.inter !== 'door' && x.b[0] < op.x1 + 0.6 && x.b[3] > op.x0 && x.b[5] - x.b[2] < 0.4 && x.b[4] > 1.5 && x.b[1] < 0.3); cross.forEach(p => { depth = Math.min(depth, -W - p.b[5]); });
+    const cross = inner.filter(x => x.o.solid && x.o.inter !== 'door' && x.b[0] < op.x1 + 0.6 && x.b[3] > op.x0 && x.b[5] - x.b[2] < 0.4 && -W - x.b[5] > 0.5 && x.b[4] > 1.5 && x.b[1] < 0.3); cross.forEach(p => { depth = Math.min(depth, -W - p.b[5]); });
     Object.assign(op, { rx0: Math.min(x0, op.x0), rx1: Math.max(x1, op.x1), depth: Math.min(depth, 40), ceil: Math.max(op.top, ceil), stairs: inner.some(x => x.o.type === 'stairs' && x.b[0] < op.x1 + 1 && x.b[3] > op.x0 - 1.5) });
   });
   const beds = objs.filter(x => x.o.tag === 'bed' && x.o.solid && isInterior(x.o, t, x.b)).slice(0, 8).map(x => [x.b[0], x.b[3], -W - x.b[5], -W - x.b[2], x.b[4]]);
@@ -4042,12 +4042,49 @@ const FAR_VS = `varying vec2 vNdc; void main() { vNdc = position.xy; gl_Position
 // blurred in six widths (1/32 floor .. 1 floor). Where floors get small on screen the picture reads it with the width of a pixel.
 // Behind it, drawn only near the last book, the same for shelves without books.
 const FTAB = { P: 128, S: 128, L: 6 };
+// what is behind a doorway: a box with the beds, or the stairs. One description for the simple view and the full one. P: where the ray comes through the wall, D: its direction
+// (both in the frame of the left gallery), f: half a pixel in metres. Gives the colour, the way the surface faces (n) and where the light is read (Q)
+const FAR_ROOM = `
+uniform vec4 uOpen[4]; uniform vec4 uRoom[4]; uniform int uNOpen; uniform vec4 uBed[8]; uniform float uBedTop; uniform int uNBed;
+uniform vec3 cRoomWall, cRoomFloor, cRoomCeil, cBed, cBlanket;
+uniform vec4 uFli; uniform float uFliH;      // the first flight of the stairs: x from, to, depth from, to, and its rise
+vec4 roomOf(int i) { return i == 1 ? uRoom[1] : i == 2 ? uRoom[2] : i == 3 ? uRoom[3] : uRoom[0]; }
+vec3 roomHit(int i, vec3 P, vec3 D, float f, out vec3 n, out vec3 Q) {
+  vec4 rm = roomOf(i);
+  bool well = uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y;
+  float dw = max(-D.z, 1e-4), tu = D.x > 1e-6 ? (rm.y - P.x) / D.x : D.x < -1e-6 ? (rm.x - P.x) / D.x : 1e9, ty = D.y > 1e-6 ? (rm.w - P.y) / D.y : D.y < -1e-6 ? -P.y / D.y : 1e9, tw = rm.z / dw, tb = 1e9; vec3 bn = vec3(0.0, 1.0, 0.0), c; float bl = 0.0;
+  if (!well) { float ys = P.y > uBedTop ? (D.y < -1e-6 ? (uBedTop - P.y) / D.y : 1e9) : 0.0, dx = abs(D.x) < 1e-6 ? 1e-6 : D.x;   // the beds: boxes that stand 0.28 m above the floor
+    for (int k = 0; k < 8; k++) { if (k >= uNBed) break; vec4 e = uBed[k]; float x0 = ((dx > 0.0 ? e.x : e.y) - P.x) / dx, x1 = ((dx > 0.0 ? e.y : e.x) - P.x) / dx, z0 = e.z / dw, q = max(max(x0, z0), ys), y = P.y + D.y * q;
+      if (q < tb && q < min(x1, e.w / dw) && y > 0.28 && y < uBedTop + 1e-3) { tb = q; bl = (P.x + D.x * q - e.x) / max(e.y - e.x, 1e-3); bn = ys >= max(x0, z0) ? vec3(0.0, 1.0, 0.0) : z0 > x0 ? vec3(0.0, 0.0, 1.0) : vec3(dx > 0.0 ? -1.0 : 1.0, 0.0, 0.0); } } }
+  float k = 0.0, H = uG.y; bool st = false; float sh = 1.0, ra = 0.0;
+  if (well) { k = uFliH / (uFli.w - uFli.z); if (D.y < -1e-6 && dw * ty > uFli.z && P.x + D.x * ty > uFli.y) ty = 1e9; }      // beside the first flight there is no floor behind its foot: there the stairs go down
+  float t = max(0.0, min(min(tu, ty), min(tw, tb)));
+  if (well) { // a slope with the front of each step (18 cm) and its top; from beside it, its side. The same slope goes on down beside it, and over both is the underside of the next flight
+    float e = dw * k - D.y, q = e > 1e-5 ? (P.y + uFli.z * k) / e : -1.0, a = D.x < -1e-6 ? (uFli.y - P.x) / D.x : -1.0, d = dw * q, x = P.x + D.x * q, da = dw * a, ya = P.y + D.y * a, N = floor(uFliH / 0.18 + 0.5);
+    float qd = D.y + dw * k < -1e-5 ? (k * uFli.z - P.y) / (D.y + dw * k) : -1.0;      // down
+    float ql = D.y - dw * k > 1e-5 ? (H - k * uFli.z - P.y) / (D.y - dw * k) : -1.0, qr = D.y + dw * k > 1e-5 ? (H + k * uFli.z - P.y) / (D.y + dw * k) : -1.0;      // the undersides, left and right
+    bool stair = false; float ds = 0.0;
+    if (a > 0.0 && a < t && da > uFli.z && da < uFli.w && ya > 0.0 && ya < (da - uFli.z) * k) { t = a; st = true; n = vec3(1.0, 0.0, 0.0); sh = 0.8; }
+    else if (q > 0.0 && q < t && d > uFli.z && d < uFli.w && x > uFli.x && x < uFli.y) { t = q; stair = true; ds = d; }
+    else if (qd > 0.0 && qd < t && dw * qd > uFli.z && dw * qd < uFli.w && P.x + D.x * qd > uFli.y) { t = qd; stair = true; ds = dw * qd; }
+    if (stair) { st = true; float u = fract((ds - uFli.z) / (uFli.w - uFli.z) * N), r = 1.0 / (1.0 + 1.5 * max(-D.y / dw, 0.0)), w = f * N / uFliH, front = mix(clamp((r - u) / max(2.0 * w, 0.02) + 0.5, 0.0, 1.0), r, clamp(2.0 * w - 0.5, 0.0, 1.0));      // steps finer than a pixel: their mean
+      n = normalize(mix(vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0), front)); sh = mix(1.0, 0.45, clamp((0.10 - min(u, 1.0 - u)) / max(2.0 * w, 0.04) + 0.5, 0.0, 1.0) * min(1.0, 0.2 / max(2.0 * w, 1e-3))); }
+    float du = dw * ql, dv = dw * qr;
+    if (ql > 0.0 && ql < t && du > uFli.z && du < uFli.w && P.x + D.x * ql < uFli.y) { t = ql; st = true; n = vec3(0.0, -1.0, 0.0); sh = 0.85; }
+    else if (qr > 0.0 && qr < t && dv > uFli.z && dv < uFli.w && P.x + D.x * qr > uFli.y) { t = qr; st = true; n = vec3(0.0, -1.0, 0.0); sh = 0.85; }
+    a = abs(D.x) > 1e-5 ? (uFli.y + 0.025 - P.x) / D.x : -1.0; d = dw * a; if (a > 0.0 && a < t + 1e-3 && d > uFli.z - 0.05 && d < uFli.w) { float hh = P.y + D.y * a, y = hh - max(d - uFli.z, 0.0) * k; vec3 b = vec3(abs(y - 1.0) - 0.03, abs(y - 0.25) - 0.011, y > 0.25 && y < 1.0 ? abs(mod(d - uFli.z, 0.127) - 0.0635) - 0.0075 : 1.0); float g = min(b.x, b.y); ra = max(clamp(0.5 - g / (2.0 * f), 0.0, 1.0) * min(1.0, 0.045 / f), clamp(0.5 - b.z / (2.0 * f), 0.0, 1.0) * min(1.0, 0.0075 / f)); if (d < uFli.z + 0.03 && hh > 0.0 && hh < 1.1) ra = 1.0; }
+    a = D.x > 1e-5 ? (rm.y - 0.09 - P.x) / D.x : -1.0; d = dw * a; if (a > 0.0 && a < t + 1e-3 && d > uFli.z && d < uFli.w) ra = max(ra, clamp(0.5 - (abs(P.y + D.y * a + (d - uFli.z) * k - 0.95) - 0.035) / (2.0 * f), 0.0, 1.0) * min(1.0, 0.07 / f));      // the handrail on the wall, going down with the stairs
+  }
+  Q = P + D * t; if (st) Q += n * 0.1;
+  if (st) c = vec3(0.74) * sh; else if (tb <= t) { n = bn; Q += n * (n.y > 0.5 ? 0.0 : 0.18); c = bl < 0.62 ? cBlanket : cBed; if (n.y < 0.5) c = mix(c, vec3(0.159, 0.061, 0.047), clamp((0.39 - P.y - D.y * tb) / (2.0 * f) + 0.5, 0.0, 1.0)); } else if (ty <= t) { n = vec3(0.0, D.y < 0.0 ? 1.0 : -1.0, 0.0); c = D.y < 0.0 ? (well ? vec3(0.70) : cRoomFloor) : cRoomCeil; } else if (tu <= t) { n = vec3(D.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); c = cRoomWall; } else { n = vec3(0.0, 0.0, 1.0); c = cRoomWall; }
+  Q.x = clamp(Q.x, rm.x + 0.35, rm.y - 0.35); if (n.y > 0.5) Q.y += 0.12;   // the light volume is coarse: right at a wall half of its cell lies in the dark inside of the wall
+  return mix(c, vec3(0.159, 0.061, 0.047), ra);
+}
+`;
 const FAR_FS = `
 varying vec2 vNdc;
 uniform mat3 uRot; uniform vec2 uTan, uRes;
-uniform vec4 uOpen[4]; uniform vec4 uRoom[4]; uniform int uNOpen; uniform vec4 uBed[8]; uniform float uBedTop; uniform int uNBed;
-uniform vec3 cRoomWall, cRoomFloor, cRoomCeil, cBed, cBlanket;
-uniform vec4 uFli, uPil; uniform float uFliH;      // the first flight of the stairs: x from, to, depth from, to, and its rise; the two pilasters: right edge of the left one, left and right edge of the right one, on
+uniform vec4 uPil;      // the two pilasters: right edge of the left one, left and right edge of the right one, on
 uniform vec4 uBnd;                               // the library's edges: x low / high, y low / high
 uniform float uOn, uFade, uSeam;
 uniform sampler2D tKio;                          // the lettering of the kiosk
@@ -4059,7 +4096,7 @@ uniform vec4 uEdge;                              // y: start of the courses of t
 #else
 #define inTab false
 #endif
-${LK.GLSL}${LK.ENV}${FAR_LIB}${LK.SHELF}
+${LK.GLSL}${LK.ENV}${FAR_LIB}${FAR_ROOM}${LK.SHELF}
 #define TABMARK ${POST.mark}
 #define GLOWMARK ${POST.glow}
 ${FAR_LOW}${FAR_LAMP}#define NOSE 0.235
@@ -4107,26 +4144,10 @@ void lightOnce() { // the only place where light is worked out
   if (lF > 2.5 && lF < 3.5) c = mix(c * 0.25, max(c, lC * 1.5), lS);
   put(c, lB, lA); lK = -1; lF = 0.0; lB = vec3(0.0);
 }
-// a room seen through an opening: a lit box with beds or stairs in it
-void farRoom(int i, vec3 P, vec3 D, float f) { // f: half a pixel in metres
-  vec4 rm = uRoom[0]; if (i == 1) rm = uRoom[1]; else if (i == 2) rm = uRoom[2]; else if (i == 3) rm = uRoom[3];
-  float dw = max(-D.z, 1e-4), tu = D.x > 1e-6 ? (rm.y - P.x) / D.x : D.x < -1e-6 ? (rm.x - P.x) / D.x : 1e9, ty = D.y > 1e-6 ? (rm.w - P.y) / D.y : D.y < -1e-6 ? -P.y / D.y : 1e9, tw = rm.z / dw, tb = 1e9; vec3 n, c, bn = vec3(0.0, 1.0, 0.0); float bl = 0.0;
-  if (i > 0) { float ys = P.y > uBedTop ? (D.y < -1e-6 ? (uBedTop - P.y) / D.y : 1e9) : 0.0, dx = abs(D.x) < 1e-6 ? 1e-6 : D.x;   // the beds: boxes that stand 0.28 m above the floor
-    for (int k = 0; k < 8; k++) { if (k >= uNBed) break; vec4 e = uBed[k]; float x0 = ((dx > 0.0 ? e.x : e.y) - P.x) / dx, x1 = ((dx > 0.0 ? e.y : e.x) - P.x) / dx, z0 = e.z / dw, q = max(max(x0, z0), ys), y = P.y + D.y * q;
-      if (q < tb && q < min(x1, e.w / dw) && y > 0.28 && y < uBedTop + 1e-3) { tb = q; bl = (P.x + D.x * q - e.x) / max(e.y - e.x, 1e-3); bn = ys >= max(x0, z0) ? vec3(0.0, 1.0, 0.0) : z0 > x0 ? vec3(0.0, 0.0, 1.0) : vec3(dx > 0.0 ? -1.0 : 1.0, 0.0, 0.0); } } }
-  float t = max(0.0, min(min(tu, ty), min(tw, tb))); vec3 Q = P + D * t; bool st = false; float sh = 1.0, ra = 0.0;
-#ifndef FARLITE
-  if (f < 0.018 && uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y) { // the stairs, only where a pixel is finer than 3.6 cm (zoomed in; across the chasm at 1x it is 5 cm on a small phone, and nobody would see them): a slope with the front of each step (18 cm) and its top; from beside it, its side
-    float k = uFliH / (uFli.w - uFli.z), e = dw * k - D.y, q = e > 1e-5 ? (P.y + uFli.z * k) / e : -1.0, a = D.x < -1e-6 ? (uFli.y - P.x) / D.x : -1.0, d = dw * q, x = P.x + D.x * q, da = dw * a, ya = P.y + D.y * a;
-    if (a > 0.0 && a < t && da > uFli.z && da < uFli.w && ya > 0.0 && ya < (da - uFli.z) * k) { t = a; st = true; n = vec3(1.0, 0.0, 0.0); sh = 0.8; }
-    else if (q > 0.0 && q < t && d > uFli.z && d < uFli.w && x > uFli.x && x < uFli.y) { t = q; st = true; float N = floor(uFliH / 0.18 + 0.5), u = fract((d - uFli.z) / (uFli.w - uFli.z) * N), r = 1.0 / (1.0 + 1.5 * max(-D.y / dw, 0.0)), w = f * N / uFliH; n = u < r ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); sh = mix(1.0, 0.45, clamp((0.10 - min(u, 1.0 - u)) / max(2.0 * w, 0.04) + 0.5, 0.0, 1.0) * min(1.0, 0.2 / max(2.0 * w, 1e-3))); }
-    a = abs(D.x) > 1e-5 ? (uFli.y + 0.025 - P.x) / D.x : -1.0; d = dw * a; if (a > 0.0 && a < t + 1e-3 && d > uFli.z - 0.05 && d < uFli.w) { float hh = P.y + D.y * a, y = hh - max(d - uFli.z, 0.0) * k; vec3 b = vec3(abs(y - 1.0) - 0.03, abs(y - 0.25) - 0.011, y > 0.25 && y < 1.0 ? abs(mod(d - uFli.z, 0.127) - 0.0635) - 0.0075 : 1.0); float g = min(b.x, b.y); ra = max(clamp(0.5 - g / (2.0 * f), 0.0, 1.0) * min(1.0, 0.045 / f), clamp(0.5 - b.z / (2.0 * f), 0.0, 1.0) * min(1.0, 0.0075 / f)); if (d < uFli.z + 0.03 && hh > 0.0 && hh < 1.1) ra = 1.0; }
-    Q = P + D * t; if (st) Q += n * 0.1;
-  }
-#endif
-  if (st) c = vec3(0.74) * sh; else if (tb <= t) { n = bn; Q += n * (n.y > 0.5 ? 0.0 : 0.18); c = bl < 0.62 ? cBlanket : cBed; } else if (ty <= t) { n = vec3(0.0, D.y < 0.0 ? 1.0 : -1.0, 0.0); c = D.y < 0.0 ? (uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y ? vec3(0.70) : cRoomFloor) : cRoomCeil; } else if (tu <= t) { n = vec3(D.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); c = cRoomWall; } else { n = vec3(0.0, 0.0, 1.0); c = cRoomWall; }
-  Q.x = clamp(Q.x, rm.x + 0.35, rm.y - 0.35); if (n.y > 0.5) Q.y += 0.12;   // the light volume is coarse: right at a wall half of its cell lies in the dark inside of the wall
-  layer(4, mix(c, vec3(0.159, 0.061, 0.047), ra), n, Q, 1.0); lF = 4.0; lD = vec3(0.5 * (rm.x + rm.y), 1.6, P.z - 0.4 * rm.z);
+// a room seen through an opening (FAR_ROOM says what is in it), lit like the real one
+void farRoom(int i, vec3 P, vec3 D, float f) {
+  vec3 n, Q; vec3 c = roomHit(i, P, D, f, n, Q); vec4 rm = roomOf(i);
+  layer(4, c, n, Q, 1.0); lF = 4.0; lD = vec3(0.5 * (rm.x + rm.y), 1.6, P.z - 0.4 * rm.z);
 }
 // what sticks out of the railing plane, seen steeply: from above the floor edge and the pipe of the handrail, from below their undersides
 // One step after the other (q 6, 1, 3, 4), each at most one layer
@@ -4290,8 +4311,8 @@ void main() {
 // doorways, the ceiling or the floor, from the same pictures as the real one, and the light of the lamps in the same straight columns
 const FAR_EASY_FS = `
 varying vec2 vNdc;
-uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn, uFade, uSeam; uniform vec3 cRoomWall; uniform vec4 uShelf2, uTab;
-${LK.GLSL}${FAR_LIB}
+uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn, uFade, uSeam; uniform vec4 uShelf2, uTab;
+${LK.GLSL}${FAR_LIB}${FAR_ROOM}
 float cov(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
 float lnE(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }
 uniform vec4 uBnd, uEdge;      // the library's ends: x low / high, y low / high (as in the full view), and where the slabs of the end walls begin
@@ -4312,9 +4333,9 @@ void main() {
   if (gD.x > 0.0 && uBnd.y < 1e29) { float u = (uBnd.y - o.x) / gD.x; if (u > 0.0 && u < tB) { tB = u; bk = 3.0; } }
   if (gD.y < 0.0 && uBnd.z > -1e29) { float u = (uBnd.z - o.y) / gD.y; if (u > 0.0 && u < tB) { tB = u; bk = 1.0; } }
   if (gD.y > 0.0 && uBnd.w < 1e29) { float u = (uBnd.w - o.y) / gD.y; if (u > 0.0 && u < tB) { tB = u; bk = 2.0; } }
-  float R = uG.z, W = uG.w, L = uG.x, H = uG.y, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0, s = gD.z > 0.0 ? 1.0 : -1.0, side = s, t = 0.0, m = gD.y / abs(gD.z); vec4 rail = vec4(0.0); bool stop = false;
+  float R = uG.z, W = uG.w, L = uG.x, H = uG.y, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0, s = gD.z > 0.0 ? 1.0 : -1.0, side = s, t = 0.0, m = gD.y / abs(gD.z); vec4 rail = vec4(0.0); bool stop = false; float oy = o.y;      // oy: the height at which the ray is first in a gallery: from behind the wall (stairs, rest rooms) that is where it comes through the doorway, not where the eye is
   if (az > R) { // from our own gallery: does the ray end in it?
-    side = so; float k = floor(o.y / H), y0 = k * H, tz = (s == so ? so * uShelf.x - o.z : so * R - o.z) / gD.z, ty = gD.y > 1e-7 ? (y0 + H - 0.36 - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30; stop = s == so || ty < tz; if (!stop) side = s;
+    side = so; if (az > W && s != so) oy += gD.y * (so * W - o.z) / gD.z; float k = floor(oy / H), y0 = k * H, tz = (s == so ? so * uShelf.x - o.z : so * R - o.z) / gD.z, ty = gD.y > 1e-7 ? (y0 + H - 0.36 - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30; stop = s == so || ty < tz; if (!stop) side = s;
   }
   float far = 0.0, xr = 0.0, slab = 0.0, glow = 0.0;      // slab: how much of the pixel is the edge of a floor
   float fn = 0.0, yr = 0.0;      // floors in a pixel, and where it lies in its floor
@@ -4327,14 +4348,16 @@ void main() {
     float ed = m < 0.0 ? band(yr, fn, 0.235 * m / H, 0.0) : band(yr, fn, (-0.06 + 0.07 * m) / H, (-0.06 + 0.235 * m) / H); slab = yy < 0.0 ? rail.a : 0.0; if (!real) { ed = min(ed, 1.0); slab += (1.0 - slab) * ed; rail = mix(rail, vec4(vec3(m < 0.0 ? 0.40 : 0.55), 1.0), ed); }      // the edge of the floor from above or below
   }
   // where it ends in the gallery on that side
-  vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0, k = floor((t > 0.0 ? p.y : o.y) / H), y0 = k * H, yc = y0 + H - 0.36, ty = gD.y > 1e-7 ? (yc - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30, tz = stop && s != so ? 1e30 : (side * uShelf.x - o.z) / gD.z; if (tz < t) { tz = (side * W - o.z) / gD.z; if (tz <= t) tz = 1e30; } ty = max(ty, t);      // stop && s != so: it ends on our own floor or ceiling before it gets out over the railing. Between the front of the shelves and the wall of the rest area there is only the wall before one; the shelves' plane lies behind
+  vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0, k = floor((t > 0.0 ? p.y : oy) / H), y0 = k * H, yc = y0 + H - 0.36, ty = gD.y > 1e-7 ? (yc - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30, tz = stop && s != so ? 1e30 : (side * uShelf.x - o.z) / gD.z; if (tz < t) { tz = (side * W - o.z) / gD.z; if (tz <= t) tz = 1e30; } ty = max(ty, t);      // stop && s != so: it ends on our own floor or ceiling before it gets out over the railing. Between the front of the shelves and the wall of the rest area there is only the wall before one; the shelves' plane lies behind
   bool flat1 = ty < tz; float te = min(flat1 ? ty : tz, 1e6), da = flat1 ? gD.y : gD.z; vec3 q = o + gD * te, gx = te * (gDX - gD * ((flat1 ? gDX.y : gDX.z) / da)), gy = te * (gDY - gD * ((flat1 ? gDY.y : gDY.z) / da));
   float x = mod(q.x, L), xs; if (side > 0.0) x = L - x; vec3 P = vec3(x, q.y - y0, q.z * tn), n = vec3(0.0, 0.0, 1.0), c, add = vec3(0.0), two = vec3(0.0, 1.0, 1.0); xs = x > 0.5 * L ? x - L : x; vec2 a = vec2(tn * gx.x, gx.y), b = vec2(tn * gy.x, gy.y); float fy = 0.5 * length(b) + 0.5 * abs(a.y) + 1e-4;
   if (flat1 && gD.y > 0.0) { vec2 sc = vec2(uPCeil.y, uPCeil.w); c = ceilPic(vec2((x - uPCeil.x) * sc.x, clamp(-P.z - R, 0.02, uShelf.x - R - 0.3) * sc.y), vec2(tn * gx.x, -tn * gx.z) * sc, vec2(tn * gy.x, -tn * gy.z) * sc); float fz = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; { float ks = cov(-P.z, fz, uStrip.x - uStrip.z, uStrip.x + uStrip.z); add = uDay * 0.7 * ks / (1.02 - ks); if (uSee > 0.0) c = stripOff(c, -P.z, fz); } if (stop) { c *= (uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4); two = ownBeams(x, length(vec2(gx.x, gy.x))); } n = vec3(0.0, -1.0, 0.0); }
   else if (flat1) { float r = -P.z - R, fz = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; c = mix(vec3(0.62), stop ? vec3(0.165, 0.168, 0.158) : vec3(0.17, 0.165, 0.16), cov(r, fz, uRun.x, uRun.y)); n = vec3(0.0, 1.0, 0.0); }
   else if (xs > -0.02 && xs < uShelf.z + 0.02 || xs > uPRest.x && xs <= 0.0) { // the rest area; where the picture is open: a lit room
-    float tw = (side * W - o.z) / gD.z; vec3 w = o + gD * tw; float X = mod(w.x, L); if (side > 0.0) X = L - X; X = X > 0.5 * L ? X - L : X; vec2 sc = vec2(uPRest.y, uPRest.w); vec4 r = pic(tRest, clamp((vec2(X, w.y - y0) - uPRest.xz) * sc, 0.002, 0.998), a * sc, b * sc); float Y = clamp((w.y - y0) / 2.2, 0.0, 1.0);
-    vec3 room = cRoomWall * (uDay * mix(0.03, 0.17, Y) + uNight * 0.4 + (X < 1.55 ? uLampC[1] * 0.60 : uLampC[2] * 0.62) * mix(0.75, 1.15, Y)); c = r.rgb * r.a; add = room * (1.0 - r.a);
+    float tw = (side * W - o.z) / gD.z; vec3 w = o + gD * tw; float X = mod(w.x, L); if (side > 0.0) X = L - X; X = X > 0.5 * L ? X - L : X; vec2 sc = vec2(uPRest.y, uPRest.w); vec4 r = pic(tRest, clamp((vec2(X, w.y - y0) - uPRest.xz) * sc, 0.002, 0.998), a * sc, b * sc);
+    c = r.rgb * r.a;
+    if (r.a < 0.98) { int op = 0; for (int q = 0; q < 4; q++) { if (q >= uNOpen) break; if (X > uOpen[q].x - 0.15 && X < uOpen[q].y + 0.15) op = q; } vec3 n2, Q2, Pw = vec3(X, w.y - y0, -W), col = roomHit(op, Pw, vec3(tn * gD.x, gD.y, tn * gD.z), 0.5 * tw * length(gDY) + 1e-4, n2, Q2); vec4 rm = roomOf(op);
+      vec3 g = max(giRoom(n2, Q2), 0.25 * giRoom(vec3(0.0, 1.0, 0.0), vec3(0.5 * (rm.x + rm.y), 1.6, -W - 0.4 * rm.z))); add = col * roomLight(g, isBath(Q2)) * (1.0 - r.a); }
   } else { // the shelves: rows of books with a dark gap over each, and the boards
     float pit = uShelf2.y, v = P.y - uShelf.y, y = v - floor(v / pit) * pit, w = smoothstep(0.4, 1.0, 2.0 * fy / pit), g = mix(cov(y, fy, 0.36, pit - 0.02), 0.17, w), S = abs(gD.x / gD.z); c = mix(vec3(0.74, 0.715, 0.665) * mix(1.0, 1.10, clamp(S * 0.05, 0.0, 1.0)), vec3(0.16), g); if (uEmD.z > 0.5) c = mix(c, vec3(0.50, 0.50, 0.49), emShare(vec2(q.x / L, k + uEmD.w + P.y / H), vec2(max(0.5 * length(vec2(gx.x, gy.x)) / L, 1e-4), max(fy / H, 1e-3))));      // after the last book: empty shelves
     if (v < 0.0 || v > pit * uShelf2.x) c = vec3(0.6); vec2 sc = vec2(uPBay.y, uPBay.w); vec4 r = stop ? pic(tBay, vec2(1.524, P.y - uPBay.z) * sc, vec2(0.0, a.y) * sc, vec2(0.0, b.y) * sc) : pic(tBay, vec2(x - uShelf.z, P.y - uPBay.z) * sc, a * sc, b * sc); c = mix(c, r.rgb, r.a);
@@ -4396,6 +4419,15 @@ function farSource(src, defs) {
   }
   return out.join('\n');
 }
+// functions, constants and uniforms of the shared pieces that a shader never uses are not given to the driver (the simple view is compiled at once, on every device: no more of it than it needs)
+function farUsed(src) {
+  for (let found = true; found;) { found = false; const re = /^(?:float|int|bool|void|[biu]?vec[234]|mat[234]) (\w+)\s*\([^;{]*\)\s*\{/gm;
+    for (let m; (m = re.exec(src));) { if (m[1] === 'main') continue; let j = m.index + m[0].length, d = 1; for (; j < src.length && d; j++) d += src[j] === '{' ? 1 : src[j] === '}' ? -1 : 0; const rest = src.slice(0, m.index) + src.slice(j); if (!new RegExp('\\b' + m[1] + '\\s*\\(').test(rest)) { src = rest; found = true; break; } } }
+  const once = n => (src.match(new RegExp('\\b' + n + '\\b', 'g')) || []).length < 2;
+  src = src.replace(/^#define (\w+)\b.*[^\\\n]\n/gm, (line, n) => once(n) ? '' : line);
+  src = src.replace(/\buniform (\w+) ([\w, ]+);/g, (all, type, list) => { const kept = list.split(',').map(n => n.trim()).filter(n => !once(n)); return kept.length ? 'uniform ' + type + ' ' + kept.join(', ') + ';' : ''; });
+  return src;
+}
 function farMat(defs, u) { return new THREE.ShaderMaterial({ uniforms: u || FAR.U, vertexShader: FAR_VS, fragmentShader: farSource(FAR_FS, defs), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } }); }
 function farTabInit() { if (!FAR.t0) farTabMake(); return [FAR.tq, new THREE.Mesh(FAR.mesh.geometry, FAR.blurMat)]; }
 function farTable(now1) {
@@ -4451,7 +4483,7 @@ function* farSteps(ask) { // ask: at the start: the shaders for what follows are
     yield; FAR.mat = farMat({}); yield;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     FAR.lite = farMat({ FARLITE: '' }); yield;      // the same without what is only seen zoomed in, at the ends of the library or mirrored in the floor: half the work for the driver
-    FAR.easy = new THREE.ShaderMaterial({ uniforms: FAR.U, vertexShader: FAR_VS, fragmentShader: farSource(FAR_EASY_FS, {}), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } });   // stands in until the driver has finished the real one (farFull)
+    FAR.easy = new THREE.ShaderMaterial({ uniforms: FAR.U, vertexShader: FAR_VS, fragmentShader: farUsed(farSource(FAR_EASY_FS, {})), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } });   // stands in until the driver has finished the real one (farFull)
     FAR.mesh = new THREE.Mesh(geo, FAR.easy); FAR.mesh.frustumCulled = false; FAR.mesh.renderOrder = -10; FAR.mesh.raycast = () => { }; FAR.mesh.userData.far = true;
     const v = new THREE.Vector2(), U = FAR.U;
     FAR.mesh.onBeforeRender = (r, sc, cam) => {
@@ -8905,7 +8937,7 @@ function frame(now) {
   fpsN++; fpsT += dt; if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; updateHud(false); speedShow(); }
   
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
-  fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
+  fallFx(dt); ffTick(dt); frTick(now); lensTick(dt); lkAutoTick(dt); startWatch(); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
   if (now - aimT > 150 && scene3 && !LATER.names.includes('aim') && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
   if (!sheetCovers() || mnBare()) { if (sheetOpen() && !ed.on) renderBehind(now); else if (!goodRests(now)) { render(); goodDrawn(now); shotTick(now); } }
   SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;
@@ -11193,7 +11225,7 @@ const SK = { on: false, list: false, q: '', n: 0, parts: [], cur: -1, from: null
   const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
   $('reader').insertAdjacentHTML('beforeend', `<div id="rSeek" class="hidden" role="search" aria-label="Search in this book"><div id="skBar"><div class="a">${ic('find')}<input id="skIn" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search in this book" aria-label="Search in this book"><button type="button" id="skX" aria-label="Close the search">${ic('close')}</button></div>
 <div class="b"><button type="button" id="skBack" class="hidden"></button><span id="skN" role="status"></span><button type="button" id="skL" aria-expanded="false" aria-controls="skBox">List</button><button type="button" id="skUp" aria-label="Previous place">${ic('up')}</button><button type="button" id="skDn" aria-label="Next place">${ic('down')}</button></div></div>
-<div id="skBox" class="hidden"><div id="skOpt"><button type="button" id="skExact" aria-pressed="false">Exact letters</button><button type="button" id="skWords" aria-pressed="false">Whole words</button><button type="button" id="skAll" aria-pressed="false">All volumes</button></div><div id="skOut" tabindex="-1"><div id="skRows"></div></div></div></div>`);
+<div id="skBox" class="hidden"><div id="skWord" class="hidden" aria-live="polite"></div><div id="skOpt"><button type="button" id="skExact" aria-pressed="false">Exact letters</button><button type="button" id="skWords" aria-pressed="false">Whole words</button><button type="button" id="skAll" aria-pressed="false">All volumes</button></div><div id="skOut" tabindex="-1"><div id="skRows"></div></div></div></div>`);
   $('whole').insertAdjacentHTML('beforeend', '<canvas id="wbHits" aria-hidden="true"></canvas>');
 }
 const skEl = $('rSeek'), skCount = n => BM.fmtInt(n) + (n === 1 ? ' place' : ' places');
@@ -11332,6 +11364,32 @@ function skClean() { SK.ver++; skStrip($('flowText'), 'sk'); $('flowText').query
 function skAgain() { if (st.book) { skClean(); skDraw(); } }
 
 // ---------- the line, the list ----------
+// ---------- in a dictionary: the word's own entry, looked for in all of its volumes ----------
+// The places that are counted are those of the open volume (to search the text of them all, every volume would have to be fetched). Where the word itself stands is looked up, which takes a
+// few small files, and said in a line over the list; a tap on it, or Enter, opens that volume at the word
+const skWordOf = b => skDict(b) && typeof DICT !== 'undefined' && DICT.canOpen && DICT.canOpen(b.fb.code) ? b.fb.code : null;
+function skWordShow() {
+  const w = SK.dw, el = $('skWord'); el.classList.toggle('hidden', !w); if (!w) { el.innerHTML = ''; return; }
+  const where = w.v && (w.state === 'here' ? 'This volume' : (w.v.ed === 'c' ? 'Common words, volume ' : 'Volume ') + w.v.k + ' of ' + w.v.of);
+  el.innerHTML = w.v ? `<button type="button" id="skWordGo"><b>${esc(w.v.word)}</b><span>${where}</span><i>Open</i></button>` : `<p>${esc(w.say)}</p>`;
+}
+async function skWordFind(b, text) { // once for a text, a little after the typing stops
+  const code = skWordOf(b), t = text.trim(), sig = code ? code + '|' + b.fb.id + '|' + t : ''; if (!code || !t) { SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); return; } if (sig === SK.dsig) return SK.dp;
+  SK.dsig = sig; SK.dw = null; skWordShow(); const on = () => SK.on && SK.dsig === sig && st.book === b;
+  return SK.dp = (async () => {
+    await new Promise(r => setTimeout(r, 350)); if (!on()) return; let w;
+    try {
+      const a = await DICT.look(t, code), v = a.state === 'ok' ? await DICT.volOf(code, t, a, /-v\d+$/.test(b.fb.id) ? 'v' : '') : null;
+      w = v ? { state: v.id === b.fb.id ? 'here' : 'there', v } : a.state === 'none' ? { state: 'none', say: '\u201c' + t + '\u201d is in no volume of the ' + a.name + ' dictionary.' + (a.near.length ? ' Alike: ' + a.near.slice(0, 5).join(', ') + '.' : '') }
+        : { state: 'away', say: a.say || '\u201c' + t + '\u201d is in the dictionary, but it has no place in a volume.' };
+    } catch (e) { w = { state: 'away', say: 'The other volumes could not be looked at: the net cannot be reached.' }; }
+    if (!on()) return; if (w.state === 'away') SK.dsig = ''; SK.dw = w; skWordShow(); skPaint(); skFit(); skRows();
+  })();
+}
+async function skWordGo() { // the volume with the word, opened at it; one tap leads back
+  const w = SK.dw, b = st.book; if (!w || !w.v || !b) return; const p = readerPage(b), at = RV.on ? Object.assign({ flow: 1, sec: RV.sec }, flowAt(paperTop() + 4)) : {}, trail = (b.trail || []).slice(), code = b.fb.code;
+  skClose(); if (await DICT.open(code, w.v.word, w.v.ed) && st.book && st.book !== b) { st.book.trail.push(Object.assign({ book: b, trail, p }, at)); trailShow(); }
+}
 const skVols = b => b.set && !b.set.dict && b.set.vols.length > 1 ? b.set.vols : null;
 function skOpen(text) {
   const b = st.book; if (!b || SK.moving) return; if (navStack[navStack.length - 1] !== 'reader') { if (!navStack.includes('reader')) return; while (navStack[navStack.length - 1] !== 'reader') goBack(); }
@@ -11343,13 +11401,13 @@ function skHead(on) { // the head under the line is made as high as the line, so
   const h = $('reader').querySelector('.sh-head'), was = h.offsetHeight; h.style.minHeight = on ? $('skBar').offsetHeight - 3 + 'px' : ''; const d = h.offsetHeight - was; if (!d) return; if (RV.on) flowEl.scrollTop += d; else fitPage(); if (SP.on) spreadFit();
 }
 function skClose() { // the marks go; where he is now stays, with "Back to page ..." if he has moved
-  if (!SK.on) return; SK.on = false; SK.sig = ''; SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; const b = st.book, o = SK.from; SK.from = null; if (o && b && readerPage(b) === o.p && b.trail[b.trail.length - 1] === o.t) b.trail.pop();   // he is on that page: nothing to go back to
+  if (!SK.on) return; SK.on = false; SK.sig = SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; const b = st.book, o = SK.from; SK.from = null; if (o && b && readerPage(b) === o.p && b.trail[b.trail.length - 1] === o.t) b.trail.pop();   // he is on that page: nothing to go back to
   if (b) { b.skQ = $('skIn').value; b.sk = null; } $('skIn').value = ''; if (!SK.moving) call('seekEnd', {}).catch(() => { }); if (st.book) trailShow();
 }
 function skBackKey() { if (!SK.on) return false; if (SK.list && SK.cur >= 0) skList(false); else skClose(); return true; }   // Esc, and the phone's back button (play.js, goBack): first the list, then the search
-function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; skClean(); skPaint(); skRows(); }
+function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); skClean(); skPaint(); skRows(); }
 function skPaint() {
-  const n = SK.n, more = SK.busy ? '\u2026' : ''; $('skN').textContent = !SK.q ? '' : SK.cur >= 0 ? BM.fmtInt(SK.cur + 1) + ' of ' + BM.fmtInt(n) + more : n ? skCount(n) + more : SK.busy ? 'Looking\u2026' : 'Not here'; $('skUp').disabled = $('skDn').disabled = !n; $('skL').disabled = false;
+  const n = SK.n, more = SK.busy ? '\u2026' : ''; $('skN').textContent = !SK.q ? '' : SK.cur >= 0 ? BM.fmtInt(SK.cur + 1) + ' of ' + BM.fmtInt(n) + more : n ? skCount(n) + more : SK.busy ? 'Looking\u2026' : !SK.dw ? 'Not here' : SK.dw.state === 'there' ? 'In volume ' + SK.dw.v.k : SK.dw.state === 'none' ? 'In no volume' : 'Not here'; $('skUp').disabled = $('skDn').disabled = !n; $('skL').disabled = false;
   const o = SK.from; $('skBack').classList.toggle('hidden', !o); if (o) { $('skBack').innerHTML = '<svg class="i"><use href="#i-back"/></svg>Page ' + (o.p + 1); $('skBack').setAttribute('aria-label', 'Back to page ' + (o.p + 1)); }
   for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) { $(id).classList.toggle('on', SK[k]); $(id).setAttribute('aria-pressed', SK[k]); }
 }
@@ -11370,12 +11428,13 @@ function skSnip(h) {
 function skFar(h) { const p = h.part, A = p.want || (p.want = []); if (p.snip === null || A.includes(h.i)) return; A.push(h.i); if (A.length > 1) return; setTimeout(async () => { const I = p.want.slice(), r = await call('seek', { key: p.key, around: I.map(i => [p.hits[2 * i], p.hits[2 * i + 1]]) }).catch(() => ({})); if (r.snip) I.forEach((i, n) => { p.snip[i] = r.snip[n]; }); p.want = []; if (r.snip && SK.parts.includes(p)) skRows(); }, 40); }
 function skRows() { // only the rows on the screen are there
   const box = $('skRows'), out = $('skOut'); if (!SK.list) return;
-  if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
+  if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${st.book && skDict(st.book) ? 'the text of this volume' : SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
   const R = SK.ROW, a = Math.max(0, Math.floor(out.scrollTop / R) - 4), z = Math.min(SK.n, Math.ceil((out.scrollTop + out.clientHeight) / R) + 4), raw = !(st.book && st.book.fb); box.style.height = SK.n * R + 'px'; let h = '';
   for (let i = a; i < z; i++) { const q = skAt(i), [x, y, w] = skSnip(q), v = SK.all ? 'Vol. ' + (q.part.k + 1) + ', ' : ''; let before = x.length > 26 ? x.slice(-26) : x; if (before !== x) before = '\u2026' + (raw ? before : before.replace(/^\S{0,9}\s/, '')); const after = w.length < 110 ? w : (raw ? w : w.replace(/\s\S*$/, '')) + '\u2026'; h += `<button type="button" data-i="${i}" class="${i === SK.cur ? 'on' : ''}" style="top:${i * R}px"><span class="t${raw ? ' raw' : ''}">${esc(before)}<b>${esc(y)}</b>${esc(after)}</span><span class="p">${v}p. ${Math.floor(q.s / BM.PAGE) + 1}</span></button>`; }
   box.innerHTML = h;
 }
 $('skOut').addEventListener('scroll', skRows, { passive: true });
+$('skWord').onclick = e => { if (e.target.closest('#skWordGo')) { $('skIn').blur(); skWordGo(); } };
 $('skRows').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'skFinder') { const q = $('skIn').value; skClose(); $('fText').value = q; openSheet('finder'); return; } $('skIn').blur(); skGo(+b.dataset.i); };
 
 // ---------- the search itself ----------
@@ -11383,7 +11442,7 @@ function skRun(ms) { clearTimeout(SK.wait); SK.wait = setTimeout(skNow, ms); }
 async function skNow() {
   const b = st.book, text = $('skIn').value, sig = [text, SK.exact, SK.words, SK.all, SK.k].join('|'); if (sig === SK.sig && SK.q) return;   // the same again: what is found stays, and the place he is at
   const me = ++SK.seq, on = () => SK.on && me === SK.seq && st.book === b; if (!SK.on || !b) return; if (!text.trim()) { skNone(); return; }
-  SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
+  skWordFind(b, text); SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
   const put = () => { if (!on()) return false; SK.parts = parts; SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); SK.cur = SK.here = -1; if (SK.n) { skAgain(); } else skClean(); skPaint(); $('skOut').scrollTop = 0; skRows(); return true; };
   try {
     const cant = frontCant(text).filter(c => /[\p{L}\p{N}]/u.test(c)), H = cant.length ? (await skReady(b), skReal(b, text)) : (await skAsk(b, text)).hits; if (!on()) return; SK.none = cant.length && !H.length ? 'This library has no letter for ' + cant.slice(0, 4).join(' ') + '. On its pages it stands as a question mark.' : '';
@@ -11406,7 +11465,7 @@ async function skVolume(b, k, text) { // another volume of the same set: a found
 }
 // the next place after the page he reads: where the arrows begin
 function skNear() { const H = skHits(), me = SK.parts.find(x => x.k === SK.k); if (!H || !H.length) return 0; const p = readerPage(st.book) * BM.PAGE, i = skFind(H.length / 2, m => H[2 * m] < p); return skIndex(me, i < H.length / 2 ? i : 0); }
-function skStep(d) { if (!SK.n) return; skGo(SK.cur >= 0 ? (SK.cur + d + SK.n) % SK.n : d > 0 ? skNear() : (skNear() - 1 + SK.n) % SK.n); }
+function skStep(d) { if (!SK.n) { if (SK.dw && SK.dw.state === 'there') skWordGo(); return; } skGo(SK.cur >= 0 ? (SK.cur + d + SK.n) % SK.n : d > 0 ? skNear() : (skNear() - 1 + SK.n) % SK.n); }
 async function skGo(i) {
   const h = skAt(i), b = st.book; if (!h || !b) return; if (h.part.k !== SK.k) { skMove(h, i); return; }
   if (!SK.from) skLeave(b); SK.cur = i; SK.here = h.i; skList(false); skPaint(); skShow(h.s);
@@ -11442,7 +11501,7 @@ $('skIn').oninput = () => { if (!SK.list) skList(true); skRun(SK.all ? 450 : 110
 for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) $(id).onclick = () => { SK[k] = !SK[k]; if (k !== 'all') LS.set('seek', { exact: SK.exact, words: SK.words }); skPaint(); skRun(0); };
 Object.assign(SK, LS.get('seek', {}));
 $('skIn').onkeydown = e => {
-  if (e.key === 'Enter') { e.preventDefault(); if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else if (SK.q !== $('skIn').value) { clearTimeout(SK.wait); skNow().then(() => skStep(1)); } else skStep(e.shiftKey ? -1 : 1); }   // a phone: the keyboard goes, the list has the whole screen
+  if (e.key === 'Enter') { e.preventDefault(); const text = $('skIn').value, b = st.book; if (b && skWordOf(b)) { clearTimeout(SK.wait); skNow().then(() => SK.dp).then(() => { if (!SK.on || st.book !== b || $('skIn').value !== text) return; if (SK.dw && SK.dw.state === 'there') { $('skIn').blur(); skWordGo(); } else if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else skStep(e.shiftKey ? -1 : 1); }); } else if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else if (SK.q !== $('skIn').value) { clearTimeout(SK.wait); skNow().then(() => skStep(1)); } else skStep(e.shiftKey ? -1 : 1); }   // a phone: the keyboard goes, the list has the whole screen
   else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skBackKey(); }
 };
 // Ctrl+F belongs to the search only while a book is open (or in your hands, in immersive mode); everywhere else it is the browser's own
@@ -12638,8 +12697,8 @@ const BabelDict = (function () {
   }
   const was = [$('rPrevVol').onclick, $('rNextVol').onclick], turn = (d, i) => e => { const x = st.book && st.book.set; return x && x.dict ? read(x.dict[0], x.dict[1], x.k + 1 + d, { start: true }) : was[i](e); }; $('rNextVol').onclick = turn(1, 1); $('rPrevVol').onclick = turn(-1, 0);
   DICT.canOpen = c => full() && !away() && !!of(c);
-  DICT.open = async (code, word) => {
-    if (!DICT.canOpen(code)) return false; let w; try { w = await withWork('Looking for the word\u2026', () => DICT.where(code, word), 60000); } catch (e) { if (!e.cancelled) toast('The dictionary could not be opened: ' + e.message, 4000); return false; } if (!w) return false;
+  DICT.open = async (code, word, ed) => {
+    if (!DICT.canOpen(code)) return false; let w; try { w = await withWork('Looking for the word\u2026', () => DICT.where(code, word, ed), 60000); } catch (e) { if (!e.cancelled) toast('The dictionary could not be opened: ' + e.message, 4000); return false; } if (!w) return false;
     const d = DICT.item(w.id).dict; if (!await read(code, d.ed, d.k, { page: w.page })) return false; const b = st.book; b.runs = [w.run];
     if (RV.on) { const F = flowMake(b.fb), i = F.blocks.findIndex(x => x.a === w.i); if (i >= 0) { flowSure(secOf(F, i), i); flowTo(i, 0); const x = flowBlock(i); if (x) x.classList.add('dc-hit'); } } else showPage(w.page); return true;
   };
@@ -13605,8 +13664,14 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     if (galFrom && galFrom.change && !src.change) for (const k of ['change', 'old', 'painter', 'at']) src[k] = galFrom[k];   // made smaller while it was being changed: it still takes the old one's place
     gal = src; galTurn++; const up = galUp() && !src.here; $('pgPic').innerHTML = '';
     $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = src.painter != null ? src.painter : LS.get('painter', ''); $('pgWhat').textContent = (src.change === 'shared' ? 'It takes the place of the old one, on everybody\u2019s wall. ' : '') + src.what;
-    $('pgSend').textContent = src.change ? 'Hang it like this' : up ? 'Hang it' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit; $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && src.limit.fix);
+    src.send = src.change ? 'Hang it like this' : up ? 'Hang it' : 'Hang it in my lobby'; $('pgSend').textContent = src.limit ? src.limit.label : src.send; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = false; $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(null);   // what does not fit is made to fit by the same one press
     if (navStack[navStack.length - 1] !== 'paintGal') openSheet('paintGal'); $('paintGal').querySelector('.sh-body').scrollTop = 0; hangOpen(src);
+  }
+  // said before anything is pressed: a GIF that will not fit the gallery whole. Worked out here, nothing is sent
+  async function galKnow() {
+    const src = gal, turn = galTurn, ver = HV.ver; if (!HV.on || HV.sending || src !== HV.src || !src.pic || src.pic.n < 2 || !galUp() || src.here) return;
+    const out = await hangFinal(src, () => { }).catch(() => null); if (!out || turn !== galTurn || ver !== HV.ver || HV.sending || !HV.on) return;
+    const was = HV.known && HV.known.L; HV.known = { src, ver, L: out.limit }; if (out.limit) { $('pgSend').textContent = out.limit.label; $('pgMsg').textContent = out.limit.msg; } else if (was && $('pgMsg').textContent === was.msg) { $('pgMsg').textContent = ''; $('pgSend').textContent = src.send; }
   }
   function galFix(label, act, quiet) { // quiet: no word that something is being changed
     const b = $('pgFix'); b.classList.toggle('hidden', !label); b.textContent = label || ''; b.onclick = act ? async () => { b.disabled = true; if (!quiet) $('pgMsg').textContent = 'Changing it\u2026'; galFrom = gal; try { await act(); } catch (e) { $('pgMsg').textContent = 'That did not work: ' + e.message + '.'; } galFrom = null; b.disabled = false; } : null; }
@@ -13624,7 +13689,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     return {
       title: name, here: o.here, el: () => pictureCanvas(s).c, across: s.nx, down: s.ny, what, max,
       pic: { kind: 'letters', n: 1, nx: s.nx, ny: s.ny, at: (k, x, y) => charOf(s, x, y) - 32 }, build: async c => again(c.frames[0], c.gx, c.gy),
-      limit: size > max ? { msg: up ? 'The gallery takes at most ' + GAL_MAX + ' pages; this one has ' + size + '.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall; this one has ' + size + '.', label: 'Shrink it to one page', fix: async () => { const cols = s.nx * PC, lines = s.ny * PL, chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = charOf(s, x, y); const r = PT.shrink({ w: cols, h: lines, chars, changed: 0 }); galOpen(again(r.chars, 1, 1)); } } : null,
+      limit: size > max ? { msg: up ? 'The gallery takes at most ' + GAL_MAX + ' pages; this one has ' + size + '.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall; this one has ' + size + '.', label: 'Hang it shrunk to one page', did: 'Shrunk to one page to fit.', fix: async () => { const cols = s.nx * PC, lines = s.ny * PL, chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = charOf(s, x, y); const r = PT.shrink({ w: cols, h: lines, chars, changed: 0 }); galOpen(again(r.chars, 1, 1)); } } : null,
       hang() { const q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny, this.style); return { across: s.nx, down: s.ny, width: q.width, height: q.height, preview: q.preview }; },
       local: async hang => { const id = o.id || 'me' + Date.now().toString(36); return wallHang(Object.assign({ rows: rows(), id }, hang)) && id; },
       code: async () => { const b = await book(); if (!b) return null; const p = await sharePlan(b); if (p.code) return p.code; try { return await shareStore(p); } catch (e) { if (!p.spare) throw e; return p.spare; } },
@@ -13648,12 +13713,21 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook)); };
   const galName = id => { if ($('paintGal').classList.contains('hv')) hvTab('plate'); $(id).focus({ preventScroll: true }); };   // what is wrong stands under this tab
   $('pgSend').onclick = async () => {
-    const btn = $('pgSend'), first = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !first) return;
+    const btn = $('pgSend'); let first = gal, turn = galTurn; const msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !first) return;
     const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !first.here; if (!name) { msg('Give it a title first.'); galName('pgTitle'); return; }
     if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); galName('pgTitle'); return; } if (t === null || galText(painter, 16) === null) { galName(t === null ? 'pgTitle' : 'pgName'); msg(galField(t === null ? 'title' : 'painter')); return; } }
     btn.disabled = true; hangBusy(true); galFix(null); msg('Getting it ready\u2026'); if (!first.change) LS.set('painter', painter); let done = false, id = '';
     try {
-      const src = await hangFinal(first, msg), was = LOB.on ? WALL.list[HV.i] : null; if (turn !== galTurn) return; if (src.limit) { msg(src.limit.msg); galFix(src.limit.label, src.limit.fix); return; }
+      let src, did = '';
+      for (let i = 0; ; i++) {   // one press: what does not fit is made smaller here, and goes on
+        let L = first.limit && (!first.pic || HV.on && HV.P.gx * HV.P.gy > first.max) ? first.limit : null;
+        if (!L) { src = await hangFinal(first, msg); if (turn !== galTurn) return; L = src.limit; if (!L) break; }
+        if (i >= 4) { msg(L.msg); return; }
+        msg('Making it fit\u2026'); did = L.did || ''; const set = HV.on && Object.assign({}, HV.S); galFrom = first; try { await L.fix(); } finally { galFrom = null; }
+        if (gal === first) { msg(L.msg); return; }   // nothing came of it
+        first = gal; turn = galTurn; $('pgTitle').value = name; $('pgName').value = painter; if (set && HV.on) { Object.assign(HV.S, set); hvChanged(); } btn.disabled = true; hangBusy(true); msg('Getting it ready\u2026');
+      }
+      const was = LOB.on ? WALL.list[HV.i] : null;
       const hang = Object.assign({ title: name, painter }, src.hang());
       if (!up) {
         if (!(id = await src.local(hang))) throw new Error('it could not be kept on this device');
@@ -13667,7 +13741,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
         if (j.status === 'shown' || old) wallFresh(old && WALL.page); if (j.id && hangKeys.find(j.id) && j.mine) id = j.id;
         msg(j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : j.mine === false && j.status === 'shown' ? hangKeys.find(j.id) ? 'This picture of yours hangs here already. Tap it to change how it hangs.' : 'Somebody hung this same picture before. It hangs once.' : old ? j.status === 'shown' ? 'It hangs like this now. Others see it within a minute.' : 'Sent. It is off the wall until the owner has looked at it. Then it hangs in its place again.' : j.status === 'shown' ? 'It hangs in the lobby now.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
-      if (id) await hangKeep(id); if (id && first.old && first.old.id !== id) IDB.del('gal-src-' + first.old.id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent; hvEnd({ was, stay: !!first.old }); closeAll(); toast(t, 3500); }   // he stands before it
+      if (id) await hangKeep(id); if (id && first.old && first.old.id !== id) IDB.del('gal-src-' + first.old.id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent + (did ? ' ' + did : ''); hvEnd({ was, stay: !!first.old }); closeAll(); toast(t, 3500); }   // he stands before it
     } catch (e) { msg(e.quiet ? 'Not sent: the gallery does not answer. Try again; it will not hang twice.' : 'Not sent: ' + (e.message || 'something went wrong') + '.'); }
     finally { hangBusy(false); if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', async () => closeAll(), true); } } }
   };
@@ -13701,7 +13775,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   $('mPaint').onclick = $('fPaint').onclick;
 
   Object.assign(PT, {
-    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view, galShow: galOpen, galBook, galUp, galFix, galSource, galLetters
+    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view, galShow: galOpen, galBook, galUp, galFix, galKnow, galSource, galLetters
   });
   Object.defineProperties(PT, Object.getOwnPropertyDescriptors({   // looked up each time (Object.assign would copy what they are now: the sheet from before the kept drawing was read)
     get D() { return D; }, get title() { return title; }, set title(v) { title = String(v); touched = true; later(); }, get raw() { glyphs(); return raw; }, get dens() { return dens; }, get place() { return place; }, get found() { return found; }
@@ -13818,7 +13892,33 @@ const BabelStage = (() => {
     if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
   }
   
-  return { zoomWord: window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches ? 'turn the wheel' : 'pinch', tabs, tabRow, step, stepper, sizer, sizeHTML, mover, inkSel, inkTick, tuneHTML, tuner, typing, plural, MOST,  };
+  // The lists of these screens open large, in the page itself: beside the picture they fill what is free under the settings, else they lie over all above the buttons
+  function lists(sheet) {
+    let box = null, of = null;
+    const shut = focus => { if (!box) return; box.remove(); box = null; if (focus) of.focus(); };
+    function open(sel) {
+      shut(); of = sel; box = document.createElement('div'); box.className = 'lp-list'; box.setAttribute('role', 'listbox'); box.setAttribute('aria-label', sel.getAttribute('aria-label') || '');
+      for (const o of sel.options) { const b = document.createElement('button'), me = o.value === sel.value; b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', me); b.textContent = o.text; if (me) b.className = 'on'; b.disabled = o.disabled;
+        b.onclick = () => { shut(true); if (sel.value !== o.value) { sel.value = o.value; for (const k of ['input', 'change']) sel.dispatchEvent(new Event(k, { bubbles: true })); } }; box.appendChild(b); }
+      sheet.appendChild(box);
+      const all = sheet.getBoundingClientRect(), main = sheet.querySelector('.lp-main').getBoundingClientRect(), side = sheet.querySelector('.lp-side').getBoundingClientRect(), row = sel.closest('.lp-row').getBoundingClientRect(), bar = sheet.querySelector('.lp-bar').getBoundingClientRect();
+      const free = bar.top - row.bottom >= 160, top = free ? row.bottom + 4 : main.top, left = side.left, width = side.width;
+      Object.assign(box.style, { left: left - all.left - sheet.clientLeft + 'px', width: width + 'px', top: top - all.top - sheet.clientTop + 'px', height: bar.top - 4 - top + 'px' });
+      const on = box.querySelector('.on') || box.firstChild; if (on) { on.focus(); on.scrollIntoView({ block: 'nearest' }); }
+    }
+    const list = e => e.target.tagName === 'SELECT' && e.target.closest('.lp-main') ? e.target : null;
+    sheet.addEventListener('mousedown', e => { const s = list(e); if (s) { e.preventDefault(); s.focus(); open(s); } });
+    sheet.addEventListener('keydown', e => {
+      const s = list(e); if (s && ['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); open(s); return; }
+      if (!box || !box.contains(e.target)) return; e.stopPropagation();
+      const all = [...box.children], k = all.indexOf(e.target), to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: all.length - 1 }[e.key];
+      if (to !== undefined) { e.preventDefault(); const b = all[Math.max(0, Math.min(all.length - 1, to))]; b.focus(); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); shut(true); }
+    });
+    document.addEventListener('pointerdown', e => { if (box && !box.contains(e.target)) shut(); }, true);
+    window.addEventListener('resize', () => shut());
+    new MutationObserver(() => { if (sheet.classList.contains('hidden')) shut(); }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+  }
+  return { zoomWord: window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches ? 'turn the wheel' : 'pinch', tabs, tabRow, step, stepper, sizer, sizeHTML, mover, inkSel, inkTick, tuneHTML, tuner, typing, lists, plural, MOST,  };
 })();
 window.BabelStage = BabelStage;
 
@@ -14025,7 +14125,7 @@ window.BabelStage = BabelStage;
       } });
     if (!tabs.on && !img) tabs.set('photo'); UI.inkTick(); values(); pv.all(); 
   }
-  UI.typing($('paintPhoto'));
+  UI.typing($('paintPhoto')); UI.lists($('paintPhoto'));
   window.BabelPaint.forgetPhoto = () => { loads++; if (pic) LP.forget([pic.key]); img = src = pic = null; srcKey = ''; grid = [1, 1]; Object.assign(sight, { nx: 1, ny: 1, data: null }); size.own = false; tabs.set('photo'); mover.clear(); change(); values(); };   // Clear on the Paint screen
   $('ptPhoto').onclick = async () => { if (!img) { grid = [Math.min(ACROSS, P.D.nx), Math.min(ACROSS, P.D.ny)]; Object.assign(sight, { nx: grid[0], ny: grid[1], data: null }); } await open(); if (!img) $('phFile').click(); };
   $('phPick').onclick = () => $('phFile').click(); $('phCam').onclick = () => $('phShot').click();
@@ -14457,7 +14557,7 @@ const BabelFlip = (function () {
     if (!$('gfLook').options.length) $('gfLook').innerHTML = Object.keys(P.photoStyle.LOOKS).map(n => '<option>' + n + '</option>').join(''); UI.inkTick(); if (!G) hello();
     
   }
-  UI.typing($('gifSheet'));
+  UI.typing($('gifSheet')); UI.lists($('gifSheet'));
   $('gfLook').onchange = () => { S.look = $('gfLook').value; S.own = {}; changed(); }; $('gfInvert').onclick = () => { S.invert = !S.invert; changed(); };
   $('gfFit').onclick = () => mover.put({ fill: false, zoom: 1, x: 0, y: 0 }); $('gfFill').onclick = () => mover.put({ fill: true, zoom: 1, x: 0, y: 0 }); $('gfMid').onclick = () => mover.put({ x: 0, y: 0 }); $('gfUndo').onclick = () => mover.undo(); $('gfZoom').oninput = () => mover.slide('zoom', +$('gfZoom').value);
   $('gfSpeed').oninput = () => { S.speed = +$('gfSpeed').value; due = performance.now() + delayAt(cur); changed(false); };
@@ -14467,11 +14567,12 @@ const BabelFlip = (function () {
   $('gfView').querySelectorAll('button[data-see]').forEach(b => b.onclick = () => see(b.dataset.see === $('gfStage').dataset.see ? 'book' : b.dataset.see));
   $('gfGo').onclick = () => go(); $('gfGal').onclick = () => hang(); $('gfStop').onclick = () => { stop(); $('gfMsg').textContent = 'Cancelled.'; };
   $('gfPick').onclick = $('gfOther').onclick = () => $('gfFile').click();
-  $('gfFile').onchange = async () => { const f = $('gfFile').files[0]; $('gfFile').value = ''; if (!f) return; if (f.size > 30e6) { if (G) toast('That file is over 30 MB.'); else hello('That file is over 30 MB.'); return; } stop(); load(await f.arrayBuffer(), f.name); };
+  const take = async f => { if (f.size > 30e6) { if (G) toast('That file is over 30 MB.'); else hello('That file is over 30 MB.'); return; } stop(); load(await f.arrayBuffer(), f.name); };   // from the file button, or dropped (dropfile.js)
+  $('gfFile').onchange = () => { const f = $('gfFile').files[0]; $('gfFile').value = ''; if (f) take(f); };
   const door = document.createElement('button'); door.type = 'button'; door.id = 'ptGif'; door.textContent = 'GIF'; door.onclick = open; $('ptPhoto').after(door);
 
   const str = c => { let t = ''; for (let i = 0; i < c.length; i += PN) t += String.fromCharCode.apply(null, c.subarray(i, i + PN)); return t; };
-  Object.assign(window.BabelPaint, { gif: { open, load: async (buf, name) => { await open(); stop(); return load(buf, name); }, go, hang, from, settings: S, times, set: o => { Object.assign(S, o); changed(); }, mover, tabs, textOf: k => cache.has(k) ? str(cache.get(k)) : null, shownText: () => sight.data ? str(sight.data) : '', get preview() { return { frame: cur, shown: shownAt, fresh: shownGen === gen, playing, gen, ready: G ? ready() : 0, view, see: $('gfStage').dataset.see }; }, decode: buf => decode(buf, () => { }, () => true), get info() { return G && { frames: G.frames.length, delays: G.delays, via: G.via, count: count(), per: per(), pages: pages(), books: books(), busy }; }, get result() { return result; }, frame: i => G.frames[i] } });
+  Object.assign(window.BabelPaint, { gif: { open, take, load: async (buf, name) => { await open(); stop(); return load(buf, name); }, go, hang, from, settings: S, times, set: o => { Object.assign(S, o); changed(); }, mover, tabs, textOf: k => cache.has(k) ? str(cache.get(k)) : null, shownText: () => sight.data ? str(sight.data) : '', get preview() { return { frame: cur, shown: shownAt, fresh: shownGen === gen, playing, gen, ready: G ? ready() : 0, view, see: $('gfStage').dataset.see }; }, decode: buf => decode(buf, () => { }, () => true), get info() { return G && { frames: G.frames.length, delays: G.delays, via: G.via, count: count(), per: per(), pages: pages(), books: books(), busy }; }, get result() { return result; }, frame: i => G.frames[i] } });
 
   
 }
@@ -14546,8 +14647,9 @@ const BabelGal = (function () {
   async function make(text, meta, name, o) { // o.id: it takes the place of this one
     o = o || {}; const up = P.galUp() && !o.here, f = await film(text, meta), packed = await BabelShare.packEntry(BabelShare.FOUND, headOf(meta), text), per = meta.w * meta.h, mb = v => (v / 1e6).toFixed(1) + ' MB', next = async (t, m) => P.galShow(await make(t, m, name, o));
     let limit = null;
-    if (per > FRAME_PAGES) limit = { msg: 'A frame is ' + meta.w + ' x ' + meta.h + ' = ' + per + ' pages. The gallery takes at most ' + FRAME_PAGES + ' pages a frame.', label: 'Make the frames smaller', fix: o.shrink || (async () => { const s = await smaller(text, meta); await next(s.text, s.meta); }) };
-    else if (up && packed.length > ENTRY_MAX) { const n = Math.max(2, Math.min(meta.n - 1, Math.floor(meta.n * ENTRY_MAX * 0.95 / packed.length))); limit = { msg: 'Its books are ' + mb(packed.length) + ' even packed. The gallery takes at most ' + mb(ENTRY_MAX) + '.', label: meta.n > 2 ? 'Send ' + n + ' of its ' + meta.n + ' frames' : 'Make the frames smaller', fix: async () => { const s = meta.n > 2 ? fewer(text, meta, n) : await smaller(text, meta); await next(s.text, s.meta); } }; }
+    if (per > FRAME_PAGES) limit = { msg: 'A frame is ' + meta.w + ' x ' + meta.h + ' = ' + per + ' pages. The gallery takes at most ' + FRAME_PAGES + ' pages a frame.', label: 'Hang it with smaller frames', did: 'Its frames were made smaller to fit.', fix: o.shrink || (async () => { const s = await smaller(text, meta); await next(s.text, s.meta); }) };
+    else if (up && packed.length > ENTRY_MAX) {   // how a GIF too large for the store is made to fit is chosen here alone: frames are left out (of two or fewer: made smaller)
+      const n = Math.max(2, Math.min(meta.n - 1, Math.floor(meta.n * ENTRY_MAX * 0.95 / packed.length))); limit = { msg: 'The gallery takes at most ' + mb(ENTRY_MAX) + ' a picture; this one is ' + mb(packed.length) + ' packed. ' + (meta.n > 2 ? 'So only ' + n + ' of its ' + meta.n + ' frames are kept, spread evenly, each shown longer: it runs as long, less smoothly. With fewer pages a frame more of them fit.' : 'So its frames are made smaller, one page each.'), label: meta.n > 2 ? 'Hang it with ' + n + ' of ' + meta.n + ' frames' : 'Hang it with smaller frames', did: meta.n > 2 ? n + ' of its ' + meta.n + ' frames, to fit.' : 'Its frames were made smaller to fit.', fix: async () => { const s = meta.n > 2 ? fewer(text, meta, n) : await smaller(text, meta); await next(s.text, s.meta); } }; }
     return {
       title: name, here: o.here, limit, el: () => moving(f), across: meta.w, down: meta.h, max: FRAME_PAGES, what: GIFSAYS(up, meta.n),
       pic: limit ? null : { kind: 'letters', n: meta.n, nx: meta.w, ny: meta.h, at: (k, x, y) => lettersAt(text, meta.w, meta.h, k)(x, y), times: meta.d }, build: async c => make(await textOf(c.frames), { w: c.gx, h: c.gy, n: meta.n, d: meta.d }, name, o),
@@ -14598,6 +14700,42 @@ const BabelGal = (function () {
   return { send, make, source, lettersOf, flip, kept, choose, film, filmPack, filmRead, shotAt, filmPlan, fewer };
 })();
 window.BabelGal = BabelGal;
+
+// A picture dragged in from the computer: taken where a photo or GIF can be chosen for drawing, as if chosen with the button there.
+// Nowhere does a dropped file or link make the browser leave the page.
+(function () {
+  const P = window.BabelPaint, HERE = ['paint', 'paintPaste', 'paintPhoto', 'gifSheet', 'hangSheet'];
+  const veil = document.createElement('div'); veil.id = 'dropVeil'; veil.className = 'hidden'; veil.textContent = 'Drop the picture here'; document.body.appendChild(veil);
+  document.head.insertAdjacentHTML('beforeend', '<style>#dropVeil{position:fixed;inset:10px;z-index:99;pointer-events:none;display:flex;align-items:center;justify-content:center;border:3px dashed var(--brass);border-radius:10px;background:rgba(255,250,238,.9);color:#2a2118;font:500 22px/1.3 var(--cond);text-align:center}#dropVeil.hidden{display:none}</style>');
+  const inGallery = () => !navStack.length && !!$('bHang') && getComputedStyle($('bHang')).display !== 'none';   // standing there, where "Hang your own" is offered
+  const takes = () => HERE.includes(navStack[navStack.length - 1]) || inGallery();
+  let inside = false, off = 0;   // inside: what is dragged comes from this page itself
+  const hide = () => { clearTimeout(off); veil.classList.add('hidden'); };
+  const outside = e => !inside && !!e.dataTransfer && [...e.dataTransfer.types].some(t => t === 'Files' || t === 'text/uri-list');
+  window.addEventListener('dragstart', () => { inside = true; }); window.addEventListener('dragend', () => { inside = false; });
+  function over(e) {
+    if (!outside(e)) return; const files = [...e.dataTransfer.types].includes('Files');
+    if (!files && e.target.closest && e.target.closest('input, textarea')) return;   // a link dragged into a field is text
+    e.preventDefault(); const yes = files && takes(); e.dataTransfer.dropEffect = yes ? 'copy' : 'none';
+    if (!yes) { hide(); return; }
+    veil.classList.remove('hidden'); clearTimeout(off); off = setTimeout(hide, 300);   // dragover keeps coming while the file is over the page
+  }
+  window.addEventListener('dragenter', over); window.addEventListener('dragover', over);
+  window.addEventListener('drop', e => {
+    hide(); if (!outside(e)) return; const list = [...e.dataTransfer.files];
+    if (!list.length && e.target.closest && e.target.closest('input, textarea')) return;
+    e.preventDefault(); if (list.length && takes()) give(list.find(f => f.type.startsWith('image/')) || list[0]);
+  });
+  async function give(f) {
+    const gif = /^GIF8/.test(await f.slice(0, 4).text());
+    if (!gif && !f.type.startsWith('image/')) { toast('That is not a picture.'); return; }
+    const top = navStack[navStack.length - 1];
+    if (top === 'hangSheet' || !top) { closeAll(); await P.open(true); }
+    else if (top === 'paintPaste' || top === (gif ? 'paintPhoto' : 'gifSheet')) goBack();
+    if (!gif) return P.photo(f);
+    await P.gif.open(); await P.gif.take(f);
+  }
+})();
 
 // =====================================================================
 // The rule board beside the clock, in every rest area alike. What stands on it is written by the site owner (the store: servers/share,
@@ -15873,9 +16011,13 @@ vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 void main() {
   if (uMode > 1.5) { float r = length(vN.xy); r = max(0.0, 1.0 - r); gl_FragColor = vec4(vC * uGlow.z * r * r * r, 1.0); return; }
+  #ifdef LETTERS   /* a picture of the gallery, made of its letters (lobby-sharp.js) */
+  vec4 t = vec4(lettersSeen(vU.xy), 1.0);
+  #else
   vec4 t = texture2D(tA, vU.xy, uArt.z);
   #if __VERSION__ >= 300
-  if (uArt.z < 0.0) { vec2 a = dFdx(vU.xy), b = dFdy(vU.xy), p = 0.1 * a + 0.3 * b, q = 0.3 * a - 0.1 * b; t = 0.25 * (texture2D(tA, vU.xy + p, uArt.z) + texture2D(tA, vU.xy - p, uArt.z) + texture2D(tA, vU.xy + q, uArt.z) + texture2D(tA, vU.xy - q, uArt.z)); }   // drawn from its letters (lobby-sharp.js): looked at in four places of a dot, so that fine lines keep an even strength
+  if (uArt.z < 0.0) { vec2 a = dFdx(vU.xy), b = dFdy(vU.xy), p = 0.1 * a + 0.3 * b, q = 0.3 * a - 0.1 * b; t = 0.25 * (texture2D(tA, vU.xy + p, uArt.z) + texture2D(tA, vU.xy - p, uArt.z) + texture2D(tA, vU.xy + q, uArt.z) + texture2D(tA, vU.xy - q, uArt.z)); }   // a picture drawn by hand (no shader for letters): four looks in a dot, so that it stays fine
+  #endif
   #endif
   if (uArt.w > 0.5) t.rgb = mix(vec3(0.137, 0.106, 0.075), vec3(1.0, 0.988, 0.957), (t.r - 0.11) / 0.878); vec3 alb = mix(lin(t.rgb), vec3(1.0), uArt.x) * vC;   // a picture: the room lights white paper, and the ink takes its share of that at the end. So the greys stand to the paper as they do in the player, by day and at night
   vec2 e = texture2D(tL, vU.zw).ra * vE; e *= e * ${LD.S.toFixed(1)}; e *= 0.62 + 0.50 * smoothstep(vec2(0.08), vec2(1.10), e);     // shade a little deeper, open light as it is
@@ -16101,7 +16243,7 @@ function wallInk() { // how dark each letter is, and the letters themselves as a
 }
 const wallSlim = () => WALLINK.b || (WALLINK.b = BabelLetters.strip(24, '#231b13', 'Thin')), wallRest = c => c * 0.5 / (1 - 0.5 * c);   // the same strip in the size the player prints them; and the grey that has to lie round such slim letters so that they are as dark as in the player (as in lobby-sharp.js)
 // letters -> grey dots, 0 white .. 1 black. at(x, y): the letter (0..94) at a column and line of the whole picture
-function wallShade(at, cols, lines, W, H) { const d = wallInk().d, o = new Float32Array(W * H), n = new Float32Array(W * H); if (W >= cols && H >= lines) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) o[y * W + x] = d[at(Math.min(cols - 1, x * cols / W | 0), Math.min(lines - 1, y * lines / H | 0))]; return o; } for (let l = 0; l < lines; l++) { const y0 = l * H / lines, ya = Math.floor(y0), yb = Math.max(ya, Math.ceil((l + 1) * H / lines) - 1); for (let c = 0; c < cols; c++) { const v = d[at(c, l)], xa = Math.floor(c * W / cols), xb = Math.max(xa, Math.ceil((c + 1) * W / cols) - 1); for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { o[y * W + x] += v; n[y * W + x]++; } } } for (let i = 0; i < o.length; i++) if (n[i]) o[i] /= n[i]; return o; }
+function wallShade(at, cols, lines, W, H, ink) { const d = ink || wallInk().d, o = new Float32Array(W * H), n = new Float32Array(W * H); if (W >= cols && H >= lines) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) o[y * W + x] = d[at(Math.min(cols - 1, x * cols / W | 0), Math.min(lines - 1, y * lines / H | 0))]; return o; } for (let l = 0; l < lines; l++) { const y0 = l * H / lines, ya = Math.floor(y0), yb = Math.max(ya, Math.ceil((l + 1) * H / lines) - 1); for (let c = 0; c < cols; c++) { const v = d[at(c, l)], xa = Math.floor(c * W / cols), xb = Math.max(xa, Math.ceil((c + 1) * W / cols) - 1); for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { o[y * W + x] += v; n[y * W + x]++; } } } for (let i = 0; i < o.length; i++) if (n[i]) o[i] /= n[i]; return o; }
 function wallPreview(at, nx, ny, style) { // the small picture that is kept, 4 bits a dot: at most 320 dots a side and 40,960 bytes in all (the store's limits). style: how it hangs, in the last half byte (wallStyle)
   const no = wallStyleNo(style), k = Math.min(320 / Math.max(nx, ny), Math.sqrt(81920 / (nx * ny))), odd = v => no && v % 2 === 0 ? v - 1 : v, W = odd(Math.max(8, Math.floor(nx * k + 1e-9))), H = odd(Math.max(8, Math.floor(ny * k + 1e-9))), o = wallShade(at, nx * 80, ny * 40, W, H), b = new Uint8Array(Math.ceil(W * H / 2)); for (let i = 0; i < W * H; i++) { const v = Math.round(15 * (1 - o[i])); b[i >> 1] |= i & 1 ? v : v << 4; } if (no) b[b.length - 1] |= no; return { width: W, height: H, preview: b };
 }
@@ -16126,9 +16268,10 @@ function wallSame(w, at) {
   const N = 40, b = wallShade(at, w.across * 80, w.down * 40, N, N), a = new Float32Array(N * N), n = new Float32Array(N * N); const sw = Math.max(N, w.w), sh = Math.max(N, w.h); for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { const i = (y * N / sh | 0) * N + (x * N / sw | 0); a[i] += 1 - wallGrey(w.p, (y * w.h / sh | 0) * w.w + (x * w.w / sw | 0)); n[i]++; } for (let i = 0; i < a.length; i++) a[i] = n[i] ? a[i] / n[i] : 0;
   const st2 = v => { const m = v.reduce((s, q) => s + q, 0) / v.length; return [m, Math.sqrt(v.reduce((s, q) => s + (q - m) * (q - m), 0) / v.length)]; }, [ma, sa] = st2(a), [mb, sb] = st2(b); if (sa < 0.012 && sb < 0.012) return Math.abs(ma - mb) < 0.35; if (sa < 0.006 || sb < 0.006) return false; let r = 0; for (let i = 0; i < a.length; i++) r += (a[i] - ma) * (b[i] - mb); return r / (a.length * sa * sb) > 0.4;
 }
-function* wallDraw(cv, at, nx, ny, real) { // the whole picture in letters, as fine as the canvas allows. real: as dark as the player prints them
-  const cols = nx * 80, lines = ny * 40, W = cv.width, H = cv.height, g = cv.getContext('2d'), cw = W / cols, ch = H / lines, k = wallInk(), S = wallShade(at, cols, lines, Math.min(W, cols), Math.min(H, lines)), w = Math.min(W, cols), h = Math.min(H, lines), t = document.createElement('canvas'); t.width = w; t.height = h; yield; const q = keptPen(t), id = q.createImageData(w, h), full = cw < 4 || real ? 1 : 0.55;
-  for (let i = 0; i < S.length; i++) { const c = real ? wallInked(S[i]) : S[i], v = 1 - (real && cw >= 4 ? wallRest(c) : c) * full; id.data[i * 4] = 29 + 226 * v; id.data[i * 4 + 1] = 23 + 229 * v; id.data[i * 4 + 2] = 18 + 226 * v; id.data[i * 4 + 3] = 255; } q.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, W, H); if (cw < 4) return; yield; const strip = real ? wallSlim() : k.a;
+function* wallDraw(cv, at, nx, ny, real, ink) { // the whole picture in letters, as fine as the canvas allows. real: as dark as the player prints them
+  const cols = nx * 80, lines = ny * 40, W = cv.width, H = cv.height, g = cv.getContext('2d'), cw = W / cols, ch = H / lines, k = wallInk(), own = cw < 4 && ink, S = wallShade(at, cols, lines, Math.min(W, cols), Math.min(H, lines), own),   /* ink: the share of each letter as the player prints it, where letters are too small to be drawn one by one */
+    w = Math.min(W, cols), h = Math.min(H, lines), t = document.createElement('canvas'); t.width = w; t.height = h; yield; const q = keptPen(t), id = q.createImageData(w, h), full = cw < 4 || real ? 1 : 0.55;
+  for (let i = 0; i < S.length; i++) { const c = real && !own ? wallInked(S[i]) : S[i], v = 1 - (real && cw >= 4 ? wallRest(c) : c) * full; id.data[i * 4] = 29 + 226 * v; id.data[i * 4 + 1] = 23 + 229 * v; id.data[i * 4 + 2] = 18 + 226 * v; id.data[i * 4 + 3] = 255; } q.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, W, H); if (cw < 4) return; yield; const strip = real ? wallSlim() : k.a;
   for (let l = 0; l < lines; l++) { for (let c = 0; c < cols; c++) { const v = at(c, l); if (v) g.drawImage(strip, v * 24, 0, 24, 48, c * cw, l * ch, cw, ch); } if (l % 8 === 7) yield; }
 }
 async function wallSlow(gen) { let t = performance.now(), r; do { r = gen.next(); if (performance.now() - t > 8) { await startPause(); t = performance.now(); } } while (!r.done); }
@@ -16266,12 +16409,13 @@ async function wallBook(fn) { const w = WALL.open; if (!w) return; try { const [
 //   Who:     the picture that fills most of the screen, and one more. Half a second of looking, then its book is read (as before: the small picture is checked against it).
 //            With data saving on, or on a slow line, a shared picture's book is read only once he has tapped the picture.
 //   Letters: unpacked, checked and counted in a worker of their own. Kept as numbers, for two pictures at most; the store's answer is kept by the browser.
-//   Drawing: by the graphics chip, one frame at a time, with the same rule and the same prints as the player (letterpic.js), into a picture of the size it has on the screen, with
-//            all smaller sizes of it; the room then lights it like any other. A GIF of 17 frames and one of 1,700 take the same graphics memory.
+//   Drawing: by the graphics chip, in the room's own picture, dot of the screen by dot of the screen: which letter stands there (a small picture of numbers, one a letter, filled anew for every frame of a
+//            GIF) and that letter out of the player's own prints (letterpic.js), one set for all. So it can be read however close one comes, and the more so through the binoculars, on a slow chip too.
+//            Where a letter gets smaller than the screen can show, it goes over, by and by, into the even tone of its ink. A GIF of 17 frames and one of 1,700 take the same memory.
 //   Given back: when he walks on. If the chip drops the picture, or the shader cannot be had, the small one is seen; the page's look never changes because of this.
 // =====================================================================
-const SHARP = { list: new Map(), none: false, chip: 'none', lost: 0, busy: false, hand: null, asked: new Map(), n: 0, t: 0, cap: 2048, over: 0, text: null, prints: null, mat: null, scn: null, cam: null, free: false /* tests: always, and as large as asked for */, stats: { drawn: 0, worst: 0, tick: 0, made: 0, bytes: 0, ms: 0 } };
-const SHARPMAX = { mem: 32e6, letters: matchMedia('(pointer:coarse)').matches ? 16e6 : 32e6 };   // graphics memory for all of it; letters kept of one picture (a GIF with more of them shows fewer frames, as long as the ones it leaves out lasted)
+const SHARP = { list: new Map(), none: false, chip: 'none', lost: 0, busy: false, hand: null, asked: new Map(), n: 0, t: 0, prints: null, dens: null, keep: null, mat: null, scn: null, cam: null, stats: { drawn: 0, worst: 0, tick: 0, made: 0, bytes: 0, ms: 0 } };
+const SHARPMAX = { all: matchMedia('(pointer:coarse)').matches ? 40e6 : 80e6, many: 6, letters: matchMedia('(pointer:coarse)').matches ? 16e6 : 32e6 };   // letters kept of all pictures together (two are always had) and how many pictures at most; letters kept of one picture (a GIF with more of them shows fewer frames, as long as the ones it leaves out lasted)
 const SHARPLOG = m => { try { safeLog('sharp pictures: ' + m); } catch (e) { } };
 
 // ---------- the worker: a book out of the store or from this device -> its letters as numbers, and whether the small picture shows them ----------
@@ -16308,48 +16452,52 @@ async function sharpLetters(w) { // -> { data, n, d, same }. The book is read as
   return sharpAsk(Object.assign(o, { data }));
 }
 
-// ---------- the chip: letters into a picture ----------
-const SHARPSLIM = 0.09;   // how far the strokes of the heavy print stand out over the book's own, in widths of a letter
-const SHARP_FS = `
-#define SLIM ${SHARPSLIM}
+// ---------- the chip: a picture made of letters ----------
+// uT: one dot a letter of the frame that is shown (red: which letter, green: its share of ink, with all smaller sizes of that); uA: the prints; uN: letters across and lines. uv from below
+const SHARPGLSL = `
 precision highp int; precision highp sampler2D; precision highp sampler2DArray;
-uniform sampler2D uT; uniform sampler2DArray uA; uniform vec4 uO; uniform ivec4 uG; uniform vec3 uPaper, uInk; uniform float uSoft;   // uO: letters and lines in a dot, height, which size of the prints; uG: pages across, down, looks each way in a dot
-int letter(ivec2 c) { return c.x < 0 || c.y < 0 || c.x >= uG.x * 80 || c.y >= uG.y * 40 ? 0 : int(texelFetch(uT, ivec2((c.y % 40) * 80 + c.x % 80, (c.y / 40) * uG.x + c.x / 80), 0).r * 255.0 + 0.5); }
-float slim(vec2 q, float n) { return min(min(textureLod(uA, vec3(q + vec2(SLIM, 0.0), n), uO.w).r, textureLod(uA, vec3(q - vec2(SLIM, 0.0), n), uO.w).r), min(textureLod(uA, vec3(q + vec2(0.0, SLIM * 0.5), n), uO.w).r, textureLod(uA, vec3(q - vec2(0.0, SLIM * 0.5), n), uO.w).r)); }   // the letter without what the heavy print adds to its strokes
-float rest(ivec2 c) { int n = letter(c); return n > 0 ? texelFetch(uA, ivec3(n % 64, n / 64, 0), 0).r : 0.0; }   // the grey that has to lie round a slim letter so that it is as dark as the heavy one (sharpRest, in the place of the space, which has no ink)
-void main() { // the player's own rule (letterpic.js): a dot gets the share of ink that the letters under it have
-  vec2 at = vec2(gl_FragCoord.x, uO.z - gl_FragCoord.y); float sum = 0.0, thin = 0.0; int N = uG.z;
-  for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) {
-    vec2 q = (at - 0.5 + (vec2(float(i), float(j)) + 0.5) / float(N)) * uO.xy, f = floor(q); int n = letter(ivec2(f)); if (n > 0) { sum += textureLod(uA, vec3(q - f, float(n)), uO.w).r; if (uSoft > 0.0) thin += slim(q - f, float(n)); }
-  }
-  sum /= float(N * N); if (uSoft > 0.0) { // large letters: slim, as the book prints them, and what the heavy print has more of ink lies between them as an even grey. So it is as dark as in the player, and a face stays a face from close by
-    vec2 q = at * uO.xy - 0.5, f = fract(q); ivec2 c = ivec2(floor(q)); float d = mix(mix(rest(c), rest(c + ivec2(1, 0)), f.x), mix(rest(c + ivec2(0, 1)), rest(c + ivec2(1, 1)), f.x), f.y); thin /= float(N * N); sum = mix(sum, thin + (1.0 - thin) * d, uSoft); }
-  gl_FragColor = vec4(mix(uPaper, uInk, sum), 1.0);
-}`;
-async function sharpRest(p) { // -> the prints, and in the place of the space for each letter the grey round its slim form
-  const all = p.big.slice(), W = 16, H = 32, g = new Float32Array(W * H), at = (x, y) => { x = Math.max(0, Math.min(W - 1, x)); y = Math.max(0, Math.min(H - 1, y)); const a = x | 0, b = y | 0, c = Math.min(W - 1, a + 1), d = Math.min(H - 1, b + 1), u = x - a, v = y - b; return (g[b * W + a] * (1 - u) + g[b * W + c] * u) * (1 - v) + (g[d * W + a] * (1 - u) + g[d * W + c] * u) * v; }, e = SHARPSLIM * W;
-  for (let i = 1; i < 95; i++) {
-    g.fill(0); for (let y = 0; y < 64; y++) for (let x = 0; x < 32; x++) g[(y >> 1) * W + (x >> 1)] += p.small[(i * 64 + y) * 32 + x] / 1020; let t = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) t += Math.min(at(x + e, y), at(x - e, y), at(x, y + e), at(x, y - e)) / (W * H);
-    all[i] = Math.round(255 * Math.max(0, (p.dens[i] - t) / (1 - t))); if (i % 16 === 0) await startPause();
-  }
-  return all;
+uniform sampler2D uT; uniform sampler2DArray uA; uniform vec2 uN; uniform vec3 uPaper, uInk;
+vec3 lettersSeen(vec2 uv) {
+  vec2 p = vec2(uv.x, 1.0 - uv.y), q = p * uN, a = dFdx(q), b = dFdy(q);
+  float per = length(vec2(a.x, b.x)), tone = smoothstep(0.36, 0.85, per), ink = 0.0;   // per: letters in a dot of the screen. From three dots a letter on it is the letter, at little more than one its tone
+  if (tone > 0.0) { vec2 at = max(length(a), length(b)) < 1.01 ? (floor(q) + 0.5) / uN : p; ink = textureGrad(uT, at, a / uN, b / uN).g * tone; }
+  if (tone < 1.0) { int n = int(texelFetch(uT, ivec2(clamp(q, vec2(0.0), uN - 1.0)), 0).r * 255.0 + 0.5); ink += textureGrad(uA, vec3(fract(q), float(n)), a * 0.7, b * 0.7).r * (1.0 - tone); }
+  return mix(uPaper, uInk, ink);
+}
+`;
+const SHARP_FS = SHARPGLSL + `uniform vec2 uO; void main() { gl_FragColor = vec4(lettersSeen(gl_FragCoord.xy / uO), 1.0); }`;   // the same into a picture by itself: to see that the chip draws it truly, and for the tests
+function sharpSheet(nx, ny) { // the small picture of numbers of one frame of nx x ny pages
+  const data = new Uint8Array(nx * 80 * ny * 40 * 2), tex = new THREE.DataTexture(data, nx * 80, ny * 40, THREE.RGFormat);
+  Object.assign(tex, { internalFormat: 'RG8', magFilter: THREE.NearestFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, unpackAlignment: 1, anisotropy: 4 }); return { nx, ny, data, tex };
+}
+function sharpFill(S, pages) { // pages: the letters (0..94), page after page, as they stand in the book
+  const { nx, ny, data } = S, D = SHARP.dens, wide = nx * 160;
+  for (let p = 0, i = 0; p < nx * ny; p++) { const x0 = (p % nx) * 160, y0 = (p / nx | 0) * 40; for (let l = 0; l < 40; l++) for (let c = 0, o = (y0 + l) * wide + x0; c < 80; c++, o += 2) { const v = pages[i++]; data[o] = v; data[o + 1] = D[v]; } }
+  S.tex.needsUpdate = true;
+}
+const sharpUniforms = S => ({ uT: { value: S.tex }, uA: { value: SHARP.prints }, uN: { value: new THREE.Vector2(S.nx * 80, S.ny * 40) }, uPaper: { value: new THREE.Vector3(...BabelLetters.PAPER.map(v => v / 255)) }, uInk: { value: new THREE.Vector3(...BabelLetters.INKC.map(v => v / 255)) } });
+function sharpMesh(i, w, S) { // the sheet in frame i, lit by the room like everything in it
+  const mesh = wallFace(i, w, S.tex, (u, v) => [u, v], 0.003), m = ldMaterial(S.tex, 'gal', { u: Object.assign(sharpUniforms(S), { uArt: ldPicture(0, 0) }), m: { defines: { LETTERS: 1 } } });
+  m.fragmentShader = SHARPGLSL + m.fragmentShader; mesh.material.dispose(); mesh.material = m; return mesh;
+}
+function sharpMake(p) { // what the chip needs, still without asking the driver for anything
+  const a = SHARP.prints = new THREE.DataTexture2DArray(p.big, 64, 128, 95); SHARP.dens = Uint8Array.from({ length: 256 }, (_, i) => Math.round(255 * Math.min(1, p.dens[i] || 0)));
+  Object.assign(a, { format: THREE.RedFormat, type: THREE.UnsignedByteType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, unpackAlignment: 1, anisotropy: 4 }); a.needsUpdate = true;
+  const S = sharpSheet(1, 1), m = SHARP.mat = new THREE.ShaderMaterial({ uniforms: Object.assign(sharpUniforms(S), { uO: { value: new THREE.Vector2(1, 1) } }), vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SHARP_FS, depthTest: false, depthWrite: false }); m.type = 'BabelLetters';
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; SHARP.scn = new THREE.Scene(); SHARP.scn.add(mesh); SHARP.cam = new THREE.Camera(); S.tex.dispose();
+  SHARP.keep = sharpMesh(4, { across: 1, down: 1 }, sharpSheet(1, 1)); SHARP.keep.material.uniforms.uArt.value.y = 1;   // kept, so that the room's shader for letters stays built
+  return [mesh, SHARP.keep];
 }
 const sharpProgram = () => (renderer.info.programs || []).find(p => p.name === 'BabelLetters');   // (safe.js leaves this one out when it looks for faulty shaders: a fault here is dealt with here)
-function sharpMake(big) { // what the chip needs, still without asking the driver for anything
-  const paper = BabelLetters.PAPER.map(v => v / 255), ink = BabelLetters.INKC.map(v => v / 255), t = SHARP.text = new THREE.DataTexture(new Uint8Array(BM.PAGE), BM.PAGE, 1, THREE.LuminanceFormat), a = SHARP.prints = new THREE.DataTexture2DArray(big, 64, 128, 95);
-  Object.assign(t, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false, unpackAlignment: 1 }); Object.assign(a, { format: THREE.RedFormat, type: THREE.UnsignedByteType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, unpackAlignment: 1 }); a.needsUpdate = true;
-  const m = SHARP.mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: t }, uA: { value: a }, uO: { value: new THREE.Vector4() }, uG: { value: [1, 1, 1, 0] }, uPaper: { value: new THREE.Vector3(...paper) }, uInk: { value: new THREE.Vector3(...ink) }, uSoft: { value: 0 } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SHARP_FS, depthTest: false, depthWrite: false }); m.type = 'BabelLetters';
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; SHARP.scn = new THREE.Scene(); SHARP.scn.add(mesh); SHARP.cam = new THREE.Camera(); return mesh;
-}
-function sharpRT(W, H) { const t = new THREE.WebGLRenderTarget(W, H, { format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }); return t; }
-function sharpPut(rt, data, nx, ny) { // these letters into that picture
-  const m = SHARP.mat, U = m.uniforms, cw = rt.width / (nx * 80), n = cw > 12 ? 1 : cw > 2 ? 2 : cw > 1 ? 3 : 4, t = SHARP.text; t.image = { data, width: BM.PAGE, height: nx * ny }; t.needsUpdate = true;
-  U.uO.value.set(nx * 80 / rt.width, ny * 40 / rt.height, rt.height, Math.max(0, Math.log2(64 / cw / n) - (n > 1 ? 0.35 : 0.5))); U.uG.value = [nx, ny, n, 0]; U.uSoft.value = Math.max(0, Math.min(1, (cw - 3) / 5)); const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(rt); try { renderer.render(SHARP.scn, SHARP.cam); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; }
+const sharpRT = (W, H) => new THREE.WebGLRenderTarget(W, H, { format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false });
+function sharpPut(rt, data, nx, ny) { // these letters into that picture (the chip check and the tests)
+  const S = sharpSheet(nx, ny), U = SHARP.mat.uniforms; sharpFill(S, data); U.uT.value = S.tex; U.uN.value.set(nx * 80, ny * 40); U.uO.value.set(rt.width, rt.height);
+  const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(rt); try { renderer.render(SHARP.scn, SHARP.cam); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; S.tex.dispose(); }
 }
 async function sharpChip() { // 'ready' or 'off'. The prints in small pieces, the shader without waiting for the driver, and one small picture to see whether it draws truly
   if (SHARP.chip !== 'none') return SHARP.chip; const gl = renderer.getContext(), lost = SAFE.lost, gone = () => lost !== SAFE.lost || gl.isContextLost(); if (SAFE.on) return 'off'; if (!renderer.capabilities.isWebGL2 || gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) < 95) return SHARP.chip = 'off'; SHARP.chip = 'making';
   try {
-    const p = await BabelLetters.printSoon(BabelLetters.STD, startPause), mesh = sharpMake(await sharpRest(p)); await startPause(); const ok = await shadersFirst([mesh], null, 30000); if (gone()) { SHARP.chip = 'none'; return 'none'; }
+    const p = await BabelLetters.printSoon(BabelLetters.STD, startPause); await startPause(); const meshes = sharpMake(p); await startPause(); const ok = await shadersFirst(meshes, null, 30000); if (gone()) { SHARP.chip = 'none'; return 'none'; }
     const q = sharpProgram(); if (!ok || !q || gl.getProgramParameter(q.program, gl.LINK_STATUS) === false) throw new Error('the shader cannot be had here: ' + (q ? gl.getProgramInfoLog(q.program) : 'none')); renderer.initTexture(SHARP.prints); await startPause(); if (gone()) { SHARP.chip = 'none'; return 'none'; }
     // left half empty, right half the letter with the most ink
     let top = 1; for (let i = 1; i < 95; i++) if (p.dens[i] > p.dens[top]) top = i; const data = new Uint8Array(BM.PAGE); for (let i = 0; i < BM.PAGE; i++) if (i % 80 >= 40) data[i] = top; const rt = sharpRT(32, 32); sharpPut(rt, data, 1, 1); await chipDone(5000); if (gone()) { SHARP.chip = 'none'; return 'none'; }
@@ -16357,29 +16505,24 @@ async function sharpChip() { // 'ready' or 'off'. The prints in small pieces, th
     if (Math.abs(l - P) > 6 || Math.abs(r - want) > 14) throw new Error('it draws wrongly here: ' + [l, P, r, want].map(Math.round)); return SHARP.chip = 'ready';
   } catch (e) { if (gone()) { SHARP.chip = 'none'; return 'none'; } SHARPLOG(e.message); sharpBare(); return SHARP.chip = 'off'; }
 }
-function sharpBare() { for (const k of ['text', 'prints', 'mat']) if (SHARP[k]) { SHARP[k].dispose(); SHARP[k] = null; } SHARP.scn = null; }
+function sharpBare() { for (const k of ['prints', 'mat']) if (SHARP[k]) { SHARP[k].dispose(); SHARP[k] = null; } const m = SHARP.keep; if (m) { m.geometry.dispose(); m.material.uniforms.uT.value.dispose(); m.material.dispose(); SHARP.keep = null; } SHARP.scn = null; }
 
 // ---------- one picture ----------
-// how large: a line of letters gets a whole number of dots or a half or a quarter of one, so that all are printed alike; the first such size that has as many dots as the screen shows
-function sharpSize(w, px) { const long = Math.max(w.across, w.down), top = Math.min(SHARP.cap, renderer.capabilities.maxTextureSize); let best = 0; for (let h = 0.25; h <= 52; h += h < 2 ? 0.25 : h < 4 ? 0.5 : h < 16 ? 1 : 2) { const S = Math.round(long * 40 * h); if (S > top && best) break; best = Math.min(S, top); if (S >= px * 1.4) break; }   /* somewhat finer than the screen, or its dots and the screen's take the edge off each other */ return [Math.max(8, Math.round(best * w.across / long)), Math.max(8, Math.round(best * w.down / long))]; }
-const sharpBytes = (W, H) => W * H * 4 * 4 / 3, sharpUsed = but => { let n = 0; for (const s of SHARP.list.values()) if (s !== but && s.rt) n += sharpBytes(s.rt.width, s.rt.height); return n; };
+const sharpBytes = S => S.data.length * 4 / 3, sharpUsed = () => { let n = 0; for (const s of SHARP.list.values()) if (s.sheet) n += sharpBytes(s.sheet); return n; };
 function sharpFree(s, all) { // all: its letters, too
-  if (s.mesh) { LD.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh.material.dispose(); s.mesh = null; LOB.bust++; } if (s.rt) { s.rt.dispose(); s.rt = null; } if (s.hand) { s.hand.dispose(); s.hand = null; } s.k = -1; s.alpha = 0; if (all) { s.dead = true; s.data = null; SHARP.list.delete(s.w); }
+  if (s.mesh) { LD.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh.material.dispose(); s.mesh = null; LOB.bust++; } if (s.sheet) { s.sheet.tex.dispose(); s.sheet = null; } if (s.hand) { s.hand.dispose(); s.hand = null; } s.k = -1; s.alpha = 0; if (all) { s.dead = true; s.data = null; SHARP.list.delete(s.w); }
 }
 function wallDull() { for (const s of [...SHARP.list.values()]) sharpFree(s, true); }
 function sharpFrame(s, now) { let t = now % s.total, k = 0; while (k < s.n - 1 && t >= s.d[k]) t -= s.d[k++]; return k; }
-function sharpDraw(s, k) { const t0 = performance.now(), per = s.w.across * s.w.down * BM.PAGE; sharpPut(s.rt, s.data.subarray(k * per, (k + 1) * per), s.w.across, s.w.down); s.k = k; s.seen++; if (s.n > 1 && s.slow && s.slow.length < 4) sharpTime(s); SHARP.stats.drawn++; SHARP.stats.worst = Math.max(SHARP.stats.worst, performance.now() - t0); LOB.bust++; }
-function sharpHang(s, tex) { const old = s.mesh; s.mesh = wallFace(s.i, s.w, tex, (u, v) => [u, v], 0.003); s.mesh.material.uniforms.uArt = ldPicture(-1, s.alpha); s.mesh.material.transparent = s.alpha < 1; s.mesh.renderOrder = 2; LD.scene.add(s.mesh); if (old) { LD.scene.remove(old); old.geometry.dispose(); old.material.dispose(); } LOB.bust++; }
-function sharpFit(s, now) { // a picture of the right size for it: made when it is first seen, and anew when he has come much closer or gone much farther
-  let [W, H] = sharpSize(s.w, s.px); const room = SHARPMAX.mem - 3e6 - sharpUsed(s); while (sharpBytes(W, H) > room && W > 64 && H > 64) { W = Math.round(W * 0.8); H = Math.round(H * 0.8); } if (s.rt && (W === s.rt.width && H === s.rt.height || W < s.rt.width && W > s.rt.width * 0.6 && Math.max(s.rt.width, s.rt.height) <= SHARP.cap)) return; if (s.rt && now - s.sizeT < 350) return; s.sizeT = now;
-  const old = s.rt, rt = sharpRT(W, H); s.rt = rt; sharpDraw(s, s.n > 1 ? sharpFrame(s, now) : 0); if (s.mesh) s.mesh.material.uniforms.tA.value = rt.texture; else sharpHang(s, rt.texture); if (old) old.dispose(); SHARP.stats.made++; SHARP.stats.bytes = sharpUsed();
-  s.slow = [];
+function sharpDraw(s, k) { const t0 = performance.now(), per = s.w.across * s.w.down * BM.PAGE; sharpFill(s.sheet, s.data.subarray(k * per, (k + 1) * per)); s.k = k; s.seen++; SHARP.stats.drawn++; SHARP.stats.worst = Math.max(SHARP.stats.worst, performance.now() - t0); LOB.bust++; }
+function sharpHang(s, tex) { s.mesh = wallFace(s.i, s.w, tex, (u, v) => [u, v], 0.003); s.mesh.material.uniforms.uArt = ldPicture(-1, s.alpha); s.mesh.material.transparent = s.alpha < 1; s.mesh.renderOrder = 2; LD.scene.add(s.mesh); LOB.bust++; }
+function sharpFit(s, now) { // its sheet of letters, made when it is first seen
+  if (s.sheet) return; s.sheet = sharpSheet(s.w.across, s.w.down); sharpDraw(s, s.n > 1 ? sharpFrame(s, now) : 0);
+  s.mesh = sharpMesh(s.i, s.w, s.sheet); s.mesh.material.uniforms.uArt.value.y = s.alpha; s.mesh.material.transparent = true; s.mesh.renderOrder = 2; LD.scene.add(s.mesh); SHARP.stats.made++; SHARP.stats.bytes = sharpUsed(); LOB.bust++;
 }
-// a chip that needs long for a frame of a GIF gets smaller ones from now on. The quickest of four counts: the others may have waited for the room itself
-function sharpTime(s) { const rt = s.rt, L = s.slow, t = performance.now(); if (!SHARP.free) chipDone(4000).then(() => { L.push(performance.now() - t); if (L.length !== 4) return; const ms = SHARP.stats.ms = Math.min(...L), long = Math.max(rt.width, rt.height); if (ms > 45 && !s.dead && s.rt === rt && long > 400) SHARP.cap = Math.max(384, Math.round(long * 0.7)); }); }
 async function sharpByHand(s) { // no shader: a drawing is drawn letter by letter as before, a GIF stays as it is
   if (s.hand) return; const w = s.w, m = Math.max(w.across, w.down), S = renderer.capabilities.maxTextureSize >= 4096 ? 1024 : 512, cv = document.createElement('canvas'), per = w.across; cv.width = Math.round(S * w.across / m); cv.height = Math.round(S * w.down / m); keptPen(cv); s.hand = { dispose() { } }; const D = s.data;
-  await wallSlow(wallDraw(cv, (x, y) => D[((y / 40 | 0) * per + (x / 80 | 0)) * BM.PAGE + (y % 40) * 80 + x % 80], w.across, w.down, true)); if (s.dead || !LOB.on) return; const mip = renderer.capabilities.isWebGL2; s.hand = ldTexture(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter }); s.seen = 1; sharpHang(s, s.hand);
+  const P = await BabelLetters.printSoon(BabelLetters.STD, startPause); await wallSlow(wallDraw(cv, (x, y) => D[((y / 40 | 0) * per + (x / 80 | 0)) * BM.PAGE + (y % 40) * 80 + x % 80], w.across, w.down, true, P.dens)); if (s.dead || !LOB.on) return; const mip = renderer.capabilities.isWebGL2; s.hand = ldTexture(cv, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter }); s.seen = 1; sharpHang(s, s.hand);
 }
 
 // ---------- who ----------
@@ -16388,10 +16531,10 @@ function sharpWish() { // the pictures that fill enough of the screen, the large
   for (const p of LOB.B.picks) {
     if (p.what !== 'picture') continue; const w = WALL.list[p.n]; if (!w || !w.p || w.bad || HV.wall && p.n === HV.i) continue; const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz), slant = -(dx * p.s + dz * p.c) / Math.max(0.01, d), ahead = dx * fx + dz * fz; if (slant < 0.15 || ahead < 0.3) continue;
     const F = wallFit(w.across, w.down, wallStyle(w)), pw = F.fw * (F.box[2] - F.box[0]) * f / ahead, ph = F.fh * (F.box[3] - F.box[1]) * f / ahead, x = (dx * -fz + dz * fx) * f / ahead, y = (LOBBY.PICY - LOB.eye - m.y) * f / ahead - Math.tan(m.pitch) * f; const vx = Math.max(0, Math.min(W / 2, x + pw * slant / 2) - Math.max(-W / 2, x - pw * slant / 2)), vy = Math.max(0, Math.min(H / 2, y + ph / 2) - Math.max(-H / 2, y - ph / 2)), seen = vx * vy / (pw * slant * ph); if (seen < 0.12) continue;
-    const s = SHARP.list.get(w), px = Math.max(pw, ph), dots = w.anim ? w.anim.dots || 128 : Math.min(320, Math.max(w.w, w.h)); if (px < Math.min(W, H) * (s ? 0.2 : 0.28)) continue; const fine = SHARP.free || px > dots * (s && s.fine ? 0.9 : 1.2); if (!fine && w.checked) continue;   // not fine: the small one has all the dots this screen can show, but it is still checked once against its book
-    L.push({ i: p.n, w, px, fine, area: vx * vy * (s && s.data ? 1.4 : 1) });
+    const s = SHARP.list.get(w), px = Math.max(pw, ph); if (px < Math.min(W, H) * (s ? 0.2 : 0.28)) continue;
+    L.push({ i: p.n, w, px, area: vx * vy * (s && s.data ? 1.4 : 1) });
   }
-  return L.sort((a, b) => b.area - a.area).slice(0, 2);
+  let sum = 0; return L.sort((a, b) => b.area - a.area).filter((q, k) => { sum += Math.min(SHARPMAX.letters, q.w.across * q.w.down * BM.PAGE * (q.w.anim ? q.w.anim.frames : 1)); return k < 2 || sum <= SHARPMAX.all; }).slice(0, SHARPMAX.many);
 }
 async function sharpRead(s) { // his book, once he has looked for half a second
   SHARP.busy = true; s.state = 'reading'; for (const q of [...SHARP.list.values()]) if (q !== s && q.away) { if (q.mesh) q.leave = true; else sharpFree(q, true); }   /* room for its letters */ const t0 = performance.now(); try { const r = await sharpLetters(s.w); if (r.err) throw new Error(r.err); if (r.same === false || r.no) { if (!s.dead || WALL.list.includes(s.w)) wallBad(s.w); sharpFree(s, true); return; } s.w.checked = true; if (s.dead) return; Object.assign(s, { data: r.data, n: r.n, d: r.d, of: r.of, total: r.d.reduce((a, b) => a + b, 0), state: 'read', took: performance.now() - t0 }); }
@@ -16400,15 +16543,15 @@ async function sharpRead(s) { // his book, once he has looked for half a second
 function sharpTick(now) { const t = performance.now(); try { sharpLook(now); } finally { SHARP.stats.tick = Math.max(SHARP.stats.tick, performance.now() - t); } }   // every picture of the lobby
 function sharpLook(now) {
   const gl = renderer.getContext(); if (SHARP.lost !== SAFE.lost) { SHARP.lost = SAFE.lost; for (const s of [...SHARP.list.values()]) { sharpFree(s, s.state === 'ok' && !s.data); if (s.state === 'ok') s.state = 'read'; } sharpBare(); if (SHARP.chip !== 'making') SHARP.chip = 'none'; } if (gl.isContextLost() || !LD.scene) return;   // the chip dropped everything: the small pictures stand in, and this is made again
-  if (now - SHARP.t > 90) { SHARP.t = now; const L = sharpWish(), set = new Set(L.map(q => q.w)); for (const s of [...SHARP.list.values()]) if (!set.has(s.w)) { if (!s.away) s.away = now; if (s.bad || s.w.bad || !WALL.list.includes(s.w) || now - s.away > (s.rt ? 2500 : 8000)) { if (s.rt || s.hand && !s.w.bad) s.leave = true; else if (now - s.away > 8000 || s.w.bad || !s.data) sharpFree(s, true); } }
-    for (const q of L) { let s = SHARP.list.get(q.w); if (s) { s.px = q.px; s.fine = q.fine; s.away = 0; s.leave = false; continue; } if (!q.w.dull || now > q.w.dull) SHARP.list.set(q.w, { w: q.w, i: q.i, px: q.px, fine: q.fine, state: 'seen', t: now, k: -1, n: 1, seen: 0, alpha: 0, away: 0, sizeT: 0 }); } }
+  if (now - SHARP.t > 90) { SHARP.t = now; const L = sharpWish(), set = new Set(L.map(q => q.w)); for (const s of [...SHARP.list.values()]) if (!set.has(s.w)) { if (!s.away) s.away = now; if (s.bad || s.w.bad || !WALL.list.includes(s.w) || now - s.away > (s.sheet ? 2500 : 8000)) { if (s.sheet || s.hand && !s.w.bad) s.leave = true; else if (now - s.away > 8000 || s.w.bad || !s.data) sharpFree(s, true); } }
+    for (const q of L) { let s = SHARP.list.get(q.w); if (s) { s.px = q.px; s.away = 0; s.leave = false; continue; } if (!q.w.dull || now > q.w.dull) SHARP.list.set(q.w, { w: q.w, i: q.i, px: q.px, state: 'seen', t: now, k: -1, n: 1, seen: 0, alpha: 0, away: 0 }); } }
   if (sheetCovers()) return;   // nobody sees the wall
   for (const s of SHARP.list.values()) {
     if (s.away && s.state === 'seen') { sharpFree(s, true); continue; }
     if (s.state === 'seen') { if (now - s.t > 450 && !SHARP.busy && (s.w.local || s.w.rows || s.w.tapped || wallKept.has(s.w) || !sharpThrift())) sharpRead(s); continue; }
-    if (s.state === 'read') { if (s.away || !s.fine) continue; if (SHARP.chip === 'none' && !SAFE.on) sharpChip(); if (SHARP.chip === 'off' || SAFE.on) { s.state = 'ok'; if (s.n > 1) s.data = null; else sharpByHand(s); } else if (SHARP.chip === 'ready') s.state = 'ok'; continue; }
+    if (s.state === 'read') { if (s.away) continue; if (SHARP.chip === 'none' && !SAFE.on) sharpChip(); const max = renderer.capabilities.maxTextureSize; if (SHARP.chip === 'off' || SAFE.on || s.w.across * 80 > max || s.w.down * 40 > max) { s.state = 'ok'; if (s.n > 1) s.data = null; else sharpByHand(s); } else if (SHARP.chip === 'ready') s.state = 'ok'; continue; }
     if (s.state !== 'ok') continue;
-    if (SHARP.chip === 'ready') try { if (!s.leave && !s.away) sharpFit(s, now); if (s.rt && s.n > 1) { const k = sharpFrame(s, now); if (k !== s.k) sharpDraw(s, k); } } catch (e) { SHARPLOG(e.message); SHARP.chip = 'off'; for (const q of SHARP.list.values()) sharpFree(q); sharpBare(); return; }
+    if (SHARP.chip === 'ready') try { if (!s.leave && !s.away && !s.hand) sharpFit(s, now); if (s.sheet && s.n > 1) { const k = sharpFrame(s, now); if (k !== s.k) sharpDraw(s, k); } } catch (e) { SHARPLOG(e.message); SHARP.chip = 'off'; for (const q of SHARP.list.values()) sharpFree(q); sharpBare(); return; }
     if (s.mesh) { const to = s.leave ? 0 : 1, dt = Math.min(0.1, (now - (s.fadeT || now)) / 1000); s.fadeT = now; if (s.alpha !== to) { s.alpha = to ? Math.min(1, s.alpha + dt * 3.6) : Math.max(0, s.alpha - dt * 3.6); s.mesh.material.uniforms.uArt.value.y = s.alpha * s.alpha * (3 - 2 * s.alpha); s.mesh.material.transparent = s.alpha < 1; LOB.bust++; } else if (s.leave) { sharpFree(s); s.state = 'read'; s.leave = false; } }
   }
 }
@@ -17476,7 +17619,7 @@ function mirPaint() { // shows what is chosen
 // =====================================================================
 const MP_PAGE = 'https://vikkitor93-coder.github.io/library-of-babel/';
 const MP = {
-  want: false, state: 'off', note: '', ws: null, key: '', code: '', slot: -1, id: '', players: new Map(), bounds: [-500, 500, -500, 500], tries: 0, everOn: false, busyTried: false,
+  want: false, state: 'off', note: '', ws: null, key: '', code: String(LS.get('mpCode', '') || ''), v3: false, slot: -1, id: '', players: new Map(), bounds: [-500, 500, -500, 500], tries: 0, everOn: false, busyTried: false,
   timer: 0, guard: 0, beat: 0, sendT: 0, last: null, lastAt: 0, idleAt: null, helloAt: 0, notBefore: 0, stopped: false, worst: 0, heard: 0, msgs: [], tags: null, delay: 380, v: 1, tok: 6, tokAt: 0
 };
 const mpUrl = () => String(BUILD.live || '');
@@ -17510,7 +17653,7 @@ function mpConnect() {
   clearTimeout(MP.timer); clearTimeout(MP.guard); clearInterval(MP.beat); clearInterval(MP.sendT); mpDropSocket(); if (!MP.want) return;
   MP.state = MP.everOn ? 'retry' : 'connecting'; mpShow(); let w; try { w = MP.ws = new WebSocket(mpUrl()); } catch (e) { mpLost(); return; }
   w.binaryType = 'arraybuffer';
-  w.onopen = () => { const me = mpMe(), q = mpPlace(); MP.helloAt = performance.now(); mpSay(['hi', { v: 2, name: me.name, look: me.look, code: MP.code, key: MP.key, x: q.x, z: q.z, h: q.h }]); };
+  w.onopen = () => { const me = mpMe(), q = mpPlace(); MP.helloAt = performance.now(); mpSay(['hi', { v: 3, name: me.name, look: me.look, code: MP.code, key: MP.key, x: q.x, z: q.z, h: q.h }]); };
   w.onmessage = e => { if (w !== MP.ws) return; mpCount(false); MP.heard = performance.now(); try { if (typeof e.data === 'string') { if (e.data !== 'q') mpText(JSON.parse(e.data)); } else mpMoves(new DataView(e.data)); } catch (err) { safeLog('multiplayer: ' + err.message); } };
   w.onclose = w.onerror = () => { if (w === MP.ws) mpLost(); };
   MP.guard = setTimeout(() => { if (w === MP.ws && MP.state !== 'on') mpLost(); }, 8000);
@@ -17525,10 +17668,11 @@ function mpCount(out) { const t = performance.now(), L = MP.msgs; L.push([t, out
 function mpSay(m) { const w = MP.ws; if (!w || w.readyState !== 1) return; w.send(Array.isArray(m) ? JSON.stringify(m) : m); mpCount(true); }
 
 function mpText(m) {
+  if (frText(m)) return;
   const [type, a, b] = m;
   if (type === 'c') { BabelTime.joinWorld(a, performance.now() - MP.helloAt); return; }
   if (type === 'w') {
-    clearTimeout(MP.guard); MP.state = 'on'; MP.everOn = true; MP.tries = 0; MP.id = a.id; MP.slot = a.slot; MP.key = a.key; MP.code = a.code || ''; MP.note = ''; MP.v = a.v >= 2 ? 2 : 1; MP.tok = 5; MP.bounds = Array.isArray(a.bounds) && a.bounds.length === 4 ? a.bounds : [-500, 500, -500, 500];
+    clearTimeout(MP.guard); MP.state = 'on'; MP.everOn = true; MP.tries = 0; MP.id = a.id; MP.slot = a.slot; MP.key = a.key; MP.code = a.code || ''; MP.note = ''; MP.v = a.v >= 2 ? 2 : 1; MP.v3 = a.v >= 3 && (!!a.code || a.priv === true); FR.sent = ''; if (a.code) LS.set('mpCode', a.code); MP.tok = 5; MP.bounds = Array.isArray(a.bounds) && a.bounds.length === 4 ? a.bounds : [-500, 500, -500, 500];
     const seen = new Set(); for (const row of a.players) { mpPlayer(row); seen.add(row[0]); } for (const k of [...MP.players.keys()]) if (!seen.has(k) && !MP.players.get(k).fake) mpGone(k);
     // not yet moved from where one arrives: to a place of one's own, so that nobody stands inside another
     const me = LOB.me, s0 = LOBBY.SPAWN[0]; if (!a.resumed && LOB.on && Math.hypot(me.x - s0[0], me.z - s0[1]) < 0.05) { const s = LOBBY.SPAWN[a.slot % LOBBY.SPAWN.length]; me.x = s[0]; me.z = s[1]; }
@@ -17541,7 +17685,7 @@ function mpText(m) {
   if (type === 'x') {
     if (a === 'idle') { mpEnd('idle', 'You stood still for 5 minutes and left the others. Move to join them again.'); MP.idleAt = Object.assign({}, LOB.me); MP.sendT = setInterval(mpWake, 500); return; }
     if (a === 'busy' && !MP.busyTried) { MP.busyTried = true; mpDropSocket(); clearInterval(MP.beat); clearInterval(MP.sendT); clearTimeout(MP.guard); MP.state = 'retry'; MP.timer = setTimeout(mpConnect, 30000); mpShow(); return; }
-    if (a === 'day_limit') MP.notBefore = Date.now() + (+b || 3600) * 1000; if (a === 'bad' || a === 'rate') MP.stopped = true;
+    if (a === 'bad' || a === 'full') { MP.code = ''; LS.set('mpCode', ''); } if (a === 'day_limit') MP.notBefore = Date.now() + (+b || 3600) * 1000; if (a === 'bad' || a === 'rate') MP.stopped = true;
     mpEnd('off', a === 'day_limit' ? 'Multiplayer is used up for today. You are on your own.' : a === 'full' ? 'Multiplayer is full just now. You are on your own.' : a === 'replaced' ? '' : 'Multiplayer stopped. You are on your own.');
   }
 }
@@ -17570,10 +17714,10 @@ function mpPlayer(row) { // [slot,id,name,look,x,z,h,s] and from version 2 also 
   p.name = mpName(name); p.look = Array.isArray(look) ? look : [0, 0, 0, 0]; if (p.tag) p.tag.lastChild.textContent = p.name; mpSample(p, x / 100, z / 100, h, s, y, v, b, tilt);
 }
 function mpNew(o) { const p = Object.assign({ fig: null, tag: null, track: [], airs: [], gy: 0, x: 0, y: 0, z: 0, yaw: 0, sit: null, sitAt: 0, stride: 0, skinT: 0, was: 0, ges: null, say: null }, o); MP.players.set(p.slot, p); return p; }
-function mpMoves(v) { const k = v.getUint8(0), n = k === 2 ? 7 : k === 4 ? 11 : 0; if (!n) return; for (let i = 0, c = v.getUint8(1); i < c; i++) { const at = 2 + i * n, slot = v.getUint8(at), p = slot !== MP.slot && MP.players.get(slot); if (p) mpSample(p, v.getInt16(at + 1, true) / 100, v.getInt16(at + 3, true) / 100, v.getUint8(at + 5), v.getUint8(at + 6), ...(n > 7 ? [v.getUint8(at + 7), v.getInt8(at + 8), v.getUint8(at + 9), v.getInt8(at + 10)] : [])); } }
+function mpMoves(v) { if (v.getUint8(0) === 6) return frGot(v); const k = v.getUint8(0), n = k === 2 ? 7 : k === 4 ? 11 : 0; if (!n) return; for (let i = 0, c = v.getUint8(1); i < c; i++) { const at = 2 + i * n, slot = v.getUint8(at), p = slot !== MP.slot && MP.players.get(slot); if (p) mpSample(p, v.getInt16(at + 1, true) / 100, v.getInt16(at + 3, true) / 100, v.getUint8(at + 5), v.getUint8(at + 6), ...(n > 7 ? [v.getUint8(at + 7), v.getInt8(at + 8), v.getUint8(at + 9), v.getInt8(at + 10)] : [])); } }
 // something arrived: where he is, how high (y, cm), how quickly up or down (v, 0.1 m/s), what he does (b), where he looks (tilt, degrees)
 function mpSample(p, x, z, h, s, y, v, b, tilt) {
-  const t = performance.now(), T2 = p.track, last = T2[T2.length - 1], mode = b & 3; p.away = !!(s & 8); y = (+y || 0) / 100; v = (+v || 0) / 10; const top = mode === 3 ? 0 : lobTop(x, z, y + 0.03); if (Math.abs(top - y) < 0.031) y = top;   // (a centimetre is not fine enough for feet)
+  const t = performance.now(), T2 = p.track, last = T2[T2.length - 1], mode = b & 3; p.away = !!(s & 8); if (!p.away) p.lib = null; y = (+y || 0) / 100; v = (+v || 0) / 10; const top = mode === 3 ? 0 : lobTop(x, z, y + 0.03); if (Math.abs(top - y) < 0.031) y = top;   // (a centimetre is not fine enough for feet)
   const o = { t, x, z, yaw: h / 256 * 2 * Math.PI, y, air: mode === 3, crouch: mode === 1, sprint: !!(b & 4), pitch: (+tilt || 0) * Math.PI / 180, sit: null }; if (mode === 2) { let bd = 0.7; for (const q of LOB.B.seats) { const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; o.sit = q; } } } if (o.sit && p.sit !== o.sit) p.sitAt = t; p.sit = o.sit; p.low = o.crouch;
   if (last && Math.hypot(x - last.x, z - last.z) > 3) { T2.length = 0; p.airs.length = 0; p.gy = y; } // a leap (a door): no walking through the room
   else if (last && t - last.t > 320 && !last.air) T2.push(Object.assign({}, last, { t: t - 220 }));   // stood still until just now: do not spread the step over the whole pause
@@ -17598,7 +17742,7 @@ function mpAt(p, t) { // where and how they were at time t, for f.pose. The corn
   for (const e of p.airs) { if (e.t0 > t) { if (e.v0 > 1.5 && !q.pre) q.pre = (e.t0 - t) / 1000; continue; } if (t < e.t1) { const s = (t - e.t0) / 1000, yy = e.y0 + e.v0 * s - PH.GRAV * s * s / 2, vy = e.v0 - PH.GRAV * s, g = vy < 0 && e.t1 === Infinity ? lobTop(q.x, q.z, yy + 0.25) : -1; if (yy <= g) { y = g; yt = t; } else { y = yy; yt = t; q.vy = vy; q.air = true; } } else if (y == null || e.t1 >= yt) { y = e.y1; yt = e.t1; } }
   if (y == null) y = lobTop(q.x, q.z, p.y + 0.05); q.y = Math.max(0, y); if (q.sit) q.y = 0; return q;
 }
-function mpGone(slot) { const p = MP.players.get(slot); if (!p) return; if (p.fig) p.fig.remove(); if (p.tag) p.tag.remove(); if (p.bub) p.bub.remove(); MP.players.delete(slot); }
+function mpGone(slot) { const p = MP.players.get(slot); if (!p) return; frDrop(p); if (p.fig) p.fig.remove(); if (p.tag) p.tag.remove(); if (p.bub) p.bub.remove(); MP.players.delete(slot); }
 function mpClear() { for (const k of [...MP.players.keys()]) if (!MP.players.get(k).fake) mpGone(k); }
 const MP_NEAR = [], mpFigure = p => lobFigure(lookPerson(p.look, p));   // lobby-look.js
 const _mpV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
@@ -17640,17 +17784,20 @@ function mpShow() {
   const n = [...MP.players.values()].filter(p => !p.fake).length + 1, s = MP.state;
   $('mpB').lastChild.textContent = s === 'on' ? n + ' here' : s === 'connecting' || s === 'retry' ? 'Joining' : 'Alone'; const w = s === 'on' ? n + (n === 1 ? ' here: only you' : ' here') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'Reconnecting\u2026' : 'You are alone. Join others'; $('mpB').title = w; $('mpB').setAttribute('aria-label', w);
   $('mpState').textContent = !mpUrl() ? 'Multiplayer works on the public page:' : s === 'on' ? (n === 1 ? 'You are joined. Nobody else is here just now.' : n + ' here, you among them.') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'The connection broke. Trying again\u2026' : MP.note || 'You are on your own.';
-  $('mpJoin').classList.toggle('hidden', !mpUrl()); $('mpJoin').classList.toggle('pri', !mpSolo()); $('mpAlone').classList.toggle('pri', mpSolo()); $('mpAlone').classList.toggle('hidden', !mpUrl()); $('mpNameRow').classList.toggle('hidden', !mpUrl()); $('mpLink').classList.toggle('hidden', !!mpUrl()); if (!$('mpSheet').classList.contains('hidden')) sayList();
+  $('mpJoin').classList.toggle('hidden', !mpUrl()); $('mpJoin').classList.toggle('pri', !mpSolo()); $('mpAlone').classList.toggle('pri', mpSolo()); $('mpAlone').classList.toggle('hidden', !mpUrl()); $('mpNameRow').classList.toggle('hidden', !mpUrl()); $('mpLink').classList.toggle('hidden', !!mpUrl()); $('mpFriends').classList.toggle('hidden', !mpUrl()); $('mpCodeSay').textContent = s === 'on' && MP.v3 && MP.code && MP.code !== 'new' ? 'Invite code: ' + MP.code + '. Friends who enter it see you in the lobby and in the library.' : 'With an invite code, friends see each other in the lobby and in the library.'; $('mpOpen').classList.toggle('hidden', !MP.code); if (!$('mpSheet').classList.contains('hidden')) sayList();
 }
 {
   // the count stands in the sign at the top left, like the buttons beside it
   const b = lobEl('button', 'mpB', '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M3 19.500c0-4 2.500-6.500 6-6.500s6 2.500 6 6.500M15.500 5.200a3.100 3.100 0 0 1 0 5.700M17.500 13.600c2.200.8 3.500 3 3.500 5.900"/></svg><span></span>'); $('where').appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
   const s = document.createElement('section'); s.id = 'mpSheet'; s.className = 'sheet half hidden'; s.setAttribute('aria-label', 'Others in the lobby');
-  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><div id="mpList"></div><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><div class="row"><button type="button" id="mpLook">Change how you look</button></div><p class="small">Joined, others see your figure, its name, where it is and what it does, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent. Somebody you hide is hidden from you only.</p></div>';
+  s.innerHTML = '<div class="sh-head"><h2>Others</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><div id="mpList"></div><div id="frList"></div><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div id="mpFriends"><p id="mpCodeSay" class="small"></p><div class="row"><button type="button" id="mpNewCode">New friends\u2019 lobby</button><button type="button" id="mpOpen">Open lobby</button></div><div class="row"><input id="mpCodeIn" type="text" maxlength="8" autocomplete="off" placeholder="Invite code" aria-label="Invite code"><button type="button" id="mpCodeGo">Join friends</button></div></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><div class="row"><button type="button" id="mpLook">Change how you look</button></div><p class="small">Joined, others see your figure, its name, where it is and what it does, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent. Somebody you hide is hidden from you only.</p></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
   b.onclick = () => { $('mpNameIn').value = mpMe().name; openSheet('mpSheet'); mpShow(); };
   $('mpJoin').onclick = () => { closeAll(); LS.set('mpAlone', false); MP.stopped = false; MP.notBefore = 0; if (MP.state !== 'on') mpJoin(); };
   $('mpLook').onclick = () => { closeAll(); mirOpen(); };
+  const go = code => { closeAll(); MP.code = code; LS.set('mpCode', code === 'new' ? '' : code); LS.set('mpAlone', false); MP.stopped = false; MP.notBefore = 0; if (MP.state === 'on') mpSay(['bye']); mpEnd('off', '', true); mpJoin(); };
+  $('mpNewCode').onclick = () => go('new'); $('mpOpen').onclick = () => go('');
+  $('mpCodeGo').onclick = () => { const c = $('mpCodeIn').value.trim().toUpperCase(); if (/^[2-9A-HJKMNP-Z]{8}$/.test(c)) go(c); else toast('An invite code has 8 letters and numbers.'); };
   $('mpAlone').onclick = () => { closeAll(); LS.set('mpAlone', true); mpAlone(); };
   $('mpNameIn').onchange = () => { const me = mpMe(), name = $('mpNameIn').value.trim().slice(0, 16); if (!name) { $('mpNameIn').value = me.name; return; } me.name = name; LS.set('mpMe', me); if (MP.state === 'on') mpSay(['me', { name, look: me.look }]); };
   addEventListener('pagehide', () => { if (MP.state === 'on') mpSay(['bye']); });
@@ -17659,6 +17806,107 @@ function mpShow() {
 }
 window.BabelMP = { MP, join: mpJoin, alone: mpAlone, sayGo: (k, n) => sayGo(k, n),  };
 
+
+// =====================================================================
+// Friends in the library. Only in a private lobby (an invite code): everybody there also sees each other among the shelves, on the
+// stairs, in the rooms and while falling. Floor and segment numbers are never sent: each page sends a hash of its own two, and
+// the others compare it with the hashes of the places around them. Going to somebody far away asks their page for a place recipe.
+// =====================================================================
+const FR = { got: null, sent: '', sentAt: 0, movedAt: 0, moved: '', meshes: null, near: 0 };
+const frHash = (s, salt) => { let a = 0x811c9dc5 ^ salt, b = 0x01000193 + salt; const d = s.d; a = Math.imul(a ^ (s.neg ? 1 : 2), 16777619); b = Math.imul(b ^ (s.neg ? 3 : 4), 0x5bd1e995); for (let i = 0; i < d.length; i++) { a = Math.imul(a ^ d[i], 16777619); b = Math.imul(b ^ (d[i] + i), 0x5bd1e995); b ^= b >>> 13; } return [a >>> 0, b >>> 0]; };
+const frKey = h => h[0] + ',' + h[1], frSalt = () => strSeed(layoutSig());
+// the hashes of the places around one of my two numbers, kept until that number changes
+const frRound = { f: { of: null, map: null }, s: { of: null, map: null } };
+function frMap(which, num, shift, reach) {
+  const c = frRound[which]; if (c.of === num && c.shift === shift) return c.map; const m = new Map();
+  for (let k = -reach; k <= reach; k++) m.set(frKey(frHash(BM.sAdd(num, shift + k), frSalt())), shift + k);
+  c.of = num; c.shift = shift; c.map = m; return m;
+}
+const frOn = () => MP.state === 'on' && MP.v3 && [...MP.players.values()].some(p => !p.fake);
+const frInLibrary = () => !LOB.on && !FP.on && !!scene3;
+function frFrame() { // 26 bytes: where I am in the library
+  const v = new DataView(new ArrayBuffer(26)), c = (x, a, b) => Math.max(a, Math.min(b, Math.round(x) || 0)), falling = pl.falling && !st.fly;
+  v.setUint8(0, 5); v.setInt16(1, c(st.x * 100, -32000, 32000), true); v.setInt16(3, c(st.z * 100, -32000, 32000), true); v.setUint8(5, Math.round(st.yaw / (2 * Math.PI) * 256) & 255); v.setInt16(6, c(st.y * 100, -32000, 32000), true); v.setInt8(8, falling ? c(pl.vy, -127, 127) : 0);
+  v.setUint8(9, (pl.crouch ? 1 : 0) | (pose ? 2 : 0) | (!pl.ground && !falling ? 3 : 0) | (pl.sprint ? 4 : 0) | (falling ? 8 : 0));
+  const f = frHash(BM.sAdd(st.floor, fallQ.shift), frSalt()), s = frHash(st.seg, frSalt()); v.setUint32(10, f[0], true); v.setUint32(14, f[1], true); v.setUint32(18, s[0], true); v.setUint32(22, s[1], true); return v.buffer;
+}
+function frSend() { // from the 0.22 s beat: only when something changed, and now and then so that standing friends are not taken for gone
+  if (!frInLibrary() || !frOn()) return; const t = performance.now(), here = [st.x.toFixed(1), st.z.toFixed(1), st.y.toFixed(1), Math.round(st.yaw * 20), fallQ.shift, pl.falling].join(' ') + BM.sNum(st.seg) + BM.sNum(st.floor);
+  if (here !== FR.moved) { FR.moved = here; FR.movedAt = t; }
+  const buf = frFrame(), key = String(new Uint8Array(buf));
+  if (key === FR.sent && (t - FR.sentAt < 60000 || t - FR.movedAt > 1800000 || document.hidden)) return;
+  if (!mpToken()) return; mpSay(buf); FR.sent = key; FR.sentAt = t;
+}
+function frGot(v) { // 27 bytes: where somebody is
+  if (v.byteLength !== 27) return; const p = MP.players.get(v.getUint8(1)); if (!p || v.getUint8(1) === MP.slot) return; const u = at => [v.getUint32(at, true), v.getUint32(at + 4, true)];
+  p.lib = { x: v.getInt16(2, true) / 100, z: v.getInt16(4, true) / 100, h: v.getUint8(6) / 256 * 2 * Math.PI, y: v.getInt16(7, true) / 100, vy: v.getInt8(9), b: v.getUint8(10), f: frKey(u(11)), s: frKey(u(19)), t: performance.now() }; p.away = true;
+}
+// where a friend is from where I am: floors and segments between us, or null when far
+function frWhere(p) {
+  const L = p.lib; if (!L || !frInLibrary()) return null; const big = st.floor.d.length + st.seg.d.length > 200;   // huge numbers: a smaller round, adding them takes a moment
+  const df = frMap('f', st.floor, fallQ.shift, big ? 4 : 24).get(L.f), ds = frMap('s', st.seg, 0, 4).get(L.s);
+  return df == null || ds == null ? null : { df, ds };
+}
+
+// ---------- the figures ----------
+function frMesh(p) {
+  if (!FR.meshes) FR.meshes = { body: new THREE.CylinderGeometry(0.13, 0.3, 1.35, 12).translate(0, 0.675, 0), head: new THREE.SphereGeometry(0.14, 14, 10).translate(0, 1.55, 0), nose: new THREE.BoxGeometry(0.05, 0.05, 0.07).translate(0, 1.55, -0.15), skin: new THREE.MeshBasicMaterial({ color: '#d9a98a' }) };
+  const M = FR.meshes, g = new THREE.Group(), cloth = new THREE.MeshBasicMaterial({ color: mpColour(p.slot) }); g.add(new THREE.Mesh(M.body, cloth), new THREE.Mesh(M.head, M.skin), new THREE.Mesh(M.nose, M.skin)); g.rotation.order = 'YXZ'; g.userData.cloth = cloth; scene.add(g);
+  const tag = document.createElement('div'); tag.className = 'mpTag'; tag.append(document.createElement('i'), document.createElement('span')); tag.firstChild.style.background = mpColour(p.slot); FR.tags.appendChild(tag); g.userData.tag = tag; return g;
+}
+function frDrop(p) { const g = p.libFig; if (!g) return; scene.remove(g); g.userData.cloth.dispose(); g.userData.tag.remove(); p.libFig = null; stateVer++; }
+const _frV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+function frTick(now) { // every picture in the library
+  let near = 0;
+  for (const p of MP.players.values()) {
+    const w = !p.hidden && frOn() ? frWhere(p) : null; if (!w) { frDrop(p); continue; }
+    const L = p.lib, age = Math.min(1, (now - L.t) / 1000), x = L.x + w.ds * G.segLen, y = L.y + (w.df - fallQ.shift) * G.floorH + (L.b & 8 ? L.vy * age : 0), z = L.z; let g = p.libFig; const fresh = !g; if (fresh) g = p.libFig = frMesh(p); near++;
+    const far = fresh || Math.abs(x - g.position.x) + Math.abs(y - g.position.y) + Math.abs(z - g.position.z) > (L.b & 8 ? 12 : 3), k = far ? 1 : 0.2, dx = (x - g.position.x) * k, dy = (y - g.position.y) * (L.b & 8 ? 1 : k), dz = (z - g.position.z) * k;
+    g.position.x += dx; g.position.y += dy; g.position.z += dz; g.rotation.y = L.h; g.rotation.x = L.b & 8 ? -1.35 : 0; g.scale.y = (L.b & 3) === 1 || (L.b & 3) === 2 ? 0.65 : 1;
+    if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 0.002) stateVer++;
+    const tag = g.userData.tag; _frV.set(g.position.x, g.position.y + 1.95 * g.scale.y, g.position.z); const d = _frV.distanceTo(camera.position); _frV.project(camera);
+    const show = _frV.z < 1 && Math.abs(_frV.x) < 1 && Math.abs(_frV.y) < 1 && d < 40; tag.style.display = show ? '' : 'none'; if (show) { if (tag.lastChild.textContent !== p.name) tag.lastChild.textContent = p.name; tag.style.transform = 'translate(' + ((_frV.x + 1) / 2 * innerWidth).toFixed(1) + 'px,' + ((1 - _frV.y) / 2 * innerHeight).toFixed(1) + 'px) translate(-50%,-100%)'; }
+  }
+  FR.near = near;
+}
+
+// ---------- going to somebody ----------
+const FR_KINDS = ['o', 'n', 'f', 'r', 'e', 'm', 'w', 'c', 'g', 'd'];
+function frPortable(r, depth) { // a place recipe that another device can follow: nothing that is only saved here
+  if (!r || typeof r !== 'object' || !r.b || !FR_KINDS.includes(r.b.k) || r.b.big || depth > 2) return false;
+  if (![r.df || 0, r.ds || 0].every(n => Number.isSafeInteger(n))) return false; return r.b.k !== 'd' || frPortable(r.b.from, (depth || 0) + 1);
+}
+function frMine() { // my place, to be told to a friend who asked
+  if (!frInLibrary()) return ''; const r = FF.on && !FF.anchored ? ffPlaceNow().rec : st.recipe, out = Object.assign({}, r, { df: (r.df || 0) + fallQ.shift });
+  if (!frPortable(out)) return ''; const t = encodeURIComponent(JSON.stringify([out, +st.x.toFixed(2), +st.z.toFixed(2)])); return t.length <= 400 ? t : '';
+}
+async function frArrive(from, text) {
+  if (FR.got !== from) return; FR.got = null; const p = [...MP.players.values()].find(q => q.id === from); let a = null;
+  try { a = JSON.parse(decodeURIComponent(text)); } catch (e) { }
+  if (!a || !frPortable(a[0])) { toast('Their place cannot be sent from where they are. Ask them to come to you.', 4500); return; }
+  try {
+    const r = a[0], q = await resolveRecipe(r), x = Math.max(0, Math.min(G.segLen - 0.01, +a[1] || 0)), z = +a[2] || 0; settleAnchor(); if (pose) setPose(null);
+    teleport(q.floor, q.seg, sideOf(z), r, null); st.x = x < 1.8 ? x + 1.8 : x - 1.8; st.z = Math.sign(z || 1) * Math.min(Math.abs(z), wallZ() + 12); st.yaw = st.x < x ? -Math.PI / 2 : Math.PI / 2; st.y = 0.03; ensureSafe(); toast('You are with ' + (p ? p.name : 'your friend') + '.');
+  } catch (e) { toast('That place could not be reached: ' + e.message, 4500); }
+}
+function frText(m) { // lobby-mp.js
+  if (m[0] === 'ask') { if (MP.v3) mpSay(['here', m[1], frMine()]); return true; }
+  if (m[0] === 'here') { if (typeof m[2] === 'string') frArrive(m[1], m[2]); return true; }
+  return false;
+}
+function frGo(p) { closeAll(); FR.got = p.id; mpSay(['ask', p.id]); toast('Asking where ' + p.name + ' is\u2026'); }
+
+// ---------- the list, and the button in the library ----------
+function frList() {
+  const box = $('frList'); if (!box) return; const others = MP.state === 'on' && MP.v3 ? [...MP.players.values()].filter(p => !p.fake) : [];
+  const rows = others.map(p => { const w = frWhere(p); return { p, text: p.name + ' \u00b7 ' + (p.lib ? w ? (w.df || w.ds ? 'close by' : 'here') : 'far away in the library' : 'in the lobby') }; }), key = rows.map(r => r.p.id + r.text).join('|'); if (box.dataset.key === key) return; box.dataset.key = key; box.textContent = '';
+  for (const r of rows) { const row = document.createElement('div'); row.className = 'row'; const s = document.createElement('span'); s.textContent = r.text; row.appendChild(s); if (r.p.lib) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Go to them'; b.onclick = () => frGo(r.p); row.appendChild(b); } box.appendChild(row); }
+}
+{
+  FR.tags = lobEl('div', 'frTags'); FR.tags.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:5'; document.body.appendChild(FR.tags);
+  const b = lobEl('button', 'frB', 'Friends'); b.type = 'button'; b.className = 'hidden'; b.style.cssText = 'position:fixed;left:8px;top:74px;z-index:6;min-height:44px'; document.body.appendChild(b); b.onclick = () => { openSheet('mpSheet'); mpShow(); frList(); };
+  setInterval(() => { frSend(); const show = frInLibrary() && frOn() && !document.body.classList.contains('immersive'); b.classList.toggle('hidden', !show); if (!$('mpSheet').classList.contains('hidden')) frList(); if (!frInLibrary()) for (const p of MP.players.values()) frDrop(p); }, 220);
+}
 
 // =====================================================================
 // Saying something in the shared lobby: three gestures and twelve ready-made phrases, no text of one's own. One round button, key T, or a tap on somebody.
@@ -17805,7 +18053,7 @@ const hvReady = () => HV.pic && HV.made && HV.made.ver === HV.ver && (HV.pic.n =
 // ---------- a change of anything ----------
 function hvChanged(still) { // still: only the frame or the edge, the letters stay
   hvClamp(); const was = HV.P; HV.P = hvPlan(); HV.dirty = true; hvShow(); const same = was && HV.made && HV.made.ver === HV.ver && still && was.bare === HV.P.bare && was.gx === HV.P.gx && was.gy === HV.P.gy && was.R.every((v, i) => Math.abs(v - HV.P.R[i]) < 1e-6); if (same && HV.pic.n > 1) return;
-  if (!same) { HV.ver++; HV.still = null; if (HV.pic.n > 1) HV.shots = []; } hvMake.job++; clearTimeout(HV.later); HV.later = setTimeout(hvMakeAll, HV.held ? 260 : 120);
+  if (!same) { HV.ver++; HV.still = null; if (HV.pic.n > 1) HV.shots = []; } hvMake.job++; clearTimeout(HV.later); HV.later = setTimeout(() => hvMakeAll().then(() => PT.galKnow()), HV.held ? 260 : 120);   // when the frames are letters: does it fit the gallery?
 }
 function hvClamp() {
   const S = HV.S, p = HV.pic, L = p.kind === 'letters'; S.zoom = Math.max(L ? Math.max(p.nx, p.ny) / 20 : 0.3, Math.min(L ? Math.max(p.nx, p.ny) : 8, S.zoom)); if (L && Math.abs(Math.max(p.nx, p.ny) / hvAcross() - 1) < 1e-9) S.zoom = 1;
@@ -17831,7 +18079,7 @@ function hvShow() {
   $('hvSays').textContent = hvSays(P); hvLimit();
 }
 function hvLimit() { // too many pages for the wall?
-  const P = HV.P, max = HV.src.max || 400, over = P.gx * P.gy > max, L = HV.src.limit; if (!HV.sending && !HV.over !== !over) { HV.over = over; hvTell(over ? L ? L.msg : 'That is ' + P.gx * P.gy + ' pages. At most ' + max + ' can hang here.' : ''); PT.galFix(over && L && L.label, over && L ? async () => { hvTell('Changing it\u2026'); await L.fix(); } : null); } $('pgSend').disabled = over || HV.sending;
+  const P = HV.P, max = HV.src.max || 400, over = P.gx * P.gy > max, L = HV.src.limit; if (!HV.sending && !HV.over !== !over) { HV.over = over; hvTell(over ? L ? L.msg : 'That is ' + P.gx * P.gy + ' pages. At most ' + max + ' can hang here.' : ''); const K = HV.known && HV.known.src === HV.src && HV.known.ver === HV.ver ? HV.known.L : null; if (!HV.sending) $('pgSend').textContent = over && L ? L.label : K ? K.label : HV.src.send; } $('pgSend').disabled = over && !L || HV.sending;
 }
 function hvPlate() { // title and name on the plate, live
   const t = $('pgTitle').value.replace(/\s+/g, ' ').trim(), n = $('pgName').value.replace(/\s+/g, ' ').trim(); HV.draft = Object.assign(HV.draft || {}, { title: t, painter: n, mine: !PT.galUp() || !!HV.src.here }); const [a, b] = wallPlate(HV.draft), e = $('hvPlateT'); if (e) { e.textContent = a; $('hvPlateN').textContent = b; }

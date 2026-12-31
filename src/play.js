@@ -280,7 +280,7 @@ function frame(now) {
   if (pl.railShow || JT.c) jumpDraw();
   /*@/dev*/
   if (scene3) { updateDynamicTex(); pulseGlows(now); edgeTick(); edgeBadge(); }
-  fallFx(dt); ffTick(dt); lensTick(dt); lkAutoTick(dt); startWatch(); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
+  fallFx(dt); ffTick(dt); frTick(now); lensTick(dt); lkAutoTick(dt); startWatch(); safeTick(dt); if (typeof immFrame === 'function') immFrame(dt, now);   // immersive mode: the ledger, the watch, the book in your hands (immersive.js)
   if (now - aimT > 150 && scene3 && !LATER.names.includes('aim') && !sheetOpen() && !ed.on && !FF.on) { aimT = now; aimShow(); }
   if (!sheetCovers() || mnBare()) { if (sheetOpen() && !ed.on) renderBehind(now); else if (!goodRests(now)) { render(); goodDrawn(now); shotTick(now); } }
   SPEED.js += (performance.now() - f0 - SPEED.js) * 0.1;

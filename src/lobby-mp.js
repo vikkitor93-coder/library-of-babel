@@ -8,7 +8,7 @@
 // =====================================================================
 const MP_PAGE = 'https://vikkitor93-coder.github.io/library-of-babel/';
 const MP = {
-  want: false, state: 'off', note: '', ws: null, key: '', code: '', slot: -1, id: '', players: new Map(), bounds: [-500, 500, -500, 500], tries: 0, everOn: false, busyTried: false,
+  want: false, state: 'off', note: '', ws: null, key: '', code: String(LS.get('mpCode', '') || ''), v3: false, slot: -1, id: '', players: new Map(), bounds: [-500, 500, -500, 500], tries: 0, everOn: false, busyTried: false,
   timer: 0, guard: 0, beat: 0, sendT: 0, last: null, lastAt: 0, idleAt: null, helloAt: 0, notBefore: 0, stopped: false, worst: 0, heard: 0, msgs: [], tags: null, delay: 380, v: 1, tok: 6, tokAt: 0
 };
 const mpUrl = () => String(BUILD.live || '');
@@ -42,7 +42,7 @@ function mpConnect() {
   clearTimeout(MP.timer); clearTimeout(MP.guard); clearInterval(MP.beat); clearInterval(MP.sendT); mpDropSocket(); if (!MP.want) return;
   MP.state = MP.everOn ? 'retry' : 'connecting'; mpShow(); let w; try { w = MP.ws = new WebSocket(mpUrl()); } catch (e) { mpLost(); return; }
   w.binaryType = 'arraybuffer';
-  w.onopen = () => { const me = mpMe(), q = mpPlace(); MP.helloAt = performance.now(); mpSay(['hi', { v: 2, name: me.name, look: me.look, code: MP.code, key: MP.key, x: q.x, z: q.z, h: q.h }]); };
+  w.onopen = () => { const me = mpMe(), q = mpPlace(); MP.helloAt = performance.now(); mpSay(['hi', { v: 3, name: me.name, look: me.look, code: MP.code, key: MP.key, x: q.x, z: q.z, h: q.h }]); };
   w.onmessage = e => { if (w !== MP.ws) return; mpCount(false); MP.heard = performance.now(); try { if (typeof e.data === 'string') { if (e.data !== 'q') mpText(JSON.parse(e.data)); } else mpMoves(new DataView(e.data)); } catch (err) { safeLog('multiplayer: ' + err.message); } };
   w.onclose = w.onerror = () => { if (w === MP.ws) mpLost(); };
   MP.guard = setTimeout(() => { if (w === MP.ws && MP.state !== 'on') mpLost(); }, 8000);
@@ -57,10 +57,11 @@ function mpCount(out) { const t = performance.now(), L = MP.msgs; L.push([t, out
 function mpSay(m) { const w = MP.ws; if (!w || w.readyState !== 1) return; w.send(Array.isArray(m) ? JSON.stringify(m) : m); mpCount(true); }
 
 function mpText(m) {
+  if (frText(m)) return;
   const [type, a, b] = m;
   if (type === 'c') { BabelTime.joinWorld(a, performance.now() - MP.helloAt); return; }
   if (type === 'w') {
-    clearTimeout(MP.guard); MP.state = 'on'; MP.everOn = true; MP.tries = 0; MP.id = a.id; MP.slot = a.slot; MP.key = a.key; MP.code = a.code || ''; MP.note = ''; MP.v = a.v >= 2 ? 2 : 1; MP.tok = 5; MP.bounds = Array.isArray(a.bounds) && a.bounds.length === 4 ? a.bounds : [-500, 500, -500, 500];
+    clearTimeout(MP.guard); MP.state = 'on'; MP.everOn = true; MP.tries = 0; MP.id = a.id; MP.slot = a.slot; MP.key = a.key; MP.code = a.code || ''; MP.note = ''; MP.v = a.v >= 2 ? 2 : 1; MP.v3 = a.v >= 3 && (!!a.code || a.priv === true); FR.sent = ''; if (a.code) LS.set('mpCode', a.code); MP.tok = 5; MP.bounds = Array.isArray(a.bounds) && a.bounds.length === 4 ? a.bounds : [-500, 500, -500, 500];
     const seen = new Set(); for (const row of a.players) { mpPlayer(row); seen.add(row[0]); } for (const k of [...MP.players.keys()]) if (!seen.has(k) && !MP.players.get(k).fake) mpGone(k);
     // not yet moved from where one arrives: to a place of one's own, so that nobody stands inside another
     const me = LOB.me, s0 = LOBBY.SPAWN[0]; if (!a.resumed && LOB.on && Math.hypot(me.x - s0[0], me.z - s0[1]) < 0.05) { const s = LOBBY.SPAWN[a.slot % LOBBY.SPAWN.length]; me.x = s[0]; me.z = s[1]; }
@@ -73,7 +74,7 @@ function mpText(m) {
   if (type === 'x') {
     if (a === 'idle') { mpEnd('idle', 'You stood still for 5 minutes and left the others. Move to join them again.'); MP.idleAt = Object.assign({}, LOB.me); MP.sendT = setInterval(mpWake, 500); return; }
     if (a === 'busy' && !MP.busyTried) { MP.busyTried = true; mpDropSocket(); clearInterval(MP.beat); clearInterval(MP.sendT); clearTimeout(MP.guard); MP.state = 'retry'; MP.timer = setTimeout(mpConnect, 30000); mpShow(); return; }
-    if (a === 'day_limit') MP.notBefore = Date.now() + (+b || 3600) * 1000; if (a === 'bad' || a === 'rate') MP.stopped = true;
+    if (a === 'bad' || a === 'full') { MP.code = ''; LS.set('mpCode', ''); } if (a === 'day_limit') MP.notBefore = Date.now() + (+b || 3600) * 1000; if (a === 'bad' || a === 'rate') MP.stopped = true;
     mpEnd('off', a === 'day_limit' ? 'Multiplayer is used up for today. You are on your own.' : a === 'full' ? 'Multiplayer is full just now. You are on your own.' : a === 'replaced' ? '' : 'Multiplayer stopped. You are on your own.');
   }
 }
@@ -102,10 +103,10 @@ function mpPlayer(row) { // [slot,id,name,look,x,z,h,s] and from version 2 also 
   p.name = mpName(name); p.look = Array.isArray(look) ? look : [0, 0, 0, 0]; if (p.tag) p.tag.lastChild.textContent = p.name; mpSample(p, x / 100, z / 100, h, s, y, v, b, tilt);
 }
 function mpNew(o) { const p = Object.assign({ fig: null, tag: null, track: [], airs: [], gy: 0, x: 0, y: 0, z: 0, yaw: 0, sit: null, sitAt: 0, stride: 0, skinT: 0, was: 0, ges: null, say: null }, o); MP.players.set(p.slot, p); return p; }
-function mpMoves(v) { const k = v.getUint8(0), n = k === 2 ? 7 : k === 4 ? 11 : 0; if (!n) return; for (let i = 0, c = v.getUint8(1); i < c; i++) { const at = 2 + i * n, slot = v.getUint8(at), p = slot !== MP.slot && MP.players.get(slot); if (p) mpSample(p, v.getInt16(at + 1, true) / 100, v.getInt16(at + 3, true) / 100, v.getUint8(at + 5), v.getUint8(at + 6), ...(n > 7 ? [v.getUint8(at + 7), v.getInt8(at + 8), v.getUint8(at + 9), v.getInt8(at + 10)] : [])); } }
+function mpMoves(v) { if (v.getUint8(0) === 6) return frGot(v); const k = v.getUint8(0), n = k === 2 ? 7 : k === 4 ? 11 : 0; if (!n) return; for (let i = 0, c = v.getUint8(1); i < c; i++) { const at = 2 + i * n, slot = v.getUint8(at), p = slot !== MP.slot && MP.players.get(slot); if (p) mpSample(p, v.getInt16(at + 1, true) / 100, v.getInt16(at + 3, true) / 100, v.getUint8(at + 5), v.getUint8(at + 6), ...(n > 7 ? [v.getUint8(at + 7), v.getInt8(at + 8), v.getUint8(at + 9), v.getInt8(at + 10)] : [])); } }
 // something arrived: where he is, how high (y, cm), how quickly up or down (v, 0.1 m/s), what he does (b), where he looks (tilt, degrees)
 function mpSample(p, x, z, h, s, y, v, b, tilt) {
-  const t = performance.now(), T2 = p.track, last = T2[T2.length - 1], mode = b & 3; p.away = !!(s & 8); y = (+y || 0) / 100; v = (+v || 0) / 10; const top = mode === 3 ? 0 : lobTop(x, z, y + 0.03); if (Math.abs(top - y) < 0.031) y = top;   // (a centimetre is not fine enough for feet)
+  const t = performance.now(), T2 = p.track, last = T2[T2.length - 1], mode = b & 3; p.away = !!(s & 8); if (!p.away) p.lib = null; y = (+y || 0) / 100; v = (+v || 0) / 10; const top = mode === 3 ? 0 : lobTop(x, z, y + 0.03); if (Math.abs(top - y) < 0.031) y = top;   // (a centimetre is not fine enough for feet)
   const o = { t, x, z, yaw: h / 256 * 2 * Math.PI, y, air: mode === 3, crouch: mode === 1, sprint: !!(b & 4), pitch: (+tilt || 0) * Math.PI / 180, sit: null }; if (mode === 2) { let bd = 0.7; for (const q of LOB.B.seats) { const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; o.sit = q; } } } if (o.sit && p.sit !== o.sit) p.sitAt = t; p.sit = o.sit; p.low = o.crouch;
   if (last && Math.hypot(x - last.x, z - last.z) > 3) { T2.length = 0; p.airs.length = 0; p.gy = y; } // a leap (a door): no walking through the room
   else if (last && t - last.t > 320 && !last.air) T2.push(Object.assign({}, last, { t: t - 220 }));   // stood still until just now: do not spread the step over the whole pause
@@ -130,7 +131,7 @@ function mpAt(p, t) { // where and how they were at time t, for f.pose. The corn
   for (const e of p.airs) { if (e.t0 > t) { if (e.v0 > 1.5 && !q.pre) q.pre = (e.t0 - t) / 1000; continue; } if (t < e.t1) { const s = (t - e.t0) / 1000, yy = e.y0 + e.v0 * s - PH.GRAV * s * s / 2, vy = e.v0 - PH.GRAV * s, g = vy < 0 && e.t1 === Infinity ? lobTop(q.x, q.z, yy + 0.25) : -1; if (yy <= g) { y = g; yt = t; } else { y = yy; yt = t; q.vy = vy; q.air = true; } } else if (y == null || e.t1 >= yt) { y = e.y1; yt = e.t1; } }
   if (y == null) y = lobTop(q.x, q.z, p.y + 0.05); q.y = Math.max(0, y); if (q.sit) q.y = 0; return q;
 }
-function mpGone(slot) { const p = MP.players.get(slot); if (!p) return; if (p.fig) p.fig.remove(); if (p.tag) p.tag.remove(); if (p.bub) p.bub.remove(); MP.players.delete(slot); }
+function mpGone(slot) { const p = MP.players.get(slot); if (!p) return; frDrop(p); if (p.fig) p.fig.remove(); if (p.tag) p.tag.remove(); if (p.bub) p.bub.remove(); MP.players.delete(slot); }
 function mpClear() { for (const k of [...MP.players.keys()]) if (!MP.players.get(k).fake) mpGone(k); }
 const MP_NEAR = [], mpFigure = p => lobFigure(lookPerson(p.look, p));   // lobby-look.js
 const _mpV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
@@ -172,17 +173,20 @@ function mpShow() {
   const n = [...MP.players.values()].filter(p => !p.fake).length + 1, s = MP.state;
   $('mpB').lastChild.textContent = s === 'on' ? n + ' here' : s === 'connecting' || s === 'retry' ? 'Joining' : 'Alone'; const w = s === 'on' ? n + (n === 1 ? ' here: only you' : ' here') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'Reconnecting\u2026' : 'You are alone. Join others'; $('mpB').title = w; $('mpB').setAttribute('aria-label', w);
   $('mpState').textContent = !mpUrl() ? 'Multiplayer works on the public page:' : s === 'on' ? (n === 1 ? 'You are joined. Nobody else is here just now.' : n + ' here, you among them.') : s === 'connecting' ? 'Joining\u2026' : s === 'retry' ? 'The connection broke. Trying again\u2026' : MP.note || 'You are on your own.';
-  $('mpJoin').classList.toggle('hidden', !mpUrl()); $('mpJoin').classList.toggle('pri', !mpSolo()); $('mpAlone').classList.toggle('pri', mpSolo()); $('mpAlone').classList.toggle('hidden', !mpUrl()); $('mpNameRow').classList.toggle('hidden', !mpUrl()); $('mpLink').classList.toggle('hidden', !!mpUrl()); if (!$('mpSheet').classList.contains('hidden')) sayList();
+  $('mpJoin').classList.toggle('hidden', !mpUrl()); $('mpJoin').classList.toggle('pri', !mpSolo()); $('mpAlone').classList.toggle('pri', mpSolo()); $('mpAlone').classList.toggle('hidden', !mpUrl()); $('mpNameRow').classList.toggle('hidden', !mpUrl()); $('mpLink').classList.toggle('hidden', !!mpUrl()); $('mpFriends').classList.toggle('hidden', !mpUrl()); $('mpCodeSay').textContent = s === 'on' && MP.v3 && MP.code && MP.code !== 'new' ? 'Invite code: ' + MP.code + '. Friends who enter it see you in the lobby and in the library.' : 'With an invite code, friends see each other in the lobby and in the library.'; $('mpOpen').classList.toggle('hidden', !MP.code); if (!$('mpSheet').classList.contains('hidden')) sayList();
 }
 {
   // the count stands in the sign at the top left, like the buttons beside it
   const b = lobEl('button', 'mpB', '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M3 19.500c0-4 2.500-6.500 6-6.500s6 2.500 6 6.500M15.500 5.200a3.100 3.100 0 0 1 0 5.700M17.500 13.600c2.200.8 3.500 3 3.500 5.900"/></svg><span></span>'); $('where').appendChild(b); MP.tags = lobEl('div', 'mpTags'); document.body.appendChild(MP.tags);
   const s = document.createElement('section'); s.id = 'mpSheet'; s.className = 'sheet half hidden'; s.setAttribute('aria-label', 'Others in the lobby');
-  s.innerHTML = '<div class="sh-head"><h2>Others in the lobby</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><div id="mpList"></div><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><div class="row"><button type="button" id="mpLook">Change how you look</button></div><p class="small">Joined, others see your figure, its name, where it is and what it does, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent. Somebody you hide is hidden from you only.</p></div>';
+  s.innerHTML = '<div class="sh-head"><h2>Others</h2><button type="button" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div><div class="sh-body"><p id="mpState" role="status"></p><div id="mpList"></div><div id="frList"></div><p id="mpLink"><a href="' + MP_PAGE + '" target="_blank" rel="noopener">' + MP_PAGE + '</a></p><div class="row"><button type="button" id="mpJoin">Join others</button><button type="button" id="mpAlone">Play alone</button></div><div id="mpFriends"><p id="mpCodeSay" class="small"></p><div class="row"><button type="button" id="mpNewCode">New friends\u2019 lobby</button><button type="button" id="mpOpen">Open lobby</button></div><div class="row"><input id="mpCodeIn" type="text" maxlength="8" autocomplete="off" placeholder="Invite code" aria-label="Invite code"><button type="button" id="mpCodeGo">Join friends</button></div></div><div class="row" id="mpNameRow"><label for="mpNameIn">Your name</label><input id="mpNameIn" type="text" maxlength="16" autocomplete="off"></div><div class="row"><button type="button" id="mpLook">Change how you look</button></div><p class="small">Joined, others see your figure, its name, where it is and what it does, and everybody has the same clock, in real time (UTC). No account; nothing about you is sent. Somebody you hide is hidden from you only.</p></div>';
   document.body.appendChild(s); s.querySelector('[data-close]').onclick = () => closeAll();
   b.onclick = () => { $('mpNameIn').value = mpMe().name; openSheet('mpSheet'); mpShow(); };
   $('mpJoin').onclick = () => { closeAll(); LS.set('mpAlone', false); MP.stopped = false; MP.notBefore = 0; if (MP.state !== 'on') mpJoin(); };
   $('mpLook').onclick = () => { closeAll(); mirOpen(); };
+  const go = code => { closeAll(); MP.code = code; LS.set('mpCode', code === 'new' ? '' : code); LS.set('mpAlone', false); MP.stopped = false; MP.notBefore = 0; if (MP.state === 'on') mpSay(['bye']); mpEnd('off', '', true); mpJoin(); };
+  $('mpNewCode').onclick = () => go('new'); $('mpOpen').onclick = () => go('');
+  $('mpCodeGo').onclick = () => { const c = $('mpCodeIn').value.trim().toUpperCase(); if (/^[2-9A-HJKMNP-Z]{8}$/.test(c)) go(c); else toast('An invite code has 8 letters and numbers.'); };
   $('mpAlone').onclick = () => { closeAll(); LS.set('mpAlone', true); mpAlone(); };
   $('mpNameIn').onchange = () => { const me = mpMe(), name = $('mpNameIn').value.trim().slice(0, 16); if (!name) { $('mpNameIn').value = me.name; return; } me.name = name; LS.set('mpMe', me); if (MP.state === 'on') mpSay(['me', { name, look: me.look }]); };
   addEventListener('pagehide', () => { if (MP.state === 'on') mpSay(['bye']); });

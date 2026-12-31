@@ -17,10 +17,10 @@
 ^src/(shell\.html|ledger-pages\.js|lobby\.js|play\.js) : guide
 ^src/notes\.js$                         : notes titles lobbyclick body-say mp-first lens ui hover
 ^src/lobby\.js$                        : lobby lobbyclick notes
-^src/lobby-(geo|gi|draw)\.js$          : sharp-own lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
+^src/lobby-(geo|gi|draw)\.js$          : sharp-letters sharp-own lobby-phone-a lobby-pc-a lobby-mirror lobby-freeze body-stand
 ^src/lobby-(bake|edit)\.js$            : lobby-phone-gep lobby-pc-gep lobby-mirror
 ^src/hang\.js$                          : sharp-own hang gif-gallery paint-share paint-import
-^src/(lobby-sharp|letterpic|flipbook|gal)\.js$ : sharp
+^src/(lobby-sharp|letterpic|flipbook|gal)\.js$ : sharp-letters sharp
 ^src/lobby-wall\.js$                   : sharp lobby-phone-gep lobby-pc-gep gif-gallery paint-share hang
 ^src/lobby-people\.js$                 : lobby-phone-gep lobby-pc-gep mp body-cost body-proto lobby-mirror
 ^src/lobby-mp\.js$                     : mp body-proto body-say notes
@@ -32,7 +32,7 @@
 ^src/(ahead|start|safe)\.js$             : ahead start freeze lobby-freeze first
 ^src/lobby\.css$                       : lobby-phone lobbyclick notes
 ^src/(keys|people-geo|npc-far|carry|interact|physics|faces|ruleboard|lobby|lobby-draw|npc)\.js$ : lost-canvas
-^src/(world|world-far)\.js$            : lost safe-look world ends bottom lod turn speed pop moire endwall endcap lamps nightzoom vanish stairview
+^src/(world|world-far)\.js$            : lost safe-look world ends bottom lod turn speed pop moire endwall endcap lamps nightzoom vanish stairview doorview
 ^src/look\.js$                         : lost safe-look world speed turn lod start moire lamps nightzoom vanish
 ^src/far-check\.js$|^test/moirekit\.js$ : moire lamps nightzoom vanish
 ^src/(shade|look|npc|lobby-people|lobby-draw|lobby-body)\.js$ : shade
@@ -108,3 +108,4 @@
 ^src/found\.js$                        : rules found front-read ui first hang-own
 ^src/(npc|npc-acts|npc-throw|ahead|start)\.js$     : hours
 ^src/lobby-look\.js$                         : people-near
+^src/(friends|lobby-mp)\.js$           : friends
