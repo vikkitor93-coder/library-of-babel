@@ -20,6 +20,10 @@ const SPAWN = Array.from({ length: 20 }, (_, i) => [[0, -85, 85, -170, 170][i % 
 // asks for it with v: 2 in "hi"; every other page goes on getting the 7 byte form, whoever sent the movement.
 const HIGHEST = 250; // cm: a jump from the highest thing one can stand on ends below that
 const FASTEST = 60; // 0.1 m/s, up or down
+// Version 3, private lobbies only: where one is in the library, so that friends see each other there. The page sends 26
+// bytes (u8 5, then 25 that only pages read: place inside a segment, and hashes of the floor and segment numbers) and the
+// others of version 3 get 27 (u8 6, u8 slot, the same 25). The server relays them and reads nothing in them.
+const LIB_LEN = 26;
 const PHRASES = 16; // phrase numbers 0..15, the words live in the page
 const GESTURES = 3; // 0 wave, 1 point, 2 nod
 const FLUSH_MS = 200;
@@ -117,6 +121,7 @@ export class Lobby {
     if (this.spent()) return this.shutForToday();
 
     if (typeof msg !== "string") {
+      if (a.id && msg.byteLength === LIB_LEN && new Uint8Array(msg)[0] === 5) return this.library(ws, a, new Uint8Array(msg));
       const long = msg.byteLength === 11;
       if (!a.id || (!long && msg.byteLength !== 7)) return this.strike(ws, 10);
       if (!this.allow(ws, "move", 5, 10)) return this.strike(ws, 1);
@@ -126,6 +131,7 @@ export class Lobby {
       a.z = clamp(v.getInt16(3, true), BOUNDS[2], BOUNDS[3]);
       a.h = v.getUint8(5);
       a.s = v.getUint8(6) & 15;
+      if (!(a.s & 8)) delete a.lib; // back in the lobby
       a.b = long ? v.getUint8(9) & 7 : 0; // 0 stand, 1 crouch, 2 sit, 3 in the air; 4 more: running
       const air = (a.b & 3) === 3;
       a.y = long ? Math.min(HIGHEST, v.getUint8(7)) : 0;
@@ -213,6 +219,24 @@ export class Lobby {
         ws.serializeAttachment(a);
         const dest = a.party && t.a.party === a.party ? t.a.dest || "" : "";
         return send(ws, ["go", t.a.id, t.a.x, t.a.z, t.a.h, t.a.s, dest]);
+      }
+      case "ask": { // friends: may I come to you? Only in a private lobby
+        const t = a.three && isPrivate(a.room) && this.find(a.room, arg);
+        if (!t || !t.a.three || t.ws === ws) return this.fail(ws, a, "not_here");
+        ws.serializeAttachment(a);
+        t.a.asked = [...(t.a.asked || []).filter((i) => i !== a.id), a.id].slice(-5);
+        t.ws.serializeAttachment(t.a);
+        return send(t.ws, ["ask", a.id]);
+      }
+      case "here": { // the answer: where I am, as the pages write it
+        const text = m[2];
+        if (typeof text !== "string" || text.length > 400 || (text && !OPAQUE.test(text))) return this.strike(ws, 10);
+        ws.serializeAttachment(a);
+        const t = isPrivate(a.room) && this.find(a.room, arg);
+        if (!t || !(a.asked || []).includes(arg)) return;
+        a.asked = a.asked.filter((i) => i !== arg);
+        ws.serializeAttachment(a);
+        return send(t.ws, ["here", a.id, text]);
       }
       case "bye": return this.remove(ws, false, 1000, "bye");
       default: return this.strike(ws, 10);
@@ -321,13 +345,14 @@ export class Lobby {
       seen: now,
     };
     if (isInt(hello.v, 2, 99)) a.two = 1; // this page wants the long form
+    if (isInt(hello.v, 3, 99)) a.three = 1; // and the library messages
     if (resumed && old.party) { a.party = old.party; a.dest = old.dest; }
     ws.serializeAttachment(a);
 
     const party = a.party ? this.players(room).filter((p) => p.a.party === a.party).map((p) => p.a.id) : [];
     send(ws, ["c", { now: Date.now(), start: WORLD_START, speed: WORLD_SPEED }]); // before "w"
     send(ws, ["w", {
-      v: 2,
+      v: 3,
       id: a.id,
       slot,
       key: a.key,
@@ -340,6 +365,7 @@ export class Lobby {
       party,
       dest: a.dest || "",
     }]);
+    if (a.three && isPrivate(room)) for (const p of this.players(room)) if (p.ws !== ws && p.a.lib) try { ws.send(libFrame(p.a)); } catch {}
     for (const p of this.players(room)) if (p.ws !== ws) send(p.ws, ["j", row(a, p.a.two)]);
     if (a.party) this.tellParty(room, a.party);
   }
@@ -371,6 +397,17 @@ export class Lobby {
   forget(key) {
     this.gone.delete(key);
     this.ctx.storage.delete("g:" + key);
+  }
+
+  library(ws, a, msg) {
+    if (!a.three || !isPrivate(a.room)) return this.strike(ws, 1);
+    if (!this.allow(ws, "move", 5, 10)) return this.strike(ws, 1);
+    a.lib = Array.from(msg.subarray(1));
+    a.s |= 8; // not in the lobby
+    a.seen = Date.now();
+    ws.serializeAttachment(a);
+    const out = libFrame(a);
+    for (const p of this.players(a.room)) if (p.ws !== ws && p.a.three) try { p.ws.send(out); } catch {}
   }
 
   // ---------- movement: one combined update, sent at most every FLUSH_MS ----------
@@ -573,6 +610,8 @@ function moves(moved, two) {
   });
   return buf;
 }
+const isPrivate = (room) => room.startsWith("c:");
+const libFrame = (a) => { const o = new Uint8Array(LIB_LEN + 1); o[0] = 6; o[1] = a.slot; o.set(a.lib, 2); return o.buffer; };
 const isInt = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(n)));
 

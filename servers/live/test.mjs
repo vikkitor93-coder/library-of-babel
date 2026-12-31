@@ -189,7 +189,7 @@ test("movement: combined, clamped, throttled, last change never stuck", async ({
 
 test("version 2: height, jump, crouch, seat and look, each page in its own form", async ({ url }) => {
   const old = await join(url), a = await join(url, { v: 2 }), b = await join(url, { v: 2 });
-  assert.equal(old.me.v, 2); // an old page does not look at it
+  assert.equal(old.me.v, 3); // an old page does not look at it
   assert.equal(old.me.players.length, 0);
   assert.deepEqual(a.me.players.map((r) => r.length), [12], "a new page gets long rows");
   const j = await old.until(() => old.text.find((m) => m[0] === "j" && m[1][1] === b.me.id), "b joins");
@@ -502,6 +502,31 @@ for (const two of [false, true]) test("measure: 20 players all moving 5 times a 
   console.log("    per player: down " + Math.round(avg((p) => p.bytesIn)) + " B/s, up " + Math.round(avg((p) => p.bytesOut)) +
     " B/s, " + avg((p) => p.binary.length).toFixed(1) + " updates/s (WebSocket frames; TCP/TLS overhead not counted)");
   await leave(...all);
+});
+
+test("version 3: friends in the library, private lobbies only", async ({ url }) => {
+  const join = async (hi) => { const p = new Player(url); await p.open; p.send("hi", hi); await sleep(200); p.w = p.text.find((m) => m[0] === "w")[1]; return p; };
+  const frame = () => { const b = Buffer.alloc(26, 7); b.writeUInt8(5, 0); return b; };
+  const lib = (p) => p.binary.filter((b) => b[0] === 6);
+  const A = await join({ v: 3, code: "new" }), B = await join({ v: 3, code: A.w.code }), Old = await join({ v: 2, code: A.w.code });
+  assert.equal(A.w.v, 3);
+  A.ws.send(frame()); await sleep(200);
+  assert.equal(lib(B).length, 1); assert.equal(lib(B)[0].length, 27); assert.equal(lib(B)[0][1], A.w.slot);
+  assert.equal(lib(Old).length, 0);
+  const C = await join({ v: 3, code: A.w.code });
+  assert.equal(lib(C).length, 1, "a newcomer gets where friends are");
+  B.send("ask", A.w.id); await sleep(150);
+  assert.deepEqual(A.text.at(-1), ["ask", B.w.id]);
+  C.send("here", B.w.id, "nobody-asked"); A.send("here", B.w.id, "%7B%7D"); await sleep(200);
+  assert.deepEqual(B.text.filter((m) => m[0] === "here"), [["here", A.w.id, "%7B%7D"]]);
+  A.move2(0, 0, 0, 0); await sleep(300);
+  const D = await join({ v: 3, code: A.w.code });
+  assert.equal(lib(D).length, 0, "back in the lobby: no library place kept");
+  const X = await join({ v: 3 }), Y = await join({ v: 3 });
+  X.ws.send(frame()); X.send("ask", Y.w.id); await sleep(200);
+  assert.equal(lib(Y).length, 0, "open lobby: nothing");
+  assert.equal(Y.text.filter((m) => m[0] === "ask").length, 0);
+  await leave(A, B, C, D, Old, X, Y);
 });
 
 let failed = 0;

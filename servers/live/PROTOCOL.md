@@ -16,6 +16,14 @@ A page that knows version 2 says `v: 2` in `hi`, and a server that knows it says
 
 Extra fields of the long form: `y` = height of the feet in cm, 0..250. `v` = up (+) or down (-) in 0.1 m/s, -60..60, only in the air. `b` = 0 stand, 1 crouch, 2 sit, 3 in the air, and 4 more when running. `p` = where one looks up (+) or down (-), -90..90 degrees. The server checks and limits all of them; `s` stays what it was. From one `y` and `v` in the air a page knows the whole curve of a jump (it falls with 9.81 m/s2), so nothing has to be sent more often. Who sits where is not decided here: a page looks which seat is nearest to the place, and whoever came later moves over.
 
+## Version 3: friends in the library (private lobbies only)
+
+A page says `v: 3` in `hi`; a server that knows it says `v: 3` in `w`. Older pages and servers go on as with version 2. In an open lobby nothing of this happens.
+
+- Page sends 26 bytes: `u8 5, i16 x, i16 z, u8 h, i16 y, i8 vy, u8 b, 8 bytes floor hash, 8 bytes segment hash` (x, z, y in cm inside its own segment; vy in m/s; b: 1 crouch, 2 sit, 3 in the air, 4 running, 8 falling). Same rate limit as movement. The floor and segment numbers themselves are never sent: a page compares the hashes with those of the places around it.
+- The other v3 pages of the lobby get 27 bytes: `u8 6, u8 slot` and the same 25. The last one is kept for those who join later. The next lobby movement without the away bit ends it.
+- `["ask",id]` reaches that player as `["ask",fromId]`; `["here",fromId,text]` is passed back as `["here",id,text]` (only to one who asked; up to 400 printable characters, empty = cannot say). The page's text is a place recipe, data to be checked, never shown.
+
 ## Page sends
 
 Movement: **7 bytes binary**, little-endian: `u8 1, i16 x, i16 z, u8 h, u8 s`. At most 5 a second, only when something changed. Version 2: **11 bytes**: `u8 3, i16 x, i16 z, u8 h, u8 s, u8 y, i8 v, u8 b, i8 p`, the same limit; the beginning and the end of a jump, sitting down and standing up at once.
