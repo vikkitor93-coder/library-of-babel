@@ -1581,7 +1581,7 @@ if (typeof module !== 'undefined') module.exports = LOBBY;
 /* Library of Babel: the page. Sections: util, state, worker, 3D, input, loop, HUD, shelf, reader, finder, map, menu, dev, boot. */
 (function () {
 'use strict';
-const VERSION = '1.0.0', RELEASE = '41';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
+const VERSION = '1.0.0', RELEASE = '44';   // RELEASE: the number of the public page, for the menu and the speed test. It goes up with every release
 const $ = id => document.getElementById(id);
 const BUILD = window.BABEL_BUILD || { kind: 'app' };   // which page this is: 'app', 'site' or 'dev' (build.py)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3682,8 +3682,8 @@ function render() {
   if (LK.view) { const v = LK.view; if (Math.hypot(st.x - v.x0, st.z - v.z0) > 0.25 || pl.falling) LK.view = null; else camera.position.set(v.x, v.y, v.z); }
   if (camera.fov !== T.fov) { camera.fov = T.fov; camera.updateProjectionMatrix(); }
   // out over the chasm the real gallery gives way to the far view: over one metre, as a fine dither (it was a switch at once, with a metre of hysteresis: a pop of a quarter of the picture)
-  // Beside your own gallery (falling, flying) the real floors over and under you fade by their distance, so the next one comes in softly when you pass a floor (it was a switch of a whole floor)
-  const az = Math.abs(camera.position.z), free = SAFE.on || ROOM.keep, rk = free ? 1 : Math.min(1, Math.max(0, az - (railZ() - 6.5))), rg = free ? 0 : Math.min(1, Math.max(0, (railZ() - az) / 0.8));
+  // Beside your own gallery (falling, flying) the real floors over and under you fade by their distance, so the next one comes in softly when you pass a floor (it was a switch of a whole floor). Only then: who stands on the railing stays at one height, and the dither stood there as a pattern of dots
+  const az = Math.abs(camera.position.z), free = SAFE.on || ROOM.keep, rk = free ? 1 : Math.min(1, Math.max(0, az - (railZ() - 6.5))), rg = free || !(pl.falling || st.fly) ? 0 : Math.min(1, Math.max(0, (railZ() - az) / 0.8));
   LK.U.uRealK.value.set(rk, st.y / G.floorH, rg, LOD.pops ? 1 : 0); roomTick(rk <= 0); if (!EDGE.key) edgeTick();   // the rooms have moved: hide what is past the library's edges again before it is seen
   LK.U.uLowY.value = EDGE.any && EDGE.plain && isFinite(EDGE.far.fLo) ? EDGE.far.fLo * G.floorH : -1e9;
   repTick(); farTick(); lkUniforms(TPL); lkSeeds(); farTable();
@@ -3751,7 +3751,7 @@ function* farLayoutSteps(t) {
     inner.filter(x => x.b[0] < cx && x.b[3] > cx && x.b[4] - x.b[1] < 0.35 && x.b[1] > 2.0 && x.b[1] < 3.6).forEach(c => ceil = Math.min(ceil, c.b[1]));
     const walls = inner.filter(x => x.o.solid && x.b[4] - x.b[1] > 1.5 && x.b[5] - x.b[2] > 2 && x.b[3] - x.b[0] < 0.4);
     walls.forEach(w => { const wx = (w.b[0] + w.b[3]) / 2; if (wx < op.x0 + 0.01 && wx > x0 - 0.3) x0 = Math.max(x0, w.b[3]); if (wx > op.x1 - 0.01 && wx < x1 + 0.3) x1 = Math.min(x1, w.b[0]); });
-    const cross = inner.filter(x => x.o.solid && x.o.inter !== 'door' && x.b[0] < op.x1 + 0.6 && x.b[3] > op.x0 && x.b[5] - x.b[2] < 0.4 && x.b[4] > 1.5 && x.b[1] < 0.3); cross.forEach(p => { depth = Math.min(depth, -W - p.b[5]); });
+    const cross = inner.filter(x => x.o.solid && x.o.inter !== 'door' && x.b[0] < op.x1 + 0.6 && x.b[3] > op.x0 && x.b[5] - x.b[2] < 0.4 && -W - x.b[5] > 0.5 && x.b[4] > 1.5 && x.b[1] < 0.3); cross.forEach(p => { depth = Math.min(depth, -W - p.b[5]); });
     Object.assign(op, { rx0: Math.min(x0, op.x0), rx1: Math.max(x1, op.x1), depth: Math.min(depth, 40), ceil: Math.max(op.top, ceil), stairs: inner.some(x => x.o.type === 'stairs' && x.b[0] < op.x1 + 1 && x.b[3] > op.x0 - 1.5) });
   });
   const beds = objs.filter(x => x.o.tag === 'bed' && x.o.solid && isInterior(x.o, t, x.b)).slice(0, 8).map(x => [x.b[0], x.b[3], -W - x.b[5], -W - x.b[2], x.b[4]]);
@@ -4042,12 +4042,49 @@ const FAR_VS = `varying vec2 vNdc; void main() { vNdc = position.xy; gl_Position
 // blurred in six widths (1/32 floor .. 1 floor). Where floors get small on screen the picture reads it with the width of a pixel.
 // Behind it, drawn only near the last book, the same for shelves without books.
 const FTAB = { P: 128, S: 128, L: 6 };
+// what is behind a doorway: a box with the beds, or the stairs. One description for the simple view and the full one. P: where the ray comes through the wall, D: its direction
+// (both in the frame of the left gallery), f: half a pixel in metres. Gives the colour, the way the surface faces (n) and where the light is read (Q)
+const FAR_ROOM = `
+uniform vec4 uOpen[4]; uniform vec4 uRoom[4]; uniform int uNOpen; uniform vec4 uBed[8]; uniform float uBedTop; uniform int uNBed;
+uniform vec3 cRoomWall, cRoomFloor, cRoomCeil, cBed, cBlanket;
+uniform vec4 uFli; uniform float uFliH;      // the first flight of the stairs: x from, to, depth from, to, and its rise
+vec4 roomOf(int i) { return i == 1 ? uRoom[1] : i == 2 ? uRoom[2] : i == 3 ? uRoom[3] : uRoom[0]; }
+vec3 roomHit(int i, vec3 P, vec3 D, float f, out vec3 n, out vec3 Q) {
+  vec4 rm = roomOf(i);
+  bool well = uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y;
+  float dw = max(-D.z, 1e-4), tu = D.x > 1e-6 ? (rm.y - P.x) / D.x : D.x < -1e-6 ? (rm.x - P.x) / D.x : 1e9, ty = D.y > 1e-6 ? (rm.w - P.y) / D.y : D.y < -1e-6 ? -P.y / D.y : 1e9, tw = rm.z / dw, tb = 1e9; vec3 bn = vec3(0.0, 1.0, 0.0), c; float bl = 0.0;
+  if (!well) { float ys = P.y > uBedTop ? (D.y < -1e-6 ? (uBedTop - P.y) / D.y : 1e9) : 0.0, dx = abs(D.x) < 1e-6 ? 1e-6 : D.x;   // the beds: boxes that stand 0.28 m above the floor
+    for (int k = 0; k < 8; k++) { if (k >= uNBed) break; vec4 e = uBed[k]; float x0 = ((dx > 0.0 ? e.x : e.y) - P.x) / dx, x1 = ((dx > 0.0 ? e.y : e.x) - P.x) / dx, z0 = e.z / dw, q = max(max(x0, z0), ys), y = P.y + D.y * q;
+      if (q < tb && q < min(x1, e.w / dw) && y > 0.28 && y < uBedTop + 1e-3) { tb = q; bl = (P.x + D.x * q - e.x) / max(e.y - e.x, 1e-3); bn = ys >= max(x0, z0) ? vec3(0.0, 1.0, 0.0) : z0 > x0 ? vec3(0.0, 0.0, 1.0) : vec3(dx > 0.0 ? -1.0 : 1.0, 0.0, 0.0); } } }
+  float k = 0.0, H = uG.y; bool st = false; float sh = 1.0, ra = 0.0;
+  if (well) { k = uFliH / (uFli.w - uFli.z); if (D.y < -1e-6 && dw * ty > uFli.z && P.x + D.x * ty > uFli.y) ty = 1e9; }      // beside the first flight there is no floor behind its foot: there the stairs go down
+  float t = max(0.0, min(min(tu, ty), min(tw, tb)));
+  if (well) { // a slope with the front of each step (18 cm) and its top; from beside it, its side. The same slope goes on down beside it, and over both is the underside of the next flight
+    float e = dw * k - D.y, q = e > 1e-5 ? (P.y + uFli.z * k) / e : -1.0, a = D.x < -1e-6 ? (uFli.y - P.x) / D.x : -1.0, d = dw * q, x = P.x + D.x * q, da = dw * a, ya = P.y + D.y * a, N = floor(uFliH / 0.18 + 0.5);
+    float qd = D.y + dw * k < -1e-5 ? (k * uFli.z - P.y) / (D.y + dw * k) : -1.0;      // down
+    float ql = D.y - dw * k > 1e-5 ? (H - k * uFli.z - P.y) / (D.y - dw * k) : -1.0, qr = D.y + dw * k > 1e-5 ? (H + k * uFli.z - P.y) / (D.y + dw * k) : -1.0;      // the undersides, left and right
+    bool stair = false; float ds = 0.0;
+    if (a > 0.0 && a < t && da > uFli.z && da < uFli.w && ya > 0.0 && ya < (da - uFli.z) * k) { t = a; st = true; n = vec3(1.0, 0.0, 0.0); sh = 0.8; }
+    else if (q > 0.0 && q < t && d > uFli.z && d < uFli.w && x > uFli.x && x < uFli.y) { t = q; stair = true; ds = d; }
+    else if (qd > 0.0 && qd < t && dw * qd > uFli.z && dw * qd < uFli.w && P.x + D.x * qd > uFli.y) { t = qd; stair = true; ds = dw * qd; }
+    if (stair) { st = true; float u = fract((ds - uFli.z) / (uFli.w - uFli.z) * N), r = 1.0 / (1.0 + 1.5 * max(-D.y / dw, 0.0)), w = f * N / uFliH, front = mix(clamp((r - u) / max(2.0 * w, 0.02) + 0.5, 0.0, 1.0), r, clamp(2.0 * w - 0.5, 0.0, 1.0));      // steps finer than a pixel: their mean
+      n = normalize(mix(vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0), front)); sh = mix(1.0, 0.45, clamp((0.10 - min(u, 1.0 - u)) / max(2.0 * w, 0.04) + 0.5, 0.0, 1.0) * min(1.0, 0.2 / max(2.0 * w, 1e-3))); }
+    float du = dw * ql, dv = dw * qr;
+    if (ql > 0.0 && ql < t && du > uFli.z && du < uFli.w && P.x + D.x * ql < uFli.y) { t = ql; st = true; n = vec3(0.0, -1.0, 0.0); sh = 0.85; }
+    else if (qr > 0.0 && qr < t && dv > uFli.z && dv < uFli.w && P.x + D.x * qr > uFli.y) { t = qr; st = true; n = vec3(0.0, -1.0, 0.0); sh = 0.85; }
+    a = abs(D.x) > 1e-5 ? (uFli.y + 0.025 - P.x) / D.x : -1.0; d = dw * a; if (a > 0.0 && a < t + 1e-3 && d > uFli.z - 0.05 && d < uFli.w) { float hh = P.y + D.y * a, y = hh - max(d - uFli.z, 0.0) * k; vec3 b = vec3(abs(y - 1.0) - 0.03, abs(y - 0.25) - 0.011, y > 0.25 && y < 1.0 ? abs(mod(d - uFli.z, 0.127) - 0.0635) - 0.0075 : 1.0); float g = min(b.x, b.y); ra = max(clamp(0.5 - g / (2.0 * f), 0.0, 1.0) * min(1.0, 0.045 / f), clamp(0.5 - b.z / (2.0 * f), 0.0, 1.0) * min(1.0, 0.0075 / f)); if (d < uFli.z + 0.03 && hh > 0.0 && hh < 1.1) ra = 1.0; }
+    a = D.x > 1e-5 ? (rm.y - 0.09 - P.x) / D.x : -1.0; d = dw * a; if (a > 0.0 && a < t + 1e-3 && d > uFli.z && d < uFli.w) ra = max(ra, clamp(0.5 - (abs(P.y + D.y * a + (d - uFli.z) * k - 0.95) - 0.035) / (2.0 * f), 0.0, 1.0) * min(1.0, 0.07 / f));      // the handrail on the wall, going down with the stairs
+  }
+  Q = P + D * t; if (st) Q += n * 0.1;
+  if (st) c = vec3(0.74) * sh; else if (tb <= t) { n = bn; Q += n * (n.y > 0.5 ? 0.0 : 0.18); c = bl < 0.62 ? cBlanket : cBed; if (n.y < 0.5) c = mix(c, vec3(0.159, 0.061, 0.047), clamp((0.39 - P.y - D.y * tb) / (2.0 * f) + 0.5, 0.0, 1.0)); } else if (ty <= t) { n = vec3(0.0, D.y < 0.0 ? 1.0 : -1.0, 0.0); c = D.y < 0.0 ? (well ? vec3(0.70) : cRoomFloor) : cRoomCeil; } else if (tu <= t) { n = vec3(D.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); c = cRoomWall; } else { n = vec3(0.0, 0.0, 1.0); c = cRoomWall; }
+  Q.x = clamp(Q.x, rm.x + 0.35, rm.y - 0.35); if (n.y > 0.5) Q.y += 0.12;   // the light volume is coarse: right at a wall half of its cell lies in the dark inside of the wall
+  return mix(c, vec3(0.159, 0.061, 0.047), ra);
+}
+`;
 const FAR_FS = `
 varying vec2 vNdc;
 uniform mat3 uRot; uniform vec2 uTan, uRes;
-uniform vec4 uOpen[4]; uniform vec4 uRoom[4]; uniform int uNOpen; uniform vec4 uBed[8]; uniform float uBedTop; uniform int uNBed;
-uniform vec3 cRoomWall, cRoomFloor, cRoomCeil, cBed, cBlanket;
-uniform vec4 uFli, uPil; uniform float uFliH;      // the first flight of the stairs: x from, to, depth from, to, and its rise; the two pilasters: right edge of the left one, left and right edge of the right one, on
+uniform vec4 uPil;      // the two pilasters: right edge of the left one, left and right edge of the right one, on
 uniform vec4 uBnd;                               // the library's edges: x low / high, y low / high
 uniform float uOn, uFade, uSeam;
 uniform sampler2D tKio;                          // the lettering of the kiosk
@@ -4059,7 +4096,7 @@ uniform vec4 uEdge;                              // y: start of the courses of t
 #else
 #define inTab false
 #endif
-${LK.GLSL}${LK.ENV}${FAR_LIB}${LK.SHELF}
+${LK.GLSL}${LK.ENV}${FAR_LIB}${FAR_ROOM}${LK.SHELF}
 #define TABMARK ${POST.mark}
 #define GLOWMARK ${POST.glow}
 ${FAR_LOW}${FAR_LAMP}#define NOSE 0.235
@@ -4107,26 +4144,10 @@ void lightOnce() { // the only place where light is worked out
   if (lF > 2.5 && lF < 3.5) c = mix(c * 0.25, max(c, lC * 1.5), lS);
   put(c, lB, lA); lK = -1; lF = 0.0; lB = vec3(0.0);
 }
-// a room seen through an opening: a lit box with beds or stairs in it
-void farRoom(int i, vec3 P, vec3 D, float f) { // f: half a pixel in metres
-  vec4 rm = uRoom[0]; if (i == 1) rm = uRoom[1]; else if (i == 2) rm = uRoom[2]; else if (i == 3) rm = uRoom[3];
-  float dw = max(-D.z, 1e-4), tu = D.x > 1e-6 ? (rm.y - P.x) / D.x : D.x < -1e-6 ? (rm.x - P.x) / D.x : 1e9, ty = D.y > 1e-6 ? (rm.w - P.y) / D.y : D.y < -1e-6 ? -P.y / D.y : 1e9, tw = rm.z / dw, tb = 1e9; vec3 n, c, bn = vec3(0.0, 1.0, 0.0); float bl = 0.0;
-  if (i > 0) { float ys = P.y > uBedTop ? (D.y < -1e-6 ? (uBedTop - P.y) / D.y : 1e9) : 0.0, dx = abs(D.x) < 1e-6 ? 1e-6 : D.x;   // the beds: boxes that stand 0.28 m above the floor
-    for (int k = 0; k < 8; k++) { if (k >= uNBed) break; vec4 e = uBed[k]; float x0 = ((dx > 0.0 ? e.x : e.y) - P.x) / dx, x1 = ((dx > 0.0 ? e.y : e.x) - P.x) / dx, z0 = e.z / dw, q = max(max(x0, z0), ys), y = P.y + D.y * q;
-      if (q < tb && q < min(x1, e.w / dw) && y > 0.28 && y < uBedTop + 1e-3) { tb = q; bl = (P.x + D.x * q - e.x) / max(e.y - e.x, 1e-3); bn = ys >= max(x0, z0) ? vec3(0.0, 1.0, 0.0) : z0 > x0 ? vec3(0.0, 0.0, 1.0) : vec3(dx > 0.0 ? -1.0 : 1.0, 0.0, 0.0); } } }
-  float t = max(0.0, min(min(tu, ty), min(tw, tb))); vec3 Q = P + D * t; bool st = false; float sh = 1.0, ra = 0.0;
-#ifndef FARLITE
-  if (f < 0.018 && uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y) { // the stairs, only where a pixel is finer than 3.6 cm (zoomed in; across the chasm at 1x it is 5 cm on a small phone, and nobody would see them): a slope with the front of each step (18 cm) and its top; from beside it, its side
-    float k = uFliH / (uFli.w - uFli.z), e = dw * k - D.y, q = e > 1e-5 ? (P.y + uFli.z * k) / e : -1.0, a = D.x < -1e-6 ? (uFli.y - P.x) / D.x : -1.0, d = dw * q, x = P.x + D.x * q, da = dw * a, ya = P.y + D.y * a;
-    if (a > 0.0 && a < t && da > uFli.z && da < uFli.w && ya > 0.0 && ya < (da - uFli.z) * k) { t = a; st = true; n = vec3(1.0, 0.0, 0.0); sh = 0.8; }
-    else if (q > 0.0 && q < t && d > uFli.z && d < uFli.w && x > uFli.x && x < uFli.y) { t = q; st = true; float N = floor(uFliH / 0.18 + 0.5), u = fract((d - uFli.z) / (uFli.w - uFli.z) * N), r = 1.0 / (1.0 + 1.5 * max(-D.y / dw, 0.0)), w = f * N / uFliH; n = u < r ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); sh = mix(1.0, 0.45, clamp((0.10 - min(u, 1.0 - u)) / max(2.0 * w, 0.04) + 0.5, 0.0, 1.0) * min(1.0, 0.2 / max(2.0 * w, 1e-3))); }
-    a = abs(D.x) > 1e-5 ? (uFli.y + 0.025 - P.x) / D.x : -1.0; d = dw * a; if (a > 0.0 && a < t + 1e-3 && d > uFli.z - 0.05 && d < uFli.w) { float hh = P.y + D.y * a, y = hh - max(d - uFli.z, 0.0) * k; vec3 b = vec3(abs(y - 1.0) - 0.03, abs(y - 0.25) - 0.011, y > 0.25 && y < 1.0 ? abs(mod(d - uFli.z, 0.127) - 0.0635) - 0.0075 : 1.0); float g = min(b.x, b.y); ra = max(clamp(0.5 - g / (2.0 * f), 0.0, 1.0) * min(1.0, 0.045 / f), clamp(0.5 - b.z / (2.0 * f), 0.0, 1.0) * min(1.0, 0.0075 / f)); if (d < uFli.z + 0.03 && hh > 0.0 && hh < 1.1) ra = 1.0; }
-    Q = P + D * t; if (st) Q += n * 0.1;
-  }
-#endif
-  if (st) c = vec3(0.74) * sh; else if (tb <= t) { n = bn; Q += n * (n.y > 0.5 ? 0.0 : 0.18); c = bl < 0.62 ? cBlanket : cBed; } else if (ty <= t) { n = vec3(0.0, D.y < 0.0 ? 1.0 : -1.0, 0.0); c = D.y < 0.0 ? (uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y ? vec3(0.70) : cRoomFloor) : cRoomCeil; } else if (tu <= t) { n = vec3(D.x < 0.0 ? 1.0 : -1.0, 0.0, 0.0); c = cRoomWall; } else { n = vec3(0.0, 0.0, 1.0); c = cRoomWall; }
-  Q.x = clamp(Q.x, rm.x + 0.35, rm.y - 0.35); if (n.y > 0.5) Q.y += 0.12;   // the light volume is coarse: right at a wall half of its cell lies in the dark inside of the wall
-  layer(4, mix(c, vec3(0.159, 0.061, 0.047), ra), n, Q, 1.0); lF = 4.0; lD = vec3(0.5 * (rm.x + rm.y), 1.6, P.z - 0.4 * rm.z);
+// a room seen through an opening (FAR_ROOM says what is in it), lit like the real one
+void farRoom(int i, vec3 P, vec3 D, float f) {
+  vec3 n, Q; vec3 c = roomHit(i, P, D, f, n, Q); vec4 rm = roomOf(i);
+  layer(4, c, n, Q, 1.0); lF = 4.0; lD = vec3(0.5 * (rm.x + rm.y), 1.6, P.z - 0.4 * rm.z);
 }
 // what sticks out of the railing plane, seen steeply: from above the floor edge and the pipe of the handrail, from below their undersides
 // One step after the other (q 6, 1, 3, 4), each at most one layer
@@ -4290,8 +4311,8 @@ void main() {
 // doorways, the ceiling or the floor, from the same pictures as the real one, and the light of the lamps in the same straight columns
 const FAR_EASY_FS = `
 varying vec2 vNdc;
-uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn, uFade, uSeam; uniform vec3 cRoomWall; uniform vec4 uShelf2, uTab;
-${LK.GLSL}${FAR_LIB}
+uniform mat3 uRot; uniform vec2 uTan, uRes; uniform float uOn, uFade, uSeam; uniform vec4 uShelf2, uTab;
+${LK.GLSL}${FAR_LIB}${FAR_ROOM}
 float cov(float x, float f, float a, float b) { return clamp((min(x + f, b) - max(x - f, a)) / (2.0 * f), 0.0, 1.0); }
 float lnE(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }
 uniform vec4 uBnd, uEdge;      // the library's ends: x low / high, y low / high (as in the full view), and where the slabs of the end walls begin
@@ -4312,9 +4333,9 @@ void main() {
   if (gD.x > 0.0 && uBnd.y < 1e29) { float u = (uBnd.y - o.x) / gD.x; if (u > 0.0 && u < tB) { tB = u; bk = 3.0; } }
   if (gD.y < 0.0 && uBnd.z > -1e29) { float u = (uBnd.z - o.y) / gD.y; if (u > 0.0 && u < tB) { tB = u; bk = 1.0; } }
   if (gD.y > 0.0 && uBnd.w < 1e29) { float u = (uBnd.w - o.y) / gD.y; if (u > 0.0 && u < tB) { tB = u; bk = 2.0; } }
-  float R = uG.z, W = uG.w, L = uG.x, H = uG.y, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0, s = gD.z > 0.0 ? 1.0 : -1.0, side = s, t = 0.0, m = gD.y / abs(gD.z); vec4 rail = vec4(0.0); bool stop = false;
+  float R = uG.z, W = uG.w, L = uG.x, H = uG.y, az = abs(o.z), so = o.z < 0.0 ? -1.0 : 1.0, s = gD.z > 0.0 ? 1.0 : -1.0, side = s, t = 0.0, m = gD.y / abs(gD.z); vec4 rail = vec4(0.0); bool stop = false; float oy = o.y;      // oy: the height at which the ray is first in a gallery: from behind the wall (stairs, rest rooms) that is where it comes through the doorway, not where the eye is
   if (az > R) { // from our own gallery: does the ray end in it?
-    side = so; float k = floor(o.y / H), y0 = k * H, tz = (s == so ? so * uShelf.x - o.z : so * R - o.z) / gD.z, ty = gD.y > 1e-7 ? (y0 + H - 0.36 - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30; stop = s == so || ty < tz; if (!stop) side = s;
+    side = so; if (az > W && s != so) oy += gD.y * (so * W - o.z) / gD.z; float k = floor(oy / H), y0 = k * H, tz = (s == so ? so * uShelf.x - o.z : so * R - o.z) / gD.z, ty = gD.y > 1e-7 ? (y0 + H - 0.36 - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30; stop = s == so || ty < tz; if (!stop) side = s;
   }
   float far = 0.0, xr = 0.0, slab = 0.0, glow = 0.0;      // slab: how much of the pixel is the edge of a floor
   float fn = 0.0, yr = 0.0;      // floors in a pixel, and where it lies in its floor
@@ -4327,14 +4348,16 @@ void main() {
     float ed = m < 0.0 ? band(yr, fn, 0.235 * m / H, 0.0) : band(yr, fn, (-0.06 + 0.07 * m) / H, (-0.06 + 0.235 * m) / H); slab = yy < 0.0 ? rail.a : 0.0; if (!real) { ed = min(ed, 1.0); slab += (1.0 - slab) * ed; rail = mix(rail, vec4(vec3(m < 0.0 ? 0.40 : 0.55), 1.0), ed); }      // the edge of the floor from above or below
   }
   // where it ends in the gallery on that side
-  vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0, k = floor((t > 0.0 ? p.y : o.y) / H), y0 = k * H, yc = y0 + H - 0.36, ty = gD.y > 1e-7 ? (yc - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30, tz = stop && s != so ? 1e30 : (side * uShelf.x - o.z) / gD.z; if (tz < t) { tz = (side * W - o.z) / gD.z; if (tz <= t) tz = 1e30; } ty = max(ty, t);      // stop && s != so: it ends on our own floor or ceiling before it gets out over the railing. Between the front of the shelves and the wall of the rest area there is only the wall before one; the shelves' plane lies behind
+  vec3 p = o + gD * t; float tn = side > 0.0 ? -1.0 : 1.0, k = floor((t > 0.0 ? p.y : oy) / H), y0 = k * H, yc = y0 + H - 0.36, ty = gD.y > 1e-7 ? (yc - o.y) / gD.y : gD.y < -1e-7 ? (y0 - o.y) / gD.y : 1e30, tz = stop && s != so ? 1e30 : (side * uShelf.x - o.z) / gD.z; if (tz < t) { tz = (side * W - o.z) / gD.z; if (tz <= t) tz = 1e30; } ty = max(ty, t);      // stop && s != so: it ends on our own floor or ceiling before it gets out over the railing. Between the front of the shelves and the wall of the rest area there is only the wall before one; the shelves' plane lies behind
   bool flat1 = ty < tz; float te = min(flat1 ? ty : tz, 1e6), da = flat1 ? gD.y : gD.z; vec3 q = o + gD * te, gx = te * (gDX - gD * ((flat1 ? gDX.y : gDX.z) / da)), gy = te * (gDY - gD * ((flat1 ? gDY.y : gDY.z) / da));
   float x = mod(q.x, L), xs; if (side > 0.0) x = L - x; vec3 P = vec3(x, q.y - y0, q.z * tn), n = vec3(0.0, 0.0, 1.0), c, add = vec3(0.0), two = vec3(0.0, 1.0, 1.0); xs = x > 0.5 * L ? x - L : x; vec2 a = vec2(tn * gx.x, gx.y), b = vec2(tn * gy.x, gy.y); float fy = 0.5 * length(b) + 0.5 * abs(a.y) + 1e-4;
   if (flat1 && gD.y > 0.0) { vec2 sc = vec2(uPCeil.y, uPCeil.w); c = ceilPic(vec2((x - uPCeil.x) * sc.x, clamp(-P.z - R, 0.02, uShelf.x - R - 0.3) * sc.y), vec2(tn * gx.x, -tn * gx.z) * sc, vec2(tn * gy.x, -tn * gy.z) * sc); float fz = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; { float ks = cov(-P.z, fz, uStrip.x - uStrip.z, uStrip.x + uStrip.z); add = uDay * 0.7 * ks / (1.02 - ks); if (uSee > 0.0) c = stripOff(c, -P.z, fz); } if (stop) { c *= (uDay * 0.80 + uNight * 1.0) / (uDay + uNight * 0.75 + 1e-4); two = ownBeams(x, length(vec2(gx.x, gy.x))); } n = vec3(0.0, -1.0, 0.0); }
   else if (flat1) { float r = -P.z - R, fz = 0.5 * (abs(gx.z) + abs(gy.z)) + 1e-4; c = mix(vec3(0.62), stop ? vec3(0.165, 0.168, 0.158) : vec3(0.17, 0.165, 0.16), cov(r, fz, uRun.x, uRun.y)); n = vec3(0.0, 1.0, 0.0); }
   else if (xs > -0.02 && xs < uShelf.z + 0.02 || xs > uPRest.x && xs <= 0.0) { // the rest area; where the picture is open: a lit room
-    float tw = (side * W - o.z) / gD.z; vec3 w = o + gD * tw; float X = mod(w.x, L); if (side > 0.0) X = L - X; X = X > 0.5 * L ? X - L : X; vec2 sc = vec2(uPRest.y, uPRest.w); vec4 r = pic(tRest, clamp((vec2(X, w.y - y0) - uPRest.xz) * sc, 0.002, 0.998), a * sc, b * sc); float Y = clamp((w.y - y0) / 2.2, 0.0, 1.0);
-    vec3 room = cRoomWall * (uDay * mix(0.03, 0.17, Y) + uNight * 0.4 + (X < 1.55 ? uLampC[1] * 0.60 : uLampC[2] * 0.62) * mix(0.75, 1.15, Y)); c = r.rgb * r.a; add = room * (1.0 - r.a);
+    float tw = (side * W - o.z) / gD.z; vec3 w = o + gD * tw; float X = mod(w.x, L); if (side > 0.0) X = L - X; X = X > 0.5 * L ? X - L : X; vec2 sc = vec2(uPRest.y, uPRest.w); vec4 r = pic(tRest, clamp((vec2(X, w.y - y0) - uPRest.xz) * sc, 0.002, 0.998), a * sc, b * sc);
+    c = r.rgb * r.a;
+    if (r.a < 0.98) { int op = 0; for (int q = 0; q < 4; q++) { if (q >= uNOpen) break; if (X > uOpen[q].x - 0.15 && X < uOpen[q].y + 0.15) op = q; } vec3 n2, Q2, Pw = vec3(X, w.y - y0, -W), col = roomHit(op, Pw, vec3(tn * gD.x, gD.y, tn * gD.z), 0.5 * tw * length(gDY) + 1e-4, n2, Q2); vec4 rm = roomOf(op);
+      vec3 g = max(giRoom(n2, Q2), 0.25 * giRoom(vec3(0.0, 1.0, 0.0), vec3(0.5 * (rm.x + rm.y), 1.6, -W - 0.4 * rm.z))); add = col * roomLight(g, isBath(Q2)) * (1.0 - r.a); }
   } else { // the shelves: rows of books with a dark gap over each, and the boards
     float pit = uShelf2.y, v = P.y - uShelf.y, y = v - floor(v / pit) * pit, w = smoothstep(0.4, 1.0, 2.0 * fy / pit), g = mix(cov(y, fy, 0.36, pit - 0.02), 0.17, w), S = abs(gD.x / gD.z); c = mix(vec3(0.74, 0.715, 0.665) * mix(1.0, 1.10, clamp(S * 0.05, 0.0, 1.0)), vec3(0.16), g); if (uEmD.z > 0.5) c = mix(c, vec3(0.50, 0.50, 0.49), emShare(vec2(q.x / L, k + uEmD.w + P.y / H), vec2(max(0.5 * length(vec2(gx.x, gy.x)) / L, 1e-4), max(fy / H, 1e-3))));      // after the last book: empty shelves
     if (v < 0.0 || v > pit * uShelf2.x) c = vec3(0.6); vec2 sc = vec2(uPBay.y, uPBay.w); vec4 r = stop ? pic(tBay, vec2(1.524, P.y - uPBay.z) * sc, vec2(0.0, a.y) * sc, vec2(0.0, b.y) * sc) : pic(tBay, vec2(x - uShelf.z, P.y - uPBay.z) * sc, a * sc, b * sc); c = mix(c, r.rgb, r.a);
@@ -4396,6 +4419,15 @@ function farSource(src, defs) {
   }
   return out.join('\n');
 }
+// functions, constants and uniforms of the shared pieces that a shader never uses are not given to the driver (the simple view is compiled at once, on every device: no more of it than it needs)
+function farUsed(src) {
+  for (let found = true; found;) { found = false; const re = /^(?:float|int|bool|void|[biu]?vec[234]|mat[234]) (\w+)\s*\([^;{]*\)\s*\{/gm;
+    for (let m; (m = re.exec(src));) { if (m[1] === 'main') continue; let j = m.index + m[0].length, d = 1; for (; j < src.length && d; j++) d += src[j] === '{' ? 1 : src[j] === '}' ? -1 : 0; const rest = src.slice(0, m.index) + src.slice(j); if (!new RegExp('\\b' + m[1] + '\\s*\\(').test(rest)) { src = rest; found = true; break; } } }
+  const once = n => (src.match(new RegExp('\\b' + n + '\\b', 'g')) || []).length < 2;
+  src = src.replace(/^#define (\w+)\b.*[^\\\n]\n/gm, (line, n) => once(n) ? '' : line);
+  src = src.replace(/\buniform (\w+) ([\w, ]+);/g, (all, type, list) => { const kept = list.split(',').map(n => n.trim()).filter(n => !once(n)); return kept.length ? 'uniform ' + type + ' ' + kept.join(', ') + ';' : ''; });
+  return src;
+}
 function farMat(defs, u) { return new THREE.ShaderMaterial({ uniforms: u || FAR.U, vertexShader: FAR_VS, fragmentShader: farSource(FAR_FS, defs), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } }); }
 function farTabInit() { if (!FAR.t0) farTabMake(); return [FAR.tq, new THREE.Mesh(FAR.mesh.geometry, FAR.blurMat)]; }
 function farTable(now1) {
@@ -4451,7 +4483,7 @@ function* farSteps(ask) { // ask: at the start: the shaders for what follows are
     yield; FAR.mat = farMat({}); yield;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     FAR.lite = farMat({ FARLITE: '' }); yield;      // the same without what is only seen zoomed in, at the ends of the library or mirrored in the floor: half the work for the driver
-    FAR.easy = new THREE.ShaderMaterial({ uniforms: FAR.U, vertexShader: FAR_VS, fragmentShader: farSource(FAR_EASY_FS, {}), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } });   // stands in until the driver has finished the real one (farFull)
+    FAR.easy = new THREE.ShaderMaterial({ uniforms: FAR.U, vertexShader: FAR_VS, fragmentShader: farUsed(farSource(FAR_EASY_FS, {})), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } });   // stands in until the driver has finished the real one (farFull)
     FAR.mesh = new THREE.Mesh(geo, FAR.easy); FAR.mesh.frustumCulled = false; FAR.mesh.renderOrder = -10; FAR.mesh.raycast = () => { }; FAR.mesh.userData.far = true;
     const v = new THREE.Vector2(), U = FAR.U;
     FAR.mesh.onBeforeRender = (r, sc, cam) => {
@@ -11193,7 +11225,7 @@ const SK = { on: false, list: false, q: '', n: 0, parts: [], cur: -1, from: null
   const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
   $('reader').insertAdjacentHTML('beforeend', `<div id="rSeek" class="hidden" role="search" aria-label="Search in this book"><div id="skBar"><div class="a">${ic('find')}<input id="skIn" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search in this book" aria-label="Search in this book"><button type="button" id="skX" aria-label="Close the search">${ic('close')}</button></div>
 <div class="b"><button type="button" id="skBack" class="hidden"></button><span id="skN" role="status"></span><button type="button" id="skL" aria-expanded="false" aria-controls="skBox">List</button><button type="button" id="skUp" aria-label="Previous place">${ic('up')}</button><button type="button" id="skDn" aria-label="Next place">${ic('down')}</button></div></div>
-<div id="skBox" class="hidden"><div id="skOpt"><button type="button" id="skExact" aria-pressed="false">Exact letters</button><button type="button" id="skWords" aria-pressed="false">Whole words</button><button type="button" id="skAll" aria-pressed="false">All volumes</button></div><div id="skOut" tabindex="-1"><div id="skRows"></div></div></div></div>`);
+<div id="skBox" class="hidden"><div id="skWord" class="hidden" aria-live="polite"></div><div id="skOpt"><button type="button" id="skExact" aria-pressed="false">Exact letters</button><button type="button" id="skWords" aria-pressed="false">Whole words</button><button type="button" id="skAll" aria-pressed="false">All volumes</button></div><div id="skOut" tabindex="-1"><div id="skRows"></div></div></div></div>`);
   $('whole').insertAdjacentHTML('beforeend', '<canvas id="wbHits" aria-hidden="true"></canvas>');
 }
 const skEl = $('rSeek'), skCount = n => BM.fmtInt(n) + (n === 1 ? ' place' : ' places');
@@ -11332,6 +11364,32 @@ function skClean() { SK.ver++; skStrip($('flowText'), 'sk'); $('flowText').query
 function skAgain() { if (st.book) { skClean(); skDraw(); } }
 
 // ---------- the line, the list ----------
+// ---------- in a dictionary: the word's own entry, looked for in all of its volumes ----------
+// The places that are counted are those of the open volume (to search the text of them all, every volume would have to be fetched). Where the word itself stands is looked up, which takes a
+// few small files, and said in a line over the list; a tap on it, or Enter, opens that volume at the word
+const skWordOf = b => skDict(b) && typeof DICT !== 'undefined' && DICT.canOpen && DICT.canOpen(b.fb.code) ? b.fb.code : null;
+function skWordShow() {
+  const w = SK.dw, el = $('skWord'); el.classList.toggle('hidden', !w); if (!w) { el.innerHTML = ''; return; }
+  const where = w.v && (w.state === 'here' ? 'This volume' : (w.v.ed === 'c' ? 'Common words, volume ' : 'Volume ') + w.v.k + ' of ' + w.v.of);
+  el.innerHTML = w.v ? `<button type="button" id="skWordGo"><b>${esc(w.v.word)}</b><span>${where}</span><i>Open</i></button>` : `<p>${esc(w.say)}</p>`;
+}
+async function skWordFind(b, text) { // once for a text, a little after the typing stops
+  const code = skWordOf(b), t = text.trim(), sig = code ? code + '|' + b.fb.id + '|' + t : ''; if (!code || !t) { SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); return; } if (sig === SK.dsig) return SK.dp;
+  SK.dsig = sig; SK.dw = null; skWordShow(); const on = () => SK.on && SK.dsig === sig && st.book === b;
+  return SK.dp = (async () => {
+    await new Promise(r => setTimeout(r, 350)); if (!on()) return; let w;
+    try {
+      const a = await DICT.look(t, code), v = a.state === 'ok' ? await DICT.volOf(code, t, a, /-v\d+$/.test(b.fb.id) ? 'v' : '') : null;
+      w = v ? { state: v.id === b.fb.id ? 'here' : 'there', v } : a.state === 'none' ? { state: 'none', say: '\u201c' + t + '\u201d is in no volume of the ' + a.name + ' dictionary.' + (a.near.length ? ' Alike: ' + a.near.slice(0, 5).join(', ') + '.' : '') }
+        : { state: 'away', say: a.say || '\u201c' + t + '\u201d is in the dictionary, but it has no place in a volume.' };
+    } catch (e) { w = { state: 'away', say: 'The other volumes could not be looked at: the net cannot be reached.' }; }
+    if (!on()) return; if (w.state === 'away') SK.dsig = ''; SK.dw = w; skWordShow(); skPaint(); skFit(); skRows();
+  })();
+}
+async function skWordGo() { // the volume with the word, opened at it; one tap leads back
+  const w = SK.dw, b = st.book; if (!w || !w.v || !b) return; const p = readerPage(b), at = RV.on ? Object.assign({ flow: 1, sec: RV.sec }, flowAt(paperTop() + 4)) : {}, trail = (b.trail || []).slice(), code = b.fb.code;
+  skClose(); if (await DICT.open(code, w.v.word, w.v.ed) && st.book && st.book !== b) { st.book.trail.push(Object.assign({ book: b, trail, p }, at)); trailShow(); }
+}
 const skVols = b => b.set && !b.set.dict && b.set.vols.length > 1 ? b.set.vols : null;
 function skOpen(text) {
   const b = st.book; if (!b || SK.moving) return; if (navStack[navStack.length - 1] !== 'reader') { if (!navStack.includes('reader')) return; while (navStack[navStack.length - 1] !== 'reader') goBack(); }
@@ -11343,13 +11401,13 @@ function skHead(on) { // the head under the line is made as high as the line, so
   const h = $('reader').querySelector('.sh-head'), was = h.offsetHeight; h.style.minHeight = on ? $('skBar').offsetHeight - 3 + 'px' : ''; const d = h.offsetHeight - was; if (!d) return; if (RV.on) flowEl.scrollTop += d; else fitPage(); if (SP.on) spreadFit();
 }
 function skClose() { // the marks go; where he is now stays, with "Back to page ..." if he has moved
-  if (!SK.on) return; SK.on = false; SK.sig = ''; SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; const b = st.book, o = SK.from; SK.from = null; if (o && b && readerPage(b) === o.p && b.trail[b.trail.length - 1] === o.t) b.trail.pop();   // he is on that page: nothing to go back to
+  if (!SK.on) return; SK.on = false; SK.sig = SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); SK.seq++; clearTimeout(SK.wait); SK.n = 0; SK.parts = []; SK.busy = false; if (document.activeElement && skEl.contains(document.activeElement)) document.activeElement.blur(); skHead(false); skEl.classList.add('hidden'); $('reader').classList.remove('seek'); skList(false); skClean(); SK.q = ''; SK.here = SK.cur = -1; const b = st.book, o = SK.from; SK.from = null; if (o && b && readerPage(b) === o.p && b.trail[b.trail.length - 1] === o.t) b.trail.pop();   // he is on that page: nothing to go back to
   if (b) { b.skQ = $('skIn').value; b.sk = null; } $('skIn').value = ''; if (!SK.moving) call('seekEnd', {}).catch(() => { }); if (st.book) trailShow();
 }
 function skBackKey() { if (!SK.on) return false; if (SK.list && SK.cur >= 0) skList(false); else skClose(); return true; }   // Esc, and the phone's back button (play.js, goBack): first the list, then the search
-function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; skClean(); skPaint(); skRows(); }
+function skNone() { SK.seq++; SK.sig = ''; SK.n = 0; SK.parts = []; SK.q = ''; SK.cur = SK.here = -1; SK.busy = false; SK.dsig = ''; SK.dw = SK.dp = null; skWordShow(); skClean(); skPaint(); skRows(); }
 function skPaint() {
-  const n = SK.n, more = SK.busy ? '\u2026' : ''; $('skN').textContent = !SK.q ? '' : SK.cur >= 0 ? BM.fmtInt(SK.cur + 1) + ' of ' + BM.fmtInt(n) + more : n ? skCount(n) + more : SK.busy ? 'Looking\u2026' : 'Not here'; $('skUp').disabled = $('skDn').disabled = !n; $('skL').disabled = false;
+  const n = SK.n, more = SK.busy ? '\u2026' : ''; $('skN').textContent = !SK.q ? '' : SK.cur >= 0 ? BM.fmtInt(SK.cur + 1) + ' of ' + BM.fmtInt(n) + more : n ? skCount(n) + more : SK.busy ? 'Looking\u2026' : !SK.dw ? 'Not here' : SK.dw.state === 'there' ? 'In volume ' + SK.dw.v.k : SK.dw.state === 'none' ? 'In no volume' : 'Not here'; $('skUp').disabled = $('skDn').disabled = !n; $('skL').disabled = false;
   const o = SK.from; $('skBack').classList.toggle('hidden', !o); if (o) { $('skBack').innerHTML = '<svg class="i"><use href="#i-back"/></svg>Page ' + (o.p + 1); $('skBack').setAttribute('aria-label', 'Back to page ' + (o.p + 1)); }
   for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) { $(id).classList.toggle('on', SK[k]); $(id).setAttribute('aria-pressed', SK[k]); }
 }
@@ -11370,12 +11428,13 @@ function skSnip(h) {
 function skFar(h) { const p = h.part, A = p.want || (p.want = []); if (p.snip === null || A.includes(h.i)) return; A.push(h.i); if (A.length > 1) return; setTimeout(async () => { const I = p.want.slice(), r = await call('seek', { key: p.key, around: I.map(i => [p.hits[2 * i], p.hits[2 * i + 1]]) }).catch(() => ({})); if (r.snip) I.forEach((i, n) => { p.snip[i] = r.snip[n]; }); p.want = []; if (r.snip && SK.parts.includes(p)) skRows(); }, 40); }
 function skRows() { // only the rows on the screen are there
   const box = $('skRows'), out = $('skOut'); if (!SK.list) return;
-  if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
+  if (!SK.n) { box.style.height = ''; box.innerHTML = !SK.q ? '<p>Capitals, accents and line ends make no difference.</p>' : SK.busy ? '<p>Looking\u2026</p>' : SK.none ? `<p>${esc(SK.none)}</p>` : `<p>Not in ${st.book && skDict(st.book) ? 'the text of this volume' : SK.all ? 'these volumes' : 'this book'}. Another one has it.</p><button type="button" id="skFinder">Find that book</button>`; return; }
   const R = SK.ROW, a = Math.max(0, Math.floor(out.scrollTop / R) - 4), z = Math.min(SK.n, Math.ceil((out.scrollTop + out.clientHeight) / R) + 4), raw = !(st.book && st.book.fb); box.style.height = SK.n * R + 'px'; let h = '';
   for (let i = a; i < z; i++) { const q = skAt(i), [x, y, w] = skSnip(q), v = SK.all ? 'Vol. ' + (q.part.k + 1) + ', ' : ''; let before = x.length > 26 ? x.slice(-26) : x; if (before !== x) before = '\u2026' + (raw ? before : before.replace(/^\S{0,9}\s/, '')); const after = w.length < 110 ? w : (raw ? w : w.replace(/\s\S*$/, '')) + '\u2026'; h += `<button type="button" data-i="${i}" class="${i === SK.cur ? 'on' : ''}" style="top:${i * R}px"><span class="t${raw ? ' raw' : ''}">${esc(before)}<b>${esc(y)}</b>${esc(after)}</span><span class="p">${v}p. ${Math.floor(q.s / BM.PAGE) + 1}</span></button>`; }
   box.innerHTML = h;
 }
 $('skOut').addEventListener('scroll', skRows, { passive: true });
+$('skWord').onclick = e => { if (e.target.closest('#skWordGo')) { $('skIn').blur(); skWordGo(); } };
 $('skRows').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'skFinder') { const q = $('skIn').value; skClose(); $('fText').value = q; openSheet('finder'); return; } $('skIn').blur(); skGo(+b.dataset.i); };
 
 // ---------- the search itself ----------
@@ -11383,7 +11442,7 @@ function skRun(ms) { clearTimeout(SK.wait); SK.wait = setTimeout(skNow, ms); }
 async function skNow() {
   const b = st.book, text = $('skIn').value, sig = [text, SK.exact, SK.words, SK.all, SK.k].join('|'); if (sig === SK.sig && SK.q) return;   // the same again: what is found stays, and the place he is at
   const me = ++SK.seq, on = () => SK.on && me === SK.seq && st.book === b; if (!SK.on || !b) return; if (!text.trim()) { skNone(); return; }
-  SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
+  skWordFind(b, text); SK.q = text; SK.sig = sig; SK.busy = true; const t0 = performance.now(), vols = SK.all && skVols(b), k0 = SK.k; let parts = [];
   const put = () => { if (!on()) return false; SK.parts = parts; SK.n = parts.reduce((n, p) => n + p.hits.length / 2, 0); SK.cur = SK.here = -1; if (SK.n) { skAgain(); } else skClean(); skPaint(); $('skOut').scrollTop = 0; skRows(); return true; };
   try {
     const cant = frontCant(text).filter(c => /[\p{L}\p{N}]/u.test(c)), H = cant.length ? (await skReady(b), skReal(b, text)) : (await skAsk(b, text)).hits; if (!on()) return; SK.none = cant.length && !H.length ? 'This library has no letter for ' + cant.slice(0, 4).join(' ') + '. On its pages it stands as a question mark.' : '';
@@ -11406,7 +11465,7 @@ async function skVolume(b, k, text) { // another volume of the same set: a found
 }
 // the next place after the page he reads: where the arrows begin
 function skNear() { const H = skHits(), me = SK.parts.find(x => x.k === SK.k); if (!H || !H.length) return 0; const p = readerPage(st.book) * BM.PAGE, i = skFind(H.length / 2, m => H[2 * m] < p); return skIndex(me, i < H.length / 2 ? i : 0); }
-function skStep(d) { if (!SK.n) return; skGo(SK.cur >= 0 ? (SK.cur + d + SK.n) % SK.n : d > 0 ? skNear() : (skNear() - 1 + SK.n) % SK.n); }
+function skStep(d) { if (!SK.n) { if (SK.dw && SK.dw.state === 'there') skWordGo(); return; } skGo(SK.cur >= 0 ? (SK.cur + d + SK.n) % SK.n : d > 0 ? skNear() : (skNear() - 1 + SK.n) % SK.n); }
 async function skGo(i) {
   const h = skAt(i), b = st.book; if (!h || !b) return; if (h.part.k !== SK.k) { skMove(h, i); return; }
   if (!SK.from) skLeave(b); SK.cur = i; SK.here = h.i; skList(false); skPaint(); skShow(h.s);
@@ -11442,7 +11501,7 @@ $('skIn').oninput = () => { if (!SK.list) skList(true); skRun(SK.all ? 450 : 110
 for (const [id, k] of [['skExact', 'exact'], ['skWords', 'words'], ['skAll', 'all']]) $(id).onclick = () => { SK[k] = !SK[k]; if (k !== 'all') LS.set('seek', { exact: SK.exact, words: SK.words }); skPaint(); skRun(0); };
 Object.assign(SK, LS.get('seek', {}));
 $('skIn').onkeydown = e => {
-  if (e.key === 'Enter') { e.preventDefault(); if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else if (SK.q !== $('skIn').value) { clearTimeout(SK.wait); skNow().then(() => skStep(1)); } else skStep(e.shiftKey ? -1 : 1); }   // a phone: the keyboard goes, the list has the whole screen
+  if (e.key === 'Enter') { e.preventDefault(); const text = $('skIn').value, b = st.book; if (b && skWordOf(b)) { clearTimeout(SK.wait); skNow().then(() => SK.dp).then(() => { if (!SK.on || st.book !== b || $('skIn').value !== text) return; if (SK.dw && SK.dw.state === 'there') { $('skIn').blur(); skWordGo(); } else if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else skStep(e.shiftKey ? -1 : 1); }); } else if (matchMedia('(hover:none),(pointer:coarse)').matches) $('skIn').blur(); else if (SK.q !== $('skIn').value) { clearTimeout(SK.wait); skNow().then(() => skStep(1)); } else skStep(e.shiftKey ? -1 : 1); }   // a phone: the keyboard goes, the list has the whole screen
   else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skBackKey(); }
 };
 // Ctrl+F belongs to the search only while a book is open (or in your hands, in immersive mode); everywhere else it is the browser's own
@@ -12638,8 +12697,8 @@ const BabelDict = (function () {
   }
   const was = [$('rPrevVol').onclick, $('rNextVol').onclick], turn = (d, i) => e => { const x = st.book && st.book.set; return x && x.dict ? read(x.dict[0], x.dict[1], x.k + 1 + d, { start: true }) : was[i](e); }; $('rNextVol').onclick = turn(1, 1); $('rPrevVol').onclick = turn(-1, 0);
   DICT.canOpen = c => full() && !away() && !!of(c);
-  DICT.open = async (code, word) => {
-    if (!DICT.canOpen(code)) return false; let w; try { w = await withWork('Looking for the word\u2026', () => DICT.where(code, word), 60000); } catch (e) { if (!e.cancelled) toast('The dictionary could not be opened: ' + e.message, 4000); return false; } if (!w) return false;
+  DICT.open = async (code, word, ed) => {
+    if (!DICT.canOpen(code)) return false; let w; try { w = await withWork('Looking for the word\u2026', () => DICT.where(code, word, ed), 60000); } catch (e) { if (!e.cancelled) toast('The dictionary could not be opened: ' + e.message, 4000); return false; } if (!w) return false;
     const d = DICT.item(w.id).dict; if (!await read(code, d.ed, d.k, { page: w.page })) return false; const b = st.book; b.runs = [w.run];
     if (RV.on) { const F = flowMake(b.fb), i = F.blocks.findIndex(x => x.a === w.i); if (i >= 0) { flowSure(secOf(F, i), i); flowTo(i, 0); const x = flowBlock(i); if (x) x.classList.add('dc-hit'); } } else showPage(w.page); return true;
   };
@@ -13605,8 +13664,14 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     if (galFrom && galFrom.change && !src.change) for (const k of ['change', 'old', 'painter', 'at']) src[k] = galFrom[k];   // made smaller while it was being changed: it still takes the old one's place
     gal = src; galTurn++; const up = galUp() && !src.here; $('pgPic').innerHTML = '';
     $('pgTitle').value = String(src.title || 'Untitled').slice(0, 40); $('pgName').value = src.painter != null ? src.painter : LS.get('painter', ''); $('pgWhat').textContent = (src.change === 'shared' ? 'It takes the place of the old one, on everybody\u2019s wall. ' : '') + src.what;
-    $('pgSend').textContent = src.change ? 'Hang it like this' : up ? 'Hang it' : 'Hang it in my lobby'; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = !!src.limit; $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(src.limit && src.limit.label, src.limit && src.limit.fix);
+    src.send = src.change ? 'Hang it like this' : up ? 'Hang it' : 'Hang it in my lobby'; $('pgSend').textContent = src.limit ? src.limit.label : src.send; $('pgSend').classList.remove('hidden'); $('pgSend').disabled = false; $('pgMsg').textContent = src.limit ? src.limit.msg : ''; galFix(null);   // what does not fit is made to fit by the same one press
     if (navStack[navStack.length - 1] !== 'paintGal') openSheet('paintGal'); $('paintGal').querySelector('.sh-body').scrollTop = 0; hangOpen(src);
+  }
+  // said before anything is pressed: a GIF that will not fit the gallery whole. Worked out here, nothing is sent
+  async function galKnow() {
+    const src = gal, turn = galTurn, ver = HV.ver; if (!HV.on || HV.sending || src !== HV.src || !src.pic || src.pic.n < 2 || !galUp() || src.here) return;
+    const out = await hangFinal(src, () => { }).catch(() => null); if (!out || turn !== galTurn || ver !== HV.ver || HV.sending || !HV.on) return;
+    const was = HV.known && HV.known.L; HV.known = { src, ver, L: out.limit }; if (out.limit) { $('pgSend').textContent = out.limit.label; $('pgMsg').textContent = out.limit.msg; } else if (was && $('pgMsg').textContent === was.msg) { $('pgMsg').textContent = ''; $('pgSend').textContent = src.send; }
   }
   function galFix(label, act, quiet) { // quiet: no word that something is being changed
     const b = $('pgFix'); b.classList.toggle('hidden', !label); b.textContent = label || ''; b.onclick = act ? async () => { b.disabled = true; if (!quiet) $('pgMsg').textContent = 'Changing it\u2026'; galFrom = gal; try { await act(); } catch (e) { $('pgMsg').textContent = 'That did not work: ' + e.message + '.'; } galFrom = null; b.disabled = false; } : null; }
@@ -13624,7 +13689,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
     return {
       title: name, here: o.here, el: () => pictureCanvas(s).c, across: s.nx, down: s.ny, what, max,
       pic: { kind: 'letters', n: 1, nx: s.nx, ny: s.ny, at: (k, x, y) => charOf(s, x, y) - 32 }, build: async c => again(c.frames[0], c.gx, c.gy),
-      limit: size > max ? { msg: up ? 'The gallery takes at most ' + GAL_MAX + ' pages; this one has ' + size + '.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall; this one has ' + size + '.', label: 'Shrink it to one page', fix: async () => { const cols = s.nx * PC, lines = s.ny * PL, chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = charOf(s, x, y); const r = PT.shrink({ w: cols, h: lines, chars, changed: 0 }); galOpen(again(r.chars, 1, 1)); } } : null,
+      limit: size > max ? { msg: up ? 'The gallery takes at most ' + GAL_MAX + ' pages; this one has ' + size + '.' : 'This device can keep at most ' + HANG_MAX + ' pages on its wall; this one has ' + size + '.', label: 'Hang it shrunk to one page', did: 'Shrunk to one page to fit.', fix: async () => { const cols = s.nx * PC, lines = s.ny * PL, chars = new Uint8Array(cols * lines); for (let y = 0; y < lines; y++) for (let x = 0; x < cols; x++) chars[y * cols + x] = charOf(s, x, y); const r = PT.shrink({ w: cols, h: lines, chars, changed: 0 }); galOpen(again(r.chars, 1, 1)); } } : null,
       hang() { const q = wallPreview((x, y) => charOf(s, x, y) - 32, s.nx, s.ny, this.style); return { across: s.nx, down: s.ny, width: q.width, height: q.height, preview: q.preview }; },
       local: async hang => { const id = o.id || 'me' + Date.now().toString(36); return wallHang(Object.assign({ rows: rows(), id }, hang)) && id; },
       code: async () => { const b = await book(); if (!b) return null; const p = await sharePlan(b); if (p.code) return p.code; try { return await shareStore(p); } catch (e) { if (!p.spare) throw e; return p.spare; } },
@@ -13648,12 +13713,21 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   $('ptWGal').onclick = () => { if (shown && shownBook) galOpen(still(shown, shownName, shownBook)); };
   const galName = id => { if ($('paintGal').classList.contains('hv')) hvTab('plate'); $(id).focus({ preventScroll: true }); };   // what is wrong stands under this tab
   $('pgSend').onclick = async () => {
-    const btn = $('pgSend'), first = gal, turn = galTurn, msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !first) return;
+    const btn = $('pgSend'); let first = gal, turn = galTurn; const msg = t => { if (turn === galTurn) $('pgMsg').textContent = t; }; if (btn.disabled || !first) return;
     const name = $('pgTitle').value.replace(/\s+/g, ' ').trim(), painter = $('pgName').value.replace(/\s+/g, ' ').trim(), up = galUp() && !first.here; if (!name) { msg('Give it a title first.'); galName('pgTitle'); return; }
     if (up) { const t = galText(name, 40); if (t === '') { msg('Give it a title first.'); galName('pgTitle'); return; } if (t === null || galText(painter, 16) === null) { galName(t === null ? 'pgTitle' : 'pgName'); msg(galField(t === null ? 'title' : 'painter')); return; } }
     btn.disabled = true; hangBusy(true); galFix(null); msg('Getting it ready\u2026'); if (!first.change) LS.set('painter', painter); let done = false, id = '';
     try {
-      const src = await hangFinal(first, msg), was = LOB.on ? WALL.list[HV.i] : null; if (turn !== galTurn) return; if (src.limit) { msg(src.limit.msg); galFix(src.limit.label, src.limit.fix); return; }
+      let src, did = '';
+      for (let i = 0; ; i++) {   // one press: what does not fit is made smaller here, and goes on
+        let L = first.limit && (!first.pic || HV.on && HV.P.gx * HV.P.gy > first.max) ? first.limit : null;
+        if (!L) { src = await hangFinal(first, msg); if (turn !== galTurn) return; L = src.limit; if (!L) break; }
+        if (i >= 4) { msg(L.msg); return; }
+        msg('Making it fit\u2026'); did = L.did || ''; const set = HV.on && Object.assign({}, HV.S); galFrom = first; try { await L.fix(); } finally { galFrom = null; }
+        if (gal === first) { msg(L.msg); return; }   // nothing came of it
+        first = gal; turn = galTurn; $('pgTitle').value = name; $('pgName').value = painter; if (set && HV.on) { Object.assign(HV.S, set); hvChanged(); } btn.disabled = true; hangBusy(true); msg('Getting it ready\u2026');
+      }
+      const was = LOB.on ? WALL.list[HV.i] : null;
       const hang = Object.assign({ title: name, painter }, src.hang());
       if (!up) {
         if (!(id = await src.local(hang))) throw new Error('it could not be kept on this device');
@@ -13667,7 +13741,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
         if (j.status === 'shown' || old) wallFresh(old && WALL.page); if (j.id && hangKeys.find(j.id) && j.mine) id = j.id;
         msg(j.status === 'refused' || j.status === 'hidden' ? 'This picture cannot hang here.' : j.mine === false && j.status === 'shown' ? hangKeys.find(j.id) ? 'This picture of yours hangs here already. Tap it to change how it hangs.' : 'Somebody hung this same picture before. It hangs once.' : old ? j.status === 'shown' ? 'It hangs like this now. Others see it within a minute.' : 'Sent. It is off the wall until the owner has looked at it. Then it hangs in its place again.' : j.status === 'shown' ? 'It hangs in the lobby now.' : 'Sent. It will hang in the lobby later.'); done = true;
       }
-      if (id) await hangKeep(id); if (id && first.old && first.old.id !== id) IDB.del('gal-src-' + first.old.id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent; hvEnd({ was, stay: !!first.old }); closeAll(); toast(t, 3500); }   // he stands before it
+      if (id) await hangKeep(id); if (id && first.old && first.old.id !== id) IDB.del('gal-src-' + first.old.id); if (done && HV.wall && turn === galTurn) { const t = $('pgMsg').textContent + (did ? ' ' + did : ''); hvEnd({ was, stay: !!first.old }); closeAll(); toast(t, 3500); }   // he stands before it
     } catch (e) { msg(e.quiet ? 'Not sent: the gallery does not answer. Try again; it will not hang twice.' : 'Not sent: ' + (e.message || 'something went wrong') + '.'); }
     finally { hangBusy(false); if (turn === galTurn) { btn.disabled = done; if (done && LOB.on) { btn.classList.add('hidden'); galFix('Back to the gallery', async () => closeAll(), true); } } }
   };
@@ -13701,7 +13775,7 @@ function paintLook(b) { PT.look(b); }   // the reader calls this when it shows a
   $('mPaint').onclick = $('fPaint').onclick;
 
   Object.assign(PT, {
-    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view, galShow: galOpen, galBook, galUp, galFix, galSource, galLetters
+    C, sheet, head, open, ready, makeView, surface, setChar, charOf, rowsOf, pageText, isBlank, pkey, offer, commit, unplace, bulk, lockAt, find, picture, setSize, wipe, glyphs, say, cover, whole, look, MAXPAGES, stats, view, galShow: galOpen, galBook, galUp, galFix, galKnow, galSource, galLetters
   });
   Object.defineProperties(PT, Object.getOwnPropertyDescriptors({   // looked up each time (Object.assign would copy what they are now: the sheet from before the kept drawing was read)
     get D() { return D; }, get title() { return title; }, set title(v) { title = String(v); touched = true; later(); }, get raw() { glyphs(); return raw; }, get dens() { return dens; }, get place() { return place; }, get found() { return found; }
@@ -13818,7 +13892,33 @@ const BabelStage = (() => {
     if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
   }
   
-  return { zoomWord: window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches ? 'turn the wheel' : 'pinch', tabs, tabRow, step, stepper, sizer, sizeHTML, mover, inkSel, inkTick, tuneHTML, tuner, typing, plural, MOST,  };
+  // The lists of these screens open large, in the page itself: beside the picture they fill what is free under the settings, else they lie over all above the buttons
+  function lists(sheet) {
+    let box = null, of = null;
+    const shut = focus => { if (!box) return; box.remove(); box = null; if (focus) of.focus(); };
+    function open(sel) {
+      shut(); of = sel; box = document.createElement('div'); box.className = 'lp-list'; box.setAttribute('role', 'listbox'); box.setAttribute('aria-label', sel.getAttribute('aria-label') || '');
+      for (const o of sel.options) { const b = document.createElement('button'), me = o.value === sel.value; b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', me); b.textContent = o.text; if (me) b.className = 'on'; b.disabled = o.disabled;
+        b.onclick = () => { shut(true); if (sel.value !== o.value) { sel.value = o.value; for (const k of ['input', 'change']) sel.dispatchEvent(new Event(k, { bubbles: true })); } }; box.appendChild(b); }
+      sheet.appendChild(box);
+      const all = sheet.getBoundingClientRect(), main = sheet.querySelector('.lp-main').getBoundingClientRect(), side = sheet.querySelector('.lp-side').getBoundingClientRect(), row = sel.closest('.lp-row').getBoundingClientRect(), bar = sheet.querySelector('.lp-bar').getBoundingClientRect();
+      const free = bar.top - row.bottom >= 160, top = free ? row.bottom + 4 : main.top, left = side.left, width = side.width;
+      Object.assign(box.style, { left: left - all.left - sheet.clientLeft + 'px', width: width + 'px', top: top - all.top - sheet.clientTop + 'px', height: bar.top - 4 - top + 'px' });
+      const on = box.querySelector('.on') || box.firstChild; if (on) { on.focus(); on.scrollIntoView({ block: 'nearest' }); }
+    }
+    const list = e => e.target.tagName === 'SELECT' && e.target.closest('.lp-main') ? e.target : null;
+    sheet.addEventListener('mousedown', e => { const s = list(e); if (s) { e.preventDefault(); s.focus(); open(s); } });
+    sheet.addEventListener('keydown', e => {
+      const s = list(e); if (s && ['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); open(s); return; }
+      if (!box || !box.contains(e.target)) return; e.stopPropagation();
+      const all = [...box.children], k = all.indexOf(e.target), to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: all.length - 1 }[e.key];
+      if (to !== undefined) { e.preventDefault(); const b = all[Math.max(0, Math.min(all.length - 1, to))]; b.focus(); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); shut(true); }
+    });
+    document.addEventListener('pointerdown', e => { if (box && !box.contains(e.target)) shut(); }, true);
+    window.addEventListener('resize', () => shut());
+    new MutationObserver(() => { if (sheet.classList.contains('hidden')) shut(); }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+  }
+  return { zoomWord: window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches ? 'turn the wheel' : 'pinch', tabs, tabRow, step, stepper, sizer, sizeHTML, mover, inkSel, inkTick, tuneHTML, tuner, typing, lists, plural, MOST,  };
 })();
 window.BabelStage = BabelStage;
 
@@ -14025,7 +14125,7 @@ window.BabelStage = BabelStage;
       } });
     if (!tabs.on && !img) tabs.set('photo'); UI.inkTick(); values(); pv.all(); 
   }
-  UI.typing($('paintPhoto'));
+  UI.typing($('paintPhoto')); UI.lists($('paintPhoto'));
   window.BabelPaint.forgetPhoto = () => { loads++; if (pic) LP.forget([pic.key]); img = src = pic = null; srcKey = ''; grid = [1, 1]; Object.assign(sight, { nx: 1, ny: 1, data: null }); size.own = false; tabs.set('photo'); mover.clear(); change(); values(); };   // Clear on the Paint screen
   $('ptPhoto').onclick = async () => { if (!img) { grid = [Math.min(ACROSS, P.D.nx), Math.min(ACROSS, P.D.ny)]; Object.assign(sight, { nx: grid[0], ny: grid[1], data: null }); } await open(); if (!img) $('phFile').click(); };
   $('phPick').onclick = () => $('phFile').click(); $('phCam').onclick = () => $('phShot').click();
@@ -14457,7 +14557,7 @@ const BabelFlip = (function () {
     if (!$('gfLook').options.length) $('gfLook').innerHTML = Object.keys(P.photoStyle.LOOKS).map(n => '<option>' + n + '</option>').join(''); UI.inkTick(); if (!G) hello();
     
   }
-  UI.typing($('gifSheet'));
+  UI.typing($('gifSheet')); UI.lists($('gifSheet'));
   $('gfLook').onchange = () => { S.look = $('gfLook').value; S.own = {}; changed(); }; $('gfInvert').onclick = () => { S.invert = !S.invert; changed(); };
   $('gfFit').onclick = () => mover.put({ fill: false, zoom: 1, x: 0, y: 0 }); $('gfFill').onclick = () => mover.put({ fill: true, zoom: 1, x: 0, y: 0 }); $('gfMid').onclick = () => mover.put({ x: 0, y: 0 }); $('gfUndo').onclick = () => mover.undo(); $('gfZoom').oninput = () => mover.slide('zoom', +$('gfZoom').value);
   $('gfSpeed').oninput = () => { S.speed = +$('gfSpeed').value; due = performance.now() + delayAt(cur); changed(false); };
@@ -14467,11 +14567,12 @@ const BabelFlip = (function () {
   $('gfView').querySelectorAll('button[data-see]').forEach(b => b.onclick = () => see(b.dataset.see === $('gfStage').dataset.see ? 'book' : b.dataset.see));
   $('gfGo').onclick = () => go(); $('gfGal').onclick = () => hang(); $('gfStop').onclick = () => { stop(); $('gfMsg').textContent = 'Cancelled.'; };
   $('gfPick').onclick = $('gfOther').onclick = () => $('gfFile').click();
-  $('gfFile').onchange = async () => { const f = $('gfFile').files[0]; $('gfFile').value = ''; if (!f) return; if (f.size > 30e6) { if (G) toast('That file is over 30 MB.'); else hello('That file is over 30 MB.'); return; } stop(); load(await f.arrayBuffer(), f.name); };
+  const take = async f => { if (f.size > 30e6) { if (G) toast('That file is over 30 MB.'); else hello('That file is over 30 MB.'); return; } stop(); load(await f.arrayBuffer(), f.name); };   // from the file button, or dropped (dropfile.js)
+  $('gfFile').onchange = () => { const f = $('gfFile').files[0]; $('gfFile').value = ''; if (f) take(f); };
   const door = document.createElement('button'); door.type = 'button'; door.id = 'ptGif'; door.textContent = 'GIF'; door.onclick = open; $('ptPhoto').after(door);
 
   const str = c => { let t = ''; for (let i = 0; i < c.length; i += PN) t += String.fromCharCode.apply(null, c.subarray(i, i + PN)); return t; };
-  Object.assign(window.BabelPaint, { gif: { open, load: async (buf, name) => { await open(); stop(); return load(buf, name); }, go, hang, from, settings: S, times, set: o => { Object.assign(S, o); changed(); }, mover, tabs, textOf: k => cache.has(k) ? str(cache.get(k)) : null, shownText: () => sight.data ? str(sight.data) : '', get preview() { return { frame: cur, shown: shownAt, fresh: shownGen === gen, playing, gen, ready: G ? ready() : 0, view, see: $('gfStage').dataset.see }; }, decode: buf => decode(buf, () => { }, () => true), get info() { return G && { frames: G.frames.length, delays: G.delays, via: G.via, count: count(), per: per(), pages: pages(), books: books(), busy }; }, get result() { return result; }, frame: i => G.frames[i] } });
+  Object.assign(window.BabelPaint, { gif: { open, take, load: async (buf, name) => { await open(); stop(); return load(buf, name); }, go, hang, from, settings: S, times, set: o => { Object.assign(S, o); changed(); }, mover, tabs, textOf: k => cache.has(k) ? str(cache.get(k)) : null, shownText: () => sight.data ? str(sight.data) : '', get preview() { return { frame: cur, shown: shownAt, fresh: shownGen === gen, playing, gen, ready: G ? ready() : 0, view, see: $('gfStage').dataset.see }; }, decode: buf => decode(buf, () => { }, () => true), get info() { return G && { frames: G.frames.length, delays: G.delays, via: G.via, count: count(), per: per(), pages: pages(), books: books(), busy }; }, get result() { return result; }, frame: i => G.frames[i] } });
 
   
 }
@@ -14546,8 +14647,9 @@ const BabelGal = (function () {
   async function make(text, meta, name, o) { // o.id: it takes the place of this one
     o = o || {}; const up = P.galUp() && !o.here, f = await film(text, meta), packed = await BabelShare.packEntry(BabelShare.FOUND, headOf(meta), text), per = meta.w * meta.h, mb = v => (v / 1e6).toFixed(1) + ' MB', next = async (t, m) => P.galShow(await make(t, m, name, o));
     let limit = null;
-    if (per > FRAME_PAGES) limit = { msg: 'A frame is ' + meta.w + ' x ' + meta.h + ' = ' + per + ' pages. The gallery takes at most ' + FRAME_PAGES + ' pages a frame.', label: 'Make the frames smaller', fix: o.shrink || (async () => { const s = await smaller(text, meta); await next(s.text, s.meta); }) };
-    else if (up && packed.length > ENTRY_MAX) { const n = Math.max(2, Math.min(meta.n - 1, Math.floor(meta.n * ENTRY_MAX * 0.95 / packed.length))); limit = { msg: 'Its books are ' + mb(packed.length) + ' even packed. The gallery takes at most ' + mb(ENTRY_MAX) + '.', label: meta.n > 2 ? 'Send ' + n + ' of its ' + meta.n + ' frames' : 'Make the frames smaller', fix: async () => { const s = meta.n > 2 ? fewer(text, meta, n) : await smaller(text, meta); await next(s.text, s.meta); } }; }
+    if (per > FRAME_PAGES) limit = { msg: 'A frame is ' + meta.w + ' x ' + meta.h + ' = ' + per + ' pages. The gallery takes at most ' + FRAME_PAGES + ' pages a frame.', label: 'Hang it with smaller frames', did: 'Its frames were made smaller to fit.', fix: o.shrink || (async () => { const s = await smaller(text, meta); await next(s.text, s.meta); }) };
+    else if (up && packed.length > ENTRY_MAX) {   // how a GIF too large for the store is made to fit is chosen here alone: frames are left out (of two or fewer: made smaller)
+      const n = Math.max(2, Math.min(meta.n - 1, Math.floor(meta.n * ENTRY_MAX * 0.95 / packed.length))); limit = { msg: 'The gallery takes at most ' + mb(ENTRY_MAX) + ' a picture; this one is ' + mb(packed.length) + ' packed. ' + (meta.n > 2 ? 'So only ' + n + ' of its ' + meta.n + ' frames are kept, spread evenly, each shown longer: it runs as long, less smoothly. With fewer pages a frame more of them fit.' : 'So its frames are made smaller, one page each.'), label: meta.n > 2 ? 'Hang it with ' + n + ' of ' + meta.n + ' frames' : 'Hang it with smaller frames', did: meta.n > 2 ? n + ' of its ' + meta.n + ' frames, to fit.' : 'Its frames were made smaller to fit.', fix: async () => { const s = meta.n > 2 ? fewer(text, meta, n) : await smaller(text, meta); await next(s.text, s.meta); } }; }
     return {
       title: name, here: o.here, limit, el: () => moving(f), across: meta.w, down: meta.h, max: FRAME_PAGES, what: GIFSAYS(up, meta.n),
       pic: limit ? null : { kind: 'letters', n: meta.n, nx: meta.w, ny: meta.h, at: (k, x, y) => lettersAt(text, meta.w, meta.h, k)(x, y), times: meta.d }, build: async c => make(await textOf(c.frames), { w: c.gx, h: c.gy, n: meta.n, d: meta.d }, name, o),
@@ -14598,6 +14700,42 @@ const BabelGal = (function () {
   return { send, make, source, lettersOf, flip, kept, choose, film, filmPack, filmRead, shotAt, filmPlan, fewer };
 })();
 window.BabelGal = BabelGal;
+
+// A picture dragged in from the computer: taken where a photo or GIF can be chosen for drawing, as if chosen with the button there.
+// Nowhere does a dropped file or link make the browser leave the page.
+(function () {
+  const P = window.BabelPaint, HERE = ['paint', 'paintPaste', 'paintPhoto', 'gifSheet', 'hangSheet'];
+  const veil = document.createElement('div'); veil.id = 'dropVeil'; veil.className = 'hidden'; veil.textContent = 'Drop the picture here'; document.body.appendChild(veil);
+  document.head.insertAdjacentHTML('beforeend', '<style>#dropVeil{position:fixed;inset:10px;z-index:99;pointer-events:none;display:flex;align-items:center;justify-content:center;border:3px dashed var(--brass);border-radius:10px;background:rgba(255,250,238,.9);color:#2a2118;font:500 22px/1.3 var(--cond);text-align:center}#dropVeil.hidden{display:none}</style>');
+  const inGallery = () => !navStack.length && !!$('bHang') && getComputedStyle($('bHang')).display !== 'none';   // standing there, where "Hang your own" is offered
+  const takes = () => HERE.includes(navStack[navStack.length - 1]) || inGallery();
+  let inside = false, off = 0;   // inside: what is dragged comes from this page itself
+  const hide = () => { clearTimeout(off); veil.classList.add('hidden'); };
+  const outside = e => !inside && !!e.dataTransfer && [...e.dataTransfer.types].some(t => t === 'Files' || t === 'text/uri-list');
+  window.addEventListener('dragstart', () => { inside = true; }); window.addEventListener('dragend', () => { inside = false; });
+  function over(e) {
+    if (!outside(e)) return; const files = [...e.dataTransfer.types].includes('Files');
+    if (!files && e.target.closest && e.target.closest('input, textarea')) return;   // a link dragged into a field is text
+    e.preventDefault(); const yes = files && takes(); e.dataTransfer.dropEffect = yes ? 'copy' : 'none';
+    if (!yes) { hide(); return; }
+    veil.classList.remove('hidden'); clearTimeout(off); off = setTimeout(hide, 300);   // dragover keeps coming while the file is over the page
+  }
+  window.addEventListener('dragenter', over); window.addEventListener('dragover', over);
+  window.addEventListener('drop', e => {
+    hide(); if (!outside(e)) return; const list = [...e.dataTransfer.files];
+    if (!list.length && e.target.closest && e.target.closest('input, textarea')) return;
+    e.preventDefault(); if (list.length && takes()) give(list.find(f => f.type.startsWith('image/')) || list[0]);
+  });
+  async function give(f) {
+    const gif = /^GIF8/.test(await f.slice(0, 4).text());
+    if (!gif && !f.type.startsWith('image/')) { toast('That is not a picture.'); return; }
+    const top = navStack[navStack.length - 1];
+    if (top === 'hangSheet' || !top) { closeAll(); await P.open(true); }
+    else if (top === 'paintPaste' || top === (gif ? 'paintPhoto' : 'gifSheet')) goBack();
+    if (!gif) return P.photo(f);
+    await P.gif.open(); await P.gif.take(f);
+  }
+})();
 
 // =====================================================================
 // The rule board beside the clock, in every rest area alike. What stands on it is written by the site owner (the store: servers/share,
@@ -17805,7 +17943,7 @@ const hvReady = () => HV.pic && HV.made && HV.made.ver === HV.ver && (HV.pic.n =
 // ---------- a change of anything ----------
 function hvChanged(still) { // still: only the frame or the edge, the letters stay
   hvClamp(); const was = HV.P; HV.P = hvPlan(); HV.dirty = true; hvShow(); const same = was && HV.made && HV.made.ver === HV.ver && still && was.bare === HV.P.bare && was.gx === HV.P.gx && was.gy === HV.P.gy && was.R.every((v, i) => Math.abs(v - HV.P.R[i]) < 1e-6); if (same && HV.pic.n > 1) return;
-  if (!same) { HV.ver++; HV.still = null; if (HV.pic.n > 1) HV.shots = []; } hvMake.job++; clearTimeout(HV.later); HV.later = setTimeout(hvMakeAll, HV.held ? 260 : 120);
+  if (!same) { HV.ver++; HV.still = null; if (HV.pic.n > 1) HV.shots = []; } hvMake.job++; clearTimeout(HV.later); HV.later = setTimeout(() => hvMakeAll().then(() => PT.galKnow()), HV.held ? 260 : 120);   // when the frames are letters: does it fit the gallery?
 }
 function hvClamp() {
   const S = HV.S, p = HV.pic, L = p.kind === 'letters'; S.zoom = Math.max(L ? Math.max(p.nx, p.ny) / 20 : 0.3, Math.min(L ? Math.max(p.nx, p.ny) : 8, S.zoom)); if (L && Math.abs(Math.max(p.nx, p.ny) / hvAcross() - 1) < 1e-9) S.zoom = 1;
@@ -17831,7 +17969,7 @@ function hvShow() {
   $('hvSays').textContent = hvSays(P); hvLimit();
 }
 function hvLimit() { // too many pages for the wall?
-  const P = HV.P, max = HV.src.max || 400, over = P.gx * P.gy > max, L = HV.src.limit; if (!HV.sending && !HV.over !== !over) { HV.over = over; hvTell(over ? L ? L.msg : 'That is ' + P.gx * P.gy + ' pages. At most ' + max + ' can hang here.' : ''); PT.galFix(over && L && L.label, over && L ? async () => { hvTell('Changing it\u2026'); await L.fix(); } : null); } $('pgSend').disabled = over || HV.sending;
+  const P = HV.P, max = HV.src.max || 400, over = P.gx * P.gy > max, L = HV.src.limit; if (!HV.sending && !HV.over !== !over) { HV.over = over; hvTell(over ? L ? L.msg : 'That is ' + P.gx * P.gy + ' pages. At most ' + max + ' can hang here.' : ''); const K = HV.known && HV.known.src === HV.src && HV.known.ver === HV.ver ? HV.known.L : null; if (!HV.sending) $('pgSend').textContent = over && L ? L.label : K ? K.label : HV.src.send; } $('pgSend').disabled = over && !L || HV.sending;
 }
 function hvPlate() { // title and name on the plate, live
   const t = $('pgTitle').value.replace(/\s+/g, ' ').trim(), n = $('pgName').value.replace(/\s+/g, ' ').trim(); HV.draft = Object.assign(HV.draft || {}, { title: t, painter: n, mine: !PT.galUp() || !!HV.src.here }); const [a, b] = wallPlate(HV.draft), e = $('hvPlateT'); if (e) { e.textContent = a; $('hvPlateN').textContent = b; }

@@ -339,8 +339,9 @@ const FAR_ROOM = `
 uniform vec4 uOpen[4]; uniform vec4 uRoom[4]; uniform int uNOpen; uniform vec4 uBed[8]; uniform float uBedTop; uniform int uNBed;
 uniform vec3 cRoomWall, cRoomFloor, cRoomCeil, cBed, cBlanket;
 uniform vec4 uFli; uniform float uFliH;      // the first flight of the stairs: x from, to, depth from, to, and its rise
+vec4 roomOf(int i) { return i == 1 ? uRoom[1] : i == 2 ? uRoom[2] : i == 3 ? uRoom[3] : uRoom[0]; }
 vec3 roomHit(int i, vec3 P, vec3 D, float f, out vec3 n, out vec3 Q) {
-  vec4 rm = uRoom[0]; if (i == 1) rm = uRoom[1]; else if (i == 2) rm = uRoom[2]; else if (i == 3) rm = uRoom[3];
+  vec4 rm = roomOf(i);
   bool well = uFli.w > 0.0 && rm.x < uFli.x + 0.2 && rm.y > uFli.y;
   float dw = max(-D.z, 1e-4), tu = D.x > 1e-6 ? (rm.y - P.x) / D.x : D.x < -1e-6 ? (rm.x - P.x) / D.x : 1e9, ty = D.y > 1e-6 ? (rm.w - P.y) / D.y : D.y < -1e-6 ? -P.y / D.y : 1e9, tw = rm.z / dw, tb = 1e9; vec3 bn = vec3(0.0, 1.0, 0.0), c; float bl = 0.0;
   if (!well) { float ys = P.y > uBedTop ? (D.y < -1e-6 ? (uBedTop - P.y) / D.y : 1e9) : 0.0, dx = abs(D.x) < 1e-6 ? 1e-6 : D.x;   // the beds: boxes that stand 0.28 m above the floor
@@ -436,7 +437,7 @@ void lightOnce() { // the only place where light is worked out
 }
 // a room seen through an opening (FAR_ROOM says what is in it), lit like the real one
 void farRoom(int i, vec3 P, vec3 D, float f) {
-  vec3 n, Q; vec3 c = roomHit(i, P, D, f, n, Q); vec4 rm = uRoom[0]; if (i == 1) rm = uRoom[1]; else if (i == 2) rm = uRoom[2]; else if (i == 3) rm = uRoom[3];
+  vec3 n, Q; vec3 c = roomHit(i, P, D, f, n, Q); vec4 rm = roomOf(i);
   layer(4, c, n, Q, 1.0); lF = 4.0; lD = vec3(0.5 * (rm.x + rm.y), 1.6, P.z - 0.4 * rm.z);
 }
 // what sticks out of the railing plane, seen steeply: from above the floor edge and the pipe of the handrail, from below their undersides
@@ -646,7 +647,7 @@ void main() {
   else if (xs > -0.02 && xs < uShelf.z + 0.02 || xs > uPRest.x && xs <= 0.0) { // the rest area; where the picture is open: a lit room
     float tw = (side * W - o.z) / gD.z; vec3 w = o + gD * tw; float X = mod(w.x, L); if (side > 0.0) X = L - X; X = X > 0.5 * L ? X - L : X; vec2 sc = vec2(uPRest.y, uPRest.w); vec4 r = pic(tRest, clamp((vec2(X, w.y - y0) - uPRest.xz) * sc, 0.002, 0.998), a * sc, b * sc);
     c = r.rgb * r.a;
-    if (r.a < 0.98) { int op = 0; for (int q = 0; q < 4; q++) { if (q >= uNOpen) break; if (X > uOpen[q].x - 0.15 && X < uOpen[q].y + 0.15) op = q; } vec3 n2, Q2, Pw = vec3(X, w.y - y0, -W), col = roomHit(op, Pw, vec3(tn * gD.x, gD.y, tn * gD.z), 0.5 * tw * length(gDY) + 1e-4, n2, Q2); vec4 rm = uRoom[0]; if (op == 1) rm = uRoom[1]; else if (op == 2) rm = uRoom[2];
+    if (r.a < 0.98) { int op = 0; for (int q = 0; q < 4; q++) { if (q >= uNOpen) break; if (X > uOpen[q].x - 0.15 && X < uOpen[q].y + 0.15) op = q; } vec3 n2, Q2, Pw = vec3(X, w.y - y0, -W), col = roomHit(op, Pw, vec3(tn * gD.x, gD.y, tn * gD.z), 0.5 * tw * length(gDY) + 1e-4, n2, Q2); vec4 rm = roomOf(op);
       vec3 g = max(giRoom(n2, Q2), 0.25 * giRoom(vec3(0.0, 1.0, 0.0), vec3(0.5 * (rm.x + rm.y), 1.6, -W - 0.4 * rm.z))); add = col * roomLight(g, isBath(Q2)) * (1.0 - r.a); }
   } else { // the shelves: rows of books with a dark gap over each, and the boards
     float pit = uShelf2.y, v = P.y - uShelf.y, y = v - floor(v / pit) * pit, w = smoothstep(0.4, 1.0, 2.0 * fy / pit), g = mix(cov(y, fy, 0.36, pit - 0.02), 0.17, w), S = abs(gD.x / gD.z); c = mix(vec3(0.74, 0.715, 0.665) * mix(1.0, 1.10, clamp(S * 0.05, 0.0, 1.0)), vec3(0.16), g); if (uEmD.z > 0.5) c = mix(c, vec3(0.50, 0.50, 0.49), emShare(vec2(q.x / L, k + uEmD.w + P.y / H), vec2(max(0.5 * length(vec2(gx.x, gy.x)) / L, 1e-4), max(fy / H, 1e-3))));      // after the last book: empty shelves
@@ -709,6 +710,15 @@ function farSource(src, defs) {
   }
   return out.join('\n');
 }
+// functions, constants and uniforms of the shared pieces that a shader never uses are not given to the driver (the simple view is compiled at once, on every device: no more of it than it needs)
+function farUsed(src) {
+  for (let found = true; found;) { found = false; const re = /^(?:float|int|bool|void|[biu]?vec[234]|mat[234]) (\w+)\s*\([^;{]*\)\s*\{/gm;
+    for (let m; (m = re.exec(src));) { if (m[1] === 'main') continue; let j = m.index + m[0].length, d = 1; for (; j < src.length && d; j++) d += src[j] === '{' ? 1 : src[j] === '}' ? -1 : 0; const rest = src.slice(0, m.index) + src.slice(j); if (!new RegExp('\\b' + m[1] + '\\s*\\(').test(rest)) { src = rest; found = true; break; } } }
+  const once = n => (src.match(new RegExp('\\b' + n + '\\b', 'g')) || []).length < 2;
+  src = src.replace(/^#define (\w+)\b.*[^\\\n]\n/gm, (line, n) => once(n) ? '' : line);
+  src = src.replace(/\buniform (\w+) ([\w, ]+);/g, (all, type, list) => { const kept = list.split(',').map(n => n.trim()).filter(n => !once(n)); return kept.length ? 'uniform ' + type + ' ' + kept.join(', ') + ';' : ''; });
+  return src;
+}
 function farMat(defs, u) { return new THREE.ShaderMaterial({ uniforms: u || FAR.U, vertexShader: FAR_VS, fragmentShader: farSource(FAR_FS, defs), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } }); }
 function farTabInit() { if (!FAR.t0) farTabMake(); return [FAR.tq, new THREE.Mesh(FAR.mesh.geometry, FAR.blurMat)]; }
 function farTable(now1) {
@@ -764,7 +774,7 @@ function* farSteps(ask) { // ask: at the start: the shaders for what follows are
     yield; FAR.mat = farMat({}); yield;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     FAR.lite = farMat({ FARLITE: '' }); yield;      // the same without what is only seen zoomed in, at the ends of the library or mirrored in the floor: half the work for the driver
-    FAR.easy = new THREE.ShaderMaterial({ uniforms: FAR.U, vertexShader: FAR_VS, fragmentShader: farSource(FAR_EASY_FS, {}), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } });   // stands in until the driver has finished the real one (farFull)
+    FAR.easy = new THREE.ShaderMaterial({ uniforms: FAR.U, vertexShader: FAR_VS, fragmentShader: farUsed(farSource(FAR_EASY_FS, {})), depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, extensions: { derivatives: true, shaderTextureLOD: true } });   // stands in until the driver has finished the real one (farFull)
     FAR.mesh = new THREE.Mesh(geo, FAR.easy); FAR.mesh.frustumCulled = false; FAR.mesh.renderOrder = -10; FAR.mesh.raycast = () => { }; FAR.mesh.userData.far = true;
     const v = new THREE.Vector2(), U = FAR.U;
     FAR.mesh.onBeforeRender = (r, sc, cam) => {
